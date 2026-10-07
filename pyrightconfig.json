@@ -1,0 +1,8 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.13",
+  "extraPaths": ["backend", "scripts"],
+  "include": ["backend", "scripts"],
+  "exclude": ["backend/migrations/versions", ".venv", "node_modules"]
+}
