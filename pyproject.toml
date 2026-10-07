@@ -66,12 +66,19 @@ markers = [
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "--strict-markers --strict-config -ra"
+# Keep tool output out of the repository root. Everything lands under .cache/,
+# which is gitignored, instead of scattering dot-directories next to the source.
+# Override for a throwaway run with `-o cache_dir=/tmp/x`.
+cache_dir = ".cache/pytest"
 
 
 [tool.ruff]
 line-length = 100
 target-version = "py313"
 src = ["backend"]
+# Same reason as cache_dir above: one predictable cache location, not one per
+# tool at the root. CI can override with `--cache-dir`.
+cache-dir = ".cache/ruff"
 
 [tool.ruff.lint]
 select = [

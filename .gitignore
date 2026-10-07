@@ -21,6 +21,27 @@ harness-local/
 .continue/
 .windsurf/
 
+# Per-developer tool state. Caches, not configuration: regenerated on demand,
+# and they differ per machine, so they create merge conflicts for no benefit.
+.eslintcache
+.prettiercache
+.node_repl_history
+.lighthouseci/
+
+# Shell environments. `.envrc` frequently contains exported secrets, and
+# `.direnv/` is a generated cache of the resolved environment.
+.envrc
+.direnv/
+
+# Version-manager pins other than the committed ones. `.python-version` is
+# tracked on purpose (see the Python section); these are individual choices and
+# must not be forced on the rest of the team.
+.tool-versions
+.mise.toml
+.mise.local.toml
+.ruby-version
+.nvmrc
+
 
 # --- Local decision models (post-MVP, §12) ---------------------------------
 # Anchored to the repo root on purpose. A bare `models/` would also match
@@ -207,6 +228,12 @@ Thumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 *.lnk
+## macOS: AppleDouble/resource-fork files on external and network volumes.
+.AppleDouble
+.LSOverride
+.fseventsd/
+.TemporaryItems/
+.VolumeIcon.icns
 
 
 # --- Backups and archives --------------------------------------------------

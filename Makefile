@@ -18,7 +18,7 @@ verify-fast: check-scaffold
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run pyrefly check .
-	uv run import-linter lint
+	uv run import-linter lint --cache-dir .cache/import-linter
 	uv run pytest backend/tests -x -q -m "not slow"
 	cd frontend && npm run check
 
