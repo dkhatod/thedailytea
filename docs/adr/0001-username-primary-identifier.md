@@ -1,6 +1,6 @@
 # ADR-0001: Username is the primary identifier; email is optional
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-10-07
 - **Deciders:** dkat
 - **Related:** TASK-002, docs/schema.md, docs/auth-and-api.md, docs/data-model.md

@@ -3,7 +3,7 @@ id: TASK-002
 title: "Username as primary identifier; email optional (ADR-0001)"
 owner: dkat
 branch: task-002-username-identifier
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: foundation
 depends_on: []
 created: "2026-10-07"
@@ -81,7 +81,7 @@ the migration, and the affected docs all agree, and `make verify-fast` passes.
   (ruff, pyrefly, import-linter, pytest 85 passed) is clean on this branch.
 - **Next action:** Human review + merge; set ADR-0001 to accepted on merge.
 - **PR:**
-- **Merge commit:**
+- **Merge commit:** 4154d68 (merged to main 2026-10-07)
 
 ## Verification
 
