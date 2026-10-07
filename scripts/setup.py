@@ -271,9 +271,7 @@ def configure_env(report: Report, *, force: bool) -> bool:
         if line.startswith(("DATABASE_URL=", "DATABASE_DIRECT_URL="))
     ]
     if any("localhost" in line for line in urls):
-        report.note(
-            "DATABASE_URL points at localhost: run `docker compose up -d postgres`"
-        )
+        report.note("DATABASE_URL points at localhost: run `docker compose up -d postgres`")
     return True
 
 
@@ -347,9 +345,7 @@ def verify(report: Report, *, full: bool) -> bool:
         ("Architecture contracts", ["uv", "run", "import-linter", "lint"], ROOT),
     ]
     if full:
-        checks.append(
-            ("Frontend type check", ["npm", "run", "check"], ROOT / "frontend")
-        )
+        checks.append(("Frontend type check", ["npm", "run", "check"], ROOT / "frontend"))
 
     ok = True
     for label, argv, cwd in checks:

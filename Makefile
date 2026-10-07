@@ -1,3 +1,12 @@
+# --- Setup ---
+# Bootstrap a checkout. Idempotent, so it doubles as a health check.
+.PHONY: setup setup-check
+setup:
+	uv run python scripts/setup.py
+
+setup-check:
+	uv run python scripts/setup.py --check
+
 # --- Verification (§13 CI gates) ---
 # `check-scaffold` runs first: it fails with a step-by-step list while the
 # Foundation plan is unfinished, instead of crashing on a missing path.

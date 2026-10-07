@@ -13,26 +13,26 @@ changing anything; it defines the conventions this repository follows.
 ## Setup
 
 Requires [uv](https://docs.astral.sh/uv/), Node.js 24+, and a Docker-compatible
-runtime (Docker Desktop, OrbStack, Colima, or Podman).
+runtime (Docker Desktop, OrbStack, Colima, or Podman). The script checks all
+three and prints the install command for anything missing.
 
 ```bash
-# 1. Dependencies
-uv sync
-cd frontend && npm install && cd ..
+uv run python scripts/setup.py
+```
 
-# 2. Configuration
-cp .env.example .env
-#    Then set SECRETS_KEY. Generate one:
-#    python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
-#
-#    For local development, these point at the container below:
-#      DATABASE_URL=postgresql://dailytea:dailytea@localhost:5432/dailytea
-#      DATABASE_DIRECT_URL=postgresql://dailytea:dailytea@localhost:5432/dailytea
+That one command installs the pinned Python, syncs dependencies, creates `.env`
+with a generated `SECRETS_KEY`, starts Postgres, and then **verifies** by running
+the test suite and the architecture contracts. It is safe to re-run, so it doubles
+as a health check:
 
-# 3. Database
-docker compose up -d postgres
+```bash
+make setup-check      # report what is missing, change nothing
+make setup            # same as the command above
+```
 
-# 4. Run (two terminals)
+Then start the two development servers:
+
+```bash
 uv run uvicorn app.main:app --reload     # API on :8000
 cd frontend && npm run dev               # Web on :5173
 ```
@@ -42,6 +42,20 @@ Open <http://localhost:5173>.
 There is no separate migration step during development: the API applies
 migrations on start. To run them explicitly, use
 `uv run python scripts/migrate.py`.
+
+<details>
+<summary>Doing it by hand</summary>
+
+```bash
+uv python install            # the version pinned in .python-version
+uv sync --all-groups         # --all-groups includes ruff, pyrefly, pytest
+cd frontend && npm ci && cd ..
+cp .env.example .env         # then set SECRETS_KEY; generate one with:
+                             # python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
+docker compose up -d postgres
+```
+
+</details>
 
 ### Using Supabase instead of the container
 
