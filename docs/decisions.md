@@ -1,0 +1,30 @@
+# Decision log
+
+> Source of truth for: why each choice was made. One entry per decision,
+> cross-referencing the long-form records in `docs/adr/`.
+
+| # | Decision | Reason |
+|---|---|---|
+| 1 | Multi-user from day one (`user → profile → edition`) | Cheap now, painful to retrofit; keeps "any user can use it" honest |
+| 2 | Editions are immutable snapshots, composed on a user schedule | History must show exactly what the user saw |
+| 3 | Plugins are trusted, instance-level folders; first-party adapters use the same contract; sources are user-level config | Safe in a multi-user world without sandboxing |
+| 4 | Layout is JSON sections on a 12-column flow grid, with presets | Prints well, shareable, avoids dashboard drift |
+| 5 | MVP curation is explicit rules; rankers must return reasons; decision models later | Transparency as a contract |
+| 6 | Worker process with Postgres as queue and scheduler; no `pg_cron`; catch up once | Isolation, no extra infrastructure, same behavior on any Postgres |
+| 7 | Own auth with Argon2id and Postgres sessions; Supabase is hosting only | No vendor lock-in, easy to self-host |
+| 8 | The backend owns all database access. The web app never touches the database. | One access-control boundary |
+| 9 | Plain FastAPI plus generated TypeScript client; no FluidKit | Fewer third-party dependencies |
+| 10 | Browser talks only to SvelteKit | No CORS, FastAPI stays internal, simple print SSR |
+| 11 | Per-edition frozen layout and source snapshot; item versions are append-only; `RESTRICT` and `SET NULL` FKs | Reproducible history without pinning the pool |
+| 12 | Per-user sources plus a shared fetch cache; `config_hash` reserved | Privacy first, politeness through cache |
+| 13 | Decision models behind `DecisionProvider`; self-hosted models from `MODELS_DIR` | Swappable, no vendor lock-in |
+| 14 | `user` and `admin` roles; admins can read any user's content, and every admin-route content read is logged | Required for self-hosting and support |
+| 15 | Onboarding is guided mode over the real settings screens | No duplicated UI |
+| 16 | Develop natively; release as Docker images; CI builds and boots them on every PR | Fast dev loop, Dockerfiles cannot rot |
+| 17 | PyO3/Rust out of v1 | Add behind the fetch layer only if measured |
+| 18 | Rankers stay pure and do no I/O in the MVP; model calls go through the reserved `DecisionProvider` stage | Keeps the composer a deterministic function and its tests cheap |
+| 19 | Plugin code installation is operator-only; the admin UI only enables or disables a loaded plugin | Avoids a web code-upload surface in v1 |
+
+Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
+number does not need to match a decision number above; the log records the
+decision, the ADR records the debate.

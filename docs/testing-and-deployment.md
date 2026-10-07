@@ -1,0 +1,77 @@
+# Testing, deployment, observability
+
+> Source of truth for: CI gates, test strategy, deployment, observability.
+
+## 1. Testing
+
+- **Real Postgres in tests.** Never SQLite. Never a remote database. The queue,
+  `SKIP LOCKED`, `RESTRICT` rules and retention are Postgres semantics. CI uses
+  a service container. Locally, use the compose Postgres with a separate test
+  database, or testcontainers.
+- **CI gates:** `pytest`, `ruff`, `Pyrefly`, `import-linter`, `svelte-check`,
+  Vitest, Playwright, OpenAPI and client drift check, and a **Docker
+  build-and-boot check**. The build check builds the images, starts the stack,
+  and asserts `/readyz`.
+- **Contract tests for every plugin and ranker.** Plugins must return valid
+  items or a typed failure, and must touch the network only via `ctx.http`.
+  Rankers must give a reason for every item.
+- **Composer golden files.** A fixed pool, layout, seen set and clock must
+  yield byte-identical editions and decision records.
+- **Invariant tests.** No unscoped repository query returns another user's rows.
+  The retention registry covers every table that references `item_versions`.
+  Editions and item versions are never updated.
+- **Fetch-layer security tests.** Cover SSRF through redirects, DNS rebinding,
+  oversized responses, and slow-loris timeouts.
+- **Schedule tests.** Cover timezones, DST gaps and overlaps, missed runs, and
+  double ticks.
+- **Playwright flows.** Cover onboarding, login, reading an edition, history,
+  and print rendering.
+- **Plugin fixtures** are recorded responses. A live-network smoke test runs
+  separately and cannot block a merge.
+
+## 2. Deployment
+
+- **Development:** `uv` and the Vite dev server run natively. A Postgres is
+  needed: `docker compose up postgres`, a locally installed Postgres, or a
+  personal remote database. **The local container is the default.** No
+  developer is required to own a database, and no workflow depends on which
+  database is in use.
+- **The shared cloud database is a test box, not a development database.** It
+  exists so a change can be checked against a hosted runtime without running
+  Docker. It is optional. Nothing in the task workflow requires it, and its
+  contents are disposable.
+- **Prefer a private database for day-to-day work.** A shared development
+  database makes failures ambiguous: a migration collision or a job claimed by
+  another developer's worker looks like a bug in your change. A local database
+  removes the question, at no cost beyond running a container.
+- **Release:** two published images (`backend`, used for both `api` and
+  `worker`, and `web`), pushed by CI on tagged releases. A sample `compose.yaml`
+  ships with them. **The bundled Postgres is an optional profile**, so an
+  operator chooses the bundled database or any remote Postgres via
+  `DATABASE_URL`.
+- **Migrations** run as a one-shot step before `api` and `worker` start. A
+  Postgres advisory lock guards them.
+- **Postgres version:** pin the major version in CI and compose. A hosted dev
+  database may differ from what operators run.
+- **Pooled connections (Supabase and similar):** transaction-mode pooling (port
+  6543 on Supabase) does not support prepared statements, session-level `SET`
+  or advisory locks. Session mode and direct connections behave like ordinary
+  Postgres. Therefore **migrations and the worker use `DATABASE_DIRECT_URL`**
+  (direct or session mode). It defaults to `DATABASE_URL`. If the API is
+  pointed at a transaction pooler, the driver's prepared-statement cache must
+  be disabled. The exact setting depends on the driver chosen at plan time.
+- **Operator responsibilities.** These are documented, not automated: TLS and
+  the public reverse proxy (only `web` is exposed; an example config is
+  provided), backups with `pg_dump`, and a separate backup of `SECRETS_KEY`.
+  Without `SECRETS_KEY`, stored source secrets are unrecoverable.
+
+## 3. Observability
+
+- Structured JSON logs with a request or job ID on every line. Secrets and item
+  content are never logged.
+- `/healthz` (liveness) and `/readyz` (database and migration state). The worker
+  writes a heartbeat row.
+- The admin operations page reads existing tables (`jobs`, `source_runs`,
+  `plugins`, `worker_heartbeat`): queue depth, stuck jobs, failing sources,
+  plugin and model load status.
+- Prometheus metrics and error-reporting hooks are post-MVP.

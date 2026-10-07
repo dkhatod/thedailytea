@@ -1,0 +1,72 @@
+# Extension seams
+
+> Source of truth for: every reserved seam and its future consumer, the
+> retention registry, the core/features split.
+
+Principle: make the right things additive, and reserve now only what is cheap
+now and painful to retrofit.
+
+## 1. Seam table
+
+| Idea | Where it lives | What it needs later (additive) |
+|---|---|---|
+| **User context and decision-model categorization** | `DecisionProvider` and the reserved stage in `docs/composition.md` | An `item_annotations` side table (item version, question, provider, model, answer, probability, confidence, optional profile ID when user-context dependent); a `user_context` field; `labels` in layout feeds |
+| **Catalogues and moodboards** | A feature module | `collections` and `collection_entries` that pin item versions under the same retention rule; free-form positions live in the *entry*, so the paper layout rule is untouched |
+| **Agent research, discount finder, friend tracker** | Plugins (that is, sources) | New item types (`report`, `offer`, `person_update`) need no migration thanks to the open envelope. Price history comes free, since each price change is a new item version. Browser automation arrives as a plugin with the `browser` capability |
+| **Sharing** | A feature module | A `shares` table pinning an item version, with a token and expiry, and a public read-only route |
+| **Community sources** | Catalog and bundle formats | A catalog loader reading several providers (built-in, local directory, later a remote index). **Code plugins never install from the web**, so the trust model holds |
+| **Models folder and discovery** | `MODELS_DIR` plus `DecisionProvider` | Instance-level, like plugins. Later: suggestions and Hugging Face download |
+
+## 2. Reserved now (all cheap)
+
+1. Manifest fields `data_class`, `capabilities`, `timeout_s`. `data_class`
+   governs sharing, whether a hosted model may see an item, whether the fetch
+   cache is bypassed, and what export strips.
+2. `sources.allow_external_processing` (default false).
+3. `sources.catalog_ref` (nullable), for "update available" and attribution.
+4. **A retention registry** listing every table with a foreign key to
+   `item_versions`. A test introspects the schema and **fails if any such table
+   is missing from the registry**, so a feature cannot let retention purge saved
+   or shared items.
+5. The `core` / `features` package split enforced by `import-linter`. A feature
+   brings its own routes, services, repositories and job kinds, registered at
+   startup, and talks to the rest through IDs and jobs.
+6. **Rule: derived data goes in side tables keyed by item version, never into
+   `item_versions`.** Item versions stay immutable.
+
+## 3. Deliberately not reserved
+
+Each of the following is an ordinary change later, not a seam. Do not build an
+interface for it now.
+
+- Tables for collections, shares and annotations.
+- A shared `entities` table.
+- **Composer pipeline stages.** The stage list is closed. A new stage (for
+  example, near-duplicate detection, or topic grouping) is a core change with
+  an ADR. See `docs/composition.md`.
+- **Ranker I/O.** Rankers stay pure and do no I/O in the MVP. Model calls go
+  through the reserved `DecisionProvider` stage.
+- **Layout `style` values.** The enum is closed (`lead`, `list`, `grid`,
+  `compact`). New styles are a core change. Plugin-supplied renderers are the
+  future path, and they are deferred.
+- **Plugin upload from the web.** Plugin code installation stays operator-only
+  on the filesystem. The admin UI only enables or disables a loaded plugin.
+
+## 4. Decisions recorded
+
+- **Items nobody fetched** (saved links, pasted notes, manual sources) go
+  through a first-party `manual` plugin, a "Saved by me" source, so every item
+  keeps a source and a version. Not in the MVP, but nothing special-cases a
+  source-less item.
+- **Sharing scope:** within one instance first, a public read-only link later.
+  Cross-instance federation is not planned. Only `public` data-class sources
+  would ever be shareable.
+- **Decision-model hosting:** self-hosted models from `MODELS_DIR` are the
+  default path. A hosted provider receives item content only for sources that
+  opt in. Model files can run code on load in some formats, so docs prefer safe
+  formats, and the operator is trusted as with plugins.
+- **Image caching** is required before moodboards, since a board of broken
+  images is useless.
+- **Admin content access:** admins can read any user's content. Reads through
+  admin routes are logged to `audit_log`. This matches the self-hosted support
+  model. See `docs/auth-and-api.md`.

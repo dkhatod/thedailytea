@@ -1,0 +1,53 @@
+# Documentation
+
+| | |
+|---|---|
+| **Status** | Index. Start here if you do not know which file to read. |
+| **Audience** | New contributors, reviewers, AI agents. |
+
+Do not read these cover to cover. Each file states its own "Source of truth
+for:" line at the top. When two files disagree, the one that owns the topic
+wins, and the other is drift — fix it.
+
+## Read in this order
+
+The first four explain the system. The rest are reference.
+
+| # | File | Source of truth for |
+|---|---|---|
+| 1 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Purpose, principles, glossary, the shape of the system |
+| 2 | [`data-model.md`](data-model.md) | Invariants, relationships in prose, retention rules |
+| 3 | [`schema.md`](schema.md) | The DDL and the ER diagram |
+| 4 | [`plugins.md`](plugins.md) | Plugin manifest, SDK, fetch layer, trust model |
+| 5 | [`composition.md`](composition.md) | Composer pipeline, ranker interface, reason codes |
+
+## Reference
+
+| File | Source of truth for |
+|---|---|
+| [`auth-and-api.md`](auth-and-api.md) | Auth flow, roles, API conventions, endpoints, instance config |
+| [`layout-and-rendering.md`](layout-and-rendering.md) | Layout JSON schema, renderer registry, print, sharing |
+| [`user-flows.md`](user-flows.md) | End-to-end interaction sequences |
+| [`onboarding.md`](onboarding.md) | Guided onboarding, catalog, first-edition flow |
+| [`extension-seams.md`](extension-seams.md) | Every reserved seam, the retention registry, the core/features split |
+| [`testing-and-deployment.md`](testing-and-deployment.md) | CI gates, test strategy, deployment, observability |
+| [`decisions.md`](decisions.md) | Why each choice was made. Short entries. Read when something seems odd. |
+| [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) | Diagnosed problems and their resolutions |
+
+## Architecture decision records
+
+Long-form records for **gated** and **spec** doc triggers live in
+[`adr/`](adr/). `adr/TEMPLATE.md` is the starting point. The short table in
+`decisions.md` records *what* was decided; an ADR records the debate.
+
+`decisions.md` numbers and ADR numbers are independent. An ADR does not need to
+match a row in the decisions table.
+
+## Conventions
+
+- **One topic, one owner.** Each file names the topics it owns in its header.
+  Do not restate another file's topic; link to it.
+- **Docs are data.** The `harness` tooling, `scripts/check_scaffold.py` and CI
+  read some of these files. Changing a table's shape can break a check.
+- **Never commit secrets.** Credentials belong in `.env`, which is gitignored.
+  Example values in docs must be obviously fake.

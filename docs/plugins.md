@@ -1,0 +1,106 @@
+# Plugins and ingestion
+
+> Source of truth for: plugin manifest, SDK, shared fetch layer, trust model,
+> failure handling, source configuration.
+
+A plugin is a folder with a manifest and a Python module. First-party plugins
+(`rss`, `web_scrape`, and so on) have the same structure as anything in
+`PLUGINS_DIR`.
+
+## 1. Manifest
+
+``` toml
+# plugin.toml
+id = "rss"
+name = "RSS / Atom feed"
+version = "1.0.0"
+sdk = ">=1.0,<2.0"            # contract version it targets
+produces = ["article@1"]      # item types + schema versions
+data_class = "public"         # "public" | "personal"          (reserved)
+capabilities = []             # e.g. "llm", "browser"; default none (reserved)
+timeout_s = 30                # capped by the instance        (reserved)
+
+[config]                       # JSON Schema: validates JSON config and drives the settings UI
+schema = "config.schema.json"  # fields may be marked "secret": true or "personal": true
+```
+
+## 2. Interface
+
+One function, `async fetch(ctx, config) -> FetchResult`. A result is a list of
+items or a typed failure. `ctx` provides:
+
+- `ctx.http`: the shared fetch client.
+- `ctx.state`: a small per-source value persisted between runs (ETag, cursor,
+  last-seen ID), so fetches are incremental.
+- `ctx.log` and `ctx.now`.
+
+Plugins have **no database access**.
+
+## 3. Items
+
+Items use an open envelope:
+`{type, schema_version, external_id, title, url, published_at, payload}`.
+
+First-party types (`article`, `release`, `status_event`) are a typed
+discriminated union in the OpenAPI schema. Unknown types, such as a type from a
+dropped-in plugin, render through the generic fallback, so plugin types need no
+frontend rebuild.
+
+## 4. Sources
+
+A source is a plugin ID plus config JSON, optional schedule override, tags,
+enabled flag and plugin `state`.
+
+Secrets live in a separate encrypted column (key from `SECRETS_KEY`). Secrets
+are write-only through the API. Export strips them. Declarative sources
+("this RSS feed", "this CSS selector on this page") are just config for
+first-party plugins. Users never submit code.
+
+## 5. Shared fetch layer
+
+The shared fetch layer is the only route to the network. It does the
+following:
+
+- Sets timeouts, response size caps, and per-host rate and concurrency limits.
+- Blocks SSRF. It rejects private, loopback and link-local ranges. It checks
+  after DNS resolution and again on every redirect.
+- Uses conditional GETs (ETag, `If-Modified-Since`) and retry with backoff.
+- Caches unauthenticated GET responses by URL, with a short TTL. A request from
+  a source with secrets **bypasses the cache**, so private content cannot leak
+  across users.
+
+## 6. Failure handling
+
+Every ingest writes a `source_runs` row. The row records the status (`ok`,
+`partial`, `failed`), a typed error (`timeout`, `unreachable`, `parse_error`,
+`auth_required`, `rate_limited`, `plugin_crash`, `schema_violation`), the
+duration and the counts.
+
+Items that fail validation are dropped and counted. This makes the run
+`partial`. Repeated failures back the source off and mark it degraded. The
+composer then renders that source's slot as "unavailable" with the reason. A
+plugin crash never affects other sources or the run.
+
+## 7. Loading
+
+At worker start, the worker scans built-in plugins first. It then scans
+`PLUGINS_DIR`, and only when that directory is explicitly enabled. Hosted
+deployments leave it unset. The worker validates each manifest for SDK
+compatibility and writes it to the `plugins` table, so the API can build the
+settings UI. A plugin that fails to load appears in the admin view and is
+skipped.
+
+## 8. Installation and trust
+
+Plugin code installation is **operator-only**. The operator places a plugin
+folder in `PLUGINS_DIR` on the server filesystem and restarts the worker. The
+admin UI shows each loaded plugin with its status, and lets the admin enable or
+disable it. The admin UI does not accept code uploads.
+
+Plugins are **operator-trusted**. They are async-only. The MVP applies an
+in-process timeout. A plugin that blocks a thread cannot be force-killed
+in-process. This is accepted for trusted plugins.
+
+The `fetch()` contract does not assume trust. Moving plugins into subprocesses
+or a sandbox later does not change the contract. **End users never install
+code.**

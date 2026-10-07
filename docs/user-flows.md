@@ -1,0 +1,222 @@
+# User flows
+
+| | |
+|---|---|
+| **Status** | Source of truth for end-to-end interaction sequences. |
+| **Audience** | New team members, frontend devs, integration testers. |
+| **Role** | Shows how a user action moves through web, api, worker, and DB. |
+
+Each flow is a sequence diagram. Actors are:
+
+- **User (browser)** — the person.
+- **web (SvelteKit)** — serves pages and proxies calls.
+- **api (FastAPI)** — auth, CRUD, enqueue.
+- **worker** — background jobs. No HTTP surface.
+- **plugin** — code the worker loads.
+- **Postgres** — data, job queue, sessions.
+
+The schema these flows touch is in `docs/schema.md`. The invariants are in
+`docs/data-model.md`.
+
+---
+
+## 1. Signup and onboarding
+
+One transaction creates the user, the first paper, the chosen sources, and the
+first jobs. The user sees a "preparing" page that polls for the first edition.
+
+``` mermaid
+sequenceDiagram
+    autonumber
+    participant U  as User (browser)
+    participant W  as web (SvelteKit)
+    participant A  as api (FastAPI)
+    participant DB as Postgres
+    participant Wk as worker
+    participant P  as plugin
+
+    U->>W: POST /onboarding (email, password, timezone, interests, sources)
+    W->>A: POST /v1/onboarding
+    A->>DB: BEGIN
+    A->>DB: INSERT users
+    A->>DB: INSERT profiles (front_page preset)
+    A->>DB: INSERT sources (from catalog)
+    A->>DB: INSERT profile_sources (aliases)
+    A->>DB: INSERT jobs (ingest_source per source, compose_profile)
+    A->>DB: COMMIT
+    A-->>W: 202 {user_id, profile_id}
+    W-->>U: "preparing your first paper" page
+
+    par Ingest jobs
+        Wk->>DB: claim ingest_source (FOR UPDATE SKIP LOCKED)
+        Wk->>P:  fetch(ctx, config)
+        P-->>Wk: items or typed failure
+        Wk->>DB: INSERT items, item_versions, source_runs
+    end
+
+    Wk->>DB: claim compose_profile
+    Wk->>DB: SELECT candidates, seen set
+    Wk->>Wk: composer (pure, deterministic)
+    Wk->>DB: BEGIN
+    Wk->>DB: INSERT editions, edition_items, edition_cuts
+    Wk->>DB: INSERT profile_item_seen
+    Wk->>DB: UPDATE profiles.next_compose_at
+    Wk->>DB: COMMIT
+
+    U->>W: GET /papers/{slug}/editions/latest (poll)
+    W->>A: GET /v1/profiles/{id}/editions/latest
+    A->>DB: SELECT edition + edition_items
+    A-->>W: JSON
+    W-->>U: Rendered edition (SSR)
+```
+
+**Why this matters for review.** Onboarding is the only place that writes
+across four tables in one transaction. It is the most complex write in the MVP.
+Test it end-to-end. Assert that a failed compose leaves no half-written user.
+
+---
+
+## 2. Scheduled compose
+
+The worker polls `profiles.next_compose_at`. When a paper is due, the worker
+enqueues ingest jobs a lead time before compose, then runs the compose job.
+
+``` mermaid
+sequenceDiagram
+    autonumber
+    participant Wk as worker (scheduler tick)
+    participant DB as Postgres
+    participant P  as plugin
+    participant N  as Internet
+
+    Wk->>DB: SELECT profiles WHERE next_compose_at <= now() AND archived_at IS NULL
+    loop per due profile
+        Wk->>DB: INSERT jobs (ingest_source, dedupe per slot)
+        Wk->>DB: INSERT jobs (compose_profile, dedupe per slot)
+    end
+
+    loop ingest jobs
+        Wk->>DB: claim ingest_source
+        Wk->>P:  fetch(ctx, config)
+        P->>N:  HTTP GET (via shared fetch layer)
+        N-->>P: response
+        P-->>Wk: items or typed failure
+        Wk->>DB: INSERT items, item_versions, source_runs
+    end
+
+    Wk->>DB: claim compose_profile
+    Wk->>DB: SELECT latest version per candidate
+    Wk->>Wk: composer (pure)
+    Wk->>DB: BEGIN
+    Wk->>DB: INSERT edition, edition_items, edition_cuts, profile_item_seen
+    Wk->>DB: UPDATE profiles.next_compose_at
+    Wk->>DB: COMMIT
+```
+
+**Why this matters for review.** The compose job **does not wait** for fresh
+ingest. A slow source degrades its own slot. The edition still ships. This is
+the "fail small" principle, made concrete.
+
+---
+
+## 3. Reading an edition
+
+Reads only touch `editions` and its rows. The reading path never queries the
+pool. This is deliberate: retention can prune the pool without changing what a
+user sees.
+
+``` mermaid
+sequenceDiagram
+    autonumber
+    participant U  as User (browser)
+    participant W  as web (SvelteKit)
+    participant A  as api (FastAPI)
+    participant DB as Postgres
+
+    U->>W: GET /papers/{slug}/editions/{n}
+    W->>A: GET /v1/profiles/{id}/editions/{n}
+    A->>DB: SELECT edition
+    A->>DB: SELECT edition_items JOIN item_versions
+    A->>DB: SELECT edition_cuts
+    A-->>W: JSON
+    W->>W: render from frozen layout
+    W-->>U: HTML (fully readable without JS)
+```
+
+**Why this matters for review.** A past edition renders identically years
+later, even if sources change, plugins update, or the pool prunes. The frozen
+layout and the `RESTRICT` FK are what make that true.
+
+---
+
+## 4. Admin content read
+
+Admins can read any user's content. Every read through an admin route writes an
+`audit_log` row. Ordinary user-route reads are not logged this way.
+
+``` mermaid
+sequenceDiagram
+    autonumber
+    participant Adm as Admin (browser)
+    participant W   as web (SvelteKit)
+    participant A   as api (FastAPI)
+    participant DB  as Postgres
+
+    Adm->>W: GET /admin/users/{id}/papers
+    W->>A: GET /v1/admin/users/{id}/profiles
+    A->>A: role check (admin)
+    A->>DB: SELECT profiles WHERE user_id = {id}
+    A->>DB: INSERT audit_log (actor, action=content_read, target_user_id)
+    A-->>W: JSON
+    W-->>Adm: rendered list
+```
+
+**Why this matters for review.** This is the visible, logged path. The
+unlogged path is direct database access by the operator, which the docs state
+plainly. The log does not pretend to cover that.
+
+---
+
+## 5. Account deletion
+
+Deletion is an explicit job. It removes editions before pool rows, because of
+the `RESTRICT` rule on `edition_items`.
+
+``` mermaid
+sequenceDiagram
+    autonumber
+    participant U  as User (browser)
+    participant A  as api (FastAPI)
+    participant DB as Postgres
+    participant Wk as worker
+
+    U->>A: DELETE /v1/me
+    A->>DB: INSERT jobs (delete_account, dedupe per user)
+    A-->>U: 202
+
+    Wk->>DB: claim delete_account
+    Wk->>DB: BEGIN
+    Wk->>DB: DELETE editions (cascades to edition_items, edition_cuts)
+    Wk->>DB: DELETE items (cascades to item_versions, profile_item_seen)
+    Wk->>DB: DELETE sources, profiles
+    Wk->>DB: DELETE sessions, invites
+    Wk->>DB: DELETE users
+    Wk->>DB: COMMIT
+```
+
+**Why this matters for review.** The order matters. A naive delete of items
+first would fail against `edition_items.item_version_id RESTRICT`. The job
+encodes the order.
+
+---
+
+## 6. How to use this file
+
+- **New team members.** Read this after `docs/ARCHITECTURE.md`. It shows how
+  the parts move.
+- **Frontend devs.** Flows 1 and 3 are the ones you implement against. The
+  diagrams show exactly what the API returns and when.
+- **Backend devs.** Flows 1, 2, and 5 show the transactions. Any change to
+  those transactions needs a matching test.
+- **Agents.** When a task touches an endpoint or a job, find the flow here
+  first. It tells you which tables change and in what order.

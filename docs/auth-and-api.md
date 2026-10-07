@@ -1,0 +1,108 @@
+# Auth, roles and API
+
+> Source of truth for: auth flow, roles, API conventions, endpoints, instance
+> configuration.
+
+## 1. Auth
+
+- **Passwords:** Argon2id via a maintained library; minimum length 12, no
+  composition rules. We write no cryptography.
+- **Sessions:** random 256-bit token, only its hash stored. Cookie is
+  `httpOnly`, `Secure` outside local dev, `SameSite=Lax`. Sliding idle expiry
+  plus an absolute maximum. A password change revokes other sessions, and users
+  can list and revoke their sessions.
+- **CSRF:** `SameSite=Lax` plus an `Origin` check on every state-changing
+  request, enforced in the SvelteKit proxy and again in FastAPI.
+- **Brute force:** per-account and per-IP login throttling with counters in
+  Postgres. Failure responses are uniform and do not reveal whether an email is
+  registered.
+- **How FastAPI trusts requests:** it is internal-only, and the session cookie
+  forwarded by the SvelteKit proxy is the credential. The worker has no HTTP
+  surface.
+- **`AuthProvider` interface:** email and password is the only implementation.
+  OAuth/OIDC or passkeys can be added behind it.
+
+## 2. Roles
+
+`users.role` is `user` or `admin`. The first admin is created **from a CLI
+command**, never from the web, and an instance with no admin shows a
+setup-instructions page instead of a login form.
+
+**Admins can:** list, disable and re-enable users and change roles; create and
+revoke invites; reset a user's password (a one-time link shown to the admin
+once, which revokes that user's sessions); change signup mode and quotas; view
+operational metadata (plugin and model load status, queue health, failing
+sources instance-wide); **read any user's papers, sources, layouts, editions
+and cuts**.
+
+**Admins cannot:** see passwords or encrypted secrets in plaintext, or install
+plugins or models from the web. Plugin code installation stays operator-only on
+the filesystem (see `docs/plugins.md`).
+
+**Admin content reads are logged.** Every read of another user's content
+through an admin route writes an `audit_log` row: actor, target user, resource,
+time. Reads through ordinary user routes are not logged this way. The log
+records the access, not the content.
+
+**Limit, stated plainly in the docs:** this is access control *inside the app*.
+Whoever operates the server and holds `SECRETS_KEY` can still read the database.
+
+**Guardrails:** the last active admin cannot be demoted or disabled; disabling
+a user revokes sessions and makes the worker skip their schedules and sources;
+admin actions go to `audit_log`. Role checks live in a FastAPI dependency. A
+hidden UI link is not a permission.
+
+**Signup modes** (`instance_settings`): `open`, `invite` (needs a valid invite
+token), `closed` (accounts created by an admin with a one-time password link).
+The dev compose file defaults to `open`; the docs say to change it before
+exposing an instance publicly, because every user can make the server fetch
+URLs.
+
+## 3. API conventions
+
+- REST/JSON under `/v1`. Pydantic models define the OpenAPI schema, exported to
+  a committed `openapi.json`. **CI regenerates the TypeScript client and fails
+  on any diff.**
+- Errors are RFC 9457 `problem+json` with a stable machine-readable `code`.
+- Ownership: every resource is scoped to the current user in the repository
+  layer. Another user's resource returns **404, not 403** for a `user` role.
+  The `admin` role may read any user's content, and the read is logged.
+- Cursor pagination on lists. Editions are immutable, so reads send long-lived
+  `private` cache headers and an ETag.
+- Secrets are write-only. The API returns only `has_secret: true`.
+- Configurable size and count caps: layout JSON, source config, sources per
+  user, papers per user.
+
+## 4. Endpoints (MVP)
+
+| Area | Endpoints |
+|---|---|
+| Auth and account | signup, login, logout, `GET/PATCH /me`, change password, list and revoke sessions |
+| Papers | CRUD on `/profiles`, including schedule; `PUT .../layout` validates on save |
+| Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls) |
+| History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts` |
+| Sources | CRUD on `/sources`; link to papers with alias, priority, mute; `POST /sources/{id}/fetch`; `GET /sources/{id}/runs` |
+| Catalog and plugins | `GET /plugins` (manifests and config schemas), `GET /catalog`, `GET /presets` |
+| Sharing | `GET .../export`; `POST /profiles/import` with a `dry_run` flag |
+| Onboarding | `POST /onboarding` |
+| Ops | `/healthz`, `/readyz` (unauthenticated); `/v1/admin/*` |
+
+## 5. SvelteKit side
+
+Page `load` functions call the API on the internal network through the generated
+client, forwarding the session cookie. A catch-all `/api/*` proxy serves
+browser-initiated calls (strips hop-by-hop headers, caps body size, performs the
+Origin check). The app sets security headers including a strict CSP.
+
+## 6. Instance configuration
+
+One typed settings object from environment variables: `DATABASE_URL`, optional
+`DATABASE_DIRECT_URL` (see `docs/testing-and-deployment.md`), `SECRETS_KEY`,
+`SIGNUP_MODE` (first-start default), `PLUGINS_DIR`, `MODELS_DIR`, and the caps
+above. The app fails fast at startup if a required value is missing or invalid.
+Secrets, paths and database URLs are env-only and never editable from the web.
+
+**Not in the MVP:** API tokens for third-party clients, public or unauthenticated
+edition links, social login, outbound email. A `Mailer` interface is reserved
+(SMTP the likely first implementation). Until then, password reset goes through
+the admin.
