@@ -140,6 +140,12 @@ services:
       DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}
       SECRETS_KEY: ${SECRETS_KEY:?set SECRETS_KEY in .env}
       ENVIRONMENT: ${ENVIRONMENT:-development}
+      # The worker entry point refuses to start without this, so that a stray
+      # start on a shared development database is deliberate rather than
+      # accidental. The container is the one place that must always set it:
+      # without it the worker exits 2 and the deployment silently does no work.
+      # See README.md, "Development".
+      RUN_WORKER: "1"
       # Unset in hosted deployments (§6): an operator who does not set it gets
       # built-in plugins only.
       PLUGINS_DIR: ${PLUGINS_DIR:-}

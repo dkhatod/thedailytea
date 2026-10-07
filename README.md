@@ -144,18 +144,27 @@ doing the same job. It does not stop one worker from claiming another
 developer's job. On a shared database that looks like broken code: your
 teammate's worker consumed the job, so your run reports nothing.
 
-The worker enforces a habit rather than a rule. It refuses to start unless
-`RUN_WORKER=1` is set, so a stray `python -m app.worker` cannot quietly claim
-someone else's jobs:
+The worker entry point refuses to start unless `RUN_WORKER=1` is set:
 
 ```bash
 RUN_WORKER=1 uv run python -m app.worker
 ```
 
-The guard does not care which database you use. It exists because "I started a
-worker by accident" costs more to debug than it costs to type one variable.
-Against your own local database the guard is harmless; against the shared one
-it is the difference between a clear result and a confusing one.
+**What that guard does and does not do.** It is a speed bump, not enforcement.
+It cannot detect another worker, so it does not stop two people from running
+one each. What it stops is a worker starting *by accident*: a script that
+iterates over modules, an IDE run button, or a stray command should not begin
+claiming jobs. Starting a worker stays a deliberate act.
+
+Two consequences follow:
+
+- **The container always sets it.** `compose.yaml` sets `RUN_WORKER=1` on the
+  `worker` service, so a deployment never needs to think about it. If you
+  self-host without our compose file, set it in your unit file. A worker that
+  exits 2 with this message is doing its job, not malfunctioning.
+- **Your own database is the real protection.** The guard does not stop
+teammate collisions; a private database does, which is why local is the
+default above.
 
 | Command | What it does |
 |---|---|
