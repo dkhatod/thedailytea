@@ -1,0 +1,78 @@
+---
+id: TASK-002
+title: "Username as primary identifier; email optional (ADR-0001)"
+owner: dkat
+branch: task-002-username-identifier
+status: IN_PROGRESS
+subproject: foundation
+depends_on: []
+created: "2026-10-07"
+updated: "2026-10-07"
+---
+
+## Goal
+
+Land ADR-0001 in schema and docs: `users.username` (unique, `^[a-z0-9_]{3,24}$`,
+reserved: `admin`) replaces `users.email` as the identifier; `users.email`
+becomes nullable with a partial unique index. "Done" means the docs DDL,
+the migration, and the affected docs all agree, and `make verify-fast` passes.
+
+## Non-goals
+
+- No auth feature code (login/signup endpoints land in TASK-001 scope; this
+  task only fixes the identifier contract they will implement against).
+- No email-sending, no `Mailer`, no settings UI.
+- No changes to scoping, sessions, invites, or retention.
+
+## Budget
+- max_attempts: 3
+- max_duration: 2h
+- max_tool_calls: 30
+
+## Exception policy
+- on_verification_failure: retry_once_then_block
+- on_seam_warning: recall_rules_then_continue
+- on_budget_exhausted: block_with_incomplete_list
+
+## Plan
+1. Draft ADR-0001 (`docs/adr/0001-username-primary-identifier.md`). [done]
+2. Update `docs/schema.md` users DDL: `username TEXT NOT NULL` + format
+   `CHECK`, `email TEXT` nullable + partial unique index.
+3. Add migration in `backend/migrations/` (rename `email` → `username`,
+   add `CHECK`, add `email` column + partial index) and apply it to the
+   dev database. Resolve bootstrap: fresh DBs built from the updated DDL
+   already match head, so the migration must be idempotent-guarded or the
+   DDL doc and migration must be a single source.
+4. Update docs: `data-model.md` §2, `auth-and-api.md` (login is username +
+   password; uniform-failure wording; admin reset by username),
+   `onboarding.md`, `user-flows.md`.
+5. `make verify-fast`; regenerate OpenAPI/client if signatures changed.
+
+## Progress
+- 2026-10-07: Branch created; ADR-0001 drafted (proposed). Cloud dev DB
+  inspected: `public.users` matches current docs DDL (email NOT NULL);
+  Supabase platform `auth` schema is unused by this app.
+
+## Artifacts
+- docs/adr/0001-username-primary-identifier.md
+- <migration file, PR URL — fill at terminal status>
+
+## Claims
+<!-- Structured, verifiable assertions. Fill in at terminal status. -->
+- kind: file_exists
+  path: docs/adr/0001-username-primary-identifier.md
+
+## Blockers
+- none
+
+## Terminal Status
+- **Current state:**
+- **Next action:**
+- **PR:**
+- **Merge commit:**
+
+## Verification
+
+``` bash
+make verify-fast
+```
