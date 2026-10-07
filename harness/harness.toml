@@ -1,10 +1,12 @@
-version = 1
+version = 2
 
 [paths]
-rules   = "harness/memory/rules"
-digests = "harness/digests"
-tasks   = "harness/tasks"
-inbox   = "harness-local/inbox"
+rules    = "harness/memory/rules"
+digests  = "harness/digests"
+tasks    = "harness/tasks"
+inbox    = "harness-local/inbox"
+corpus   = "harness/corpus"
+promoted = "harness/memory/promoted.json"
 
 [domains]
 # Domains agents can tag captures/recalls with. Mirrors ARCHITECTURE.md areas.
@@ -15,24 +17,56 @@ values = [
   "frontend", "testing", "ci", "deployment",
 ]
 
+[domain_paths]
+# Maps a file path prefix to the domain it belongs to. Used by `check` to
+# convert a seam hit into a concrete `recall --domain X` suggestion.
+auth        = ["backend/app/auth/"]
+sources     = ["backend/app/sources/"]
+ingestion   = ["backend/app/ingestion/", "backend/app/worker/ingestion/"]
+plugins     = ["backend/app/plugins/", "backend/app/sdk/"]
+fetch       = ["backend/app/fetch/"]
+composition = ["backend/app/composition/"]
+rankers     = ["backend/app/rankers/"]
+editions    = ["backend/app/editions/"]
+retention   = ["backend/app/retention/"]
+layout      = ["backend/app/layout/", "web/src/lib/layout/"]
+rendering   = ["web/src/lib/renderers/"]
+onboarding  = ["backend/app/onboarding/"]
+admin       = ["backend/app/admin/"]
+api         = ["backend/app/api/", "openapi.json"]
+frontend    = ["web/src/"]
+testing     = ["tests/", "web/tests/"]
+ci          = [".github/", "Makefile"]
+deployment  = ["Dockerfile", "compose.yaml", "deploy/"]
+
+[verify]
+# The gate the CLI runs before allowing a status change into `gate_statuses`.
+fast          = "make verify-fast"
+full          = "make verify-full"
+gate_statuses = ["READY_FOR_REVIEW"]
+
 [digest]
-cadence = "weekly"          # one person promotes per week
-window_days = 7
+cadence         = "weekly"
+window_days     = 7
+stale_rule_days = 90          # rules not cited in this window are flagged in `rules list`
 
 [seam_warn]
 # Warn (never fail) when a task touches these paths. CI hard-enforces separately.
-# DecisionProvider intentionally deferred — add backend/app/decision/ later.
 enabled = true
 warn_paths = [
-  "backend/app/plugins/",        # plugin SDK boundary
-  "backend/app/repositories/",   # user_id scoping
-  "backend/app/composition/",    # reasons / immutability
-  "backend/migrations/",         # schema changes
-  "openapi.json",                # API contract drift
+  "backend/app/plugins/",
+  "backend/app/repositories/",
+  "backend/app/composition/",
+  "backend/migrations/",
+  "openapi.json",
 ]
 
+[adr]
+# Destination for `gated` and `spec` doc triggers.
+dir      = "docs/adr"
+template = "docs/adr/TEMPLATE.md"
+
 [doc_triggers]
-# tier: auto = CI regenerates/validates; gated = agent drafts, human merges; spec = human-only
 [[doc_triggers.rule]]
 paths = ["backend/app/api/", "openapi.json"]
 tier  = "auto"
@@ -41,14 +75,44 @@ note  = "Regenerate TS client; CI fails on drift (§10)."
 [[doc_triggers.rule]]
 paths = ["backend/migrations/"]
 tier  = "auto"
-note  = "Migration digest regenerates. Schema *decision*? Draft an ADR."
+note  = "Migration digest regenerates. Schema *decision*? Draft an ADR in docs/adr/."
 
 [[doc_triggers.rule]]
 paths = ["backend/app/composition/", "backend/app/rankers/"]
 tier  = "gated"
-note  = "New reason code or ranker → contract test + reason-code appendix."
+note  = "New reason code or ranker → contract test + reason-code appendix. Draft an ADR."
 
 [[doc_triggers.rule]]
 paths = ["backend/app/features/", "backend/app/decision/"]
 tier  = "spec"
 note  = "Touches a §12 seam. Requires ADR + human review; may amend ARCHITECTURE.md."
+
+[[doc_triggers.rule]]
+paths = ["backend/app/plugins/", "backend/app/sdk/", "backend/app/fetch/"]
+tier  = "gated"
+note  = "Plugin boundary. Review docs/plugins.md. New manifest field or SDK change → ADR."
+
+[[doc_triggers.rule]]
+paths = ["backend/app/repositories/", "backend/migrations/", "docs/schema.md"]
+tier  = "gated"
+note  = "Schema or scoping. Review docs/schema.md and docs/data-model.md. Schema change → ADR."
+
+[[doc_triggers.rule]]
+paths = ["backend/app/layout/", "web/src/lib/renderers/"]
+tier  = "gated"
+note  = "Layout or renderer contract. Review docs/layout-and-rendering.md."
+
+[[doc_triggers.rule]]
+paths = ["backend/app/auth/", "backend/app/api/"]
+tier  = "gated"
+note  = "Auth or public API. Review docs/auth-and-api.md."
+
+[[doc_triggers.rule]]
+paths = ["docs/"]
+tier  = "gated"
+note  = "Doc change. Verify the source-of-truth rule: one owner per fact."
+
+[[doc_triggers.rule]]
+paths = ["docs/user-flows.md"]
+tier  = "gated"
+note  = "Interaction sequence. Verify the sequence still matches the code."

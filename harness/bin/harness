@@ -1,212 +1,778 @@
 #!/usr/bin/env python3
-"""The Daily Tea agentic harness CLI. Local-first, model/editor agnostic."""
-import argparse, json, sys, datetime
+"""The Daily Tea agentic harness CLI. Local-first, model/editor agnostic.
+
+Commands:
+  capture   Append a failure/lesson/success/note to the inbox.
+  recall    Surface relevant rules and unpromoted captures for a domain.
+  digest    Summarise the inbox over a time window.
+  promote   List candidates, or accept one by key.
+  rules     List or show promoted rules.
+  check     Scan for seam touches; intended for pre-commit.
+  task      Manage tasks (new, update, list, show).
+  corpus    Manage the failure corpus (list, show, run).
+"""
+from __future__ import annotations
+import argparse, datetime, json, re, subprocess, sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+UTC = datetime.timezone.utc
 
-def p(rel: str) -> Path:
+_DEFAULT_TASK_TEMPLATE = """---
+id: TASK-XXX
+title: ""
+owner: ""
+branch: ""
+status: NOT_STARTED
+subproject: ""
+depends_on: []
+created: ""
+updated: ""
+---
+
+## Goal
+
+## Non-goals
+
+## Budget
+- max_attempts: 3
+- max_duration: 4h
+- max_tool_calls: 50
+
+## Exception policy
+- on_verification_failure: retry_once_then_block
+- on_seam_warning: recall_rules_then_continue
+- on_budget_exhausted: block_with_incomplete_list
+
+## Plan
+1.
+2.
+3.
+
+## Progress
+
+## Artifacts
+
+## Claims
+
+## Blockers
+- none
+
+## Terminal Status
+- **Current state:**
+- **Next action:**
+- **PR:**
+- **Merge commit:**
+
+## Verification
+"""
+
+_FALLBACK_CFG: dict[str, Any] = {
+    "paths": {
+        "rules": "harness/memory/rules",
+        "inbox": "harness-local/inbox",
+        "tasks": "harness/tasks",
+        "digests": "harness/digests",
+        "corpus": "harness/corpus",
+        "promoted": "harness/memory/promoted.json",
+    },
+    "seam_warn": {"enabled": False, "warn_paths": []},
+    "domain_paths": {},
+    "verify": {"fast": "make verify-fast", "gate_statuses": ["READY_FOR_REVIEW"]},
+    "digest": {"window_days": 7},
+}
+
+
+def _p(rel: str) -> Path:
     return ROOT / rel
 
-def load_toml():
+
+def _now_iso() -> str:
+    return datetime.datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _today_utc() -> str:
+    return datetime.datetime.now(UTC).date().isoformat()
+
+
+# ---------- config ----------
+
+def load_toml() -> dict[str, Any]:
+    cfg_path = ROOT / "harness/harness.toml"
+    if not cfg_path.exists():
+        return _FALLBACK_CFG
     try:
         import tomllib
-        return tomllib.loads((ROOT / "harness/harness.toml").read_text())
-    except Exception:
-        return {"paths": {"rules": "harness/memory/rules",
-                          "inbox": "harness-local/inbox",
-                          "tasks": "harness/tasks",
-                          "digests": "harness/digests"}}
+    except ImportError:
+        print("[error] Python 3.11+ required for tomllib", file=sys.stderr)
+        sys.exit(2)
+    try:
+        raw = cfg_path.read_bytes()
+    except OSError as e:
+        print(f"[error] cannot read {cfg_path}: {e}", file=sys.stderr)
+        sys.exit(2)
+    try:
+        user_cfg = tomllib.loads(raw.decode("utf-8"))
+    except Exception as e:
+        print(f"[error] harness.toml is malformed: {e}", file=sys.stderr)
+        sys.exit(2)
+    merged = dict(_FALLBACK_CFG)
+    for k, v in user_cfg.items():
+        if isinstance(v, dict) and isinstance(merged.get(k), dict):
+            merged[k] = {**merged[k], **v}
+        else:
+            merged[k] = v
+    return merged
+
 
 CFG = load_toml()
 
-# ---------- capture ----------
-def cmd_capture(a):
-    inbox = p(CFG["paths"]["inbox"]); inbox.mkdir(parents=True, exist_ok=True)
-    day = datetime.date.today().isoformat()
-    entry = {
-        "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-        "task": a.task, "type": a.type, "domain": a.domain,
-        "subproject": a.subproject or "", "tags": a.tags.split(",") if a.tags else [],
-        "summary": a.summary, "resolution": a.resolution or "", "promoted": False,
-    }
-    with open(inbox / f"{day}.jsonl", "a") as f:
-        f.write(json.dumps(entry) + "\n")
-    warn_if_seam_touched()
-    print(f"captured -> {inbox / (day + '.jsonl')}")
 
-def warn_if_seam_touched():
-    sw = CFG.get("seam_warn", {})
-    if not sw.get("enabled"):
-        return
-    import subprocess
-    try:
-        changed = subprocess.check_output(
-            ["git", "diff", "--name-only", "HEAD"], text=True, cwd=ROOT).split()
-    except Exception:
-        return
-    hits = [c for c in changed if any(c.startswith(w) for w in sw.get("warn_paths", []))]
-    for h in hits:
-        print(f"[warn] touches critical seam: {h} — recall rules before committing.", file=sys.stderr)
+# ---------- git helpers ----------
 
-# ---------- recall ----------
-def cmd_recall(a):
-    rules = []
-    rdir = p(CFG["paths"]["rules"])
-    if rdir.exists():
-        for f in sorted(rdir.glob("RULE-*.json")):
-            try: rules.append(json.loads(f.read_text()))
-            except Exception: pass
-    # also surface recent unpromoted inbox lessons for this domain
-    inbox = p(CFG["paths"]["inbox"])
-    if inbox.exists():
-        for f in sorted(inbox.glob("*.jsonl"))[-7:]:
-            for line in f.read_text().splitlines():
-                try:
-                    e = json.loads(line)
-                    if not e.get("promoted") and e.get("type") == "lesson":
-                        rules.append({"id": "INBOX", "domain": e.get("domain"),
-                                      "tags": e.get("tags", []), "rule": e.get("summary")})
-                except Exception: pass
-    if a.domain:
-        rules = [r for r in rules if r.get("domain") == a.domain]
-    rules = rules[: a.limit]
-    if not rules:
-        print(f"No rules for domain '{a.domain}'."); return
-    if a.format == "json":
-        print(json.dumps(rules, indent=2)); return
-    for r in rules:
-        tags = ",".join(r.get("tags", []))
-        print(f"- [{r.get('id')}] ({r.get('domain')}{':' + tags if tags else ''}) {r.get('rule')}")
+def _git_changed_paths() -> list[str]:
+    """Union of unstaged, staged, untracked, and (if a base exists) committed-not-merged."""
+    if not (ROOT / ".git").exists():
+        return []
+    cmds = [
+        ["git", "diff", "--name-only", "HEAD"],
+        ["git", "diff", "--name-only", "--cached"],
+        ["git", "ls-files", "--others", "--exclude-standard"],
+    ]
+    has_remote = subprocess.run(
+        ["git", "remote"], capture_output=True, text=True, cwd=ROOT
+    ).stdout.strip()
+    if has_remote:
+        for base in ("origin/main", "origin/master"):
+            r = subprocess.run(
+                ["git", "rev-parse", "--verify", base],
+                capture_output=True, cwd=ROOT,
+            )
+            if r.returncode == 0:
+                cmds.append(["git", "diff", "--name-only", f"{base}...HEAD"])
+                break
+    paths: set[str] = set()
+    for c in cmds:
+        try:
+            out = subprocess.check_output(c, text=True, cwd=ROOT)
+        except subprocess.CalledProcessError:
+            continue
+        paths.update(p for p in out.split() if p)
+    return sorted(paths)
 
-# ---------- digest ----------
-def cmd_digest(a):
-    inbox = p(CFG["paths"]["inbox"])
-    window = CFG.get("digest", {}).get("window_days", 7)
-    cutoff = datetime.date.today() - datetime.timedelta(days=window)
-    by_domain, notes = {}, []
-    if inbox.exists():
-        for f in sorted(inbox.glob("*.jsonl")):
-            if datetime.date.fromisoformat(f.stem) < cutoff: continue
-            for line in f.read_text().splitlines():
-                try:
-                    e = json.loads(line)
-                    if e.get("promoted"): continue
-                    d = e.get("domain", "general")
-                    by_domain[d] = by_domain.get(d, 0) + 1
-                    notes.append(e)
-                except Exception: pass
-    print(f"# Harness digest — last {window} days\n")
-    print("## Volume by domain")
-    for d, n in sorted(by_domain.items(), key=lambda x: -x[1]):
-        print(f"- {d}: {n}")
-    print("\n## Unpromoted lessons / failures")
-    for e in notes:
-        if e.get("type") in ("lesson", "failure"):
-            print(f"- [{e.get('domain')}] ({e.get('task')}) {e.get('summary')}")
-    if a.out:
-        outp = p(a.out); outp.parent.mkdir(parents=True, exist_ok=True)
-        # (re-run writing to file in real impl; kept stdout-only here for brevity)
 
-# ---------- promote ----------
-def cmd_promote(a):
-    inbox = p(CFG["paths"]["inbox"]); rdir = p(CFG["paths"]["rules"])
-    rdir.mkdir(parents=True, exist_ok=True)
-    existing = {f.stem for f in rdir.glob("RULE-*.json")}
-    next_n = max([int(s.split("-")[1]) for s in existing if s.split("-")[1].isdigit()] or [0]) + 1
-    candidates = []
-    if inbox.exists():
-        for f in sorted(inbox.glob("*.jsonl")):
-            for line in f.read_text().splitlines():
-                try:
-                    e = json.loads(line)
-                    if not e.get("promoted") and e.get("type") == "lesson":
-                        candidates.append((f, e))
-                except Exception: pass
-    if not candidates:
-        print("No unpromoted lessons in inbox."); return
-    for f, e in candidates:
-        print(f"\n[{e.get('domain')}] {e.get('summary')}")
-        ans = input("Promote to shared rule? [y/N] ").strip().lower()
-        if ans != "y": continue
-        rid = f"RULE-{next_n:03d}"; next_n += 1
-        slug = "-".join(e.get("summary","rule").split()[:5]).lower()
-        rule = {"id": rid, "domain": e.get("domain"), "subproject": e.get("subproject"),
-                "tags": e.get("tags", []), "rule": e.get("summary"),
-                "rationale": e.get("resolution", ""), "source_refs": [],
-                "evidence": [str(f.relative_to(ROOT))],
-                "added": datetime.date.today().isoformat(), "added_by": a.by}
-        (rdir / f"{rid}-{slug}.json").write_text(json.dumps(rule, indent=2))
-        e["promoted"] = True  # mark so digest skips it
-        print(f"  -> wrote {rid}-{slug}.json")
-    print("\nDone. Commit the new rule files + a dated digest.")
-
-# ---------- task ----------
-def cmd_task(a):
-    tdir = p(CFG["paths"]["tasks"])
-    if a.task_cmd == "new":
-        active = tdir / "active"; active.mkdir(parents=True, exist_ok=True)
-        tpl = (tdir / "TEMPLATE.md").read_text()
-        tid = a.id or f"TASK-{int(datetime.datetime.now().timestamp()) % 10000:04d}"
-        slug = "-".join((a.title or "task").split()[:4]).lower()
-        dest = active / f"{tid}-{slug}.md"
-        today = datetime.date.today().isoformat()
-        tpl = (tpl.replace("TASK-XXX", tid).replace('title: ""', f'title: "{a.title}"')
-                  .replace('created: ""', f'created: "{today}"')
-                  .replace('updated: ""', f'updated: "{today}"'))
-        dest.write_text(tpl)
-        print(f"created {dest}")
-    elif a.task_cmd == "update":
-        f = _find_task(a.id)
-        if not f: print(f"task {a.id} not found"); return
-        text = f.read_text()
-        import re
-        if a.status:
-            text = re.sub(r"^status: .*$", f"status: {a.status}", text, flags=re.M)
-        text = re.sub(r"^updated: .*$", f'updated: "{datetime.date.today().isoformat()}"',
-                      text, flags=re.M)
-        f.write_text(text)
-        warn_if_seam_touched()
-        print(f"updated {f.name} -> status={a.status}")
-    elif a.task_cmd == "list":
-        for f in sorted((tdir / "active").glob("*.md")):
-            print(f.name)
-
-def _find_task(tid):
-    for f in (p(CFG["paths"]["tasks"]) / "active").glob(f"{tid}*.md"):
-        return f
+def _domain_for_path(path: str) -> str | None:
+    mapping = CFG.get("domain_paths", {})
+    for domain, prefixes in mapping.items():
+        if any(path.startswith(prefix) for prefix in prefixes):
+            return domain
     return None
 
+
+def _seam_hits() -> list[tuple[str, str | None]]:
+    sw = CFG.get("seam_warn", {})
+    if not sw.get("enabled"):
+        return []
+    warn_paths = sw.get("warn_paths", [])
+    hits = []
+    for p in _git_changed_paths():
+        if any(p.startswith(w) for w in warn_paths):
+            hits.append((p, _domain_for_path(p)))
+    return hits
+
+
+def _warn_if_seam_touched() -> None:
+    for path, domain in _seam_hits():
+        suffix = f" (domain: {domain})" if domain else ""
+        print(f"[warn] touches critical seam: {path}{suffix}", file=sys.stderr)
+
+
+# ---------- promoted set ----------
+
+def _load_promoted() -> set[tuple[str, str]]:
+    p = _p(CFG["paths"]["promoted"])
+    if not p.exists():
+        return set()
+    try:
+        data = json.loads(p.read_text())
+    except Exception:
+        return set()
+    return {(e.get("task", ""), e.get("ts", "")) for e in data.get("promoted", [])}
+
+
+def _append_promoted(task: str, ts: str, rule_id: str) -> None:
+    p = _p(CFG["paths"]["promoted"])
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if p.exists():
+        try:
+            data = json.loads(p.read_text())
+        except Exception:
+            data = {"promoted": []}
+    else:
+        data = {"promoted": []}
+    data["promoted"].append({
+        "task": task, "ts": ts, "rule": rule_id, "promoted_at": _now_iso(),
+    })
+    p.write_text(json.dumps(data, indent=2))
+
+
+# ---------- inbox iteration ----------
+
+def _iter_inbox(window_days: int | None = None) -> list[dict]:
+    inbox = _p(CFG["paths"]["inbox"])
+    if not inbox.exists():
+        return []
+    cutoff = None
+    if window_days is not None:
+        cutoff = datetime.datetime.now(UTC).date() - datetime.timedelta(days=window_days)
+    entries = []
+    for f in sorted(inbox.glob("*.jsonl")):
+        try:
+            file_date = datetime.date.fromisoformat(f.stem)
+        except ValueError:
+            continue
+        if cutoff and file_date < cutoff:
+            continue
+        for line in f.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                e = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            e["_file"] = str(f.relative_to(ROOT))
+            entries.append(e)
+    return entries
+
+
+# ---------- capture ----------
+
+def cmd_capture(a) -> int:
+    inbox = _p(CFG["paths"]["inbox"])
+    inbox.mkdir(parents=True, exist_ok=True)
+    entry = {
+        "ts": _now_iso(),
+        "task": a.task,
+        "type": a.type,
+        "domain": a.domain,
+        "subproject": a.subproject or "",
+        "tags": [t.strip() for t in a.tags.split(",") if t.strip()] if a.tags else [],
+        "summary": a.summary,
+        "resolution": a.resolution or "",
+    }
+    path = inbox / f"{_today_utc()}.jsonl"
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry) + "\n")
+    print(f"captured -> {path.relative_to(ROOT)}")
+    _warn_if_seam_touched()
+    return 0
+
+
+# ---------- recall ----------
+
+def _score(rule: dict, domain: str | None, tags: list[str]) -> int:
+    score = 0
+    if domain and rule.get("domain") == domain:
+        score += 3
+    score += 2 * len(set(rule.get("tags", [])) & set(tags))
+    if rule.get("status", "active") == "active":
+        score += 1
+    return score
+
+
+def cmd_recall(a) -> int:
+    domain = a.domain
+    tags = [t.strip() for t in a.tags.split(",") if t.strip()] if a.tags else []
+    promoted_keys = _load_promoted()
+
+    rules: list[dict] = []
+    rdir = _p(CFG["paths"]["rules"])
+    if rdir.exists():
+        for f in sorted(rdir.glob("RULE-*.json")):
+            try:
+                r = json.loads(f.read_text())
+            except Exception:
+                continue
+            if r.get("status") == "deprecated":
+                continue
+            rules.append(r)
+
+    for e in _iter_inbox(window_days=14):
+        if e.get("type") not in ("lesson", "failure"):
+            continue
+        if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
+            continue
+        rules.append({
+            "id": "INBOX",
+            "domain": e.get("domain"),
+            "tags": e.get("tags", []),
+            "rule": e.get("summary"),
+            "status": "candidate",
+            "_ts": e.get("ts", ""),
+        })
+
+    if domain:
+        rules = [r for r in rules if r.get("domain") == domain]
+
+    rules.sort(
+        key=lambda r: (_score(r, domain, tags), r.get("_ts", ""), r.get("id", "")),
+        reverse=True,
+    )
+    rules = rules[: a.limit]
+
+    if not rules:
+        print(f"No rules for domain '{domain}'.")
+        return 0
+    if a.format == "json":
+        print(json.dumps(rules, indent=2))
+        return 0
+    for r in rules:
+        tags_str = ",".join(r.get("tags", []))
+        status = r.get("status", "active")
+        suffix = status + (f":{tags_str}" if tags_str else "")
+        print(f"- [{r.get('id')}] ({r.get('domain')}, {suffix}) {r.get('rule')}")
+    return 0
+
+
+# ---------- digest ----------
+
+def cmd_digest(a) -> int:
+    window = CFG.get("digest", {}).get("window_days", 7)
+    promoted_keys = _load_promoted()
+    by_domain: dict[str, int] = {}
+    unpromoted: list[dict] = []
+    for e in _iter_inbox(window_days=window):
+        if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
+            continue
+        d = e.get("domain", "general")
+        by_domain[d] = by_domain.get(d, 0) + 1
+        if e.get("type") in ("lesson", "failure"):
+            unpromoted.append(e)
+
+    lines = [f"# Harness digest — last {window} days", ""]
+    lines.append("## Volume by domain")
+    for d, n in sorted(by_domain.items(), key=lambda x: -x[1]):
+        lines.append(f"- {d}: {n}")
+    lines.append("")
+    lines.append("## Unpromoted lessons / failures")
+    if unpromoted:
+        for e in unpromoted:
+            lines.append(f"- [{e.get('domain')}] ({e.get('task')}) {e.get('summary')}")
+    else:
+        lines.append("- (none)")
+    text = "\n".join(lines) + "\n"
+    print(text, end="")
+
+    dest: Path | None = None
+    if a.out:
+        dest = _p(a.out)
+    elif a.week:
+        now = datetime.datetime.now(UTC).isocalendar()
+        dest = _p(CFG["paths"]["digests"]) / f"{now.year}-W{now.week:02d}.md"
+    if dest:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(text)
+        print(f"\nwrote {dest.relative_to(ROOT)}", file=sys.stderr)
+    return 0
+
+
+# ---------- promote ----------
+
+_RULE_REQUIRED = {"id", "domain", "rule", "added", "added_by"}
+_RULE_ALLOWED_STATUS = {"active", "superseded", "deprecated"}
+
+
+def _validate_rule(r: dict) -> list[str]:
+    errs = []
+    for k in _RULE_REQUIRED:
+        if not r.get(k):
+            errs.append(f"missing required field: {k}")
+    status = r.get("status", "active")
+    if status not in _RULE_ALLOWED_STATUS:
+        errs.append(f"invalid status: {status}")
+    return errs
+
+
+def _candidates() -> list[dict]:
+    promoted_keys = _load_promoted()
+    out = []
+    for e in _iter_inbox():
+        if e.get("type") != "lesson":
+            continue
+        if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
+            continue
+        out.append(e)
+    return out
+
+
+def _next_rule_id() -> str:
+    rdir = _p(CFG["paths"]["rules"])
+    nums = []
+    if rdir.exists():
+        for f in rdir.glob("RULE-*.json"):
+            m = re.match(r"RULE-(\d+)", f.stem)
+            if m:
+                nums.append(int(m.group(1)))
+    return f"RULE-{max(nums or [0]) + 1:03d}"
+
+
+def cmd_promote(a) -> int:
+    if a.promote_cmd == "list":
+        cands = _candidates()
+        if not cands:
+            print("No unpromoted lessons in inbox.")
+            return 0
+        for e in cands:
+            key = f"{e.get('task')}@{e.get('ts')}"
+            print(f"- {key}  [{e.get('domain')}]  {e.get('summary')}")
+        return 0
+
+    if a.promote_cmd == "accept":
+        key = a.key
+        if "@" not in key:
+            print("[error] key must be TASK-XXX@ISO-TIMESTAMP", file=sys.stderr)
+            return 2
+        task, ts = key.split("@", 1)
+        match = next(
+            (e for e in _candidates()
+             if e.get("task") == task and e.get("ts") == ts),
+            None,
+        )
+        if not match:
+            print(f"[error] no unpromoted candidate for {key}", file=sys.stderr)
+            return 1
+
+        summary = match.get("summary", "")
+        occurrences, sessions = 0, []
+        first_seen = last_seen = None
+        for e in _iter_inbox():
+            if e.get("summary") != summary:
+                continue
+            occurrences += 1
+            if e.get("task") not in sessions:
+                sessions.append(e.get("task"))
+            t = e.get("ts")
+            if t:
+                if first_seen is None or t < first_seen:
+                    first_seen = t
+                if last_seen is None or t > last_seen:
+                    last_seen = t
+
+        rid = _next_rule_id()
+        slug = re.sub(r"[^a-z0-9-]", "", "-".join(summary.lower().split()[:5])) or "rule"
+        rule = {
+            "id": rid,
+            "domain": match.get("domain"),
+            "subproject": match.get("subproject") or "",
+            "tags": match.get("tags", []),
+            "rule": summary,
+            "rationale": match.get("resolution") or "",
+            "source_refs": [],
+            "status": "active",
+            "supersedes": None,
+            "promotion_evidence": {
+                "occurrences": occurrences,
+                "sessions": sessions,
+                "first_seen": first_seen,
+                "last_seen": last_seen,
+                "independent_sources": len(sessions) >= 2,
+            },
+            "evidence": [{
+                "ts": match.get("ts"), "task": match.get("task"),
+                "summary": summary, "resolution": match.get("resolution") or "",
+            }],
+            "added": _today_utc(),
+            "added_by": a.by,
+        }
+        errs = _validate_rule(rule)
+        if errs:
+            print("[error] rule failed validation:", file=sys.stderr)
+            for e in errs:
+                print(f"  - {e}", file=sys.stderr)
+            return 1
+
+        rdir = _p(CFG["paths"]["rules"])
+        rdir.mkdir(parents=True, exist_ok=True)
+        out = rdir / f"{rid}-{slug}.json"
+        out.write_text(json.dumps(rule, indent=2))
+        _append_promoted(task, ts, rid)
+        print(f"wrote {out.relative_to(ROOT)}")
+        if not rule["source_refs"]:
+            print("note: source_refs is empty. Fill it in before committing.")
+        print("next: commit the rule file and a dated digest.")
+        return 0
+    return 0
+
+
+# ---------- rules ----------
+
+def cmd_rules(a) -> int:
+    rdir = _p(CFG["paths"]["rules"])
+    if a.show:
+        for f in rdir.glob(f"{a.show}*.json"):
+            print(f.read_text())
+            return 0
+        print(f"[error] rule {a.show} not found", file=sys.stderr)
+        return 1
+    if not rdir.exists():
+        print("no rules yet")
+        return 0
+    for f in sorted(rdir.glob("RULE-*.json")):
+        try:
+            r = json.loads(f.read_text())
+        except Exception:
+            continue
+        status = r.get("status", "active")
+        print(f"- [{r.get('id')}] ({status}, {r.get('domain')}) {r.get('rule')}")
+    return 0
+
+
+# ---------- check (pre-commit) ----------
+
+def cmd_check(a) -> int:
+    hits = _seam_hits()
+    if not hits:
+        print("no seam touches detected")
+        return 0
+    print("seam touches detected:", file=sys.stderr)
+    domains: set[str] = set()
+    for path, domain in hits:
+        suffix = f" [{domain}]" if domain else ""
+        print(f"  - {path}{suffix}", file=sys.stderr)
+        if domain:
+            domains.add(domain)
+    if domains:
+        print("", file=sys.stderr)
+        print("recall rules before committing:", file=sys.stderr)
+        for d in sorted(domains):
+            print(f"  harness recall --domain {d}", file=sys.stderr)
+    # Advisory only. Return 0 so pre-commit does not block.
+    return 0
+
+
+# ---------- task ----------
+
+def _active_dir() -> Path:
+    d = _p(CFG["paths"]["tasks"]) / "active"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _next_task_id() -> str:
+    nums = []
+    for f in _active_dir().glob("TASK-*.md"):
+        m = re.match(r"TASK-(\d+)", f.stem)
+        if m:
+            nums.append(int(m.group(1)))
+    return f"TASK-{max(nums or [0]) + 1:04d}"
+
+
+def _find_task(tid: str) -> Path | None:
+    matches = list(_active_dir().glob(f"{tid}-*.md"))
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        print(f"[error] ambiguous task id {tid}: "
+              + ", ".join(m.name for m in matches), file=sys.stderr)
+    return None
+
+
+def cmd_task(a) -> int:
+    if a.task_cmd == "new":
+        tpl_path = _p(CFG["paths"]["tasks"]) / "TEMPLATE.md"
+        tpl = tpl_path.read_text() if tpl_path.exists() else _DEFAULT_TASK_TEMPLATE
+        tid = a.id or _next_task_id()
+        if not re.fullmatch(r"TASK-\d{4}", tid):
+            print(f"[error] task id must match TASK-NNNN, got {tid}", file=sys.stderr)
+            return 2
+        if _find_task(tid):
+            print(f"[error] {tid} already exists", file=sys.stderr)
+            return 1
+        slug = re.sub(r"[^a-z0-9-]", "", "-".join((a.title or "task").lower().split()[:4]))
+        dest = _active_dir() / f"{tid}-{slug}.md"
+        today = _today_utc()
+        text = (tpl
+                .replace("TASK-XXX", tid)
+                .replace('title: ""', f'title: "{a.title or ""}"')
+                .replace('created: ""', f'created: "{today}"')
+                .replace('updated: ""', f'updated: "{today}"'))
+        if a.subproject:
+            text = text.replace('subproject: ""', f'subproject: "{a.subproject}"')
+        dest.write_text(text)
+        print(f"created {dest.relative_to(ROOT)}")
+        return 0
+
+    if a.task_cmd == "update":
+        f = _find_task(a.id)
+        if not f:
+            print(f"[error] task {a.id} not found", file=sys.stderr)
+            return 1
+        text = f.read_text()
+
+        if a.status:
+            gate_statuses = CFG.get("verify", {}).get("gate_statuses", ["READY_FOR_REVIEW"])
+            if a.status in gate_statuses and not a.skip_verify:
+                cmd = CFG.get("verify", {}).get("fast", "make verify-fast")
+                print(f"[gate] running {cmd} before setting status={a.status}...",
+                      file=sys.stderr)
+                r = subprocess.run(cmd, shell=True, cwd=ROOT, text=True,
+                                   capture_output=True)
+                if r.returncode != 0:
+                    print(f"[gate] verification failed (exit {r.returncode})",
+                          file=sys.stderr)
+                    print(r.stdout[-2000:], file=sys.stderr)
+                    print(r.stderr[-2000:], file=sys.stderr)
+                    print("[gate] status NOT changed. Fix and retry, or pass "
+                          "--skip-verify to override (not recommended).",
+                          file=sys.stderr)
+                    return 1
+                print("[gate] verification passed", file=sys.stderr)
+            text = re.sub(r"^status: .*$", f"status: {a.status}", text, flags=re.M)
+
+        text = re.sub(r"^updated: .*$", f'updated: "{_today_utc()}"', text, flags=re.M)
+        f.write_text(text)
+        print(f"updated {f.name}" + (f" -> status={a.status}" if a.status else ""))
+        return 0
+
+    if a.task_cmd == "list":
+        for f in sorted(_active_dir().glob("TASK-*.md")):
+            print(f.name)
+        return 0
+
+    if a.task_cmd == "show":
+        f = _find_task(a.id)
+        if not f:
+            print(f"[error] task {a.id} not found", file=sys.stderr)
+            return 1
+        print(f.read_text())
+        return 0
+    return 0
+
+
+# ---------- corpus ----------
+
+def cmd_corpus(a) -> int:
+    cdir = _p(CFG["paths"]["corpus"])
+    if a.corpus_cmd == "list":
+        if not cdir.exists():
+            print("no corpus scenarios")
+            return 0
+        for f in sorted(cdir.glob("*.json")):
+            try:
+                s = json.loads(f.read_text())
+            except Exception:
+                continue
+            print(f"- [{s.get('id', f.stem)}] {s.get('title', '')}")
+        return 0
+    if a.corpus_cmd == "show":
+        for f in cdir.glob(f"*{a.id}*.json"):
+            print(f.read_text())
+            return 0
+        return 1
+    if a.corpus_cmd == "run":
+        if not cdir.exists():
+            print("no corpus scenarios")
+            return 0
+        passed = failed = 0
+        for f in sorted(cdir.glob("*.json")):
+            try:
+                s = json.loads(f.read_text())
+            except Exception:
+                continue
+            cmd = s.get("command")
+            if not cmd:
+                continue
+            expected = s.get("expect_returncode", 0)
+            r = subprocess.run(cmd, shell=True, cwd=ROOT, text=True,
+                               capture_output=True)
+            ok = r.returncode == expected
+            print(f"[{'PASS' if ok else 'FAIL'}] {s.get('id', f.stem)}")
+            if ok:
+                passed += 1
+            else:
+                failed += 1
+                print(f"       cmd: {cmd}")
+                print(f"       expected rc {expected}, got {r.returncode}")
+                if r.stderr:
+                    print("       stderr: " + r.stderr.strip()[:300])
+        print(f"\n{passed} passed, {failed} failed")
+        return 0 if failed == 0 else 1
+    return 0
+
+
 # ---------- main ----------
-def main():
+
+def main() -> int:
     ap = argparse.ArgumentParser(prog="harness")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    c = sub.add_parser("capture"); c.add_argument("--task", required=True)
-    c.add_argument("--type", default="note", choices=["failure","success","lesson","note"])
-    c.add_argument("--domain", required=True); c.add_argument("--subproject")
-    c.add_argument("--tags"); c.add_argument("--summary", required=True)
-    c.add_argument("--resolution"); c.set_defaults(fn=cmd_capture)
+    c = sub.add_parser("capture")
+    c.add_argument("--task", required=True)
+    c.add_argument("--type", default="note",
+                   choices=["failure", "success", "lesson", "note"])
+    c.add_argument("--domain", required=True)
+    c.add_argument("--subproject")
+    c.add_argument("--tags")
+    c.add_argument("--summary", required=True)
+    c.add_argument("--resolution")
+    c.set_defaults(fn=cmd_capture)
 
-    r = sub.add_parser("recall"); r.add_argument("--domain")
+    r = sub.add_parser("recall")
+    r.add_argument("--domain")
+    r.add_argument("--tags")
     r.add_argument("--limit", type=int, default=5)
-    r.add_argument("--format", default="text", choices=["text","json"])
+    r.add_argument("--format", default="text", choices=["text", "json"])
     r.set_defaults(fn=cmd_recall)
 
-    d = sub.add_parser("digest"); d.add_argument("--week", action="store_true")
-    d.add_argument("--out"); d.set_defaults(fn=cmd_digest)
+    d = sub.add_parser("digest")
+    d.add_argument("--week", action="store_true")
+    d.add_argument("--out")
+    d.set_defaults(fn=cmd_digest)
 
-    pr = sub.add_parser("promote"); pr.add_argument("--by", default="anon")
+    pr = sub.add_parser("promote")
+    psp = pr.add_subparsers(dest="promote_cmd", required=True)
+    psp.add_parser("list")
+    pa = psp.add_parser("accept")
+    pa.add_argument("key")
+    pa.add_argument("--by", default="anon")
     pr.set_defaults(fn=cmd_promote)
 
-    t = sub.add_parser("task"); tsp = t.add_subparsers(dest="task_cmd", required=True)
-    tn = tsp.add_parser("new"); tn.add_argument("--id"); tn.add_argument("--title")
-    tu = tsp.add_parser("update"); tu.add_argument("id")
-    tu.add_argument("--status", choices=["NOT_STARTED","IN_PROGRESS","BLOCKED","READY_FOR_REVIEW"])
+    ru = sub.add_parser("rules")
+    ru.add_argument("--show")
+    ru.set_defaults(fn=cmd_rules)
+
+    ck = sub.add_parser("check")
+    ck.set_defaults(fn=cmd_check)
+
+    t = sub.add_parser("task")
+    tsp = t.add_subparsers(dest="task_cmd", required=True)
+    tn = tsp.add_parser("new")
+    tn.add_argument("--id")
+    tn.add_argument("--title")
+    tn.add_argument("--subproject")
+    tu = tsp.add_parser("update")
+    tu.add_argument("id")
+    tu.add_argument("--status",
+                    choices=["NOT_STARTED", "IN_PROGRESS", "BLOCKED", "READY_FOR_REVIEW"])
+    tu.add_argument("--skip-verify", action="store_true")
     tsp.add_parser("list")
+    ts = tsp.add_parser("show")
+    ts.add_argument("id")
     t.set_defaults(fn=cmd_task)
 
-    a = ap.parse_args(); a.fn(a)
+    co = sub.add_parser("corpus")
+    cosp = co.add_subparsers(dest="corpus_cmd", required=True)
+    cosp.add_parser("list")
+    cos = cosp.add_parser("show")
+    cos.add_argument("id")
+    cosp.add_parser("run")
+    co.set_defaults(fn=cmd_corpus)
+
+    a = ap.parse_args()
+    return a.fn(a) or 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

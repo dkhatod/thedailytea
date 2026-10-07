@@ -3,10 +3,13 @@
 You are an AI coding agent working on **The Daily Tea**: a finite, transparent,
 user-configured, self-hostable newspaper-style aggregator.
 
-Read `docs/ARCHITECTURE.md` for the full system design. Do not guess at
-conventions that file already defines.
+Read `docs/ARCHITECTURE.md` for the full system design. Read `harness/README.md`
+for the harness command contract. Do not guess at conventions those files define.
 
-## Core principles (priority order, §1)
+## Core principles (priority order)
+
+See `docs/ARCHITECTURE.md` (Purpose and principles) for the full text.
+
 1. **Finite** — an edition has an end. No infinite scroll, no live widgets.
 2. **Transparent** — every item answers "why am I here?", every omission
    "why was I left out?". The answer is stored data, not a display-time guess.
@@ -24,58 +27,130 @@ conventions that file already defines.
 2. **Junior-dev model.** You are fast but careless. Prove your work with tests.
    Never merge without verification.
 3. **Subtractive context.** Bigger context = context rot. Do not ask for file
-   dumps. Use `grep`/`read_file` to pull exactly what you need.
+   dumps. Use `grep`/`read_file` to pull exactly what you need. Example: to find
+   a function, use `grep -n 'def my_function' path/`, not a full file read.
 4. **Externalize state.** Chat history is volatile. Durable state lives in Git
    and `harness/tasks/`. Update your task file's terminal status before stopping.
 5. **Sensors over guides.** Reading a rule is not proof. Running the linter and
    tests is proof.
-6. **Be proactive, communicate effectively.** Ask the user clarifying questions. Use ASD-STE100 as a guide for your responses. Write short sentences, use active voice, and keep terminology consistent. Relax the vocabulary rules when they make explanations awkward. Preserve technical precision and uncertainty.
+6. **Be proactive, communicate effectively.** Ask clarifying questions. Use
+   ASD-STE100 as a guide for responses. Short sentences, active voice, consistent
+   terminology. Relax vocabulary rules when they make explanations awkward.
+   Preserve technical precision and uncertainty.
 
 ## Hard invariants (do not violate)
-- **Repo scoping (§7).** Every repository query takes a `user_id`. No unscoped
+
+Each invariant names the file that owns it. When a file and this list disagree,
+the file wins.
+
+- **Repo scoping.** Every repository query takes a `user_id`. No unscoped
   reads. Another user's resource returns 404, not 403.
-- **Immutability (§7).** Never `UPDATE` `editions` or `item_versions`. Append-only.
-- **Plugin boundary (§5, §6).** Plugins import only the plugin SDK. No services,
-  no repositories, no direct DB. Network only via `ctx.http`.
-- **Structured reasons (§8).** Reasons are `{kind, code, params}`. Never prose.
-  A ranker that returns an item without a reason is rejected.
-- **FastAPI internal (§5).** The browser talks only to SvelteKit. FastAPI is on
+  Owner: `docs/data-model.md` (Invariants), `docs/auth-and-api.md` (API
+  conventions).
+- **Immutability.** Never `UPDATE` `editions` or `item_versions`. Append-only.
+  Owner: `docs/data-model.md` (Invariants).
+- **Plugin boundary.** Plugins import only the plugin SDK. No services, no
+  repositories, no direct DB. Network only via `ctx.http`.
+  Owner: `docs/plugins.md` (Installation and trust).
+- **Structured reasons.** Reasons are `{kind, code, params}`. Never prose. A
+  ranker that returns an item without a reason is rejected.
+  Owner: `docs/composition.md` (Ranker interface, Reason codes).
+- **FastAPI internal.** The browser talks only to SvelteKit. FastAPI is on
   the internal network only.
-- **No secret/content logging (§13).** Never log secrets or item content.
+  Owner: `docs/ARCHITECTURE.md` (System overview),
+  `docs/auth-and-api.md` (SvelteKit side).
+- **No secret/content logging.** Never log secrets or item content.
+  Owner: `docs/testing-and-deployment.md` (Observability).
 
-## Context and memory protocol
-Before starting non-trivial work:
-TRIPLE_BACKTICKS bash
-# Recall relevant rules + past failures for the domain you're touching
+## Memory: rules and captures
+
+Rule IDs are a monotonic global counter. Gaps are expected. Do not infer order,
+age, or grouping from the number. `RULE-003` may be the only rule you have.
+
+### Context and memory protocol
+Before non-trivial work, recall relevant rules and past failures:
+
+``` bash
 uv run harness/bin/harness recall --domain plugins --limit 5
-TRIPLE_BACKTICKS
+uv run harness/bin/harness recall --domain plugins --tags import-linter,sdk
+```
 
-While working, keep state in your task file (`harness/tasks/active/`).
-Before stopping, capture what happened and set a terminal status:
-TRIPLE_BACKTICKS bash
+While working, capture failures, lessons, and successes:
+
+``` bash
 uv run harness/bin/harness capture --task TASK-042 --type failure \
     --domain plugins --tags import-linter,sdk \
-    --summary "Imported services directly into plugin.py"
+    --summary "Imported services directly into plugin.py" \
+    --resolution "Refactored to use ctx.http"
+```
 
-uv run harness/bin/harness task update TASK-042 --status READY_FOR_REVIEW
-TRIPLE_BACKTICKS
-
-Memory promotion is done weekly by one designated person. Do not edit
+Memory promotion is done weekly by one designated person, using
+`harness promote list` and `harness promote accept <key>`. Do not edit
 `harness/memory/rules/` directly during normal work.
 
-## Verification (§13 CI gates)
-TRIPLE_BACKTICKS bash
-# Fast loop — run before every commit
-make verify-fast
+## Verification and gates
 
-# Full loop — run before opening a PR (mirrors CI)
-make verify-full
-TRIPLE_BACKTICKS
+``` bash
+make verify-fast   # ruff, Pyrefly, import-linter, pytest (fast), svelte-check
+make verify-full   # adds Vitest, Playwright, OpenAPI drift check, Docker boot
+```
 
-`verify-fast`: ruff, Pyrefly, import-linter, pytest (fast subset), svelte-check.
-`verify-full`: adds Vitest, Playwright, OpenAPI/client drift check, Docker boot.
+`harness task update <id> --status READY_FOR_REVIEW` **runs `make verify-fast`
+automatically** and refuses the transition on failure. Use `--skip-verify` only
+in genuine emergencies; note it in the task file if you do.
+
+`harness check` scans your diff for changes to critical seams and prints
+`recall` commands for the affected domains. It is advisory; it never blocks.
+Wire it into your pre-commit hook. CI is the hard gate.
+
+## Harness tooling map
+- `harness/harness.toml` — config. Defines `seam_warn.warn_paths`,
+  `doc_triggers`, and the `verify` gate commands.
+- `harness/memory/rules/` — promoted rules (JSON).
+- `harness/memory/promoted.json` — the set of inbox captures already promoted.
+- `harness-local/inbox/` — raw captures (JSONL, one file per UTC day).
+  Gitignored and created on demand by `harness capture`.
+- `harness/tasks/active/` — current tasks. `TASK-NNNN-<slug>.md`.
+- `harness/digests/` — weekly digests.
+- `harness/corpus/` — replayable failure scenarios.
+- `docs/adr/` — architecture decision records, destination for `gated` and
+  `spec` doc triggers.
+
+## Root dotfiles and tool directories
+These are committed on purpose. They are shared project configuration, not
+your personal setup. Nothing here is machine-specific.
+
+- `.pi/mcp.json` — MCP servers every contributor gets (currently the Svelte
+  documentation and autofixer server). Edit it to change the team's tooling.
+- `.agents/skills/` — Svelte 5 skills the coding agent loads. Reference
+  material, not application code. Nothing in `backend/` or `frontend/` imports
+  it.
+- `.python-version` — the pinned interpreter. Committed so that you, your
+  teammates and CI run the same Python. Do not gitignore it.
+- `.env.example` — the template for `.env`. `.env` itself is gitignored and is
+  the only file holding real values.
+- `.gitignore`, `.dockerignore` — ignore rules. The Docker one keeps secrets
+  and the frontend out of the backend build context.
+
+Everything else dotted at the root is generated and gitignored: `.venv/`,
+`.git/`, and `.cache/` (which holds the ruff, pytest and import-linter caches,
+redirected there so they do not litter the root).
+
+Per-developer config belongs in a gitignored path, never in a committed one.
+Your editor and OS files (`.vscode/`, `.idea/`, `.DS_Store`, `.envrc`) are
+already ignored.
+
+## Doc triggers (`harness.toml`)
+When your diff touches certain paths, act on the tier:
+- **auto** — CI regenerates (OpenAPI client, migration digest). Do nothing manual.
+- **gated** — draft an ADR in `docs/adr/`; a human merges it alongside the code.
+- **spec** — stop. Touches a reserved seam in `docs/extension-seams.md`.
+  Requires an ADR plus human review before you continue. Do not merge code in
+  this tier without an accepted ADR.
 
 ## Task lifecycle
 - One task = one branch = one file in `harness/tasks/active/`.
-- Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, READY_FOR_REVIEW. Never half-states.
-- When a PR merges, the task file is moved to `harness/tasks/done/` or deleted.
+- Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, READY_FOR_REVIEW.
+- Fill `Claims`, `Artifacts`, `Blockers`, and `Terminal Status` before setting
+  READY_FOR_REVIEW. The verification gate requires a passing `make verify-fast`.
+- When a PR merges, move the task file to `harness/tasks/done/` or delete it.
