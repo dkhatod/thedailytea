@@ -1,0 +1,78 @@
+# =============================================================================
+# Docker build context — keep it small and secret-free
+# =============================================================================
+# A large context slows every build. A secret in the context can end up in a
+# layer, where it survives even if a later layer deletes the file. §13: never
+# ship secrets in an image.
+# =============================================================================
+
+# --- Secrets and local configuration ---------------------------------------
+# Excluded from the image, but the app still needs them at RUNTIME. Compose
+# passes them via `environment:`. Baking them in would make one image
+# unusable for a second instance.
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+credentials.json
+service-account*.json
+
+# --- Version control ---------------------------------------------------------
+.git
+.gitignore
+.gitattributes
+
+# --- Python ------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.pyrefly/
+.import_linter_cache/
+.coverage
+htmlcov/
+
+# --- Tests -------------------------------------------------------------------
+# §13: tests run in CI against a real Postgres, not inside the release image.
+# testcontainers needs a Docker socket, which the runtime image must not have.
+backend/tests/
+
+# --- Frontend -----------------------------------------------------------------
+# Built as its own image. Including it here would invalidate the backend
+# dependency layer on every frontend edit.
+frontend/
+node_modules/
+.svelte-kit/
+
+# --- Local runtime ------------------------------------------------------------
+*.log
+tmp/
+.DS_Store
+models/
+harness-local/
+harness/
+
+# --- Editor / agent -----------------------------------------------------------
+.vscode/
+.idea/
+.zed/
+.cursor/
+.claude/
+.agents/
+.pi/
+
+# --- Docs ---------------------------------------------------------------------
+# Not needed to run, and keeping them out keeps the context small.
+#
+# README.md is deliberately NOT excluded: pyproject.toml declares
+# `readme = "README.md"`, so hatchling fails the build without it. Excluding
+# `*.md` wholesale breaks the image.
+docs/
+*.md
+!README.md

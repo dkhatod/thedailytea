@@ -1,0 +1,178 @@
+# =============================================================================
+# The Daily Tea — local development and self-hosting (§13)
+# =============================================================================
+# Two uses, one file:
+#
+#   DEVELOPERS. One command gives you the only container you need day to day:
+#
+#       docker compose up -d postgres
+#       uv run uvicorn app.main:app --reload     # native
+#       cd frontend && npm run dev               # native
+#
+#   §13: develop with `uv` and the Vite dev server natively; a container per
+#   source file change costs more than it saves. Each developer needs their own
+#   database, because a shared one causes migration collisions and workers
+#   claiming each other's jobs.
+#
+#   SELF-HOSTERS. Run the whole stack:
+#
+#       docker compose --profile app up -d
+#
+#   The bundled Postgres is behind the `postgres` profile, so an operator can
+#   point at any remote database through DATABASE_URL instead (§13).
+#
+# Docker-compatible runtimes (OrbStack, Colima, Podman) work unchanged. This
+# file uses no vendor-specific features.
+# =============================================================================
+
+name: thedailytea
+
+services:
+  # ---------------------------------------------------------------------------
+  # Database. Pinned to Postgres 17 on purpose (§13): Supabase runs 17, and the
+  # dev database must match what operators run. PostgreSQL 18 exists, but a
+  # version skew between a developer's Supabase project and this container
+  # produces migration failures that look like code bugs.
+  #
+  # The queue, FOR UPDATE SKIP LOCKED, RESTRICT rules and advisory locks are
+  # Postgres semantics. §13 forbids SQLite in tests for this reason.
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dailytea}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dailytea}
+      POSTGRES_DB: ${POSTGRES_DB:-dailytea}
+      # Deterministic collation: a container and a remote server must sort
+      # identically, or ordering tests pass locally and fail on Supabase.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      # Bound to loopback only. A database reachable from the network is a
+      # surprise nobody wants; use an SSH tunnel if you need remote access.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # `pg_isready` alone returns success during initdb, so `migrate` could
+      # start against a database that is not accepting queries yet. Checking
+      # the real database by name avoids that race.
+      test: >-
+        pg_isready
+        -U ${POSTGRES_USER:-dailytea}
+        -d ${POSTGRES_DB:-dailytea}
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    profiles: ["postgres", "app"]
+
+  # ---------------------------------------------------------------------------
+  # Migrations. Runs once, before api and worker start (§13), guarded by a
+  # Postgres advisory lock so several containers starting at once are
+  # serialised.
+  #
+  # Uses DATABASE_DIRECT_URL, never DATABASE_URL: a transaction-mode pooler
+  # cannot hold a session-level advisory lock (§13), so running this against a
+  # pooled connection would provide no protection at all.
+  # ---------------------------------------------------------------------------
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "scripts/migrate.py"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}
+      SECRETS_KEY: ${SECRETS_KEY:?set SECRETS_KEY in .env}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    profiles: ["app"]
+
+  # ---------------------------------------------------------------------------
+  # api and worker run the SAME image with different commands (§5).
+  # ---------------------------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}
+      SECRETS_KEY: ${SECRETS_KEY:?set SECRETS_KEY in .env}
+      SIGNUP_MODE: ${SIGNUP_MODE:-open}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      TIMEZONE: ${TIMEZONE:-UTC}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      # Internal only in production (§5): the browser talks to SvelteKit, never
+      # to FastAPI. Exposed on loopback for local debugging; the reverse proxy
+      # in a real deployment does not publish this at all.
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    healthcheck:
+      # Liveness only. /readyz additionally checks the database and migration
+      # state (§13) and is used by the boot smoke test in CI.
+      test: >-
+        python -c
+        "import urllib.request, sys;
+        sys.exit(0 if urllib.request.urlopen(
+        'http://127.0.0.1:8000/healthz').status == 200 else 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    profiles: ["app"]
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}
+      SECRETS_KEY: ${SECRETS_KEY:?set SECRETS_KEY in .env}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      # Unset in hosted deployments (§6): an operator who does not set it gets
+      # built-in plugins only.
+      PLUGINS_DIR: ${PLUGINS_DIR:-}
+      MODELS_DIR: ${MODELS_DIR:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # No ports. The worker has no HTTP surface (§10).
+    # No healthcheck endpoint either; it writes a worker_heartbeat row instead
+    # (§7), which the admin ops page reads.
+    profiles: ["app"]
+
+  # ---------------------------------------------------------------------------
+  # web (SvelteKit). The only publicly exposed service (§5, §13). It server-
+  # renders every page, proxies /api to FastAPI, and forwards the session
+  # cookie. FastAPI stays on the internal network.
+  # ---------------------------------------------------------------------------
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    environment:
+      # Internal service name, not a public URL: this is the network the
+      # SvelteKit server uses to reach FastAPI.
+      INTERNAL_API_URL: ${INTERNAL_API_URL:-http://api:8000}
+      ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+      PORT: "3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    profiles: ["app"]
+
+volumes:
+  postgres-data:
+    # Named volume managed by the runtime. Not committed (§13).

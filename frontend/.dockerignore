@@ -1,0 +1,51 @@
+# =============================================================================
+# Frontend Docker build context
+# =============================================================================
+# This file is separate from the repository-root .dockerignore because
+# compose builds `web` from ./frontend, and a .dockerignore only applies to its
+# own build context.
+# =============================================================================
+
+# --- Dependencies ------------------------------------------------------------
+# Reinstalled in the image with `npm ci`. Copying node_modules from the host
+# would ship platform-specific binaries built for macOS into a Linux image.
+node_modules/
+
+# --- Build output ------------------------------------------------------------
+# Rebuilt inside the image. A stale .svelte-kit from a dev machine can mask a
+# genuine build failure.
+.svelte-kit/
+build/
+.output/
+.vite/
+
+# --- Testing ----------------------------------------------------------------
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.vitest/
+coverage/
+
+# --- Secrets and local configuration ----------------------------------------
+.env
+.env.*
+!.env.example
+
+# --- Version control ---------------------------------------------------------
+.git
+.gitignore
+
+# --- Editor / agent ----------------------------------------------------------
+.vscode/
+.idea/
+.zed/
+.cursor/
+.claude/
+
+# --- OS ----------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+
+# --- Docs --------------------------------------------------------------------
+README.md

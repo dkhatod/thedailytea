@@ -111,6 +111,13 @@ lerna-debug.log*
 # SvelteKit build output and generated artifacts
 .svelte-kit/
 build/
+# Vite writes these when the config changes under a running dev server.
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+# Deployment targets, ignored so an experiment does not commit provider config.
+.wrangler/
+.vercel/
+.netlify/
 dist/
 .output/
 .vercel/
