@@ -23,9 +23,11 @@ harness-local/
 
 
 # --- Local decision models (post-MVP, §12) ---------------------------------
-models/
-!models/README.md
-!models/.gitkeep
+# Anchored to the repo root on purpose. A bare `models/` would also match
+# backend/app/models/, which is an application layer (§5) and must be tracked.
+/models/
+!/models/README.md
+!/models/.gitkeep
 
 
 # --- Environment and secrets -----------------------------------------------
