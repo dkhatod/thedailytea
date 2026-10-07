@@ -35,7 +35,7 @@ sequenceDiagram
     participant Wk as worker
     participant P  as plugin
 
-    U->>W: POST /onboarding (email, password, timezone, interests, sources)
+    U->>W: POST /onboarding (username, password, timezone, interests, sources)
     W->>A: POST /v1/onboarding
     A->>DB: BEGIN
     A->>DB: INSERT users

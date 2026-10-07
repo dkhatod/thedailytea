@@ -9,7 +9,8 @@ onboarding and settings cannot drift apart. Every step can be skipped.
 
 ## 1. Steps
 
-1. **Account:** email, password, timezone (detected, editable).
+1. **Account:** username, password, timezone (detected, editable). Email is
+   optional and editable later in settings (ADR-0001).
 2. **Interests:** a pick-list of catalog tags.
 3. **Sources:** catalog entries matching the interests, pre-checked. The user
    can untick any entry. With no interests chosen, the default starter set is

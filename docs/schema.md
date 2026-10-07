@@ -59,7 +59,8 @@ erDiagram
 
     users {
         uuid id PK
-        text email UK
+        text username UK
+        text email UK_null
         text password_hash
         text timezone
         text[] interests
@@ -135,7 +136,9 @@ which use `BIGSERIAL`). All times are `TIMESTAMPTZ` in UTC.
 ``` sql
 CREATE TABLE users (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    email           TEXT NOT NULL UNIQUE,
+    username        TEXT NOT NULL UNIQUE
+                    CHECK (username ~ '^[a-z0-9_]{3,24}$' AND username <> 'admin'),
+    email           TEXT,
     password_hash   TEXT NOT NULL,
     timezone        TEXT NOT NULL DEFAULT 'UTC',
     interests       TEXT[] NOT NULL DEFAULT '{}',
@@ -145,6 +148,11 @@ CREATE TABLE users (
     disabled_at     TIMESTAMPTZ,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Identifier rules from ADR-0001: username is primary (unique, lowercase,
+-- case-insensitive, `admin` reserved). Email is optional; unique when set,
+-- so it stays usable for a future Mailer without being mandatory.
+CREATE UNIQUE INDEX users_email_key ON users (email) WHERE email IS NOT NULL;
 
 CREATE TABLE sessions (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),

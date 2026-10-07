@@ -20,8 +20,10 @@ users ─┬─ sessions
 
 ## 2. Identity and instance
 
-- `users`: email, password hash, timezone, `interests` (text array), `role`
-  (`user` | `admin`), `onboarded_at`, disabled flag.
+- `users`: username (unique; `^[a-z0-9_]{3,24}$`, lowercase, `admin` reserved;
+  ADR-0001), optional email (unique when set), password hash, timezone,
+  `interests` (text array), `role` (`user` | `admin`), `onboarded_at`,
+  disabled flag.
 - `sessions`: hashed token, user, expiry, last seen.
 - `invites`: hashed token, creator, expiry, used-by.
 - `instance_settings`: signup mode, default quotas. Environment variables supply
