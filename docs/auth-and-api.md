@@ -14,12 +14,12 @@
 - **CSRF:** `SameSite=Lax` plus an `Origin` check on every state-changing
   request, enforced in the SvelteKit proxy and again in FastAPI.
 - **Brute force:** per-account and per-IP login throttling with counters in
-  Postgres. Failure responses are uniform and do not reveal whether an email is
-  registered.
+  Postgres. Failure responses are uniform and do not reveal whether a
+  username is registered.
 - **How FastAPI trusts requests:** it is internal-only, and the session cookie
   forwarded by the SvelteKit proxy is the credential. The worker has no HTTP
   surface.
-- **`AuthProvider` interface:** email and password is the only implementation.
+- **`AuthProvider` interface:** username and password is the only implementation.
   OAuth/OIDC or passkeys can be added behind it.
 
 ## 2. Roles

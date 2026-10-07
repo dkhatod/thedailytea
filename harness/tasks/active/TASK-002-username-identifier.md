@@ -52,10 +52,20 @@ the migration, and the affected docs all agree, and `make verify-fast` passes.
 - 2026-10-07: Branch created; ADR-0001 drafted (proposed). Cloud dev DB
   inspected: `public.users` matches current docs DDL (email NOT NULL);
   Supabase platform `auth` schema is unused by this app.
+- 2026-10-07: Implemented. docs/schema.md DDL + ER updated; data-model.md,
+  auth-and-api.md, onboarding.md, user-flows.md updated. Idempotent migration
+  `20261007_1358_a1b2c3d4e5f6_users_username_identifier.py` applied to cloud
+  DB (found and handled a third DB shape: unique index on `lower(email)`).
+  CHECK verified live (accepts `ok_user`, rejects `admin`, short, >24, bad
+  charset). ruff + pyrefly + import-linter + pytest (85 passed) all clean.
+  `make verify-fast` fails only at `check-scaffold` (foundation 9/22 pieces,
+  pre-existing, PLAN-foundation.md).
 
 ## Artifacts
 - docs/adr/0001-username-primary-identifier.md
-- <migration file, PR URL — fill at terminal status>
+- backend/migrations/versions/20261007_1358_a1b2c3d4e5f6_users_username_identifier.py
+- docs: schema.md, data-model.md, auth-and-api.md, onboarding.md, user-flows.md
+- <PR URL — fill at terminal status>
 
 ## Claims
 <!-- Structured, verifiable assertions. Fill in at terminal status. -->
@@ -66,8 +76,10 @@ the migration, and the affected docs all agree, and `make verify-fast` passes.
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** All plan steps 1-5 done. `make verify-fast` blocked only
+  by pre-existing `check-scaffold` (foundation 9/22); every quality gate
+  (ruff, pyrefly, import-linter, pytest 85 passed) is clean on this branch.
+- **Next action:** Human review + merge; set ADR-0001 to accepted on merge.
 - **PR:**
 - **Merge commit:**
 
