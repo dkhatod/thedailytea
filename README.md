@@ -10,6 +10,14 @@ scroll. Every item can answer "why am I here?", and every omission can answer
 Full design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Read it before
 changing anything; it defines the conventions this repository follows.
 
+## What it is, in one paragraph
+
+A user creates a **paper**. A paper links **sources**, which are plugin
+instances with config. A background **worker** fetches each source into a
+**pool** of immutable item versions. A **composer** selects from the pool into
+an immutable **edition**. The UI reads editions, never the pool. That is the
+whole shape. Everything else is auth, layout, or a reserved seam.
+
 ## Setup
 
 Requires [uv](https://docs.astral.sh/uv/), Node.js 24+, and a Docker-compatible
@@ -57,20 +65,97 @@ docker compose up -d postgres
 
 </details>
 
-### Using Supabase instead of the container
+### Choosing a database
 
-§4 permits a hosted Postgres in development. Supabase works, with two caveats:
+**A local container is the default.** `setup.py` starts it for you, and
+`docker compose up -d postgres` starts it by hand. You do not have to think
+about it.
 
-- `DATABASE_DIRECT_URL` is **required**. A transaction-mode pooler (port 6543)
-  cannot hold the advisory lock that serialises migrations (§13). Set it to the
-  direct connection on port 5432.
-- Use a **separate database for tests**. A shared one causes migration
-  collisions and two workers claiming the same jobs (§13).
+**The shared cloud database is optional, and it is a test box.** Use it to
+skip Docker, to check a migration against the team's runtime, or to reproduce
+something that only happens there. Do not treat it as your development
+database: it is shared, its contents are disposable, and someone may truncate
+it without telling you.
+
+Neither choice is required of you. Nothing in the workflow depends on which
+one you pick, and no task belongs to one of them.
+
+**Switching takes one command.** Both database URLs are already in `.env`, one
+active and one commented out. `.env.example` defines `dbcloud` and `dblocal`
+shell functions that swap the comment markers. Save them in your shell profile
+and switching becomes:
+
+```bash
+dbcloud    # use the shared cloud database
+dblocal    # go back to the local container
+```
+
+To switch by hand, comment out one URL and uncomment the other. Change
+`DATABASE_URL` **and** `DATABASE_DIRECT_URL` together: they are a pair, and a
+mismatch sends migrations to a different database than the app reads. Both
+functions already do this correctly.
+
+Restart the API after switching. The Postgres container does not need
+restarting, and nothing else changes.
+
+Two caveats about the cloud database:
+
+- `DATABASE_DIRECT_URL` is **required** when the host is a transaction-mode
+  pooler (Supabase port 6543, and similar). The pooler cannot hold the
+  advisory lock that serialises migrations
+  (`docs/testing-and-deployment.md`, Deployment). Set it to the direct
+  connection on port 5432.
+- CI uses its own database. Do not point CI at the shared instance. Test data
+  would pollute it, and CI migrations would race yours.
+
+## Understanding the system
+
+Start at [`docs/README.md`](docs/README.md). It indexes every document and says
+which one owns which topic.
+
+The short version, in order:
+
+1. `docs/ARCHITECTURE.md` — the shape of the system. Purpose, principles,
+   glossary, system overview.
+2. `docs/data-model.md` — the invariants and the retention rules.
+3. `docs/schema.md` — the tables and the ER diagram. Everything else is built
+   on this.
+4. `docs/plugins.md` — how a plugin fetches and normalizes items.
+5. `docs/composition.md` — how the composer turns the pool into an edition.
+
+`docs/decisions.md` explains why each choice was made. Short entries. Read it
+when something seems odd. Everything else in `docs/` is reference.
 
 ## Development
 
-Each developer runs their own database. Docker is a convenience, not a
-requirement; a locally installed Postgres works too.
+Development runs against a **local Postgres container** by default. You do not
+have to own a database, and you do not have to run one: `setup.py` starts it,
+and `docker compose up -d postgres` does the same by hand. See "Choosing a
+database" above to point at the shared cloud database instead.
+
+The reason local is the default is not isolation for its own sake. It is that a
+shared development database makes the failure modes ambiguous: you cannot tell
+your migration from a teammate's, and you cannot tell your job from theirs. A
+local database removes the question. The cloud database is still there for
+testing against the real runtime.
+
+**One worker per database.** `FOR UPDATE SKIP LOCKED` stops two workers from
+doing the same job. It does not stop one worker from claiming another
+developer's job. On a shared database that looks like broken code: your
+teammate's worker consumed the job, so your run reports nothing.
+
+The worker enforces a habit rather than a rule. It refuses to start unless
+`RUN_WORKER=1` is set, so a stray `python -m app.worker` cannot quietly claim
+someone else's jobs:
+
+```bash
+RUN_WORKER=1 uv run python -m app.worker
+```
+
+The guard does not care which database you use. It exists because "I started a
+worker by accident" costs more to debug than it costs to type one variable.
+Against your own local database the guard is harmless; against the shared one
+it is the difference between a clear result and a confusing one.
 
 | Command | What it does |
 |---|---|
@@ -84,10 +169,35 @@ requirement; a locally installed Postgres works too.
 pieces and the plan step that delivers them. That is deliberate: a red loop
 tells you something real.
 
+## Anti-patterns
+
+These are the mistakes that get PRs rejected. Read them once before you write
+code.
+
+- **Do not update `item_versions` or `editions`.** Append-only.
+  See `docs/schema.md`.
+- **Do not write a repository query without a `user_id` scope.** Another
+  user's resource returns 404, not 403.
+- **Do not import services into a plugin.** The plugin SDK and `ctx.http`
+  only. See `docs/plugins.md`.
+- **Do not return prose reasons.** Reasons are `{kind, code, params}`.
+  See `docs/composition.md`.
+- **Do not bypass the fetch layer.** No `httpx`, `requests`, or `urllib` in
+  a plugin.
+- **Do not add a new layout `style` value.** The enum is closed
+  (`lead`, `list`, `grid`, `compact`).
+- **Do not add a new composer stage.** The stage list is closed. An ADR is
+  required.
+- **Do not log secrets or item content.**
+- **Do not talk to FastAPI from the browser.** SvelteKit only.
+
+If a doc is wrong, fix it in the same PR as the code that made it wrong.
+
 ## Releases and self-hosting
 
 Development is native. Releases are container images, built and booted by CI on
-every pull request so the Dockerfiles cannot rot (§13).
+every pull request so the Dockerfiles cannot rot
+(`docs/testing-and-deployment.md`, Deployment).
 
 ```bash
 docker compose --profile app up -d     # the whole stack
@@ -104,8 +214,9 @@ Two things to know before exposing an instance publicly:
 2. **Back up `SECRETS_KEY` separately from the database.** Without it, stored
    source secrets are unrecoverable.
 
-TLS, the reverse proxy, and backups are operator responsibilities (§13). Only
-the web service is exposed; the API stays on the internal network.
+TLS, the reverse proxy, and backups are operator responsibilities
+(`docs/testing-and-deployment.md`, Operator responsibilities). Only the web
+service is exposed; the API stays on the internal network.
 
 ## Layout
 
@@ -114,9 +225,9 @@ backend/     FastAPI app, worker, migrations, tests
 frontend/    SvelteKit app (server-rendered, Tailwind v4)
 plugins/     First-party plugins (rss, web_scrape)
 scripts/     Migration runner, OpenAPI export, catalog and layout validators
-catalog/     Versioned starter sources (§11)
-layouts/     Layout presets: front_page, single_column, compact (§9)
-docs/        ARCHITECTURE.md, KNOWN-ISSUES.md
+catalog/     Versioned starter sources (docs/onboarding.md)
+layouts/     Layout presets: front_page, single_column, compact (docs/layout-and-rendering.md)
+docs/        ARCHITECTURE.md, schema.md, KNOWN-ISSUES.md
 harness/     Agentic engineering harness: rules, tasks, memory
 ```
 

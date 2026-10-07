@@ -10,9 +10,10 @@
 #       cd frontend && npm run dev               # native
 #
 #   §13: develop with `uv` and the Vite dev server natively; a container per
-#   source file change costs more than it saves. Each developer needs their own
-#   database, because a shared one causes migration collisions and workers
-#   claiming each other's jobs.
+#   source file change costs more than it saves. This container is the default
+#   development database, and no developer is required to own one. A shared
+#   database makes failures ambiguous (migration collisions, workers claiming
+#   each other's jobs); see README.md, "Choosing a database".
 #
 #   SELF-HOSTERS. Run the whole stack:
 #
