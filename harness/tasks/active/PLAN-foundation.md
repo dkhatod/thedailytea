@@ -114,12 +114,37 @@ Known cosmetic issue: the editor LSP reports `Import "pytest" could not be resol
 `test_architecture.py`. It is stale — `uv run pytest` collects and passes 11 tests, and
 `uv run pyrefly check .` reports 0 errors. Not a code defect.
 
-### Step 2 — `app/config.py`
+### Step 2 — `app/config.py`  [DONE]
 One `Settings(BaseSettings)` object. Required with no defaults: `DATABASE_URL`,
 `SECRETS_KEY`. Defaulted: `DATABASE_DIRECT_URL` (= `DATABASE_URL`), `SIGNUP_MODE=open`,
 `PLUGINS_DIR=""`, `MODELS_DIR=""`, and the caps (§10). **Fail-fast**: raise at import
 if `SECRETS_KEY` is missing or under 32 bytes. Test: `tests/test_config.py` asserts
 a missing key raises.
+
+**Landed**, with 50 tests. Four defects found while testing:
+
+1. **`SECRETS_KEY` was validated inside pydantic, which leaks it.** Pydantic appends
+   `input_value='<the key>'` to every `ValidationError`, so a short key would have been
+   written to logs (§13). The check now raises `SecretsKeyTooShort` outside pydantic's
+   error formatter. A second edit had dropped the `@model_validator` decorator, so the
+   check initially never ran at all — the test caught that too.
+2. **`extra="forbid"` does not reject unknown environment variables.** pydantic-settings
+   filters the environment to known field names *before* validation, so a typo like
+   `TDT_DATABSE_URL` fell back to its default silently. §10 requires fail-fast, so
+   `TDT_`-prefixed names are now checked explicitly. Only that prefix is policed: the
+   bare names (`DATABASE_URL`, ...) collide with unrelated tooling in a developer shell.
+3. **Two tests could not fail.** One used a 32-character "too short" key and another a
+   36-byte "short" one; both were over the limit, so neither exercised the rule its name
+   claimed. Fixed, and a byte-vs-character test added.
+4. **`.gitignore` had a bare `models/`** (for local decision models, §12) which also
+   matched `backend/app/models/` — an application layer from §5. The package was created
+   but silently never committed, and **a pristine clone failed `test_layers_match_plan`**.
+   Now anchored as `/models/`. Found by cloning the repo rather than trusting the working
+   tree.
+
+Note: the editor LSP reports `reportMissingImports` for `pydantic`, `pytest` and
+`app.config`. It is stale cache. Pyright run directly in a fresh process reports 0 errors
+and 0 `reportMissingImports` for the same files, and Pyrefly reports 0 errors.
 
 ### Step 3 — `app/db.py` + Alembic
 Async engine on `DATABASE_URL`; Alembic runs on `DATABASE_DIRECT_URL` in sync mode
@@ -244,13 +269,20 @@ report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
   `verify-*` and `docs-*` now fail with an explicit step-by-step gap list.
 - 2026-10-07: **Step 1 done.** `pyproject.toml` + `uv.lock` (59 packages), layer packages,
   `[tool.importlinter]` with 5 contracts, `[tool.pyright]` venv config, and
-  `backend/tests/test_architecture.py` (11 tests). `verify-fast` backend half is green:
-  ruff check + format clean, pyrefly 0 errors, 5 contracts kept, 11 tests pass.
-  Two false-green traps found and closed (no-arg `import-linter`; empty contract set).
+  `backend/tests/test_architecture.py` (11 tests). Two false-green traps closed
+  (no-arg `import-linter`; empty contract set).
+- 2026-10-07: **Git identity fixed.** No `user.name`/`user.email` was configured, so both
+  commits used the macOS account (`dkat@dhruvs-MacBook-Pro.local`). Set globally to
+  `Dhruv Khatod <55032683+dkhatod@users.noreply.github.com>`, then rewrote and
+  force-pushed the two existing commits. Verified tree and message hashes unchanged.
+- 2026-10-07: **Step 2 done.** `backend/app/config.py` + 50 tests. Four defects fixed,
+  including a §13 secret leak via pydantic's `input_value` echo, and a `.gitignore`
+  pattern that silently excluded `backend/app/models/` (found by cloning the repo).
 
 ## Terminal Status
-- **Current state:** Step 1 complete and verified. Steps 2–13 not started.
-  `make verify-fast` is red only at `check-scaffold` (steps 2, 9, 13 missing) — by design.
-- **Next action:** Step 2 — `backend/app/config.py`, a typed `Settings` that fails fast on
-  a missing or short `SECRETS_KEY`, plus `backend/tests/test_config.py`.
+- **Current state:** Steps 1–2 complete and verified on `main`, pushed to `origin`.
+  `make verify-fast` is red only at `check-scaffold` (steps 3, 9, 13 missing) — by design.
+- **Next action:** Step 3 — `backend/app/db.py` (async engine on `DATABASE_URL`), Alembic
+  reading `DATABASE_DIRECT_URL` in sync mode, and `scripts/migrate.py` guarding migration
+  runs with a Postgres advisory lock (§13).
 - **Blockers:** none.
