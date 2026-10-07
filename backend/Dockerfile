@@ -19,7 +19,11 @@ FROM python:3.13-slim-bookworm AS build
 
 # Copy the uv binary from its official image rather than piping a curl into sh:
 # a pinned image digest is reproducible and needs no network fetch at build time.
-COPY --from=ghcr.io/astral-sh/uv:0.9.7 /uv /uvx /bin/
+#
+# Keep this in step with the uv version developers run (`uv --version`). uv
+# writes uv.lock in a format tied to its own version, so an older uv in the
+# image can fail on a lockfile a newer one produced.
+COPY --from=ghcr.io/astral-sh/uv:0.12.19 /uv /uvx /bin/
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \

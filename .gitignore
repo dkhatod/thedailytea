@@ -63,7 +63,10 @@ eggs/
 venv/
 env/
 ENV/
-.python-version
+# A committed version pin, NOT machine-specific: it keeps every developer and CI
+# on the same interpreter, and uv reads it when creating .venv. Local overrides
+# belong in a per-developer mechanism (e.g. `uv run --python`), not here.
+# Therefore .python-version is deliberately NOT ignored.
 .tox/
 .nox/
 .hypothesis/
