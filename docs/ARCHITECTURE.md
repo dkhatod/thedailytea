@@ -436,7 +436,6 @@ Principle: make the right things additive, and reserve now only what is cheap no
 | Printable layout | §9 |
 | Newspaper-like, simple, distraction-free UI | §9 |
 | Access prior newspapers | §7, §9 |
-| *(empty final bullet in the original MVP list)* | **Not designed. Awaiting input from the project owner.** |
 
 The MVP is large, and the implementation plan is expected to split into sub-projects, each with its own plan and implementation cycle:
 1. **Foundation:** repo, tooling, CI, database, migrations, auth, roles, config.

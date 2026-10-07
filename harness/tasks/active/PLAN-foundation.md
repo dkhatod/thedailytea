@@ -1,0 +1,234 @@
+---
+id: TASK-001
+title: "Foundation sub-project: repo, tooling, CI, database, auth, roles, config"
+owner: dkat
+branch: foundation/repo-scaffold
+status: NOT_STARTED
+subproject: foundation
+created: "2026-10-07"
+updated: "2026-10-07"
+---
+
+## PLAN — Foundation (§14.1)
+
+Scope source: `docs/ARCHITECTURE.md` §4 (stack), §5 (layering), §7 (data model),
+§10 (auth/config), §13 (CI gates, deployment).
+
+This plan covers **sub-project 1 of 5** only: repo, tooling, CI, database,
+migrations, auth, roles, config. It ships no product feature. Its job is to make
+the invariants in §5, §7 and §13 mechanically enforced *before* domain code
+exists, because those are the things that are cheap now and painful to retrofit.
+
+## Decisions already taken
+
+| Decision | Choice | Rationale |
+|---|---|---|
+| DB driver (open item §16) | **psycopg 3, async** (`psycopg[binary,pool]`) | One driver serves Alembic (sync mode) and the app (async mode). No asyncpg. Keeps dep count lean per principle 7. |
+| Plugin folders in first commit | **Yes** | The `import-linter` plugin boundary must exist before any code can violate it. |
+| Postgres in tests | **Real Postgres, never SQLite** | §13. `SKIP_LOCKED`, `RESTRICT`, advisory locks are Postgres semantics. |
+| Package manager | `uv` workspaces not used; single `pyproject.toml` at repo root, `backend/` as the package root | §4. One app, one lockfile. |
+
+## Target tree
+
+```text
+thedailytea/
+├─ backend/
+│  ├─ app/
+│  │  ├─ __init__.py
+│  │  ├─ main.py             # FastAPI entry — /healthz, /readyz, /v1 router mount
+│  │  ├─ worker.py           # worker entry — heartbeat loop, job registry (stub)
+│  │  ├─ config.py           # typed env settings, fail-fast  (§10)
+│  │  ├─ db.py               # async engine + session factory
+│  │  ├─ core/               # auth, sources, ingestion, editions, layout
+│  │  │  └─ __init__.py
+│  │  ├─ features/           # EMPTY in MVP. Seam only (§12).
+│  │  │  └─ __init__.py
+│  │  ├─ plugins/
+│  │  │  ├─ sdk.py           # Item, FetchResult, FetchContext, PluginManifest
+│  │  │  ├─ manifest.py      # plugin.toml load + validation
+│  │  │  └─ host.py          # discovery from PLUGINS_DIR, load, report status
+│  │  ├─ services/           # domain logic (empty)
+│  │  ├─ repositories/       # only SQL toucher; user_id-scoped (empty)
+│  │  ├─ models/             # SQLAlchemy 2.0 ORM (empty)
+│  │  ├─ schemas/            # Pydantic request/response (empty)
+│  │  ├─ fetch/              # shared fetch layer (empty, §6)
+│  │  ├─ composition/        # composer (empty, §8)
+│  │  ├─ rankers/            # ranker protocol (empty, §8)
+│  │  └─ api/
+│  │     └─ v1/              # route modules
+│  ├─ migrations/            # Alembic env.py + versions/
+│  │  └─ versions/
+│  └─ tests/
+│     ├─ conftest.py         # per-test schema, real Postgres
+│     └─ test_health.py
+├─ plugins/
+│  └─ rss/                   # plugin.toml + rss/__init__.py with fetch() stub
+├─ frontend/                 # SvelteKit + Tailwind v4 (deferred to step 12)
+├─ catalog/                  # versioned starter entries (§11)
+├─ layouts/                  # front_page.json, single_column.json, compact.json (§9)
+├─ scripts/
+│  ├─ export_openapi.py
+│  ├─ validate_catalog.py
+│  └─ validate_layouts.py
+├─ .github/workflows/ci.yaml
+├─ compose.yaml              # postgres always; api/worker/web behind profiles
+├─ pyproject.toml
+├─ importlinter.ini          # or [tool.importlinter] in pyproject
+├─ openapi.json              # committed, drift-checked
+└─ Makefile                  # EXISTS already
+```
+
+## Ordered steps
+
+Each step ends with a commit that leaves `make verify-fast` green. Steps 1–4 are
+one PR; 5–8 are a second; 9–13 a third.
+
+### Step 1 — `pyproject.toml`
+Dependencies: `fastapi`, `uvicorn[standard]`, `pydantic-settings`, `sqlalchemy[asyncio]>=2.0`,
+`psycopg[binary,pool]`, `alembic`, `argon2-cffi`, `httpx`.
+Dev: `pytest`, `pytest-asyncio`, `ruff`, `pyrefly`, `import-linter`, `testcontainers` (optional).
+Configure `ruff` (line length, isort, pyupgrade), `pytest` markers (`slow`), `asyncio_mode = "auto"`.
+Run `uv lock`.
+
+### Step 2 — `app/config.py`
+One `Settings(BaseSettings)` object. Required with no defaults: `DATABASE_URL`,
+`SECRETS_KEY`. Defaulted: `DATABASE_DIRECT_URL` (= `DATABASE_URL`), `SIGNUP_MODE=open`,
+`PLUGINS_DIR=""`, `MODELS_DIR=""`, and the caps (§10). **Fail-fast**: raise at import
+if `SECRETS_KEY` is missing or under 32 bytes. Test: `tests/test_config.py` asserts
+a missing key raises.
+
+### Step 3 — `app/db.py` + Alembic
+Async engine on `DATABASE_URL`; Alembic runs on `DATABASE_DIRECT_URL` in sync mode
+(§13, pooled-connection rule). `alembic.ini` reads the URL from the settings object,
+not a literal. `migrations/env.py` uses `target_metadata = Base.metadata`.
+Guard migration runs with a **Postgres advisory lock** (§13) in a small
+`scripts/migrate.py` wrapper.
+
+### Step 4 — First migration: `users`, `sessions`
+UUID PKs, `timestamptz`. `users`: email (unique, citext or lower-unique index),
+password_hash, timezone, interests text[], role, onboarded_at, disabled flag.
+`sessions`: hashed token, user FK, expiry, last_seen.
+Bring up Postgres with `docker compose up -d postgres`, then `alembic upgrade head`.
+
+### Step 5 — `app/plugins/sdk.py` and `sdk` layout
+`Item`, `FetchResult`, `FetchContext`, `TypedFailure`, `PluginManifest`.
+`fetch(ctx, config) -> FetchResult` is the single entry point (§6). `ctx` exposes
+`http`, `state`, `log`, `now` — as a Protocol with no DB handle anywhere in the type.
+This is the load-bearing file for RULE-003.
+
+### Step 6 — `app/plugins/manifest.py` + `host.py`
+Parse `plugin.toml` with `tomllib`, validate `sdk` version range, `produces`,
+`data_class`, reserved fields. Host scans built-ins then `PLUGINS_DIR`. A plugin that
+fails to validate is recorded as skipped, never fatal (§6).
+
+### Step 7 — `plugins/rss/` first-party skeleton
+`plugin.toml` (id `rss`, sdk `>=1.0,<2.0`, produces `article@1`, data_class `public`)
+plus a `fetch()` that returns `TypedFailure("unreachable")`. Not implemented yet —
+sub-project 2 fills it. Its purpose is to prove the loader works and the boundary holds.
+
+### Step 8 — `importlinter` contracts
+Five contracts, all `forbidden`:
+1. `app.plugins` may not import `app.services`, `app.repositories`, `app.models`, `app.api`.
+2. `app.plugins` may not import anything outside `app.plugins`, `app.core.*` types, and stdlib + `httpx` — network only via `ctx.http`.
+3. `app.repositories` may not be imported by `app.api` or `app.worker` (entry points call services).
+4. `app.core` may not import `app.features`.
+5. Each `app.features.*` may not import a sibling `app.features.*`.
+Add a `pytest` test that shells `lint-imports` so the fast loop catches it.
+
+### Step 9 — `app/main.py`, `app/worker.py`
+`main.py`: FastAPI app, `/healthz` (liveness) and `/readyz` (DB round-trip +
+migration head check) unauthenticated (§10). Structured JSON logging with a request
+ID; a redaction filter that must never be bypassed (§13). No secret/content logging.
+`worker.py`: boots, writes a `worker_heartbeat` row, registers the plugin host, then
+sleeps. A `worker_heartbeat` migration lands here.
+
+### Step 10 — `app/core/auth/`
+Argon2id hashing, min length 12, no composition rules (§10). Session create/verify/
+revoke with a 256-bit token, hash-only storage. `AuthProvider` Protocol with the
+single email+password implementation. `users.role` check as a FastAPI dependency.
+**A hidden UI link is not a permission** — the dependency is the gate.
+Tests: uniform failure responses, password change revokes other sessions, last-admin
+guardrail.
+
+### Step 11 — Repository scoping + invariant tests
+`BaseRepository` that requires a `user_id` at construction. Test harness that seeds
+two users and asserts every read path returns 404 (not 403) for the other's rows
+(§7). Add the **retention registry** stub and the introspection test that fails when
+a table referencing `item_versions` is missing from it (§12 reserved item 4) — the
+table does not exist yet, so the test asserts the registry is consistent with an
+empty set and will start biting in sub-project 3.
+
+### Step 12 — `compose.yaml` + Dockerfiles
+`postgres` (pinned major version, §13) always on. `api`, `worker`, `web` behind a
+profile. `api` and `worker` share one `backend` image with different commands (§5).
+Store a named volume for the DB. `.env.example` documents `SECRETS_KEY`, `DATABASE_URL`,
+`SIGNUP_MODE`, and **says to change signup mode before exposing the instance** (§10).
+
+### Step 13 — Frontend skeleton + OpenAPI drift + CI
+SvelteKit + Tailwind v4, `/api/*` catch-all proxy (strips hop-by-hop headers, caps
+body size, enforces the Origin check), CSP headers. `scripts/export_openapi.py` writes
+`openapi.json`; `openapi-typescript` generates `frontend/src/lib/api/generated/`;
+CI diffs both and fails on drift. `verify-full` gains Vitest, Playwright smoke,
+and the Docker build-and-boot check that asserts `/readyz` (§13).
+
+## Verification
+
+```bash
+make verify-fast     # ruff, pyrefly, import-linter, pytest -m "not slow", svelte-check
+make verify-full     # + full pytest, vitest, playwright, drift check, docker boot
+```
+
+Step-level proof:
+- Steps 1–4: `docker compose up -d postgres && uv run alembic upgrade head` exits 0; `\dt` lists `users`, `sessions`.
+- Steps 5–8: `uv run lint-imports` exits 0; a deliberately bad import in a scratch plugin file makes it exit non-zero.
+- Steps 9–11: `pytest backend/tests` exits 0 against a real Postgres.
+- Step 12: `docker compose --profile full up -d && curl -f localhost:8000/readyz`.
+- Step 13: `make docs-drift` exits 0 when nothing changed.
+
+## Non-goals
+
+- Any ingestion, composition, layout-rendering or onboarding logic (§14.2–5).
+- The composer, rankers, reasons, editions, retention — schema lands in sub-project 3.
+- Decision models, `MODELS_DIR`, Clef/Jev (§12, post-MVP).
+- OAuth, passkeys, outbound email, API tokens (§10 "not in the MVP").
+- Sandboxing plugins. In-process, operator-trusted is accepted for v1 (§6).
+
+## Blockers and findings
+
+**FIXED (owner, 2026-10-07) — findings 1–3.** `harness/bin/harness` is now the real
+path and the rules file is flattened to `harness/memory/rules/RULE-003-plugin-sdk-boundary.json`.
+`recall --domain plugins` returns RULE-003. `.gitignore` covers `.DS_Store` and the local
+harness dirs. **One residual gap:** the renamed `harness` file had no executable bit, so
+`uv run harness/bin/harness` failed with "Permission denied". Fixed with `chmod +x` in this
+commit.
+
+**FIXED (this commit) — finding 4.** `make verify-fast`, `make verify-full` and the
+`docs-*` targets ran tools against paths that do not exist yet, so the loop failed with
+missing-file crashes that said nothing about what was actually wrong.
+
+Fix: `scripts/check_scaffold.py` is now the first prerequisite of `verify-fast`, and the
+`docs-*` targets delegate to it. It holds a table of the 25 Foundation pieces with the
+owning step, prints what is missing per target, and exits non-zero with a pointer to this
+plan. The `docs-openapi` recipe is commented out until step 13.
+
+This keeps the loop **red for a real reason** ("step 9 not built") instead of training you
+to ignore it. Verified: `make verify-fast` exits 2, `make check-scaffold` exits 2, both
+report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
+
+## Progress
+- 2026-10-07: Plan written. Decisions taken: psycopg 3 async, plugin folders in first
+  commit, real Postgres in tests. Four scaffold bugs found.
+- 2026-10-07: Owner fixed findings 1–3 (harness path, rules path, .gitignore) and removed
+  the empty-MVP-bullet open item from §16. Residual: `chmod +x harness/bin/harness`.
+- 2026-10-07: Finding 4 fixed via `scripts/check_scaffold.py` wired into the Makefile.
+  `verify-*` and `docs-*` now fail with an explicit step-by-step gap list.
+
+## Terminal Status
+- **Current state:** Scaffold committed. No application code. `make verify-fast` is red by
+  design and names the missing pieces. Foundation steps 1–13 are ready to start.
+- **Next action:** Step 1 — `pyproject.toml` (deps, ruff, pyrefly, import-linter, pytest),
+  then `uv lock`. Remove the matching `PIECES` rows in `scripts/check_scaffold.py` as each
+  step lands.
+- **Blockers:** none. The empty-MVP-bullet open item was removed by the owner. The
+  database-driver open item in §16 is resolved in favour of psycopg 3 async, so it can be
+  struck from that list.

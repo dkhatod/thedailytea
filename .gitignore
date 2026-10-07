@@ -1,0 +1,210 @@
+# =============================================================================
+# The Daily Tea — .gitignore
+# =============================================================================
+# Principle: ignore everything generated, machine-specific, or secret. Commit
+# only source, lockfiles, migrations, layouts, presets, catalog entries, and
+# recorded plugin fixtures. If in doubt, ignore it — a wrong ignore is cheap to
+# undo, a leaked secret or a 200 MB fixture is not.
+# =============================================================================
+
+
+# --- Agentic harness: local, per-developer, never committed ----------------
+harness-local/
+
+# Editor / agent tool local configs (keep shared rules in AGENTS.md only)
+.vscode/
+.idea/
+.zed/
+.cursor/
+.claude/
+.aider*
+.continue/
+.windsurf/
+
+
+# --- Local decision models (post-MVP, §12) ---------------------------------
+models/
+!models/README.md
+!models/.gitkeep
+
+
+# --- Environment and secrets -----------------------------------------------
+# Secrets are env-only (§10). Nothing here is ever committed.
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+!*.key.example
+secrets/
+secrets.*
+SECRETS_KEY
+credentials.json
+service-account*.json
+
+
+# --- Python ----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+downloads/
+eggs/
+.eggs/
+*.egg
+*.egg-info/
+.venv/
+venv/
+env/
+ENV/
+.python-version
+.tox/
+.nox/
+.hypothesis/
+.import_linter_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyrefly/
+.pytype/
+.pyre/
+dmypy.json
+cython_debug/
+*.pyd
+*.pyo
+*.c
+*.cpp
+*.cc
+*.cxx
+
+
+# --- uv --------------------------------------------------------------------
+# Commit uv.lock; ignore everything else uv leaves behind.
+.uv/
+.uv-cache/
+uv.toml.local
+
+
+# --- Node / SvelteKit ------------------------------------------------------
+node_modules/
+.pnpm-store/
+.yarn/
+.yarnrc.yml
+.npm/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+lerna-debug.log*
+
+# SvelteKit build output and generated artifacts
+.svelte-kit/
+build/
+dist/
+.output/
+.vercel/
+.netlify/
+.vite/
+vite.config.*.timestamp-*
+*.tsbuildinfo
+
+# Generated TypeScript client from openapi.json (§10)
+# Committed deliberately: CI fails on drift, so it must be in the repo.
+# (No ignore here — listed for clarity.)
+
+
+# --- Testing ---------------------------------------------------------------
+# Playwright
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+.playwright/
+
+# Vitest / coverage
+coverage/
+.nyc_output/
+
+
+# --- Postgres / local database data ---------------------------------------
+# Named volumes for `docker compose up postgres` are managed by Docker, but
+# local dumps and data dirs are not committed.
+*.sql.gz
+*.dump
+*.pgdump
+pgdata/
+postgres-data/
+.database/
+
+
+# --- Docker ----------------------------------------------------------------
+# Build context should be reproducible. Ignore local overrides; commit the
+# sample.
+compose.override.yaml
+compose.override.yml
+docker-compose.override.yaml
+docker-compose.override.yml
+*.dockerignore.bak
+
+
+# --- Plugin and model development -----------------------------------------
+# First-party plugins live in the repo. Third-party/local plugins do not.
+plugins/local/
+plugins/third-party/
+plugins-dev/
+!plugins/.gitkeep
+!plugins/README.md
+
+# Recorded plugin fixtures are committed; live captures are not.
+fixtures/live/
+fixtures/scratch/
+*.har
+
+
+# --- Logs and runtime ------------------------------------------------------
+*.log
+logs/
+tmp/
+temp/
+.cache/
+*.pid
+*.seed
+*.pid.lock
+
+
+# --- OS cruft --------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+
+# --- Backups and archives --------------------------------------------------
+*.bak
+*.backup
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+!*.zip.example
+backups/

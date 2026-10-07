@@ -1,0 +1,19 @@
+{
+  "id": "RULE-003",
+  "domain": "plugins",
+  "subproject": "ingestion",
+  "tags": ["import-linter", "sdk", "boundary"],
+  "rule": "Plugins must only import the plugin SDK. No services, repositories, or direct DB access. Network only via ctx.http.",
+  "rationale": "Enforced by import-linter (§5). Violations break the plugin trust boundary.",
+  "source_refs": ["docs/ARCHITECTURE.md#5", "docs/ARCHITECTURE.md#6"],
+  "evidence": [
+    {
+      "ts": "2026-10-07T14:32:00Z",
+      "task": "TASK-042",
+      "summary": "Imported services directly into plugin.py",
+      "resolution": "Refactored to use ctx.http"
+    }
+  ],
+  "added": "2026-10-07",
+  "added_by": "alice"
+}

@@ -1,0 +1,54 @@
+version = 1
+
+[paths]
+rules   = "harness/memory/rules"
+digests = "harness/digests"
+tasks   = "harness/tasks"
+inbox   = "harness-local/inbox"
+
+[domains]
+# Domains agents can tag captures/recalls with. Mirrors ARCHITECTURE.md areas.
+values = [
+  "auth", "sources", "ingestion", "plugins", "fetch",
+  "composition", "rankers", "editions", "retention",
+  "layout", "rendering", "onboarding", "admin", "api",
+  "frontend", "testing", "ci", "deployment",
+]
+
+[digest]
+cadence = "weekly"          # one person promotes per week
+window_days = 7
+
+[seam_warn]
+# Warn (never fail) when a task touches these paths. CI hard-enforces separately.
+# DecisionProvider intentionally deferred — add backend/app/decision/ later.
+enabled = true
+warn_paths = [
+  "backend/app/plugins/",        # plugin SDK boundary
+  "backend/app/repositories/",   # user_id scoping
+  "backend/app/composition/",    # reasons / immutability
+  "backend/migrations/",         # schema changes
+  "openapi.json",                # API contract drift
+]
+
+[doc_triggers]
+# tier: auto = CI regenerates/validates; gated = agent drafts, human merges; spec = human-only
+[[doc_triggers.rule]]
+paths = ["backend/app/api/", "openapi.json"]
+tier  = "auto"
+note  = "Regenerate TS client; CI fails on drift (§10)."
+
+[[doc_triggers.rule]]
+paths = ["backend/migrations/"]
+tier  = "auto"
+note  = "Migration digest regenerates. Schema *decision*? Draft an ADR."
+
+[[doc_triggers.rule]]
+paths = ["backend/app/composition/", "backend/app/rankers/"]
+tier  = "gated"
+note  = "New reason code or ranker → contract test + reason-code appendix."
+
+[[doc_triggers.rule]]
+paths = ["backend/app/features/", "backend/app/decision/"]
+tier  = "spec"
+note  = "Touches a §12 seam. Requires ADR + human review; may amend ARCHITECTURE.md."

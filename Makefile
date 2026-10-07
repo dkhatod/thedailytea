@@ -1,0 +1,47 @@
+# --- Verification (§13 CI gates) ---
+# `check-scaffold` runs first: it fails with a step-by-step list while the
+# Foundation plan is unfinished, instead of crashing on a missing path.
+.PHONY: check-scaffold verify-fast verify-full
+check-scaffold:
+	uv run python scripts/check_scaffold.py
+
+verify-fast: check-scaffold
+	uv run ruff check .
+	uv run pyrefly check .
+	uv run import-linter
+	uv run pytest backend/tests -x -q -m "not slow"
+	cd frontend && npm run check
+
+verify-full: verify-fast
+	uv run pytest backend/tests -q
+	cd frontend && npm run test
+	cd frontend && npm run test:e2e
+	@echo "OpenAPI/client drift + Docker boot run in CI; see .github/workflows"
+
+# --- Harness shortcuts ---
+.PHONY: harness-digest harness-promote
+harness-digest:
+	uv run harness/bin/harness digest --week
+
+harness-promote:
+	uv run harness/bin/harness promote
+
+.PHONY: docs docs-openapi docs-validate docs-drift
+
+# TODO(step 13): uncomment once scripts/export_openapi.py and the generated
+# client exist. `check-scaffold` already reports them as missing.
+# docs-openapi:
+# 	uv run python scripts/export_openapi.py
+# 	cd frontend && npx openapi-typescript openapi.json -o src/lib/api/generated/client.ts
+#
+# docs-validate:
+# 	uv run python scripts/validate_catalog.py     # §11 entries against schema
+# 	uv run python scripts/validate_layouts.py     # presets: front_page, single_column, compact
+#
+# docs: docs-openapi docs-validate
+#
+# docs-drift: docs
+# 	git diff --exit-code openapi.json frontend/src/lib/api/generated
+
+docs-openapi docs-validate docs docs-drift:
+	@uv run python scripts/check_scaffold.py docs
