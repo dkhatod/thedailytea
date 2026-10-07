@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "svelte": {
+      "command": "npx",
+      "args": ["-y", "@sveltejs/mcp"],
+      "description": "Official Svelte MCP: documentation lookup and static analysis (svelte-autofixer) for Svelte 5 and SvelteKit."
+    }
+  }
+}

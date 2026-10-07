@@ -1,97 +1,80 @@
-# Known environment issue: false "Import X could not be resolved" warnings
+# Known issues
 
-**Status:** open, environment only. No code change can fix it.
-**Affects:** `lens_diagnostics` output and the editor's Problems panel.
-**Does not affect:** `make verify-fast`, CI, or the code.
+## RESOLVED: false "Import X could not be resolved" warnings
 
-## Symptom
+**Status:** resolved 2026-10-07 by restarting pi. Kept for the diagnosis.
+**Affected:** `lens_diagnostics` output and the editor's Problems panel.
+**Never affected:** `make verify-fast`, CI, or the code.
 
-Every third-party import in a Python file is reported as unresolved:
+### Symptom
 
-```
+Every third-party import in a Python file was reported as unresolved:
+
+```text
 L19: Import "pytest" could not be resolved
 L20: Import "sqlalchemy" could not be resolved
 L27: Import "app.config" could not be resolved
 ```
 
-## Cause
+### Actual cause
 
-The `pyright-langserver` child process that pi-lens spawns has its **working
-directory set to the pyright install directory**, not the project root:
+The `pyright-langserver` child process that pi-lens spawns inherits
+`VIRTUAL_ENV` from the pi process. There was no `.venv` in the repository when
+that session's daemon started, so the variable was absent, and pyright resolved
+the harness interpreter instead:
 
+```console
+# stale daemon (started before `uv sync` created .venv)
+$ ps eww -p <pid> | tr ' ' '\n' | grep VIRTUAL_ENV
+(absent)
+
+# fresh daemon after restarting pi
+$ ps eww -p <pid> | tr ' ' '\n' | grep VIRTUAL_ENV
+VIRTUAL_ENV=/Users/dkat/Documents/cs/thedailytea/.venv
 ```
-$ lsof -a -p <pid> -d cwd
-node  <pid>  cwd  DIR  ...  /Users/dkat/.pi-lens/tools/node_modules/pyright/dist
-```
 
-Because the cwd is not the repo root:
+That interpreter has none of the project's dependencies:
 
-- `pyrightconfig.json` is never found (`"venvPath": "."` would resolve to the
-  pyright install directory).
-- `[tool.pyright]` in the repo's `pyproject.toml` is never found.
-- The daemon therefore resolves the harness interpreter
-  (`/Users/dkat/.pi-lens/pip-tools/bin/python3`), which has none of the
-  project's dependencies installed.
-
-Confirmed directly:
-
-```
+```console
 $ /Users/dkat/.pi-lens/pip-tools/bin/python3 -c "import sqlalchemy"
 ModuleNotFoundError: No module named 'sqlalchemy'
-
-$ .venv/bin/python -c "import sqlalchemy"
-# fine
 ```
 
-A second contributing factor: the daemon started before `.venv` existed, and
-pyright resolves its Python environment once at initialization.
+### Correction to an earlier reading
 
-## Evidence that the code is fine
+I first blamed the daemon's working directory, which is
+`/Users/dkat/.pi-lens/tools/node_modules/pyright/dist` rather than the project
+root. That is real, and it does mean the daemon reads `pyrightconfig.json` and
+`pyproject.toml` only relative to that path. But after a restart the **new
+daemon has the same cwd** and resolves everything correctly. So cwd was a
+contributing factor, not the cause. The missing `VIRTUAL_ENV` was decisive.
 
-The same imports resolve four independent ways:
+Evidence that the code was always fine:
 
 | Check | Result |
 |---|---|
-| Runtime, from a clean interpreter | all imports resolve |
+| Runtime, clean interpreter | all imports resolve |
 | `uv run pyrefly check .` (the CI gate) | 0 errors |
-| Fresh `pyright` CLI, `.pi-lens` binary, 7 files | **0 errors, 0 missing imports** |
-| Editable install (`hatchling`, `packages = ["backend/app"]`) | `app.*` importable from anywhere |
+| Fresh `pyright` CLI from the repo root | 0 errors, 0 missing imports |
+| Fresh `pyright` CLI from the pyright dist dir | 4 missing imports |
+| After restarting pi, `lens_diagnostics` on 7 files | 6 clean, 1 unrelated finding |
 
-The fresh CLI run is the decisive one: the same pyright version, the same files,
-different cwd — and zero findings.
+### Fix
 
-Controlled experiment, same pyright binary, same file, only the cwd differs:
+Restart pi **after** `uv sync` has created `.venv`. The daemon then inherits the
+correct `VIRTUAL_ENV`.
 
-```
-$ cd <repo> && pyright --outputjson backend/app/db.py
-  reportMissingImports: 0
-
-$ cd /Users/dkat/.pi-lens/tools/node_modules/pyright/dist && pyright --outputjson <repo>/backend/app/db.py
-  reportMissingImports: 4
-```
-
-That isolates the cause to the working directory, nothing else.
-
-## Workaround
-
-Restart pi (or the pi-lens LSP) **after** `uv sync` has created `.venv`. The
-daemon then resolves the project configuration correctly.
-
-Do not silence these findings in code. An import suppression would also hide a
-genuine missing dependency.
-
-## Why this is not fixed from the repo
-
-Two tempting workarounds, both rejected:
+### Two workarounds considered and rejected
 
 1. **Write `pyrightconfig.json` into the pyright install directory**
-   (`~/.pi-lens/tools/node_modules/pyright/dist`). It works — verified, 0
-   findings — but that directory is package-manager managed and would be wiped
-   by any tool update. It would also apply to every repo on the machine, not
-   just this one. A cosmetic warning is not worth a fragile global side effect.
+   (`~/.pi-lens/tools/node_modules/pyright/dist`). It works, but the directory
+   is package-manager managed and would be wiped by a tool update. It would also
+   apply to every repo on the machine.
 2. **Add `# type: ignore` on the imports.** This would also hide a genuinely
    missing dependency, which is the one thing an import check exists to catch.
 
-The real fix is a pi-lens launcher setting: spawn `pyright-langserver` with the
-project root as its cwd, or pass `--project <repo>/pyrightconfig.json`. Failing
-that, restart pi after `uv sync`.
+### Lesson
+
+An editor's diagnostics are only as good as its interpreter. Before treating a
+wall of unresolved imports as a code problem, check which interpreter the
+language server is actually using.

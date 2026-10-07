@@ -211,9 +211,9 @@ class Settings(BaseSettings):
 
         `extra="forbid"` only covers constructor arguments: pydantic-settings
         filters the environment down to known field names *before* validation,
-        so a typo like `TDT_DATABSE_URL` is silently ignored and the real value
-        falls back to its default. §10 requires failing fast on invalid config,
-        so the check is done explicitly here.
+        so a mistyped variable name is silently ignored and the real value falls
+        back to its default. §10 requires failing fast on invalid config, so the
+        check is done explicitly here.
 
         Only the `TDT_` prefix is policed, because the bare names (DATABASE_URL,
         SECRETS_KEY, ...) collide with unrelated tooling in a developer's shell.
