@@ -14,30 +14,41 @@ values = [
   "auth", "sources", "ingestion", "plugins", "fetch",
   "composition", "rankers", "editions", "retention",
   "layout", "rendering", "onboarding", "admin", "api",
-  "frontend", "testing", "ci", "deployment",
+  "frontend", "testing", "ci", "deployment", "schema",
 ]
 
 [domain_paths]
 # Maps a file path prefix to the domain it belongs to. Used by `check` to
 # convert a seam hit into a concrete `recall --domain X` suggestion.
-auth        = ["backend/app/auth/"]
-sources     = ["backend/app/sources/"]
-ingestion   = ["backend/app/ingestion/", "backend/app/worker/ingestion/"]
-plugins     = ["backend/app/plugins/", "backend/app/sdk/"]
+#
+# Paths follow the target tree in harness/tasks/active/PLAN-foundation.md. The
+# domain pipeline (auth, sources, ingestion, editions, layout) lives under
+# `core/`; `backend/app/core/__init__.py` already exists and import-linter
+# treats `app.core` as a layer.
+#
+# A prefix that matches nothing is worse than no entry: `check` silently stops
+# suggesting a recall. Update this table when a planned directory is created.
+auth        = ["backend/app/core/auth/"]
+sources     = ["backend/app/core/sources/"]
+ingestion   = ["backend/app/core/ingestion/"]
+plugins     = ["backend/app/plugins/"]
 fetch       = ["backend/app/fetch/"]
 composition = ["backend/app/composition/"]
 rankers     = ["backend/app/rankers/"]
-editions    = ["backend/app/editions/"]
+editions    = ["backend/app/core/editions/"]
 retention   = ["backend/app/retention/"]
-layout      = ["backend/app/layout/", "web/src/lib/layout/"]
-rendering   = ["web/src/lib/renderers/"]
+layout      = ["backend/app/core/layout/", "frontend/src/lib/layout/"]
+rendering   = ["frontend/src/lib/renderers/"]
 onboarding  = ["backend/app/onboarding/"]
 admin       = ["backend/app/admin/"]
 api         = ["backend/app/api/", "openapi.json"]
-frontend    = ["web/src/"]
-testing     = ["tests/", "web/tests/"]
+frontend    = ["frontend/src/"]
+testing     = ["backend/tests/", "frontend/tests/"]
 ci          = [".github/", "Makefile"]
 deployment  = ["Dockerfile", "compose.yaml", "deploy/"]
+# Both are seam paths in `warn_paths`. Without an entry here, `check` detected
+# the touch but printed no recall suggestion for them.
+schema      = ["backend/app/repositories/", "backend/migrations/"]
 
 [verify]
 # The gate the CLI runs before allowing a status change into `gate_statuses`.
@@ -88,7 +99,7 @@ tier  = "spec"
 note  = "Touches a §12 seam. Requires ADR + human review; may amend ARCHITECTURE.md."
 
 [[doc_triggers.rule]]
-paths = ["backend/app/plugins/", "backend/app/sdk/", "backend/app/fetch/"]
+paths = ["backend/app/plugins/", "backend/app/fetch/"]
 tier  = "gated"
 note  = "Plugin boundary. Review docs/plugins.md. New manifest field or SDK change → ADR."
 
@@ -98,12 +109,12 @@ tier  = "gated"
 note  = "Schema or scoping. Review docs/schema.md and docs/data-model.md. Schema change → ADR."
 
 [[doc_triggers.rule]]
-paths = ["backend/app/layout/", "web/src/lib/renderers/"]
+paths = ["backend/app/core/layout/", "frontend/src/lib/renderers/"]
 tier  = "gated"
 note  = "Layout or renderer contract. Review docs/layout-and-rendering.md."
 
 [[doc_triggers.rule]]
-paths = ["backend/app/auth/", "backend/app/api/"]
+paths = ["backend/app/core/auth/", "backend/app/api/"]
 tier  = "gated"
 note  = "Auth or public API. Review docs/auth-and-api.md."
 
