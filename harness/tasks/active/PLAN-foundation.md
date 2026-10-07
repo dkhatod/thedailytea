@@ -146,12 +146,37 @@ Note: the editor LSP reports `reportMissingImports` for `pydantic`, `pytest` and
 `app.config`. It is stale cache. Pyright run directly in a fresh process reports 0 errors
 and 0 `reportMissingImports` for the same files, and Pyrefly reports 0 errors.
 
-### Step 3 — `app/db.py` + Alembic
+### Step 3 — `app/db.py` + Alembic  [DONE]
 Async engine on `DATABASE_URL`; Alembic runs on `DATABASE_DIRECT_URL` in sync mode
 (§13, pooled-connection rule). `alembic.ini` reads the URL from the settings object,
 not a literal. `migrations/env.py` uses `target_metadata = Base.metadata`.
 Guard migration runs with a **Postgres advisory lock** (§13) in a small
 `scripts/migrate.py` wrapper.
+
+**Landed.** Deviations and findings:
+
+1. **Pooler handling resolved the §16 open item.** psycopg 3 in async and sync modes,
+   with `prepare_threshold=None` on both engines. Upstream docs
+   (psycopg.org prepared-statements) are explicit that a transaction pooler is
+   incompatible with prepared statements unless PgBouncer 1.22+ *and* libpq 17+.
+   Relying on that is wrong for a self-hostable app, so preparation is off.
+   Verified by intercepting `psycopg.AsyncConnection.connect`: the driver really
+   receives `prepare_threshold=None`.
+2. **Lock logic moved into `app/migrations.py`.** Having `backend/tests/` import a
+   file in `scripts/` failed Pyrefly (`Cannot find module 'migrate'`), because
+   `scripts/` is not an import root. The module is now importable; `scripts/migrate.py`
+   is a thin CLI.
+3. **`alembic.ini` deliberately sets no `sqlalchemy.url`**, and a test asserts that.
+   A URL there would be a credential in git (§10).
+4. **Pooled-URL warning added.** Running migrations against port 6543 provides no
+   lock protection; the runner says so rather than giving false confidence.
+5. **`pyrightconfig.json` added** alongside `[tool.pyright]`.
+
+**Not yet verified: applying a migration to a live database.** No database is
+configured. The lock arithmetic, URL translation and fail-fast paths are covered by
+tests; the actual `upgrade head` against Postgres is pending a `DATABASE_URL`.
+
+See `docs/KNOWN-ISSUES.md` for the false LSP import warnings and their cause.
 
 ### Step 4 — First migration: `users`, `sessions`
 UUID PKs, `timestamptz`. `users`: email (unique, citext or lower-unique index),
@@ -275,14 +300,20 @@ report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
   commits used the macOS account (`dkat@dhruvs-MacBook-Pro.local`). Set globally to
   `Dhruv Khatod <55032683+dkhatod@users.noreply.github.com>`, then rewrote and
   force-pushed the two existing commits. Verified tree and message hashes unchanged.
-- 2026-10-07: **Step 2 done.** `backend/app/config.py` + 50 tests. Four defects fixed,
-  including a §13 secret leak via pydantic's `input_value` echo, and a `.gitignore`
-  pattern that silently excluded `backend/app/models/` (found by cloning the repo).
+- 2026-10-07: **Step 3 done.** `backend/app/db.py` (async + sync engines, pooler-safe),
+  Alembic with the URL from settings, and an advisory-locked migration runner.
+  84 tests pass. Resolved the §16 database-driver open item: psycopg 3, both modes,
+  `prepare_threshold=None`. Migration execution against a live database is still
+  pending a `DATABASE_URL`.
+- 2026-10-07: Documented the false LSP import warnings in `docs/KNOWN-ISSUES.md`.
+  Cause: the pi-lens pyright daemon's cwd is the pyright install directory, so it
+  reads no project config and resolves an interpreter without the project's
+  dependencies. Fix is a pi restart; not fixable from the repo.
 
 ## Terminal Status
-- **Current state:** Steps 1–2 complete and verified on `main`, pushed to `origin`.
-  `make verify-fast` is red only at `check-scaffold` (steps 3, 9, 13 missing) — by design.
-- **Next action:** Step 3 — `backend/app/db.py` (async engine on `DATABASE_URL`), Alembic
-  reading `DATABASE_DIRECT_URL` in sync mode, and `scripts/migrate.py` guarding migration
-  runs with a Postgres advisory lock (§13).
-- **Blockers:** none.
+- **Current state:** Steps 1–3 complete and verified on `main`.
+  `make verify-fast` is red only at `check-scaffold` (steps 4, 9, 13 missing) — by design.
+- **Next action:** Step 4 — first migration (`users`, `sessions`) once `DATABASE_URL` and
+  `DATABASE_DIRECT_URL` exist, then `uv run python scripts/migrate.py` to verify the
+  advisory lock against real Postgres.
+- **Blockers:** step 4 needs database credentials from the owner (Supabase).
