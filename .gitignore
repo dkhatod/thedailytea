@@ -135,6 +135,9 @@ playwright/.cache/
 # Vitest / coverage
 coverage/
 .nyc_output/
+# Vitest 4 writes a JSON reporter cache here.
+.vitest/
+**/.vitest/
 
 
 # --- Postgres / local database data ---------------------------------------
