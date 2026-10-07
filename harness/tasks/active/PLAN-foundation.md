@@ -83,12 +83,36 @@ thedailytea/
 Each step ends with a commit that leaves `make verify-fast` green. Steps 1–4 are
 one PR; 5–8 are a second; 9–13 a third.
 
-### Step 1 — `pyproject.toml`
+### Step 1 — `pyproject.toml`  [DONE]
 Dependencies: `fastapi`, `uvicorn[standard]`, `pydantic-settings`, `sqlalchemy[asyncio]>=2.0`,
 `psycopg[binary,pool]`, `alembic`, `argon2-cffi`, `httpx`.
 Dev: `pytest`, `pytest-asyncio`, `ruff`, `pyrefly`, `import-linter`, `testcontainers` (optional).
 Configure `ruff` (line length, isort, pyupgrade), `pytest` markers (`slow`), `asyncio_mode = "auto"`.
 Run `uv lock`.
+
+**Landed.** 59 packages locked. Deviations from the draft above:
+
+1. **`import-linter` contracts moved from step 8 into step 1.** `uv run import-linter`
+   with no subcommand prints help and **exits 0**; so does an empty contract set. That is a
+   false green of exactly the kind Finding 4 was about. `make verify-fast` now runs
+   `import-linter lint`, and 5 contracts guarding §5 ship now. Verified by probe: a plugin
+   importing `app.repositories` gives `Contracts: 4 kept, 1 broken`, exit 1.
+2. **Layer packages created now** (`core`, `features`, `plugins`, `services`,
+   `repositories`, `models`, `schemas`, `fetch`, `composition`, `rankers`, `api`, `api/v1`).
+   An empty `__init__.py` is what makes a contract enforceable; the alternative is
+   contracts that silently match nothing.
+3. **Added `ruff format --check`** to `verify-fast`. It found 2 unformatted files on first
+   run, so it is a gate that bites.
+4. **Added `[tool.pyright] venvPath`/`venv`** so editors resolve third-party imports from
+   uv's `.venv`.
+5. **`backend/tests/test_architecture.py`** (11 tests) makes the architecture gates
+   self-checking: contract set is non-empty, required contracts exist, every
+   `source_modules` entry resolves, the layer list matches the plan, `features/` stays
+   empty, and each entry point that appears must be covered by a contract.
+
+Known cosmetic issue: the editor LSP reports `Import "pytest" could not be resolved` in
+`test_architecture.py`. It is stale — `uv run pytest` collects and passes 11 tests, and
+`uv run pyrefly check .` reports 0 errors. Not a code defect.
 
 ### Step 2 — `app/config.py`
 One `Settings(BaseSettings)` object. Required with no defaults: `DATABASE_URL`,
@@ -126,14 +150,10 @@ fails to validate is recorded as skipped, never fatal (§6).
 plus a `fetch()` that returns `TypedFailure("unreachable")`. Not implemented yet —
 sub-project 2 fills it. Its purpose is to prove the loader works and the boundary holds.
 
-### Step 8 — `importlinter` contracts
-Five contracts, all `forbidden`:
-1. `app.plugins` may not import `app.services`, `app.repositories`, `app.models`, `app.api`.
-2. `app.plugins` may not import anything outside `app.plugins`, `app.core.*` types, and stdlib + `httpx` — network only via `ctx.http`.
-3. `app.repositories` may not be imported by `app.api` or `app.worker` (entry points call services).
-4. `app.core` may not import `app.features`.
-5. Each `app.features.*` may not import a sibling `app.features.*`.
-Add a `pytest` test that shells `lint-imports` so the fast loop catches it.
+### Step 8 — `importlinter` contracts  [MOVED TO STEP 1]
+Shipped in step 1 as `[tool.importlinter]` in `pyproject.toml`. No `importlinter.ini`
+file is created: `import-linter` reads the `pyproject.toml` table natively. Five
+`forbidden` contracts guard §5, backed by `backend/tests/test_architecture.py`.
 
 ### Step 9 — `app/main.py`, `app/worker.py`
 `main.py`: FastAPI app, `/healthz` (liveness) and `/readyz` (DB round-trip +
@@ -222,13 +242,15 @@ report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
   the empty-MVP-bullet open item from §16. Residual: `chmod +x harness/bin/harness`.
 - 2026-10-07: Finding 4 fixed via `scripts/check_scaffold.py` wired into the Makefile.
   `verify-*` and `docs-*` now fail with an explicit step-by-step gap list.
+- 2026-10-07: **Step 1 done.** `pyproject.toml` + `uv.lock` (59 packages), layer packages,
+  `[tool.importlinter]` with 5 contracts, `[tool.pyright]` venv config, and
+  `backend/tests/test_architecture.py` (11 tests). `verify-fast` backend half is green:
+  ruff check + format clean, pyrefly 0 errors, 5 contracts kept, 11 tests pass.
+  Two false-green traps found and closed (no-arg `import-linter`; empty contract set).
 
 ## Terminal Status
-- **Current state:** Scaffold committed. No application code. `make verify-fast` is red by
-  design and names the missing pieces. Foundation steps 1–13 are ready to start.
-- **Next action:** Step 1 — `pyproject.toml` (deps, ruff, pyrefly, import-linter, pytest),
-  then `uv lock`. Remove the matching `PIECES` rows in `scripts/check_scaffold.py` as each
-  step lands.
-- **Blockers:** none. The empty-MVP-bullet open item was removed by the owner. The
-  database-driver open item in §16 is resolved in favour of psycopg 3 async, so it can be
-  struck from that list.
+- **Current state:** Step 1 complete and verified. Steps 2–13 not started.
+  `make verify-fast` is red only at `check-scaffold` (steps 2, 9, 13 missing) — by design.
+- **Next action:** Step 2 — `backend/app/config.py`, a typed `Settings` that fails fast on
+  a missing or short `SECRETS_KEY`, plus `backend/tests/test_config.py`.
+- **Blockers:** none.

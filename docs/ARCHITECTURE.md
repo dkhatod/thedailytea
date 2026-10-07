@@ -221,6 +221,8 @@ An item appears at most once per edition; the first section in layout order wins
 ```python
 class Ranker(Protocol):
     def rank(self, candidates: Sequence[Candidate], ctx: RankContext) -> list[Ranked]: ...
+
+
 # Ranked = (item_version_id, score, reasons: list[Reason])   # reasons must be non-empty
 ```
 

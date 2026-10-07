@@ -9,6 +9,7 @@ This script checks which pieces exist and reports what is missing per Makefile
 target. It exits non-zero while anything is missing. Delete a check from the
 table below when the corresponding step lands.
 """
+
 from __future__ import annotations
 
 import sys
@@ -18,9 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # (label, path, owning step from harness/tasks/active/PLAN-foundation.md)
 PIECES: list[tuple[str, str, str]] = [
-    # step 1 — tooling
-    ("pyproject.toml", "pyproject.toml", "step 1"),
-    ("uv.lock", "uv.lock", "step 1"),
+    # step 1 — tooling  [DONE]
+    # pass
     # step 2 — config
     ("backend/app/config.py", "backend/app/config.py", "step 2"),
     # step 3 — db + alembic
@@ -29,20 +29,17 @@ PIECES: list[tuple[str, str, str]] = [
     ("backend/migrations/env.py", "backend/migrations/env.py", "step 3"),
     ("scripts/migrate.py", "scripts/migrate.py", "step 3"),
     # step 4 — first migration
-    ("backend/migrations/versions/", "backend/migrations/versions", "step 4"),
+    ("initial migration", "backend/migrations/versions/0001_initial.py", "step 4"),
     # step 5-7 — plugin sdk + host + first-party plugin
     ("backend/app/plugins/sdk.py", "backend/app/plugins/sdk.py", "step 5"),
     ("backend/app/plugins/manifest.py", "backend/app/plugins/manifest.py", "step 6"),
     ("backend/app/plugins/host.py", "backend/app/plugins/host.py", "step 6"),
     ("plugins/rss/plugin.toml", "plugins/rss/plugin.toml", "step 7"),
-    # step 8 — import-linter contracts
-    ("import-linter config", "importlinter.ini", "step 8"),
     # step 9 — entry points
     ("backend/app/main.py", "backend/app/main.py", "step 9"),
     ("backend/app/worker.py", "backend/app/worker.py", "step 9"),
-    # step 10-11 — auth + tests
+    # step 10 — auth
     ("backend/app/core/auth/", "backend/app/core/auth", "step 10"),
-    ("backend/tests/", "backend/tests", "step 11"),
     # step 12 — containers
     ("compose.yaml", "compose.yaml", "step 12"),
     ("backend/Dockerfile", "backend/Dockerfile", "step 12"),
@@ -58,11 +55,8 @@ PIECES: list[tuple[str, str, str]] = [
 # Which pieces each Makefile target needs before it can run at all.
 TARGETS: dict[str, list[str]] = {
     "verify-fast": [
-        "pyproject.toml",
         "backend/app/config.py",
         "backend/app/main.py",
-        "backend/tests/",
-        "import-linter config",
         "frontend/package.json",
     ],
     "verify-full": [
@@ -88,12 +82,17 @@ def main(argv: list[str]) -> int:
         print(f"known: {', '.join(sorted(TARGETS))}", file=sys.stderr)
         return 2
 
-    present = {label for label, rel, _ in PIECES if (ROOT / rel).exists()}
+    pi = "pyproject.toml"
+    pyproject_ok = (ROOT / pi).is_file()
     missing = [(label, step) for label, rel, step in PIECES if not (ROOT / rel).exists()]
+    total = len(PIECES) + 1
+    present = total - len(missing) if pyproject_ok else 0
 
-    print(f"Foundation scaffold: {len(present)}/{len(PIECES)} pieces present")
+    print(f"Foundation scaffold: {present}/{total} pieces present")
+    if not pyproject_ok:
+        print(f"  - {pi:<36} (step 1)")
 
-    failed = False
+    failed = not pyproject_ok
     for target in wanted:
         gap = [(lbl, step) for lbl, step in missing if lbl in TARGETS[target]]
         if gap:
