@@ -240,10 +240,15 @@ Decisions made here:
 5. **Host writes no DB.** Step 9's worker records loaded/skipped into the
    `plugins` table; the host returns data, step 9 persists it.
 
-### Step 7 — `plugins/rss/` first-party skeleton
+### Step 7 — `plugins/rss/` first-party skeleton  [DONE]
 `plugin.toml` (id `rss`, sdk `>=1.0,<2.0`, produces `article@1`, data_class `public`)
 plus a `fetch()` that returns `TypedFailure("unreachable")`. Not implemented yet —
 sub-project 2 fills it. Its purpose is to prove the loader works and the boundary holds.
+
+**Landed.** `plugins/rss/plugin.toml` + `plugins/rss/rss/__init__.py`. Proof test
+in `test_plugins_host.py::test_repo_builtin_rss_plugin_loads`: the host loads the
+real repo plugin from `plugins/`, and `fetch()` returns the typed failure. The stub
+imports `app.plugins.sdk` only (RULE-003).
 
 ### Step 8 — `importlinter` contracts  [MOVED TO STEP 1]
 Shipped in step 1 as `[tool.importlinter]` in `pyproject.toml`. No `importlinter.ini`
@@ -370,10 +375,14 @@ report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
   (built-ins then PLUGINS_DIR, every failure a SkippedPlugin, import crash
   caught). 20 tests; duplicate-id and import-crash paths verified.
 
+- 2026-10-07: **Step 7 done.** `plugins/rss/` skeleton: manifest + `fetch()` stub
+  returning `TypedFailure("unreachable")`. Integration test loads the real repo
+  plugin through the host. Steps 5–7 (the second PR's scope) are complete.
+
 ## Terminal Status
-- **Current state:** Steps 1–6 complete and verified on `main`.
+- **Current state:** Steps 1–7 complete and verified on `main`.
   `make verify-fast` is green.
-- **Next action:** Step 7 — `plugins/rss/` first-party skeleton
-  (`plugin.toml` + `fetch()` returning `TypedFailure("unreachable")`) to prove
-  the loader works and the boundary holds.
+- **Next action:** Step 9 — `app/main.py` (FastAPI, /healthz, /readyz, structured
+  JSON logging with redaction) and `app/worker.py` (heartbeat row, plugin host
+  registration). Step 8 shipped in step 1.
 - **Blockers:** none.
