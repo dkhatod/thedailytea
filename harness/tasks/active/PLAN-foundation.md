@@ -220,10 +220,25 @@ design decisions made here:
 Self-contained per the import-linter contract: no import from `app.config`,
 `app.db` or any other layer (verified by `make verify-fast`).
 
-### Step 6 — `app/plugins/manifest.py` + `host.py`
+### Step 6 — `app/plugins/manifest.py` + `host.py`  [DONE]
 Parse `plugin.toml` with `tomllib`, validate `sdk` version range, `produces`,
 `data_class`, reserved fields. Host scans built-ins then `PLUGINS_DIR`. A plugin that
 fails to validate is recorded as skipped, never fatal (§6).
+
+**Landed.** 20 tests (`test_plugins_manifest.py`, `test_plugins_host.py`).
+Decisions made here:
+
+1. **`sdk` range checked by a small hand-rolled parser** (op + dotted numeric
+   version, comma clauses). No `packaging` dependency: the doc's range syntax
+   is two comparators, and principle 7 is about dep count.
+2. **Unknown manifest fields are rejected.** A typo'd `capabilies` must not
+   silently pass; fail fast, be explicit.
+3. **Duplicate id: built-in wins**, the later one is skipped with reason.
+   Built-ins scan first, so an operator plugin cannot shadow a first-party one.
+4. **Import crash = skipped, not fatal.** `exec_module` is wrapped: an operator
+   plugin that crashes at import must not take down the worker (§7).
+5. **Host writes no DB.** Step 9's worker records loaded/skipped into the
+   `plugins` table; the host returns data, step 9 persists it.
 
 ### Step 7 — `plugins/rss/` first-party skeleton
 `plugin.toml` (id `rss`, sdk `>=1.0,<2.0`, produces `article@1`, data_class `public`)
@@ -350,10 +365,15 @@ report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
   `check_scaffold.py`'s step-4 path (it pointed at a filename that was never
   used; the row stayed red forever).
 
+- 2026-10-07: **Step 6 done.** `manifest.py` (tomllib + closed-field validation,
+  hand-rolled sdk range check, structured ManifestErrors) and `host.py`
+  (built-ins then PLUGINS_DIR, every failure a SkippedPlugin, import crash
+  caught). 20 tests; duplicate-id and import-crash paths verified.
+
 ## Terminal Status
-- **Current state:** Steps 1–5 complete and verified on `main`.
+- **Current state:** Steps 1–6 complete and verified on `main`.
   `make verify-fast` is green.
-- **Next action:** Step 6 — `plugins/manifest.py` (tomllib parse + validation
-  against `SDK_VERSION`) and `host.py` (built-ins then `PLUGINS_DIR` discovery,
-  skipped-never-fatal).
+- **Next action:** Step 7 — `plugins/rss/` first-party skeleton
+  (`plugin.toml` + `fetch()` returning `TypedFailure("unreachable")`) to prove
+  the loader works and the boundary holds.
 - **Blockers:** none.
