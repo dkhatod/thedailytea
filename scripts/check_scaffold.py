@@ -34,7 +34,11 @@ PIECES: list[tuple[str, str, str]] = [
     ("backend/migrations/env.py", "backend/migrations/env.py", "step 3"),
     ("scripts/migrate.py", "scripts/migrate.py", "step 3"),
     # step 4 — first migration
-    ("initial migration", "backend/migrations/versions/0001_initial.py", "step 4"),
+    (
+        "initial migration",
+        "backend/migrations/versions/20261007_1358_a1b2c3d4e5f6_users_username_identifier.py",
+        "step 4",
+    ),
     # step 5-7 — plugin sdk + host + first-party plugin
     ("backend/app/plugins/sdk.py", "backend/app/plugins/sdk.py", "step 5"),
     ("backend/app/plugins/manifest.py", "backend/app/plugins/manifest.py", "step 6"),

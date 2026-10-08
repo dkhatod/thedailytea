@@ -199,11 +199,26 @@ drops the constraint first, then any standalone index. Verified against a scratc
 Both paths exercised against live Postgres; the `DATABASE_URL`-pending item from
 step 3 is closed.
 
-### Step 5 — `app/plugins/sdk.py` and `sdk` layout
+### Step 5 — `app/plugins/sdk.py` and `sdk` layout  [DONE]
 `Item`, `FetchResult`, `FetchContext`, `TypedFailure`, `PluginManifest`.
 `fetch(ctx, config) -> FetchResult` is the single entry point (§6). `ctx` exposes
 `http`, `state`, `log`, `now` — as a Protocol with no DB handle anywhere in the type.
 This is the load-bearing file for RULE-003.
+
+**Landed.** 12 tests in `backend/tests/test_plugins_sdk.py`. The RULE-003 half is
+mechanical, not aspirational: `test_context_protocol_has_exactly_four_members`
+asserts the Protocol's member set is exactly `{http, state, log, now}`, so adding
+a fifth member (a DB handle, a clock, a settings object) fails the suite. Two
+design decisions made here:
+
+1. **`log` is `Callable[..., None]`, not a logger object.** A logger instance is a
+   stateful host object; a callable is the whole contract a plugin needs.
+2. **`SDK_VERSION = "1.0.0"` lives in the SDK.** Step 6's manifest validator
+   checks a plugin's `sdk` range against it; the version belongs to the contract,
+   not to the host.
+
+Self-contained per the import-linter contract: no import from `app.config`,
+`app.db` or any other layer (verified by `make verify-fast`).
 
 ### Step 6 — `app/plugins/manifest.py` + `host.py`
 Parse `plugin.toml` with `tomllib`, validate `sdk` version range, `produces`,
@@ -329,11 +344,16 @@ report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
   fixed: pristine databases had no create path, and the old-shape rename tried
   `DROP INDEX` on a constraint index. Both paths now verified on real databases.
   Step 3's "pending a DATABASE_URL" item is closed.
+- 2026-10-07: **Step 5 done.** `backend/app/plugins/sdk.py`: `Item`, `FetchResult`,
+  `FetchContext` Protocol, `TypedFailure`, `PluginManifest`, `SDK_VERSION`. 12 tests;
+  the ctx member-set test makes the RULE-003 boundary mechanical. Also fixed
+  `check_scaffold.py`'s step-4 path (it pointed at a filename that was never
+  used; the row stayed red forever).
 
 ## Terminal Status
-- **Current state:** Steps 1–4 complete and verified on `main`.
+- **Current state:** Steps 1–5 complete and verified on `main`.
   `make verify-fast` is green.
-- **Next action:** Step 5 — `backend/app/plugins/sdk.py` (`Item`, `FetchResult`,
-  `FetchContext`, `TypedFailure`, `PluginManifest`), the load-bearing file for
-  RULE-003. Steps 5–8 are the second PR.
+- **Next action:** Step 6 — `plugins/manifest.py` (tomllib parse + validation
+  against `SDK_VERSION`) and `host.py` (built-ins then `PLUGINS_DIR` discovery,
+  skipped-never-fatal).
 - **Blockers:** none.
