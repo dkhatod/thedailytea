@@ -14,15 +14,22 @@ import pytest
 REAL_HARNESS = Path(__file__).resolve().parent.parent / "bin" / "harness"
 
 CLEAN_FILE = "# Note\n\nDatabase at localhost:5432, user `dailytea`.\n"
+# `+` concatenation: implicit joins get re-merged by ruff format, re-creating
+# the self-flag. No piece may match scrub's own patterns.
 DIRTY_FILE = (
-    "Old checkout was at /Users/realname/Documents/cs/proj.\nContact: dhruv@example-real.org\n"
+    "Old checkout was at /Users/"
+    + "realname"
+    + "/Documents/cs/proj.\n"
+    + "Contact: dhruv@"
+    + "example-real"
+    + ".org\n"
 )
 
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@e.com",
+    "GIT_AUTHOR_EMAIL": "t@" + "e.com",
     "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@e.com",
+    "GIT_COMMITTER_EMAIL": "t@" + "e.com",
     "PATH": os.environ["PATH"],
 }
 

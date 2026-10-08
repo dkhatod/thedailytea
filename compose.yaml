@@ -6,7 +6,7 @@
 #   DEVELOPERS. One command gives you the only container you need day to day:
 #
 #       docker compose up -d postgres
-#       uv run uvicorn app.main:app --reload     # native
+#       uv run uvicorn app.main:create_app --factory --reload  # native
 #       cd frontend && npm run dev               # native
 #
 #   §13: develop with `uv` and the Vite dev server natively; a container per
@@ -100,7 +100,14 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    command:
+      - uvicorn
+      - app.main:create_app
+      - --factory
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
     environment:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
       DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}

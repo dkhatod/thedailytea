@@ -212,6 +212,44 @@ success (was lesson-only). `harness/memory/promoted.json` committed
   command: uv run pytest harness/tests -q
   result: 14 passed
 
+## CI run #1 (verify #1) — three job failures, root-caused and fixed
+
+1. `backend`: the scrub step flagged `harness/tests/test_scrub.py` itself —
+   scrub scans tracked files, and its dirty-fixture literals (home path,
+   email) match the patterns once the file is committed. Fixed with `+`
+   concatenation so no piece matches (implicit joins get re-merged by
+   ruff format, which re-creates the flag).
+2. `security`: `uvx: command not found` — `uvx` is not a GitHub runner
+   binary; the job had no `setup-uv` step. Added.
+3. `docker-boot`: cascaded through three bugs — `SECRETS_KEY` below the
+   32-byte minimum (`SecretsKeyTooShort`), `uvicorn app.main:app` with no
+   module-level `app` (main.py is a lazy `create_app` factory; the dev
+   references in README/setup.py/compose had the same stale form — all
+   five now use `uvicorn app.main:create_app --factory`), and stale
+   `postgresql+asyncpg://` URLs in the workflow after the psycopg
+   migration (`db.to_async_url` rejects asyncpg).
+
+**Claude review triage — adopted:** concurrency group, `timeout-minutes`
+per job, `uv sync --locked`, `uv export --no-emit-project` + `pip-audit
+--disable-pip` (no grep hack), pinned `uvx` tool versions, uv/npm caches,
+Playwright chromium-only, job-level `pull-requests: read` (gitleaks PR
+commit-range API), `GH_TOKEN` for zizmor's online audits, `-m slow` for
+the second pytest run, `working-directory` default, dropped duplicated
+`docker compose logs` in the boot loop, corrected the "no secrets"
+comment. **Rejected (with reasons):** SHA "mismatches" — all three pins
+re-verified against live `git ls-remote`; zizmor ignore placement —
+empirically working (`1 ignored` in the local run); gitleaks license —
+not required for a public repo; gitleaks full-history CLI — range scan
+suffices for a young repo, noted as follow-up; nightly audit schedule —
+advisory-database flakiness is real, but PR-gating is the point; Playwright
+artifact upload — one fewer third-party action for now.
+
+**Local proof:** verify-fast green with CI-equivalent env (171 passed),
+self-scrub clean, new pip-audit command verified, `compose up --profile
+app` boots to `/readyz {"status":"ok"}` + `/healthz ok` (on 127.0.0.1 —
+a local gateway on ::1:8000 made naive localhost curls land on the wrong
+app).
+
 ## Blockers
 - none
 

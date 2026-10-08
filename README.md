@@ -41,7 +41,7 @@ make setup            # same as the command above
 Then start the two development servers:
 
 ```bash
-uv run uvicorn app.main:app --reload     # API on :8000
+uv run uvicorn app.main:create_app --factory --reload     # API on :8000
 cd frontend && npm run dev               # Web on :5173
 ```
 

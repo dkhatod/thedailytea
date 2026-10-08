@@ -15,8 +15,13 @@ on:
   push:
     branches: [main]
 
-# Least privilege: no job needs write access. Fork PRs run with a read-only
-# token and no secrets — this workflow uses no secrets at all.
+# Re-runs supersede older ones on the same branch/PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: no job needs write access. The only token in play is the
+# auto-generated read-only GITHUB_TOKEN; no repository secrets are used.
 permissions:
   contents: read
 
@@ -26,17 +31,22 @@ env:
   POSTGRES_PASSWORD: dailytea
   POSTGRES_DB: dailytea
   # Pooled and direct URLs are identical in CI: plain Postgres, no pooler.
-  DATABASE_URL: postgresql+asyncpg://dailytea:dailytea@localhost:5432/dailytea
-  DATABASE_DIRECT_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
-  # Disposable CI key. Never a real secret; boot check only.
-  SECRETS_KEY: ci-only-secrets-key
+  # psycopg driver (db.to_async_url); asyncpg is not accepted.
+  DATABASE_URL: >-
+    postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+  DATABASE_DIRECT_URL: >-
+    postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+  # Disposable CI key (>= 32 bytes per config.SecretsKeyTooShort). Never a
+  # real secret; boot check only.
+  SECRETS_KEY: ci-only-not-a-real-secret-ci-only-not-a-real-secret
   # Disposable test database for the slow tests (§1: never SQLite).
   TEST_DATABASE_URL: >-
-    postgresql+asyncpg://dailytea:dailytea@localhost:5432/dailytea_test
+    postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test
 
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:17
@@ -58,23 +68,29 @@ jobs:
       - uses: astral-sh/setup-uv@e4db8464a088ece1b920f60402e813ea4de65b8f # v4
         with:
           python-version: "3.13"
+          enable-cache: true
       - name: Install
-        run: uv sync
+        run: uv sync --locked
       - name: Audit Python dependencies (pip-audit, PyPI CVEs)
         run: |
-          # `uv export` includes `-e .`, which pip-audit cannot install;
-          # filter it out, then audit the locked dependency tree.
-          uv export --frozen | grep -v "^-e \. *$" > /tmp/tdt-reqs.txt
-          uvx pip-audit -r /tmp/tdt-reqs.txt
+          # --no-emit-project drops the `-e .` line pip-audit cannot install;
+          # --disable-pip skips the venv re-install and audits the locked,
+          # hashed export directly.
+          uv export --frozen --no-emit-project > /tmp/tdt-reqs.txt
+          uvx pip-audit@2.10.1 --disable-pip -r /tmp/tdt-reqs.txt
       - name: Create disposable test database
         run: psql "$DATABASE_DIRECT_URL" -c "CREATE DATABASE dailytea_test;"
       - name: verify-fast (ruff, pyrefly, import-linter, seam gate, fast tests)
         run: make verify-fast
-      - name: Full test suite including slow tests
-        run: uv run pytest backend/tests harness/tests -q
+      - name: Run slow tests (fast tests already ran inside verify-fast)
+        run: uv run pytest backend/tests harness/tests -q -m slow
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -82,32 +98,47 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Install
-        run: cd frontend && npm ci
+        run: npm ci
       - name: Audit frontend dependencies
-        run: cd frontend && npm audit --audit-level=high
+        run: npm audit --audit-level=high
       - name: svelte-check
-        run: cd frontend && npm run check
+        run: npm run check
       - name: Vitest
-        run: cd frontend && npm run test:unit -- --run
+        run: npm run test:unit -- --run
       - name: Playwright
         run: |
-          cd frontend
-          npx playwright install --with-deps
+          # chromium is the only browser our e2e suite drives.
+          npx playwright install --with-deps chromium
           npm run test:e2e
 
   # Lints this workflow file and scans full git history for tokens.
   # Complements `harness scrub` (PII: home paths, emails, hostnames).
   security:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # gitleaks-action calls the API to resolve PR commit ranges on
+    # pull_request events; contents:read alone is not enough.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
           # gitleaks needs full history to scan for leaked tokens.
           fetch-depth: 0
+      - uses: astral-sh/setup-uv@e4db8464a088ece1b920f60402e813ea4de65b8f # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
       - name: zizmor (workflow lint)
-        run: uvx zizmor .github/workflows
+        env:
+          # Enables zizmor's online audits (impostor commits, ref mismatches).
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: uvx zizmor@1.30.1 .github/workflows
       - name: gitleaks (secret scan of full history)
       # gitleaks v2 is pinned at dcedce43c6f43de0b836d1fe38946645c9c638dc;
       # a full SHA `uses:` line exceeds the 80-column limit, so we tag-pin.
@@ -118,13 +149,14 @@ jobs:
 
   docker-boot:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # Compose's api/migrate run inside Docker and reach postgres by service
     # name, so the URL must use `postgres`, not the runner's `localhost`.
     env:
       DATABASE_URL: >-
-        postgresql+asyncpg://dailytea:dailytea@postgres:5432/dailytea
+        postgresql+psycopg://dailytea:dailytea@postgres:5432/dailytea
       DATABASE_DIRECT_URL: >-
-        postgresql://dailytea:dailytea@postgres:5432/dailytea
+        postgresql+psycopg://dailytea:dailytea@postgres:5432/dailytea
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -139,7 +171,6 @@ jobs:
             fi
             sleep 2
           done
-          docker compose logs
           exit 1
       - name: Stack logs (on failure)
         if: failure()
