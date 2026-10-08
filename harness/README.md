@@ -14,26 +14,76 @@ Run `uv run harness/bin/harness <command> --help` to see the flags.
 | `harness/bin/harness` | The CLI (executable, no extension) |
 | `harness/memory/rules/RULE-NNN-*.json` | Promoted rules |
 | `harness/memory/promoted.json` | Set of `(task, ts)` inbox entries already promoted |
-| `harness-local/inbox/YYYY-MM-DD.jsonl` | Raw captures, one file per UTC day |
-| `harness-local/improvements.md` | Agent-written harness improvement tickets (triage target) |
+| `harness-local/inbox/YYYY-MM-DD.jsonl` | Raw captures, one file per UTC day (primary) |
+| `harness-local/scratch/`, `harness-local/cache/` | Optional local scratch and memoization, deletable |
 | `harness/tasks/active/TASK-NNNN-*.md` | Current tasks |
 | `harness/tasks/done/` | Merged or abandoned tasks |
 | `harness/digests/YYYY-WW.md` | Weekly digests |
 | `harness/corpus/*.json` | Replayable failure scenarios |
 
-## `harness-local/` — local scratch, gitignored
+## `harness-local/` — local, gitignored, ephemeral
 
-`harness-local/` is per-developer scratch space. Nothing in it is committed;
-machine-specific and personal content belongs here, never in tracked files.
+`harness-local/` is gitignored, personal, and ephemeral. The main file type is
+the **daily inbox** — one JSONL file per day, one line per capture, written by
+`harness capture`. Nothing here is committed.
 
-- `inbox/` — daily capture JSONL (written by `harness capture`).
-- `improvements.md` — **harness improvement tickets.** When an agent hits
-  friction in the CLI, gates, or docs contract, it appends a ticket here:
-  problem, repro command, proposed fix, and the task where it occurred.
-  A human triages the file: accepted items become tasks in `harness/tasks/`;
-  rejected ones are struck through with a one-line reason.
-- Free-form personal notes (e.g. `DEVNOTES.md`): local commands, gotchas,
-  connection notes. Keep secrets in `.env`, not here.
+### Primary example: `harness-local/inbox/2026-10-12.jsonl`
+
+Each line is one capture. These are grounded in real Daily Tea work
+(sub-projects from §14, invariants from §7–§8).
+
+```jsonl
+{"ts":"2026-10-12T09:14:00Z","task":"TASK-012","type":"failure","domain":"plugins","subproject":"ingestion","tags":["import-linter","sdk","boundary"],"summary":"rss plugin imported app.services.source_service directly","resolution":"Moved logic behind ctx; plugin now imports only plugin_sdk","promoted":false}
+{"ts":"2026-10-12T10:02:00Z","task":"TASK-015","type":"failure","domain":"sources","subproject":"foundation","tags":["scoping","user_id","repositories"],"summary":"sources_repo.list_sources() omitted the user_id filter in one branch","resolution":"Added user_id predicate; added invariant test","promoted":false}
+{"ts":"2026-10-12T11:30:00Z","task":"TASK-021","type":"lesson","domain":"rankers","subproject":"composition","tags":["reasons","contract-test"],"summary":"newest_first returned an item with an empty reasons list; composer rejected it","resolution":"Every Ranked must carry >=1 reason; enforced in ranker contract test","promoted":false}
+{"ts":"2026-10-12T13:45:00Z","task":"TASK-021","type":"note","domain":"editions","subproject":"composition","tags":["immutability"],"summary":"Considered updating edition.status after compose; rejected. Editions are never updated.","resolution":"","promoted":false}
+{"ts":"2026-10-12T15:20:00Z","task":"TASK-018","type":"success","domain":"composition","subproject":"composition","tags":["golden-files"],"summary":"Composer golden test caught a silent reason-order change before merge","resolution":"","promoted":true}
+```
+
+### Field legend
+
+| Field | Meaning |
+|---|---|
+| `ts` | UTC timestamp of the capture |
+| `task` | The task file ID this belongs to |
+| `type` | `failure` / `success` / `lesson` / `note` |
+| `domain` | One of the `[domains]` values in `harness.toml` |
+| `subproject` | One of the §14 sub-projects |
+| `tags` | Free tags for recall filtering |
+| `summary` | What happened, one line |
+| `resolution` | The fix (empty for pure observations) |
+| `promoted` | `false` until the weekly promoter turns it into a rule |
+
+### How it feeds the loop
+
+- The third line (`type: "lesson"`, `promoted: false`) is exactly what
+  `make harness-digest` surfaces and what `make harness-promote` offers to
+  turn into a committed `RULE-*.json`.
+- After promotion, the CLI inlines that capture into the rule's `evidence`
+  (committed) and flips `promoted: true` here so it is not suggested again.
+
+### The other `harness-local/` folders
+
+These are looser and optional. Same rule: never committed.
+
+```text
+harness-local/
+├── inbox/
+│   └── 2026-10-12.jsonl      # structured captures (above)
+├── scratch/
+│   └── TASK-021-compose-dryrun.txt   # throwaway agent working files
+└── cache/
+    └── recall-plugins.json           # local memoized recall results
+```
+
+`scratch/` holds anything an agent writes while reasoning (dry-run output, a
+draft migration, a diff it is studying, harness improvement tickets). `cache/`
+is for local speed-ups only. Both can be deleted at any time with no loss,
+because anything worth keeping should have been captured into `inbox/`.
+
+Key properties: one file per day, append-only, gitignored, machine-written.
+Humans and agents write to it; only `harness promote` moves value out of it
+into the committed `harness/memory/rules/`.
 
 ## Commands
 
