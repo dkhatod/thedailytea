@@ -212,6 +212,19 @@ success (was lesson-only). `harness/memory/promoted.json` committed
   command: uv run pytest harness/tests -q
   result: 14 passed
 
+## CI run #2 (verify #2) — two failures, fixed
+
+1. `security`: zizmor `ref-version-mismatch` (medium) on both setup-uv
+   pins. Root cause: `v4` is an *annotated tag* — `git ls-remote` returns
+   the tag object's SHA (`e4db8464`), not the commit. GitHub runs the
+   object fine, zizmor does not. Fixed by pinning the peeled commit
+   `38f3f104` (v4.2.0), verified: zizmor 1.30.1 now reports zero
+   findings locally.
+2. `backend`: `psql "$DATABASE_DIRECT_URL"` failed — psql (libpq) does not
+   parse SQLAlchemy-style `+psycopg` driver specs and silently fell back
+   to the local socket. Added a `PSQL_URL` env with a plain
+   `postgresql://` URL for that step; app URLs keep the driver spec.
+
 ## CI run #1 (verify #1) — three job failures, root-caused and fixed
 
 1. `backend`: the scrub step flagged `harness/tests/test_scrub.py` itself —
