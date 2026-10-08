@@ -346,11 +346,24 @@ made here:
 became a package (`__init__.py`) so Pyrefly can resolve `tests.support`; the
 sibling-import alternative does not type-check.
 
-### Step 12 — `compose.yaml` + Dockerfiles
+### Step 12 — `compose.yaml` + Dockerfiles  [DONE]
 `postgres` (pinned major version, §13) always on. `api`, `worker`, `web` behind a
 profile. `api` and `worker` share one `backend` image with different commands (§5).
 Store a named volume for the DB. `.env.example` documents `SECRETS_KEY`, `DATABASE_URL`,
 `SIGNUP_MODE`, and **says to change signup mode before exposing the instance** (§10).
+
+**Landed** (built ahead of the plan's ordering — noted in TASK-0003). Verified
+in this session: `docker compose --profile app up -d --build` brings up all
+five services, `/readyz` returns ok on 8000, web answers 200 on 3000.
+Notes:
+
+1. **The profile is `app`, not `full`** as the draft verification line said.
+2. **`localhost` URLs in `.env` do not work inside the app profile** — the
+   containers reach Postgres by service name. CI (and self-hosters) pass
+   `DATABASE_URL` with host `postgres` explicitly; `.env.example` documents
+   this.
+3. `postgres` is pinned to 17 (`POSTGRES_INITDB_ARGS` locale C for
+deterministic collation), bound to 127.0.0.1, named volume `postgres-data`.
 
 ### Step 13 — Frontend skeleton + OpenAPI drift + CI
 SvelteKit + Tailwind v4, `/api/*` catch-all proxy (strips hop-by-hop headers, caps
@@ -370,7 +383,7 @@ Step-level proof:
 - Steps 1–4: `docker compose up -d postgres && uv run alembic upgrade head` exits 0; `\dt` lists `users`, `sessions`.
 - Steps 5–8: `uv run lint-imports` exits 0; a deliberately bad import in a scratch plugin file makes it exit non-zero.
 - Steps 9–11: `pytest backend/tests` exits 0 against a real Postgres.
-- Step 12: `docker compose --profile full up -d && curl -f localhost:8000/readyz`.
+- Step 12: `docker compose --profile app up -d --build` + `/readyz` 200 (verified 2026-10-08).
 - Step 13: `make docs-drift` exits 0 when nothing changed.
 
 ## Non-goals
@@ -465,13 +478,21 @@ report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
   Test harness extracted to `backend/tests/support.py` + `conftest.py`; 6
   repository + 2 retention tests. Proven to bite: removing the scope from `get`
   or `revoke` fails the two-user tests.
+- 2026-10-08: **Step 12 marked done.** The compose files and Dockerfiles had
+  landed earlier (TASK-0003 found this); this session verified the boot
+  (`--profile app` up, `/readyz` ok, web 200) and removed the two stale rows
+  from `scripts/check_scaffold.py`.
+- 2026-10-08: **CI run #4 fix** (TASK-0003): the backend job created
+  `dailytea_test` but never ran migrations on it, so 23 slow tests failed on
+  `relation "users" does not exist`. New workflow step runs `scripts/migrate.py`
+  against `TEST_DATABASE_URL`; locally verified (34 slow tests pass).
 
 ## Terminal Status
-- **Current state:** Steps 1–7, 9–11 complete and verified on `main`.
-  `make verify-fast` is green (155 fast tests); 189 tests pass against live
-  Postgres. TASK-0003 (harness governance) is open and independent.
-- **Next action:** Step 12 — `compose.yaml` + Dockerfiles (web, api, worker,
-  postgres).
+- **Current state:** Steps 1–11 and 12 complete and verified on `main`.
+  `make verify-fast` is green (155 fast tests); the slow suite (34 tests)
+  passes against a freshly migrated Postgres 17. TASK-0003 (harness
+  governance) is done and ready to move to `harness/tasks/done/`.
+- **Next action:** Step 13 — frontend skeleton + OpenAPI drift + CI.
 - **Blockers:** none.
 - **Open ADR:** ADR-0002 (repository scoping) is **proposed**; a human accepts
   it alongside the code (gated doc trigger for `backend/app/repositories/`).

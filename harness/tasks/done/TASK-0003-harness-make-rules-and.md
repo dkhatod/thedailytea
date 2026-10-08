@@ -212,6 +212,18 @@ success (was lesson-only). `harness/memory/promoted.json` committed
   command: uv run pytest harness/tests -q
   result: 14 passed
 
+## CI run #4 (verify #4) — 23 slow-test failures, fixed
+
+The backend job created `dailytea_test` but never applied migrations to it,
+so every slow test failed with `relation "users" does not exist` (23 failed,
+5 passed, 5 errors). The local two-step setup is documented in `.env.example`
+(create the DB, then run `scripts/migrate.py` against it); CI only had the
+first step. Fixed: a new `Apply migrations to the disposable test database`
+step runs `uv run python scripts/migrate.py` with `DATABASE_URL`/
+`DATABASE_DIRECT_URL` pointed at `TEST_DATABASE_URL`. Locally verified with
+the exact CI sequence: drop + create `dailytea_test`, migrate, then
+`pytest -m slow` → 34 passed.
+
 ## CI run #3 (verify #3) — one failure, fixed
 
 `make verify-fast` ends with `cd frontend && npm run check`, but the
@@ -275,12 +287,14 @@ app).
 - none
 
 ## Terminal Status
-- **Current state:** READY_FOR_REVIEW. All three parts implemented and
-  verified: precise + loose seam gates, sensor bypass, CI workflow, and the
-  five Part C defects closed.
-- **Next action:** human review; merge.
-- **PR:**
-- **Merge commit:**
+- **Current state:** All three parts implemented and verified: precise +
+  loose seam gates, sensor bypass, CI workflow, and the five Part C defects
+  closed. All commits are on `main` (pushed); CI runs #1–#4 root-caused and
+  fixed, including the missing test-database migrations step (run #4).
+- **Next action:** close the task; move this file to `harness/tasks/done/`.
+- **PR:** none — committed directly to `main`.
+- **Merge commit:** 1968e52 (task: record CI run #3 fix), plus the run #4
+  workflow fix to follow.
 
 ## Verification
 

@@ -49,9 +49,6 @@ PIECES: list[tuple[str, str, str]] = [
     ("backend/app/worker.py", "backend/app/worker.py", "step 9"),
     # step 10 — auth
     ("backend/app/core/auth/", "backend/app/core/auth", "step 10"),
-    # step 12 — containers
-    ("compose.yaml", "compose.yaml", "step 12"),
-    ("backend/Dockerfile", "backend/Dockerfile", "step 12"),
     # step 13 — frontend + contract
     ("frontend/package.json", "frontend/package.json", "step 13"),
     ("scripts/export_openapi.py", "scripts/export_openapi.py", "step 13"),
@@ -69,8 +66,6 @@ TARGETS: dict[str, list[str]] = {
         "frontend/package.json",
     ],
     "verify-full": [
-        "compose.yaml",
-        "backend/Dockerfile",
         "scripts/export_openapi.py",
         "openapi.json",
     ],
