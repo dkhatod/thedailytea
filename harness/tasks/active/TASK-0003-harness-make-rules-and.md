@@ -212,6 +212,14 @@ success (was lesson-only). `harness/memory/promoted.json` committed
   command: uv run pytest harness/tests -q
   result: 14 passed
 
+## CI run #3 (verify #3) — one failure, fixed
+
+`make verify-fast` ends with `cd frontend && npm run check`, but the
+backend job never ran `npm ci`, so svelte-check died with `svelte-kit:
+not found`. Latent bug: runs #1-#2 failed at upstream gates before
+reaching that line. Fixed: the backend job now runs `setup-node` +
+`cd frontend && npm ci` (npm-cached) before `make verify-fast`.
+
 ## CI run #2 (verify #2) — two failures, fixed
 
 1. `security`: zizmor `ref-version-mismatch` (medium) on both setup-uv
