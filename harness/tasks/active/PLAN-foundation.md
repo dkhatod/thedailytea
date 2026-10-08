@@ -305,16 +305,46 @@ guardrail.
    optional. The implementation follows the ADR.
 
 **Deferred to step 11 (deliberate, not an oversight):** `service.py` runs raw
-SQL directly. Step 11's `BaseRepository` absorbs these queries. Every one is
-already scoped by `user_id`, so the move is mechanical.
+SQL directly. Step 11's `BaseRepository` was expected to absorb all of it.
+Outcome: only the *user-scoped* queries moved (session list/revoke). The
+pre-auth (`verify_session`), global (`purge_expired_sessions`) and admin
+(`set_role`, `disable_user`) queries have no `user_id` to scope by, so they stay
+in the service and are documented as named exceptions. See step 11.
 
-### Step 11 — Repository scoping + invariant tests
+### Step 11 — Repository scoping + invariant tests  [DONE]
 `BaseRepository` that requires a `user_id` at construction. Test harness that seeds
 two users and asserts every read path returns 404 (not 403) for the other's rows
 (§7). Add the **retention registry** stub and the introspection test that fails when
 a table referencing `item_versions` is missing from it (§12 reserved item 4) — the
 table does not exist yet, so the test asserts the registry is consistent with an
 empty set and will start biting in sub-project 3.
+
+**Landed.** ADR-0002 (proposed). `BaseRepository(session, *, user_id)`,
+`NotFoundError` (404) on the `AppError` base, `SessionRepository` (the first
+subclass), `RETENTION_REGISTRY`. 2 fast tests + 8 database tests. Decisions
+made here:
+
+1. **Scoping is a constructor contract, not a query builder.** `user_id` is
+   keyword-only with no default, so an unscoped repository cannot be built.
+   Rejected a generic `get(id)` helper and SQLAlchemy `Table` metadata as
+   heavier than the current need (ADR-0002, alternatives).
+2. **404, not 403, is mechanical.** A scoped query that matches nothing raises
+   `NotFoundError`, the same error whether the row is absent or another user's.
+3. **Two sensors for the retention registry.** A fast check against the
+   Alembic migrations (bites at the `verify-fast` task gate) and a slow check
+   against live Postgres (bites in CI). Both assert an empty registry today.
+4. **Only user-scoped SQL moved out of `service.py`.** It absorbs the session
+   list/revoke queries. `verify_session` (token-keyed), `purge_expired_sessions`
+   (global) and the admin role operations have no `user_id` and stay, each
+   documented as a named exception.
+5. **`AppError` is the shared error base.** `AuthError` and `RepositoryError`
+   both derive from it, so the API error handler (a later step) catches one type
+   and reads `code`/`http_status`.
+
+**Test-harness note:** DB helpers now live in `backend/tests/support.py` and the
+`database`/`session`/`cleanup` fixtures in `conftest.py`. `backend/tests/`
+became a package (`__init__.py`) so Pyrefly can resolve `tests.support`; the
+sibling-import alternative does not type-check.
 
 ### Step 12 — `compose.yaml` + Dockerfiles
 `postgres` (pinned major version, §13) always on. `api`, `worker`, `web` behind a
@@ -428,13 +458,20 @@ report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
   have failed), and `Result` has no `rowcount`. New `test_database_url` setting
   and a disposable `dailytea_test` database. 157 fast + 24 database tests.
   Also created TASK-0003 (harness governance — see that file).
+- 2026-10-08: **Step 11 done.** `app/repositories/`: `BaseRepository`
+  (`user_id` required at construction), `NotFoundError` (404), `SessionRepository`,
+  and the shared `AppError` base. `app/core/retention.py`: `RETENTION_REGISTRY`
+  guarded by a fast migration check and a slow schema check. ADR-0002 proposed.
+  Test harness extracted to `backend/tests/support.py` + `conftest.py`; 6
+  repository + 2 retention tests. Proven to bite: removing the scope from `get`
+  or `revoke` fails the two-user tests.
 
 ## Terminal Status
-- **Current state:** Steps 1–7, 9, 10 complete and verified on `main`.
-  `make verify-fast` is green. TASK-0003 (harness governance) is open and
-  independent.
-- **Next action:** Step 11 — `BaseRepository` requiring a `user_id` at
-  construction; two-user invariant test harness asserting 404 (not 403) for
-  another user's rows (§7); retention registry stub + introspection test.
-  **Step 11 absorbs the raw SQL currently in `app/core/auth/service.py`.**
+- **Current state:** Steps 1–7, 9–11 complete and verified on `main`.
+  `make verify-fast` is green (155 fast tests); 189 tests pass against live
+  Postgres. TASK-0003 (harness governance) is open and independent.
+- **Next action:** Step 12 — `compose.yaml` + Dockerfiles (web, api, worker,
+  postgres).
 - **Blockers:** none.
+- **Open ADR:** ADR-0002 (repository scoping) is **proposed**; a human accepts
+  it alongside the code (gated doc trigger for `backend/app/repositories/`).
