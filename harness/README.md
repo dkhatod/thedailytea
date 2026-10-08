@@ -15,10 +15,25 @@ Run `uv run harness/bin/harness <command> --help` to see the flags.
 | `harness/memory/rules/RULE-NNN-*.json` | Promoted rules |
 | `harness/memory/promoted.json` | Set of `(task, ts)` inbox entries already promoted |
 | `harness-local/inbox/YYYY-MM-DD.jsonl` | Raw captures, one file per UTC day |
+| `harness-local/improvements.md` | Agent-written harness improvement tickets (triage target) |
 | `harness/tasks/active/TASK-NNNN-*.md` | Current tasks |
 | `harness/tasks/done/` | Merged or abandoned tasks |
 | `harness/digests/YYYY-WW.md` | Weekly digests |
 | `harness/corpus/*.json` | Replayable failure scenarios |
+
+## `harness-local/` — local scratch, gitignored
+
+`harness-local/` is per-developer scratch space. Nothing in it is committed;
+machine-specific and personal content belongs here, never in tracked files.
+
+- `inbox/` — daily capture JSONL (written by `harness capture`).
+- `improvements.md` — **harness improvement tickets.** When an agent hits
+  friction in the CLI, gates, or docs contract, it appends a ticket here:
+  problem, repro command, proposed fix, and the task where it occurred.
+  A human triages the file: accepted items become tasks in `harness/tasks/`;
+  rejected ones are struck through with a one-line reason.
+- Free-form personal notes (e.g. `DEVNOTES.md`): local commands, gotchas,
+  connection notes. Keep secrets in `.env`, not here.
 
 ## Commands
 

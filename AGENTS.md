@@ -110,6 +110,8 @@ Wire it into your pre-commit hook. CI is the hard gate.
 - `harness/memory/promoted.json` — the set of inbox captures already promoted.
 - `harness-local/inbox/` — raw captures (JSONL, one file per UTC day).
   Gitignored and created on demand by `harness capture`.
+- `harness-local/improvements.md` — agent-written harness improvement
+  tickets, triaged by a human. See `harness/README.md` (§ `harness-local/`).
 - `harness/tasks/active/` — current tasks. `TASK-NNNN-<slug>.md`.
 - `harness/digests/` — weekly digests.
 - `harness/corpus/` — replayable failure scenarios.
