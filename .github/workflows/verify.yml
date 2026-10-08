@@ -36,12 +36,15 @@ env:
     postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
   DATABASE_DIRECT_URL: >-
     postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
-  # Disposable CI key (>= 32 bytes per config.SecretsKeyTooShort). Never a
-  # real secret; boot check only.
-  SECRETS_KEY: ci-only-not-a-real-secret-ci-only-not-a-real-secret
   # Disposable test database for the slow tests (§1: never SQLite).
   TEST_DATABASE_URL: >-
     postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test
+  # Disposable CI key (>= 32 bytes per config.SecretsKeyTooShort). Never a
+  # real secret; boot check only.
+  SECRETS_KEY: ci-only-not-a-real-secret-ci-only-not-a-real-secret
+  # libpq URL for the psql client step: psql does not parse SQLAlchemy-style
+  # `+psycopg` driver specs (it silently fell back to the local socket).
+  PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
 
 jobs:
   backend:
@@ -65,7 +68,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@e4db8464a088ece1b920f60402e813ea4de65b8f # v4
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
         with:
           python-version: "3.13"
           enable-cache: true
@@ -79,7 +84,7 @@ jobs:
           uv export --frozen --no-emit-project > /tmp/tdt-reqs.txt
           uvx pip-audit@2.10.1 --disable-pip -r /tmp/tdt-reqs.txt
       - name: Create disposable test database
-        run: psql "$DATABASE_DIRECT_URL" -c "CREATE DATABASE dailytea_test;"
+        run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
       - name: verify-fast (ruff, pyrefly, import-linter, seam gate, fast tests)
         run: make verify-fast
       - name: Run slow tests (fast tests already ran inside verify-fast)
@@ -130,7 +135,8 @@ jobs:
           persist-credentials: false
           # gitleaks needs full history to scan for leaked tokens.
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@e4db8464a088ece1b920f60402e813ea4de65b8f # v4
+      # v4 is an annotated tag: pin the commit it points to (see backend job).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
         with:
           python-version: "3.13"
           enable-cache: true
