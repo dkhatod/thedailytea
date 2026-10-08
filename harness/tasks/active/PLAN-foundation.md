@@ -3,7 +3,7 @@ id: TASK-001
 title: "Foundation sub-project: repo, tooling, CI, database, auth, roles, config"
 owner: dkat
 branch: foundation/repo-scaffold
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: foundation
 created: "2026-10-07"
 updated: "2026-10-07"
@@ -172,17 +172,32 @@ Guard migration runs with a **Postgres advisory lock** (§13) in a small
    lock protection; the runner says so rather than giving false confidence.
 5. **`pyrightconfig.json` added** alongside `[tool.pyright]`.
 
-**Not yet verified: applying a migration to a live database.** No database is
-configured. The lock arithmetic, URL translation and fail-fast paths are covered by
-tests; the actual `upgrade head` against Postgres is pending a `DATABASE_URL`.
+**Resolved (see step 4):** migration applied to a live database — pristine local
+container and a scratch old-shape database, both upgrade clean.
 
 See `docs/KNOWN-ISSUES.md` for the false LSP import warnings and their cause.
 
-### Step 4 — First migration: `users`, `sessions`
+### Step 4 — First migration: `users`, `sessions`  [DONE]
 UUID PKs, `timestamptz`. `users`: email (unique, citext or lower-unique index),
 password_hash, timezone, interests text[], role, onboarded_at, disabled flag.
 `sessions`: hashed token, user FK, expiry, last_seen.
 Bring up Postgres with `docker compose up -d postgres`, then `alembic upgrade head`.
+
+**Landed** (superseded in shape by ADR-0001: username primary, email optional). Two
+path bugs found and fixed while verifying against real databases:
+
+1. **Pristine databases.** The migration assumed `users` already existed (every real
+   database so far had been hand-built from `docs/schema.md`), so a brand-new local
+   container failed on the first `ALTER TABLE`. Step 0 now creates `users` and
+   `sessions` from schema.md §3.1 when absent. Verified: empty local DB upgrades
+clean, `\dt` lists `users`, `sessions`.
+2. **Constraint-index drop.** A hand-built `UNIQUE email` creates a *constraint*
+   index named `users_email_key`; `DROP INDEX` on it fails. The rename path now
+drops the constraint first, then any standalone index. Verified against a scratch
+   old-shape database.
+
+Both paths exercised against live Postgres; the `DATABASE_URL`-pending item from
+step 3 is closed.
 
 ### Step 5 — `app/plugins/sdk.py` and `sdk` layout
 `Item`, `FetchResult`, `FetchContext`, `TypedFailure`, `PluginManifest`.
@@ -309,11 +324,16 @@ report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
   Cause: the pi-lens pyright daemon's cwd is the pyright install directory, so it
   reads no project config and resolves an interpreter without the project's
   dependencies. Fix is a pi restart; not fixable from the repo.
+- 2026-10-07: **Step 4 verified against live Postgres.** `.env` switched back to the
+  local container (committed default, ec9ac66). Two migration path bugs found and
+  fixed: pristine databases had no create path, and the old-shape rename tried
+  `DROP INDEX` on a constraint index. Both paths now verified on real databases.
+  Step 3's "pending a DATABASE_URL" item is closed.
 
 ## Terminal Status
-- **Current state:** Steps 1–3 complete and verified on `main`.
-  `make verify-fast` is red only at `check-scaffold` (steps 4, 9, 13 missing) — by design.
-- **Next action:** Step 4 — first migration (`users`, `sessions`) once `DATABASE_URL` and
-  `DATABASE_DIRECT_URL` exist, then `uv run python scripts/migrate.py` to verify the
-  advisory lock against real Postgres.
-- **Blockers:** step 4 needs database credentials from the owner (Supabase).
+- **Current state:** Steps 1–4 complete and verified on `main`.
+  `make verify-fast` is green.
+- **Next action:** Step 5 — `backend/app/plugins/sdk.py` (`Item`, `FetchResult`,
+  `FetchContext`, `TypedFailure`, `PluginManifest`), the load-bearing file for
+  RULE-003. Steps 5–8 are the second PR.
+- **Blockers:** none.
