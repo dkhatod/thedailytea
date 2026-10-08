@@ -1,0 +1,12 @@
+# plugins/rss/plugin.toml — first-party RSS / Atom plugin (PLAN-foundation step 7)
+#
+# Step 7 ships the skeleton only: the manifest plus a fetch() stub that
+# returns a typed failure. Sub-project 2 fills in the real fetch. The purpose
+# of this commit is to prove the host loads it and the SDK boundary holds.
+
+id = "rss"
+name = "RSS / Atom feed"
+version = "1.0.0"
+sdk = ">=1.0,<2.0"
+produces = ["article@1"]
+data_class = "public"

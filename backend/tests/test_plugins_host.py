@@ -6,12 +6,14 @@ bad plugin break the worker: every failure becomes a SkippedPlugin record.
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 from pathlib import Path
 
 import pytest
 
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
+from app.plugins.sdk import TypedFailure
 
 VALID_TOML = """
 id = "rss"
@@ -146,3 +148,19 @@ def test_duplicate_id_builtin_wins(dirs: tuple[Path, Path]) -> None:
     assert len(skipped) == 1
     assert skipped[0].name == "rss-shadow"
     assert "duplicate" in skipped[0].reason
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_repo_builtin_rss_plugin_loads() -> None:
+    """Step 7's actual purpose: the host loads the repo's first-party plugin
+    and the stub fetch returns a typed failure, not an exception."""
+    loaded, skipped = PluginHost(REPO_ROOT / "plugins").discover()
+    assert skipped == []
+    assert [p.manifest.id for p in loaded] == ["rss"]
+    rss = loaded[0]
+    assert rss.manifest.produces == ("article@1",)
+    result = asyncio.run(rss.module.fetch(None, {}))
+    assert isinstance(result, TypedFailure)
+    assert result.kind == "unreachable"
