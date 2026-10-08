@@ -255,12 +255,27 @@ Shipped in step 1 as `[tool.importlinter]` in `pyproject.toml`. No `importlinter
 file is created: `import-linter` reads the `pyproject.toml` table natively. Five
 `forbidden` contracts guard §5, backed by `backend/tests/test_architecture.py`.
 
-### Step 9 — `app/main.py`, `app/worker.py`
+### Step 9 — `app/main.py`, `app/worker.py`  [DONE]
 `main.py`: FastAPI app, `/healthz` (liveness) and `/readyz` (DB round-trip +
 migration head check) unauthenticated (§10). Structured JSON logging with a request
 ID; a redaction filter that must never be bypassed (§13). No secret/content logging.
 `worker.py`: boots, writes a `worker_heartbeat` row, registers the plugin host, then
 sleeps. A `worker_heartbeat` migration lands here.
+
+**Landed.** 12 fast tests + 1 slow (`readyz` 200 against live Postgres).
+Decisions made here:
+
+1. **Host binds `127.0.0.1` by default.** The API is on the internal network (§5);
+   containers set `TDT_API_HOST`. Binding 0.0.0.0 from a laptop would expose it.
+2. **Redaction filter attached at the root logger.** That is the "never bypassed"
+   half of §13: records on child loggers propagate through it. Pattern set is
+   deliberately small (Bearer tokens, credential assignments) — masks the common
+   accidents, not arbitrary content.
+3. **`readyz` checks the alembic head**, not just `SELECT 1`. A stale database is
+   not ready; the check reads the script directory, so it catches a partially
+   migrated box.
+4. **Architecture contract updated** to cover `app.main` and `app.worker`
+   (`test_entry_point_contract_is_complete` enforces it).
 
 ### Step 10 — `app/core/auth/`
 Argon2id hashing, min length 12, no composition rules (§10). Session create/verify/
@@ -378,11 +393,16 @@ report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
 - 2026-10-07: **Step 7 done.** `plugins/rss/` skeleton: manifest + `fetch()` stub
   returning `TypedFailure("unreachable")`. Integration test loads the real repo
   plugin through the host. Steps 5–7 (the second PR's scope) are complete.
+- 2026-10-07: **Step 9 done.** `main.py` (healthz/readyz + alembic head check,
+  structured JSON logging with request ID + root-level redaction filter) and
+  `worker.py` (RUN_WORKER=1 guard, plugin registration, 15s heartbeat beat).
+  New `worker_heartbeat` migration. `readyz` verified 200 against live Postgres.
 
 ## Terminal Status
-- **Current state:** Steps 1–7 complete and verified on `main`.
+- **Current state:** Steps 1–7 and 9 complete and verified on `main`.
   `make verify-fast` is green.
-- **Next action:** Step 9 — `app/main.py` (FastAPI, /healthz, /readyz, structured
-  JSON logging with redaction) and `app/worker.py` (heartbeat row, plugin host
-  registration). Step 8 shipped in step 1.
+- **Next action:** Step 10 — `app/core/auth/`: Argon2id (min length 12),
+  session create/verify/revoke (256-bit token, hash-only storage), AuthProvider
+  Protocol, role dependency. Tests: uniform failure, password change revokes
+  other sessions, last-admin guardrail.
 - **Blockers:** none.
