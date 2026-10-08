@@ -2,7 +2,7 @@
 
 A plugin is a folder with a manifest and an `async fetch(ctx, config)` entry
 point. Everything in this module is what a plugin may touch; everything not
-here is a boundary violation (RULE-003, enforced by import-linter).
+here is a boundary violation (AGENTS.md invariant, enforced by import-linter).
 
 Two rules shape this file:
 

@@ -3,7 +3,8 @@
 Step 7 of TASK-0001-foundation ships this skeleton. `fetch` returns a typed
 failure; sub-project 2 fills in the real implementation.
 
-This module may import `app.plugins.sdk` and nothing else (RULE-003). The
+This module may import `app.plugins.sdk` and nothing else (AGENTS.md
+hard invariant: plugin boundary, enforced by import-linter). The
 host executes it in-process with `backend/` on `sys.path`.
 """
 

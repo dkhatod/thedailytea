@@ -1,5 +1,5 @@
 ---
-id: TASK-002
+id: TASK-0002
 title: "Username as primary identifier; email optional (ADR-0001)"
 owner: dkhatod
 branch: task-002-username-identifier

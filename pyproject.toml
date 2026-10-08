@@ -134,7 +134,7 @@ root_packages = ["app"]
 # now and painful to retrofit later.
 
 # §5: plugins are the untrusted-adjacent boundary. A plugin may import the SDK
-# and nothing else from our code. RULE-003 in the harness memory.
+# and nothing else from our code (AGENTS.md hard invariant: plugin boundary).
 [[tool.importlinter.contracts]]
 name = "Plugins import only the plugin SDK"
 type = "forbidden"

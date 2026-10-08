@@ -65,7 +65,7 @@ the file wins.
 ## Memory: rules and captures
 
 Rule IDs are a monotonic global counter. Gaps are expected. Do not infer order,
-age, or grouping from the number. `RULE-003` may be the only rule you have.
+age, or grouping from the number. `RULE-011` may be the only rule you have.
 
 ### Context and memory protocol
 Before non-trivial work, recall relevant rules and past failures:

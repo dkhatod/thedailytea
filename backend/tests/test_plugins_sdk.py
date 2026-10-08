@@ -1,4 +1,4 @@
-"""Plugin SDK tests (docs/plugins.md §1-§3, §6, RULE-003).
+"""Plugin SDK tests (docs/plugins.md §1-§3, §6; AGENTS.md plugin boundary).
 
 The SDK is the entire contract a plugin is allowed to see: if a handle to the
 database appears here, import-linter cannot stop a plugin from using it.
@@ -96,8 +96,9 @@ def test_fetch_result_is_items_or_failure() -> None:
 def test_context_protocol_has_exactly_four_members() -> None:
     """§2: ctx provides http, state, log and now — and nothing else.
 
-    This is the mechanical half of RULE-003: no DB handle anywhere in the
-    type. A fifth member here would be a boundary change requiring an ADR.
+    This is the mechanical half of the plugin boundary invariant: no DB
+    handle anywhere in the type. A fifth member here would be a boundary
+    change requiring an ADR.
     """
     hints = typing.get_type_hints(FetchContext)
     assert set(hints) == {"http", "state", "log", "now"}
