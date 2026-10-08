@@ -149,13 +149,11 @@ forbidden_modules = [
 ]
 
 # §5: entry points are thin. api and worker call services; they never reach SQL.
-# `app.main` and `app.worker` join `source_modules` in step 9 when they exist.
-# backend/tests/test_architecture.py::test_entry_point_contract_is_complete
-# fails while they are missing, so this cannot be forgotten.
+# app.main and app.worker landed in step 9.
 [[tool.importlinter.contracts]]
 name = "Entry points do not touch repositories or models"
 type = "forbidden"
-source_modules = ["app.api"]
+source_modules = ["app.api", "app.main", "app.worker"]
 forbidden_modules = ["app.repositories", "app.models"]
 
 # §5, §12: core never imports features; features never import each other.
