@@ -11,7 +11,11 @@
 - **CI gates:** `pytest`, `ruff`, `Pyrefly`, `import-linter`, `svelte-check`,
   Vitest, Playwright, OpenAPI and client drift check, and a **Docker
   build-and-boot check**. The build check builds the images, starts the stack,
-  and asserts `/readyz`.
+  and asserts `/readyz`. Additional gates: `harness check --fail-on-seam`
+  (seam recall enforcement) and `harness scrub` (personal-identifier scan) in
+  `verify-fast`; in CI only: `pip-audit` and `npm audit` (dependency
+  vulnerabilities), `zizmor` (workflow lint), and `gitleaks` (secret scan of
+  full history, complementing `scrub`).
 - **Contract tests for every plugin and ranker.** Plugins must return valid
   items or a typed failure, and must touch the network only via `ctx.http`.
   Rankers must give a reason for every item.

@@ -99,7 +99,9 @@ stderr if the diff touches a `seam_warn.warn_paths` prefix. Exits 0.
 Prints the relevant rules. Sources: the promoted rules in `memory/rules/`, plus
 the unpromoted `lesson` and `failure` entries from the last 14 days. Filter with
 `--domain` and `--tags`. Ranks by domain match, then tag overlap, then recency.
-`--format json` returns the full rule objects. Exits 0.
+`--format json` returns the full rule objects. `--for <task>` records the
+recall in the task file's `## Recall` section (idempotent per domain); the
+gate in `check` reads that record. Exits 0.
 
 ### `digest`
 
@@ -109,7 +111,8 @@ the unpromoted lessons and failures. `--week` writes to
 
 ### `promote list`
 
-Lists the unpromoted `lesson` candidates as `TASK-XXX@<iso-ts>` keys.
+Lists the unpromoted `lesson`, `failure`, and `success` candidates as
+`TASK-XXX@<iso-ts>` keys.
 
 ### `promote accept <key>`
 
@@ -126,8 +129,26 @@ Lists rules with id, status, domain, and text. `--show` prints the full JSON.
 
 Scans the diff (staged + unstaged + untracked + committed-not-merged) for
 `seam_warn.warn_paths`. Prints each hit with its domain and a matching `recall`
-command. Always exits 0. The command is advisory, not a gate. Use it as a
+command. Without `--fail-on-seam` it is advisory: always exits 0. Use it as a
 pre-commit hook.
+
+With `--task <id> --fail-on-seam` it becomes a gate: exit 1 when a touched seam
+domain has no recall record. A seam is covered by a record line in the task
+file's `## Recall` section, or by a domain rule whose `sensor` command exits
+with its expected code. With no `--task`, the recall record may be in any
+active task file. Both modes run in `make verify-fast` (loose mode) so the gate
+is enforced by CI, not by habit.
+
+### `scrub`
+
+Scans every tracked file for personal identifiers that must not reach a public
+branch: home paths (`/Users/<name>/`, `/home/<name>/`), machine hostnames
+(`@*.local`), GitHub tokens, AWS access keys, and email addresses. Placeholder
+values (example domains, `/Users/USER/`, `user:pass@host` database URLs)
+are whitelisted. Exit 1 with a `file:line [kind]` listing when it finds
+anything. Runs in `make verify-fast` after `check`; in CI it is complemented
+by gitleaks, which covers token formats that `scrub`'s patterns do not
+(scrub finds PII that gitleaks does not).
 
 ### `task new`
 

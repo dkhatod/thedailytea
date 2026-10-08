@@ -2,7 +2,7 @@
 
 - **Status:** proposed
 - **Date:** 2026-10-08
-- **Deciders:** dkat
+- **Deciders:** dkhatod
 - **Related:** PLAN-foundation step 11, docs/data-model.md §8,
   docs/ARCHITECTURE.md §5, docs/auth-and-api.md §3, ADR-0001
 

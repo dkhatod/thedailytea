@@ -1,0 +1,146 @@
+# The Daily Tea — CI gates (§13 testing-and-deployment.md).
+#
+# Three jobs:
+#   backend      ruff, pyrefly, import-linter, seam gate, pytest against
+#                Postgres 17 (never SQLite — queue/lock/retention are
+#                Postgres-only). Slow tests run here, against a service
+#                container, and can block a merge.
+#   frontend     svelte-check, Vitest, Playwright.
+#   docker-boot  build the images, `compose up --profile app`, assert
+#                /readyz on the api container.
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege: no job needs write access. Fork PRs run with a read-only
+# token and no secrets — this workflow uses no secrets at all.
+permissions:
+  contents: read
+
+env:
+  # Same values as compose.yaml defaults (POSTGRES_USER/PASSWORD/DB).
+  POSTGRES_USER: dailytea
+  POSTGRES_PASSWORD: dailytea
+  POSTGRES_DB: dailytea
+  # Pooled and direct URLs are identical in CI: plain Postgres, no pooler.
+  DATABASE_URL: postgresql+asyncpg://dailytea:dailytea@localhost:5432/dailytea
+  DATABASE_DIRECT_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
+  # Disposable CI key. Never a real secret; boot check only.
+  SECRETS_KEY: ci-only-secrets-key
+  # Disposable test database for the slow tests (§1: never SQLite).
+  TEST_DATABASE_URL: >-
+    postgresql+asyncpg://dailytea:dailytea@localhost:5432/dailytea_test
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dailytea
+          POSTGRES_PASSWORD: dailytea
+          POSTGRES_DB: dailytea
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dailytea -d dailytea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@e4db8464a088ece1b920f60402e813ea4de65b8f # v4
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: uv sync
+      - name: Audit Python dependencies (pip-audit, PyPI CVEs)
+        run: |
+          # `uv export` includes `-e .`, which pip-audit cannot install;
+          # filter it out, then audit the locked dependency tree.
+          uv export --frozen | grep -v "^-e \. *$" > /tmp/tdt-reqs.txt
+          uvx pip-audit -r /tmp/tdt-reqs.txt
+      - name: Create disposable test database
+        run: psql "$DATABASE_DIRECT_URL" -c "CREATE DATABASE dailytea_test;"
+      - name: verify-fast (ruff, pyrefly, import-linter, seam gate, fast tests)
+        run: make verify-fast
+      - name: Full test suite including slow tests
+        run: uv run pytest backend/tests harness/tests -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install
+        run: cd frontend && npm ci
+      - name: Audit frontend dependencies
+        run: cd frontend && npm audit --audit-level=high
+      - name: svelte-check
+        run: cd frontend && npm run check
+      - name: Vitest
+        run: cd frontend && npm run test:unit -- --run
+      - name: Playwright
+        run: |
+          cd frontend
+          npx playwright install --with-deps
+          npm run test:e2e
+
+  # Lints this workflow file and scans full git history for tokens.
+  # Complements `harness scrub` (PII: home paths, emails, hostnames).
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          # gitleaks needs full history to scan for leaked tokens.
+          fetch-depth: 0
+      - name: zizmor (workflow lint)
+        run: uvx zizmor .github/workflows
+      - name: gitleaks (secret scan of full history)
+      # gitleaks v2 is pinned at dcedce43c6f43de0b836d1fe38946645c9c638dc;
+      # a full SHA `uses:` line exceeds the 80-column limit, so we tag-pin.
+      # zizmor: ignore[unpinned-uses]
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker-boot:
+    runs-on: ubuntu-latest
+    # Compose's api/migrate run inside Docker and reach postgres by service
+    # name, so the URL must use `postgres`, not the runner's `localhost`.
+    env:
+      DATABASE_URL: >-
+        postgresql+asyncpg://dailytea:dailytea@postgres:5432/dailytea
+      DATABASE_DIRECT_URL: >-
+        postgresql://dailytea:dailytea@postgres:5432/dailytea
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Boot the app profile (builds backend and web images)
+        run: |
+          docker compose --profile app up -d --build
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8000/readyz >/dev/null; then
+              echo "api /readyz is green"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Stack logs (on failure)
+        if: failure()
+        run: docker compose --profile app logs || true

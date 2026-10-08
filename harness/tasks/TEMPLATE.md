@@ -3,6 +3,7 @@ id: TASK-XXX
 title: ""
 owner: ""
 branch: ""
+base: ""        # HEAD sha at task creation; the gate diffs base..HEAD
 status: NOT_STARTED
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
@@ -36,6 +37,10 @@ final claim can be verified against it.>
 
 ## Progress
 - <date>: <what happened, what was decided>
+
+## Recall
+<!-- `harness recall --domain D --for TASK-NNNN` appends one `### ` line per domain.
+     The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
 - <PR URL, migration files, ADR links>

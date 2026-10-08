@@ -15,5 +15,10 @@
     }
   ],
   "added": "2026-10-07",
-  "added_by": "alice"
+  "added_by": "alice",
+  "permanent": true,
+  "sensor": {
+    "command": "uv run import-linter lint --cache-dir .cache/import-linter",
+    "expect": 0
+  }
 }

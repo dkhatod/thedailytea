@@ -65,7 +65,9 @@ markers = [
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "--strict-markers --strict-config -ra"
+# importlib import mode: `backend/tests` and `harness/tests` are both `tests`
+# packages, so the default prepend mode collides on the package name.
+addopts = "--strict-markers --strict-config -ra --import-mode=importlib"
 # Keep tool output out of the repository root. Everything lands under .cache/,
 # which is gitignored, instead of scattering dot-directories next to the source.
 # Override for a throwaway run with `-o cache_dir=/tmp/x`.
@@ -103,6 +105,8 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # Tests may print, may use assert, and may use literal passwords as fixtures.
 "backend/tests/**" = ["S101", "S105", "S106", "T20"]
+# Harness tests drive the real CLI through subprocess with a fixed argv list.
+"harness/tests/**" = ["S101", "S603", "S607", "T20"]
 "scripts/**" = ["T20"]
 
 [tool.ruff.lint.isort]

@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-10-07
-- **Deciders:** dkat
+- **Deciders:** dkhatod
 - **Related:** TASK-002, docs/schema.md, docs/auth-and-api.md, docs/data-model.md
 
 ## Context

@@ -1,0 +1,66 @@
+"""Tests for `harness scrub` — the default pre-public-branch gate.
+
+The harness resolves ROOT from its own file path, so each fixture repo runs
+a copy of the harness inside it (same idiom as test_gate.py).
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REAL_HARNESS = Path(__file__).resolve().parent.parent / "bin" / "harness"
+
+CLEAN_FILE = "# Note\n\nDatabase at localhost:5432, user `dailytea`.\n"
+DIRTY_FILE = (
+    "Old checkout was at /Users/realname/Documents/cs/proj.\nContact: dhruv@example-real.org\n"
+)
+
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@e.com",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@e.com",
+    "PATH": os.environ["PATH"],
+}
+
+
+@pytest.fixture(scope="module")
+def git_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A git repo containing a copy of the harness on its own tree."""
+    repo = tmp_path_factory.mktemp("scrub")
+    subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
+    bin_dir = repo / "harness" / "bin"
+    bin_dir.mkdir(parents=True)
+    (bin_dir / "harness").write_text(REAL_HARNESS.read_text())
+    (repo / "docs").mkdir()
+    (repo / "docs" / "clean.md").write_text(CLEAN_FILE)
+    for args in (["add", "."], ["commit", "-m", "base"]):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, env=GIT_ENV)
+    return repo
+
+
+def _run(cwd: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, "harness/bin/harness", *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_clean_repo_passes(git_repo: Path) -> None:
+    r = _run(git_repo, "scrub")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_home_path_and_email_fail(git_repo: Path) -> None:
+    (git_repo / "notes" / "dirty.md").parent.mkdir(parents=True)
+    (git_repo / "notes" / "dirty.md").write_text(DIRTY_FILE)
+    subprocess.run(["git", "add", "notes/dirty.md"], cwd=git_repo, check=True, capture_output=True)
+    r = _run(git_repo, "scrub")
+    assert r.returncode == 1
+    assert "home path" in r.stdout
+    assert "email" in r.stdout

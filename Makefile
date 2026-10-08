@@ -22,11 +22,15 @@ verify-fast: check-scaffold
 	# so the excludes are passed on the CLI.
 	uv run pyrefly check . --project-excludes 'backend/migrations/versions/**' --project-excludes 'plugins/**'
 	uv run import-linter lint --cache-dir .cache/import-linter
-	uv run pytest backend/tests -x -q -m "not slow"
+	# Seam gate, loose mode: touching a seam_warn path without a recall record
+	# (in any active task file) or a passing rule sensor fails the build.
+	uv run python harness/bin/harness check --fail-on-seam
+	uv run python harness/bin/harness scrub
+	uv run pytest backend/tests harness/tests -x -q -m "not slow"
 	cd frontend && npm run check
 
 verify-full: verify-fast
-	uv run pytest backend/tests -q
+	uv run pytest backend/tests harness/tests -q
 	cd frontend && npm run test
 	cd frontend && npm run test:e2e
 	@echo "OpenAPI/client drift + Docker boot run in CI; see .github/workflows"

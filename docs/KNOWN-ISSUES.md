@@ -30,20 +30,20 @@ $ ps eww -p <pid> | tr ' ' '\n' | grep VIRTUAL_ENV
 
 # fresh daemon after restarting pi
 $ ps eww -p <pid> | tr ' ' '\n' | grep VIRTUAL_ENV
-VIRTUAL_ENV=/Users/dkat/Documents/cs/thedailytea/.venv
+VIRTUAL_ENV=/Users/USER/Documents/cs/thedailytea/.venv
 ```
 
 That interpreter has none of the project's dependencies:
 
 ```console
-$ /Users/dkat/.pi-lens/pip-tools/bin/python3 -c "import sqlalchemy"
+$ /Users/USER/.pi-lens/pip-tools/bin/python3 -c "import sqlalchemy"
 ModuleNotFoundError: No module named 'sqlalchemy'
 ```
 
 ### Correction to an earlier reading
 
 I first blamed the daemon's working directory, which is
-`/Users/dkat/.pi-lens/tools/node_modules/pyright/dist` rather than the project
+`/Users/USER/.pi-lens/tools/node_modules/pyright/dist` rather than the project
 root. That is real, and it does mean the daemon reads `pyrightconfig.json` and
 `pyproject.toml` only relative to that path. But after a restart the **new
 daemon has the same cwd** and resolves everything correctly. So cwd was a

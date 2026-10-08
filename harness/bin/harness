@@ -8,6 +8,9 @@ Commands:
   promote   List candidates, or accept one by key.
   rules     List or show promoted rules.
   check     Scan for seam touches; intended for pre-commit.
+            --task/--fail-on-seam enforce the recall gate (see README).
+  scrub     Scan tracked files for personal identifiers (home paths,
+            hostnames, tokens, emails). Default pre-public-branch gate.
   task      Manage tasks (new, update, list, show).
   corpus    Manage the failure corpus (list, show, run).
 """
@@ -188,6 +191,112 @@ def _warn_if_seam_touched() -> None:
         print(f"[warn] touches critical seam: {path}{suffix}", file=sys.stderr)
 
 
+def _head_sha() -> str:
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], text=True, cwd=ROOT
+        ).strip()
+    except subprocess.CalledProcessError:
+        return ""
+
+
+def _diff_paths(base: str | None) -> list[str]:
+    """Changed paths since `base`, plus unstaged/staged/untracked."""
+    paths: set[str] = set()
+    cmds = ([
+        ["git", "diff", "--name-only", f"{base}..HEAD"]]
+        if base else []) + [
+        ["git", "diff", "--name-only", "HEAD"],
+        ["git", "diff", "--name-only", "--cached"],
+        ["git", "ls-files", "--others", "--exclude-standard"],
+    ]
+    for c in cmds:
+        try:
+            out = subprocess.check_output(c, text=True, cwd=ROOT)
+        except subprocess.CalledProcessError:
+            continue
+        paths.update(p for p in out.split() if p)
+    return sorted(paths)
+
+
+def _task_base(f: Path) -> str | None:
+    m = re.search(r'^base: "([0-9a-f]{7,40})"', f.read_text(), flags=re.M)
+    return m.group(1) if m else None
+
+
+def _active_task_files() -> list[Path]:
+    d = _active_dir()
+    return sorted(d.glob("TASK-*.md"))
+
+
+def _section_domains(text: str) -> set[str]:
+    """Domains recorded in a task file's `## Recall` section.
+
+    Record lines start with `### ` (distinct from the template's HTML comments).
+    Format: `### <ts> <domain1, domain2>: <rule ids>.
+    """
+    out: set[str] = set()
+    in_sec = False
+    for ln in text.splitlines():
+        s = ln.strip()
+        if s.startswith("## "):
+            in_sec = s == "## Recall"
+            continue
+        if in_sec and s.startswith("### "):
+            body = s[4:].split(" ", 1)[1] if " " in s[4:] else ""
+            left = body.split(":", 1)[0].strip()
+            for d in left.split(","):
+                d = d.strip()
+                if d:
+                    out.add(d)
+    return out
+
+
+def _record_recall(f: Path, domain: str, ids: list[str]) -> bool:
+    """Append a recall record line. Returns False if already recorded."""
+    text = f.read_text()
+    if domain in _section_domains(text):
+        return False
+    line = f"### {_now_iso()} {domain}: {', '.join(ids) if ids else 'none'}"
+    lines = text.splitlines()
+    if "## Recall" in lines:
+        i = lines.index("## Recall")
+        j = i
+        k = i + 1
+        while k < len(lines) and not lines[k].startswith("## "):
+            if lines[k].strip().startswith("### "):
+                j = k
+            k += 1
+        lines.insert(j + 1, line)
+    else:
+        lines += ["", "## Recall", line]
+    f.write_text("\n".join(lines) + "\n")
+    return True
+
+
+def _active_rules() -> list[dict]:
+    rules: list[dict] = []
+    rdir = _p(CFG["paths"]["rules"])
+    if rdir.exists():
+        for f in sorted(rdir.glob("RULE-*.json")):
+            try:
+                r = json.loads(f.read_text())
+            except Exception:
+                continue
+            if r.get("status", "active") == "active":
+                rules.append(r)
+    return rules
+
+
+def _dead_prefixes() -> list[str]:
+    dead = []
+    for prefixes in CFG.get("domain_paths", {}).values():
+        for p in prefixes:
+            if not (ROOT / p).exists():
+                dead.append(p)
+    return dead
+
+
 # ---------- promoted set ----------
 
 def _load_promoted() -> set[tuple[str, str]]:
@@ -322,17 +431,27 @@ def cmd_recall(a) -> int:
     )
     rules = rules[: a.limit]
 
-    if not rules:
-        print(f"No rules for domain '{domain}'.")
-        return 0
     if a.format == "json":
         print(json.dumps(rules, indent=2))
         return 0
-    for r in rules:
-        tags_str = ",".join(r.get("tags", []))
-        status = r.get("status", "active")
-        suffix = status + (f":{tags_str}" if tags_str else "")
-        print(f"- [{r.get('id')}] ({r.get('domain')}, {suffix}) {r.get('rule')}")
+    if rules:
+        for r in rules:
+            tags_str = ",".join(r.get("tags", []))
+            status = r.get("status", "active")
+            suffix = status + (f":{tags_str}" if tags_str else "")
+            print(f"- [{r.get('id')}] ({r.get('domain')}, {suffix}) {r.get('rule')}")
+    else:
+        print(f"No rules for domain '{domain}'.")
+    if getattr(a, "for_task", None):
+        f = _find_task(a.for_task)
+        if not f:
+            print(f"[error] task {a.for_task} not found", file=sys.stderr)
+            return 1
+        domain = a.domain or "all"
+        if _record_recall(f, domain, [x.get("id", "") for x in rules]):
+            print(f"recall recorded in {f.relative_to(ROOT)}")
+        else:
+            print(f"domain '{domain}' already recorded in {f.name}")
     return 0
 
 
@@ -399,7 +518,7 @@ def _candidates() -> list[dict]:
     promoted_keys = _load_promoted()
     out = []
     for e in _iter_inbox():
-        if e.get("type") != "lesson":
+        if e.get("type") not in ("lesson", "failure", "success"):
             continue
         if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
             continue
@@ -469,7 +588,7 @@ def cmd_promote(a) -> int:
             "tags": match.get("tags", []),
             "rule": summary,
             "rationale": match.get("resolution") or "",
-            "source_refs": [],
+            "source_refs": [s.strip() for s in a.refs.split(",") if s.strip()],
             "status": "active",
             "supersedes": None,
             "promotion_evidence": {
@@ -499,8 +618,6 @@ def cmd_promote(a) -> int:
         out.write_text(json.dumps(rule, indent=2))
         _append_promoted(task, ts, rid)
         print(f"wrote {out.relative_to(ROOT)}")
-        if not rule["source_refs"]:
-            print("note: source_refs is empty. Fill it in before committing.")
         print("next: commit the rule file and a dated digest.")
         return 0
     return 0
@@ -519,36 +636,162 @@ def cmd_rules(a) -> int:
     if not rdir.exists():
         print("no rules yet")
         return 0
+    stale_days = CFG.get("digest", {}).get("stale_rule_days")
+    today = datetime.date.today()
     for f in sorted(rdir.glob("RULE-*.json")):
         try:
             r = json.loads(f.read_text())
         except Exception:
             continue
         status = r.get("status", "active")
-        print(f"- [{r.get('id')}] ({status}, {r.get('domain')}) {r.get('rule')}")
+        mark = ""
+        if stale_days and not r.get("permanent"):
+            try:
+                age = (today - datetime.date.fromisoformat(r["added"])).days
+                if age > stale_days:
+                    mark = "  [stale]"
+            except (KeyError, ValueError):
+                pass
+        print(f"- [{r.get('id')}] ({status}, {r.get('domain')}) {r.get('rule')}{mark}")
     return 0
 
 
-# ---------- check (pre-commit) ----------
+# ---------- check (pre-commit / gate) ----------
 
 def cmd_check(a) -> int:
-    hits = _seam_hits()
+    sw = CFG.get("seam_warn", {})
+    warn_paths = sw.get("warn_paths", [])
+
+    if a.task:
+        f = _find_task(a.task)
+        if not f:
+            print(f"[error] task {a.task} not found", file=sys.stderr)
+            return 2
+        paths = _diff_paths(_task_base(f))
+        record_scope = [f]
+    else:
+        paths = _git_changed_paths()
+        record_scope = _active_task_files()
+
+    dead = _dead_prefixes()
+    if dead:
+        print("[warn] domain_paths prefixes match no existing path: "
+              + ", ".join(dead), file=sys.stderr)
+
+    if not sw.get("enabled", True):
+        print("no seam touches detected (seam_warn disabled)")
+        return 0
+
+    hits = [(p, _domain_for_path(p)) for p in paths
+            if any(p.startswith(w) for w in warn_paths)]
     if not hits:
         print("no seam touches detected")
         return 0
+
     print("seam touches detected:", file=sys.stderr)
-    domains: set[str] = set()
     for path, domain in hits:
         suffix = f" [{domain}]" if domain else ""
         print(f"  - {path}{suffix}", file=sys.stderr)
-        if domain:
-            domains.add(domain)
-    if domains:
-        print("", file=sys.stderr)
-        print("recall rules before committing:", file=sys.stderr)
-        for d in sorted(domains):
-            print(f"  harness recall --domain {d}", file=sys.stderr)
-    # Advisory only. Return 0 so pre-commit does not block.
+
+    if not a.fail_on_seam:
+        domains = sorted({d for _, d in hits if d})
+        if domains:
+            print("", file=sys.stderr)
+            print("recall rules before committing:", file=sys.stderr)
+            for d in domains:
+                print(f"  harness recall --domain {d}", file=sys.stderr)
+        # Advisory mode: never fail pre-commit.
+        return 0
+
+    # Gate mode: each touched domain needs a passing sensor or a recall record.
+    missing, sensor_failed = [], []
+    for d in sorted({d for _, d in hits if d}):
+        sensor = next(
+            (r.get("sensor") for r in _active_rules()
+             if r.get("domain") == d and r.get("sensor")),
+            None,
+        )
+        if sensor:
+            r = subprocess.run(
+                sensor["command"], shell=True, cwd=ROOT, capture_output=True,
+            )
+            if r.returncode != sensor.get("expect", 0):
+                sensor_failed.append((d, sensor["command"]))
+            continue
+        have = set()
+        for tf in record_scope:
+            have |= _section_domains(tf.read_text())
+        if d not in have:
+            missing.append(d)
+    if sensor_failed:
+        for d, cmd in sensor_failed:
+            print(f"[error] sensor failed for domain '{d}': {cmd}",
+                  file=sys.stderr)
+        return 1
+    if missing:
+        for d in missing:
+            hint = f" --for {a.task}" if a.task else ""
+            print(f"[error] no recall record for domain: {d}", file=sys.stderr)
+            print(f"        run: harness recall --domain {d}{hint}",
+                  file=sys.stderr)
+        return 1
+    print("seam gate passed: domains recorded or sensor-verified")
+    return 0
+
+
+# ---------- scrub (pre-public-branch gate) ----------
+
+# Patterns that must never reach a public branch. Test fixtures with fake
+# hosts (`u:p@h/dailytea`) and placeholder domains (example.*) do not match.
+SCRUB_PATTERNS = [
+    ("home path", re.compile(
+        r"/(Users|home)/[A-Za-z0-9_.-]+/")),
+    ("machine hostname", re.compile(r"@[A-Za-z0-9-]+\.local\b")),
+    ("github token", re.compile(r"\bghp_[A-Za-z0-9]{10,}\b")),
+    ("aws access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("email", re.compile(
+        r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
+]
+
+# A URL (user:pass@host), a placeholder home, or a fake domain in a line is
+# never a personal identifier. Real emails in prose still match.
+_LINE_NOISE = re.compile(r"://|/Users/USER/|/home/USER/")
+_PLACEHOLDER_EMAIL = re.compile(r"example\.")
+
+
+def cmd_scrub(a) -> int:
+    r = subprocess.run(
+        ["git", "ls-files"], capture_output=True, text=True, cwd=ROOT
+    )
+    if r.returncode != 0:
+        return 0  # not a git checkout; nothing to scan
+    findings = []
+    for rel in sorted(r.stdout.split()):
+        path = ROOT / rel
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(errors="replace")
+        except OSError:
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            for label, rx in SCRUB_PATTERNS:
+                if label == "home path" and "/USER/" in line:
+                    continue  # placeholder path
+                m = rx.search(line)
+                if m:
+                    if label == "email" and _PLACEHOLDER_EMAIL.search(line):
+                        continue  # placeholder domain
+                    if label == "email" and "://" in line:
+                        continue  # user:pass@host database URL
+                    findings.append(f"{rel}:{i} [{label}] {line.strip()[:80]}")
+    if findings:
+        print("scrub: personal identifiers in tracked files:")
+        for f in findings:
+            print("  " + f)
+        print(f"{len(findings)} finding(s); scrub before pushing public")
+        return 1
+    print("scrub clean")
     return 0
 
 
@@ -598,6 +841,13 @@ def cmd_task(a) -> int:
                 .replace('title: ""', f'title: "{a.title or ""}"')
                 .replace('created: ""', f'created: "{today}"')
                 .replace('updated: ""', f'updated: "{today}"'))
+        sha = _head_sha()
+        if sha:
+            if 'base: ""' in text:
+                text = text.replace('base: ""', f'base: "{sha}"')
+            else:
+                text = text.replace('branch: ""', 'branch: ""\nbase: ""', 1)
+                text = text.replace('base: ""', f'base: "{sha}"', 1)
         if a.subproject:
             text = text.replace('subproject: ""', f'subproject: "{a.subproject}"')
         dest.write_text(text)
@@ -724,6 +974,8 @@ def main() -> int:
     r.add_argument("--tags")
     r.add_argument("--limit", type=int, default=5)
     r.add_argument("--format", default="text", choices=["text", "json"])
+    r.add_argument("--for", dest="for_task", metavar="TASK-NNNN",
+                   help="record the recall in the task file's ## Recall section")
     r.set_defaults(fn=cmd_recall)
 
     d = sub.add_parser("digest")
@@ -737,6 +989,8 @@ def main() -> int:
     pa = psp.add_parser("accept")
     pa.add_argument("key")
     pa.add_argument("--by", default="anon")
+    pa.add_argument("--refs", required=True,
+                    help="comma-separated source refs (e.g. docs/schema.md)")
     pr.set_defaults(fn=cmd_promote)
 
     ru = sub.add_parser("rules")
@@ -744,7 +998,18 @@ def main() -> int:
     ru.set_defaults(fn=cmd_rules)
 
     ck = sub.add_parser("check")
+    ck.add_argument("--task", metavar="TASK-NNNN",
+                    help="precise mode: diff since the task base commit, "
+                         "recall records must be in that task file")
+    ck.add_argument("--fail-on-seam", action="store_true",
+                    help="exit 1 if a touched seam domain has no recall "
+                         "record and no passing rule sensor")
     ck.set_defaults(fn=cmd_check)
+
+    sb = sub.add_parser("scrub",
+                        help="scan tracked files for personal identifiers; "
+                             "default gate before a public branch")
+    sb.set_defaults(fn=cmd_scrub)
 
     t = sub.add_parser("task")
     tsp = t.add_subparsers(dest="task_cmd", required=True)

@@ -1,7 +1,7 @@
 ---
 id: TASK-002
 title: "Username as primary identifier; email optional (ADR-0001)"
-owner: dkat
+owner: dkhatod
 branch: task-002-username-identifier
 status: READY_FOR_REVIEW
 subproject: foundation

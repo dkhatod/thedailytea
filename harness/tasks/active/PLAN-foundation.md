@@ -1,7 +1,7 @@
 ---
 id: TASK-001
 title: "Foundation sub-project: repo, tooling, CI, database, auth, roles, config"
-owner: dkat
+owner: dkhatod
 branch: foundation/repo-scaffold
 status: IN_PROGRESS
 subproject: foundation
@@ -414,10 +414,10 @@ report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
   `[tool.importlinter]` with 5 contracts, `[tool.pyright]` venv config, and
   `backend/tests/test_architecture.py` (11 tests). Two false-green traps closed
   (no-arg `import-linter`; empty contract set).
-- 2026-10-07: **Git identity fixed.** No `user.name`/`user.email` was configured, so both
-  commits used the macOS account (`dkat@dhruvs-MacBook-Pro.local`). Set globally to
-  `Dhruv Khatod <55032683+dkhatod@users.noreply.github.com>`, then rewrote and
-  force-pushed the two existing commits. Verified tree and message hashes unchanged.
+- 2026-10-07: **Git identity fixed.** No `user.name`/`user.email` was
+  configured, so the commits used the local macOS account. Set them globally
+  to the GitHub identity, then rewrote and force-pushed the two existing
+  commits. Verified tree and message hashes unchanged.
 - 2026-10-07: **Step 3 done.** `backend/app/db.py` (async + sync engines, pooler-safe),
   Alembic with the URL from settings, and an advisory-locked migration runner.
   84 tests pass. Resolved the §16 database-driver open item: psycopg 3, both modes,
