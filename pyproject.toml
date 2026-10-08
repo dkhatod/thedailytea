@@ -117,12 +117,9 @@ venv = ".venv"
 
 [tool.pyrefly]
 project-includes = ["backend"]
-# Plugins are loaded dynamically from PLUGINS_DIR at runtime. Pyrefly cannot see
-# them from here, and their imports resolve against the SDK at load time.
-project-excludes = [
-  "backend/migrations/versions/**",
-  "plugins/**",
-]
+# project-excludes is intentionally NOT set here: pyrefly 1.3 silently ignores
+# it from the config file (facebook/pyrefly#1389). The excludes live on the
+# `verify-fast` invocation in the Makefile instead.
 
 
 [tool.importlinter]

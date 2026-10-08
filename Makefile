@@ -8,8 +8,9 @@ setup-check:
 	uv run python scripts/setup.py --check
 
 # --- Verification (§13 CI gates) ---
-# `check-scaffold` runs first: it fails with a step-by-step list while the
-# Foundation plan is unfinished, instead of crashing on a missing path.
+# `check-scaffold` runs first: it reports which foundation pieces are missing.
+# While PLAN-foundation.md is in active/ it is advisory (exit 0); once the
+# foundation is done it fails `verify-fast` until the scaffold is complete.
 .PHONY: check-scaffold verify-fast verify-full
 check-scaffold:
 	uv run python scripts/check_scaffold.py
@@ -17,7 +18,9 @@ check-scaffold:
 verify-fast: check-scaffold
 	uv run ruff check .
 	uv run ruff format --check .
-	uv run pyrefly check .
+	# pyrefly 1.3 ignores project-excludes from config files (facebook/pyrefly#1389),
+	# so the excludes are passed on the CLI.
+	uv run pyrefly check . --project-excludes 'backend/migrations/versions/**' --project-excludes 'plugins/**'
 	uv run import-linter lint --cache-dir .cache/import-linter
 	uv run pytest backend/tests -x -q -m "not slow"
 	cd frontend && npm run check

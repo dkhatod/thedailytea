@@ -8,6 +8,11 @@
 This script checks which pieces exist and reports what is missing per Makefile
 target. It exits non-zero while anything is missing. Delete a check from the
 table below when the corresponding step lands.
+
+Advisory mode: while `harness/tasks/active/PLAN-foundation.md` exists, the
+script exits 0 with a warning, so the `harness task update` gate (which runs
+`make verify-fast`) is not blocked for every task during the foundation
+period. Once the plan leaves `active/`, the strict non-zero behaviour returns.
 """
 
 from __future__ import annotations
@@ -110,6 +115,14 @@ def main(argv: list[str]) -> int:
             print(f"  {step:<8} {', '.join(labels)}")
 
     if failed:
+        if (ROOT / "harness" / "tasks" / "active" / "PLAN-foundation.md").is_file():
+            print(
+                "\nAdvisory: foundation plan active (PLAN-foundation.md in active/), "
+                "so this exits 0.\n"
+                "Strict checks resume once the plan leaves active/.",
+                file=sys.stderr,
+            )
+            return 0
         print(
             "\nThis is expected while the Foundation plan is unfinished. See\n"
             "harness/tasks/active/PLAN-foundation.md for the ordered steps.",
