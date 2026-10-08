@@ -74,8 +74,15 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Install
         run: uv sync --locked
+      - name: Install frontend deps (verify-fast runs svelte-check)
+        run: cd frontend && npm ci
       - name: Audit Python dependencies (pip-audit, PyPI CVEs)
         run: |
           # --no-emit-project drops the `-e .` line pip-audit cannot install;
