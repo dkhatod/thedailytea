@@ -277,13 +277,36 @@ Decisions made here:
 4. **Architecture contract updated** to cover `app.main` and `app.worker`
    (`test_entry_point_contract_is_complete` enforces it).
 
-### Step 10 — `app/core/auth/`
+### Step 10 — `app/core/auth/`  [DONE]
 Argon2id hashing, min length 12, no composition rules (§10). Session create/verify/
 revoke with a 256-bit token, hash-only storage. `AuthProvider` Protocol with the
-single email+password implementation. `users.role` check as a FastAPI dependency.
+single password implementation. `users.role` check as a FastAPI dependency.
 **A hidden UI link is not a permission** — the dependency is the gate.
 Tests: uniform failure responses, password change revokes other sessions, last-admin
 guardrail.
+
+**Landed.** 26 fast tests + 24 against real Postgres. Decisions made here:
+
+1. **Argon2id via `argon2-cffi`**, not `passlib` or hand-rolled `scrypt`. Taken
+   with the user; the tradeoff was presented first (principle 7). Library
+   defaults clear the OWASP floor, and parameters are encoded per-hash so
+   raising them later does not invalidate stored passwords.
+2. **Session tokens use SHA-256, not Argon2.** The token is 256 bits of CSPRNG
+   output, so it is not guessable; a work factor would add ~100 ms per
+   authenticated request for no security gain. Passwords are the opposite case.
+3. **Two session clocks — idle *and* absolute.** Sliding expiry alone means a
+   session used daily never ends, so a stolen cookie stays valid forever.
+   `next_expiry` clamps to the absolute cap so the stored value cannot lie.
+4. **`AuthProvider` is a Protocol with a deliberately tiny surface**: turn a
+   credential into a user id. Session lifetime, revocation and roles are not
+   provider concerns — they are identical however a user authenticated.
+5. **Corrected: the identifier is `username`, not email.** The original plan
+   text said "email+password"; ADR-0001 made username primary and email
+   optional. The implementation follows the ADR.
+
+**Deferred to step 11 (deliberate, not an oversight):** `service.py` runs raw
+SQL directly. Step 11's `BaseRepository` absorbs these queries. Every one is
+already scoped by `user_id`, so the move is mechanical.
 
 ### Step 11 — Repository scoping + invariant tests
 `BaseRepository` that requires a `user_id` at construction. Test harness that seeds
@@ -397,12 +420,21 @@ report the step-by-step gap. **Remove a row from `PIECES` when its step lands.**
   structured JSON logging with request ID + root-level redaction filter) and
   `worker.py` (RUN_WORKER=1 guard, plugin registration, 15s heartbeat beat).
   New `worker_heartbeat` migration. `readyz` verified 200 against live Postgres.
+- 2026-10-08: **Step 10 done.** `app/core/auth/`: Argon2id hashing, 256-bit
+  session tokens (hash-only storage), idle+absolute expiry, role gate,
+  `AuthProvider` Protocol, and the service layer (password change revokes other
+  sessions, last-enabled-admin guardrail). Two real bugs caught by the type
+  checker: `verify_session` never selected `token_hash` (so every session would
+  have failed), and `Result` has no `rowcount`. New `test_database_url` setting
+  and a disposable `dailytea_test` database. 157 fast + 24 database tests.
+  Also created TASK-0003 (harness governance — see that file).
 
 ## Terminal Status
-- **Current state:** Steps 1–7 and 9 complete and verified on `main`.
-  `make verify-fast` is green.
-- **Next action:** Step 10 — `app/core/auth/`: Argon2id (min length 12),
-  session create/verify/revoke (256-bit token, hash-only storage), AuthProvider
-  Protocol, role dependency. Tests: uniform failure, password change revokes
-  other sessions, last-admin guardrail.
+- **Current state:** Steps 1–7, 9, 10 complete and verified on `main`.
+  `make verify-fast` is green. TASK-0003 (harness governance) is open and
+  independent.
+- **Next action:** Step 11 — `BaseRepository` requiring a `user_id` at
+  construction; two-user invariant test harness asserting 404 (not 403) for
+  another user's rows (§7); retention registry stub + introspection test.
+  **Step 11 absorbs the raw SQL currently in `app/core/auth/service.py`.**
 - **Blockers:** none.
