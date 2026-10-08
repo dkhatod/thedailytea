@@ -1,0 +1,76 @@
+"""Shared helpers for database-backed tests.
+
+`verify-fast` excludes anything marked `slow` (§13), so every test here runs
+against a real Postgres and skips when `TEST_DATABASE_URL` is unset. A
+contributor without a database sees skips, not failures.
+
+This module holds plain functions. The async fixtures (`database`, `session`,
+`cleanup`) live in `conftest.py` so every test module can use them without an
+import.
+"""
+
+from __future__ import annotations
+
+import os
+import uuid
+from pathlib import Path
+
+import pytest
+from pydantic import PostgresDsn, SecretStr
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import Settings
+from app.core.auth.passwords import hash_password
+
+# A valid, well-above-the-minimum passphrase for fixtures. Not a credential.
+TEST_PASSWORD = "correct horse battery staple"
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+ENV_FILE = REPO_ROOT / ".env"
+
+
+def db_url() -> str:
+    """The disposable test database (`.env`: `TEST_DATABASE_URL`).
+
+    Read through `Settings` rather than `os.environ` so that `.env` is honoured
+    and the value is validated as a Postgres URL. Skips when unset: a
+    contributor without a database should see skips, not failures (§1).
+    """
+    # conftest chdir's into a temp directory and strips DATABASE_* to isolate
+    # tests from the developer's shell. Point at the real .env.
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url and ENV_FILE.exists():
+        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+            if line.startswith("TEST_DATABASE_URL="):
+                url = line.split("=", 1)[1].strip()
+                break
+    if not url:
+        pytest.skip("no TEST_DATABASE_URL (set it to a disposable Postgres)")
+    return str(PostgresDsn(url))
+
+
+def app_settings() -> Settings:
+    """Settings for database tests, built explicitly rather than from `.env`."""
+    return Settings(
+        database_url=PostgresDsn(db_url()),
+        database_direct_url=PostgresDsn(db_url()),
+        secrets_key=SecretStr("k" * 32),
+    )
+
+
+async def make_user(
+    session: AsyncSession,
+    *,
+    username: str | None = None,
+    password: str = TEST_PASSWORD,
+    role: str = "user",
+) -> uuid.UUID:
+    """Insert a user and return its id. The caller owns cleanup."""
+    username = username or f"u{uuid.uuid4().hex[:12]}"
+    row = await session.execute(
+        text("INSERT INTO users (username, password_hash, role) VALUES (:u, :h, :r) RETURNING id"),
+        {"u": username, "h": hash_password(password), "r": role},
+    )
+    await session.flush()
+    return row.scalar_one()

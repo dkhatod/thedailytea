@@ -25,9 +25,10 @@ now and painful to retrofit.
 2. `sources.allow_external_processing` (default false).
 3. `sources.catalog_ref` (nullable), for "update available" and attribution.
 4. **A retention registry** listing every table with a foreign key to
-   `item_versions`. A test introspects the schema and **fails if any such table
-   is missing from the registry**, so a feature cannot let retention purge saved
-   or shared items.
+   `item_versions`. Two tests enforce it: a fast one compares the registry to the
+   Alembic migrations (fails at the `verify-fast` task gate), and a slow one
+   introspects live Postgres (fails in CI). A feature cannot let retention purge
+   saved or shared items. See `backend/app/core/retention.py`.
 5. The `core` / `features` package split enforced by `import-linter`. A feature
    brings its own routes, services, repositories and job kinds, registered at
    startup, and talks to the rest through IDs and jobs.

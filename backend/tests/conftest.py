@@ -12,10 +12,44 @@ Tests that need a real database are marked `slow` and excluded from
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
+import uuid
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db import Database
+from tests.support import app_settings
+
+
+@pytest.fixture()
+async def database() -> AsyncIterator[Database]:
+    """A `Database` on the disposable test database, disposed afterwards."""
+    db = Database(app_settings())
+    try:
+        yield db
+    finally:
+        await db.dispose()
+
+
+@pytest.fixture()
+async def session(database: Database) -> AsyncIterator[AsyncSession]:
+    """A session on the test database, rolled back at teardown."""
+    async with database.session_factory() as s:
+        yield s
+        await s.rollback()
+
+
+@pytest.fixture()
+async def cleanup(session: AsyncSession) -> AsyncIterator[list[uuid.UUID]]:
+    """Collect user ids to delete after the test (the session also rolls back)."""
+    ids: list[uuid.UUID] = []
+    yield ids
+    for uid in ids:
+        await session.execute(text("DELETE FROM users WHERE id = :id"), {"id": uid})
+    await session.commit()
 
 
 @pytest.fixture(autouse=True)

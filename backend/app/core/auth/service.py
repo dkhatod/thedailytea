@@ -6,13 +6,14 @@ writes the result.
 
 Two design notes:
 
-- **Every read is scoped by `user_id`.** §7: repositories take a `user_id` at
-  construction and no unscoped read exists. These functions take `user_id`
-  explicitly for the same reason — there is no `get_session(token)` that could
-  return somebody else's row.
+- **User-scoped SQL lives in repositories.** Session reads and revokes are on
+  `SessionRepository`, scoped by `user_id` at construction
+  (docs/data-model.md §8). The functions here delegate to it, or handle the
+  operations that have no `user_id`: `verify_session` (keyed by token digest),
+  `purge_expired_sessions` (global), and the admin role operations.
 - **`verify_session` is the only place a token becomes a user.** Login
-  throttling, the role gate and the 404-not-403 rule all sit downstream of it,
-  so a bug here is a bug everywhere. It fails closed on every path.
+  throttling and the role gate sit downstream of it, so a bug here is a bug
+  everywhere. It fails closed on every path.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ import datetime as dt
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import CursorResult, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
@@ -38,6 +39,8 @@ from app.core.auth.sessions import (
     next_expiry,
     now_utc,
 )
+from app.repositories.base import rowcount
+from app.repositories.sessions import SessionRepository, SessionSummary
 
 
 @dataclass(frozen=True)
@@ -47,17 +50,6 @@ class AuthenticatedUser:
     id: uuid.UUID
     username: str
     role: str
-
-
-@dataclass(frozen=True)
-class SessionSummary:
-    """One row of the user's session list (§1: users can list their sessions)."""
-
-    id: uuid.UUID
-    created_at: dt.datetime
-    last_seen_at: dt.datetime
-    expires_at: dt.datetime
-    is_current: bool
 
 
 async def verify_session(session: AsyncSession, raw_token: str) -> AuthenticatedUser:
@@ -83,7 +75,7 @@ async def verify_session(session: AsyncSession, raw_token: str) -> Authenticated
     if record is None:
         raise SessionRevokedError("session not found")
 
-    if not tokens.token_matches(raw_token, _as_bytes(record["token_hash"])):
+    if not tokens.token_matches(raw_token, tokens.as_bytes(record["token_hash"])):
         raise SessionRevokedError("session not found")
 
     now = now_utc()
@@ -111,15 +103,6 @@ async def verify_session(session: AsyncSession, raw_token: str) -> Authenticated
     return AuthenticatedUser(id=record["user_id"], username=record["username"], role=record["role"])
 
 
-def _as_bytes(value: object) -> bytes:
-    """`token_hash` is BYTEA; psycopg may hand back a memoryview."""
-    if isinstance(value, memoryview):
-        return value.tobytes()
-    if isinstance(value, bytes):
-        return value
-    return b""
-
-
 async def revoke_session(session: AsyncSession, raw_token: str) -> None:
     """Delete the session for `raw_token`. Idempotent."""
     await session.execute(
@@ -130,32 +113,27 @@ async def revoke_session(session: AsyncSession, raw_token: str) -> None:
 
 async def revoke_session_by_id(
     session: AsyncSession, *, user_id: uuid.UUID, session_id: uuid.UUID
-) -> int:
-    """Revoke one of `user_id`'s sessions. Returns rows removed.
+) -> None:
+    """Revoke one of `user_id`'s sessions, or raise `NotFoundError` (404).
 
-    Scoped by `user_id` (§7): a user cannot revoke a session that is not
-    theirs, and the scoping is in the WHERE clause, not a check afterwards.
+    A session that is not `user_id`'s is reported as not found, not forbidden
+    (§3), so a caller cannot probe for another user's session ids.
     """
-    result = await session.execute(
-        text("DELETE FROM sessions WHERE id = :id AND user_id = :user_id"),
-        {"id": session_id, "user_id": user_id},
-    )
-    return _rowcount(result)
+    await SessionRepository(session, user_id=user_id).revoke(session_id)
 
 
 async def revoke_other_sessions(
     session: AsyncSession, *, user_id: uuid.UUID, keep_token: str
 ) -> int:
     """Revoke every session of `user_id` except the one presenting `keep_token`."""
-    result = await session.execute(
-        text("DELETE FROM sessions WHERE user_id = :user_id AND token_hash <> :keep"),
-        {"user_id": user_id, "keep": tokens.hash_token(keep_token)},
-    )
-    return _rowcount(result)
+    return await SessionRepository(session, user_id=user_id).revoke_others(keep_token=keep_token)
 
 
 async def purge_expired_sessions(session: AsyncSession) -> int:
     """Delete sessions that can no longer authenticate. Returns rows removed.
+
+    Not user-scoped: this is a global sweep run by the worker, so it is the one
+    session query that does not go through `SessionRepository`.
 
     Both clocks, matching `is_expired`: a future `expires_at` does not save a
     session past its absolute maximum.
@@ -165,19 +143,7 @@ async def purge_expired_sessions(session: AsyncSession) -> int:
         text("DELETE FROM sessions WHERE expires_at <= :now    OR created_at + :absolute <= :now"),
         {"now": now, "absolute": _ABSOLUTE_INTERVAL},
     )
-    return _rowcount(result)
-
-
-def _rowcount(result: object) -> int:
-    """Rows affected by a DML statement.
-
-    `AsyncSession.execute` is typed as returning `Result`, which does not
-    carry `rowcount`; for INSERT/UPDATE/DELETE it is a `CursorResult`, which
-    does. One helper keeps the cast in a single place instead of at each call.
-    """
-    if isinstance(result, CursorResult):
-        return result.rowcount or 0
-    return 0
+    return rowcount(result)
 
 
 # Passed as a bound parameter, so the interval is never formatted into SQL.
@@ -188,27 +154,7 @@ async def list_sessions(
     session: AsyncSession, *, user_id: uuid.UUID, current_token: str
 ) -> list[SessionSummary]:
     """`user_id`'s live sessions, newest first, the caller's marked (§1)."""
-    current_digest = tokens.hash_token(current_token)
-    rows = await session.execute(
-        text(
-            "SELECT id, created_at, last_seen_at, expires_at, token_hash"
-            " FROM sessions WHERE user_id = :user_id"
-            " ORDER BY created_at DESC"
-        ),
-        {"user_id": user_id},
-    )
-    out: list[SessionSummary] = []
-    for row in rows.mappings():
-        out.append(
-            SessionSummary(
-                id=row["id"],
-                created_at=row["created_at"],
-                last_seen_at=row["last_seen_at"],
-                expires_at=row["expires_at"],
-                is_current=_as_bytes(row["token_hash"]) == current_digest,
-            )
-        )
-    return out
+    return await SessionRepository(session, user_id=user_id).list(current_token=current_token)
 
 
 # --------------------------------------------------------------- passwords
@@ -234,9 +180,7 @@ async def change_password(
         {"hash": hash_password(new_password), "id": user_id},
     )
     if keep_token is None:
-        await session.execute(
-            text("DELETE FROM sessions WHERE user_id = :user_id"), {"user_id": user_id}
-        )
+        await SessionRepository(session, user_id=user_id).revoke_all()
     else:
         await revoke_other_sessions(session, user_id=user_id, keep_token=keep_token)
 
@@ -290,7 +234,7 @@ async def disable_user(session: AsyncSession, *, user_id: uuid.UUID) -> None:
         text("UPDATE users SET disabled_at = now() WHERE id = :id"), {"id": user_id}
     )
     # Disabling must end existing sessions, not just block new logins.
-    await session.execute(text("DELETE FROM sessions WHERE user_id = :id"), {"id": user_id})
+    await SessionRepository(session, user_id=user_id).revoke_all()
 
 
 async def enable_user(session: AsyncSession, *, user_id: uuid.UUID) -> None:

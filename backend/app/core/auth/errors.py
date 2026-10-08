@@ -7,8 +7,10 @@ exists (§1: "failure responses are uniform").
 
 from __future__ import annotations
 
+from app.core.errors import AppError
 
-class AuthError(Exception):
+
+class AuthError(AppError):
     """Base for every auth failure. `code` is stable and machine-readable."""
 
     code = "auth_error"

@@ -16,14 +16,11 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from collections.abc import AsyncIterator
 
 import pytest
-from pydantic import PostgresDsn, SecretStr
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings
 from app.core.auth import service, sessions
 from app.core.auth.errors import (
     InvalidCredentialsError,
@@ -32,83 +29,9 @@ from app.core.auth.errors import (
     SessionRevokedError,
 )
 from app.core.auth.provider import PasswordAuthProvider
-from app.db import Database
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
-
-
-def db_url() -> str:
-    """The disposable test database (`.env`: `TEST_DATABASE_URL`).
-
-    Read through `Settings` rather than `os.environ` so that `.env` is honoured
-    and the value is validated as a Postgres URL. Skips when unset: a
-    contributor without a database should see skips, not failures (§1).
-    """
-    import os
-    from pathlib import Path
-
-    # conftest chdir's into a temp directory and strips DATABASE_* to isolate
-    # tests from the developer's shell. Point at the real .env.
-    env_file = Path(__file__).resolve().parents[2] / ".env"
-    url = os.environ.get("TEST_DATABASE_URL")
-    if not url and env_file.exists():
-        for line in env_file.read_text(encoding="utf-8").splitlines():
-            if line.startswith("TEST_DATABASE_URL="):
-                url = line.split("=", 1)[1].strip()
-                break
-    if not url:
-        pytest.skip("no TEST_DATABASE_URL (set it to a disposable Postgres)")
-    return str(PostgresDsn(url))
-
-
-def app_settings() -> Settings:
-    """Settings for the auth tests, built explicitly rather than from `.env`."""
-    return Settings(
-        database_url=PostgresDsn(db_url()),
-        database_direct_url=PostgresDsn(db_url()),
-        secrets_key=SecretStr("k" * 32),
-    )
-
-
-@pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
-
-
-@pytest.fixture()
-async def session(database: Database) -> AsyncIterator[AsyncSession]:
-    async with database.session_factory() as s:
-        yield s
-        await s.rollback()
-
-
-async def make_user(
-    session: AsyncSession,
-    *,
-    username: str | None = None,
-    password: str = "correct horse battery staple",  # noqa: S107 — test fixture, not a credential
-    role: str = "user",
-) -> uuid.UUID:
-    username = username or f"u{uuid.uuid4().hex[:12]}"
-    row = await session.execute(
-        text("INSERT INTO users (username, password_hash, role) VALUES (:u, :h, :r) RETURNING id"),
-        {"u": username, "h": service.hash_password(password), "r": role},
-    )
-    await session.flush()
-    return row.scalar_one()
-
-
-@pytest.fixture()
-async def cleanup(session: AsyncSession) -> AsyncIterator[list[uuid.UUID]]:
-    ids: list[uuid.UUID] = []
-    yield ids
-    for uid in ids:
-        await session.execute(text("DELETE FROM users WHERE id = :id"), {"id": uid})
-    await session.commit()
 
 
 # ------------------------------------------------------------------ sign in

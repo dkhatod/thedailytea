@@ -43,4 +43,18 @@ def token_matches(raw_token: str, stored_digest: bytes) -> bool:
     """
     if not isinstance(raw_token, str) or isinstance(stored_digest, str):
         return False
-    return hmac.compare_digest(hash_token(raw_token), stored_digest)
+    return hmac.compare_digest(hash_token(raw_token), as_bytes(stored_digest))
+
+
+def as_bytes(value: object) -> bytes:
+    """Normalize a stored `token_hash` to `bytes`.
+
+    The column is `BYTEA`; psycopg may hand the value back as `bytes` or as a
+    `memoryview` depending on the query. Anything else is not a digest, and is
+    reported as empty so a comparison against it fails.
+    """
+    if isinstance(value, memoryview):
+        return value.tobytes()
+    if isinstance(value, bytes):
+        return value
+    return b""
