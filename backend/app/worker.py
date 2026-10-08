@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app import db
 from app.config import Settings, load_settings
@@ -48,37 +49,47 @@ def register_plugins(
     return loaded, skipped
 
 
-async def beat_once(settings: Settings, wid: str) -> None:
-    """Write one heartbeat row. Called on boot and on every interval tick."""
-    engine = db.create_async_engine_from_settings(settings)
-    try:
-        async with engine.begin() as conn:
-            await conn.execute(
-                text(
-                    "INSERT INTO worker_heartbeat (worker_id, last_beat_at, info)"
-                    " VALUES (:wid, now(), :info)"
-                    " ON CONFLICT (worker_id) DO UPDATE SET"
-                    " last_beat_at = now(), info = EXCLUDED.info"
-                ),
-                {
-                    "wid": wid,
-                    "info": json.dumps({"started_by": os.environ.get(RUN_WORKER_ENV, "")}),
-                },
-            )
-    finally:
-        await engine.dispose()
+async def beat_once(engine: AsyncEngine, wid: str) -> None:
+    """Write one heartbeat row. Called on boot and on every interval tick.
+
+    The engine is created once by the caller and disposed on exit: building
+    and tearing down a connection pool every 15 s beat is pure churn.
+    """
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO worker_heartbeat (worker_id, last_beat_at, info)"
+                " VALUES (:wid, now(), :info)"
+                " ON CONFLICT (worker_id) DO UPDATE SET"
+                " last_beat_at = now(), info = EXCLUDED.info"
+            ),
+            {
+                "wid": wid,
+                "info": json.dumps({"started_by": os.environ.get(RUN_WORKER_ENV, "")}),
+            },
+        )
 
 
 def run_once(settings: Settings, builtin_dir: Path, plugins_dir: Path | None) -> None:
     """One boot cycle: register plugins, write one heartbeat. Testable in isolation."""
-    register_plugins(builtin_dir, plugins_dir)
-    beat_once_blocking(settings, worker_id())
-
-
-def beat_once_blocking(settings: Settings, wid: str) -> None:
     import asyncio
 
-    asyncio.run(beat_once(settings, wid))
+    register_plugins(builtin_dir, plugins_dir)
+    engine = db.create_async_engine_from_settings(settings)
+
+    async def _beat_and_close() -> None:
+        try:
+            await beat_once(engine, worker_id())
+        finally:
+            await engine.dispose()
+
+    asyncio.run(_beat_and_close())
+
+
+def beat_once_blocking(engine: AsyncEngine, wid: str) -> None:
+    import asyncio
+
+    asyncio.run(beat_once(engine, wid))
 
 
 def worker_main() -> None:
@@ -96,6 +107,7 @@ def worker_main() -> None:
     plugins_dir = settings.plugins_dir
     logger.info("worker booting: id=%s", wid)
     register_plugins(builtin_dir, plugins_dir)
+    engine = db.create_async_engine_from_settings(settings)
 
     stop = {"flag": False}
 
@@ -105,12 +117,17 @@ def worker_main() -> None:
     signal.signal(signal.SIGTERM, _handle_signal)
     signal.signal(signal.SIGINT, _handle_signal)
 
-    while not stop["flag"]:
-        beat_once_blocking(settings, wid)
-        for _ in range(HEARTBEAT_INTERVAL_S):
-            if stop["flag"]:
-                break
-            time.sleep(1)
+    try:
+        while not stop["flag"]:
+            beat_once_blocking(engine, wid)
+            for _ in range(HEARTBEAT_INTERVAL_S):
+                if stop["flag"]:
+                    break
+                time.sleep(1)
+    finally:
+        import asyncio
+
+        asyncio.run(engine.dispose())
     logger.info("worker stopping: id=%s", wid)
 
 

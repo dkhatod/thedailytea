@@ -237,13 +237,15 @@ service is exposed; the API stays on the internal network.
 ```text
 backend/     FastAPI app, worker, migrations, tests
 frontend/    SvelteKit app (server-rendered, Tailwind v4)
-plugins/     First-party plugins (rss, web_scrape)
-scripts/     Migration runner, OpenAPI export, catalog and layout validators
-catalog/     Versioned starter sources (docs/onboarding.md)
-layouts/     Layout presets: front_page, single_column, compact (docs/layout-and-rendering.md)
+plugins/     First-party plugins (rss)
+scripts/     Setup, migration runner, scaffold checker
 docs/        ARCHITECTURE.md, schema.md, KNOWN-ISSUES.md
 harness/     Agentic engineering harness: rules, tasks, memory
 ```
+
+`scripts/` grows with the project: the OpenAPI export, catalog and layout
+validators land with the API and onboarding sub-projects, as do `catalog/`
+and `layouts/` (`docs/onboarding.md`, `docs/layout-and-rendering.md`).
 
 `AGENTS.md` covers contributor conventions and the invariants that must not be
 broken.

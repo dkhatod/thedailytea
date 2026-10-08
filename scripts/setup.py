@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MIN_NODE_MAJOR = 24
+MIN_NODE_MAJOR = 26
 DOCKER_HINT = "Docker Desktop, OrbStack, Colima or Podman"
 
 # =============================================================================

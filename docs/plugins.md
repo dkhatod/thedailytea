@@ -4,8 +4,7 @@
 > failure handling, source configuration.
 
 A plugin is a folder with a manifest and a Python module. First-party plugins
-(`rss`, `web_scrape`, and so on) have the same structure as anything in
-`PLUGINS_DIR`.
+(`rss`) have the same structure as anything in `PLUGINS_DIR`.
 
 ## 1. Manifest
 
