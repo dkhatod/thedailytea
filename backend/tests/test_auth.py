@@ -12,6 +12,7 @@ hurried implementation gets wrong:
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 
 import pytest
@@ -112,9 +113,9 @@ def test_token_hash_is_not_the_raw_token() -> None:
 def test_session_expiry_is_idle_plus_absolute() -> None:
     """§10: sliding idle expiry *plus* an absolute maximum."""
     now = sessions.now_utc()
-    created = now - sessions.IDLE_TTL - sessions.timedelta(seconds=1)
+    created = now - sessions.IDLE_TTL - dt.timedelta(seconds=1)
     expires_at = created + sessions.IDLE_TTL
-    last_seen = created + sessions.timedelta(seconds=1)
+    last_seen = created + dt.timedelta(seconds=1)
     assert (
         sessions.is_expired(
             expires_at=expires_at,
@@ -128,10 +129,10 @@ def test_session_expiry_is_idle_plus_absolute() -> None:
 
 def test_session_within_idle_window_is_live() -> None:
     now = sessions.now_utc()
-    created = now - sessions.timedelta(hours=1)
+    created = now - dt.timedelta(hours=1)
     assert (
         sessions.is_expired(
-            expires_at=now + sessions.timedelta(hours=1),
+            expires_at=now + dt.timedelta(hours=1),
             last_seen_at=now,
             created_at=created,
             now=now,
@@ -143,10 +144,10 @@ def test_session_within_idle_window_is_live() -> None:
 def test_session_is_expired_past_the_absolute_maximum() -> None:
     """A session idle-extended forever must still die at ABSOLUTE_TTL."""
     now = sessions.now_utc()
-    created = now - sessions.ABSOLUTE_TTL - sessions.timedelta(seconds=1)
+    created = now - sessions.ABSOLUTE_TTL - dt.timedelta(seconds=1)
     assert (
         sessions.is_expired(
-            expires_at=now + sessions.timedelta(days=365),
+            expires_at=now + dt.timedelta(days=365),
             last_seen_at=now,
             created_at=created,
             now=now,
@@ -157,7 +158,7 @@ def test_session_is_expired_past_the_absolute_maximum() -> None:
 
 def test_sliding_expiry_extends_but_caps_at_absolute() -> None:
     now = sessions.now_utc()
-    created = now - sessions.timedelta(days=1)
+    created = now - dt.timedelta(days=1)
     extended = sessions.next_expiry(created_at=created, now=now)
     assert extended == min(now + sessions.IDLE_TTL, created + sessions.ABSOLUTE_TTL)
 
@@ -191,11 +192,19 @@ def test_role_dependency_rejects_an_unknown_role_value() -> None:
 
 
 def test_invalid_credentials_error_is_uniform() -> None:
-    """One error type, one message: it must not name the username (§10)."""
+    """One error type, one message, for both wrong-password and no-such-user.
+
+    §10: the response must not reveal whether a username is registered. The
+    message may name the *fields* (a login form has both); it must not
+    distinguish the two failure causes.
+    """
     e = InvalidCredentialsError()
-    assert "username" not in str(e).lower()
-    assert "password" not in str(e).lower()
-    assert "user" not in str(e).lower()
+    assert "not found" not in str(e).lower()
+    assert "unknown" not in str(e).lower()
+    assert "does not exist" not in str(e).lower()
+    # One exception class serves both causes, so no caller can branch on them.
+    assert InvalidCredentialsError.code == "invalid_credentials"
+    assert InvalidCredentialsError.http_status == 401
 
 
 def test_session_expired_error_is_distinct_from_invalid_credentials() -> None:

@@ -87,6 +87,14 @@ class Settings(BaseSettings):
             "or session-level SET (§13). Defaults to DATABASE_URL."
         ),
     )
+    test_database_url: PostgresDsn | None = Field(
+        default=None,
+        description=(
+            "Disposable Postgres URL for the `slow` suite (§1: real Postgres, "
+            "separate test database). Unset means those tests skip. Never the "
+            "database you develop against: the tests create and delete users."
+        ),
+    )
     signup_mode: SignupMode = Field(
         default=SignupMode.OPEN,
         description="First-start default for instance_settings.signup_mode (§10).",

@@ -35,13 +35,9 @@ def validate_password(password: str) -> None:
     if not isinstance(password, str):
         raise PasswordPolicyError("password must be a string")
     if len(password) < MIN_PASSWORD_LENGTH:
-        raise PasswordPolicyError(
-            f"password must be at least {MIN_PASSWORD_LENGTH} characters"
-        )
+        raise PasswordPolicyError(f"password must be at least {MIN_PASSWORD_LENGTH} characters")
     if len(password) > MAX_PASSWORD_LENGTH:
-        raise PasswordPolicyError(
-            f"password must be at most {MAX_PASSWORD_LENGTH} characters"
-        )
+        raise PasswordPolicyError(f"password must be at most {MAX_PASSWORD_LENGTH} characters")
 
 
 def hash_password(password: str) -> str:
