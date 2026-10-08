@@ -47,9 +47,14 @@ cd frontend && npm run dev               # Web on :5173
 
 Open <http://localhost:5173>.
 
-There is no separate migration step during development: the API applies
-migrations on start. To run them explicitly, use
-`uv run python scripts/migrate.py`.
+Apply migrations once per database:
+
+```bash
+uv run python scripts/migrate.py
+```
+
+The API does not migrate on start; the `compose --profile app` flow runs this
+in its `migrate` service before the API and worker boot.
 
 <details>
 <summary>Doing it by hand</summary>

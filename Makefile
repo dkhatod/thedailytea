@@ -9,7 +9,7 @@ setup-check:
 
 # --- Verification (§13 CI gates) ---
 # `check-scaffold` runs first: it reports which foundation pieces are missing.
-# While PLAN-foundation.md is in active/ it is advisory (exit 0); once the
+# While TASK-0001-foundation.md is in active/ it is advisory (exit 0); once the
 # foundation is done it fails `verify-fast` until the scaffold is complete.
 .PHONY: check-scaffold verify-fast verify-full
 check-scaffold:

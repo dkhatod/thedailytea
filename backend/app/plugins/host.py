@@ -1,4 +1,4 @@
-"""Plugin discovery and loading (docs/plugins.md §7; PLAN-foundation step 6).
+"""Plugin discovery and loading (docs/plugins.md §7; TASK-0001-foundation step 6).
 
 The worker scans built-in plugins first, then `PLUGINS_DIR` when the operator
 configured it. A plugin that fails to load appears as a `SkippedPlugin` with a

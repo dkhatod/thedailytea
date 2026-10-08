@@ -1,4 +1,4 @@
-"""Manifest tests (docs/plugins.md §1, §7; PLAN-foundation step 6).
+"""Manifest tests (docs/plugins.md §1, §7; TASK-0001-foundation step 6).
 
 A manifest is the trust document: what the plugin claims to be and what it
 promises. Validation failures are reported as structured ManifestErrors so

@@ -1,6 +1,6 @@
 """RSS / Atom feed plugin — first-party, operator-trusted (docs/plugins.md).
 
-Step 7 of PLAN-foundation ships this skeleton. `fetch` returns a typed
+Step 7 of TASK-0001-foundation ships this skeleton. `fetch` returns a typed
 failure; sub-project 2 fills in the real implementation.
 
 This module may import `app.plugins.sdk` and nothing else (RULE-003). The

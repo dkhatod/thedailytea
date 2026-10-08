@@ -803,17 +803,32 @@ def _active_dir() -> Path:
     return d
 
 
+def _done_dir() -> Path:
+    return _p(CFG["paths"]["tasks"]) / "done"
+
+
+def _task_dirs() -> list[Path]:
+    return [_active_dir(), _done_dir()]
+
+
 def _next_task_id() -> str:
+    # Scan active AND done: a retired number must never be reused, or two
+    # branches can mint the same ID for two tasks.
     nums = []
-    for f in _active_dir().glob("TASK-*.md"):
-        m = re.match(r"TASK-(\d+)", f.stem)
-        if m:
-            nums.append(int(m.group(1)))
+    for d in _task_dirs():
+        if d.is_dir():
+            for f in d.glob("TASK-*.md"):
+                m = re.match(r"TASK-(\d+)", f.stem)
+                if m:
+                    nums.append(int(m.group(1)))
     return f"TASK-{max(nums or [0]) + 1:04d}"
 
 
 def _find_task(tid: str) -> Path | None:
-    matches = list(_active_dir().glob(f"{tid}-*.md"))
+    matches = []
+    for d in _task_dirs():
+        if d.is_dir():
+            matches.extend(d.glob(f"{tid}-*.md"))
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:

@@ -138,6 +138,11 @@ def test_stale_flag_and_permanent(harness_repo: Path) -> None:
 
 
 def test_promoted_json_committed() -> None:
+    """The promoted set is committed and shaped for idempotent re-promotion."""
     p = REPO / "harness" / "memory" / "promoted.json"
     assert p.exists()
-    assert json.loads(p.read_text()) == {"promoted": []}
+    data = json.loads(p.read_text())
+    assert isinstance(data.get("promoted"), list)
+    for entry in data["promoted"]:
+        # Keyed by (task, ts): re-promotion is idempotent only if both are present.
+        assert {"task", "ts"} <= set(entry)

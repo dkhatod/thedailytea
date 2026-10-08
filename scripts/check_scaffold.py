@@ -9,7 +9,7 @@ This script checks which pieces exist and reports what is missing per Makefile
 target. It exits non-zero while anything is missing. Delete a check from the
 table below when the corresponding step lands.
 
-Advisory mode: while `harness/tasks/active/PLAN-foundation.md` exists, the
+Advisory mode: while `harness/tasks/active/TASK-0001-foundation.md` exists, the
 script exits 0 with a warning, so the `harness task update` gate (which runs
 `make verify-fast`) is not blocked for every task during the foundation
 period. Once the plan leaves `active/`, the strict non-zero behaviour returns.
@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# (label, path, owning step from harness/tasks/active/PLAN-foundation.md)
+# (label, path, owning step from harness/tasks/active/TASK-0001-foundation.md)
 PIECES: list[tuple[str, str, str]] = [
     # step 1 — tooling  [DONE]
     # pass
@@ -114,17 +114,28 @@ def main(argv: list[str]) -> int:
             print(f"  {step:<8} {', '.join(labels)}")
 
     if failed:
-        if (ROOT / "harness" / "tasks" / "active" / "PLAN-foundation.md").is_file():
+        # The plan is advisory while it exists in active/ OR done/: strict
+        # checks resume only once the plan file is gone from both (the
+        # foundation is done, and the scaffold should be complete).
+        plan = next(
+            (
+                ROOT / "harness" / "tasks" / where / "TASK-0001-foundation.md"
+                for where in ("active", "done")
+                if (ROOT / "harness" / "tasks" / where / "TASK-0001-foundation.md").is_file()
+            ),
+            None,
+        )
+        if plan is not None:
             print(
-                "\nAdvisory: foundation plan active (PLAN-foundation.md in active/), "
+                f"\nAdvisory: foundation plan present ({plan.relative_to(ROOT)}), "
                 "so this exits 0.\n"
-                "Strict checks resume once the plan leaves active/.",
+                "Strict checks resume once the plan leaves both active/ and done/.",
                 file=sys.stderr,
             )
             return 0
         print(
             "\nThis is expected while the Foundation plan is unfinished. See\n"
-            "harness/tasks/active/PLAN-foundation.md for the ordered steps.",
+            "harness/tasks for the ordered steps.",
             file=sys.stderr,
         )
         return 1

@@ -1,4 +1,4 @@
-"""Plugin host tests (docs/plugins.md §7; PLAN-foundation step 6).
+"""Plugin host tests (docs/plugins.md §7; TASK-0001-foundation step 6).
 
 The host discovers plugins from built-ins then PLUGINS_DIR and never lets one
 bad plugin break the worker: every failure becomes a SkippedPlugin record.

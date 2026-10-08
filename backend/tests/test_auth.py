@@ -1,4 +1,4 @@
-"""Auth core tests (docs/auth-and-api.md §1-2; PLAN-foundation step 10).
+"""Auth core tests (docs/auth-and-api.md §1-2; TASK-0001-foundation step 10).
 
 Three claims get the most attention here, because they are the ones a
 hurried implementation gets wrong:

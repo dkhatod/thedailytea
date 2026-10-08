@@ -15,7 +15,7 @@ dependencies = [
   "pydantic-settings>=2.15,<3",
   # --- database (§4, §7) -----------------------------------------------------
   # One driver: psycopg 3 serves Alembic (sync) and the app (async).
-  # Decided in harness/tasks/active/PLAN-foundation.md; resolves the §16 open item.
+  # Decided in harness/tasks/active/TASK-0001-foundation.md; resolves the §16 open item.
   "sqlalchemy[asyncio]>=2.0,<3",
   "psycopg[binary,pool]>=3.3,<4",
   "alembic>=1.20,<2",

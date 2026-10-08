@@ -1,0 +1,38 @@
+{
+  "id": "RULE-004",
+  "domain": "ci",
+  "subproject": "",
+  "tags": [
+    "commit-workflow",
+    "human-approval",
+    "tradeoffs",
+    "review-first"
+  ],
+  "rule": "Do not commit work without first presenting the user the findings, tradeoffs, and limitations, and letting the user make the go/no-go decision.",
+  "rationale": "Building is not a decision. The user owns the commit call, and informed choices require the full picture, including what the change limits and what it leaves open.",
+  "source_refs": [
+    "AGENTS.md",
+    "docs/README.md"
+  ],
+  "status": "active",
+  "supersedes": null,
+  "promotion_evidence": {
+    "occurrences": 1,
+    "sessions": [
+      "TASK-0001"
+    ],
+    "first_seen": "2026-10-08T06:03:53+00:00",
+    "last_seen": "2026-10-08T06:03:53+00:00",
+    "independent_sources": false
+  },
+  "evidence": [
+    {
+      "ts": "2026-10-08T06:03:53+00:00",
+      "task": "TASK-0001",
+      "summary": "Agent built changes and committed immediately without presenting findings and tradeoffs",
+      "resolution": "Agent presents all info and tradeoffs/limitations; the user makes the commit/go decision"
+    }
+  ],
+  "added": "2026-10-08",
+  "added_by": "dkhatod"
+}

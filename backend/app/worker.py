@@ -1,4 +1,4 @@
-"""Worker entry point (docs/ARCHITECTURE.md §5, §13; PLAN-foundation step 9).
+"""Worker entry point (docs/ARCHITECTURE.md §5, §13; TASK-0001-foundation step 9).
 
 Boots, writes a `worker_heartbeat` row, registers the plugin host, then beats
 every `HEARTBEAT_INTERVAL_S` seconds. The compose worker command runs

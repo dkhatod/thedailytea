@@ -21,7 +21,7 @@ values = [
 # Maps a file path prefix to the domain it belongs to. Used by `check` to
 # convert a seam hit into a concrete `recall --domain X` suggestion.
 #
-# Paths follow the target tree in harness/tasks/active/PLAN-foundation.md. The
+# Paths follow the target tree in harness/tasks/active/TASK-0001-foundation.md. The
 # domain pipeline (auth, sources, ingestion, editions, layout) lives under
 # `core/`; `backend/app/core/__init__.py` already exists and import-linter
 # treats `app.core` as a layer.
@@ -36,7 +36,7 @@ fetch       = ["backend/app/fetch/"]
 composition = ["backend/app/composition/"]
 rankers     = ["backend/app/rankers/"]
 editions    = ["backend/app/core/editions/"]
-retention   = ["backend/app/retention/"]
+retention   = ["backend/app/core/retention.py"]
 layout      = ["backend/app/core/layout/", "frontend/src/lib/layout/"]
 rendering   = ["frontend/src/lib/renderers/"]
 onboarding  = ["backend/app/onboarding/"]

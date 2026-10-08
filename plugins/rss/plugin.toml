@@ -1,4 +1,4 @@
-# plugins/rss/plugin.toml — first-party RSS / Atom plugin (PLAN-foundation step 7)
+# plugins/rss/plugin.toml — first-party RSS / Atom plugin (TASK-0001-foundation step 7)
 #
 # Step 7 ships the skeleton only: the manifest plus a fetch() stub that
 # returns a typed failure. Sub-project 2 fills in the real fetch. The purpose

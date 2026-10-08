@@ -1,4 +1,4 @@
-"""Entry-point tests (docs/ARCHITECTURE.md §10, §13; PLAN-foundation step 9).
+"""Entry-point tests (docs/ARCHITECTURE.md §10, §13; TASK-0001-foundation step 9).
 
 `/healthz` is liveness, `/readyz` is readiness (DB round-trip + migration head),
 both unauthenticated. Logging is structured JSON with a request ID, and the
