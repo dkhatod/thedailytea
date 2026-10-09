@@ -71,6 +71,16 @@ users ─┬─ sessions
   `ON DELETE SET NULL`, so a "why was this cut?" record survives pruning
   without pinning the pool.
 
+  **Cut rows are written sparingly.** Only exclusions a reader can act on are
+  itemised: `cut_cap`, `cut_claimed_by_section`, and `duplicate_of`. Items that
+  were merely out of the section's window (`cut_window`) or already shown
+  (`cut_seen`) are **counted on the edition** instead
+  (`editions.cut_window_count`, `editions.cut_seen_count`). Writing a row for
+  each would re-record the entire pool on every compose: with a 7-day window
+  and a daily edition, an item is out-of-window roughly six times before it
+  ages out. The counters also keep the "Left out" page readable, because it
+  lists decisions rather than a flood of automatic noise.
+
 **Reasons** are one versioned JSON shape
 `{kind: rule|cap|window|seen|decision_model, code, params}`. A `decision_model`
 reason carries question, answer, probability, confidence, provider and model,
@@ -78,9 +88,17 @@ so a future ranker needs no schema change.
 
 ## 6. Seen-once
 
-- `profile_item_seen`: profile, item, first edition, time. Keyed per *item*,
-  not per version, so a silently edited article does not reappear. A section may
-  opt out (`repeat: true`).
+- `profile_item_seen`: profile, item, first edition, time, and the item's
+  **canonical URL**. Keyed per *item*, not per version, so a silently edited
+  article does not reappear. A section may opt out (`repeat: true`).
+- A row means **"shown in a stored edition"**, not "read".
+- The **window clock** is `coalesce(published_at, items.created_at)`. Never the
+  fetch time: versions are pruned and re-fetched, so a fetch-based clock would
+  make an old, undated item look new after every prune. Item identity is
+  permanent, so it is the safe fallback.
+- The stored `canonical_url` makes the seen check independent of
+  `item_versions`. Duplicate detection compares it across sources, which is how
+  the same article arriving from a site feed and an aggregator is shown once.
 
 ## 7. Instance-level
 
@@ -95,18 +113,41 @@ so a future ranker needs no schema change.
 ## 8. Invariants
 
 - Editions and `item_versions` are never updated. The only deletions are
-  retention and explicit user deletion.
+  retention and explicit user deletion. **One documented exception:** retention
+  may null a pointer it no longer holds, on the three `SET NULL` edges
+  (`edition_cuts.item_version_id`, `edition_cuts.source_id`,
+  `profile_item_seen.first_edition_id`). Those are the only allowed updates to
+  an otherwise frozen edition.
 - Every repository query takes a `user_id` scope. There are no unscoped reads,
-  and tests assert this.
+  and tests assert this. Every tenant-owned table now carries `user_id`, and
+  **composite foreign keys** to `(parent_id, user_id)` make a cross-tenant link
+  impossible rather than merely untested: linking one user's paper to another's
+  source is a foreign-key violation. Account deletion is one scoped
+  `DELETE ... WHERE user_id = $1` per table with a "zero rows left"
+  post-condition.
 - **Sources belong to the user and are shared across that user's papers.** A
   source is ingested once per user. Nothing is shared between users, so one
   user's data can never appear in another's paper. Cost: two users following
   the same feed fetch it twice, mitigated by the shared fetch cache.
   `config_hash` allows a future shared ingestion layer for public sources.
+- **Worker fetch state is separate from configuration.** `sources` holds what
+  the user owns; `source_state` (1:1, worker-owned) holds `health`,
+  `consecutive_failures`, `next_fetch_at` and the plugin's opaque `state`. A
+  fetch updates only the narrow row, so it does not rewrite the wide config row
+  or make `sources.updated_at` mean two different things.
+  `consecutive_failures` is authoritative; `health` is derived for display.
 - **Retention** (defaults configurable, 30 days): prune cut records, and prune
   `item_versions` that no edition references. **Item identity rows and
   `profile_item_seen` rows are kept**, so a feed that re-emits an old article
   cannot make it look new. Included items live as long as their edition.
+  - **A version that is the latest for its item is never pruned.** The composer
+    may be about to reference it, so pruning it would produce a foreign-key
+    failure rather than a smaller database.
+  - The **prune floor** sits above the longest permitted window plus a margin,
+    for the same reason.
+  - A compose that loses the race anyway (a `23503` foreign-key violation)
+    retries once before failing, so retention and composition do not deadlock
+    against each other.
 - Deleting an account is an explicit job that removes editions before pool rows,
   because of the `RESTRICT` rule.
 - Known limitation: media is stored as URLs, so old editions' images can break

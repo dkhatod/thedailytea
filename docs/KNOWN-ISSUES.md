@@ -1,5 +1,103 @@
 # Known issues
 
+## RESOLVED: `sessions.absolute_expires_at` blocked every sign-in
+
+**Status:** resolved 2026-10-09 by migration `d10d0e1f2a3b` (TASK-0006).
+**Affected:** every database built by the migrations. No session could be
+created, so nobody could sign in. Production was affected.
+**Never affected:** `verify-fast` (the session tests are `slow`, so they run in
+`verify-full`/CI, not at the task gate).
+
+### Symptom
+
+Every insert into `sessions` failed:
+
+```text
+psycopg.errors.NotNullViolation: null value in column "absolute_expires_at"
+of relation "sessions" violates not-null constraint
+```
+
+In the suite it surfaced as 13 failed and 23 errored tests, all session or
+sign-in related, with the root cause buried under cascading
+`InFailedSqlTransaction` errors from the aborted transaction.
+
+### Actual cause
+
+The column is `NOT NULL`, but nothing ever writes it.
+
+`app/core/auth/sessions.py` derives the absolute maximum from `created_at` +
+`ABSOLUTE_TTL`, deliberately — "`created_at + ABSOLUTE_TTL` is derived, so it
+cannot be extended by a bug" — and the purge query recomputes it in SQL. There
+is no reader and no writer anywhere in the application.
+
+The column exists only because the baseline migration (`c3d4e5f6a7b8`)
+mirrored the hand-built cloud schema, which had it `NOT NULL`. `docs/schema.md`
+never listed it in its `sessions` DDL, so the migration added a column the
+design did not specify.
+
+Proven pre-existing rather than introduced by TASK-0006's migrations: a
+database migrated only to `c3d4e5f6a7b8` — before any `d`-migration — already
+has the column `NOT NULL`.
+
+### Fix
+
+Drop the column (`d10`). The alternatives were rejected:
+
+1. **Make it nullable.** Fixes the insert, keeps a dead column no code reads
+   and no doc describes.
+2. **Give it a default.** Creates a *second source of truth* for a value the
+   application derives. The stored column could then disagree with the computed
+   clamp — the same drift class `d8` removed by making `profiles.layout_schema`
+   a generated column.
+
+Regression tests: `backend/tests/test_auth_db_sessions.py` (3 tests, verified
+to fail when the column is re-added). The whole slow suite went from 13 failed
+/ 23 errors to 37 passed.
+
+### Lesson
+
+Copying a live schema into a migration also copies its mistakes, and nothing
+checks that a `NOT NULL` column has a writer. A migration generated from a dump
+is not the same as a migration that matches the design — the discrepancy here
+was visible the whole time, because `docs/schema.md` never had the column.
+
+## OPEN: `docs/schema.md` has drifted from the live schema
+
+**Status:** open, identified 2026-10-09 (TASK-0006).
+**Affected:** `docs/schema.md` section 3. Readers and agents writing migrations.
+
+### Symptom
+
+The file is hand-maintained and no longer matches the database. Two counts
+make it concrete: the live `public` schema has **20** `CREATE TABLE` statements
+and the file has **18**. Known differences include:
+
+| Area | `docs/schema.md` | Live schema |
+| --- | --- | --- |
+| `profile_item_seen` | `seen_at`, `item_id` `ON DELETE CASCADE` | `first_seen_at`, `item_id` `ON DELETE RESTRICT` |
+| `editions` | `profile_id` `ON DELETE CASCADE` | `ON DELETE RESTRICT` |
+| `jobs` | `BIGSERIAL`, `state` includes `done`, `jobs_dedupe_idx` | identity, `state` includes `dead`, `jobs_dedupe_active_uq` |
+| `sessions` | no `absolute_expires_at` | matched the cloud shape until `d10` (now dropped) |
+| `sources` | health/counters/fetch time on the row | moved to `source_state` in `d1` |
+| `canonical_url` | absent | on `item_versions` and `profile_item_seen` (`d3`) |
+
+### Cause
+
+Finding **M** of the external schema review (TASK-0005): the cloud database was
+built by hand, the document was written alongside it, and neither was checked
+against the other. TASK-0004 baselined the tables and closed the structural
+drift; the prose DDL was not regenerated.
+
+### Fix (not yet done)
+
+Generate `docs/schema.md` from the database rather than maintaining it by hand,
+and add a CI check that fails when the two disagree. Candidate approach: dump
+the schema with `pg_dump --schema-only`, transform it into the file's existing
+section layout, and diff in CI (`alembic check` covers model drift, not docs).
+Until then, treat the live schema and the migrations as the source of truth and
+this file as intent, as its own header already says: "When they disagree,
+`data-model.md` is the intent and this file is the drift."
+
 ## RESOLVED: false "Import X could not be resolved" warnings
 
 **Status:** resolved 2026-10-07 by restarting pi. Kept for the diagnosis.

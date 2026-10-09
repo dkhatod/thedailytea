@@ -10,6 +10,19 @@ This file holds the DDL and the ER diagram. `docs/data-model.md` holds the
 invariants and the retention rules. When they disagree, `data-model.md` is the
 intent and this file is the drift.
 
+> **Known drift (2026-10-09).** The DDL below is hand-maintained and no longer
+> matches the database: the live `public` schema has 20 tables and this file has
+> 18, and several definitions differ (see `docs/KNOWN-ISSUES.md`, "OPEN:
+> `docs/schema.md` has drifted"). Until it is regenerated from the database,
+> **treat the migrations and the live schema as the source of truth** and this
+> file as intent. Differences already known: `profile_item_seen` is
+> `first_seen_at` with `item_id ON DELETE RESTRICT` (not `seen_at`/`CASCADE`);
+> `editions.profile_id` is `RESTRICT`; `jobs` uses an identity id, `dead`
+> instead of `done`, and `jobs_dedupe_active_uq`; `sources` no longer carries
+> health/counters/`next_fetch_at` (moved to `source_state`); `canonical_url`
+> exists on `item_versions` and `profile_item_seen`; and `sessions` has no
+> `absolute_expires_at`.
+
 ---
 
 ## 1. Why Postgres only

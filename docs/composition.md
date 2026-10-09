@@ -24,13 +24,23 @@ Per section, in layout order:
    neither is given, all enabled linked sources. Then filter by `types` if
    given. Candidates are the latest version of each item. Muted and disabled
    sources are excluded.
-2. **Window.** Apply the time window (`24h`, `7d`, `today`, and so on).
+2. **Window.** Apply the time window (`24h`, `7d`, `today`, and so on),
+   measured from `coalesce(published_at, items.created_at)` — never the fetch
+   time. Versions are pruned and re-fetched, so a fetch-based clock would make
+   an old, undated item look new after every prune; item identity is permanent.
 3. **Seen filter.** Drop items already shown in this paper unless
-   `repeat: true`.
-4. **Claim check.** An item already *included* in an earlier section is cut
+   `repeat: true`. The seen set is keyed per item and matched on the stored
+   `canonical_url` as well, so an item that reappears under a new URL is still
+   recognised.
+4. **Duplicate check.** An item whose `canonical_url` was already selected is
+   cut as `duplicate_of`, naming the first source. This is what keeps the same
+   article from being shown twice when a site's own feed and an aggregator both
+   carry it. Items with no URL (`status_event`) are never duplicates, and
+   `repeat: true` sections skip the check because re-reporting is their purpose.
+5. **Claim check.** An item already *included* in an earlier section is cut
    here. An item that was cut earlier (for example by a cap) stays available.
-5. **Rank.** The section's ranker orders the survivors.
-6. **Cap.** Keep the top N. A section without a cap shows everything eligible,
+6. **Rank.** The section's ranker orders the survivors.
+7. **Cap.** Keep the top N. A section without a cap shows everything eligible,
    subject to a global per-edition ceiling (default 200) so editions always stay
    finite.
 
@@ -110,9 +120,15 @@ sentence from a template.
 | `cut_window` | The item is outside the section's time window. |
 | `cut_seen` | The paper already showed this item. |
 | `cut_claimed_by_section` | An earlier section already included the item. |
+| `duplicate_of` | The same `canonical_url` was selected from another source. |
 
 Cut records are written only for items that matched a section's feed but were
-excluded.
+excluded. **Not every cut is a row.** `cut_window` and `cut_seen` are counted on
+the edition (`cut_window_count` / `cut_seen_count`) rather than itemised, because
+itemising them would re-record the whole pool on every compose — with a 7-day
+window and a daily edition, roughly six times per item. The rows that are written
+(`cut_cap`, `cut_claimed_by_section`, `duplicate_of`) are the decisions a reader
+can act on, which is also what keeps the "Left out" page readable.
 
 ## 6. Writes
 
