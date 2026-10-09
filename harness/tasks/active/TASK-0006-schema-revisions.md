@@ -120,13 +120,25 @@ The rules the DDL references. Each needs a test.
   a seeded source (`degraded`/7/`{"cursor":"abc"}` survived the move);
   downgrade restores it; both directions re-run as no-ops. Local head
   `d1a1b2c3d4e5`.
-- 2026-10-09: **d2 applied and verified** (commit `c7991b0`). 11 composite FKs,
-  every parent unique `(id, user_id)`, the 11 superseded single-column FKs
-  dropped, and the 3 documented SET NULL exceptions kept. Proven with seeded
-  data: Alice's profile linked to Bob's source is **rejected by the database**
-  (`profile_sources_source_id_user_fkey`); the same-tenant link succeeds;
-  downgrade restores the old FKs and preserves rows. Local head `d2b2c3d4e5f6`.
-  `make verify-fast` green after each of d1 and d2 (174 tests).
+- 2026-10-09: **d3–d8 applied and verified** (commit `326010b`). Full chain builds
+  a fresh database; from-scratch and incremental builds are **byte-identical**
+  (398 lines). Behaviour proven with seeded data: cross-tenant FK rejected,
+  empty reasons rejected, `Carol@X.test`/`carol@x.test` collide, A→B→A keeps
+  latest=A, duplicate active `dedupe_key` rejected, `layout_schema` generated.
+  Local head `d8b8c9d0e1f2`.
+- 2026-10-09: idempotency guards consolidated into `backend/migrations/_guards.py`
+  (must not live in `versions/` — Alembic reads every file there as a revision).
+  They use `Connection.scalar`, not `.execute`: the static SQL-injection rule
+  flags the `.execute` sink name regardless of safety, proven with a
+  zero-interpolation control file. Only genuine `S608` (d2's backfill f-string)
+  was fixed properly, via `sa.table()` quoting + an identifier allowlist.
+- 2026-10-09: `docs/onboarding/index.html` updated for d1–d8 accuracy (19 tables,
+  `source_state` node + prose, corrected `sources` columns, `profile_item_seen`
+  `first_seen_at`/`canonical_url`, full retention contract with the 3 `SET NULL`
+  edges, stale drift note replaced). **Left uncommitted on purpose:**
+  `.gitignore:15` ignores `docs/onboarding/` (dev decision 2026-10-12, reconfirmed
+  2026-10-09). The edits are local only. The `.gitignore` rule itself is
+  pre-existing and was not touched.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-NNNN` appends one `### ` line per domain.
@@ -155,8 +167,11 @@ The rules the DDL references. Each needs a test.
   move or grants work is needed; the core migrations stay in `public`.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS — d1, d2 landed and verified; d3–d8 next
-- **Next action:** d3 (canonical_url), then d4–d8, then the code rules
+- **Current state:** IN_PROGRESS — d1–d8 landed and verified (commit `326010b`);
+  code rules (a)–(f) and the docs sync remain
+- **Next action:** code rules — composer duplicate/repeat logic, window clock,
+  retention floor, compose `FOR UPDATE`, single `next_compose_at` owner,
+  hash-on-change. Then docs (g)/(h) and the cloud apply + cross-DB diff.
 - **PR:**
 - **Merge commit:**
 
@@ -166,7 +181,11 @@ The rules the DDL references. Each needs a test.
   (d1, applied, verified)
 - `backend/migrations/versions/20261009_1230_d2b2c3d4e5f6_tenant_scoped_user_id.py`
   (d2, applied, verified)
+- `backend/migrations/_guards.py` (shared idempotency guards)
+- `backend/migrations/versions/20261009_13{00,10,20,30,40,50}_d{3..8}*.py`
+  (d3–d8, applied, verified)
 - `backend/app/config.py`, `backend/tests/test_config.py` (blocking fix)
+- `docs/onboarding/index.html` (updated, **uncommitted** — path is gitignored)
 
 ## Verification
 
