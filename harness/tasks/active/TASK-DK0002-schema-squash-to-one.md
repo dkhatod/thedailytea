@@ -4,7 +4,7 @@ title: "schema: squash to one baseline with the long-term review fixes"
 owner: "Dhruv Khatod"
 branch: "task-dk0002-schema-squash"
 base: "3a56e5bd622aef0595fdb64ca11a7c2574fe9046"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "foundation"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-0006"]
 created: "2026-10-09"
