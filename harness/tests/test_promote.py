@@ -95,6 +95,40 @@ def test_accept_requires_refs(harness_repo: Path) -> None:
     assert json.loads(rule.read_text())["source_refs"] == ["docs/x.md"]
 
 
+def test_list_shows_occurrence_counts_and_sorts(harness_repo: Path) -> None:
+    for task, summary in (
+        ("TASK-0001", "repeated failure"),
+        ("TASK-0002", "one-off failure"),
+        ("TASK-0003", "repeated failure"),
+    ):
+        r = _run(
+            harness_repo,
+            "capture",
+            "--task",
+            task,
+            "--type",
+            "failure",
+            "--domain",
+            "plugins",
+            "--summary",
+            summary,
+        )
+        assert r.returncode == 0, r.stderr
+    out = _run(harness_repo, "promote", "list").stdout
+    repeated = next(ln for ln in out.splitlines() if "repeated failure" in ln)
+    one_off = next(ln for ln in out.splitlines() if "one-off failure" in ln)
+    assert "\u00d72" in repeated
+    assert "\u00d71" in one_off
+    # high-impact candidates sort first
+    assert out.index("repeated failure") < out.index("one-off failure")
+    # accept keeps recording the count in the rule's promotion evidence
+    key = repeated[2:].split()[0]
+    r = _run(harness_repo, "promote", "accept", key, "--refs", "docs/x.md")
+    assert r.returncode == 0, r.stderr
+    rule = next((harness_repo / "harness/memory/rules").glob("RULE-*.json"))
+    assert json.loads(rule.read_text())["promotion_evidence"]["occurrences"] == 2
+
+
 def test_notes_are_not_promotable(harness_repo: Path) -> None:
     _run(
         harness_repo,

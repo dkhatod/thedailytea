@@ -126,7 +126,9 @@ your personal setup. Nothing here is machine-specific.
   documentation and autofixer server). Edit it to change the team's tooling.
 - `.agents/skills/` — Svelte 5 skills the coding agent loads. Reference
   material, not application code. Nothing in `backend/` or `frontend/` imports
-  it.
+  it. Before creating, editing, or analyzing any `.svelte` file (or any
+  SvelteKit page under `frontend/`), load the matching skill
+  (`svelte-code-writer`, `svelte-core-bestpractices`) and follow it.
 - `.python-version` — the pinned interpreter. Committed so that you, your
   teammates and CI run the same Python. Do not gitignore it.
 - `.env.example` — the template for `.env`. `.env` itself is gitignored and is

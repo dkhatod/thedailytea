@@ -106,13 +106,15 @@ gate in `check` reads that record. Exits 0.
 ### `digest`
 
 Prints a summary of the inbox for `digest.window_days`. Groups by domain. Lists
-the unpromoted lessons and failures. `--week` writes to
+the unpromoted lessons and failures, each with an occurrence count (×N = times
+the same summary recurred across the inbox). `--week` writes to
 `harness/digests/YYYY-WW.md`. `--out PATH` writes to a specific path. Exits 0.
 
 ### `promote list`
 
 Lists the unpromoted `lesson`, `failure`, and `success` candidates as
-`TASK-XXX@<iso-ts>` keys.
+`TASK-XXX@<iso-ts>` keys, each with its occurrence count (×N). Candidates with
+the most occurrences sort first, so high-impact rules lead the list.
 
 ### `promote accept <key>`
 

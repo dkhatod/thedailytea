@@ -386,8 +386,12 @@ def cmd_capture(a) -> int:
         "resolution": a.resolution or "",
     }
     path = inbox / f"{_today_utc()}.jsonl"
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry) + "\n")
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry) + "\n")
+    except OSError as err:
+        print(f"[error] cannot write {path.relative_to(ROOT)}: {err}", file=sys.stderr)
+        return 1
     print(f"captured -> {path.relative_to(ROOT)}")
     _warn_if_seam_touched()
     return 0
@@ -478,6 +482,7 @@ def cmd_recall(a) -> int:
 def cmd_digest(a) -> int:
     window = CFG.get("digest", {}).get("window_days", 7)
     promoted_keys = _load_promoted()
+    stats = _occurrence_stats()
     by_domain: dict[str, int] = {}
     unpromoted: list[dict] = []
     for e in _iter_inbox(window_days=window):
@@ -493,10 +498,11 @@ def cmd_digest(a) -> int:
     for d, n in sorted(by_domain.items(), key=lambda x: -x[1]):
         lines.append(f"- {d}: {n}")
     lines.append("")
-    lines.append("## Unpromoted lessons / failures")
+    lines.append("## Unpromoted lessons / failures (xN = times the same summary recurred)")
     if unpromoted:
         for e in unpromoted:
-            lines.append(f"- [{e.get('domain')}] ({e.get('task')}) {e.get('summary')}")
+            n = stats.get(e.get("summary") or "", {}).get("occurrences", 1)
+            lines.append(f"- [{e.get('domain')}] ({e.get('task')}) \u00d7{n} {e.get('summary')}")
     else:
         lines.append("- (none)")
     text = "\n".join(lines) + "\n"
@@ -544,6 +550,34 @@ def _candidates() -> list[dict]:
     return out
 
 
+def _occurrence_stats() -> dict[str, dict]:
+    """Occurrence stats per summary text over the whole inbox (unpromoted and promoted).
+
+    A summary that recurred across tasks is a higher-impact promotion candidate;
+    `promote list`, `digest` and `promote accept` all read the same stats so the
+    human and the stored rule evidence cannot disagree.
+    """
+    stats: dict[str, dict] = {}
+    for e in _iter_inbox():
+        s = e.get("summary")
+        if not s:
+            continue
+        st = stats.setdefault(
+            s, {"occurrences": 0, "sessions": [], "first_seen": None, "last_seen": None}
+        )
+        st["occurrences"] += 1
+        task = e.get("task")
+        if task and task not in st["sessions"]:
+            st["sessions"].append(task)
+        t = e.get("ts")
+        if t:
+            if st["first_seen"] is None or t < st["first_seen"]:
+                st["first_seen"] = t
+            if st["last_seen"] is None or t > st["last_seen"]:
+                st["last_seen"] = t
+    return stats
+
+
 def _next_rule_id() -> str:
     rdir = _p(CFG["paths"]["rules"])
     nums = []
@@ -561,9 +595,15 @@ def cmd_promote(a) -> int:
         if not cands:
             print("No unpromoted lessons in inbox.")
             return 0
-        for e in cands:
+        stats = _occurrence_stats()
+
+        def occurrences(e: dict) -> int:
+            return stats.get(e.get("summary") or "", {}).get("occurrences", 1)
+
+        # Most-occurred summaries first, so high-impact candidates lead the list.
+        for e in sorted(cands, key=lambda x: (-occurrences(x), str(x.get("ts")))):
             key = f"{e.get('task')}@{e.get('ts')}"
-            print(f"- {key}  [{e.get('domain')}]  {e.get('summary')}")
+            print(f"- {key}  [{e.get('domain')}]  \u00d7{occurrences(e)}  {e.get('summary')}")
         return 0
 
     if a.promote_cmd == "accept":
@@ -581,20 +621,15 @@ def cmd_promote(a) -> int:
             return 1
 
         summary = match.get("summary", "")
-        occurrences, sessions = 0, []
-        first_seen = last_seen = None
-        for e in _iter_inbox():
-            if e.get("summary") != summary:
-                continue
-            occurrences += 1
-            if e.get("task") not in sessions:
-                sessions.append(e.get("task"))
-            t = e.get("ts")
-            if t:
-                if first_seen is None or t < first_seen:
-                    first_seen = t
-                if last_seen is None or t > last_seen:
-                    last_seen = t
+        st = _occurrence_stats().get(
+            summary,
+            {
+                "occurrences": 1,
+                "sessions": [match.get("task")],
+                "first_seen": None,
+                "last_seen": None,
+            },
+        )
 
         rid = _next_rule_id()
         slug = re.sub(r"[^a-z0-9-]", "", "-".join(summary.lower().split()[:5])) or "rule"
@@ -609,11 +644,11 @@ def cmd_promote(a) -> int:
             "status": "active",
             "supersedes": None,
             "promotion_evidence": {
-                "occurrences": occurrences,
-                "sessions": sessions,
-                "first_seen": first_seen,
-                "last_seen": last_seen,
-                "independent_sources": len(sessions) >= 2,
+                "occurrences": st["occurrences"],
+                "sessions": st["sessions"],
+                "first_seen": st["first_seen"],
+                "last_seen": st["last_seen"],
+                "independent_sources": len(st["sessions"]) >= 2,
             },
             "evidence": [
                 {
