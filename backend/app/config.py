@@ -21,6 +21,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import ClassVar, Literal
 
+from dotenv import dotenv_values
 from pydantic import Field, PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -58,6 +59,12 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="forbid",
         case_sensitive=False,
+        # `.env` is shared with other tools: compose reads API_PORT from it.
+        # Without this, `extra="forbid"` would reject every such key and a
+        # documented local setup could not boot. Known fields still load, env
+        # vars keep their own filtering, and `_reject_typoed_env_vars` still
+        # catches `TDT_` typos in the file.
+        dotenv_filtering="only_existing",
         # Invalid values raise here, at construction, rather than at use.
         validate_default=True,
     )
@@ -213,9 +220,21 @@ class Settings(BaseSettings):
             )
         return self
 
+    def _env_file_paths(self) -> list[Path]:
+        """Existing `.env` files from `model_config`, normalized to paths.
+
+        `env_file` accepts a name or a sequence of names, so callers must not
+        assume a string.
+        """
+        raw = self.model_config.get("env_file")
+        if raw is None:
+            return []
+        names = [raw] if isinstance(raw, (str, Path)) else list(raw)
+        return [Path(name) for name in names if Path(name).is_file()]
+
     @model_validator(mode="after")
     def _reject_typoed_env_vars(self) -> Settings:
-        """Reject unknown `TDT_`-prefixed environment variables.
+        """Reject unknown `TDT_`-prefixed variables from the environment or `.env`.
 
         `extra="forbid"` only covers constructor arguments: pydantic-settings
         filters the environment down to known field names *before* validation,
@@ -225,13 +244,19 @@ class Settings(BaseSettings):
 
         Only the `TDT_` prefix is policed, because the bare names (DATABASE_URL,
         SECRETS_KEY, ...) collide with unrelated tooling in a developer's shell.
-        Both spellings are accepted for a field; only the namespaced form is
-        checked for typos.
+        The same rule applies to `.env`, which also carries variables for other
+        tools (`API_PORT` is read by compose.yaml). Both spellings are accepted
+        for a field; only the namespaced form is checked for typos.
         """
         known = {f"TDT_{name.upper()}" for name in type(self).model_fields}
+        candidates = set(os.environ)
+        # `.env` is filtered to known fields before validation, so its contents
+        # are read separately: a TDT_ typo there must be reported the same way.
+        for env_file in self._env_file_paths():
+            candidates.update(dotenv_values(env_file))
         unknown = sorted(
             key
-            for key in os.environ
+            for key in candidates
             if key.upper().startswith(self.ENV_PREFIXES) and key.upper() not in known
         )
         if unknown:

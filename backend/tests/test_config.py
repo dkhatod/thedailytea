@@ -134,6 +134,47 @@ def test_unrelated_environment_variables_are_ignored(
     assert Settings().environment == "development"  # pyright: ignore[reportCallIssue]
 
 
+def test_dotenv_keys_for_other_tools_are_ignored(tmp_path: Path) -> None:
+    """`extra="forbid"` must not reject `.env` keys that belong to other tools.
+
+    `.env` is shared: compose.yaml interpolates `API_PORT` from it. Before
+    `dotenv_filtering="only_existing"`, any such key raised `extra_forbidden`,
+    so a documented local setup could not build the settings object at all.
+    """
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        f"DATABASE_URL={VALID_URL}\nSECRETS_KEY={VALID_KEY}\nAPI_PORT=8100\n",
+        encoding="utf-8",
+    )
+    settings = Settings(_env_file=env_file)  # pyright: ignore[reportCallIssue]
+    assert str(settings.database_url) == VALID_URL
+
+
+def test_typoed_dotenv_key_is_rejected(tmp_path: Path) -> None:
+    """A `TDT_` typo in `.env` is still caught.
+
+    The dotenv source ignores unknown keys now, so this check cannot rely on
+    `extra="forbid"`; `_reject_typoed_env_vars` reads the file itself.
+    """
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        f"DATABASE_URL={VALID_URL}\nSECRETS_KEY={VALID_KEY}\nTDT_TYPOED=x\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValidationError, match="TDT_TYPOED"):
+        Settings(_env_file=env_file)  # pyright: ignore[reportCallIssue]
+
+
+def test_env_file_accepts_a_sequence(tmp_path: Path) -> None:
+    """`env_file` may be a sequence; the typo scan must handle both shapes."""
+    first = tmp_path / ".env"
+    first.write_text(f"DATABASE_URL={VALID_URL}\nSECRETS_KEY={VALID_KEY}\n", encoding="utf-8")
+    second = tmp_path / ".env.local"
+    second.write_text("API_PORT=8100\n", encoding="utf-8")
+    settings = Settings(_env_file=(first, second))  # pyright: ignore[reportCallIssue]
+    assert str(settings.database_url) == VALID_URL
+
+
 # --- Caps and defaults (§8, §10) -------------------------------------------
 
 
