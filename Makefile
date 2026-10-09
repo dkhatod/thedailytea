@@ -26,6 +26,10 @@ verify-fast: check-scaffold
 	# (in any active task file) or a passing rule sensor fails the build.
 	uv run python harness/bin/harness check --fail-on-seam
 	uv run python harness/bin/harness scrub
+	# Generated docs must match the database (ADR-0004). Needs Postgres; the
+	# script exits 0 with a note when no database is reachable, so a contributor
+	# without one sees a skip rather than a failure (§1).
+	uv run python scripts/gen_schema_doc.py --check
 	uv run pytest backend/tests harness/tests -x -q -m "not slow"
 	cd frontend && npm run check
 

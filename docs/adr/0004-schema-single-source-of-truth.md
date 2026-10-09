@@ -1,6 +1,6 @@
 # ADR-0004: The database schema has one source of truth
 
-- **Status:** draft, for review (TASK-0006)
+- **Status:** accepted 2026-10-09; implemented in the same task (TASK-0006)
 - **Date:** 2026-10-09
 - **Supersedes:** nothing
 - **Related:** ADR-0003 (schema ownership, scoping, dedupe); TASK-0004
@@ -30,9 +30,9 @@ Each path has produced drift, and each drift cost real work to find:
   `NOT NULL` because it was copied from the hand-built shape, while nothing in
   the application ever wrote it. Every session insert failed (fixed by `d10`,
   `docs/KNOWN-ISSUES.md`).
-- **Prose.** `docs/schema.md` still disagrees with the live schema in at least
-  six places, and its table count is wrong (18 vs 20). See
-  `docs/KNOWN-ISSUES.md`, "OPEN".
+- **Prose.** `docs/schema.md` disagreed with the live schema in at least seven
+  places, and its table count was wrong (18 documented vs 19 live). It is now
+  generated. See `docs/KNOWN-ISSUES.md` (resolved entry).
 
 The common factor is not carelessness. It is that **nothing compared the three
 artifacts to each other**, so each one could be individually reasonable and
@@ -73,19 +73,19 @@ mutually wrong.
 
 **Costs and risks.**
 
-- **A generated `schema.md` loses the prose that makes it readable.** The
-  current file has explanatory comments in its DDL. The generator must preserve
-  a commentary layer, or that knowledge moves into `data-model.md` and the
-  migration docstrings. This is the main open question in the draft.
+- **A generated `schema.md` loses any prose written inside the DDL.** Solved
+  here by only generating the block between markers: the per-section
+  introductions and the surrounding sections stay hand-written. Commentary that
+  previously sat as inline SQL comments moved into those introductions.
 - **A schema diff in CI needs a database.** It costs CI time and a Postgres
   service, which the project already runs for the `slow` suite, so the marginal
-  cost is small.
+  cost is small. Without a database the check skips rather than fails.
 - **`alembic check` needs ORM models.** `backend/app/models/` is intentionally
   empty until the models land, so this half of the check is a no-op today and
-  becomes real later. The plain schema diff does not depend on it.
-- **Regeneration is a one-time migration of its own.** Replacing the current
-  hand-written file is a large diff that should land as its own reviewed change,
-  not folded into an unrelated task.
+  becomes real later. The generator and its `--check` gate do not depend on it.
+- **The ER diagram is not generated.** Section 2 remains hand-drawn, so a new
+  table can be documented in section 3 and missing from the diagram. Accepted
+  for now; revisit if the diagram drifts.
 
 ## Rejected alternatives
 
@@ -107,13 +107,33 @@ mutually wrong.
   advisory by construction (`--no-verify`), and the seam gate's precedent in
   this repo is that the hard gate lives in CI.
 
-## Implementation (not yet done)
+## Implementation
 
-Deliberately not implemented in TASK-0006: the draft needs review, and the
-regeneration of `schema.md` is its own change. The steps, in order:
+**Steps 1 and 3 are done** (2026-10-09, TASK-0006). Steps 2 and 4 were the
+plan; step 2 turned out to be part of step 3.
 
-1. Add the CI schema diff (works today; no models needed).
-2. Write the generator (`pg_dump --schema-only` plus a transform into the
-   file's section layout), preserving a commentary layer.
-3. Land the regenerated `docs/schema.md` as a standalone reviewed change.
-4. Revisit once `backend/app/models/` exists, to fold `alembic check` in.
+1. **CI check: done.** `scripts/gen_schema_doc.py --check` exits 1 when the file
+   is stale, and `make verify-fast` runs it. It exits 0 with a note when no
+   database is reachable, so a contributor without one sees a skip rather than a
+   failure, matching the `slow` suite's rule. Verified to fail on a hand edit.
+2. **Generator: done** (as part of step 3). `scripts/gen_schema_doc.py` reads
+   the live schema through SQLAlchemy and rewrites only the text between the
+   `GENERATED-DDL` markers. Prose is preserved by construction: sections 1, 2, 4
+   and 5, plus each section-3 introduction, are outside the markers.
+3. **Regenerated `docs/schema.md`: done.** The file now documents all 19 tables
+   (it said 18), with the corrected definitions listed above.
+4. **Revisit once `backend/app/models/` exists**, to fold `alembic check` in.
+   Still open: the ORM models are intentionally deferred.
+
+### What the generator does not do
+
+- **It does not replace the migrations.** It documents whatever database it is
+  pointed at, so pointing it at a drifted database documents the drift. The
+  migrations remain the executable truth, and the `--check` gate is what keeps
+  the two aligned.
+- **It does not render exact `pg_dump` spelling.** Types are normalized for
+  readability (`TIMESTAMPTZ`, `TEXT`). The doc is for humans; the migrations are
+  for the server.
+- **It does not cover the ER diagram** (section 2). That is still hand-drawn.
+  A table added without a diagram entry is a documentation gap the gate will not
+  catch, which is an accepted limitation for now.

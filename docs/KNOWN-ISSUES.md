@@ -61,42 +61,52 @@ checks that a `NOT NULL` column has a writer. A migration generated from a dump
 is not the same as a migration that matches the design — the discrepancy here
 was visible the whole time, because `docs/schema.md` never had the column.
 
-## OPEN: `docs/schema.md` has drifted from the live schema
+## RESOLVED: `docs/schema.md` had drifted from the live schema
 
-**Status:** open, identified 2026-10-09 (TASK-0006).
+**Status:** resolved 2026-10-09 by `scripts/gen_schema_doc.py` (TASK-0006,
+ADR-0004). Kept for the diagnosis and the numbers.
 **Affected:** `docs/schema.md` section 3. Readers and agents writing migrations.
 
 ### Symptom
 
-The file is hand-maintained and no longer matches the database. Two counts
-make it concrete: the live `public` schema has **20** `CREATE TABLE` statements
-and the file has **18**. Known differences include:
+The file was hand-maintained and no longer matched the database. Two counts
+made it concrete: the live `public` schema had **19** tables (20 with
+`alembic_version`) and the file had **18**. Known differences:
 
 | Area | `docs/schema.md` | Live schema |
 | --- | --- | --- |
 | `profile_item_seen` | `seen_at`, `item_id` `ON DELETE CASCADE` | `first_seen_at`, `item_id` `ON DELETE RESTRICT` |
 | `editions` | `profile_id` `ON DELETE CASCADE` | `ON DELETE RESTRICT` |
 | `jobs` | `BIGSERIAL`, `state` includes `done`, `jobs_dedupe_idx` | identity, `state` includes `dead`, `jobs_dedupe_active_uq` |
-| `sessions` | no `absolute_expires_at` | matched the cloud shape until `d10` (now dropped) |
+| `sessions` | no `absolute_expires_at` | had it until `d10` (now dropped) |
 | `sources` | health/counters/fetch time on the row | moved to `source_state` in `d1` |
+| `audit_log` | `target_user_id`, `target_resource`, `params` | `target_type`, `target_id`, `created_at` |
 | `canonical_url` | absent | on `item_versions` and `profile_item_seen` (`d3`) |
 
 ### Cause
 
 Finding **M** of the external schema review (TASK-0005): the cloud database was
-built by hand, the document was written alongside it, and neither was checked
-against the other. TASK-0004 baselined the tables and closed the structural
-drift; the prose DDL was not regenerated.
+built by hand, the document was written alongside it, and nothing compared the
+two. TASK-0004 baselined the tables and closed the structural drift; the prose
+DDL was not regenerated.
 
-### Fix (not yet done)
+### Fix
 
-Generate `docs/schema.md` from the database rather than maintaining it by hand,
-and add a CI check that fails when the two disagree. Candidate approach: dump
-the schema with `pg_dump --schema-only`, transform it into the file's existing
-section layout, and diff in CI (`alembic check` covers model drift, not docs).
-Until then, treat the live schema and the migrations as the source of truth and
-this file as intent, as its own header already says: "When they disagree,
-`data-model.md` is the intent and this file is the drift."
+`docs/schema.md` section 3 is now **generated** from the live database. The
+prose — sections 1, 2, 4 and 5, plus the per-section introductions — is still
+hand-written and safe to edit; only the block between the `GENERATED-DDL`
+markers is machine-produced. `scripts/gen_schema_doc.py --check` exits 1 when
+the file is stale, which is the CI gate (ADR-0004 step 1).
+
+Regenerating also corrected a class of error the hand-maintenance had hidden:
+the old file listed redundant `*_pkey` indexes that are already implied by the
+inline constraints.
+
+### Lesson
+
+A document that must agree with a database, but is edited by hand, is a
+scheduled drift. Generate it, or check it — ideally both, which is what the
+markers plus `--check` now do.
 
 ## RESOLVED: false "Import X could not be resolved" warnings
 
