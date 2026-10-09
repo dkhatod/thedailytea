@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-REAL_HARNESS = Path(__file__).resolve().parent.parent / "bin" / "harness"
+REAL_HARNESS = Path(__file__).resolve().parent.parent / "bin" / "harness.py"
 
 CLEAN_FILE = "# Note\n\nDatabase at localhost:5432, user `dailytea`.\n"
 # `+` concatenation: implicit joins get re-merged by ruff format, re-creating
@@ -41,7 +41,7 @@ def git_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
     subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
     bin_dir = repo / "harness" / "bin"
     bin_dir.mkdir(parents=True)
-    (bin_dir / "harness").write_text(REAL_HARNESS.read_text())
+    (bin_dir / "harness.py").write_text(REAL_HARNESS.read_text())
     (repo / "docs").mkdir()
     (repo / "docs" / "clean.md").write_text(CLEAN_FILE)
     for args in (["add", "."], ["commit", "-m", "base"]):
@@ -51,7 +51,7 @@ def git_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def _run(cwd: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, "harness/bin/harness", *args],
+        [sys.executable, "harness/bin/harness.py", *args],
         cwd=cwd,
         capture_output=True,
         text=True,

@@ -24,8 +24,8 @@ verify-fast: check-scaffold
 	uv run import-linter lint --cache-dir .cache/import-linter
 	# Seam gate, loose mode: touching a seam_warn path without a recall record
 	# (in any active task file) or a passing rule sensor fails the build.
-	uv run python harness/bin/harness check --fail-on-seam
-	uv run python harness/bin/harness scrub
+	uv run python harness/bin/harness.py check --fail-on-seam
+	uv run python harness/bin/harness.py scrub
 	# Generated docs must match the database (ADR-0004). Needs Postgres; the
 	# script exits 0 with a note when no database is reachable, so a contributor
 	# without one sees a skip rather than a failure (§1).
@@ -42,10 +42,10 @@ verify-full: verify-fast
 # --- Harness shortcuts ---
 .PHONY: harness-digest harness-promote
 harness-digest:
-	uv run harness/bin/harness digest --week
+	uv run harness/bin/harness.py digest --week
 
 harness-promote:
-	uv run harness/bin/harness promote
+	uv run harness/bin/harness.py promote
 
 .PHONY: docs docs-openapi docs-validate docs-drift
 

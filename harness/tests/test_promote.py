@@ -26,7 +26,7 @@ def _git(repo: Path, *args: str) -> str:
 
 def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "harness/bin/harness", *args],
+        [sys.executable, "harness/bin/harness.py", *args],
         cwd=repo,
         capture_output=True,
         text=True,
@@ -42,7 +42,7 @@ def _copy(src: Path, dest: Path) -> None:
 def harness_repo(tmp_path: Path) -> Path:
     for d in ("harness/bin", "harness/memory/rules", "harness/tasks"):
         (tmp_path / d).mkdir(parents=True)
-    _copy(REPO / "harness" / "bin" / "harness", tmp_path / "harness" / "bin")
+    _copy(REPO / "harness" / "bin" / "harness.py", tmp_path / "harness" / "bin")
     _copy(REPO / "harness" / "harness.toml", tmp_path / "harness")
     _git(tmp_path, "init", "-b", "main")
     _git(tmp_path, "add", "-A")

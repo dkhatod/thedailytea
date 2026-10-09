@@ -14,13 +14,20 @@ Commands:
   task      Manage tasks (new, update, list, show).
   corpus    Manage the failure corpus (list, show, run).
 """
+
 from __future__ import annotations
-import argparse, datetime, json, re, subprocess, sys
+
+import argparse
+import datetime
+import json
+import re
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-UTC = datetime.timezone.utc
+UTC = datetime.UTC
 
 _DEFAULT_TASK_TEMPLATE = """---
 id: TASK-XXX
@@ -101,6 +108,7 @@ def _today_utc() -> str:
 
 # ---------- config ----------
 
+
 def load_toml() -> dict[str, Any]:
     cfg_path = ROOT / "harness/harness.toml"
     if not cfg_path.exists():
@@ -134,6 +142,7 @@ CFG = load_toml()
 
 # ---------- git helpers ----------
 
+
 def _git_changed_paths() -> list[str]:
     """Union of unstaged, staged, untracked, and (if a base exists) committed-not-merged."""
     if not (ROOT / ".git").exists():
@@ -150,7 +159,8 @@ def _git_changed_paths() -> list[str]:
         for base in ("origin/main", "origin/master"):
             r = subprocess.run(
                 ["git", "rev-parse", "--verify", base],
-                capture_output=True, cwd=ROOT,
+                capture_output=True,
+                cwd=ROOT,
             )
             if r.returncode == 0:
                 cmds.append(["git", "diff", "--name-only", f"{base}...HEAD"])
@@ -193,9 +203,7 @@ def _warn_if_seam_touched() -> None:
 
 def _head_sha() -> str:
     try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], text=True, cwd=ROOT
-        ).strip()
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip()
     except subprocess.CalledProcessError:
         return ""
 
@@ -203,9 +211,7 @@ def _head_sha() -> str:
 def _diff_paths(base: str | None) -> list[str]:
     """Changed paths since `base`, plus unstaged/staged/untracked."""
     paths: set[str] = set()
-    cmds = ([
-        ["git", "diff", "--name-only", f"{base}..HEAD"]]
-        if base else []) + [
+    cmds = ([["git", "diff", "--name-only", f"{base}..HEAD"]] if base else []) + [
         ["git", "diff", "--name-only", "HEAD"],
         ["git", "diff", "--name-only", "--cached"],
         ["git", "ls-files", "--others", "--exclude-standard"],
@@ -299,6 +305,7 @@ def _dead_prefixes() -> list[str]:
 
 # ---------- promoted set ----------
 
+
 def _load_promoted() -> set[tuple[str, str]]:
     p = _p(CFG["paths"]["promoted"])
     if not p.exists():
@@ -320,13 +327,19 @@ def _append_promoted(task: str, ts: str, rule_id: str) -> None:
             data = {"promoted": []}
     else:
         data = {"promoted": []}
-    data["promoted"].append({
-        "task": task, "ts": ts, "rule": rule_id, "promoted_at": _now_iso(),
-    })
+    data["promoted"].append(
+        {
+            "task": task,
+            "ts": ts,
+            "rule": rule_id,
+            "promoted_at": _now_iso(),
+        }
+    )
     p.write_text(json.dumps(data, indent=2))
 
 
 # ---------- inbox iteration ----------
+
 
 def _iter_inbox(window_days: int | None = None) -> list[dict]:
     inbox = _p(CFG["paths"]["inbox"])
@@ -358,6 +371,7 @@ def _iter_inbox(window_days: int | None = None) -> list[dict]:
 
 # ---------- capture ----------
 
+
 def cmd_capture(a) -> int:
     inbox = _p(CFG["paths"]["inbox"])
     inbox.mkdir(parents=True, exist_ok=True)
@@ -380,6 +394,7 @@ def cmd_capture(a) -> int:
 
 
 # ---------- recall ----------
+
 
 def _score(rule: dict, domain: str | None, tags: list[str]) -> int:
     score = 0
@@ -413,14 +428,16 @@ def cmd_recall(a) -> int:
             continue
         if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
             continue
-        rules.append({
-            "id": "INBOX",
-            "domain": e.get("domain"),
-            "tags": e.get("tags", []),
-            "rule": e.get("summary"),
-            "status": "candidate",
-            "_ts": e.get("ts", ""),
-        })
+        rules.append(
+            {
+                "id": "INBOX",
+                "domain": e.get("domain"),
+                "tags": e.get("tags", []),
+                "rule": e.get("summary"),
+                "status": "candidate",
+                "_ts": e.get("ts", ""),
+            }
+        )
 
     if domain:
         rules = [r for r in rules if r.get("domain") == domain]
@@ -456,6 +473,7 @@ def cmd_recall(a) -> int:
 
 
 # ---------- digest ----------
+
 
 def cmd_digest(a) -> int:
     window = CFG.get("digest", {}).get("window_days", 7)
@@ -555,8 +573,7 @@ def cmd_promote(a) -> int:
             return 2
         task, ts = key.split("@", 1)
         match = next(
-            (e for e in _candidates()
-             if e.get("task") == task and e.get("ts") == ts),
+            (e for e in _candidates() if e.get("task") == task and e.get("ts") == ts),
             None,
         )
         if not match:
@@ -598,10 +615,14 @@ def cmd_promote(a) -> int:
                 "last_seen": last_seen,
                 "independent_sources": len(sessions) >= 2,
             },
-            "evidence": [{
-                "ts": match.get("ts"), "task": match.get("task"),
-                "summary": summary, "resolution": match.get("resolution") or "",
-            }],
+            "evidence": [
+                {
+                    "ts": match.get("ts"),
+                    "task": match.get("task"),
+                    "summary": summary,
+                    "resolution": match.get("resolution") or "",
+                }
+            ],
             "added": _today_utc(),
             "added_by": a.by,
         }
@@ -624,6 +645,7 @@ def cmd_promote(a) -> int:
 
 
 # ---------- rules ----------
+
 
 def cmd_rules(a) -> int:
     rdir = _p(CFG["paths"]["rules"])
@@ -658,6 +680,7 @@ def cmd_rules(a) -> int:
 
 # ---------- check (pre-commit / gate) ----------
 
+
 def cmd_check(a) -> int:
     sw = CFG.get("seam_warn", {})
     warn_paths = sw.get("warn_paths", [])
@@ -675,15 +698,16 @@ def cmd_check(a) -> int:
 
     dead = _dead_prefixes()
     if dead:
-        print("[warn] domain_paths prefixes match no existing path: "
-              + ", ".join(dead), file=sys.stderr)
+        print(
+            "[warn] domain_paths prefixes match no existing path: " + ", ".join(dead),
+            file=sys.stderr,
+        )
 
     if not sw.get("enabled", True):
         print("no seam touches detected (seam_warn disabled)")
         return 0
 
-    hits = [(p, _domain_for_path(p)) for p in paths
-            if any(p.startswith(w) for w in warn_paths)]
+    hits = [(p, _domain_for_path(p)) for p in paths if any(p.startswith(w) for w in warn_paths)]
     if not hits:
         print("no seam touches detected")
         return 0
@@ -707,13 +731,15 @@ def cmd_check(a) -> int:
     missing, sensor_failed = [], []
     for d in sorted({d for _, d in hits if d}):
         sensor = next(
-            (r.get("sensor") for r in _active_rules()
-             if r.get("domain") == d and r.get("sensor")),
+            (r.get("sensor") for r in _active_rules() if r.get("domain") == d and r.get("sensor")),
             None,
         )
         if sensor:
             r = subprocess.run(
-                sensor["command"], shell=True, cwd=ROOT, capture_output=True,
+                sensor["command"],
+                shell=True,
+                cwd=ROOT,
+                capture_output=True,
             )
             if r.returncode != sensor.get("expect", 0):
                 sensor_failed.append((d, sensor["command"]))
@@ -725,15 +751,13 @@ def cmd_check(a) -> int:
             missing.append(d)
     if sensor_failed:
         for d, cmd in sensor_failed:
-            print(f"[error] sensor failed for domain '{d}': {cmd}",
-                  file=sys.stderr)
+            print(f"[error] sensor failed for domain '{d}': {cmd}", file=sys.stderr)
         return 1
     if missing:
         for d in missing:
             hint = f" --for {a.task}" if a.task else ""
             print(f"[error] no recall record for domain: {d}", file=sys.stderr)
-            print(f"        run: harness recall --domain {d}{hint}",
-                  file=sys.stderr)
+            print(f"        run: harness recall --domain {d}{hint}", file=sys.stderr)
         return 1
     print("seam gate passed: domains recorded or sensor-verified")
     return 0
@@ -744,13 +768,11 @@ def cmd_check(a) -> int:
 # Patterns that must never reach a public branch. Test fixtures with fake
 # hosts (`u:p@h/dailytea`) and placeholder domains (example.*) do not match.
 SCRUB_PATTERNS = [
-    ("home path", re.compile(
-        r"/(Users|home)/[A-Za-z0-9_.-]+/")),
+    ("home path", re.compile(r"/(Users|home)/[A-Za-z0-9_.-]+/")),
     ("machine hostname", re.compile(r"@[A-Za-z0-9-]+\.local\b")),
     ("github token", re.compile(r"\bghp_[A-Za-z0-9]{10,}\b")),
     ("aws access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
-    ("email", re.compile(
-        r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
+    ("email", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
 ]
 
 # A URL (user:pass@host), a placeholder home, or a fake domain in a line is
@@ -760,9 +782,7 @@ _PLACEHOLDER_EMAIL = re.compile(r"example\.")
 
 
 def cmd_scrub(a) -> int:
-    r = subprocess.run(
-        ["git", "ls-files"], capture_output=True, text=True, cwd=ROOT
-    )
+    r = subprocess.run(["git", "ls-files"], capture_output=True, text=True, cwd=ROOT)
     if r.returncode != 0:
         return 0  # not a git checkout; nothing to scan
     findings = []
@@ -796,6 +816,7 @@ def cmd_scrub(a) -> int:
 
 
 # ---------- task ----------
+
 
 def _active_dir() -> Path:
     d = _p(CFG["paths"]["tasks"]) / "active"
@@ -833,6 +854,7 @@ _AUTHOR_RE = re.compile(r"TASK-([A-Z]{1,3})\d{4}")
 
 def _git_identity() -> tuple[str, str]:
     """Return (user.name, user.email) as configured, or ('', '')."""
+
     def cfg(key: str) -> str:
         try:
             return subprocess.check_output(
@@ -840,6 +862,7 @@ def _git_identity() -> tuple[str, str]:
             ).strip()
         except (subprocess.CalledProcessError, FileNotFoundError):
             return ""
+
     return cfg("user.name"), cfg("user.email")
 
 
@@ -854,7 +877,8 @@ def _author_prefix() -> str:
     tokens = [t for t in re.split(r"[^A-Za-z]+", name) if t]
     if not tokens:
         return ""
-    # First token + last token: 'Ana Maria Silva' -> AS, 'dhruv' -> D.
+    # First token plus last token, so a three-part name gives two letters and
+    # a one-word name gives one.
     return (tokens[0][0] + (tokens[-1][0] if len(tokens) > 1 else "")).upper()
 
 
@@ -908,8 +932,10 @@ def _find_task(tid: str) -> Path | None:
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:
-        print(f"[error] ambiguous task id {tid}: "
-              + ", ".join(m.name for m in matches), file=sys.stderr)
+        print(
+            f"[error] ambiguous task id {tid}: " + ", ".join(m.name for m in matches),
+            file=sys.stderr,
+        )
     return None
 
 
@@ -926,14 +952,15 @@ def cmd_task(a) -> int:
                     "[error] cannot derive a task id: git user.name is unset.\n"
                     "        Task ids are namespaced per author (TASK-<initials><NNNN>)\n"
                     "        so that two branches cannot mint the same id. Set it with\n"
-                    "        `git config user.name \"Your Name\"`, or pass --id.",
+                    '        `git config user.name "Your Name"`, or pass --id.',
                     file=sys.stderr,
                 )
                 return 2
             tid = _next_task_id(prefix)
         if not _TASK_ID_RE.fullmatch(tid):
-            print(f"[error] task id must match TASK-NNNN or TASK-XXNNNN, got {tid}",
-                  file=sys.stderr)
+            print(
+                f"[error] task id must match TASK-NNNN or TASK-XXNNNN, got {tid}", file=sys.stderr
+            )
             return 2
         if _find_task(tid):
             print(f"[error] {tid} already exists", file=sys.stderr)
@@ -942,12 +969,13 @@ def cmd_task(a) -> int:
         dest = _active_dir() / f"{tid}-{slug}.md"
         today = _today_utc()
         name, _email = _git_identity()
-        text = (tpl
-                .replace("TASK-XXX", tid)
-                .replace('title: ""', f'title: "{a.title or ""}"')
-                .replace('owner: ""', f'owner: "{name}"')
-                .replace('created: ""', f'created: "{today}"')
-                .replace('updated: ""', f'updated: "{today}"'))
+        text = (
+            tpl.replace("TASK-XXX", tid)
+            .replace('title: ""', f'title: "{a.title or ""}"')
+            .replace('owner: ""', f'owner: "{name}"')
+            .replace('created: ""', f'created: "{today}"')
+            .replace('updated: ""', f'updated: "{today}"')
+        )
         sha = _head_sha()
         if sha:
             if 'base: ""' in text:
@@ -972,18 +1000,17 @@ def cmd_task(a) -> int:
             gate_statuses = CFG.get("verify", {}).get("gate_statuses", ["READY_FOR_REVIEW"])
             if a.status in gate_statuses and not a.skip_verify:
                 cmd = CFG.get("verify", {}).get("fast", "make verify-fast")
-                print(f"[gate] running {cmd} before setting status={a.status}...",
-                      file=sys.stderr)
-                r = subprocess.run(cmd, shell=True, cwd=ROOT, text=True,
-                                   capture_output=True)
+                print(f"[gate] running {cmd} before setting status={a.status}...", file=sys.stderr)
+                r = subprocess.run(cmd, shell=True, cwd=ROOT, text=True, capture_output=True)
                 if r.returncode != 0:
-                    print(f"[gate] verification failed (exit {r.returncode})",
-                          file=sys.stderr)
+                    print(f"[gate] verification failed (exit {r.returncode})", file=sys.stderr)
                     print(r.stdout[-2000:], file=sys.stderr)
                     print(r.stderr[-2000:], file=sys.stderr)
-                    print("[gate] status NOT changed. Fix and retry, or pass "
-                          "--skip-verify to override (not recommended).",
-                          file=sys.stderr)
+                    print(
+                        "[gate] status NOT changed. Fix and retry, or pass "
+                        "--skip-verify to override (not recommended).",
+                        file=sys.stderr,
+                    )
                     return 1
                 print("[gate] verification passed", file=sys.stderr)
             text = re.sub(r"^status: .*$", f"status: {a.status}", text, flags=re.M)
@@ -1009,6 +1036,7 @@ def cmd_task(a) -> int:
 
 
 # ---------- corpus ----------
+
 
 def cmd_corpus(a) -> int:
     cdir = _p(CFG["paths"]["corpus"])
@@ -1042,8 +1070,7 @@ def cmd_corpus(a) -> int:
             if not cmd:
                 continue
             expected = s.get("expect_returncode", 0)
-            r = subprocess.run(cmd, shell=True, cwd=ROOT, text=True,
-                               capture_output=True)
+            r = subprocess.run(cmd, shell=True, cwd=ROOT, text=True, capture_output=True)
             ok = r.returncode == expected
             print(f"[{'PASS' if ok else 'FAIL'}] {s.get('id', f.stem)}")
             if ok:
@@ -1061,14 +1088,14 @@ def cmd_corpus(a) -> int:
 
 # ---------- main ----------
 
+
 def main() -> int:
     ap = argparse.ArgumentParser(prog="harness")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     c = sub.add_parser("capture")
     c.add_argument("--task", required=True)
-    c.add_argument("--type", default="note",
-                   choices=["failure", "success", "lesson", "note"])
+    c.add_argument("--type", default="note", choices=["failure", "success", "lesson", "note"])
     c.add_argument("--domain", required=True)
     c.add_argument("--subproject")
     c.add_argument("--tags")
@@ -1081,8 +1108,12 @@ def main() -> int:
     r.add_argument("--tags")
     r.add_argument("--limit", type=int, default=5)
     r.add_argument("--format", default="text", choices=["text", "json"])
-    r.add_argument("--for", dest="for_task", metavar="TASK-XXXXNNNN",
-                   help="record the recall in the task file's ## Recall section")
+    r.add_argument(
+        "--for",
+        dest="for_task",
+        metavar="TASK-XXXXNNNN",
+        help="record the recall in the task file's ## Recall section",
+    )
     r.set_defaults(fn=cmd_recall)
 
     d = sub.add_parser("digest")
@@ -1096,8 +1127,9 @@ def main() -> int:
     pa = psp.add_parser("accept")
     pa.add_argument("key")
     pa.add_argument("--by", default="anon")
-    pa.add_argument("--refs", required=True,
-                    help="comma-separated source refs (e.g. docs/schema.md)")
+    pa.add_argument(
+        "--refs", required=True, help="comma-separated source refs (e.g. docs/schema.md)"
+    )
     pr.set_defaults(fn=cmd_promote)
 
     ru = sub.add_parser("rules")
@@ -1105,17 +1137,23 @@ def main() -> int:
     ru.set_defaults(fn=cmd_rules)
 
     ck = sub.add_parser("check")
-    ck.add_argument("--task", metavar="TASK-XXXXNNNN",
-                    help="precise mode: diff since the task base commit, "
-                         "recall records must be in that task file")
-    ck.add_argument("--fail-on-seam", action="store_true",
-                    help="exit 1 if a touched seam domain has no recall "
-                         "record and no passing rule sensor")
+    ck.add_argument(
+        "--task",
+        metavar="TASK-XXXXNNNN",
+        help="precise mode: diff since the task base commit, "
+        "recall records must be in that task file",
+    )
+    ck.add_argument(
+        "--fail-on-seam",
+        action="store_true",
+        help="exit 1 if a touched seam domain has no recall record and no passing rule sensor",
+    )
     ck.set_defaults(fn=cmd_check)
 
-    sb = sub.add_parser("scrub",
-                        help="scan tracked files for personal identifiers; "
-                             "default gate before a public branch")
+    sb = sub.add_parser(
+        "scrub",
+        help="scan tracked files for personal identifiers; default gate before a public branch",
+    )
     sb.set_defaults(fn=cmd_scrub)
 
     t = sub.add_parser("task")
@@ -1126,8 +1164,9 @@ def main() -> int:
     tn.add_argument("--subproject")
     tu = tsp.add_parser("update")
     tu.add_argument("id")
-    tu.add_argument("--status",
-                    choices=["NOT_STARTED", "IN_PROGRESS", "BLOCKED", "READY_FOR_REVIEW"])
+    tu.add_argument(
+        "--status", choices=["NOT_STARTED", "IN_PROGRESS", "BLOCKED", "READY_FOR_REVIEW"]
+    )
     tu.add_argument("--skip-verify", action="store_true")
     tsp.add_parser("list")
     ts = tsp.add_parser("show")

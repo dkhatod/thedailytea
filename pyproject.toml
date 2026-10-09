@@ -107,6 +107,12 @@ ignore = [
 "backend/tests/**" = ["S101", "S105", "S106", "T20"]
 # Harness tests drive the real CLI through subprocess with a fixed argv list.
 "harness/tests/**" = ["S101", "S603", "S607", "T20"]
+# The harness CLI is a print-and-exit tool: stdout IS its interface, and every
+# subprocess call is a literal `git`/`make` argv it constructs itself. T20 and
+# S6xx are inherent to that shape, not defects. S602 comes from running the
+# configured `verify.fast` command, which is a shell string by design.
+# S112 is `try/except: continue` when skipping a malformed JSON file.
+"harness/bin/harness.py" = ["T20", "S112", "S602", "S603", "S607"]
 "scripts/**" = ["T20"]
 
 [tool.ruff.lint.isort]

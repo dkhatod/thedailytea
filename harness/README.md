@@ -4,14 +4,14 @@ The harness is a local-first CLI. It captures lessons, promotes them to rules,
 manages tasks, and scans for seam touches. It does not depend on a model or an
 editor.
 
-Run `uv run harness/bin/harness <command> --help` to see the flags.
+Run `uv run harness/bin/harness.py <command> --help` to see the flags.
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
 | `harness/harness.toml` | Configuration: domains, seam paths, verify gate, doc triggers |
-| `harness/bin/harness` | The CLI (executable, no extension) |
+| `harness/bin/harness.py` | The CLI (executable, and lintable) |
 | `harness/memory/rules/RULE-NNN-*.json` | Promoted rules |
 | `harness/memory/promoted.json` | Set of `(task, ts)` inbox entries already promoted |
 | `harness-local/inbox/YYYY-MM-DD.jsonl` | Raw captures, one file per UTC day (primary) |

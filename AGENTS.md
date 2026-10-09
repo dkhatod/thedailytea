@@ -71,14 +71,14 @@ age, or grouping from the number. `RULE-011` may be the only rule you have.
 Before non-trivial work, recall relevant rules and past failures:
 
 ``` bash
-uv run harness/bin/harness recall --domain plugins --limit 5
-uv run harness/bin/harness recall --domain plugins --tags import-linter,sdk
+uv run harness/bin/harness.py recall --domain plugins --limit 5
+uv run harness/bin/harness.py recall --domain plugins --tags import-linter,sdk
 ```
 
 While working, capture failures, lessons, and successes:
 
 ``` bash
-uv run harness/bin/harness capture --task TASK-042 --type failure \
+uv run harness/bin/harness.py capture --task TASK-042 --type failure \
     --domain plugins --tags import-linter,sdk \
     --summary "Imported services directly into plugin.py" \
     --resolution "Refactored to use ctx.http"

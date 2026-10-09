@@ -35,7 +35,7 @@ def _git(repo: Path, *args: str) -> str:
 
 def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "harness/bin/harness", *args],
+        [sys.executable, "harness/bin/harness.py", *args],
         cwd=repo,
         capture_output=True,
         text=True,
@@ -53,7 +53,7 @@ def _repo(tmp_path: Path, name: str = "Dhruv Khatod", email: str = "d@t") -> Pat
     """A harness repo whose git identity is set, as a real clone would be."""
     for d in ("harness/bin", "harness/memory/rules", "harness/tasks"):
         (tmp_path / d).mkdir(parents=True)
-    _copy(REPO / "harness" / "bin" / "harness", tmp_path / "harness" / "bin")
+    _copy(REPO / "harness" / "bin" / "harness.py", tmp_path / "harness" / "bin")
     _copy(REPO / "harness" / "harness.toml", tmp_path / "harness")
     _copy(REPO / "harness" / "tasks" / "TEMPLATE.md", tmp_path / "harness" / "tasks")
     _git(tmp_path, "init", "-q", "-b", "main")

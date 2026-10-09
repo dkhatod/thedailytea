@@ -41,7 +41,7 @@ def _origin_remote(repo: Path, bare: Path) -> None:
 
 def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "harness/bin/harness", *args],
+        [sys.executable, "harness/bin/harness.py", *args],
         cwd=repo,
         capture_output=True,
         text=True,
@@ -60,7 +60,7 @@ def harness_repo(tmp_path: Path) -> Path:
     """A git repo with the harness, config, template and a pushed base."""
     for d in ("harness/bin", "harness/memory/rules", "harness/tasks"):
         (tmp_path / d).mkdir(parents=True)
-    _copy(REPO / "harness" / "bin" / "harness", tmp_path / "harness" / "bin")
+    _copy(REPO / "harness" / "bin" / "harness.py", tmp_path / "harness" / "bin")
     _copy(REPO / "harness" / "harness.toml", tmp_path / "harness")
     _copy(REPO / "harness" / "tasks" / "TEMPLATE.md", tmp_path / "harness" / "tasks")
     _git(tmp_path, "init", "-b", "main")
