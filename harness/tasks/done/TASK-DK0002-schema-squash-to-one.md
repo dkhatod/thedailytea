@@ -146,14 +146,13 @@ clean baseline, and fold in the long-term schema review fixes. Done means:
   Out of scope here because this task does not connect to the cloud.
 
 ## Terminal Status
-- **Current state:** READY_FOR_REVIEW. One baseline
-  (`000000000001`) replaces the 13-file chain. F1-F9 folded in. Local,
-  `dailytea_test` and a scratch DB all build cleanly from it.
-- **Verification:** `make verify-fast` green. Full pytest suite green.
-- **Next action:** review. Separately, reset the remote Supabase database (it is
-  empty) before the next cloud apply, because `d10d0e1f2a3b` no longer exists.
-- **PR:**
-- **Merge commit:**
+- **Current state:** DONE. Merged to main (fast-forward) at `e941695`.
+- **Scope:** One baseline (`000000000001`) replaces the 13-file chain. F1-F9
+  folded in. Follow-up review found and fixed `jobs.result json` -> `jsonb`
+  (`7e3b609`); retention registry gained the missing `invites` row (`e941695`).
+- **Verification:** `make verify-fast` green. Full pytest suite green (327 passed).
+- **Outstanding (manual):** reset the remote Supabase database (it is empty)
+  before the next cloud apply, because `d10d0e1f2a3b` no longer exists.
 
 ## Verification
 
