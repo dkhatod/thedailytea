@@ -1,6 +1,7 @@
 # ADR-0003: Schema review — ownership split, scoped indexes, URL dedupe, queue hygiene
 
-- **Status:** accepted, with revisions 2026-10-09 (external review)
+- **Status:** accepted, with revisions 2026-10-09 (external review); superseded
+  in part 2026-10-12 by ADR-0005 (baseline squash and invariant fixes)
 - **Date:** 2026-10-09
 - **Deciders:** dkhatod (decisions 1–3), agent (decision 4, delegated)
 - **Related:** TASK-0004 (baseline migration), TASK-0005 (implementation),
@@ -72,6 +73,12 @@ here so the ADR matches what will ship (full DDL in TASK-0005 §6, revised):
    because a composite FK's `ON DELETE SET NULL` would also null `user_id`;
    cross-user links there are impossible by construction (scoped pool) and
    asserted by scoping tests.
+
+   > **Superseded 2026-10-12 (ADR-0005).** That asymmetry is gone. PostgreSQL
+   > 15 added `ON DELETE SET NULL (column_list)`, and the project runs
+   > PostgreSQL 17, so a composite FK can null only the pointer and keep
+   > `user_id`. All three retention edges now use it. The "cannot express"
+   > reasoning above was correct only for PostgreSQL < 15.
 2. **Decision 3 fixes.** `canonical_url` is nullable (`status_event` items
    have no URL); it is copied into `profile_item_seen` at write time (indexed
    `(profile_id, canonical_url)`) so the seen check survives later URL changes;
@@ -84,7 +91,28 @@ here so the ADR matches what will ship (full DDL in TASK-0005 §6, revised):
 
 Rejected in review: removing the reserved `allow_external_processing` and
 `catalog_ref` columns (both are cheap seams for stages that docs name
-explicitly) and UUIDv7 (PG17 target; revisit at volume).
+specifically) and UUIDv7 (PG17 target; revisit at volume).
+
+## Revision 2 (long-term review, 2026-10-12)
+
+ADR-0005 records the second review and the squash into one baseline. It changes
+four things this ADR decided:
+
+1. **All retention edges are composite.** `edition_cuts.item_version_id`,
+   `edition_cuts.source_id` and `profile_item_seen.first_edition_id` use
+   `ON DELETE SET NULL (column_list)`. The asymmetry documented above was a
+   PostgreSQL < 15 limitation.
+2. **`config_hash` uniqueness is total.** The `WHERE archived_at IS NULL`
+   predicate allowed two archived rows to share a hash, which made
+   restore-on-refollow ambiguous. The index is now
+   `UNIQUE (user_id, plugin_id, config_hash)` with no predicate.
+3. **`invites` no longer blocks account deletion.** `created_by` and `used_by`
+   are `ON DELETE SET NULL`.
+4. **Derived values are versioned.** `canonical_url` and `content_hash` gained
+   `*_version` columns; `schedule` gained a generated `schedule_schema`.
+
+`source_state` remains the only tenant-owned table without `user_id`, now
+documented as a deliberate exception rather than an unstated one.
 
 ## Consequences
 

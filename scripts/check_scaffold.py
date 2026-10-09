@@ -36,7 +36,7 @@ PIECES: list[tuple[str, str, str]] = [
     # step 4 — first migration
     (
         "initial migration",
-        "backend/migrations/versions/20261007_1358_a1b2c3d4e5f6_users_username_identifier.py",
+        "backend/migrations/versions/20261012_1200_0001_initial_schema.py",
         "step 4",
     ),
     # step 5-7 — plugin sdk + host + first-party plugin

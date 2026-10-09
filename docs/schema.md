@@ -57,6 +57,7 @@ erDiagram
     profiles ||--o{ profile_item_seen : "remembers"
 
     sources ||--o{ source_runs : "runs"
+    sources ||--|| source_state : "tracks"
     sources ||--o{ items : "yields"
     items   ||--o{ item_versions : "versions"
 
@@ -83,8 +84,10 @@ erDiagram
         uuid user_id FK
         text name
         jsonb schedule
+        int schedule_schema
         timestamptz next_compose_at
         jsonb layout
+        int layout_schema
         timestamptz archived_at
     }
     sources {
@@ -95,10 +98,16 @@ erDiagram
         bytea secrets_encrypted
         text[] tags
         bool enabled
-        text health_status
         text config_hash
         bool allow_external_processing
         text catalog_ref
+    }
+    source_state {
+        uuid source_id PK
+        text health
+        int consecutive_failures
+        timestamptz next_fetch_at
+        jsonb state
     }
     items {
         uuid id PK
@@ -110,7 +119,10 @@ erDiagram
         uuid item_id FK
         text type
         int schema_version
-        text content_hash
+        text canonical_url
+        int canonical_url_version
+        int content_hash_version
+        bytea content_hash
         timestamptz fetched_at
     }
     editions {
@@ -120,8 +132,8 @@ erDiagram
         date local_date
         text trigger
         text status
-        jsonb layout
-        jsonb source_snapshot
+        jsonb frozen_layout
+        jsonb frozen_sources
         text composer_version
     }
 ```
@@ -131,8 +143,11 @@ Key reading:
 - `users` owns everything. Every scoped query filters by `user_id`.
 - `items` are stable identities. `item_versions` are immutable content.
 - `editions` and their rows are frozen snapshots.
-- The `edition_items` FK is `RESTRICT`. The `edition_cuts` FK is `SET NULL`.
-  This is the difference between "cannot lose" and "may lose the pointer."
+- The `edition_items` **and** `edition_cuts` FKs are composite to
+  `(id, user_id)`, and the three retention edges
+  (`edition_cuts.item_version_id`, `edition_cuts.source_id`,
+  `profile_item_seen.first_edition_id`) use `ON DELETE SET NULL (column_list)`.
+  The pointer can be lost; `user_id` cannot.
 
 ---
 
@@ -169,7 +184,9 @@ CREATE TABLE users (
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (id),
+    CHECK (((interests IS NULL) OR (cardinality(interests) <= 50))),
     CHECK ((role = ANY (ARRAY['user'::text, 'admin'::text]))),
+    CHECK ((timezone <> ''::text)),
     CHECK (((username ~ '^[a-z0-9_]{3,24}$'::text) AND (username <> 'admin'::text))),
     UNIQUE (username)
 );
@@ -198,19 +215,19 @@ CREATE INDEX sessions_user_id_idx ON sessions USING btree (user_id);
 CREATE TABLE invites (
     id UUID DEFAULT gen_random_uuid() NOT NULL,
     token_hash BYTEA NOT NULL,
-    created_by UUID NOT NULL,
+    created_by UUID,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
     used_by UUID,
     used_at TIMESTAMPTZ,
     PRIMARY KEY (id),
     UNIQUE (token_hash),
-    CHECK (((used_by IS NULL) = (used_at IS NULL)))
+    CHECK (((used_by IS NULL) OR (used_at IS NOT NULL)))
 );
 ALTER TABLE invites ADD CONSTRAINT invites_created_by_fkey
-  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT;
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL;
 ALTER TABLE invites ADD CONSTRAINT invites_used_by_fkey
-  FOREIGN KEY (used_by) REFERENCES users(id) ON DELETE RESTRICT;
+  FOREIGN KEY (used_by) REFERENCES users(id) ON DELETE SET NULL;
 ```
 
 ``` sql
@@ -262,12 +279,15 @@ CREATE TABLE profiles (
     schedule JSONB NOT NULL,
     next_compose_at TIMESTAMPTZ,
     layout JSONB NOT NULL,
+    layout_schema INT NOT NULL GENERATED ALWAYS AS ... STORED,
+    schedule_schema INT NOT NULL GENERATED ALWAYS AS ... STORED,
     archived_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    layout_schema INT NOT NULL GENERATED ALWAYS AS ... STORED,
     PRIMARY KEY (id),
-    UNIQUE (id, user_id)
+    UNIQUE (id, user_id),
+    CHECK ((jsonb_typeof(layout) = 'object'::text)),
+    CHECK ((jsonb_typeof(schedule) = 'object'::text))
 );
 ALTER TABLE profiles ADD CONSTRAINT profiles_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT;
@@ -305,10 +325,12 @@ CREATE TABLE profile_item_seen (
     first_seen_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     user_id UUID NOT NULL,
     canonical_url TEXT,
-    PRIMARY KEY (profile_id, item_id)
+    canonical_url_version SMALLINT,
+    PRIMARY KEY (profile_id, item_id),
+    CHECK (((canonical_url IS NULL) = (canonical_url_version IS NULL)))
 );
-ALTER TABLE profile_item_seen ADD CONSTRAINT profile_item_seen_first_edition_id_fkey
-  FOREIGN KEY (first_edition_id) REFERENCES editions(id) ON DELETE SET NULL;
+ALTER TABLE profile_item_seen ADD CONSTRAINT profile_item_seen_first_edition_id_user_fkey
+  FOREIGN KEY (first_edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE SET NULL (first_edition_id);
 ALTER TABLE profile_item_seen ADD CONSTRAINT profile_item_seen_item_id_user_fkey
   FOREIGN KEY (item_id, user_id) REFERENCES items(id, user_id) ON DELETE RESTRICT;
 ALTER TABLE profile_item_seen ADD CONSTRAINT profile_item_seen_profile_id_user_fkey
@@ -344,11 +366,13 @@ CREATE TABLE sources (
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (id),
-    UNIQUE (id, user_id)
+    CHECK ((jsonb_typeof(config) = 'object'::text)),
+    UNIQUE (id, user_id),
+    CHECK ((name <> ''::text))
 );
 ALTER TABLE sources ADD CONSTRAINT sources_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT;
-CREATE UNIQUE INDEX sources_config_hash_active_uq ON sources USING btree (user_id, plugin_id, config_hash) WHERE (archived_at IS NULL);
+CREATE UNIQUE INDEX sources_config_hash_uq ON sources USING btree (user_id, plugin_id, config_hash);
 CREATE INDEX sources_user_id_idx ON sources USING btree (user_id);
 ```
 
@@ -361,7 +385,9 @@ CREATE TABLE source_state (
     state JSONB DEFAULT '{}' NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (source_id),
-    CHECK ((health = ANY (ARRAY['unknown'::text, 'ok'::text, 'degraded'::text, 'failed'::text])))
+    CHECK ((consecutive_failures >= 0)),
+    CHECK ((health = ANY (ARRAY['unknown'::text, 'ok'::text, 'degraded'::text, 'failed'::text]))),
+    CHECK ((jsonb_typeof(state) = 'object'::text))
 );
 ALTER TABLE source_state ADD CONSTRAINT source_state_source_id_fkey
   FOREIGN KEY (source_id) REFERENCES sources(id) ON DELETE CASCADE;
@@ -383,6 +409,8 @@ CREATE TABLE source_runs (
     duration_ms INT,
     user_id UUID NOT NULL,
     PRIMARY KEY (id),
+    CHECK (((items_seen >= 0) AND (items_new >= 0) AND (items_invalid >= 0))),
+    CHECK (((duration_ms IS NULL) OR (duration_ms >= 0))),
     CHECK (((status = 'running'::text) OR (finished_at IS NOT NULL))),
     CHECK ((status = ANY (ARRAY['running'::text, 'ok'::text, 'partial'::text, 'failed'::text])))
 );
@@ -400,6 +428,7 @@ CREATE TABLE items (
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     user_id UUID NOT NULL,
     PRIMARY KEY (id),
+    CHECK ((external_id <> ''::text)),
     UNIQUE (id, user_id),
     UNIQUE (source_id, external_id)
 );
@@ -416,14 +445,21 @@ CREATE TABLE item_versions (
     schema_version INT NOT NULL,
     title TEXT,
     url TEXT,
+    canonical_url TEXT,
+    canonical_url_version SMALLINT,
     published_at TIMESTAMPTZ,
     payload JSONB NOT NULL,
     content_hash BYTEA NOT NULL,
+    content_hash_version SMALLINT NOT NULL,
     fetched_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     user_id UUID NOT NULL,
-    canonical_url TEXT,
     PRIMARY KEY (id),
-    UNIQUE (id, user_id)
+    CHECK (((canonical_url IS NULL) = (canonical_url_version IS NULL))),
+    CHECK ((content_hash_version >= 1)),
+    UNIQUE (id, user_id),
+    CHECK ((jsonb_typeof(payload) = 'object'::text)),
+    CHECK ((schema_version >= 1)),
+    CHECK ((type <> ''::text))
 );
 ALTER TABLE item_versions ADD CONSTRAINT item_versions_item_id_user_fkey
   FOREIGN KEY (item_id, user_id) REFERENCES items(id, user_id) ON DELETE RESTRICT;
@@ -450,12 +486,17 @@ CREATE TABLE editions (
     frozen_layout JSONB NOT NULL,
     frozen_sources JSONB NOT NULL,
     composer_version TEXT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    user_id UUID NOT NULL,
     cut_window_count INT DEFAULT 0 NOT NULL,
     cut_seen_count INT DEFAULT 0 NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    user_id UUID NOT NULL,
     PRIMARY KEY (id),
+    CHECK ((cut_seen_count >= 0)),
+    CHECK ((cut_window_count >= 0)),
+    CHECK ((jsonb_typeof(frozen_layout) = 'object'::text)),
+    CHECK ((jsonb_typeof(frozen_sources) = 'object'::text)),
     UNIQUE (id, user_id),
+    CHECK ((number >= 1)),
     UNIQUE (profile_id, number),
     CHECK ((status = ANY (ARRAY['ready'::text, 'partial'::text]))),
     CHECK ((trigger = ANY (ARRAY['schedule'::text, 'manual'::text, 'catchup'::text])))
@@ -477,8 +518,11 @@ CREATE TABLE edition_items (
     reasons JSONB NOT NULL,
     user_id UUID NOT NULL,
     PRIMARY KEY (id),
+    CHECK ((jsonb_typeof(display) = 'object'::text)),
+    UNIQUE (edition_id, item_version_id),
     UNIQUE (edition_id, section_key, "position"),
-    CHECK (((jsonb_typeof(reasons) = 'array'::text) AND (jsonb_array_length(reasons) > 0)))
+    CHECK (("position" >= 0)),
+    CHECK (((jsonb_typeof(reasons) = 'array'::text) AND (jsonb_array_length(reasons) > 0) AND (NOT jsonb_path_exists(reasons, '$[*]?((((!(exists (@."kind")) || !(exists (@."code"))) || !(exists (@."params"))) || @."kind".type() != "string") || @."code".type() != "string")'::jsonpath))))
 );
 ALTER TABLE edition_items ADD CONSTRAINT edition_items_edition_id_user_fkey
   FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE RESTRICT;
@@ -500,14 +544,14 @@ CREATE TABLE edition_cuts (
     reasons JSONB NOT NULL,
     user_id UUID NOT NULL,
     PRIMARY KEY (id),
-    CHECK (((jsonb_typeof(reasons) = 'array'::text) AND (jsonb_array_length(reasons) > 0)))
+    CHECK (((jsonb_typeof(reasons) = 'array'::text) AND (jsonb_array_length(reasons) > 0) AND (NOT jsonb_path_exists(reasons, '$[*]?((((!(exists (@."kind")) || !(exists (@."code"))) || !(exists (@."params"))) || @."kind".type() != "string") || @."code".type() != "string")'::jsonpath))))
 );
 ALTER TABLE edition_cuts ADD CONSTRAINT edition_cuts_edition_id_user_fkey
   FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE RESTRICT;
-ALTER TABLE edition_cuts ADD CONSTRAINT edition_cuts_item_version_id_fkey
-  FOREIGN KEY (item_version_id) REFERENCES item_versions(id) ON DELETE SET NULL;
-ALTER TABLE edition_cuts ADD CONSTRAINT edition_cuts_source_id_fkey
-  FOREIGN KEY (source_id) REFERENCES sources(id) ON DELETE SET NULL;
+ALTER TABLE edition_cuts ADD CONSTRAINT edition_cuts_item_version_id_user_fkey
+  FOREIGN KEY (item_version_id, user_id) REFERENCES item_versions(id, user_id) ON DELETE SET NULL (item_version_id);
+ALTER TABLE edition_cuts ADD CONSTRAINT edition_cuts_source_id_user_fkey
+  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE SET NULL (source_id);
 CREATE INDEX edition_cuts_edition_idx ON edition_cuts USING btree (edition_id);
 CREATE INDEX edition_cuts_item_version_idx ON edition_cuts USING btree (item_version_id) WHERE (item_version_id IS NOT NULL);
 CREATE INDEX edition_cuts_source_id_idx ON edition_cuts USING btree (source_id) WHERE (source_id IS NOT NULL);
@@ -527,7 +571,8 @@ CREATE TABLE plugins (
     loaded BOOLEAN NOT NULL,
     error TEXT,
     scanned_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (id)
+    PRIMARY KEY (id),
+    CHECK ((jsonb_typeof(manifest) = 'object'::text))
 );
 ```
 
@@ -549,10 +594,15 @@ CREATE TABLE jobs (
     user_id UUID,
     result JSON,
     PRIMARY KEY (id),
+    CHECK ((attempts >= 0)),
+    CHECK ((kind <> ''::text)),
+    CHECK ((max_attempts >= 1)),
+    CHECK ((jsonb_typeof(payload) = 'object'::text)),
     CHECK ((state = ANY (ARRAY['pending'::text, 'running'::text, 'succeeded'::text, 'failed'::text, 'dead'::text])))
 );
 CREATE UNIQUE INDEX jobs_dedupe_active_uq ON jobs USING btree (dedupe_key) WHERE ((state = ANY (ARRAY['pending'::text, 'running'::text])) AND (dedupe_key IS NOT NULL));
 CREATE INDEX jobs_pending_run_at_idx ON jobs USING btree (run_at, id) WHERE (state = 'pending'::text);
+CREATE INDEX jobs_stale_running_idx ON jobs USING btree (locked_at) WHERE (state = 'running'::text);
 CREATE INDEX jobs_user_id_idx ON jobs USING btree (user_id) WHERE (user_id IS NOT NULL);
 ```
 
@@ -581,7 +631,15 @@ CREATE INDEX jobs_user_id_idx ON jobs USING btree (user_id) WHERE (user_id IS NO
   one.
 - Add columns only when nullability and default are clear.
 - Never `UPDATE` a row in `item_versions` or `editions`. That breaks history.
+- **Every persisted JSON or derived value carries its version.** `schedule` and
+  `layout` carry a generated `*_schema` column; `canonical_url` and
+  `content_hash` carry a `*_version`. A change to the derivation is a backfill
+  scoped by that version.
+- **Every append-heavy table has a retention policy.** The registry test covers
+  the tables that pin `item_versions`; the full matrix is in
+  `docs/data-model.md` (Invariants).
 - Every new table that references `item_versions` must be added to the
   retention registry. A test enforces this. See `docs/extension-seams.md`.
-- Every new user-scoped table must have a `user_id` column and an index on it.
-  A repository test asserts scoping.
+- Every new user-scoped table must have a `user_id` column and an index on it. A
+  repository test asserts scoping. `source_state` is the sole documented
+  exception (worker-owned, reached through `source_id`).

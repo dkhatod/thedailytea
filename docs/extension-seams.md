@@ -28,12 +28,19 @@ now and painful to retrofit.
    `item_versions`. Two tests enforce it: a fast one compares the registry to the
    Alembic migrations (fails at the `verify-fast` task gate), and a slow one
    introspects live Postgres (fails in CI). A feature cannot let retention purge
-   saved or shared items. See `backend/app/core/retention.py`.
+   saved or shared items. See `backend/app/core/retention.py`. The **full**
+   retention matrix — including the append-only tables that pin nothing and
+   would otherwise grow forever — is in `docs/data-model.md` (Invariants).
 5. The `core` / `features` package split enforced by `import-linter`. A feature
    brings its own routes, services, repositories and job kinds, registered at
    startup, and talks to the rest through IDs and jobs.
 6. **Rule: derived data goes in side tables keyed by item version, never into
    `item_versions`.** Item versions stay immutable.
+7. **Derived value versions.** `item_versions` and `profile_item_seen` carry a
+   `canonical_url_version`; `item_versions` carries `content_hash_version`;
+   `profiles` carries a generated `schedule_schema`. A future change to a
+   normalization, hashing or schedule rule is a backfill scoped by version, not
+   a silent reinterpretation of every stored row (`docs/adr/0005`).
 
 ## 3. Deliberately not reserved
 

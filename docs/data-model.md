@@ -35,20 +35,25 @@ users ─┬─ sessions
 
 ## 3. Papers
 
-- `profiles`: user, name, schedule (days of week plus local time),
-  `next_compose_at` (indexed; the worker polls it), `layout` (current layout
-  JSON, schema-versioned), `archived_at`.
+- `profiles`: user, name, `schedule` (days of week plus local time) and its
+generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
+`layout` (current layout JSON) and its generated `layout_schema`, `archived_at`.
 - `profile_sources`: profile, source, **alias**, priority (1 to 5), muted flag.
   Layouts reference *aliases*, never source IDs, which makes shared JSON
   portable.
 
 ## 4. Sources and the pool
 
-- `sources`: user, plugin ID, name, config JSON, encrypted secrets, tags,
-  enabled flag, optional schedule override, plugin `state`, health status,
-  consecutive failures, `next_fetch_at`, `archived_at` (**soft delete**, so
+- `sources`: user, plugin ID, name, `config` JSON, encrypted secrets, tags,
+  enabled flag, optional `schedule_override`, `archived_at` (**soft delete**, so
   history never loses its source), `config_hash`, `allow_external_processing`
-  (default false), `catalog_ref` (nullable).
+  (default false), `catalog_ref` (nullable). The unique index on
+  `(user_id, plugin_id, config_hash)` is **total**, not filtered by
+  `archived_at`: one row per config, ever, so refollow un-archives the existing
+  row instead of guessing between archived duplicates.
+- `source_state`: worker-owned fetch bookkeeping, 1:1 with `sources`: `health`,
+  `consecutive_failures`, `next_fetch_at`, and the plugin's opaque `state`.
+  It carries **no `user_id`** (see Invariants).
 - `source_runs`: one row per ingest (see `docs/plugins.md`).
 - `items`: stable identity, unique on `(source_id, external_id)`.
 - `item_versions`: **append-only**. Type, schema version, title, URL, publish
@@ -89,8 +94,9 @@ so a future ranker needs no schema change.
 ## 6. Seen-once
 
 - `profile_item_seen`: profile, item, first edition, time, and the item's
-  **canonical URL**. Keyed per *item*, not per version, so a silently edited
-  article does not reappear. A section may opt out (`repeat: true`).
+  **canonical URL** and the transform version that produced it
+  (`canonical_url_version`). Keyed per *item*, not per version, so a silently
+  edited article does not reappear. A section may opt out (`repeat: true`).
 - A row means **"shown in a stored edition"**, not "read".
 - The **window clock** is `coalesce(published_at, items.created_at)`. Never the
   fetch time: versions are pruned and re-fetched, so a fetch-based clock would
@@ -119,12 +125,24 @@ so a future ranker needs no schema change.
   `profile_item_seen.first_edition_id`). Those are the only allowed updates to
   an otherwise frozen edition.
 - Every repository query takes a `user_id` scope. There are no unscoped reads,
-  and tests assert this. Every tenant-owned table now carries `user_id`, and
+  and tests assert this. Every tenant-owned table carries `user_id`, and
   **composite foreign keys** to `(parent_id, user_id)` make a cross-tenant link
   impossible rather than merely untested: linking one user's paper to another's
   source is a foreign-key violation. Account deletion is one scoped
   `DELETE ... WHERE user_id = $1` per table with a "zero rows left"
   post-condition.
+  - The three retention edges (`edition_cuts.item_version_id`,
+    `edition_cuts.source_id`, `profile_item_seen.first_edition_id`) are
+    composite too, using `ON DELETE SET NULL (column_list)` (PostgreSQL 15+).
+    The null only touches the pointer, so `user_id` survives. There is no
+    longer a single-column exception (ADR-0005 supersedes ADR-0003).
+  - **`source_state` is the one table without `user_id`.** It is worker-owned,
+    reached only through its `source_id`, and account deletion cascades to it
+    from `sources`. This is deliberate, not an omission (ADR-0005).
+  - `invites` is instance-level, so it is outside the scoped-delete list. Its
+    `created_by` and `used_by` are `ON DELETE SET NULL`; otherwise no account
+    that created or redeemed an invite could be deleted. `used_at` remains the
+    durable "was used" record after `used_by` is nulled.
 - **Sources belong to the user and are shared across that user's papers.** A
   source is ingested once per user. Nothing is shared between users, so one
   user's data can never appear in another's paper. Cost: two users following
@@ -148,6 +166,34 @@ so a future ranker needs no schema change.
   - A compose that loses the race anyway (a `23503` foreign-key violation)
     retries once before failing, so retention and composition do not deadlock
     against each other.
+  - **Every append-only table has a stated policy.** The registry in
+    `backend/app/core/retention.py` covers the tables that pin `item_versions`.
+    The retention job also owns the tables that pin nothing and would otherwise
+    grow forever:
+
+    | Table | Policy |
+    | --- | --- |
+    | `item_versions` | prune when no edition references it; never the latest version |
+    | `edition_cuts` | prune rows older than the retention window (default 30 days) |
+    | `jobs` | prune terminal rows (`succeeded`, `dead`) older than the dedupe window |
+    | `source_runs` | prune older runs; keep the most recent run per source |
+    | `worker_heartbeat` | delete rows whose `last_beat_at` is older than a few intervals |
+    | `audit_log` | keep (append-only, small); archive by date only if it grows |
+    | `profile_item_seen` | keep by default; prune is opt-in insurance (below) |
+    | `sessions` | delete expired or revoked rows |
+  - **The `profile_item_seen` prune is insurance, off by default.** The seen
+    check runs *after* the window filter, so a seen row whose item is older than
+    the longest permitted window plus a margin cannot change a compose outcome.
+    Setting a `seen_retention_days` value enables the prune. The default keeps
+    every row: at self-host scale the table stays small, and losing a row can
+    make a re-emitted article appear once more. A row-count metric surfaces
+    growth before it matters.
+- **Derived values carry their version.** `profiles.schedule_schema` and
+  `profiles.layout_schema` are generated columns; `item_versions` carries
+  `content_hash_version` and, with `profile_item_seen`, `canonical_url_version`.
+  A change to a normalization or hashing rule is then a backfill with a known
+  scope, not a guess. `updated_at` is maintained by a `set_updated_at()` trigger
+  on the six mutable tables, so it cannot drift when a repository forgets it.
 - Deleting an account is an explicit job that removes editions before pool rows,
   because of the `RESTRICT` rule.
 - Known limitation: media is stored as URLs, so old editions' images can break
