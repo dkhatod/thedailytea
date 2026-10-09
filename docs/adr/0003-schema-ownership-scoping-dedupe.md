@@ -1,6 +1,6 @@
 # ADR-0003: Schema review — ownership split, scoped indexes, URL dedupe, queue hygiene
 
-- **Status:** accepted
+- **Status:** accepted, with revisions 2026-10-09 (external review)
 - **Date:** 2026-10-09
 - **Deciders:** dkhatod (decisions 1–3), agent (decision 4, delegated)
 - **Related:** TASK-0004 (baseline migration), TASK-0005 (implementation),
@@ -56,6 +56,35 @@ existing data is rewritten except backfills noted.
    a stated retention rule (prune `succeeded`/`dead` older than the dedupe
    window) to be implemented together with the retention job; not a schema
    change.
+
+## Revisions (external review, 2026-10-09)
+
+The review accepted the direction and corrected three specifics. Recorded
+here so the ADR matches what will ship (full DDL in TASK-0005 §6, revised):
+
+1. **Decision 2 mechanism.** The justification moves from performance to
+   tenant safety: composite FKs make a user-profile mismatch *impossible*,
+   and account deletion becomes one `DELETE … WHERE user_id = $1` per table.
+   Tables covered: `items`, `item_versions`, `editions`, `edition_items`,
+   `profile_item_seen`, plus `profile_sources`, `edition_cuts`, `source_runs`
+   (NOT NULL) and `jobs` (nullable — scopes the 202+job polling endpoint). An
+   asymmetry remains: `edition_cuts.item_version_id` keeps a plain SET NULL FK
+   because a composite FK's `ON DELETE SET NULL` would also null `user_id`;
+   cross-user links there are impossible by construction (scoped pool) and
+   asserted by scoping tests.
+2. **Decision 3 fixes.** `canonical_url` is nullable (`status_event` items
+   have no URL); it is copied into `profile_item_seen` at write time (indexed
+   `(profile_id, canonical_url)`) so the seen check survives later URL changes;
+   `repeat: true` sections skip the duplicate check; unfollow-then-refollow
+   restores the archived source by `config_hash` instead of minting new rows.
+3. **Decision 4 (dedupe) added.** `jobs` gains `user_id` and `result jsonb`;
+   `failed`/`dead` semantics documented; `UNIQUE (user_id, plugin_id,
+   config_hash) WHERE archived_at IS NULL` activates `config_hash` and powers
+   restore-on-refollow.
+
+Rejected in review: removing the reserved `allow_external_processing` and
+`catalog_ref` columns (both are cheap seams for stages that docs name
+explicitly) and UUIDv7 (PG17 target; revisit at volume).
 
 ## Consequences
 

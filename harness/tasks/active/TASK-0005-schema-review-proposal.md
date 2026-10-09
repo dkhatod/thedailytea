@@ -408,47 +408,183 @@ Decisions (owner-approved 1–3; agent called 4):
    dedupe); terminal-job cleanup as a stated retention rule, implemented with
    the retention job.
 
-## 6. Proposed DDL for the changes
+## 5A. Review received — triage (external review, 2026-10-09)
+
+External review received; strong overall. Triage:
+
+| Finding | Verdict | Note |
+|---|---|---|
+| 1. sources/source_state split + conditions | Accept | Same-transaction state row, NULL next_fetch_at when disabled/archived, `consecutive_failures` authoritative (health is derived display) |
+| 2. Composite FKs, not test-asserted user_id | Accept | Replaces decision 2's mechanism. Missing tables added: `profile_sources`, `edition_cuts`, `source_runs`, `jobs` (nullable) |
+| 3. canonical_url fixes | Accept | Nullable; copied to `profile_item_seen` at write; `repeat: true` skips the check; refollow restores by config_hash |
+| 4. Rot list (frozen_sources, layout_schema, interests, aliases) | Accept | frozen_sources stores alias/name/plugin/health+reason only, no config; layout_schema becomes a generated column; interests validated on write; alias slug CHECK + save-time validation |
+| 5. Growth (edition_cuts volume, window clock, source_runs, misc) | Accept | Cuts written only for unseen in-window exclusions; window/seen become counters on `editions`; window clock = `coalesce(published_at, items.created_at)`; source_runs retention + sanitized `error_detail`; terminal jobs, expired sessions, stale heartbeats, audit_log get retention rules |
+| 6. profile_item_seen one row | Accept | Document: "shown in a stored edition", not "read" |
+| 7. Index audit | Accept | Except: keep `editions_profile_date_idx` — the history page is a date lookup |
+| A. Supabase Data API exposure | **User action, immediate** | Dashboard check; if exposed: disable Data API or harden grants. Core migrations stay plain-Postgres portable |
+| B. A→B→A hash collision | Accept | Drop `UNIQUE(item_id, content_hash)`; insert only on hash change vs latest; hash over plugin-declared stable fields |
+| C. "Never updated" vs SET NULL | Accept (doc) | Retention null-transitions on `edition_cuts.item_version_id`, `profile_item_seen.first_edition_id` are the only allowed updates |
+| D. Retention/compose race | Accept (code) | Never prune an item's latest version; prune floor above longest window + margin; one retry on 23503 |
+| E. Edition number race | Accept (code) | `FOR UPDATE` on the profile row at compose start; serializes composes per paper |
+| F. reasons non-empty CHECK | Accept | On both edition tables; principle 2 in the database |
+| G. jobs.user_id + result | Accept | Nullable user_id (no FK), `result jsonb` |
+| H. failed vs dead | Accept (doc) | failed = retryable while attempts remain; dead = terminal after max_attempts |
+| I. Drop reserved columns | **Reject** | `allow_external_processing` is load-bearing for the reserved decision-model stage (composition.md §4); `catalog_ref` for catalog import (onboarding). Cheap reserved seams per principle 7 |
+| J. config_hash unique + restore-on-refollow | Accept | `UNIQUE (user_id, plugin_id, config_hash) WHERE archived_at IS NULL` |
+| K. Small constraints | Accept | lower(email) unique, alias slug, invites pairing CHECK, source_runs 'running' state + finished consistency |
+| L. next_compose_at two writers | Accept (code) | One function owns the computation; worker skips + records invalid timezones |
+| M. Cloud via Alembic only; schema.md from DB | Accept (process) | No more hand-built cloud tables; CI schema diff; ADR-0004 candidate |
+| N. UUIDv7 | Defer | PG17 target; revisit at volume |
+
+## 6. Proposed DDL for the changes (revised after review)
 
 ```sql
--- 1. source_state: worker-owned, 1:1, resettable
+-- ============ d1: ownership split ============
 CREATE TABLE source_state (
     source_id            uuid PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,
     health               text NOT NULL DEFAULT 'unknown',
-    consecutive_failures integer NOT NULL DEFAULT 0,
-    next_fetch_at        tsz,
-    state                jsonb NOT NULL DEFAULT '{}',   -- plugin-owned
+    consecutive_failures integer NOT NULL DEFAULT 0,   -- authoritative
+    next_fetch_at        tsz,                          -- NULL while disabled/archived
+    state                jsonb NOT NULL DEFAULT '{}',  -- plugin-owned
     updated_at           tsz NOT NULL DEFAULT now(),
     CONSTRAINT source_state_health_check CHECK (health IN ('unknown','ok','degraded','failed'))
 );
 CREATE INDEX source_state_due_idx ON source_state (next_fetch_at)
-    WHERE next_fetch_at IS NOT NULL;  -- joined to sources WHERE enabled AND archived_at IS NULL
+    WHERE next_fetch_at IS NOT NULL;
+-- app rules: state row created in the same transaction as the source; health is
+-- derived from consecutive_failures (display only)
 ALTER TABLE sources DROP COLUMN health, DROP COLUMN consecutive_failures,
     DROP COLUMN next_fetch_at, DROP COLUMN state, DROP INDEX sources_due_idx;
--- (in the migration: backfill rows from existing sources first; table is
---  empty on both live databases today)
 
--- 2. user_id denormalization (all five: write-once, never updated)
-ALTER TABLE items            ADD COLUMN user_id uuid NOT NULL;
-ALTER TABLE item_versions    ADD COLUMN user_id uuid NOT NULL;
-ALTER TABLE editions         ADD COLUMN user_id uuid NOT NULL;
-ALTER TABLE edition_items    ADD COLUMN user_id uuid NOT NULL;
-ALTER TABLE profile_item_seen ADD COLUMN user_id uuid NOT NULL;
-CREATE INDEX items_uid_idx            ON items (user_id);
-CREATE INDEX item_versions_uid_idx    ON item_versions (user_id);
-CREATE INDEX editions_uid_date_idx    ON editions (user_id, id DESC);
-CREATE INDEX edition_items_uid_idx    ON edition_items (user_id);
+-- ============ d2: tenant-scoped user_id, composite FKs ============
+ALTER TABLE profiles ADD CONSTRAINT profiles_id_user_id_key UNIQUE (id, user_id);
+ALTER TABLE sources  ADD CONSTRAINT sources_id_user_id_key  UNIQUE (id, user_id);
+
+ALTER TABLE items ADD COLUMN user_id uuid NOT NULL,
+    ADD CONSTRAINT items_id_user_id_key UNIQUE (id, user_id),
+    ADD CONSTRAINT items_source_uid_fkey
+        FOREIGN KEY (source_id, user_id) REFERENCES sources (id, user_id) ON DELETE RESTRICT;
+
+ALTER TABLE item_versions ADD COLUMN user_id uuid NOT NULL,
+    ADD CONSTRAINT item_versions_id_user_id_key UNIQUE (id, user_id),
+    ADD CONSTRAINT item_versions_item_uid_fkey
+        FOREIGN KEY (item_id, user_id) REFERENCES items (id, user_id) ON DELETE RESTRICT;
+
+ALTER TABLE editions ADD COLUMN user_id uuid NOT NULL,
+    ADD CONSTRAINT editions_id_user_id_key UNIQUE (id, user_id),
+    ADD CONSTRAINT editions_profile_uid_fkey
+        FOREIGN KEY (profile_id, user_id) REFERENCES profiles (id, user_id) ON DELETE RESTRICT;
+
+ALTER TABLE edition_items ADD COLUMN user_id uuid NOT NULL,
+    ADD CONSTRAINT edition_items_edition_uid_fkey
+        FOREIGN KEY (edition_id, user_id) REFERENCES editions (id, user_id) ON DELETE RESTRICT,
+    ADD CONSTRAINT edition_items_version_uid_fkey
+        FOREIGN KEY (item_version_id, user_id) REFERENCES item_versions (id, user_id) ON DELETE RESTRICT;
+
+ALTER TABLE profile_sources ADD COLUMN user_id uuid NOT NULL,
+    ADD CONSTRAINT profile_sources_profile_uid_fkey
+        FOREIGN KEY (profile_id, user_id) REFERENCES profiles (id, user_id) ON DELETE CASCADE,
+    ADD CONSTRAINT profile_sources_source_uid_fkey
+        FOREIGN KEY (source_id, user_id) REFERENCES sources (id, user_id) ON DELETE RESTRICT;
+
+ALTER TABLE profile_item_seen ADD COLUMN user_id uuid NOT NULL,
+    ADD CONSTRAINT profile_item_seen_profile_uid_fkey
+        FOREIGN KEY (profile_id, user_id) REFERENCES profiles (id, user_id) ON DELETE CASCADE,
+    ADD CONSTRAINT profile_item_seen_item_uid_key UNIQUE (item_id, user_id),
+    ADD CONSTRAINT profile_item_seen_item_uid_fkey
+        FOREIGN KEY (item_id, user_id) REFERENCES items (id, user_id) ON DELETE RESTRICT;
+
+ALTER TABLE edition_cuts ADD COLUMN user_id uuid NOT NULL,
+    ADD CONSTRAINT edition_cuts_edition_uid_fkey
+        FOREIGN KEY (edition_id, user_id) REFERENCES editions (id, user_id) ON DELETE RESTRICT;
+-- item_version_id is a plain SET NULL FK: a cross-user link is impossible by
+-- construction (the pool is tenant-scoped) and asserted by scoping tests; a
+-- composite SET NULL would also null user_id, which Postgres cannot express.
+
+ALTER TABLE source_runs ADD COLUMN user_id uuid NOT NULL,
+    ADD CONSTRAINT source_runs_source_uid_fkey
+        FOREIGN KEY (source_id, user_id) REFERENCES sources (id, user_id) ON DELETE CASCADE;
+
+ALTER TABLE jobs ADD COLUMN user_id uuid;   -- nullable, no FK: scopes 202+job polling
+
+CREATE INDEX items_uid_idx             ON items (user_id);
+CREATE INDEX item_versions_uid_idx     ON item_versions (user_id);
+CREATE INDEX editions_uid_idx          ON editions (user_id);
+CREATE INDEX edition_items_uid_idx     ON edition_items (user_id);
+CREATE INDEX edition_cuts_uid_idx      ON edition_cuts (user_id);
+CREATE INDEX profile_sources_uid_idx   ON profile_sources (user_id);
 CREATE INDEX profile_item_seen_uid_idx ON profile_item_seen (user_id);
--- backfill via join; agreement with join path asserted by scoping tests
+CREATE INDEX source_runs_uid_idx       ON source_runs (user_id);
+CREATE INDEX jobs_uid_idx              ON jobs (user_id) WHERE user_id IS NOT NULL;
+-- account deletion becomes one DELETE per table + a zero-rows post-condition
 
--- 3. canonical_url (normalization transform is versioned in code, unit-tested)
-ALTER TABLE item_versions ADD COLUMN canonical_url text NOT NULL;
-CREATE INDEX item_versions_uid_canonical_idx ON item_versions (user_id, canonical_url);
--- composer: seen check extended to URL match; cut reason code 'duplicate_of'
+-- ============ d3: canonical_url ============
+ALTER TABLE item_versions ADD COLUMN canonical_url text;   -- NULL: status_event has no URL
+CREATE INDEX item_versions_uid_canonical_idx
+    ON item_versions (user_id, canonical_url) WHERE canonical_url IS NOT NULL;
+ALTER TABLE profile_item_seen ADD COLUMN canonical_url text;   -- copied at write time
+CREATE INDEX profile_item_seen_url_idx
+    ON profile_item_seen (profile_id, canonical_url) WHERE canonical_url IS NOT NULL;
+-- composer: seen check extends to URL match; repeat:true sections skip it;
+-- duplicate => cut reason 'duplicate_of' naming the first-seen source
+-- refollow: restore the archived source by (user_id, plugin_id, config_hash)
 
--- 4. queue dedupe enforced
+-- ============ d4: queue ============
 CREATE UNIQUE INDEX jobs_dedupe_active_uq ON jobs (dedupe_key)
     WHERE state IN ('pending', 'running') AND dedupe_key IS NOT NULL;
+ALTER TABLE jobs ADD COLUMN result jsonb;   -- e.g. {"edition_id": "..."}
+-- failed = retryable while attempts < max_attempts; dead = terminal (doc)
+-- retention: prune terminal jobs older than the dedupe window (with the job)
+
+-- ============ d5: content-hash fix (finding B) ============
+ALTER TABLE item_versions DROP CONSTRAINT item_versions_item_id_content_hash_key;
+-- app rules: add a version only when the hash differs from the latest;
+-- hash over plugin-declared stable fields (not volatile payload)
+
+-- ============ d6: cheap DB guards ============
+ALTER TABLE edition_items ADD CONSTRAINT edition_items_reasons_check
+    CHECK (jsonb_typeof(reasons) = 'array' AND jsonb_array_length(reasons) > 0);
+ALTER TABLE edition_cuts  ADD CONSTRAINT edition_cuts_reasons_check
+    CHECK (jsonb_typeof(reasons) = 'array' AND jsonb_array_length(reasons) > 0);
+ALTER TABLE profile_sources ADD CONSTRAINT profile_sources_alias_format
+    CHECK (alias ~ '^[a-z0-9][a-z0-9-]{0,31}$');
+CREATE UNIQUE INDEX users_email_lower_key ON users (lower(email)) WHERE email IS NOT NULL;
+DROP INDEX users_email_key;
+ALTER TABLE invites ADD CONSTRAINT invites_used_pairing
+    CHECK ((used_by IS NULL) = (used_at IS NULL));
+ALTER TABLE source_runs DROP CONSTRAINT source_runs_status_check,
+    ADD CONSTRAINT source_runs_status_check
+        CHECK (status IN ('running', 'ok', 'partial', 'failed')),
+    ADD CONSTRAINT source_runs_finished_check
+        CHECK (status = 'running' OR finished_at IS NOT NULL);
+CREATE UNIQUE INDEX sources_config_hash_active_uq ON sources (user_id, plugin_id, config_hash)
+    WHERE archived_at IS NULL;   -- US-6 duplicate rejection + restore-on-refollow
+ALTER TABLE editions ADD COLUMN cut_window_count integer NOT NULL DEFAULT 0,
+    ADD COLUMN cut_seen_count integer NOT NULL DEFAULT 0;
+-- (cut rows are written only for unseen, in-window exclusions: cut_cap,
+-- cut_claimed_by_section, duplicate_of; window/seen are the counters)
+-- window clock: coalesce(published_at, items.created_at) — doc + composer
+-- "never updated": the only allowed null-transitions are
+-- edition_cuts.item_version_id and profile_item_seen.first_edition_id
+
+-- ============ d7: index audit ============
+DROP INDEX edition_items_edition_idx;   -- UNIQUE(eid, section, position) prefix covers it
+DROP INDEX sessions_active_idx;         -- token lookup uses the unique index
+-- editions_profile_date_idx kept: history page is a date lookup
+CREATE INDEX profile_sources_source_idx       ON profile_sources (source_id);
+CREATE INDEX profile_item_seen_item_idx       ON profile_item_seen (item_id);
+CREATE INDEX profile_item_seen_edition_idx    ON profile_item_seen (first_edition_id) WHERE first_edition_id IS NOT NULL;
+CREATE INDEX edition_cuts_source_idx          ON edition_cuts (source_id) WHERE source_id IS NOT NULL;
+CREATE INDEX audit_log_actor_idx              ON audit_log (actor_id) WHERE actor_id IS NOT NULL;
+DROP INDEX edition_cuts_item_version_idx;
+CREATE INDEX edition_cuts_item_version_idx    ON edition_cuts (item_version_id) WHERE item_version_id IS NOT NULL;
+DROP INDEX jobs_pending_run_at_idx;
+CREATE INDEX jobs_pending_run_at_idx          ON jobs (run_at, id) WHERE state = 'pending';
+
+-- ============ d8: layout schema single source ============
+ALTER TABLE profiles DROP COLUMN layout_schema;
+ALTER TABLE profiles ADD COLUMN layout_schema integer
+    GENERATED ALWAYS AS ((layout->>'schema')::int) STORED;
 ```
 
 ## 7. What we want challenged
@@ -489,5 +625,6 @@ CREATE UNIQUE INDEX jobs_dedupe_active_uq ON jobs (dedupe_key)
 
 ## Terminal Status
 
-Proposal drafted; awaiting external review. Implementation (migrations
-d1–d4 in §6, doc updates, ADR-0003) lands in a follow-up task after review.
+External review received 2026-10-09; triage in §5A, revised DDL in §6. Open:
+user action A (Supabase Data API check). Implementation (d1–d8, doc updates,
+composer rules D/E/L) lands in a follow-up task after the Data API check.
