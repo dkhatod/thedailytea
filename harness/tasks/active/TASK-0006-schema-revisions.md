@@ -113,6 +113,34 @@ The rules the DDL references. Each needs a test.
 
 ## Progress
 - 2026-10-09: task scaffolded from TASK-0005 §5A/§6.
+- 2026-10-09: **code rules done tests-first** (commits `bacd811`, `69cb620`).
+  - (a)(b) `app/composition/pipeline.py` — deterministic selection: window,
+    seen, duplicate-by-canonical_url, cap. `repeat: true` skips seen and
+    duplicate. `cut_window`/`cut_seen` are counters, not rows.
+  - (f) `app/composition/versions.py` — hash an allowlist of stable fields;
+    insert only when the hash differs from the latest version (the A→B→A bug).
+  - Every test proven to bite by sabotaging the implementation (old
+    set-membership rule → 2 failures; emptied `STABLE_FIELDS` → 4 failures;
+    disabled duplicate check → 1; window ignoring `published_at` → 2).
+  - Input hardening found while testing: an unknown, zero, or absurd window
+    now raises `ValueError` (was an uncaught `OverflowError` on absurd values
+    and a silently-empty edition on `0h`).
+- 2026-10-09: **(c)(d)(e) stubbed, not faked.** retention floor, compose
+  `FOR UPDATE`, single `next_compose_at` owner need `app/services/retention.py`
+  and `app/services/compose.py`, which are still empty packages. They live in
+  `backend/tests/test_composition_pending.py` as skipped tests that name their
+  prerequisite, behind two premise guards that **fail loudly** once the service
+  file appears — the same pattern `test_retention.py` used while
+  `item_versions` did not exist. Verified: creating either file fails the guard.
+- 2026-10-09: **fixed a dormant bug the new migrations exposed.** The retention
+  sensor's live query used `:t::regclass`; SQLAlchemy parses that as an unbound
+  parameter named `t:` (it reports **zero** bind params), so psycopg raised a
+  syntax error. It was hidden behind a now-false "item_versions does not exist
+  yet" premise. The query now also matches composite FKs, which `d2` made the
+  common case.
+- 2026-10-09: `make verify-fast`: **209 passed, 6 skipped**; seam gate passed
+  (recorded `composition`/`schema` recalls); scrub caught an email-like string
+  in this task file, fixed.
 - 2026-10-09: **finding A answered — Data API is OFF / not exposed.** Cloud
   applies are unblocked.
 - 2026-10-09: split agreed — land migrations first, then code rules, in this task.
@@ -169,11 +197,12 @@ The rules the DDL references. Each needs a test.
   move or grants work is needed; the core migrations stay in `public`.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS — d1–d8 landed and verified (commit `326010b`);
-  code rules (a)–(f) and the docs sync remain
-- **Next action:** code rules — composer duplicate/repeat logic, window clock,
-  retention floor, compose `FOR UPDATE`, single `next_compose_at` owner,
-  hash-on-change. Then docs (g)/(h) and the cloud apply + cross-DB diff.
+- **Current state:** IN_PROGRESS — d1–d8 landed (commit `326010b`) and the
+  tests-first code rules (a)(b)(f) landed (commits `bacd811`, `69cb620`);
+  (c)(d)(e) are documented stubs behind premise guards
+- **Next action:** the docs sync (g)/(h) + ADR-0004, then the cloud apply and
+  the cross-DB diff. Rules (c)(d)(e) move to a follow-up task when
+  `app/services/` is built.
 - **PR:**
 - **Merge commit:**
 
@@ -187,6 +216,10 @@ The rules the DDL references. Each needs a test.
 - `backend/migrations/versions/20261009_13{00,10,20,30,40,50}_d{3..8}*.py`
   (d3–d8, applied, verified)
 - `backend/app/config.py`, `backend/tests/test_config.py` (blocking fix)
+- `backend/app/composition/pipeline.py` + `tests/test_composition_pipeline.py`
+- `backend/app/composition/versions.py` + `tests/test_composition_versions.py`
+- `backend/tests/test_composition_pending.py` (stubs for (c)(d)(e))
+- `backend/tests/test_retention.py` (fixed the dormant `:t::regclass` bug)
 - `docs/onboarding/index.html` (updated, **uncommitted** — path is gitignored)
 
 ## Verification
