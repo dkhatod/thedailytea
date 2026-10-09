@@ -39,7 +39,7 @@ final claim can be verified against it.>
 - <date>: <what happened, what was decided>
 
 ## Recall
-<!-- `harness recall --domain D --for TASK-NNNN` appends one `### ` line per domain.
+<!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts

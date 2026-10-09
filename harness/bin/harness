@@ -811,17 +811,93 @@ def _task_dirs() -> list[Path]:
     return [_active_dir(), _done_dir()]
 
 
-def _next_task_id() -> str:
-    # Scan active AND done: a retired number must never be reused, or two
-    # branches can mint the same ID for two tasks.
-    nums = []
+def _task_files() -> list[Path]:
+    """Every task file in active/ and done/.
+
+    Done is included on purpose: a retired number must never be reused, or two
+    branches can mint the same ID for two different tasks.
+    """
+    out: list[Path] = []
     for d in _task_dirs():
         if d.is_dir():
-            for f in d.glob("TASK-*.md"):
-                m = re.match(r"TASK-(\d+)", f.stem)
-                if m:
-                    nums.append(int(m.group(1)))
+            out.extend(d.glob("TASK-*.md"))
+    return out
+
+
+# A task id is TASK- followed by an author prefix and a 4-digit counter.
+# Legacy ids (TASK-0007) have no prefix and stay valid -- six such files exist
+# and rewriting them would invalidate every memory capture that references them.
+_TASK_ID_RE = re.compile(r"TASK-(?:[A-Z]{1,3})?\d{4}")
+_AUTHOR_RE = re.compile(r"TASK-([A-Z]{1,3})\d{4}")
+
+
+def _git_identity() -> tuple[str, str]:
+    """Return (user.name, user.email) as configured, or ('', '')."""
+    def cfg(key: str) -> str:
+        try:
+            return subprocess.check_output(
+                ["git", "config", "--get", key], text=True, cwd=ROOT
+            ).strip()
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            return ""
+    return cfg("user.name"), cfg("user.email")
+
+
+def _author_prefix() -> str:
+    """Initials for this checkout's git identity, e.g. 'Dhruv Khatod' -> 'DK'.
+
+    Empty string means "no usable identity". Callers decide whether that is
+    fatal; `task new` treats it as fatal rather than silently minting into a
+    shared namespace, which is the failure this prefix exists to prevent.
+    """
+    name, _ = _git_identity()
+    tokens = [t for t in re.split(r"[^A-Za-z]+", name) if t]
+    if not tokens:
+        return ""
+    # First token + last token: 'Ana Maria Silva' -> AS, 'dhruv' -> D.
+    return (tokens[0][0] + (tokens[-1][0] if len(tokens) > 1 else "")).upper()
+
+
+def _legacy_ids() -> set[str]:
+    """TASK-NNNN ids already present (no author prefix).
+
+    `task new` reuses this space when the author has no prefix to give, and
+    `_next_task_id` keeps counting above it so a retired number is not reused.
+    """
+    found = set()
+    for f in _task_files():
+        m = re.match(r"(TASK-\d{4})(?:-|$)", f.stem)
+        if m:
+            found.add(m.group(1))
+    return found
+
+
+def _next_task_id(prefix: str | None = None) -> str:
+    """Next free id for this author, e.g. TASK-DK0007.
+
+    The counter is per-prefix, so two authors branching from the same HEAD
+    cannot collide -- the original bug. Legacy TASK-NNNN ids are counted
+    separately and never shadowed.
+    """
+    if prefix is None:
+        prefix = _author_prefix()
+    if prefix:
+        # Count only ids that carry this exact prefix. 'TASK-DK0007-x' and
+        # 'TASK-DK0007' both match; 'TASK-DKX0007' does not.
+        pat = re.compile(rf"TASK-{re.escape(prefix)}(\d+)(?:-.*)?$")
+        nums = [int(m.group(1)) for f in _task_files() if (m := pat.match(f.stem))]
+        return f"TASK-{prefix}{max(nums or [0]) + 1:04d}"
+    # No usable identity. The caller (cmd_task new) refuses this path; it is
+    # kept behaviourally identical to the old global counter for callers that
+    # legitimately have no identity, and never shadows a legacy id.
+    nums = [int(tid.split("-")[1]) for tid in _legacy_ids()]
     return f"TASK-{max(nums or [0]) + 1:04d}"
+
+
+def _resolve_prefix(tid: str) -> str | None:
+    """Author prefix embedded in an id, or None for a legacy TASK-NNNN id."""
+    m = _AUTHOR_RE.fullmatch(tid)
+    return m.group(1) if m else None
 
 
 def _find_task(tid: str) -> Path | None:
@@ -841,9 +917,23 @@ def cmd_task(a) -> int:
     if a.task_cmd == "new":
         tpl_path = _p(CFG["paths"]["tasks"]) / "TEMPLATE.md"
         tpl = tpl_path.read_text() if tpl_path.exists() else _DEFAULT_TASK_TEMPLATE
-        tid = a.id or _next_task_id()
-        if not re.fullmatch(r"TASK-\d{4}", tid):
-            print(f"[error] task id must match TASK-NNNN, got {tid}", file=sys.stderr)
+        prefix = _author_prefix()
+        if a.id:
+            tid = a.id
+        else:
+            if not prefix:
+                print(
+                    "[error] cannot derive a task id: git user.name is unset.\n"
+                    "        Task ids are namespaced per author (TASK-<initials><NNNN>)\n"
+                    "        so that two branches cannot mint the same id. Set it with\n"
+                    "        `git config user.name \"Your Name\"`, or pass --id.",
+                    file=sys.stderr,
+                )
+                return 2
+            tid = _next_task_id(prefix)
+        if not _TASK_ID_RE.fullmatch(tid):
+            print(f"[error] task id must match TASK-NNNN or TASK-XXNNNN, got {tid}",
+                  file=sys.stderr)
             return 2
         if _find_task(tid):
             print(f"[error] {tid} already exists", file=sys.stderr)
@@ -851,9 +941,11 @@ def cmd_task(a) -> int:
         slug = re.sub(r"[^a-z0-9-]", "", "-".join((a.title or "task").lower().split()[:4]))
         dest = _active_dir() / f"{tid}-{slug}.md"
         today = _today_utc()
+        name, _email = _git_identity()
         text = (tpl
                 .replace("TASK-XXX", tid)
                 .replace('title: ""', f'title: "{a.title or ""}"')
+                .replace('owner: ""', f'owner: "{name}"')
                 .replace('created: ""', f'created: "{today}"')
                 .replace('updated: ""', f'updated: "{today}"'))
         sha = _head_sha()
@@ -989,7 +1081,7 @@ def main() -> int:
     r.add_argument("--tags")
     r.add_argument("--limit", type=int, default=5)
     r.add_argument("--format", default="text", choices=["text", "json"])
-    r.add_argument("--for", dest="for_task", metavar="TASK-NNNN",
+    r.add_argument("--for", dest="for_task", metavar="TASK-XXXXNNNN",
                    help="record the recall in the task file's ## Recall section")
     r.set_defaults(fn=cmd_recall)
 
@@ -1013,7 +1105,7 @@ def main() -> int:
     ru.set_defaults(fn=cmd_rules)
 
     ck = sub.add_parser("check")
-    ck.add_argument("--task", metavar="TASK-NNNN",
+    ck.add_argument("--task", metavar="TASK-XXXXNNNN",
                     help="precise mode: diff since the task base commit, "
                          "recall records must be in that task file")
     ck.add_argument("--fail-on-seam", action="store_true",
@@ -1029,7 +1121,7 @@ def main() -> int:
     t = sub.add_parser("task")
     tsp = t.add_subparsers(dest="task_cmd", required=True)
     tn = tsp.add_parser("new")
-    tn.add_argument("--id")
+    tn.add_argument("--id", help="override the derived TASK-<initials><NNNN> id")
     tn.add_argument("--title")
     tn.add_argument("--subproject")
     tu = tsp.add_parser("update")

@@ -111,7 +111,8 @@ Wire it into your pre-commit hook. CI is the hard gate.
 - `harness-local/` — gitignored, personal, ephemeral. Primary content: the
   daily capture inbox (JSONL, one file per UTC day). Optional `scratch/` and
   `cache/` are deletable at any time. See `harness/README.md`.
-- `harness/tasks/active/` — current tasks. `TASK-NNNN-<slug>.md`.
+- `harness/tasks/active/` — current tasks. `TASK-<initials><NNNN>-<slug>.md`,
+  namespaced per author so branches cannot mint the same ID.
 - `harness/digests/` — weekly digests.
 - `harness/corpus/` — replayable failure scenarios.
 - `docs/adr/` — architecture decision records, destination for `gated` and
@@ -150,7 +151,10 @@ When your diff touches certain paths, act on the tier:
   this tier without an accepted ADR.
 
 ## Task lifecycle
-- One task = one branch = one file in `harness/tasks/active/`.
+- One task = one branch = one file in `harness/tasks/active/`. IDs are
+  `TASK-<initials><NNNN>` (e.g. `TASK-DK0001`), derived from your git
+  `user.name`; set it, or `task new` refuses. Legacy `TASK-NNNN` files stay
+  valid and are not renamed.
 - Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, READY_FOR_REVIEW.
 - Fill `Claims`, `Artifacts`, `Blockers`, and `Terminal Status` before setting
   READY_FOR_REVIEW. The verification gate requires a passing `make verify-fast`.

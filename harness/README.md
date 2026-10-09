@@ -16,7 +16,7 @@ Run `uv run harness/bin/harness <command> --help` to see the flags.
 | `harness/memory/promoted.json` | Set of `(task, ts)` inbox entries already promoted |
 | `harness-local/inbox/YYYY-MM-DD.jsonl` | Raw captures, one file per UTC day (primary) |
 | `harness-local/scratch/`, `harness-local/cache/` | Optional local scratch and memoization, deletable |
-| `harness/tasks/active/TASK-NNNN-*.md` | Current tasks |
+| `harness/tasks/active/TASK-<initials><NNNN>-*.md` | Current tasks |
 | `harness/tasks/done/` | Merged or abandoned tasks |
 | `harness/digests/YYYY-WW.md` | Weekly digests |
 | `harness/corpus/*.json` | Replayable failure scenarios |
@@ -152,8 +152,27 @@ by gitleaks, which covers token formats that `scrub`'s patterns do not
 
 ### `task new`
 
-Creates `harness/tasks/active/TASK-NNNN-<slug>.md` from `TEMPLATE.md`. Task IDs
-are `TASK-NNNN`, zero-padded, auto-incrementing from the highest existing ID.
+Creates `harness/tasks/active/TASK-<initials><NNNN>-<slug>.md` from
+`TEMPLATE.md`, and fills in `owner:` from `git config user.name`.
+
+Task IDs are namespaced per author: `TASK-DK0001` for Dhruv Khatod. The
+counter is per-author, so two people branching from the same commit cannot
+mint the same ID. That was a real bug: a global max-scan over local files gave
+everyone `TASK-0007` until merge, and by then `capture --task TASK-0007`,
+`recall --for TASK-0007` and every PR title pointed at two different tasks.
+
+- **Initials** come from `git config user.name`: first and last token, so
+  `Ana Maria Silva` is `AS`. One-word names give one letter (`dhruv` -> `D`).
+- **No `user.name` is an error**, not a fallback. A shared namespace is the
+  failure the prefix exists to prevent, so `task new` refuses and tells you to
+  set the config (or pass `--id`).
+- **`TASK-NNNN` remains valid.** The six original task files keep working and
+  need no migration; a change to those IDs would invalidate every memory
+  capture that references them. New IDs use the prefix.
+- **`--id` overrides** the derived ID, for a task carved out of someone else's
+  work or a deliberate number choice.
+- **Collisions are still refused.** `task new` errors if the ID exists in
+  `active/` or `done/`, so a stale branch cannot silently duplicate a number.
 
 ### `task update <id> --status <state>`
 

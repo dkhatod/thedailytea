@@ -1,0 +1,166 @@
+"""Namespaced task IDs: ``TASK-<initials><NNNN>``.
+
+Why: ``TASK-NNNN`` was a local max-scan, so two people branching from the same
+HEAD both minted ``TASK-0007``. Nobody saw the clash until merge, and by then
+every ``capture --task TASK-0007`` and PR reference was ambiguous. A per-author
+prefix removes the collision at the source instead of detecting it after the
+fact.
+
+The unambiguous case is kept working: a lone author whose IDs are all
+``TASK-NNNN`` (the six that already exist) must still resolve. Migration is not
+required, and the existing gate tests keep passing.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def _git(repo: Path, *args: str) -> str:
+    r = subprocess.run(
+        ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return r.stdout.strip()
+
+
+def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "harness/bin/harness", *args],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+    )
+
+
+def _copy(src: Path, dest: Path) -> None:
+    import shutil
+
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copy(src, dest / src.name)
+
+
+def _repo(tmp_path: Path, name: str = "Dhruv Khatod", email: str = "d@t") -> Path:
+    """A harness repo whose git identity is set, as a real clone would be."""
+    for d in ("harness/bin", "harness/memory/rules", "harness/tasks"):
+        (tmp_path / d).mkdir(parents=True)
+    _copy(REPO / "harness" / "bin" / "harness", tmp_path / "harness" / "bin")
+    _copy(REPO / "harness" / "harness.toml", tmp_path / "harness")
+    _copy(REPO / "harness" / "tasks" / "TEMPLATE.md", tmp_path / "harness" / "tasks")
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _git(tmp_path, "config", "user.name", name)
+    _git(tmp_path, "config", "user.email", email)
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "base")
+    return tmp_path
+
+
+# ---------- initial derivation ----------
+
+
+def test_new_task_id_is_namespaced_by_author(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, name="Dhruv Khatod")
+    r = _run(repo, "task", "new", "--title", "wire the ingester")
+    assert r.returncode == 0, r.stderr
+    created = [p.name for p in (repo / "harness/tasks/active").glob("TASK-*.md")]
+    assert created == ["TASK-DK0001-wire-the-ingester.md"], created
+
+
+def test_initials_ignore_leading_git_config_noise(tmp_path: Path) -> None:
+    """A three-part name takes the first and last token, not the middle one."""
+    repo = _repo(tmp_path, name="Ana Maria Silva")
+    _run(repo, "task", "new", "--title", "t")
+    created = [p.name for p in (repo / "harness/tasks/active").glob("TASK-*.md")]
+    assert created == ["TASK-AS0001-t.md"], created
+
+
+def test_counter_is_per_author_not_global(tmp_path: Path) -> None:
+    """Two authors on one clone never collide, which was the whole point."""
+    repo = _repo(tmp_path, name="Dhruv Khatod")
+    _run(repo, "task", "new", "--title", "first")
+    # Same repo, different identity, as if two people shared a checkout.
+    _git(repo, "config", "user.name", "Bea Chen")
+    r = _run(repo, "task", "new", "--title", "second")
+    assert r.returncode == 0, r.stderr
+    names = sorted(p.name for p in (repo / "harness/tasks/active").glob("TASK-*.md"))
+    assert names == ["TASK-BC0001-second.md", "TASK-DK0001-first.md"], names
+
+
+def test_counter_increments_within_one_author(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, name="Dhruv Khatod")
+    _run(repo, "task", "new", "--title", "one")
+    _run(repo, "task", "new", "--title", "two")
+    names = sorted(p.name for p in (repo / "harness/tasks/active").glob("TASK-*.md"))
+    assert names == ["TASK-DK0001-one.md", "TASK-DK0002-two.md"], names
+
+
+def test_author_with_unusable_name_fails_loudly(tmp_path: Path) -> None:
+    """No identity is an error, not a silent fallback to a shared namespace."""
+    repo = _repo(tmp_path, name="", email="")
+    r = _run(repo, "task", "new", "--title", "t")
+    assert r.returncode != 0
+    assert "user.name" in r.stderr
+    assert list((repo / "harness/tasks/active").glob("TASK-*.md")) == []
+
+
+# ---------- owner is derived, not left blank ----------
+
+
+def test_owner_is_filled_from_git_name(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, name="Dhruv Khatod", email="d@example.com")
+    r = _run(repo, "task", "new", "--title", "t")
+    assert r.returncode == 0, r.stderr
+    f = next((repo / "harness/tasks/active").glob("TASK-DK0001-*.md"))
+    text = f.read_text()
+    assert 'owner: "Dhruv Khatod"' in text
+    assert 'owner: ""' not in text
+
+
+# ---------- backward compatibility ----------
+
+
+@pytest.mark.parametrize("tid", ["TASK-0001", "TASK-DK0007"])
+def test_explicit_legacy_and_namespaced_ids_both_accepted(tmp_path: Path, tid: str) -> None:
+    """The six existing TASK-NNNN files must keep resolving. No migration."""
+    repo = _repo(tmp_path)
+    r = _run(repo, "task", "new", "--id", tid, "--title", "t")
+    assert r.returncode == 0, r.stderr
+    assert _run(repo, "task", "show", tid).returncode == 0
+
+
+def test_legacy_id_does_not_break_lookup(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    (repo / "harness/tasks/active").mkdir(parents=True, exist_ok=True)
+    (repo / "harness/tasks/active/TASK-0001-foundation.md").write_text(
+        '---\nid: TASK-0001\ntitle: "old"\n---\n'
+    )
+    r = _run(repo, "task", "show", "TASK-0001")
+    assert r.returncode == 0, r.stderr
+    assert "old" in r.stdout
+
+
+def test_rejects_malformed_id(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    r = _run(repo, "task", "new", "--id", "TASK-nope", "--title", "t")
+    assert r.returncode != 0
+    assert "TASK-" in r.stderr
+
+
+# ---------- duplicate detection is still worth having ----------
+
+
+def test_duplicate_id_is_refused(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    assert _run(repo, "task", "new", "--id", "TASK-0001", "--title", "a").returncode == 0
+    r = _run(repo, "task", "new", "--id", "TASK-0001", "--title", "b")
+    assert r.returncode != 0
+    assert "already exists" in r.stderr
