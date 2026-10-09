@@ -20,18 +20,33 @@ whole shape. Everything else is auth, layout, or a reserved seam.
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/), Node.js 24+, and a Docker-compatible
-runtime (Docker Desktop, OrbStack, Colima, or Podman). The script checks all
-three and prints the install command for anything missing.
+Requires [uv](https://docs.astral.sh/uv/) and Node.js 24+. A Docker-compatible
+runtime (Docker Desktop, OrbStack, Colima, or Podman) is needed **only** if you
+choose a local container. The script says which answer required it, and never
+inspects Docker when your answers do not need it.
 
 ```bash
 uv run python scripts/setup.py
 ```
 
-That one command installs the pinned Python, syncs dependencies, creates `.env`
-with a generated `SECRETS_KEY`, starts Postgres, and then **verifies** by running
-the test suite and the architecture contracts. It is safe to re-run, so it doubles
-as a health check:
+It asks two questions — where the app connects, and where the disposable test
+suite connects — then installs the pinned Python, syncs dependencies, creates
+`.env` with a generated `SECRETS_KEY`, brings up whatever you asked for, and
+**verifies** by running the test suite and the architecture contracts. It is
+safe to re-run, so it doubles as a health check:
+
+```bash
+make setup-check      # report what is missing, change nothing
+make setup            # same as the command above
+```
+
+A piped or agent-driven run never blocks on stdin. Answer with flags instead:
+
+```bash
+uv run python scripts/setup.py --db local --test-db docker      # the default
+uv run python scripts/setup.py --db cloud --database-url postgresql://...
+uv run python scripts/setup.py --db cloud --test-db skip        # no Docker at all
+```
 
 ```bash
 make setup-check      # report what is missing, change nothing
@@ -66,51 +81,68 @@ cd frontend && npm ci && cd ..
 cp .env.example .env         # then set SECRETS_KEY; generate one with:
                              # python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
 docker compose up -d postgres
+
+# Optional, for the slow suite: a disposable test database.
+docker compose exec postgres psql -U dailytea -d postgres \
+  -c 'CREATE DATABASE dailytea_test OWNER dailytea;'
+DATABASE_URL=postgresql://dailytea:dailytea@localhost:5432/dailytea_test \
+  uv run python scripts/migrate.py
 ```
 
 </details>
 
 ### Choosing a database
 
-**A local container is the default.** `setup.py` starts it for you, and
-`docker compose up -d postgres` starts it by hand. You do not have to think
-about it.
+Two independent choices, because they answer different questions.
 
-**The shared cloud database is optional, and it is a test box.** Use it to
-skip Docker, to check a migration against the team's runtime, or to reproduce
-something that only happens there. Do not treat it as your development
-database: it is shared, its contents are disposable, and someone may truncate
-it without telling you.
+**Where the app connects.**
 
-Neither choice is required of you. Nothing in the workflow depends on which
-one you pick, and no task belongs to one of them.
+- **A local container is the default.** `setup.py` fetches the `postgres:17`
+  image, starts it, and writes the matching URLs. It asks for the user,
+  password, database name and port, and stores them as `POSTGRES_*` in `.env`
+  (`compose.yaml` reads those, so the two can never disagree).
+- **A cloud or remote Postgres** means no container. Pass the connection
+  string: nothing is provisioned, and no vendor API key is involved. Add
+  `--direct-database-url` when the main URL is a transaction-mode pooler,
+  because migrations need a direct or session connection for the advisory
+  lock.
 
-**Switching takes one command.** Both database URLs are already in `.env`, one
-active and one commented out. `.env.example` defines `dbcloud` and `dblocal`
-shell functions that swap the comment markers. Save them in your shell profile
-and switching becomes:
+**Where the disposable test suite connects.** The `slow` suite covers
+repositories, auth, sessions, migrations and the §2 last-admin guardrail.
+
+- **A local Docker database** — the default when the app is local. `setup.py`
+  creates, resets and migrates `<db>_test`. This is the only combination that
+  gives you that coverage locally.
+- **Skip it** — `TEST_DATABASE_URL` is left unset and the slow suite skips.
+  `verify-fast` is unaffected, and CI always runs the full suite against its
+  own Postgres.
+- **Your own URL** — migrated, never dropped.
+
+A separate test database buys honest coverage, not safety. The tests roll back
+and delete only the rows they create, but the last-admin tests assert a
+**global** count of enabled admins and skip when one exists. Point them at a
+database that has an admin and you silently lose that check.
+
+**Switching is re-running setup with a different answer.** It rewrites the URLs
+in `.env`; restart the API afterwards.
 
 ```bash
-dbcloud    # use the shared cloud database
-dblocal    # go back to the local container
+uv run python scripts/setup.py --db cloud --test-db docker
+uv run python scripts/setup.py --db local
 ```
 
-To switch by hand, comment out one URL and uncomment the other. Change
-`DATABASE_URL` **and** `DATABASE_DIRECT_URL` together: they are a pair, and a
-mismatch sends migrations to a different database than the app reads. Both
-functions already do this correctly.
+To switch by hand, change `DATABASE_URL` **and** `DATABASE_DIRECT_URL`
+together: they are a pair, and a mismatch sends migrations to a different
+database than the app reads.
 
-Restart the API after switching. The Postgres container does not need
-restarting, and nothing else changes.
-
-Two caveats about the cloud database:
+Two caveats about a cloud database:
 
 - `DATABASE_DIRECT_URL` is **required** when the host is a transaction-mode
-  pooler (Supabase port 6543, and similar). The pooler cannot hold the
-  advisory lock that serialises migrations
+  pooler (Supabase port 6543, and similar); `setup.py` warns when it sees one.
+  The pooler cannot hold the advisory lock that serialises migrations
   (`docs/testing-and-deployment.md`, Deployment). Set it to the direct
   connection on port 5432.
-- CI uses its own database. Do not point CI at the shared instance. Test data
+- CI uses its own database. Do not point CI at a shared instance. Test data
   would pollute it, and CI migrations would race yours.
 
 ## Understanding the system

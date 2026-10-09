@@ -14,21 +14,181 @@ required versions are pinned in several places (.python-version, uv.lock,
 package-lock.json, compose.yaml), and a README cannot verify its own claims.
 This script runs the same checks a developer would run by hand, then reports.
 
+Two independent database choices, because they answer different questions:
+
+* **Where the app connects** — a local Docker container, or a cloud/remote
+  Postgres you already have. Cloud asks for a connection string; it never
+  provisions anything and never needs a vendor API key.
+* **Where the disposable test suite connects** — a local Docker database
+  (`<db>_test`, created, reset and migrated so the §2 last-admin tests actually
+  run), skipped entirely, or a URL you supply.
+
+Docker is probed, pulled and started only when an answer needs it, and the
+output names which answer required it. A cloud-only setup never invokes Docker,
+even when it is not installed.
+
 Exit codes: 0 ready, 1 something a human must fix.
 """
 
 from __future__ import annotations
 
 import argparse
+import getpass
+import os
+import re
 import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import quote, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 MIN_NODE_MAJOR = 26
 DOCKER_HINT = "Docker Desktop, OrbStack, Colima or Podman"
+
+TEST_DB_SUFFIX = "_test"
+POOLER_PORT = "6543"
+# Local container settings live in `.env.example`, which is the single source of
+# truth for their defaults. Duplicating them here would let the two drift.
+CONTAINER_KEYS = ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "POSTGRES_PORT")
+FALLBACK_PORT = "5432"
+
+APP_DB_LOCAL = "local"
+APP_DB_CLOUD = "cloud"
+APP_DB_NONE = "none"
+TEST_DB_DOCKER = "docker"
+TEST_DB_SKIP = "skip"
+TEST_DB_URL = "url"
+
+
+# =============================================================================
+# Pure helpers (unit-tested in backend/tests/test_setup.py)
+# =============================================================================
+
+
+def compose_database_url(user: str, password: str, host: str, port: str, database: str) -> str:
+    """Build a Postgres URL, percent-encoding every part that can contain one.
+
+    A password containing `@` or `/` silently corrupts an unescaped URL: the
+    host becomes part of the password, and the failure appears later as an
+    authentication error against the wrong server.
+    """
+    return (
+        f"postgresql://{quote(user, safe='')}:{quote(password, safe='')}"
+        f"@{host}:{port}/{quote(database, safe='')}"
+    )
+
+
+def redact_url(url: str) -> str:
+    """Return `url` with the password replaced by `***`.
+
+    Never print a credentialed URL: §10 and docs/testing-and-deployment.md
+    forbid logging secrets, and setup output is frequently pasted into issues.
+    """
+    parts = urlsplit(url)
+    if "@" not in parts.netloc:
+        return url
+    credentials, host_port = parts.netloc.rsplit("@", 1)
+    user = credentials.split(":", 1)[0]
+    return urlunsplit((parts.scheme, f"{user}:***@{host_port}", parts.path, "", ""))
+
+
+def is_postgres_url(url: str) -> bool:
+    """True for a URL the app can actually connect with.
+
+    A malformed authority (an unparsable port, say) raises from `urlsplit`, so
+    a bad paste is reported as "not a Postgres URL" rather than a traceback.
+    """
+    try:
+        parts = urlsplit(url)
+        # Touch `.port`: it raises ValueError on a malformed authority, which
+        # `hostname` alone does not. A bad port must fail here rather than at
+        # connect time.
+        if parts.port is not None and not 0 < parts.port < 65536:
+            return False
+        return parts.scheme.startswith("postgres") and bool(parts.hostname)
+    except ValueError:
+        return False
+
+
+def is_pooler_url(url: str) -> bool:
+    """True when the URL points at a transaction-mode pooler port.
+
+    A pooler cannot hold the session-level advisory lock migrations take, so
+    `DATABASE_DIRECT_URL` must not point at one (§13).
+    """
+    try:
+        return urlsplit(url).port == int(POOLER_PORT)
+    except ValueError:
+        return False
+
+
+def set_env_value(content: str, key: str, value: str | None) -> str:
+    """Set, or comment out, `KEY` in `.env` text while keeping every comment.
+
+    `value=None` deactivates the key. Any duplicate active line is commented
+    out, so `.env` never carries two live definitions of the same variable —
+    the ambiguity that made the old hand-edited A/B switch error-prone.
+    """
+    pattern = re.compile(rf"^{re.escape(key)}=")
+    out: list[str] = []
+    replaced = False
+    for line in content.splitlines():
+        if pattern.match(line):
+            if replaced or value is None:
+                out.append(f"# {line}")
+            else:
+                out.append(f"{key}={value}")
+                replaced = True
+        else:
+            out.append(line)
+    if value is not None and not replaced:
+        out.append(f"{key}={value}")
+    text = "\n".join(out)
+    return text + "\n" if content.endswith("\n") else text
+
+
+def read_env(path: Path) -> dict[str, str]:
+    """Return the active KEY=VALUE pairs from an `.env` file."""
+    if not path.exists():
+        return {}
+    values: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        values[key.strip()] = value.strip()
+    return values
+
+
+def local_defaults(*, current: dict[str, str], template: dict[str, str]) -> dict[str, str]:
+    """Local container settings: `.env` overrides the committed template.
+
+    Reading the template rather than holding literals keeps `.env.example` and
+    this script from disagreeing about the development credentials.
+    """
+    merged = {key: template.get(key, "") for key in CONTAINER_KEYS}
+    for key in CONTAINER_KEYS:
+        if current.get(key):
+            merged[key] = current[key]
+    return {
+        "user": merged["POSTGRES_USER"],
+        "password": merged["POSTGRES_PASSWORD"],
+        "db": merged["POSTGRES_DB"],
+        "port": merged["POSTGRES_PORT"] or FALLBACK_PORT,
+    }
+
+
+def resolve_test_db_default(app_db: str) -> str:
+    """The test database that needs no extra setup for a given app database.
+
+    A local app database already implies a container, so the test database
+    costs nothing. A cloud app database must not drag Docker in by default:
+    the slow suite is optional and never gates a merge.
+    """
+    return TEST_DB_DOCKER if app_db == APP_DB_LOCAL else TEST_DB_SKIP
+
 
 # =============================================================================
 # Reporting
@@ -66,6 +226,7 @@ def run(
     *,
     cwd: Path | None = None,
     check: bool = True,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run a command, streaming output so long installs are visible.
 
@@ -79,6 +240,7 @@ def run(
         cwd=str(cwd) if cwd else None,
         check=check,
         text=True,
+        env=env,
     )
 
 
@@ -100,16 +262,177 @@ def capture(args: list[str], *, cwd: Path | None = None) -> str | None:
 
 
 # =============================================================================
+# Prompting
+# =============================================================================
+
+
+def ask(prompt: str, default: str) -> str:
+    reply = input(f"  {prompt} [{default}]: ").strip()
+    return reply or default
+
+
+def ask_secret(prompt: str, default: str) -> str:
+    """Prompt without echoing. Used for passwords and connection strings."""
+    reply = getpass.getpass(f"  {prompt} [{default}]: ").strip()
+    return reply or default
+
+
+def ask_choice(title: str, options: list[tuple[str, str]], default: str) -> str:
+    print(f"\n  {title}")
+    for key, label in options:
+        suffix = "   (default)" if key == default else ""
+        print(f"    [{key}] {label}{suffix}")
+    keys = ", ".join(key for key, _ in options)
+    while True:
+        reply = input(f"  Choose [{default}]: ").strip() or default
+        if any(key == reply for key, _ in options):
+            return reply
+        print(f"  Please enter one of: {keys}")
+
+
+@dataclass(frozen=True)
+class Choices:
+    """The two database answers, plus why Docker is (or is not) needed."""
+
+    app_db: str
+    test_db: str
+    test_db_explicit: bool
+    local: dict[str, str]
+    cloud_url: str
+    direct_url: str
+    test_url: str
+
+    @property
+    def needs_docker(self) -> bool:
+        return self.app_db == APP_DB_LOCAL or self.test_db == TEST_DB_DOCKER
+
+    @property
+    def docker_reason(self) -> str:
+        reasons = []
+        if self.app_db == APP_DB_LOCAL:
+            reasons.append("the app database is a local container")
+        if self.test_db == TEST_DB_DOCKER:
+            reasons.append("the test database is a local container")
+        return "; ".join(reasons) if reasons else "no local container is needed"
+
+
+def gather_choices(
+    report: Report,
+    *,
+    args: argparse.Namespace,
+    interactive: bool,
+    current: dict[str, str],
+) -> Choices:
+    """Resolve the two database questions from flags, prompts, or defaults."""
+    if args.db:
+        app_db = args.db
+    elif interactive:
+        app_db = ask_choice(
+            "Where should the app connect?",
+            [
+                (APP_DB_LOCAL, "Local Docker container"),
+                (APP_DB_CLOUD, "Cloud / remote Postgres (paste a connection string)"),
+                (APP_DB_NONE, "Leave my database configuration alone"),
+            ],
+            APP_DB_LOCAL,
+        )
+    else:
+        app_db = APP_DB_LOCAL
+
+    local = local_defaults(current=current, template=read_env(ROOT / ".env.example"))
+    if app_db == APP_DB_LOCAL and not all(local[key] for key in ("user", "password", "db")):
+        report.fail(
+            ".env.example must define POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB; "
+            "run `git checkout .env.example` to restore it"
+        )
+    cloud_url = args.database_url or ""
+    direct_url = args.direct_database_url or ""
+
+    if app_db == APP_DB_LOCAL and interactive:
+        print("\n  Local container settings (Enter accepts the current value).")
+        local["user"] = ask("Postgres user", local["user"])
+        local["password"] = ask_secret("Postgres password", local["password"])
+        local["db"] = ask("Database name", local["db"])
+        local["port"] = ask("Host port", local["port"])
+    elif app_db == APP_DB_LOCAL and not args.database_url:
+        # Non-interactive: honour an explicit URL by treating it as cloud.
+        if current.get("DATABASE_URL") and "localhost" not in current["DATABASE_URL"]:
+            app_db = APP_DB_CLOUD
+            cloud_url = current["DATABASE_URL"]
+            direct_url = current.get("DATABASE_DIRECT_URL", cloud_url)
+
+    if app_db == APP_DB_CLOUD:
+        if not cloud_url and interactive:
+            cloud_url = ask_secret("Connection string", current.get("DATABASE_URL", ""))
+        if not cloud_url:
+            report.fail("cloud database selected but no connection string was given")
+        elif not is_postgres_url(cloud_url):
+            report.fail(f"not a Postgres connection string: {redact_url(cloud_url)}")
+            cloud_url = ""
+        else:
+            direct_url = direct_url or cloud_url
+            if is_pooler_url(cloud_url) and not args.direct_database_url:
+                report.note(
+                    "that URL is a transaction-mode pooler. Migrations need a direct "
+                    "or session connection for the advisory lock. Pass "
+                    "--direct-database-url, or set DATABASE_DIRECT_URL by hand."
+                )
+                if interactive:
+                    direct_url = ask_secret("Direct connection string", cloud_url) or cloud_url
+
+    # --- test database -------------------------------------------------------
+    if args.test_db_url:
+        test_db = TEST_DB_URL
+        test_db_explicit = True
+    elif args.test_db:
+        test_db = args.test_db
+        test_db_explicit = True
+    elif interactive:
+        test_db = ask_choice(
+            "Where should the disposable test suite connect?",
+            [
+                (TEST_DB_DOCKER, "Local Docker database (created, reset, migrated)"),
+                (TEST_DB_SKIP, "Skip the slow suite (CI still runs it)"),
+                (TEST_DB_URL, "A URL I supply"),
+            ],
+            resolve_test_db_default(app_db),
+        )
+        test_db_explicit = True
+    else:
+        test_db = resolve_test_db_default(app_db)
+        test_db_explicit = False
+
+    test_url = args.test_db_url or ""
+    if test_db == TEST_DB_URL:
+        if not test_url and interactive:
+            test_url = ask_secret("Test database connection string", "")
+        if not test_url or not is_postgres_url(test_url):
+            report.fail(f"test database needs a valid Postgres URL: {redact_url(test_url)}")
+            test_url = ""
+
+    return Choices(
+        app_db=app_db,
+        test_db=test_db,
+        test_db_explicit=test_db_explicit,
+        local=local,
+        cloud_url=cloud_url,
+        direct_url=direct_url,
+        test_url=test_url,
+    )
+
+
+# =============================================================================
 # Steps
 # =============================================================================
 
 
-def check_prerequisites(report: Report, *, require_docker: bool) -> bool:
+def check_prerequisites(report: Report, *, choices: Choices) -> bool:
     """Verify the tools that must already exist. This script cannot install them.
 
     Installing a package manager requires privileges and a choice of method, so
     it is the one thing left to a human. Better to say so clearly than to fail
-    later with a confusing error.
+    later with a confusing error. Docker is only inspected when an answer
+    actually needs it.
     """
     print("\n[1/6] Prerequisites")
     ok = True
@@ -139,7 +462,10 @@ def check_prerequisites(report: Report, *, require_docker: bool) -> bool:
         )
         ok = False
     else:
-        major = int(node.lstrip("v").split(".")[0])
+        try:
+            major = int(node.lstrip("v").split(".")[0])
+        except ValueError:
+            major = 0
         if major < MIN_NODE_MAJOR:
             report.fail(f"node {node} is too old; need {MIN_NODE_MAJOR}+")
             ok = False
@@ -152,27 +478,29 @@ def check_prerequisites(report: Report, *, require_docker: bool) -> bool:
     else:
         report.ok(f"npm ({capture(['npm', '--version'])})")
 
-    # Docker: optional. Developers can point at Supabase or any Postgres
-    # instead, so a missing runtime is a note, not a failure (§13, §4).
-    if shutil.which("docker") is None:
-        if require_docker:
-            report.fail(f"docker is not installed; try {DOCKER_HINT}")
-            ok = False
-        else:
-            report.note(
-                f"no docker found. Fine if you use your own Postgres. "
-                f"Otherwise install {DOCKER_HINT}."
-            )
-    else:
-        report.ok(f"docker ({capture(['docker', '--version'])})")
-        # Installed is not the same as running: a stopped daemon fails later
-        # with a confusing error.
-        if capture(["docker", "info"]) is None:
-            report.note(
-                "docker is installed but not running. Start Docker Desktop or "
-                "OrbStack before `docker compose up -d postgres`."
-            )
+    # Docker: only when a chosen answer needs a local container.
+    if not choices.needs_docker:
+        report.skip(f"docker not needed — {choices.docker_reason}")
+        return ok
 
+    if shutil.which("docker") is None:
+        report.fail(f"docker is not installed; try {DOCKER_HINT}")
+        print(
+            f"          Needed because {choices.docker_reason}.\n"
+            "          Use --db cloud and --test-db skip to avoid Docker entirely.",
+            file=sys.stderr,
+        )
+        return False
+
+    report.ok(f"docker ({capture(['docker', '--version'])})")
+    # Installed is not the same as running: a stopped daemon fails later with a
+    # confusing error.
+    if capture(["docker", "info"]) is None:
+        report.fail(
+            "docker is installed but not running. Start Docker Desktop or "
+            "OrbStack, then run this script again."
+        )
+        return False
     return ok
 
 
@@ -231,8 +559,8 @@ def install_node(report: Report) -> bool:
     return True
 
 
-def configure_env(report: Report, *, force: bool) -> bool:
-    """Create .env from the template with a generated SECRETS_KEY."""
+def configure_env(report: Report, *, choices: Choices, force: bool) -> bool:
+    """Create `.env` from the template, then write the chosen database settings."""
     print("\n[4/6] Configuration")
     env = ROOT / ".env"
     example = ROOT / ".env.example"
@@ -243,62 +571,91 @@ def configure_env(report: Report, *, force: bool) -> bool:
 
     if env.exists() and not force:
         report.skip(".env exists (pass --force to regenerate it)")
-        return True
+    else:
+        if env.exists() and force:
+            backup = env.with_suffix(".env.backup")
+            env.replace(backup)
+            report.note(f"existing .env moved to {backup.name}")
 
-    if env.exists() and force:
-        backup = env.with_suffix(".env.backup")
-        env.replace(backup)
-        report.note(f"existing .env moved to {backup.name}")
+        import secrets
 
-    import secrets
+        key = secrets.token_urlsafe(48)
+        content = example.read_text()
+        # Generate a real key so the app boots. A placeholder fails the 32-byte
+        # check in app/config.py, which is a deliberate fail-fast (§10).
+        content = "\n".join(
+            f"SECRETS_KEY={key}" if line.startswith("SECRETS_KEY=") else line
+            for line in content.splitlines()
+        )
+        env.write_text(content)
+        env.chmod(0o600)  # secrets are env-only and never world-readable (§10)
+        report.ok(".env created with a generated SECRETS_KEY (mode 600)")
 
-    key = secrets.token_urlsafe(48)
-    content = example.read_text()
-    # Generate a real key so the app boots. A placeholder fails the 32-byte
-    # check in app/config.py, which is a deliberate fail-fast (§10).
-    content = "\n".join(
-        f"SECRETS_KEY={key}" if line.startswith("SECRETS_KEY=") else line
-        for line in content.splitlines()
-    )
+    content = env.read_text()
+
+    if choices.app_db == APP_DB_LOCAL:
+        local = choices.local
+        for key, value in (
+            ("POSTGRES_USER", local["user"]),
+            ("POSTGRES_PASSWORD", local["password"]),
+            ("POSTGRES_DB", local["db"]),
+            ("POSTGRES_PORT", local["port"]),
+        ):
+            content = set_env_value(content, key, value)
+        app_url = compose_database_url(
+            local["user"], local["password"], "localhost", local["port"], local["db"]
+        )
+        content = set_env_value(content, "DATABASE_URL", app_url)
+        content = set_env_value(content, "DATABASE_DIRECT_URL", app_url)
+        report.ok(f"app database: local container ({redact_url(app_url)})")
+    elif choices.app_db == APP_DB_CLOUD:
+        content = set_env_value(content, "DATABASE_URL", choices.cloud_url)
+        content = set_env_value(content, "DATABASE_DIRECT_URL", choices.direct_url)
+        report.ok(f"app database: cloud ({redact_url(choices.cloud_url)})")
+    else:
+        report.skip("app database configuration left unchanged")
+
+    if choices.test_db == TEST_DB_DOCKER:
+        local = choices.local
+        test_url = compose_database_url(
+            local["user"],
+            local["password"],
+            "localhost",
+            local["port"],
+            f"{local['db']}{TEST_DB_SUFFIX}",
+        )
+        content = set_env_value(content, "TEST_DATABASE_URL", test_url)
+        report.ok(f"test database: local container ({redact_url(test_url)})")
+    elif choices.test_db == TEST_DB_URL:
+        content = set_env_value(content, "TEST_DATABASE_URL", choices.test_url)
+        report.ok(f"test database: supplied URL ({redact_url(choices.test_url)})")
+    else:
+        content = set_env_value(content, "TEST_DATABASE_URL", None)
+        report.note(
+            "the slow test suite will skip (no TEST_DATABASE_URL). It covers "
+            "repositories, auth, sessions, migrations and the §2 last-admin "
+            "guardrail; CI runs it with its own Postgres."
+        )
 
     env.write_text(content)
-    env.chmod(0o600)  # secrets are env-only and never world-readable (§10)
-    report.ok(".env created with a generated SECRETS_KEY (mode 600)")
-
-    urls = [
-        line
-        for line in content.splitlines()
-        if line.startswith(("DATABASE_URL=", "DATABASE_DIRECT_URL="))
-    ]
-    if any("localhost" in line for line in urls):
-        report.note("DATABASE_URL points at localhost: run `docker compose up -d postgres`")
+    env.chmod(0o600)
     return True
 
 
-def start_database(report: Report, *, enabled: bool) -> bool:
-    """Start the development Postgres, if the local container is configured."""
-    print("\n[5/6] Database")
-    if not enabled:
-        report.skip("skipped (--no-db)")
-        return True
+def local_container_id() -> str | None:
+    """The running Postgres container id, or None."""
+    return capture(["docker", "compose", "ps", "-q", "postgres"], cwd=ROOT)
 
-    env = ROOT / ".env"
-    if env.exists() and "localhost" not in env.read_text():
-        report.skip("DATABASE_URL is remote, so no local container is needed")
-        return True
 
-    if shutil.which("docker") is None or capture(["docker", "info"]) is None:
-        report.note(
-            "no running Docker; skipping the database container. "
-            "Start Docker, then run `docker compose up -d postgres`."
-        )
-        return True
+def start_local_container(report: Report) -> bool:
+    """Pull, start and health-wait the local Postgres container."""
+    print("  fetching postgres:17 image...")
+    result = run(["docker", "compose", "pull", "postgres"], cwd=ROOT, check=False)
+    if result.returncode != 0:
+        report.fail("could not fetch the postgres image (see output above)")
+        return False
 
-    result = run(
-        ["docker", "compose", "up", "-d", "postgres"],
-        cwd=ROOT,
-        check=False,
-    )
+    result = run(["docker", "compose", "up", "-d", "postgres"], cwd=ROOT, check=False)
     if result.returncode != 0:
         report.fail("docker compose up failed (see output above)")
         return False
@@ -306,24 +663,110 @@ def start_database(report: Report, *, enabled: bool) -> bool:
     # "started" is not "ready". Wait for the healthcheck, because the next
     # command a developer runs will connect immediately.
     print("  waiting for Postgres to report healthy...")
-    for _ in range(30):
-        status = capture(
-            [
-                "docker",
-                "inspect",
-                "--format",
-                "{{.State.Health.Status}}",
-                "thedailytea-postgres-1",
-            ]
-        )
-        if status == "healthy":
-            report.ok("Postgres is running and healthy")
-            return True
-        import time
+    import time
 
+    for _ in range(30):
+        container = local_container_id()
+        status = None
+        if container:
+            status = capture(
+                ["docker", "inspect", "--format", "{{.State.Health.Status}}", container]
+            )
+        if status == "healthy":
+            report.ok("Postgres container is running and healthy")
+            return True
         time.sleep(2)
 
     report.note("Postgres did not report healthy within 60s; check `docker compose logs postgres`")
+    return True
+
+
+def apply_migrations(report: Report, url: str, *, label: str) -> bool:
+    """Run migrations against `url` via an env override.
+
+    Environment variables take precedence over `.env` in pydantic-settings, so
+    the override wins without rewriting the file.
+    """
+    env = {**os.environ, "DATABASE_URL": url, "DATABASE_DIRECT_URL": url}
+    result = run(["uv", "run", "python", "scripts/migrate.py"], cwd=ROOT, check=False, env=env)
+    if result.returncode != 0:
+        report.fail(f"migrations failed on {label} ({redact_url(url)})")
+        return False
+    report.ok(f"migrations applied to {label}")
+    return True
+
+
+def provision_test_database(report: Report, choices: Choices) -> bool:
+    """Create, reset and migrate the disposable test database."""
+    local = choices.local
+    if choices.test_db == TEST_DB_URL:
+        return apply_migrations(report, choices.test_url, label="the supplied test database")
+
+    name = f"{local['db']}{TEST_DB_SUFFIX}"
+    # Reset so the last-admin tests run instead of skipping on a leftover admin.
+    # One statement per `-c`: PostgreSQL wraps a multi-statement simple query in
+    # an implicit transaction, and DROP DATABASE cannot run inside one.
+    result = run(
+        [
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "postgres",
+            "psql",
+            "-U",
+            local["user"],
+            "-d",
+            "postgres",
+            "-c",
+            f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE);',
+            "-c",
+            f'CREATE DATABASE "{name}" OWNER "{local["user"]}";',
+        ],
+        cwd=ROOT,
+        check=False,
+    )
+    if result.returncode != 0:
+        report.fail(f"could not create the {name} database (see output above)")
+        return False
+    report.ok(f"reset the {name} test database")
+
+    test_url = compose_database_url(
+        local["user"], local["password"], "localhost", local["port"], name
+    )
+    return apply_migrations(report, test_url, label="the test database")
+
+
+def setup_databases(report: Report, *, choices: Choices, test_db_enabled: bool) -> bool:
+    """Bring up whatever the two answers require."""
+    print("\n[5/6] Databases")
+
+    if test_db_enabled and not choices.needs_docker and not choices.test_db_explicit:
+        report.note("no local container is needed for this configuration")
+
+    if choices.needs_docker:
+        started = start_local_container(report)
+    else:
+        report.skip(f"no local container needed — {choices.docker_reason}")
+        started = True
+    if not started:
+        return False
+
+    # Prove a remote URL works now rather than failing later with a typo.
+    cloud_ok = choices.app_db != APP_DB_CLOUD or apply_migrations(
+        report, choices.direct_url, label="the cloud database"
+    )
+    if not cloud_ok:
+        return False
+
+    if choices.test_db == TEST_DB_URL:
+        return provision_test_database(report, choices)
+    if choices.test_db == TEST_DB_DOCKER:
+        if not test_db_enabled:
+            report.skip("test database skipped (--no-db)")
+            return True
+        return provision_test_database(report, choices)
+    report.skip("test database skipped; the slow suite will not run locally")
     return True
 
 
@@ -372,28 +815,70 @@ def verify(report: Report, *, full: bool) -> bool:
 # =============================================================================
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Set up a development environment for The Daily Tea.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Examples:\n"
-            "  uv run python scripts/setup.py            first-time setup\n"
+            "  uv run python scripts/setup.py            first-time setup (asks)\n"
+            "  uv run python scripts/setup.py --db cloud --database-url postgresql://...\n"
+            "  uv run python scripts/setup.py --db local --test-db docker\n"
+            "  uv run python scripts/setup.py --db cloud --test-db skip   no Docker\n"
             "  uv run python scripts/setup.py --force    regenerate .env\n"
-            "  uv run python scripts/setup.py --no-db    use an existing database\n"
             "  uv run python scripts/setup.py --check    report only, change nothing\n"
         ),
     )
     parser.add_argument("--force", action="store_true", help="Regenerate .env.")
-    parser.add_argument("--no-db", action="store_true", help="Do not start Postgres.")
-    parser.add_argument("--require-docker", action="store_true", help="Fail if Docker is absent.")
+    parser.add_argument(
+        "--db",
+        choices=[APP_DB_LOCAL, APP_DB_CLOUD, APP_DB_NONE],
+        help="Where the app connects. Default: ask, else local.",
+    )
+    parser.add_argument(
+        "--database-url",
+        help="Cloud/remote Postgres URL. Implies --db cloud.",
+    )
+    parser.add_argument(
+        "--direct-database-url",
+        help="Unpooled URL for migrations (required when the main URL is pooled).",
+    )
+    parser.add_argument(
+        "--test-db",
+        choices=[TEST_DB_DOCKER, TEST_DB_SKIP, TEST_DB_URL],
+        help="Where the disposable test suite connects. Default: ask, else derived.",
+    )
+    parser.add_argument(
+        "--test-db-url",
+        help="URL for the test database. Implies --test-db url.",
+    )
+    parser.add_argument(
+        "--no-db",
+        action="store_true",
+        help="Leave the database alone (alias for --db none).",
+    )
+    parser.add_argument(
+        "--no-input",
+        action="store_true",
+        help="Never prompt; use the flags and their defaults.",
+    )
     parser.add_argument("--full", action="store_true", help="Also run the frontend type check.")
     parser.add_argument(
         "--check",
         action="store_true",
         help="Report what is missing without installing anything.",
     )
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.no_db and not args.db:
+        args.db = APP_DB_NONE
+    if args.database_url and not args.db:
+        args.db = APP_DB_CLOUD
+    if args.test_db_url and not args.test_db:
+        args.test_db = TEST_DB_URL
 
     print("The Daily Tea — development setup")
     print(f"Repository: {ROOT}")
@@ -402,11 +887,21 @@ def main(argv: list[str] | None = None) -> int:
 
     report = Report()
 
-    if not check_prerequisites(report, require_docker=args.require_docker):
+    # Prompt only for a human at a terminal: a piped or agent-driven run must
+    # never block on stdin.
+    interactive = sys.stdin.isatty() and not args.check and not args.no_input
+    current = read_env(ROOT / ".env")
+
+    if interactive:
+        print("\nTwo questions decide which databases this checkout uses.")
+    choices = gather_choices(report, args=args, interactive=interactive, current=current)
+    if report.failed:
+        return report_summary(report, 1)
+
+    if not check_prerequisites(report, choices=choices):
         return report_summary(report, 1)
 
     if args.check:
-        # Report what would be installed, without doing it.
         for label, path in [
             ("Python dependencies", ROOT / ".venv"),
             ("Frontend dependencies", ROOT / "frontend" / "node_modules"),
@@ -418,13 +913,18 @@ def main(argv: list[str] | None = None) -> int:
                 report.note(f"{label} missing; run without --check to create it")
         return report_summary(report, 0 if not report.failed else 1)
 
+    if args.no_db:
+        # `--db none` already routes around every database step in
+        # configure_env and setup_databases; nothing else changes.
+        report.note("database configuration and containers left untouched (--no-db)")
+
     if not install_python(report):
         return report_summary(report, 1)
     if not install_node(report):
         return report_summary(report, 1)
-    if not configure_env(report, force=args.force):
+    if not configure_env(report, choices=choices, force=args.force):
         return report_summary(report, 1)
-    if not start_database(report, enabled=not args.no_db):
+    if not setup_databases(report, choices=choices, test_db_enabled=True):
         return report_summary(report, 1)
 
     verified = verify(report, full=args.full)
