@@ -112,8 +112,21 @@ The rules the DDL references. Each needs a test.
     diff; schema.md generated". Draft it, do not merge without review (gated).
 
 ## Progress
-- 2026-10-09: task scaffolded from TASK-0005 §5A/§6. Not started; waiting on
-  the user's Data API check (finding A).
+- 2026-10-09: task scaffolded from TASK-0005 §5A/§6.
+- 2026-10-09: **finding A answered — Data API is OFF / not exposed.** Cloud
+  applies are unblocked.
+- 2026-10-09: split agreed — land migrations first, then code rules, in this task.
+- 2026-10-09: **d1 applied and verified** (commit `a7e4b44`). Backfill proven with
+  a seeded source (`degraded`/7/`{"cursor":"abc"}` survived the move);
+  downgrade restores it; both directions re-run as no-ops. Local head
+  `d1a1b2c3d4e5`.
+- 2026-10-09: **d2 applied and verified** (commit `c7991b0`). 11 composite FKs,
+  every parent unique `(id, user_id)`, the 11 superseded single-column FKs
+  dropped, and the 3 documented SET NULL exceptions kept. Proven with seeded
+  data: Alice's profile linked to Bob's source is **rejected by the database**
+  (`profile_sources_source_id_user_fkey`); the same-tenant link succeeds;
+  downgrade restores the old FKs and preserves rows. Local head `d2b2c3d4e5f6`.
+  `make verify-fast` green after each of d1 and d2 (174 tests).
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-NNNN` appends one `### ` line per domain.
@@ -138,14 +151,22 @@ The rules the DDL references. Each needs a test.
   evidence: <test file + run>
 
 ## Blockers
-- **Finding A (user action):** Supabase Data API exposure on the shared box
-  must be answered before d1–d8 are applied to the cloud.
+- **Finding A resolved 2026-10-09:** Data API is OFF / not exposed. No schema
+  move or grants work is needed; the core migrations stay in `public`.
 
 ## Terminal Status
-- **Current state:** NOT_STARTED (scaffolded 2026-10-09)
-- **Next action:** user answers finding A, then implement d1
+- **Current state:** IN_PROGRESS — d1, d2 landed and verified; d3–d8 next
+- **Next action:** d3 (canonical_url), then d4–d8, then the code rules
 - **PR:**
 - **Merge commit:**
+
+## Artifacts (in progress)
+
+- `backend/migrations/versions/20261009_1200_d1a1b2c3d4e5_source_state_split.py`
+  (d1, applied, verified)
+- `backend/migrations/versions/20261009_1230_d2b2c3d4e5f6_tenant_scoped_user_id.py`
+  (d2, applied, verified)
+- `backend/app/config.py`, `backend/tests/test_config.py` (blocking fix)
 
 ## Verification
 
