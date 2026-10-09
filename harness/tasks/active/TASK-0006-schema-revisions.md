@@ -4,7 +4,7 @@ title: "schema: apply the reviewed revisions (d1-d8) + composer/retention rules"
 owner: ""
 branch: "task-0006-schema-revisions"
 base: "92704aa9ddd0dae0f45a22dc76b665788d736c31"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "foundation"
 depends_on: ["TASK-0005"]
 created: "2026-10-09"
@@ -168,9 +168,17 @@ The rules the DDL references. Each needs a test.
   syntax error. It was hidden behind a now-false "item_versions does not exist
   yet" premise. The query now also matches composite FKs, which `d2` made the
   common case.
-- 2026-10-09: `make verify-fast`: **209 passed, 6 skipped**; seam gate passed
-  (recorded `composition`/`schema` recalls); scrub caught an email-like string
-  in this task file, fixed.
+- 2026-10-09: **docs sync (g) + ADR-0004 (h) done** (commit `7174012`).
+  `data-model.md` (cut counters, window clock, seen-once + canonical_url,
+  composite FKs, `source_state`, retention floor), `composition.md` (duplicate
+  step, `duplicate_of` reason code, rows-vs-counters), `KNOWN-ISSUES.md`
+  (RESOLVED for `absolute_expires_at`; OPEN for the `schema.md` drift, with the
+  specifics), and a drift warning at the head of `schema.md` so readers are not
+  misled before it is regenerated. ADR-0004 drafted for finding M. Every
+  factual claim was re-verified against the live database (see the assertions).
+  `docs/schema.md` was **not** regenerated: that is ADR-0004 step 3, a
+  standalone reviewed change, and the doc-trigger for `composition/` (a new
+  reason code) is satisfied since `duplicate_of` is in the reason-code table.
 - 2026-10-09: **finding A answered — Data API is OFF / not exposed.** Cloud
   applies are unblocked.
 - 2026-10-09: split agreed — land migrations first, then code rules, in this task.
@@ -227,14 +235,31 @@ The rules the DDL references. Each needs a test.
   move or grants work is needed; the core migrations stay in `public`.
 
 ## Terminal Status
-- **Current state:** migrations d1–d10 landed and applied to local, cloud and
-  test DBs, all at `d10d0e1f2a3b`; code rules (a)(b)(f) landed tests-first;
-  (c)(d)(e) are documented stubs. `make verify-full` green (246 passed).
-- **Next action:** the docs sync (g)/(h) + ADR-0004, and to record the
-  pre-existing `absolute_expires_at` bug in `docs/KNOWN-ISSUES.md`.
-  Rules (c)(d)(e) move to a follow-up task when `app/services/` is built.
+- **Current state:** READY_FOR_REVIEW. Migrations d1–d10 committed and applied
+  to local, cloud and test DBs (all at `d10d0e1f2a3b`). Code rules (a)(b)(f)
+  implemented tests-first; (c)(d)(e) are documented stubs behind premise guards.
+  Docs synced; ADR-0004 drafted.
+- **Verification:** `make verify-full` green — 246 passed, 6 skipped, exit 0
+  (ruff, Pyrefly, import-linter, seam gate, scrub, svelte-check, Vitest,
+  Playwright).
+- **Next action:** review. Then, separately: regenerate `docs/schema.md`
+  (ADR-0004 step 3), and build `app/services/` to unblock rules (c)(d)(e).
 - **PR:**
 - **Merge commit:**
+
+## Follow-ups (not in this task)
+
+1. **Regenerate `docs/schema.md` from the database** — ADR-0004 step 3, its own
+   reviewed change. The CI half (schema diff) can land independently and needs
+   no ORM models.
+2. **Build `app/services/`** (retention, compose) to unblock rules (c) retention
+   floor, (d) compose `FOR UPDATE`, (e) single `next_compose_at` owner. The stubs in
+   `backend/tests/test_composition_pending.py` fail loudly when either file
+   appears, so they cannot be forgotten.
+3. **`sources.config_hash` partial unique** already enforces US-6; the
+   restore-on-refollow *behaviour* (find the archived row and un-archive it
+   instead of inserting) is still to be written, expected with the source
+   service.
 
 ## Artifacts (in progress)
 
