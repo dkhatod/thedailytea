@@ -123,7 +123,7 @@ The rules the DDL references. Each needs a test.
 - 2026-10-09: **d3–d8 applied and verified** (commit `326010b`). Full chain builds
   a fresh database; from-scratch and incremental builds are **byte-identical**
   (398 lines). Behaviour proven with seeded data: cross-tenant FK rejected,
-  empty reasons rejected, `Carol@X.test`/`carol@x.test` collide, A→B→A keeps
+  empty reasons rejected, mixed-case duplicate emails collide, A→B→A keeps
   latest=A, duplicate active `dedupe_key` rejected, `layout_schema` generated.
   Local head `d8b8c9d0e1f2`.
 - 2026-10-09: idempotency guards consolidated into `backend/migrations/_guards.py`
@@ -141,6 +141,8 @@ The rules the DDL references. Each needs a test.
   pre-existing and was not touched.
 
 ## Recall
+### 2026-10-09T17:14:39+00:00 composition: none
+### 2026-10-09T17:14:39+00:00 schema: none
 <!-- `harness recall --domain D --for TASK-NNNN` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 

@@ -15,8 +15,10 @@ Two sensors, deliberately:
   schema actually has. Bites in `verify-full`/CI, where a migration and the
   registry could disagree.
 
-`item_versions` does not exist yet — it lands in sub-project 3 — so today both
-assert the registry is consistent with an empty set.
+`item_versions` landed in the baseline migration (c3d4e5f6a7b8), so the slow
+sensor now runs against a real table instead of short-circuiting. It must see
+**composite** foreign keys too: `d2` rewrote these to `(item_version_id,
+user_id)`, and matching only on the local column name would miss them.
 """
 
 from __future__ import annotations
@@ -111,13 +113,19 @@ def test_retention_registry_matches_migration_foreign_keys() -> None:
 async def test_retention_registry_covers_every_table_that_references_item_versions(
     session: AsyncSession,
 ) -> None:
-    """The live schema must agree with the registry, not just the migrations."""
+    """The live schema must agree with the registry, not just the migrations.
+
+    `item_versions` exists now (baseline c3d4e5f6a7b8), so this runs for real.
+    The query matches on `confrelid`, which catches both single-column and
+    composite foreign keys pointing at the table — the `d2` rewrite made the
+    latter the common case.
+    """
     item_versions_exists = await session.scalar(
         text("SELECT to_regclass(:t) IS NOT NULL"), {"t": ITEM_VERSIONS}
     )
     if not item_versions_exists:
-        # Sub-project 3 creates the table. Until then a non-empty registry would
-        # name tables that do not exist, which is worse than an empty one.
+        # Pre-sub-project-3 databases. A non-empty registry would name tables
+        # that do not exist, which is worse than an empty one.
         assert frozenset() == RETENTION_REGISTRY, (
             "RETENTION_REGISTRY is non-empty but item_versions does not exist yet"
         )
@@ -127,7 +135,7 @@ async def test_retention_registry_covers_every_table_that_references_item_versio
         text(
             "SELECT DISTINCT conrelid::regclass::text AS table_name"
             " FROM pg_constraint"
-            " WHERE contype = 'f' AND confrelid = :t::regclass"
+            " WHERE contype = 'f' AND confrelid = CAST(:t AS regclass)"
         ),
         {"t": ITEM_VERSIONS},
     )
