@@ -181,6 +181,7 @@ so a future ranker needs no schema change.
     | `source_runs` | prune older runs; keep the most recent run per source |
     | `worker_heartbeat` | delete rows whose `last_beat_at` is older than a few intervals |
     | `audit_log` | keep (append-only, small); archive by date only if it grows |
+    | `invites` | delete expired **unused** rows; used rows are kept as the "who joined via which invite" record |
     | `profile_item_seen` | keep by default; prune is opt-in insurance (below) |
     | `sessions` | delete expired or revoked rows |
   - **The `profile_item_seen` prune is insurance, off by default.** The seen
