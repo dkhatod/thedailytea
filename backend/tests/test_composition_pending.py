@@ -1,8 +1,16 @@
 """Composer and retention rules that need their services to exist first.
 
-**These are documented stubs, not skipped-by-accident tests.** TASK-0006's
-remaining code rules (external review findings D, E, L) need components that
-are still empty packages:
+**These are documented stubs, not skipped-by-accident tests.**
+
+**Ownership: these three rules belong to sub-project 3 (Composition), not to
+foundation.** `docs/ARCHITECTURE.md` §7 assigns "composer, rankers, reasons,
+editions, retention" to sub-project 3; TASK-0006 (which added this file) is a
+foundation task. The rules arrived here because the external review
+(TASK-0005) named them together, not because they share a task boundary. When
+`app/services/` is built, these tests move to that sub-project's task and this
+file is deleted — they are not foundation debt.
+
+The rules need components that are still empty packages:
 
 - **(D) retention floor.** Never prune an item's latest version; keep the prune
   floor above the longest allowed window plus a margin, and retry a compose
@@ -21,8 +29,8 @@ lands, rather than passing vacuously. That is the same pattern
 `test_retention.py` used while `item_versions` did not exist yet: state the
 premise, and assert against it.
 
-Do not delete this module. When a service lands, move its test into that
-service's test file and delete the stub here.
+Do not delete this module without writing those tests for real. When a service
+lands, move its test into that service's test file and delete the stub here.
 """
 
 from __future__ import annotations
@@ -49,7 +57,8 @@ def test_retention_service_is_still_unwritten() -> None:
 
     When `app/services/retention.py` appears, this fails on purpose: it is the
     signal that the retention-floor tests must be written for real, against the
-    service, and this stub removed.
+    service, and this stub removed. Ownership transfers to sub-project 3
+    (Composition) at that point.
     """
     service = _prerequisite("services/retention.py")
     assert not service.exists(), (

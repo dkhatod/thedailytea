@@ -1,7 +1,7 @@
 ---
 id: TASK-0004
 title: "migrations: baseline the remaining 15 tables + close cloud drift"
-owner: ""
+owner: "dkhatod"
 branch: "task-0004-baseline-migration"
 status: READY_FOR_REVIEW
 subproject: "foundation"

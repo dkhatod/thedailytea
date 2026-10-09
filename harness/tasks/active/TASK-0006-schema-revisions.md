@@ -1,7 +1,7 @@
 ---
 id: TASK-0006
 title: "schema: apply the reviewed revisions (d1-d8) + composer/retention rules"
-owner: ""
+owner: "dkhatod"
 branch: "task-0006-schema-revisions"
 base: "92704aa9ddd0dae0f45a22dc76b665788d736c31"        # HEAD sha at task creation; the gate diffs base..HEAD
 status: READY_FOR_REVIEW
@@ -260,15 +260,35 @@ The rules the DDL references. Each needs a test.
 
 ## Follow-ups (not in this task)
 
-1. **Build `app/services/`** (retention, compose) to unblock rules (c) retention
-   floor, (d) compose `FOR UPDATE`, (e) single `next_compose_at` owner. The stubs in
-   `backend/tests/test_composition_pending.py` fail loudly when either file
-   appears, so they cannot be forgotten.
-2. **`sources.config_hash` partial unique** already enforces US-6; the
+**Rules (c)(d)(e) are out of scope for this task.** They belong to
+**sub-project 3 (Composition)** per `docs/ARCHITECTURE.md` §7 ("composer,
+rankers, reasons, editions, **retention**"), not to foundation, where this task
+sits. Each is a property of a component that does not exist yet:
+
+| Rule | Needs | Sub-project |
+| --- | --- | --- |
+| (c) retention floor: never prune an item's latest version; floor above the longest window; retry compose once on `23503` | the retention job | 3 (retention) |
+| (d) compose `FOR UPDATE` on the profile row, for edition-number allocation | the composer | 3 (composer) |
+| (e) one owner for `next_compose_at`; worker skips and records an invalid timezone | the composer + the API's schedule/timezone writes | 3 + 5 |
+
+They were bundled here because the external review named them together, not
+because they share a task boundary. Building them now would mean inventing the
+composer and the retention job inside a foundation task, which is the scope
+creep the sub-project split exists to prevent.
+
+**Handling:** the tests stay in `backend/tests/test_composition_pending.py` as
+named skips behind premise guards, so the rules are documented where their
+implementer will look and cannot be forgotten when `app/services/` appears. The
+module docstring records the ownership transfer. No code changes are needed for
+this task.
+
+Other follow-ups:
+
+1. **`sources.config_hash` partial unique** already enforces US-6; the
    restore-on-refollow *behaviour* (find the archived row and un-archive it
    instead of inserting) is still to be written, expected with the source
-   service.
-3. **The section-2 ER diagram is still hand-drawn**, so a new table can be
+   service (sub-project 2).
+2. **The section-2 ER diagram is still hand-drawn**, so a new table can be
    documented in section 3 and missing from the diagram. Accepted limitation in
    ADR-0004; revisit if it drifts.
 

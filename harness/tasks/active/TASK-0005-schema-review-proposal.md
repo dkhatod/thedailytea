@@ -1,7 +1,7 @@
 ---
 id: TASK-0005
 title: "schema: full context + issue proposal for external review"
-owner: ""
+owner: "dkhatod"
 branch: "task-0005-schema-review-proposal"
 status: IN_PROGRESS
 subproject: "foundation"
