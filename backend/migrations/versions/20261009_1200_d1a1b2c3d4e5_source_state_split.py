@@ -39,6 +39,16 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql as pgsql
 
+from migrations._guards import (
+    column_exists as _column_exists,
+)
+from migrations._guards import (
+    index_exists as _index_exists,
+)
+from migrations._guards import (
+    table_exists as _table_exists,
+)
+
 # revision identifiers, used by Alembic.
 revision = "d1a1b2c3d4e5"
 down_revision = "c3d4e5f6a7b8"
@@ -47,36 +57,6 @@ depends_on = None
 
 _TABLE = "source_state"
 _MOVED = ("health", "consecutive_failures", "next_fetch_at", "state")
-
-
-def _table_exists(conn: sa.Connection, table: str) -> bool:
-    row = conn.execute(
-        sa.text(
-            "SELECT 1 FROM information_schema.tables"
-            " WHERE table_schema = 'public' AND table_name = :t"
-        ),
-        {"t": table},
-    ).first()
-    return row is not None
-
-
-def _column_exists(conn: sa.Connection, table: str, column: str) -> bool:
-    row = conn.execute(
-        sa.text(
-            "SELECT 1 FROM information_schema.columns"
-            " WHERE table_schema = 'public' AND table_name = :t AND column_name = :c"
-        ),
-        {"t": table, "c": column},
-    ).first()
-    return row is not None
-
-
-def _index_exists(conn: sa.Connection, name: str) -> bool:
-    row = conn.execute(
-        sa.text("SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = :n"),
-        {"n": name},
-    ).first()
-    return row is not None
 
 
 def upgrade() -> None:
@@ -206,7 +186,7 @@ def downgrade() -> None:
         op.drop_table(_TABLE)
 
     # Recreate the check constraint that travelled with `health`.
-    conn.execute(sa.text("ALTER TABLE sources DROP CONSTRAINT IF EXISTS sources_health_check"))
+    op.execute(sa.text("ALTER TABLE sources DROP CONSTRAINT IF EXISTS sources_health_check"))
     op.create_check_constraint(
         "sources_health_check",
         "sources",

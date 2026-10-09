@@ -48,6 +48,16 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
+from migrations._guards import (
+    column_exists as _column_exists,
+)
+from migrations._guards import (
+    constraint_exists as _constraint_exists,
+)
+from migrations._guards import (
+    index_exists as _index_exists,
+)
+
 # revision identifiers, used by Alembic.
 revision = "d2b2c3d4e5f6"
 down_revision = "d1a1b2c3d4e5"
@@ -135,36 +145,6 @@ def _backfill_sql(child: str, parent: str, col: str) -> sa.UpdateBase:
         .scalar_subquery()
     )
     return sa.update(child_t).values(user_id=picked).where(child_t.c.user_id.is_(None))
-
-
-def _column_exists(conn: sa.Connection, table: str, column: str) -> bool:
-    return (
-        conn.execute(
-            sa.text(
-                "SELECT 1 FROM information_schema.columns"
-                " WHERE table_schema='public' AND table_name=:t AND column_name=:c"
-            ),
-            {"t": table, "c": column},
-        ).first()
-        is not None
-    )
-
-
-def _constraint_exists(conn: sa.Connection, name: str) -> bool:
-    return (
-        conn.execute(sa.text("SELECT 1 FROM pg_constraint WHERE conname=:n"), {"n": name}).first()
-        is not None
-    )
-
-
-def _index_exists(conn: sa.Connection, name: str) -> bool:
-    return (
-        conn.execute(
-            sa.text("SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname=:n"),
-            {"n": name},
-        ).first()
-        is not None
-    )
 
 
 def upgrade() -> None:
