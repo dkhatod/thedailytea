@@ -592,7 +592,7 @@ CREATE TABLE jobs (
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     user_id UUID,
-    result JSON,
+    result JSONB,
     PRIMARY KEY (id),
     CHECK ((attempts >= 0)),
     CHECK ((kind <> ''::text)),

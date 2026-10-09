@@ -30,7 +30,9 @@ users ─┬─ sessions
   first-start defaults.
 - `audit_log`: append-only record of admin actions (actor, action, target,
   time; no content). **Admin content reads through admin routes also write a
-  row here.**
+  row here.** The row outlives its actor: `actor_id` is nullable and becomes
+  `NULL` when the account is deleted, so the action, target and time survive.
+  A null `actor_id` is expected, not a bug.
 - `worker_heartbeat`: one row per worker with a last-beat time.
 
 ## 3. Papers

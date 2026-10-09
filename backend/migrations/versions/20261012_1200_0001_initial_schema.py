@@ -792,7 +792,7 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("user_id", sa.Uuid(), nullable=True),
-        sa.Column("result", sa.JSON(), nullable=True),
+        sa.Column("result", pgsql.JSONB(), nullable=True),
         sa.PrimaryKeyConstraint("id"),
         sa.CheckConstraint(
             "state IN ('pending', 'running', 'succeeded', 'failed', 'dead')",

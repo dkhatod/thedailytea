@@ -12,6 +12,7 @@ Each test proves one fix landed as a *database* rule, not a code promise:
 - F6  `updated_at` is maintained by a trigger, not by convention.
 - F7  an item version appears at most once per edition.
 - F8  `reasons` must hold `{kind, code, params}` objects.
+- JSON columns are `jsonb`, never `json` (`ADR-0003`: `jobs.result jsonb`).
 
 Every expected failure runs inside a SAVEPOINT (`session.begin_nested()`), so
 the rows seeded earlier in the same transaction survive the rollback. A plain
@@ -406,3 +407,27 @@ async def test_valid_reasons_are_accepted(session: AsyncSession) -> None:
         {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
     )
     assert inserted is not None, "valid reasons must be accepted"
+
+
+async def test_json_columns_are_jsonb(session: AsyncSession) -> None:
+    """No column is the `json` type. `jsonb` is the project convention.
+
+    `sa.JSON()` renders a plain `json` column, which does not support the
+    `jsonb` operators or GIN indexes. Both `jobs.result` and `jobs.payload` are
+    read back and queried, so `json` is never the intent here.
+    """
+    offenders = (
+        (
+            await session.execute(
+                text(
+                    "SELECT table_name || '.' || column_name"
+                    " FROM information_schema.columns"
+                    " WHERE table_schema = 'public' AND data_type = 'json'"
+                    " ORDER BY 1"
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert offenders == [], f"columns must be jsonb, not json: {offenders}"
