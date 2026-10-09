@@ -479,32 +479,91 @@ def cmd_recall(a) -> int:
 # ---------- digest ----------
 
 
+def _date(ts) -> str:
+    return (ts or "")[:10]
+
+
 def cmd_digest(a) -> int:
     window = CFG.get("digest", {}).get("window_days", 7)
     promoted_keys = _load_promoted()
     stats = _occurrence_stats()
     by_domain: dict[str, int] = {}
-    unpromoted: list[dict] = []
+    candidates: dict[str, dict] = {}
+    total = 0
     for e in _iter_inbox(window_days=window):
         if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
             continue
+        total += 1
         d = e.get("domain", "general")
         by_domain[d] = by_domain.get(d, 0) + 1
-        if e.get("type") in ("lesson", "failure"):
-            unpromoted.append(e)
+        if e.get("type") not in ("lesson", "failure"):
+            continue
+        k = _issue_key(e)
+        # One line per issue; the most recent capture represents it, and the
+        # total (whole inbox) is the occurrence count.
+        prev = candidates.get(k)
+        if prev is None or (e.get("ts", "") >= prev.get("ts", "")):
+            candidates[k] = e
+
+    recurring = [
+        (s, e) for s, e in candidates.items() if stats.get(s, {}).get("occurrences", 1) > 1
+    ]
+    recurring.sort(key=lambda x: (-stats[x[0]]["occurrences"], x[1].get("ts", "")))
+    recurring_summaries = {s for s, _ in recurring}
+    singles = [e for s, e in candidates.items() if s not in recurring_summaries]
 
     lines = [f"# Harness digest — last {window} days", ""]
-    lines.append("## Volume by domain")
-    for d, n in sorted(by_domain.items(), key=lambda x: -x[1]):
-        lines.append(f"- {d}: {n}")
+    lines.append(
+        f"{total} captures across {len(by_domain)} domains; "
+        f"{len(candidates)} unique lesson/failure candidates "
+        f"({len(recurring)} recurring)."
+    )
     lines.append("")
-    lines.append("## Unpromoted lessons / failures (xN = times the same summary recurred)")
-    if unpromoted:
-        for e in unpromoted:
-            n = stats.get(e.get("summary") or "", {}).get("occurrences", 1)
-            lines.append(f"- [{e.get('domain')}] ({e.get('task')}) \u00d7{n} {e.get('summary')}")
+
+    lines.append("## Volume by domain")
+    lines.append("")
+    lines.append("| domain | captures |")
+    lines.append("|---|---:|")
+    for d, n in sorted(by_domain.items(), key=lambda x: (-x[1], x[0])):
+        lines.append(f"| {d} | {n} |")
+    lines.append("")
+
+    lines.append("## Recurring (\u00d7N > 1)")
+    lines.append("")
+    if recurring:
+        lines.append("Same issue captured multiple times — the strongest rule candidates.")
+        lines.append("")
+        for _k, e in recurring:
+            lines.append(
+                f"- **\u00d7{stats[_k]['occurrences']}** {e.get('summary')} "
+                f"_({e.get('type')} · {e.get('task')} · {_date(e.get('ts'))})_"
+            )
     else:
-        lines.append("- (none)")
+        lines.append("(none this window)")
+    lines.append("")
+
+    lines.append("## Unpromoted candidates by domain")
+    lines.append("")
+    if singles:
+        by_dom: dict[str, list[dict]] = {}
+        for e in singles:
+            by_dom.setdefault(e.get("domain", "general"), []).append(e)
+        for d, n in sorted(by_domain.items(), key=lambda x: (-x[1], x[0])):
+            items = by_dom.get(d)
+            if not items:
+                continue
+            lines.append(f"### {d} ({n} captures)")
+            lines.append("")
+            for e in sorted(items, key=lambda x: x.get("ts", "")):
+                lines.append(
+                    f"- {e.get('summary')} "
+                    f"_({e.get('type')} · {e.get('task')} · {_date(e.get('ts'))})_"
+                )
+            lines.append("")
+    else:
+        lines.append("(none)")
+        lines.append("")
+
     text = "\n".join(lines) + "\n"
     print(text, end="")
 
@@ -550,20 +609,33 @@ def _candidates() -> list[dict]:
     return out
 
 
-def _occurrence_stats() -> dict[str, dict]:
-    """Occurrence stats per summary text over the whole inbox (unpromoted and promoted).
+def _issue_key(e: dict) -> str:
+    """Count key for a capture.
 
-    A summary that recurred across tasks is a higher-impact promotion candidate;
+    Convention: known issues carry a stable `issue:<slug>` tag. Captures of the
+    same issue then count as one (xN) regardless of wording. Without the tag,
+    the exact summary text is the key.
+    """
+    for t in e.get("tags") or []:
+        if t.startswith("issue:"):
+            return t
+    return e.get("summary") or ""
+
+
+def _occurrence_stats() -> dict[str, dict]:
+    """Occurrence stats per issue key over the whole inbox (unpromoted and promoted).
+
+    A key that recurred across tasks is a higher-impact promotion candidate;
     `promote list`, `digest` and `promote accept` all read the same stats so the
     human and the stored rule evidence cannot disagree.
     """
     stats: dict[str, dict] = {}
     for e in _iter_inbox():
-        s = e.get("summary")
-        if not s:
+        k = _issue_key(e)
+        if not k:
             continue
         st = stats.setdefault(
-            s, {"occurrences": 0, "sessions": [], "first_seen": None, "last_seen": None}
+            k, {"occurrences": 0, "sessions": [], "first_seen": None, "last_seen": None}
         )
         st["occurrences"] += 1
         task = e.get("task")
@@ -598,9 +670,9 @@ def cmd_promote(a) -> int:
         stats = _occurrence_stats()
 
         def occurrences(e: dict) -> int:
-            return stats.get(e.get("summary") or "", {}).get("occurrences", 1)
+            return stats.get(_issue_key(e), {}).get("occurrences", 1)
 
-        # Most-occurred summaries first, so high-impact candidates lead the list.
+        # Most-occurred issues first, so high-impact candidates lead the list.
         for e in sorted(cands, key=lambda x: (-occurrences(x), str(x.get("ts")))):
             key = f"{e.get('task')}@{e.get('ts')}"
             print(f"- {key}  [{e.get('domain')}]  \u00d7{occurrences(e)}  {e.get('summary')}")
@@ -622,7 +694,7 @@ def cmd_promote(a) -> int:
 
         summary = match.get("summary", "")
         st = _occurrence_stats().get(
-            summary,
+            _issue_key(match),
             {
                 "occurrences": 1,
                 "sessions": [match.get("task")],

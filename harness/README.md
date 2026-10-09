@@ -6,6 +6,44 @@ editor.
 
 Run `uv run harness/bin/harness.py <command> --help` to see the flags.
 
+## For users (humans, not agents)
+
+The harness is a **memory system for engineering lessons**. Agents write
+captures while they work; you decide which ones become committed rules. Most
+of what you will run is read-only.
+
+**What you can see**
+
+| Question | Command | What it shows |
+|---|---|---|
+| What keeps breaking? | `uv run harness/bin/harness.py digest` | Unpromoted lessons and failures from the recent inbox: recurring items (×N = captured N times) at the top, the rest grouped by domain. High-`×` items are the candidates worth turning into rules. |
+| What should become a rule? | `... harness.py promote list` | Same candidates ranked by occurrence count, with `TASK-XXX@<ts>` keys ready to accept. |
+| What rules exist? | `... harness.py rules` | The committed rules; `--show RULE-NNN` for the full record with evidence. |
+| What is being worked on? | `... harness.py task list` | Active tasks; `task show <id>` for claims, artifacts, blockers. |
+| What do I know about this area? | `... harness.py recall --domain plugins` | Promoted rules plus recent unpromoted lessons for the domain, most relevant first. Run it before starting work in an unfamiliar area. |
+
+**Counting known issues.** Counts key on a capture's `issue:<slug>` tag when it has one, otherwise on its exact summary text. When a known issue happens again, capture it with the same `issue:` tag — the ×N goes up even if the wording differs. One-off problems need no tag; give a problem a tag when you suspect it will recur.
+
+**The weekly loop (10 minutes, one designated person)**
+
+```bash
+uv run harness/bin/harness.py digest --week      # writes harness/digests/YYYY-WW.md
+uv run harness/bin/harness.py promote list       # rank the candidates
+uv run harness/bin/harness.py promote accept TASK-XXX@<ts>   # accept the good ones
+```
+
+Review each accepted rule (fill in `source_refs`), then commit the rule and
+the digest together. Rejecting candidates costs nothing; they stay in the
+inbox and reappear next week if they recur. Do not edit
+`harness/memory/rules/` directly — `promote accept` is the only writer.
+
+**What stays local**
+
+`harness-local/` (the inbox, scratch, cache) is gitignored and personal.
+Your captures never reach the repository; only the promoted rules do. You
+can inspect the raw inbox with `cat harness-local/inbox/$(date +%F).jsonl` if
+you want the unfiltered view.
+
 ## Layout
 
 | Path | Purpose |
@@ -49,7 +87,7 @@ Each line is one capture. These are grounded in real Daily Tea work
 | `type` | `failure` / `success` / `lesson` / `note` |
 | `domain` | One of the `[domains]` values in `harness.toml` |
 | `subproject` | One of the §14 sub-projects |
-| `tags` | Free tags for recall filtering |
+| `tags` | Free tags for recall filtering. Known issues get a stable `issue:<slug>` tag so recurrences count as one (×N) regardless of wording |
 | `summary` | What happened, one line |
 | `resolution` | The fix (empty for pure observations) |
 | `promoted` | `false` until the weekly promoter turns it into a rule |
@@ -105,9 +143,12 @@ gate in `check` reads that record. Exits 0.
 
 ### `digest`
 
-Prints a summary of the inbox for `digest.window_days`. Groups by domain. Lists
-the unpromoted lessons and failures, each with an occurrence count (×N = times
-the same summary recurred across the inbox). `--week` writes to
+Prints a summary of the inbox for `digest.window_days`. Sections: a volume
+by domain table, a **Recurring** section (summaries with ×N > 1, the
+strongest rule candidates, highest count first), and the remaining
+lesson/failure candidates grouped by domain. One line per unique summary:
+a recurring summary is listed once, represented by its most recent capture,
+with metadata _(type · task · date)_. `--week` writes to
 `harness/digests/YYYY-WW.md`. `--out PATH` writes to a specific path. Exits 0.
 
 ### `promote list`

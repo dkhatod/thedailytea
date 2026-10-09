@@ -180,3 +180,94 @@ def test_promoted_json_committed() -> None:
     for entry in data["promoted"]:
         # Keyed by (task, ts): re-promotion is idempotent only if both are present.
         assert {"task", "ts"} <= set(entry)
+
+
+def test_digest_recurring_and_grouping(harness_repo) -> None:
+    """Digest dedupes by summary, flags recurring, groups singles by domain."""
+    from datetime import UTC, datetime
+
+    inbox = harness_repo / "harness-local" / "inbox"
+    inbox.mkdir(parents=True)
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    entries = [
+        {
+            "ts": f"{today}T08:00:00Z",
+            "task": "TASK-AAA0001",
+            "type": "failure",
+            "domain": "ci",
+            "tags": [],
+            "summary": "broken thing broke",
+            "resolution": "fixed",
+            "promoted": False,
+        },
+        {
+            "ts": f"{today}T09:00:00Z",
+            "task": "TASK-BBB0002",
+            "type": "failure",
+            "domain": "ci",
+            "tags": [],
+            "summary": "broken thing broke",
+            "resolution": "fixed again",
+            "promoted": False,
+        },
+        {
+            "ts": f"{today}T10:00:00Z",
+            "task": "TASK-AAA0001",
+            "type": "lesson",
+            "domain": "docs",
+            "tags": [],
+            "summary": "one-off insight",
+            "resolution": "",
+            "promoted": False,
+        },
+    ]
+    (inbox / f"{today}.jsonl").write_text("\n".join(json.dumps(e) for e in entries) + "\n")
+    r = _run(harness_repo, "digest")
+    assert r.returncode == 0
+    out = r.stdout
+    assert "## Recurring" in out
+    assert "\u00d72" in out
+    # Recurring summary appears exactly once (deduped), in the recurring section.
+    assert out.count("broken thing broke") == 1
+    # Singles group under their domain header; the all-recurring domain gets none.
+    assert "### docs (1 captures)" in out
+    assert "one-off insight" in out
+    assert "### ci" not in out
+
+
+def test_issue_tag_counts_across_wordings(harness_repo) -> None:
+    """The issue: tag is the count key, so same-issue captures merge regardless of wording."""
+    for task, summary, tag in (
+        ("TASK-0001", "psql refuses drop in a txn", "issue:psql-txn"),
+        ("TASK-0002", "DROP DATABASE failed in transaction block", "issue:psql-txn"),
+        ("TASK-0003", "unrelated one-off", None),
+    ):
+        args = [
+            "capture",
+            "--task",
+            task,
+            "--type",
+            "failure",
+            "--domain",
+            "ci",
+            "--summary",
+            summary,
+        ]
+        if tag:
+            args += ["--tags", tag]
+        r = _run(harness_repo, *args)
+        assert r.returncode == 0, r.stderr
+    out = _run(harness_repo, "promote", "list").stdout
+    for s in ("psql refuses drop in a txn", "DROP DATABASE failed in transaction block"):
+        line = next(ln for ln in out.splitlines() if s in ln)
+        assert "\u00d72" in line
+    # digest shows the issue once, with the merged count
+    d = _run(harness_repo, "digest").stdout
+    lines = [ln for ln in d.splitlines() if "psql" in ln or "DROP DATABASE" in ln]
+    assert len(lines) == 1 and "\u00d72" in lines[0]
+    # accept records the merged count in the rule evidence
+    key = next(ln for ln in out.splitlines() if "psql refuses" in ln)[2:].split()[0]
+    r = _run(harness_repo, "promote", "accept", key, "--refs", "docs/x.md")
+    assert r.returncode == 0, r.stderr
+    rule = next((harness_repo / "harness" / "memory" / "rules").glob("RULE-*.json"))
+    assert json.loads(rule.read_text())["promotion_evidence"]["occurrences"] == 2
