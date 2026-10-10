@@ -266,28 +266,52 @@ def capture(args: list[str], *, cwd: Path | None = None) -> str | None:
 # =============================================================================
 
 
-def ask(prompt: str, default: str) -> str:
-    reply = input(f"  {prompt} [{default}]: ").strip()
+def ask(prompt: str, default: str, hint: str | None = None) -> str:
+    """Prompt for a value; Enter accepts `default`.
+
+    The default is shown in brackets only when it is non-empty, and `hint`
+    explains what the value is used for, so the prompt stands on its own.
+    """
+    if hint:
+        print(f"      {hint}")
+    label = f"{prompt} [{default}]" if default else prompt
+    reply = input(f"  {label}: ").strip()
     return reply or default
 
 
-def ask_secret(prompt: str, default: str) -> str:
+def ask_secret(prompt: str, default: str, hint: str | None = None) -> str:
     """Prompt without echoing. Used for passwords and connection strings."""
-    reply = getpass.getpass(f"  {prompt} [{default}]: ").strip()
+    if hint:
+        print(f"      {hint}")
+    label = f"{prompt} [{default}]" if default else prompt
+    reply = getpass.getpass(f"  {label}: ").strip()
     return reply or default
 
 
 def ask_choice(title: str, options: list[tuple[str, str]], default: str) -> str:
     print(f"\n  {title}")
     for key, label in options:
-        suffix = "   (default)" if key == default else ""
-        print(f"    [{key}] {label}{suffix}")
+        print(f"    [{key}] {label}")
     keys = ", ".join(key for key, _ in options)
     while True:
-        reply = input(f"  Choose [{default}]: ").strip() or default
+        reply = input(f"  Choose: {keys}  (Enter = {default}): ").strip()
+        reply = (reply or default).lower()
         if any(key == reply for key, _ in options):
             return reply
         print(f"  Please enter one of: {keys}")
+
+
+def ask_confirm(prompt: str, *, default: bool = True) -> bool:
+    """Ask yes/no; Enter accepts `default`."""
+    while True:
+        reply = input(f"  {prompt} (y/n, Enter = {'yes' if default else 'no'}): ").strip().lower()
+        if not reply:
+            return default
+        if reply in ("y", "yes"):
+            return True
+        if reply in ("n", "no"):
+            return False
+        print("  Please answer y or n.")
 
 
 @dataclass(frozen=True)
@@ -349,21 +373,43 @@ def gather_choices(
     direct_url = args.direct_database_url or ""
 
     if app_db == APP_DB_LOCAL and interactive:
-        print("\n  Local container settings (Enter accepts the current value).")
-        local["user"] = ask("Postgres user", local["user"])
-        local["password"] = ask_secret("Postgres password", local["password"])
-        local["db"] = ask("Database name", local["db"])
-        local["port"] = ask("Host port", local["port"])
-    elif app_db == APP_DB_LOCAL and not args.database_url:
+        # One confirmation in the common case; the four fields only appear if
+        # the user wants to change something.
+        if not ask_confirm(
+            f"Use the local container {local['user']} @ localhost:{local['port']}/"
+            f"{local['db']} (password: ******)?"
+        ):
+            print("  Local container settings — press Enter to keep a value.")
+            local["user"] = ask(
+                "Postgres user", local["user"], "who owns the app database inside the container"
+            )
+            local["password"] = ask_secret(
+                "Postgres password", local["password"], "stored in .env only; never echoed"
+            )
+            local["db"] = ask(
+                "Database name", local["db"], "the app database; the test one gets a _test suffix"
+            )
+            local["port"] = ask(
+                "Host port", local["port"], "port on your machine the container listens on"
+            )
+    elif (
+        app_db == APP_DB_LOCAL
+        and not args.database_url
+        and current.get("DATABASE_URL")
+        and "localhost" not in current["DATABASE_URL"]
+    ):
         # Non-interactive: honour an explicit URL by treating it as cloud.
-        if current.get("DATABASE_URL") and "localhost" not in current["DATABASE_URL"]:
-            app_db = APP_DB_CLOUD
-            cloud_url = current["DATABASE_URL"]
-            direct_url = current.get("DATABASE_DIRECT_URL", cloud_url)
+        app_db = APP_DB_CLOUD
+        cloud_url = current["DATABASE_URL"]
+        direct_url = current.get("DATABASE_DIRECT_URL", cloud_url)
 
     if app_db == APP_DB_CLOUD:
         if not cloud_url and interactive:
-            cloud_url = ask_secret("Connection string", current.get("DATABASE_URL", ""))
+            cloud_url = ask_secret(
+                "Connection string",
+                current.get("DATABASE_URL", ""),
+                "format: postgresql://user:password@host:port/dbname (not echoed)",
+            )
         if not cloud_url:
             report.fail("cloud database selected but no connection string was given")
         elif not is_postgres_url(cloud_url):
@@ -378,7 +424,14 @@ def gather_choices(
                     "--direct-database-url, or set DATABASE_DIRECT_URL by hand."
                 )
                 if interactive:
-                    direct_url = ask_secret("Direct connection string", cloud_url) or cloud_url
+                    direct_url = (
+                        ask_secret(
+                            "Direct connection string",
+                            cloud_url,
+                            "an unpooled connection for migrations; Enter keeps the main URL",
+                        )
+                        or cloud_url
+                    )
 
     # --- test database -------------------------------------------------------
     if args.test_db_url:
@@ -405,7 +458,11 @@ def gather_choices(
     test_url = args.test_db_url or ""
     if test_db == TEST_DB_URL:
         if not test_url and interactive:
-            test_url = ask_secret("Test database connection string", "")
+            test_url = ask_secret(
+                "Test database connection string",
+                "",
+                "format: postgresql://user:password@host:port/dbname — a throwaway database",
+            )
         if not test_url or not is_postgres_url(test_url):
             report.fail(f"test database needs a valid Postgres URL: {redact_url(test_url)}")
             test_url = ""
