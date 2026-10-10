@@ -190,6 +190,51 @@ def resolve_test_db_default(app_db: str) -> str:
     return TEST_DB_DOCKER if app_db == APP_DB_LOCAL else TEST_DB_SKIP
 
 
+def install_command(
+    tool: str,
+    *,
+    system: str,
+    has_brew: bool,
+    has_curl: bool,
+    has_apt: bool,
+    has_sudo: bool,
+) -> list[str] | None:
+    """The command to install `tool` on this machine, or None if no known method exists.
+
+    Pure, so it is tested directly. `system` is `sys.platform`; the flags are
+    which package managers are on PATH.
+    """
+    if tool == "uv":
+        if has_brew:
+            return ["brew", "install", "uv"]
+        if has_curl:
+            # The official one-line installer; a fixed string, never user input.
+            return ["sh", "-c", "curl -LsSf https://astral.sh/uv/install.sh | sh"]
+        return None
+    if tool == "node":
+        if has_brew:
+            return ["brew", "install", "node"]
+        if system.startswith("linux") and has_apt and has_sudo:
+            return ["sudo", "apt-get", "install", "-y", "nodejs", "npm"]
+        return None
+    raise ValueError(f"unknown tool: {tool}")
+
+
+def refresh_path() -> None:
+    """Prepend the standard install locations so a fresh install is visible.
+
+    The uv installer and Homebrew write binaries to these directories without
+    touching the PATH of the shell that invoked them, so `shutil.which` cannot
+    see them until the current process looks there.
+    """
+    current = os.environ.get("PATH", "").split(os.pathsep)
+    for directory in ("~/.local/bin", "~/.cargo/bin", "/opt/homebrew/bin", "/usr/local/bin"):
+        expanded = os.path.expanduser(directory)
+        if os.path.isdir(expanded) and expanded not in current:
+            current.insert(0, expanded)
+    os.environ["PATH"] = os.pathsep.join(current)
+
+
 # =============================================================================
 # Reporting
 # =============================================================================
@@ -355,7 +400,7 @@ def gather_choices(
             "Where should the app connect?",
             [
                 (APP_DB_LOCAL, "Local Docker container"),
-                (APP_DB_CLOUD, "Cloud / remote Postgres (paste a connection string)"),
+                (APP_DB_CLOUD, "Cloud / remote Postgres"),
                 (APP_DB_NONE, "Leave my database configuration alone"),
             ],
             APP_DB_LOCAL,
@@ -483,55 +528,105 @@ def gather_choices(
 # =============================================================================
 
 
-def check_prerequisites(report: Report, *, choices: Choices) -> bool:
-    """Verify the tools that must already exist. This script cannot install them.
+def ensure_tool(report: Report, tool: str, problem: str) -> bool:
+    """Try to install `tool` after `problem`, then refresh PATH.
 
-    Installing a package manager requires privileges and a choice of method, so
-    it is the one thing left to a human. Better to say so clearly than to fail
-    later with a confusing error. Docker is only inspected when an answer
-    actually needs it.
+    Returns True only if the install command ran; the caller re-checks the
+    tool, because a successful exit code is not proof the tool is usable.
+    When no known method exists for this machine, the failure message carries
+    the manual instructions so a human can finish it.
+    """
+    cmd = install_command(
+        tool,
+        system=sys.platform,
+        has_brew=shutil.which("brew") is not None,
+        has_curl=shutil.which("curl") is not None,
+        has_apt=shutil.which("apt-get") is not None,
+        has_sudo=shutil.which("sudo") is not None,
+    )
+    if cmd is None:
+        report.fail(problem)
+        if tool == "uv":
+            print(
+                "          Install:  curl -LsSf https://astral.sh/uv/install.sh | sh\n"
+                "          Or:       brew install uv\n"
+                "          Docs:     https://docs.astral.sh/uv/",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                f"          Install Node {MIN_NODE_MAJOR}+ from https://nodejs.org\n"
+                "          Or (macOS):  brew install node",
+                file=sys.stderr,
+            )
+        return False
+
+    print(f"  installing {tool} ({problem})...")
+    result = run(cmd, check=False)
+    if result.returncode != 0:
+        report.fail(f"installing {tool} failed (see output above)")
+        return False
+    refresh_path()
+    return True
+
+
+def check_prerequisites(report: Report, *, choices: Choices) -> bool:
+    """Verify uv, node and npm, installing them when a known method exists.
+
+    uv is normally installed by `scripts/setup.sh` before this script runs,
+    since this script itself runs under `uv run`; the in-script attempt covers
+    a direct `python scripts/setup.py` invocation. Docker is only inspected
+    when an answer actually needs it.
     """
     print("\n[1/6] Prerequisites")
     ok = True
 
     # uv: installs and runs Python, so nothing else works without it.
     if shutil.which("uv") is None:
-        report.fail("uv is not installed")
-        print(
-            "          Install:  curl -LsSf https://astral.sh/uv/install.sh | sh\n"
-            "          Or:       brew install uv\n"
-            "          Docs:     https://docs.astral.sh/uv/",
-            file=sys.stderr,
-        )
-        ok = False
+        ensure_tool(report, "uv", "uv is not installed")
+        if shutil.which("uv") is None:
+            report.fail("uv is still not installed after the install attempt")
+            ok = False
+        else:
+            report.ok(f"uv installed ({capture(['uv', '--version'])})")
     else:
         version = capture(["uv", "--version"]) or "unknown"
         report.ok(f"uv ({version})")
 
     # Node: the frontend build and svelte-check both need it.
-    node = capture(["node", "--version"])
-    if node is None:
-        report.fail("node is not installed")
-        print(
-            f"          Install Node {MIN_NODE_MAJOR}+ from https://nodejs.org\n"
-            "          Or (macOS):  brew install node",
-            file=sys.stderr,
-        )
-        ok = False
-    else:
+    def node_status() -> tuple[str | None, int]:
+        version = capture(["node", "--version"])
+        if version is None:
+            return None, 0
         try:
-            major = int(node.lstrip("v").split(".")[0])
+            major = int(version.lstrip("v").split(".")[0])
         except ValueError:
             major = 0
-        if major < MIN_NODE_MAJOR:
-            report.fail(f"node {node} is too old; need {MIN_NODE_MAJOR}+")
+        return version, major
+
+    version, major = node_status()
+    if version is None or major < MIN_NODE_MAJOR:
+        problem = "node is not installed" if version is None else f"node {version} is too old"
+        ensure_tool(report, "node", problem)
+        version, major = node_status()
+        if version is None or major < MIN_NODE_MAJOR:
+            report.fail(
+                f"node is still not usable after the install attempt; need {MIN_NODE_MAJOR}+"
+            )
             ok = False
         else:
-            report.ok(f"node ({node})")
+            report.ok(f"node installed ({version})")
+    else:
+        report.ok(f"node ({version})")
 
     if shutil.which("npm") is None:
-        report.fail("npm is not installed (it normally ships with Node)")
-        ok = False
+        # npm ships with Node, so reinstalling Node is the known method.
+        ensure_tool(report, "node", "npm is not installed")
+        if shutil.which("npm") is None:
+            report.fail("npm is not installed (it normally ships with Node)")
+            ok = False
+        else:
+            report.ok(f"npm installed ({capture(['npm', '--version'])})")
     else:
         report.ok(f"npm ({capture(['npm', '--version'])})")
 

@@ -20,13 +20,14 @@ whole shape. Everything else is auth, layout, or a reserved seam.
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/) and Node.js 24+. A Docker-compatible
-runtime (Docker Desktop, OrbStack, Colima, or Podman) is needed **only** if you
-choose a local container. The script says which answer required it, and never
-inspects Docker when your answers do not need it.
+No prerequisites: `make setup` installs [uv](https://docs.astral.sh/uv/) and
+Node.js 26+ if you do not already have them, then does the full setup. A
+Docker-compatible runtime (Docker Desktop, OrbStack, Colima, or Podman) is
+needed **only** if you choose a local container. The script says which answer
+required it, and never inspects Docker when your answers do not need it.
 
 ```bash
-uv run python scripts/setup.py
+make setup
 ```
 
 It asks two questions — where the app connects, and where the disposable test
@@ -37,7 +38,6 @@ safe to re-run, so it doubles as a health check:
 
 ```bash
 make setup-check      # report what is missing, change nothing
-make setup            # same as the command above
 ```
 
 A piped or agent-driven run never blocks on stdin. Answer with flags instead:
@@ -46,11 +46,6 @@ A piped or agent-driven run never blocks on stdin. Answer with flags instead:
 uv run python scripts/setup.py --db local --test-db docker      # the default
 uv run python scripts/setup.py --db cloud --database-url postgresql://...
 uv run python scripts/setup.py --db cloud --test-db skip        # no Docker at all
-```
-
-```bash
-make setup-check      # report what is missing, change nothing
-make setup            # same as the command above
 ```
 
 Then start the two development servers:

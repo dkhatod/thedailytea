@@ -234,6 +234,62 @@ def test_env_example_defaults_match_compose() -> None:
     assert template["POSTGRES_DB"] == "dailytea"
 
 
+# --------------------------------------------------------------- tool install
+
+
+def _cmd(tool: str, **env: bool | str) -> list[str] | None:
+    base: dict[str, bool | str] = {
+        "system": "darwin",
+        "has_brew": True,
+        "has_curl": True,
+        "has_apt": False,
+        "has_sudo": False,
+    }
+    base.update(env)
+    return setup.install_command(tool, **base)
+
+
+def test_install_command_prefers_brew_over_the_installer() -> None:
+    assert _cmd("uv") == ["brew", "install", "uv"]
+    assert _cmd("node") == ["brew", "install", "node"]
+
+
+def test_install_command_uv_falls_back_to_the_official_installer() -> None:
+    cmd = _cmd("uv", has_brew=False, system="linux", has_apt=True, has_sudo=True)
+    assert cmd is not None and "astral.sh/uv/install.sh" in cmd[-1]
+
+
+def test_install_command_node_uses_apt_on_linux_only() -> None:
+    assert _cmd("node", system="linux", has_brew=False, has_apt=True, has_sudo=True) == [
+        "sudo",
+        "apt-get",
+        "install",
+        "-y",
+        "nodejs",
+        "npm",
+    ]
+    # Without sudo (or on macOS without brew) there is no non-interactive way in.
+    assert _cmd("node", system="linux", has_brew=False, has_apt=True, has_sudo=False) is None
+    assert _cmd("node", has_brew=False) is None
+
+
+def test_install_command_returns_none_when_no_method_exists() -> None:
+    result = _cmd(
+        "uv",
+        has_brew=False,
+        has_curl=False,
+        has_apt=True,
+        has_sudo=True,
+        system="linux",
+    )
+    assert result is None
+
+
+def test_install_command_rejects_an_unknown_tool() -> None:
+    with pytest.raises(ValueError):
+        _cmd("docker")
+
+
 # ---------------------------------------------------------------------- choices
 
 
