@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Daily Tea — Onboarding Guide</title>
+<style>
+/* ============================================================
+   The Daily Tea — onboarding guide
+   Single file, offline. Light + dark themes via CSS variables.
+   ============================================================ */
+:root {
+  --bg: #fdfcf9;
+  --bg-soft: #f4f2ec;
+  --bg-card: #ffffff;
+  --ink: #1c1b18;
+  --ink-soft: #57544c;
+  --ink-faint: #8a867c;
+  --line: #dcd8cd;
+  --accent: #7a4b2a;          /* newspaper brown */
+  --accent-soft: #f0e6dc;
+  --green: #3e6b4f;
+  --green-soft: #e3efe7;
+  --amber: #8a6d1f;
+  --amber-soft: #f6efd8;
+  --red: #8c3b32;
+  --red-soft: #f5e4e1;
+  --blue: #34586e;
+  --blue-soft: #e1ecf3;
+  --code-bg: #f0ede5;
+  --shadow: 0 1px 3px rgba(28, 27, 24, 0.08);
+  --t-users: #eef3f8;  --t-users-b: #9db4c8;
+  --t-papers: #e9f2ea; --t-papers-b: #8fb89d;
+  --t-pool: #fbf3dd;   --t-pool-b: #d3b96f;
+  --t-editions: #f5e6e4; --t-editions-b: #c98f88;
+  --t-instance: #eee9f4; --t-instance-b: #a99bc0;
+}
+html[data-theme="dark"] {
+  --bg: #171613;
+  --bg-soft: #1f1e1a;
+  --bg-card: #232219;
+  --bg-card: #23221e;
+  --ink: #e8e5dc;
+  --ink-soft: #b0aca0;
+  --ink-faint: #7d7a70;
+  --line: #3b3931;
+  --accent: #d9a06b;
+  --accent-soft: #3a2f24;
+  --green: #7fb894;  --green-soft: #223528;
+  --amber: #d8b45e;  --amber-soft: #37301c;
+  --red: #d98a80;    --red-soft: #3a2422;
+  --blue: #86aec6;   --blue-soft: #213341;
+  --code-bg: #2b2a23;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --t-users: #213341;  --t-users-b: #4a637a;
+  --t-papers: #223528; --t-papers-b: #4a7259;
+  --t-pool: #37301c;   --t-pool-b: #7d6b3a;
+  --t-editions: #3a2422; --t-editions-b: #7a4a44;
+  --t-instance: #2c2837; --t-instance-b: #5d5274;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+code, pre, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
+
+/* ---------- layout ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 20px;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--line);
+}
+.topbar .masthead {
+  font-family: ui-serif, Georgia, serif;
+  font-size: 1.15rem; font-weight: 700; letter-spacing: 0.02em;
+}
+.topbar .spacer { flex: 1; }
+.topbar button {
+  border: 1px solid var(--line); background: var(--bg-card); color: var(--ink);
+  border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 0.85rem;
+}
+.topbar button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.topbar .hint { font-size: 0.75rem; color: var(--ink-faint); }
+
+.wrap { display: flex; align-items: flex-start; max-width: 1500px; margin: 0 auto; }
+nav.toc {
+  position: sticky; top: 53px;
+  width: 230px; flex: 0 0 230px;
+  max-height: calc(100vh - 53px); overflow-y: auto;
+  padding: 24px 14px 24px 18px;
+  border-right: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+nav.toc a { display: block; color: var(--ink-soft); text-decoration: none; padding: 4px 8px; border-radius: 5px; }
+nav.toc a:hover { background: var(--bg-soft); color: var(--ink); }
+nav.toc a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+main { flex: 1; min-width: 0; padding: 28px clamp(18px, 4vw, 48px) 80px; }
+section { margin-bottom: 56px; scroll-margin-top: 70px; }
+h1 { font-family: ui-serif, Georgia, serif; font-size: clamp(1.6rem, 4vw, 2.3rem); margin: 0 0 8px; line-height: 1.2; }
+h2 { font-family: ui-serif, Georgia, serif; font-size: 1.5rem; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 1.08rem; margin: 26px 0 8px; }
+p { margin: 8px 0; }
+.lead { font-size: 1.08rem; color: var(--ink-soft); max-width: 68ch; }
+.kicker { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 4px; }
+
+/* ---------- cards & tags ---------- */
+.card { background: var(--bg-card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; box-shadow: var(--shadow); margin: 14px 0; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.tag { display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; padding: 2px 9px; border-radius: 999px; vertical-align: middle; }
+.tag.must { background: var(--accent-soft); color: var(--accent); }
+.tag.implemented { background: var(--green-soft); color: var(--green); }
+.tag.designed { background: var(--amber-soft); color: var(--amber); }
+.tag.notstarted { background: var(--red-soft); color: var(--red); }
+.tag.info { background: var(--blue-soft); color: var(--blue); }
+.reality { font-weight: 700; color: var(--green); }
+.intent { font-weight: 700; color: var(--amber); border-bottom: 2px dashed var(--amber); }
+
+/* ---------- code ---------- */
+pre {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 12px 14px; overflow-x: auto; font-size: 0.84rem; line-height: 1.5; margin: 10px 0;
+}
+code { font-size: 0.88em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+pre code { background: none; padding: 0; }
+.cite { color: var(--ink-faint); font-size: 0.82em; }
+
+/* ---------- tables ---------- */
+.tablewrap { overflow-x: auto; }
+code { overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.9rem; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--bg-soft); }
+
+/* ---------- figures ---------- */
+figure { margin: 18px 0; }
+figcaption { font-size: 0.85rem; color: var(--ink-soft); margin-top: 8px; }
+.legend { font-size: 0.8rem; color: var(--ink-faint); margin-top: 4px; }
+.diagram-box { background: var(--bg-card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; overflow-x: auto; }
+.diagram-box svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+svg text { fill: var(--ink); }
+svg .lbl-soft { fill: var(--ink-soft); }
+svg .lbl-faint { fill: var(--ink-faint); }
+svg .edge { stroke: var(--ink-faint); stroke-width: 1.4; fill: none; }
+svg .edge-thick { stroke: var(--accent); stroke-width: 2; fill: none; }
+svg .box { stroke-width: 1.4; }
+svg .node-dim { opacity: 0.25; }
+svg .node-hot { stroke: var(--accent); stroke-width: 3; }
+
+/* ---------- golden path steps ---------- */
+.gp-step { border-left: 3px solid var(--line); padding: 10px 16px; margin: 14px 0; border-radius: 0 8px 8px 0; background: var(--bg-card); transition: opacity 0.25s, border-color 0.25s; }
+.gp-step.dim { opacity: 0.35; }
+.gp-step.hot { border-left-color: var(--accent); }
+.gp-step .num { font-weight: 700; color: var(--accent); margin-right: 8px; }
+details { background: var(--bg-card); border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; }
+details summary { cursor: pointer; padding: 10px 14px; font-weight: 600; }
+details[open] summary { border-bottom: 1px solid var(--line); }
+details .body { padding: 4px 14px 14px; }
+
+/* ---------- glossary ---------- */
+.term { text-decoration: underline dotted var(--accent) 1.5px; text-underline-offset: 3px; cursor: help; position: relative; }
+.term .tip {
+  display: none; position: absolute; bottom: calc(100% + 8px); left: 0; width: 300px;
+  background: var(--ink); color: var(--bg); padding: 8px 12px; border-radius: 8px;
+  font-size: 0.8rem; line-height: 1.45; z-index: 30; font-weight: 400; text-decoration: none;
+}
+.term:hover .tip, .term:focus .tip { display: block; }
+
+/* ---------- focus mode ---------- */
+body.focus-mode section:not(.active) { opacity: 0.18; transition: opacity 0.3s; }
+body.focus-mode section.active { font-size: 1.1em; }
+section.active { transition: opacity 0.3s; }
+
+/* ---------- misc ---------- */
+.footer { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 16px; font-size: 0.82rem; color: var(--ink-faint); }
+ul { margin: 8px 0; padding-left: 22px; }
+li { margin: 4px 0; }
+.warn { background: var(--amber-soft); border-left: 3px solid var(--amber); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.ok { background: var(--green-soft); border-left: 3px solid var(--green); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+@media (max-width: 900px) {
+  nav.toc { display: none; }
+  .wrap { display: block; }
+}
+@media (max-width: 520px) {
+  .topbar .hint { display: none; }
+}
+@media print {
+  .topbar, nav.toc { display: none; }
+  body { background: #fff; color: #000; }
+  details { border: none; }
+  details summary { list-style: none; }
+  section { page-break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="masthead">The Daily Tea</span>
+  <span style="font-size:0.8rem; color:var(--ink-faint);">onboarding guide</span>
+  <span class="spacer"></span>
+  <button id="focus-btn" aria-pressed="false" title="Dim all sections except the one in view. Arrow keys move between sections.">Focus</button>
+  <button id="theme-btn" aria-pressed="false">Dark</button>
+  <span class="hint">Focus: &larr;/&rarr; move &middot; Esc exit</span>
+</div>
+<div class="wrap">
+<nav class="toc" aria-label="Sections">
+  <a href="#s1">1 &middot; The 60-second picture</a>
+  <a href="#s2">2 &middot; Repo map</a>
+  <a href="#s3">3 &middot; Golden path: an edition</a>
+  <a href="#s4">4 &middot; Architecture &amp; boundaries</a>
+  <a href="#s5">5 &middot; Dev workflow</a>
+  <a href="#s6">6 &middot; Auth &amp; roles</a>
+  <a href="#s7">7 &middot; The plugin system</a>
+  <a href="#s8">8 &middot; The composer, in depth</a>
+  <a href="#s9">9 &middot; Data model</a>
+  <a href="#s10">10 &middot; The harness</a>
+  <a href="#s11">11 &middot; Current state</a>
+  <a href="#s12">12 &middot; Keep in mind as you code</a>
+  <a href="#s13">13 &middot; Glossary &amp; open questions</a>
+</nav>
+<main>
+
+<!-- ================= 1. SIXTY SECONDS ================= -->
+<section id="s1">
+  <div class="kicker">Section 1</div>
+  <h1>The 60-second picture</h1>
+  <p class="lead">The Daily Tea is a <strong>finite, transparent, user-configured, self-hostable</strong>
+  newspaper aggregator. You pick sources and a schedule. A background worker fetches them into a
+  pool. A deterministic composer selects from the pool into an <em>edition</em> — a newspaper with a
+  beginning and an end. No infinite scroll. Every item can answer "why am I here?"; every omission can
+  answer "why was I left out?" <span class="cite">README.md:5</span></p>
+  <p>It is a <strong>modular monolith</strong>: one repo, deployed as four containers —
+  <code>web</code> (SvelteKit), <code>api</code> (FastAPI), <code>worker</code> (background jobs, same
+  image as the api), and <code>postgres</code>. The browser talks only to SvelteKit; FastAPI lives on
+  the internal network. <span class="cite">docs/ARCHITECTURE.md:130</span></p>
+
+  <figure>
+    <div class="diagram-box">
+      <svg viewBox="0 0 860 260" role="img" aria-label="System overview: five boxes">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--ink-faint)"/>
+          </marker>
+        </defs>
+        <rect x="20" y="80" width="150" height="70" rx="10" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+        <text x="95" y="110" text-anchor="middle" font-size="15" font-weight="700">Browser</text>
+        <text x="95" y="130" text-anchor="middle" font-size="11" class="lbl-soft">session cookie</text>
+
+        <rect x="230" y="80" width="150" height="70" rx="10" class="box" fill="var(--t-users)" stroke="var(--t-users-b)"/>
+        <text x="305" y="110" text-anchor="middle" font-size="15" font-weight="700">web</text>
+        <text x="305" y="130" text-anchor="middle" font-size="11" class="lbl-soft">SvelteKit, SSR</text>
+
+        <rect x="440" y="25" width="150" height="66" rx="10" class="box" fill="var(--t-papers)" stroke="var(--t-papers-b)"/>
+        <text x="515" y="53" text-anchor="middle" font-size="14" font-weight="700">api</text>
+        <text x="515" y="71" text-anchor="middle" font-size="11" class="lbl-soft">FastAPI, CRUD, enqueue</text>
+
+        <rect x="440" y="130" width="150" height="66" rx="10" class="box" fill="var(--t-instance)" stroke="var(--t-instance-b)"/>
+        <text x="515" y="158" text-anchor="middle" font-size="14" font-weight="700">worker</text>
+        <text x="515" y="176" text-anchor="middle" font-size="11" class="lbl-soft">jobs, plugins, compose</text>
+
+        <rect x="660" y="80" width="170" height="70" rx="10" class="box" fill="var(--t-pool)" stroke="var(--t-pool-b)"/>
+        <text x="745" y="110" text-anchor="middle" font-size="15" font-weight="700">Postgres</text>
+        <text x="745" y="130" text-anchor="middle" font-size="11" class="lbl-soft">data, jobs, sessions</text>
+
+        <line x1="170" y1="115" x2="228" y2="115" class="edge" marker-end="url(#arr)"/>
+        <text x="199" y="105" text-anchor="middle" font-size="10" class="lbl-soft">cookie</text>
+        <line x1="380" y1="98" x2="438" y2="70" class="edge" marker-end="url(#arr)"/>
+        <text x="408" y="72" text-anchor="middle" font-size="10" class="lbl-soft">internal</text>
+        <line x1="380" y1="132" x2="438" y2="160" class="edge" marker-end="url(#arr)"/>
+        <text x="408" y="156" text-anchor="middle" font-size="10" class="lbl-soft">internal</text>
+        <line x1="590" y1="58" x2="690" y2="95" class="edge" marker-end="url(#arr)"/>
+        <line x1="590" y1="163" x2="690" y2="128" class="edge" marker-end="url(#arr)"/>
+        <text x="640" y="196" text-anchor="middle" font-size="10" class="lbl-soft">plugins &rarr; shared fetch layer &rarr; internet</text>
+      </svg>
+    </div>
+    <figcaption>The five actors. All configuration, schedule, and layout decisions live in the database as user-owned JSON — never in code. <span class="cite">docs/ARCHITECTURE.md:160</span></figcaption>
+  </figure>
+
+  <h3>Must know (7)</h3>
+  <ol>
+    <li><strong>Repo scoping.</strong> Every repository query takes a <code>user_id</code>. Construction enforces it: a repository cannot be built without one. <span class="cite">backend/app/repositories/base.py:42</span></li>
+    <li><strong>Immutability.</strong> <code>editions</code> and <code>item_versions</code> are never updated. Append-only history. <span class="cite">docs/data-model.md:121</span></li>
+    <li><strong>Composite FKs.</strong> Child tables reference <code>(id, user_id)</code> on parents, so a cross-tenant link is a foreign-key violation, not a bug to test against. <span class="cite">docs/data-model.md:121</span></li>
+    <li><strong>Structured reasons.</strong> Reasons are <code>{kind, code, params}</code> — data, never prose. A ranker without a reason is rejected. <span class="cite">docs/composition.md:100</span></li>
+    <li><strong>Plugin boundary.</strong> Plugins import only the SDK. Network only via <code>ctx.http</code>. <span class="cite">AGENTS.md:52</span></li>
+    <li><strong>FastAPI is internal.</strong> The browser never talks to it. <span class="cite">docs/ARCHITECTURE.md:137</span></li>
+    <li><strong>Fail small.</strong> A failing source degrades its own slot. It never fails a run, an edition, or another user. <span class="cite">docs/data-model.md:85</span></li>
+  </ol>
+</section>
+
+<!-- ================= 2. REPO MAP ================= -->
+<section id="s2">
+  <div class="kicker">Section 2</div>
+  <h2>2 &middot; Repo map</h2>
+  <p>Top-level layout, and what each part owns. The backend is layered: <code>api</code>/<code>worker</code>
+  entry points &rarr; services &rarr; repositories (the only SQL) &rarr; Postgres. <span class="cite">docs/ARCHITECTURE.md:144</span></p>
+
+  <div class="tablewrap"><table>
+    <tr><th>Path</th><th>Owns</th><th>Notes</th></tr>
+    <tr><td><code>backend/app/main.py</code></td><td>FastAPI entry point</td><td><code>/healthz</code>, <code>/readyz</code>, JSON logging with secret redaction. Internal network only. <span class="cite">main.py:97</span></td></tr>
+    <tr><td><code>backend/app/worker.py</code></td><td>Worker entry point</td><td>Boots, registers plugins, beats <code>worker_heartbeat</code> every 15 s. Refuses to start without <code>RUN_WORKER=1</code>. <span class="cite">worker.py:27</span></td></tr>
+    <tr><td><code>backend/app/migrations.py</code></td><td>Migration runner</td><td><code>alembic upgrade head</code> under a Postgres advisory lock. <span class="cite">migrations.py:91</span></td></tr>
+    <tr><td><code>backend/app/config.py</code></td><td>Typed settings</td><td>Pydantic settings from env. <code>DATABASE_DIRECT_URL</code> for migrations/worker. <span class="cite">config.py:50</span></td></tr>
+    <tr><td><code>backend/app/core/auth/</code></td><td>Auth core</td><td>Argon2 passwords, 256-bit session tokens (SHA-256 digest stored), session rules, role operations. <span class="cite">core/auth/tokens.py:22</span></td></tr>
+    <tr><td><code>backend/app/composition/</code></td><td>Composer</td><td>Pure selection pipeline (window, seen, duplicate, cap) plus content hashing. No I/O. <span class="cite">composition/pipeline.py:153</span></td></tr>
+    <tr><td><code>backend/app/plugins/</code></td><td>Plugin host + SDK</td><td>Discovery and loading; a failing plugin is skipped, never fatal. <span class="cite">plugins/host.py:47</span></td></tr>
+    <tr><td><code>backend/app/repositories/</code></td><td>SQL layer</td><td><code>BaseRepository</code> scopes every query to one user. <span class="cite">repositories/base.py:35</span></td></tr>
+    <tr><td><code>backend/app/{api/v1, rankers, fetch, features}/</code></td><td>Empty packages</td><td>Reserved seams for the next sub-projects. <span class="cite">docs/extension-seams.md</span></td></tr>
+    <tr><td><code>backend/migrations/versions/</code></td><td>One baseline migration</td><td><code>20261012_1200_0001_initial_schema.py</code> — all 19 tables in revision <code>000000000001</code>. <span class="cite">docs/adr/0005-baseline-squash-and-invariant-fixes.md</span></td></tr>
+    <tr><td><code>backend/tests/</code></td><td>Tests</td><td>Real Postgres, never SQLite. Invariant tests assert scoping and the retention registry. <span class="cite">docs/testing-and-deployment.md:5</span></td></tr>
+    <tr><td><code>frontend/</code></td><td>SvelteKit app</td><td>Minimal skeleton today: one landing page, print-ready shell. Svelte 5. <span class="cite">frontend/src/routes/+page.svelte:1</span></td></tr>
+    <tr><td><code>plugins/rss/</code></td><td>First-party RSS plugin</td><td>Manifest plus a fetch stub. Real fetch arrives in sub-project 2. <span class="cite">plugins/rss/plugin.toml:7</span></td></tr>
+    <tr><td><code>scripts/</code></td><td>Operator scripts</td><td><code>setup.py</code> (bootstrap), <code>migrate.py</code>, <code>check_scaffold.py</code>. <span class="cite">scripts/check_scaffold.py:26</span></td></tr>
+    <tr><td><code>harness/</code></td><td>Agent harness</td><td>Command contract, tasks, rules, memory. See section 10.</td></tr>
+    <tr><td><code>docs/</code></td><td>Design documents</td><td>Each spoke owns its content; the doc map is the index. <span class="cite">docs/ARCHITECTURE.md:163</span></td></tr>
+    <tr><td><code>Makefile</code></td><td>Verification gates</td><td><code>verify-fast</code> (linters, tests, scaffold) and <code>verify-full</code> (adds e2e, OpenAPI drift, Docker boot). <span class="cite">Makefile:18</span></td></tr>
+  </table></div>
+
+  <div class="card">
+    <strong>Scaffold status.</strong> <code>scripts/check_scaffold.py</code> reports <strong>16/20 pieces</strong> present.
+    The four missing pieces are all step 13: <code>scripts/export_openapi.py</code>, <code>scripts/validate_catalog.py</code>,
+    <code>scripts/validate_layouts.py</code>, and <code>openapi.json</code>. <code>make verify-fast</code> fails until the
+    scaffold is complete. <span class="cite">scripts/check_scaffold.py:95, Makefile:13</span>
+  </div>
+
+  <h3>Where the answers live</h3>
+  <p>One doc per question. When you are unsure, start here, not in code.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Question</th><th>Answered in</th></tr>
+    <tr><td>Why is the system shaped this way?</td><td><code>docs/ARCHITECTURE.md</code> — and the decisions behind it, <code>docs/adr/</code> (0001&ndash;0005).</td></tr>
+    <tr><td>What is in the database, exactly?</td><td><code>docs/schema.md</code> (generated DDL — the contract) with <code>docs/data-model.md</code> for the rules.</td></tr>
+    <tr><td>How does an edition get composed?</td><td><code>docs/composition.md</code> — pipeline stages, cut records, reasons.</td></tr>
+    <tr><td>How do user flows work end to end?</td><td><code>docs/user-flows.md</code> — onboarding, reading, deletion, admin.</td></tr>
+    <tr><td>How do I add a source type?</td><td><code>docs/plugins.md</code> — and <code>docs/extension-seams.md</code> for what is reserved.</td></tr>
+    <tr><td>How do I write and run tests?</td><td><code>docs/testing-and-deployment.md</code> — real Postgres, golden files, fixtures.</td></tr>
+    <tr><td>What are the API and auth boundaries?</td><td><code>docs/auth-and-api.md</code>.</td></tr>
+  </table></div>
+</section>
+
+<!-- ================= 3. GOLDEN PATH ================= -->
+<section id="s3">
+  <div class="kicker">Section 3</div>
+  <h2>3 &middot; Golden path: how an edition is delivered</h2>
+  <p>The scenario every other flow hangs off: a user's paper is composed on schedule and read back
+  years later unchanged. Each step is tagged <span class="tag implemented">IMPLEMENTED</span> (code exists, cited)
+  or <span class="tag designed">DESIGNED</span> (docs specify it; code not yet built).
+  Use the buttons to walk the steps.</p>
+
+  <figure>
+    <div class="diagram-box">
+      <svg id="gp-svg" viewBox="0 0 900 300" role="img" aria-label="Golden path diagram">
+        <defs>
+          <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--ink-faint)"/>
+          </marker>
+        </defs>
+        <g id="gp-n1"><rect x="20" y="30" width="140" height="64" rx="10" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+          <text x="90" y="57" text-anchor="middle" font-size="13" font-weight="700">1 &middot; user</text>
+          <text x="90" y="76" text-anchor="middle" font-size="10.5" class="lbl-soft">creates paper</text></g>
+        <g id="gp-n2"><rect x="200" y="30" width="150" height="64" rx="10" class="box" fill="var(--t-users)" stroke="var(--t-users-b)"/>
+          <text x="275" y="52" text-anchor="middle" font-size="13" font-weight="700">2 &middot; api</text>
+          <text x="275" y="70" text-anchor="middle" font-size="10.5" class="lbl-soft">writes jobs</text>
+          <text x="275" y="84" text-anchor="middle" font-size="10.5" class="lbl-soft">ingest + compose</text></g>
+        <g id="gp-n3"><rect x="400" y="30" width="160" height="64" rx="10" class="box" fill="var(--t-instance)" stroke="var(--t-instance-b)"/>
+          <text x="480" y="52" text-anchor="middle" font-size="13" font-weight="700">3 &middot; worker</text>
+          <text x="480" y="70" text-anchor="middle" font-size="10.5" class="lbl-soft">claims jobs, runs</text>
+          <text x="480" y="84" text-anchor="middle" font-size="10.5" class="lbl-soft">plugins</text></g>
+        <g id="gp-n4"><rect x="610" y="30" width="160" height="64" rx="10" class="box" fill="var(--t-pool)" stroke="var(--t-pool-b)"/>
+          <text x="690" y="52" text-anchor="middle" font-size="13" font-weight="700">4 &middot; pool</text>
+          <text x="690" y="70" text-anchor="middle" font-size="10.5" class="lbl-soft">items + item_versions</text>
+          <text x="690" y="84" text-anchor="middle" font-size="10.5" class="lbl-soft">(append-only)</text></g>
+        <g id="gp-n5"><rect x="400" y="150" width="160" height="64" rx="10" class="box" fill="var(--t-editions)" stroke="var(--t-editions-b)"/>
+          <text x="480" y="172" text-anchor="middle" font-size="13" font-weight="700">5 &middot; edition</text>
+          <text x="480" y="190" text-anchor="middle" font-size="10.5" class="lbl-soft">frozen snapshot +</text>
+          <text x="480" y="204" text-anchor="middle" font-size="10.5" class="lbl-soft">structured reasons</text></g>
+        <g id="gp-n6"><rect x="200" y="150" width="150" height="64" rx="10" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+          <text x="275" y="172" text-anchor="middle" font-size="13" font-weight="700">6 &middot; reader</text>
+          <text x="275" y="190" text-anchor="middle" font-size="10.5" class="lbl-soft">reads edition only,</text>
+          <text x="275" y="204" text-anchor="middle" font-size="10.5" class="lbl-soft">never the pool</text></g>
+        <line x1="160" y1="62" x2="198" y2="62" class="edge" marker-end="url(#arr2)"/>
+        <line x1="350" y1="62" x2="398" y2="62" class="edge" marker-end="url(#arr2)"/>
+        <line x1="560" y1="62" x2="608" y2="62" class="edge" marker-end="url(#arr2)"/>
+        <line x1="690" y1="94" x2="500" y2="148" class="edge" marker-end="url(#arr2)"/>
+        <line x1="400" y1="182" x2="352" y2="182" class="edge" marker-end="url(#arr2)"/>
+      </svg>
+    </div>
+    <figcaption>The one flow to trace: paper &rarr; jobs &rarr; ingest &rarr; compose &rarr; frozen edition &rarr; reading. <span class="cite">docs/user-flows.md:79</span></figcaption>
+  </figure>
+
+  <p style="margin-bottom:0;">
+    <button class="gp-nav" data-step="0" style="border:1px solid var(--line); background:var(--bg-card); color:var(--ink); border-radius:6px; padding:5px 12px; cursor:pointer;">&larr;</button>
+    <span id="gp-status" style="margin:0 12px; font-size:0.9rem;">Step 1 of 6</span>
+    <button class="gp-nav" data-step="1" style="border:1px solid var(--line); background:var(--bg-card); color:var(--ink); border-radius:6px; padding:5px 12px; cursor:pointer;">&rarr;</button>
+    <button id="gp-all" style="border:1px solid var(--line); background:var(--bg-card); color:var(--ink); border-radius:6px; padding:5px 12px; cursor:pointer; margin-left:10px;">Show all</button>
+  </p>
+
+  <div class="gp-step" data-step="1" id="gp-s1">
+    <span class="num">1</span><strong>The user creates a paper.</strong>
+    <span class="tag designed">DESIGNED</span><br>
+    One transaction creates the user, the first paper, the chosen sources, and the first jobs. The
+    user sees a "preparing" page that polls for the first edition. This is the most complex write in
+    the MVP: it touches four tables in one transaction.
+    <span class="cite">docs/user-flows.md:23</span>
+    <details><summary>Why it matters</summary><div class="body">It is the only place that writes across four tables in one transaction. Test it end to end; assert that a failed compose leaves no half-written user.</div></details>
+  </div>
+  <div class="gp-step" data-step="2" id="gp-s2">
+    <span class="num">2</span><strong>Due papers enqueue work.</strong>
+    <span class="tag designed">DESIGNED</span><br>
+    The scheduler tick polls <code>profiles.next_compose_at</code>. When a paper is due, it enqueues
+    <code>ingest_source</code> jobs a lead time (default 15 min) before compose, plus a
+    <code>compose_profile</code> job. Dedupe keys per profile and slot mean ticks never double-enqueue.
+    <span class="cite">docs/user-flows.md:79, docs/composition.md:10</span>
+    <details><summary>Reality check</summary><div class="body">The worker today registers plugins and writes heartbeats; the scheduler tick and job claiming are not built yet. The <code>jobs</code> table and the dedupe index exist in the schema. <span class="cite">backend/app/worker.py:27, docs/schema.md:561</span></div></details>
+  </div>
+  <div class="gp-step" data-step="3" id="gp-s3">
+    <span class="num">3</span><strong>Ingest: plugins fetch into the pool.</strong>
+    <span class="tag implemented">IMPLEMENTED</span><br>
+    Each ingest job runs the source's plugin. The plugin returns valid items or a typed failure —
+    nothing else. Items land as stable <code>items</code> rows with append-only <code>item_versions</code>.
+    A changed content hash adds a version; a row is never updated.
+    <span class="cite">backend/app/plugins/host.py:54, backend/app/plugins/sdk.py:95, backend/app/composition/versions.py:38</span>
+    <details><summary>The plugin boundary</summary><div class="body">Plugins import only the SDK. Their only route to the network is <code>ctx.http</code>, the shared fetch layer (SSRF-guarded). A plugin that fails to load is skipped with a reason, never fatal to the worker. <span class="cite">AGENTS.md:52, backend/app/plugins/host.py:1</span></div></details>
+  </div>
+  <div class="gp-step" data-step="4" id="gp-s4">
+    <span class="num">4</span><strong>Compose: a pure, deterministic function.</strong>
+    <span class="tag implemented">PARTIAL</span><br>
+    The composer is a pure function: frozen layout, source snapshot, pool, seen set, and an injected
+    clock in; an edition plus decision records out. Per section: feed match, window, seen filter,
+    duplicate check, claim check, rank, cap. It does no I/O and records its version.
+    <span class="cite">docs/composition.md:19</span>
+    <details><summary>What exists in code</summary><div class="body"><code>composition/pipeline.py</code> implements steps 2&ndash;5 (window, seen, cross-source duplicate by canonical URL, cap) as a pure <code>select()</code>. Feed match, ranking, and claim checks are designed but not built; the stage list is closed — a new stage is a core change with an ADR. <span class="cite">backend/app/composition/pipeline.py:153, docs/composition.md:47</span></div></details>
+  </div>
+  <div class="gp-step" data-step="5" id="gp-s5">
+    <span class="num">5</span><strong>The edition is frozen.</strong>
+    <span class="tag designed">DESIGNED</span><br>
+    One transaction writes the edition, <code>edition_items</code>, <code>edition_cuts</code>, new
+    <code>profile_item_seen</code> rows, then advances <code>next_compose_at</code>. Failure rolls back —
+    no half-written editions. The edition stores the frozen layout, a frozen source snapshot (without
+    secrets), and the composer version.
+    <span class="cite">docs/composition.md:133, docs/data-model.md:65</span>
+  </div>
+  <div class="gp-step" data-step="6" id="gp-s6">
+    <span class="num">6</span><strong>Reading: editions only.</strong>
+    <span class="tag designed">DESIGNED</span><br>
+    The reading path never queries the pool. A past edition renders identically years later, even if
+    sources change, plugins update, or the pool prunes. The frozen layout and the <code>RESTRICT</code>
+    foreign keys make that true. HTML is fully readable without JavaScript.
+    <span class="cite">docs/user-flows.md:122</span>
+    <details><summary>Reality check</summary><div class="body">The frontend is a placeholder landing page today ("No editions yet."). The real edition view arrives in sub-project 4. <span class="cite">frontend/src/routes/+page.svelte:1</span></div></details>
+  </div>
+  <figure>
+    <div class="diagram-box">
+      <svg viewBox="0 0 900 230" role="img" aria-label="Item lifecycle: source, pool, edition, seen, retention">
+        <defs>
+          <marker id="arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--ink-faint)"/>
+          </marker>
+        </defs>
+        <rect x="20" y="50" width="150" height="64" rx="10" class="box" fill="var(--t-papers)" stroke="var(--t-papers-b)"/>
+        <text x="95" y="76" text-anchor="middle" font-size="13" font-weight="700">source</text>
+        <text x="95" y="94" text-anchor="middle" font-size="10.5" class="lbl-soft">plugin + config</text>
+
+        <rect x="240" y="50" width="190" height="64" rx="10" class="box" fill="var(--t-pool)" stroke="var(--t-pool-b)"/>
+        <text x="335" y="72" text-anchor="middle" font-size="13" font-weight="700">items &amp; item_versions</text>
+        <text x="335" y="90" text-anchor="middle" font-size="10.5" class="lbl-soft">the pool — append-only</text>
+        <text x="335" y="104" text-anchor="middle" font-size="10.5" class="lbl-soft">identity never resets</text>
+
+        <rect x="500" y="50" width="190" height="64" rx="10" class="box" fill="var(--t-editions)" stroke="var(--t-editions-b)"/>
+        <text x="595" y="72" text-anchor="middle" font-size="13" font-weight="700">edition</text>
+        <text x="595" y="90" text-anchor="middle" font-size="10.5" class="lbl-soft">frozen items + cuts</text>
+        <text x="595" y="104" text-anchor="middle" font-size="10.5" class="lbl-soft">+ structured reasons</text>
+
+        <rect x="750" y="50" width="130" height="64" rx="10" class="box" fill="var(--t-users)" stroke="var(--t-users-b)"/>
+        <text x="815" y="76" text-anchor="middle" font-size="13" font-weight="700">seen</text>
+        <text x="815" y="94" text-anchor="middle" font-size="10.5" class="lbl-soft">per paper</text>
+
+        <line x1="170" y1="82" x2="238" y2="82" class="edge" marker-end="url(#arr4)"/>
+        <text x="204" y="72" text-anchor="middle" font-size="10" class="lbl-soft">ingest</text>
+        <line x1="430" y1="82" x2="498" y2="82" class="edge" marker-end="url(#arr4)"/>
+        <text x="464" y="72" text-anchor="middle" font-size="10" class="lbl-soft">compose</text>
+        <line x1="690" y1="82" x2="748" y2="82" class="edge" marker-end="url(#arr4)"/>
+        <text x="719" y="72" text-anchor="middle" font-size="10" class="lbl-soft">shown</text>
+
+        <!-- retention prune: dashed edge back from below -->
+        <path d="M 595 114 L 595 175 L 335 175 L 335 116" class="edge" stroke-dasharray="5 4" marker-end="url(#arr4)"/>
+        <text x="465" y="196" text-anchor="middle" font-size="10.5" class="lbl-soft">retention prunes versions no edition pins — the RESTRICT edge on edition_items is what keeps that safe</text>
+
+        <text x="450" y="28" text-anchor="middle" font-size="11" class="lbl-faint">The reader sees the right-hand half. The left-hand half exists only so the right half can be exact.</text>
+      </svg>
+    </div>
+    <figcaption>The data flow behind the golden path. Ingest appends, compose selects, the edition freezes, seen records. <span class="cite">docs/data-model.md:47, docs/composition.md:133</span></figcaption>
+  </figure>
+</section>
+
+<!-- ================= 4. ARCHITECTURE ================= -->
+<section id="s4">
+  <div class="kicker">Section 4</div>
+  <h2>4 &middot; Architecture &amp; boundaries</h2>
+
+  <h3>Two entry points, one codebase</h3>
+  <p><code>api</code> and <code>worker</code> run the <strong>same backend image</strong> with different
+  commands. "Worker is just the backend" is fair shorthand: they share the package, the services, and
+  the repositories. The split exists because a long compose should not hold an HTTP worker, and several
+  worker containers can claim jobs concurrently (<code>FOR UPDATE SKIP LOCKED</code>).
+  <span class="cite">docs/ARCHITECTURE.md:131, docs/data-model.md:111</span></p>
+  <div class="card">
+    <strong>The worker guard.</strong> The worker refuses to start without <code>RUN_WORKER=1</code>:
+    a stray <code>python -m app.worker</code> must not claim jobs from a run the operator did not mean
+    to start. <span class="cite">backend/app/worker.py:116</span>
+  </div>
+
+  <h3>Layering, enforced by import-linter</h3>
+  <ul>
+    <li><code>api</code> and <code>worker</code> are thin entry points that call <strong>services</strong>, where all domain logic lives.</li>
+    <li>Services call <strong>repositories</strong> — the only code that touches SQL. Repositories enforce per-user scoping at construction.</li>
+    <li><strong>Plugins</strong> import only the plugin SDK. The shared fetch layer is their only route to the network.</li>
+    <li>The <strong>ranker / DecisionProvider</strong> interface sits beside the composer, so swapping rules for a model touches nothing else.</li>
+    <li><code>core</code> never imports <code>features</code>; features never import each other.</li>
+  </ul>
+  <p class="cite">docs/ARCHITECTURE.md:144&ndash;155</p>
+
+  <h3>Secrets in logs: redacted at the root logger</h3>
+  <p>Structured JSON logs carry a request ID on every line. A redaction filter is attached at the
+  <strong>root logger</strong>, so a secret that reaches <code>logger.info</code> is masked before it can
+  reach any handler — including handlers on child loggers. Never log secrets or item content.
+  <span class="cite">backend/app/main.py:40, AGENTS.md (Hard invariants)</span></p>
+
+  <h3>Two database URLs</h3>
+  <p><code>DATABASE_URL</code> is what the api connects with. <code>DATABASE_DIRECT_URL</code> is what
+  migrations and the worker use. The reason: Supabase's transaction-mode pooler (port 6543) does not
+  support session-level advisory locks, so migrations must go direct. The runner warns if the direct
+  URL looks pooled, and refuses to take the advisory lock across a pooled connection.
+  <span class="cite">backend/app/config.py:89, backend/app/migrations.py:51, docs/testing-and-deployment.md:56</span></p>
+</section>
+
+<!-- ================= 5. DEV WORKFLOW ================= -->
+<section id="s5">
+  <div class="kicker">Section 5</div>
+  <h2>5 &middot; Dev workflow</h2>
+  <p>The day-to-day loop: run the stack, verify your work, never touch a remote
+  database for routine development.</p>
+
+  <h3>Getting a running stack</h3>
+  <p><code>scripts/setup.py</code> bootstraps everything: it checks prerequisites,
+  installs pinned Python (3.13) and Node (24+), configures <code>.env</code> from
+  <code>.env.example</code>, sets up the databases, and runs the verification gates.
+  A Docker-compatible runtime is needed <strong>only if you choose the local
+  container</strong>, which is the default: <code>docker compose up postgres</code>.
+  Nothing in the workflow requires owning a database.</p>
+  <div class="card"><strong>Database choices, in the documented preference order.</strong>
+  1. A local container (default — no questions about whose worker claimed a job).
+  2. A personal installed Postgres.
+  3. A personal remote database.
+  The shared Supabase box is a <strong>test box, not a development database</strong>: it
+  exists so a change can be checked against a hosted runtime without Docker, and its
+  contents are disposable. <span class="cite">docs/testing-and-deployment.md:36</span></div>
+
+  <h3>Your first hour, exactly</h3>
+  <div class="card">
+    <strong>Prereqs:</strong> <code>uv</code> and Node 24+; a Docker runtime only if you pick the local container (the default). <span class="cite">README.md:21</span>
+    <ol>
+      <li><code>uv run python scripts/setup.py --db local --test-db docker</code> — asks nothing (piped-safe flags), installs pinned Python, syncs deps, creates <code>.env</code> with a generated <code>SECRETS_KEY</code>, brings up Postgres, and <strong>verifies by running the test suite and architecture contracts</strong>. Safe to re-run. <span class="cite">README.md:29</span></li>
+      <li>Start the two dev servers: <code>uv run uvicorn app.main:create_app --factory --reload</code> (API :8000) and <code>cd frontend &amp;&amp; npm run dev</code> (web :5173). <span class="cite">README.md:52</span></li>
+      <li><code>make setup-check</code> — reports what is missing, changes nothing.</li>
+      <li><code>make verify-fast</code> — the gate you will run before every handoff.</li>
+    </ol>
+  </div>
+
+  <h3>Two gates</h3>
+  <div class="tablewrap"><table>
+    <tr><th>Command</th><th>Runs</th></tr>
+    <tr><td><code>make verify-fast</code> <span class="cite">Makefile:18</span></td><td>check-scaffold, ruff, Pyrefly, import-linter, pytest (fast), svelte-check, harness check and scrub.</td></tr>
+    <tr><td><code>make verify-full</code> <span class="cite">Makefile:36</span></td><td>Everything in verify-fast, plus Vitest, Playwright, the OpenAPI/client drift check, pip-audit, npm audit, zizmor, gitleaks, and the Docker build-and-boot check.</td></tr>
+  </table></div>
+  <p>The <code>harness task update &lt;id&gt; --status READY_FOR_REVIEW</code> command runs
+  <code>verify-fast</code> automatically and refuses the transition on failure. CI is the
+  hard gate; the local gates are the fast signal.</p>
+
+  <h3>Testing rules that are easy to miss</h3>
+  <ul>
+    <li><strong>Real Postgres in tests.</strong> Never SQLite, never a remote database. Queue semantics, <code>SKIP LOCKED</code>, <code>RESTRICT</code> rules, and retention are Postgres behaviors. CI uses a service container; locally use the compose Postgres with a separate test database.</li>
+    <li><strong>Contract tests for every plugin and ranker</strong> (valid items or a typed failure; a reason for every item).</li>
+    <li><strong>Composer golden files.</strong> A fixed pool, layout, seen set, and clock must yield byte-identical editions. Determinism is tested, not assumed.</li>
+    <li><strong>Plugin fixtures are recorded responses.</strong> A live-network smoke test runs separately and cannot block a merge.</li>
+  </ul>
+  <p class="cite">docs/testing-and-deployment.md:5</p>
+</section>
+
+<!-- ================= 6. AUTH ================= -->
+<section id="s6">
+  <div class="kicker">Section 6</div>
+  <h2>6 &middot; Auth &amp; roles</h2>
+  <p>How the system trusts a request, and what an admin may and may not do.</p>
+
+  <h3>The trust chain</h3>
+  <p>The browser holds one credential: a session cookie. SvelteKit serves the page
+  and proxies API calls, forwarding that cookie across the internal network.
+  FastAPI trusts the forwarded session; it has no other way in, and no public
+  route. The worker has no HTTP surface at all. So there is exactly one path
+  from a browser to a mutation, and it passes an <strong>Origin check twice</strong> —
+  in the proxy and again in FastAPI — alongside <code>SameSite=Lax</code>. The cookie is
+  <code>httpOnly</code> and <code>Secure</code> outside local dev.</p>
+  <figure>
+    <div class="diagram-box">
+      <svg viewBox="0 0 900 210" role="img" aria-label="Auth request chain: browser, SvelteKit proxy, FastAPI, Postgres">
+        <defs>
+          <marker id="arr5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--ink-faint)"/>
+          </marker>
+        </defs>
+        <rect x="20" y="55" width="150" height="60" rx="10" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+        <text x="95" y="80" text-anchor="middle" font-size="13" font-weight="700">Browser</text>
+        <text x="95" y="98" text-anchor="middle" font-size="10.5" class="lbl-soft">session cookie</text>
+
+        <rect x="250" y="55" width="180" height="60" rx="10" class="box" fill="var(--t-users)" stroke="var(--t-users-b)"/>
+        <text x="340" y="78" text-anchor="middle" font-size="13" font-weight="700">web (SvelteKit)</text>
+        <text x="340" y="96" text-anchor="middle" font-size="10.5" class="lbl-soft">public edge · SSR</text>
+
+        <rect x="510" y="55" width="180" height="60" rx="10" class="box" fill="var(--t-papers)" stroke="var(--t-papers-b)"/>
+        <text x="600" y="78" text-anchor="middle" font-size="13" font-weight="700">api (FastAPI)</text>
+        <text x="600" y="96" text-anchor="middle" font-size="10.5" class="lbl-soft">internal network only</text>
+
+        <rect x="770" y="55" width="110" height="60" rx="10" class="box" fill="var(--t-pool)" stroke="var(--t-pool-b)"/>
+        <text x="825" y="80" text-anchor="middle" font-size="13" font-weight="700">Postgres</text>
+        <text x="825" y="98" text-anchor="middle" font-size="10.5" class="lbl-soft">sessions</text>
+
+        <line x1="170" y1="85" x2="248" y2="85" class="edge" marker-end="url(#arr5)"/>
+        <text x="209" y="75" text-anchor="middle" font-size="10" class="lbl-soft">cookie + Origin</text>
+        <line x1="430" y1="85" x2="508" y2="85" class="edge" marker-end="url(#arr5)"/>
+        <text x="469" y="75" text-anchor="middle" font-size="10" class="lbl-soft">internal</text>
+        <line x1="690" y1="85" x2="768" y2="85" class="edge" marker-end="url(#arr5)"/>
+
+        <text x="340" y="140" text-anchor="middle" font-size="10.5" font-weight="700">Origin check #1</text>
+        <text x="340" y="156" text-anchor="middle" font-size="10" class="lbl-soft">proxy forwards the cookie</text>
+        <text x="600" y="140" text-anchor="middle" font-size="10.5" font-weight="700">Origin check #2</text>
+        <text x="600" y="156" text-anchor="middle" font-size="10" class="lbl-soft">verify_session: token → user</text>
+        <text x="600" y="172" text-anchor="middle" font-size="10" class="lbl-soft">throttle · role · fail closed</text>
+
+        <text x="450" y="30" text-anchor="middle" font-size="11" class="lbl-faint">One path from a browser to a mutation. The worker never appears in it.</text>
+      </svg>
+    </div>
+    <figcaption>The trust chain, drawn. <span class="cite">docs/auth-and-api.md:6, backend/app/core/auth/service.py:55</span></figcaption>
+  </figure>
+  <div class="card"><strong>Sessions, in one paragraph.</strong> A login mints a random 256-bit token.
+  The client gets the raw token in the cookie; the database stores only its
+  SHA-256 digest. A 256-bit token cannot be guessed, so a fast hash is right —
+  Argon2's cost buys nothing here and would tax every request. Passwords are the
+  opposite case and use Argon2id (minimum length 12, no composition rules; the
+  repo writes no cryptography of its own). Expiry is sliding: activity extends
+  the session up to an absolute maximum. A password change revokes the other
+  sessions. <span class="cite">backend/app/core/auth/tokens.py:1, docs/auth-and-api.md:6</span></div>
+
+  <h3>Brute force and disclosure</h3>
+  <p>Login throttling runs per account <em>and</em> per IP, with counters in Postgres
+  (not process memory, so it survives restarts and multiple replicas). Failure
+  responses are uniform: they never reveal whether a username is registered.
+  <code>verify_session</code> is the single place where a token becomes a user — the
+  throttle and role gate sit downstream of it, so it fails closed on every path.
+  <span class="cite">backend/app/core/auth/service.py:55</span></p>
+
+  <h3>Roles</h3>
+  <ul>
+    <li><code>user</code> and <code>admin</code>. The first admin is created <strong>from a CLI command</strong>, never from the web; an instance with no admin shows setup instructions instead of a login form.</li>
+    <li>Admins can manage accounts, invites, signup mode, quotas, and <strong>read any user's content</strong> — and every such read writes an <code>audit_log</code> row (the access, not the content).</li>
+    <li>Admins cannot see passwords or encrypted secrets in plaintext, and cannot install plugins from the web. Plugin installation stays operator-only, on the filesystem.</li>
+    <li>Guardrails: the last active admin cannot be demoted or disabled; disabling a user revokes sessions and pauses their schedules. The docs state the limit plainly: this is access control <em>inside the app</em>; the operator who holds <code>SECRETS_KEY</code> can read the database.</li>
+  </ul>
+  <p class="cite">docs/auth-and-api.md:25</p>
+
+  <h3>API shape (what you will build against)</h3>
+  <ul>
+    <li>REST/JSON under <code>/v1</code>. Pydantic models define the OpenAPI schema, exported to a committed <code>openapi.json</code>; CI regenerates the TypeScript client and <strong>fails on any diff</strong>.</li>
+    <li>Errors are RFC 9457 <code>problem+json</code> with a stable machine-readable code.</li>
+    <li>Ownership leaks nothing: another user's resource returns <strong>404, not 403</strong>.</li>
+    <li>Secrets are write-only; the API returns only <code>has_secret: true</code>. Export strips them.</li>
+    <li>Edits that return work to the worker use <strong>202 + job ID</strong>, and the UI polls — e.g. "compose now" and onboarding.</li>
+    <li>Layout previews are dry runs: nothing stored, no seen state consumed.</li>
+  </ul>
+  <p class="cite">docs/auth-and-api.md:61, docs/composition.md:147</p>
+</section>
+
+<!-- ================= 7. PLUGINS ================= -->
+<section id="s7">
+  <div class="kicker">Section 7</div>
+  <h2>7 &middot; The plugin system</h2>
+  <p>A plugin is a folder: a manifest plus a Python module. First-party plugins and
+  operator-supplied plugins have the same structure. The design goal is that
+  <strong>end users never install code</strong> — they configure it.</p>
+
+  <h3>What a plugin declares</h3>
+  <p>The manifest (<code>plugin.toml</code>) names the plugin, its version, the SDK contract
+  version it targets (<code>sdk = ">&gt;=1.0,&lt;2.0"</code>), the item types it produces
+  (<code>article@1</code>), and points at a JSON Schema that validates the user's config
+  and drives the settings UI. Config fields can be marked <code>secret</code> or
+  <code>personal</code>. The host refuses a manifest that does not fit the SDK range —
+  that is how a contract change breaks old plugins loudly at load, not at fetch.
+  <span class="cite">docs/plugins.md:8, backend/app/plugins/manifest.py:98</span></p>
+
+  <h3>What a plugin can do</h3>
+  <p>Exactly one function: <code>async fetch(ctx, config) &rarr; items or a typed failure</code>.
+  The context gives it the shared fetch client (<code>ctx.http</code>), a small per-source
+  state value that persists between runs (ETag, cursor, last-seen ID — this is
+  what makes fetches incremental), a logger, and the clock. A plugin has <strong>no
+  database access</strong>, and its only route to the network is <code>ctx.http</code>.
+  <span class="cite">docs/plugins.md:30, backend/app/plugins/sdk.py:95</span></p>
+
+  <h3>The shared fetch layer</h3>
+  <p>Every network request from every plugin passes one gate. It enforces timeouts,
+  response size caps, per-host rate and concurrency limits, and <strong>blocks SSRF</strong> —
+  rejecting private, loopback and link-local ranges, checked after DNS resolution
+  and again on every redirect (redirects are how SSRF hides). It does conditional
+  GETs with backoff, and caches unauthenticated GETs by URL for a short TTL.
+  One cache rule matters: a request from a source with secrets <strong>bypasses the
+  cache</strong>, so private content cannot leak across users.</p>
+  <figure>
+    <div class="diagram-box">
+      <svg viewBox="0 0 900 220" role="img" aria-label="Plugin request path: fetch, ctx.http, shared fetch gate, internet">
+        <defs>
+          <marker id="arr6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--ink-faint)"/>
+          </marker>
+        </defs>
+        <rect x="20" y="50" width="160" height="64" rx="10" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+        <text x="100" y="76" text-anchor="middle" font-size="13" font-weight="700">plugin.fetch()</text>
+        <text x="100" y="94" text-anchor="middle" font-size="10.5" class="lbl-soft">the only function</text>
+
+        <rect x="250" y="42" width="180" height="80" rx="10" class="box" fill="var(--t-papers)" stroke="var(--t-papers-b)"/>
+        <text x="340" y="66" text-anchor="middle" font-size="13" font-weight="700">ctx.http</text>
+        <text x="340" y="84" text-anchor="middle" font-size="10.5" class="lbl-soft">shared fetch gate</text>
+        <text x="340" y="100" text-anchor="middle" font-size="10.5" class="lbl-soft">the only route out</text>
+
+        <rect x="500" y="30" width="220" height="104" rx="10" class="box" fill="var(--t-pool)" stroke="var(--t-pool-b)"/>
+        <text x="610" y="54" text-anchor="middle" font-size="12" font-weight="700">inside the gate</text>
+        <text x="516" y="76" font-size="10.5" class="lbl-soft">· timeouts, size caps, rate limits</text>
+        <text x="516" y="92" font-size="10.5" class="lbl-soft">· SSRF: private/loopback rejected, post-DNS</text>
+        <text x="516" y="108" font-size="10.5" class="lbl-soft">· re-checked on every redirect</text>
+        <text x="516" y="124" font-size="10.5" class="lbl-soft">· GET cache (secrets bypass it)</text>
+
+        <rect x="790" y="50" width="90" height="64" rx="10" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+        <text x="835" y="84" text-anchor="middle" font-size="13" font-weight="700">internet</text>
+
+        <line x1="180" y1="82" x2="248" y2="82" class="edge" marker-end="url(#arr6)"/>
+        <line x1="430" y1="82" x2="498" y2="82" class="edge" marker-end="url(#arr6)"/>
+        <line x1="720" y1="82" x2="788" y2="82" class="edge" marker-end="url(#arr6)"/>
+
+        <path d="M 100 114 L 100 168 L 330 168 L 330 124" class="edge" stroke-dasharray="5 4" marker-end="url(#arr6)"/>
+        <text x="215" y="186" text-anchor="middle" font-size="10.5" class="lbl-soft">items or a typed failure — nothing else; a source_runs row records every run</text>
+      </svg>
+    </div>
+    <figcaption>Every request from every plugin passes the same gate. <span class="cite">docs/plugins.md:30, backend/app/plugins/sdk.py:95</span></figcaption>
+  </figure>
+  <div class="card"><strong>Failure semantics.</strong> Every ingest writes a <code>source_runs</code> row with a status
+  (<code>ok</code>, <code>partial</code>, <code>failed</code>) and a typed error (<code>timeout</code>, <code>parse_error</code>,
+  <code>rate_limited</code>, <code>plugin_crash</code>, ...). Invalid items are dropped and counted, making the
+  run partial. Repeated failures back the source off and mark it degraded; the
+  composer then renders that source's slot as "unavailable" with the reason. A
+  plugin crash never affects other sources or the run. <span class="cite">docs/plugins.md:75</span></div>
+
+  <h3>Trust model</h3>
+  <ul>
+    <li>Plugin code installation is <strong>operator-only</strong>: place a folder in <code>PLUGINS_DIR</code>, restart the worker. The admin UI shows load status and toggles enablement; it never accepts uploads.</li>
+    <li>Plugins are <em>operator-trusted</em> and run in-process with a timeout. The docs accept that a blocking thread cannot be force-killed in-process — for trusted code. The <code>fetch()</code> contract does not assume trust, so moving to subprocesses later changes nothing for plugins.</li>
+    <li>Items use an open envelope (<code>{type, schema_version, external_id, title, url, published_at, payload}</code>). First-party types are a typed union; unknown types from a dropped-in plugin render through a generic fallback, so <strong>plugin types need no frontend rebuild</strong>.</li>
+  </ul>
+  <p class="cite">docs/plugins.md:90</p>
+</section>
+
+<!-- ================= 8. COMPOSER DEEP DIVE ================= -->
+<section id="s8">
+  <div class="kicker">Section 8</div>
+  <h2>8 &middot; The composer, in depth</h2>
+  <p>The composer is the heart of the transparency promise. Understanding <em>why</em> it is
+  shaped the way it is will save you a week of design debates.</p>
+
+  <h3>Why pure and deterministic</h3>
+  <p>The composer does no I/O, touches no database, and has no clock of its own:
+  frozen layout, source snapshot, pool, seen set, and an injected clock go in;
+  an edition plus decision records come out. The payoff is testability at a level
+  most web code never reaches: golden files pin a fixed input to a
+  <strong>byte-identical</strong> edition, and every edition records the composer version
+  that produced it. If an old edition ever renders oddly, you can say which code
+  made it — and re-run it.</p>
+
+  <h3>The per-section pipeline</h3>
+  <p>Seven steps, in layout order. Filtering happens declaratively; <em>ranking</em> is
+  the only pluggable step, and a ranker orders — it does not filter.</p>
+  <figure>
+    <div class="diagram-box">
+      <svg viewBox="0 0 720 520" role="img" aria-label="Compose pipeline: seven stages with their cut outputs">
+        <defs>
+          <marker id="arr7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--ink-faint)"/>
+          </marker>
+        </defs>
+        <g>
+          <rect x="60" y="10" width="300" height="52" rx="9" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+          <text x="80" y="42" font-size="13" font-weight="700">1 · feed match</text>
+          <text x="500" y="42" font-size="11" class="lbl-soft">which sources supply this section (aliases, tags)</text>
+        </g>
+        <line x1="210" y1="62" x2="210" y2="76" class="edge" marker-end="url(#arr7)"/>
+        <g>
+          <rect x="60" y="78" width="300" height="52" rx="9" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+          <text x="80" y="110" font-size="13" font-weight="700">2 · window</text>
+          <text x="500" y="110" font-size="11" class="lbl-soft">cut_window → counter on the edition</text>
+        </g>
+        <line x1="210" y1="130" x2="210" y2="144" class="edge" marker-end="url(#arr7)"/>
+        <g>
+          <rect x="60" y="146" width="300" height="52" rx="9" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+          <text x="80" y="178" font-size="13" font-weight="700">3 · seen filter</text>
+          <text x="500" y="178" font-size="11" class="lbl-soft">cut_seen → counter (repeat: true opts out)</text>
+        </g>
+        <line x1="210" y1="198" x2="210" y2="212" class="edge" marker-end="url(#arr7)"/>
+        <g>
+          <rect x="60" y="214" width="300" height="52" rx="9" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+          <text x="80" y="246" font-size="13" font-weight="700">4 · duplicate check</text>
+          <text x="500" y="246" font-size="11" class="lbl-soft">duplicate_of → row (canonical URL already selected)</text>
+        </g>
+        <line x1="210" y1="266" x2="210" y2="280" class="edge" marker-end="url(#arr7)"/>
+        <g>
+          <rect x="60" y="282" width="300" height="52" rx="9" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+          <text x="80" y="314" font-size="13" font-weight="700">5 · claim check</text>
+          <text x="500" y="314" font-size="11" class="lbl-soft">cut_claimed_by_section → row (first section wins)</text>
+        </g>
+        <line x1="210" y1="334" x2="210" y2="348" class="edge" marker-end="url(#arr7)"/>
+        <g>
+          <rect x="60" y="350" width="300" height="52" rx="9" class="box" fill="var(--t-papers)" stroke="var(--t-papers-b)"/>
+          <text x="80" y="382" font-size="13" font-weight="700">6 · rank</text>
+          <text x="500" y="382" font-size="11" class="lbl-soft">the pluggable step — a reason is required for every item</text>
+        </g>
+        <line x1="210" y1="402" x2="210" y2="416" class="edge" marker-end="url(#arr7)"/>
+        <g>
+          <rect x="60" y="418" width="300" height="52" rx="9" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+          <text x="80" y="450" font-size="13" font-weight="700">7 · cap</text>
+          <text x="500" y="450" font-size="11" class="lbl-soft">cut_cap → row (uncapped sections: edition ceiling 200)</text>
+        </g>
+        <text x="360" y="496" text-anchor="middle" font-size="11" class="lbl-faint">Run per section, in layout order. The reserved decision-model gap sits between 3 and 5.</text>
+      </svg>
+    </div>
+    <figcaption>Four of the seven stages emit cuts; only the reader-actionable ones become rows. <span class="cite">docs/composition.md:19, :87</span></figcaption>
+  </figure>
+  <ol>
+    <li><strong>Feed match.</strong> Sources = the section's aliases and tags (or all enabled linked sources if neither). Muted and disabled sources excluded.</li>
+    <li><strong>Window.</strong> The time window measured from <code>coalesce(published_at, items.created_at)</code> — never the fetch time. (Reason: the window clock, below.)</li>
+    <li><strong>Seen filter.</strong> Items this paper already showed are dropped, unless the section opts out (<code>repeat: true</code>) — an "arriving today" section re-reports by design.</li>
+    <li><strong>Duplicate check.</strong> Same canonical URL already selected &rarr; cut as <code>duplicate_of</code>, naming the first source. This is what keeps one article from appearing twice when a site's own feed and an aggregator both carry it.</li>
+    <li><strong>Claim check.</strong> An item already included in an earlier section is cut here; an item cut earlier (say by a cap) stays available to later sections.</li>
+    <li><strong>Rank.</strong> The section's ranker orders survivors and must attach a reason to every one.</li>
+    <li><strong>Cap.</strong> Top N; uncapped sections are bounded by a global per-edition ceiling (default 200) so editions stay finite.</li>
+  </ol>
+  <p>An item appears at most once per edition; the first section in layout order
+  wins. <span class="cite">docs/composition.md:19</span></p>
+
+  <h3>Why cuts are bounded</h3>
+  <div class="card">Not every exclusion becomes a row. <code>cut_window</code> and <code>cut_seen</code> are
+  <strong>counters on the edition</strong>, because with a 7-day window and a daily edition, an
+  item is out-of-window roughly six times before it ages out — itemising them would
+  re-record the whole pool on every compose. Only the decisions a reader can act on
+  (<code>cut_cap</code>, <code>cut_claimed_by_section</code>, <code>duplicate_of</code>) become rows. That is also what keeps
+  the "Left out" page readable: it lists decisions, not a flood of automatic
+  noise. <span class="cite">docs/composition.md:100, backend/app/composition/pipeline.py:1</span></div>
+
+  <h3>The window clock, explained</h3>
+  <p>Why not use the fetch time? Because versions are pruned and re-fetched. An old,
+  undated item re-fetched this morning would look <em>new</em> under a fetch clock, and
+  would reappear in a paper that already showed it. Item identity is permanent, so
+  <code>items.created_at</code> is the safe fallback: the item's age never resets. The pipeline
+  even caps window parsing (<code>_MAX_WINDOW</code>) because the window string is user-authored
+  JSON — an absurd value must be a validation message, not a 500.
+  <span class="cite">backend/app/composition/pipeline.py:120</span></p>
+
+  <h3>Where new stages go</h3>
+  <p>The stage list is <strong>closed</strong>: a new stage is a core change with an ADR. The one
+  reserved gap is the <em>decision-model stage</em> — a named spot between seen filter and
+  claim check where a future <code>DecisionProvider</code> will apply typed curation questions
+  with a user-visible probability threshold, and <strong>fail open</strong> (recording
+  <code>decision_unavailable</code> rather than failing the compose). The MVP has no provider,
+  no Protocol, no registry: the gap is documented so the seam is real.
+  <span class="cite">docs/composition.md:87, docs/extension-seams.md</span></p>
+
+  <h3>What an edition writes</h3>
+  <p>One transaction: the edition, its items with display and reasons, its cut rows,
+  new seen rows — then it advances <code>next_compose_at</code>. Failure rolls back the whole
+  thing. If the worker was down, it catches up with <strong>one</strong> edition triggered as
+  <code>catchup</code> and schedules the next future slot. It does not backfill: the promise
+  is a finite paper, not a complete archive. <span class="cite">docs/composition.md:133</span></p>
+</section>
+
+<!-- ================= 9. DATA MODEL ================= -->
+<section id="s9">
+  <div class="kicker">Section 9</div>
+  <h2>9 &middot; Data model</h2>
+  <p><strong>19 app tables, 1 migration.</strong> All tables live in the single baseline revision
+  <code>000000000001</code> (<code>backend/migrations/versions/20261012_1200_0001_initial_schema.py</code>).
+  Earlier history — 13 migrations squashed — is recorded in ADR-0005. Every tenant-owned table carries
+  <code>user_id</code>; every child table links to its parent with a <strong>composite foreign key on
+  <code>(parent_id, user_id)</code></strong> referencing a <code>UNIQUE (id, user_id)</code> on the parent.
+  The generated DDL in <code>docs/schema.md</code> is the contract; migrations must match it.
+  <span class="cite">docs/adr/0005-baseline-squash-and-invariant-fixes.md, docs/schema.md:154</span></p>
+
+  <div class="grid">
+    <div class="card"><strong>Composite FKs</strong><br>21 foreign keys. A cross-tenant link is a foreign-key violation, not a bug to test against. <span class="cite">docs/data-model.md:121</span></div>
+    <div class="card"><strong>Three SET NULL edges</strong><br><code>edition_cuts.item_version_id</code>, <code>edition_cuts.source_id</code>, <code>profile_item_seen.first_edition_id</code> use <code>ON DELETE SET NULL (column_list)</code> — retention may null a pointer, and the null never touches <code>user_id</code>. <span class="cite">docs/data-model.md:121</span></div>
+    <div class="card"><strong>Frozen tables</strong><br><code>editions</code> and <code>item_versions</code> are never updated. The only allowed update anywhere on a frozen edition is nulling one of the three SET NULL pointers. <span class="cite">docs/data-model.md:121</span></div>
+    <div class="card"><strong>Scoping</strong><br>One documented exception: <code>source_state</code> has no <code>user_id</code>. It is worker-owned, reached only through its <code>source_id</code>; account deletion cascades to it from <code>sources</code>. <span class="cite">docs/data-model.md:121</span></div>
+  </div>
+
+  <figure>
+    <div class="diagram-box">
+      <svg viewBox="0 0 1040 560" role="img" aria-label="Entity-relationship diagram of the 19 tables">
+        <defs>
+          <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--ink-faint)"/>
+          </marker>
+        </defs>
+        <!-- group labels -->
+        <text x="30" y="24" font-size="11" font-weight="700" class="lbl-soft">IDENTITY</text>
+        <text x="250" y="24" font-size="11" font-weight="700" class="lbl-soft">PAPERS</text>
+        <text x="470" y="24" font-size="11" font-weight="700" class="lbl-soft">POOL</text>
+        <text x="690" y="24" font-size="11" font-weight="700" class="lbl-soft">EDITIONS</text>
+        <text x="880" y="24" font-size="11" font-weight="700" class="lbl-soft">INSTANCE</text>
+
+        <!-- identity -->
+        <rect x="30" y="36" width="170" height="52" rx="9" class="box" fill="var(--t-users)" stroke="var(--t-users-b)"/>
+        <text x="115" y="58" text-anchor="middle" font-size="13" font-weight="700">users</text>
+        <text x="115" y="76" text-anchor="middle" font-size="10" class="lbl-soft">username, role, tz, interests</text>
+        <rect x="30" y="112" width="170" height="52" rx="9" class="box" fill="var(--t-users)" stroke="var(--t-users-b)"/>
+        <text x="115" y="134" text-anchor="middle" font-size="13" font-weight="700">sessions</text>
+        <text x="115" y="152" text-anchor="middle" font-size="10" class="lbl-soft">token_hash, expires_at</text>
+        <rect x="30" y="188" width="170" height="52" rx="9" class="box" fill="var(--t-users)" stroke="var(--t-users-b)"/>
+        <text x="115" y="210" text-anchor="middle" font-size="13" font-weight="700">invites</text>
+        <text x="115" y="228" text-anchor="middle" font-size="10" class="lbl-soft">created_by / used_by SET NULL</text>
+        <rect x="30" y="264" width="170" height="52" rx="9" class="box" fill="var(--t-users)" stroke="var(--t-users-b)"/>
+        <text x="115" y="286" text-anchor="middle" font-size="13" font-weight="700">instance_settings</text>
+        <text x="115" y="304" text-anchor="middle" font-size="10" class="lbl-soft">key/value</text>
+        <rect x="30" y="340" width="170" height="52" rx="9" class="box" fill="var(--t-users)" stroke="var(--t-users-b)"/>
+        <text x="115" y="362" text-anchor="middle" font-size="13" font-weight="700">audit_log</text>
+        <text x="115" y="380" text-anchor="middle" font-size="10" class="lbl-soft">actor_id SET NULL, append-only</text>
+        <rect x="30" y="416" width="170" height="52" rx="9" class="box" fill="var(--t-users)" stroke="var(--t-users-b)"/>
+        <text x="115" y="438" text-anchor="middle" font-size="13" font-weight="700">worker_heartbeat</text>
+        <text x="115" y="456" text-anchor="middle" font-size="10" class="lbl-soft">last_beat_at, info</text>
+
+        <!-- papers -->
+        <rect x="250" y="60" width="180" height="56" rx="9" class="box" fill="var(--t-papers)" stroke="var(--t-papers-b)"/>
+        <text x="340" y="82" text-anchor="middle" font-size="13" font-weight="700">profiles</text>
+        <text x="340" y="100" text-anchor="middle" font-size="10" class="lbl-soft">schedule, layout + generated *_schema</text>
+        <rect x="250" y="156" width="180" height="56" rx="9" class="box" fill="var(--t-papers)" stroke="var(--t-papers-b)"/>
+        <text x="340" y="178" text-anchor="middle" font-size="13" font-weight="700">profile_sources</text>
+        <text x="340" y="196" text-anchor="middle" font-size="10" class="lbl-soft">alias, priority 1-5, muted</text>
+        <rect x="250" y="252" width="180" height="60" rx="9" class="box" fill="var(--t-papers)" stroke="var(--t-papers-b)"/>
+        <text x="340" y="274" text-anchor="middle" font-size="13" font-weight="700">profile_item_seen</text>
+        <text x="340" y="292" text-anchor="middle" font-size="10" class="lbl-soft">canonical_url + version</text>
+        <text x="340" y="304" text-anchor="middle" font-size="10" class="lbl-soft">first_edition SET NULL</text>
+
+        <!-- pool -->
+        <rect x="470" y="40" width="180" height="56" rx="9" class="box" fill="var(--t-pool)" stroke="var(--t-pool-b)"/>
+        <text x="560" y="62" text-anchor="middle" font-size="13" font-weight="700">sources</text>
+        <text x="560" y="80" text-anchor="middle" font-size="10" class="lbl-soft">plugin_id, config, config_hash</text>
+        <rect x="470" y="120" width="180" height="56" rx="9" class="box" fill="var(--t-pool)" stroke="var(--t-pool-b)"/>
+        <text x="560" y="142" text-anchor="middle" font-size="13" font-weight="700">source_state</text>
+        <text x="560" y="160" text-anchor="middle" font-size="10" class="lbl-soft">worker-owned, no user_id</text>
+        <rect x="470" y="200" width="180" height="56" rx="9" class="box" fill="var(--t-pool)" stroke="var(--t-pool-b)"/>
+        <text x="560" y="222" text-anchor="middle" font-size="13" font-weight="700">source_runs</text>
+        <text x="560" y="240" text-anchor="middle" font-size="10" class="lbl-soft">one row per ingest</text>
+        <rect x="470" y="280" width="180" height="56" rx="9" class="box" fill="var(--t-pool)" stroke="var(--t-pool-b)"/>
+        <text x="560" y="302" text-anchor="middle" font-size="13" font-weight="700">items</text>
+        <text x="560" y="320" text-anchor="middle" font-size="10" class="lbl-soft">UNIQUE(source_id, external_id)</text>
+        <rect x="470" y="360" width="180" height="60" rx="9" class="box" fill="var(--t-pool)" stroke="var(--t-pool-b)"/>
+        <text x="560" y="382" text-anchor="middle" font-size="13" font-weight="700">item_versions</text>
+        <text x="560" y="400" text-anchor="middle" font-size="10" class="lbl-soft">append-only, content_hash</text>
+        <text x="560" y="412" text-anchor="middle" font-size="10" class="lbl-soft">canonical_url + versions</text>
+
+        <!-- editions -->
+        <rect x="690" y="70" width="170" height="60" rx="9" class="box" fill="var(--t-editions)" stroke="var(--t-editions-b)"/>
+        <text x="775" y="92" text-anchor="middle" font-size="13" font-weight="700">editions</text>
+        <text x="775" y="110" text-anchor="middle" font-size="10" class="lbl-soft">frozen_layout, frozen_sources,</text>
+        <text x="775" y="122" text-anchor="middle" font-size="10" class="lbl-soft">composer_version, cut counts</text>
+        <rect x="690" y="170" width="170" height="56" rx="9" class="box" fill="var(--t-editions)" stroke="var(--t-editions-b)"/>
+        <text x="775" y="192" text-anchor="middle" font-size="13" font-weight="700">edition_items</text>
+        <text x="775" y="210" text-anchor="middle" font-size="10" class="lbl-soft">position, display, reasons</text>
+        <rect x="690" y="266" width="170" height="56" rx="9" class="box" fill="var(--t-editions)" stroke="var(--t-editions-b)"/>
+        <text x="775" y="288" text-anchor="middle" font-size="13" font-weight="700">edition_cuts</text>
+        <text x="775" y="306" text-anchor="middle" font-size="10" class="lbl-soft">title/url snapshots, reasons</text>
+
+        <!-- instance -->
+        <rect x="880" y="110" width="130" height="56" rx="9" class="box" fill="var(--t-instance)" stroke="var(--t-instance-b)"/>
+        <text x="945" y="132" text-anchor="middle" font-size="13" font-weight="700">jobs</text>
+        <text x="945" y="150" text-anchor="middle" font-size="10" class="lbl-soft">queue, dedupe_key</text>
+        <rect x="880" y="210" width="130" height="56" rx="9" class="box" fill="var(--t-instance)" stroke="var(--t-instance-b)"/>
+        <text x="945" y="232" text-anchor="middle" font-size="13" font-weight="700">plugins</text>
+        <text x="945" y="250" text-anchor="middle" font-size="10" class="lbl-soft">loaded, error</text>
+
+        <!-- edges: identity -->
+        <line x1="115" y1="88" x2="115" y2="110" class="edge" marker-end="url(#arr3)"/>
+        <text x="122" y="104" font-size="9" class="lbl-soft">CASCADE</text>
+        <line x1="115" y1="88" x2="115" y2="88" class="edge" style="display:none"/>
+        <path d="M 200 62 L 248 84" class="edge" marker-end="url(#arr3)"/>
+        <text x="196" y="96" font-size="9" class="lbl-soft">CASCADE</text>
+        <path d="M 200 68 L 248 184" class="edge" marker-end="url(#arr3)"/>
+        <path d="M 115 164 L 115 186" class="edge" style="display:none"/>
+        <path d="M 200 74 L 688 96" class="edge" marker-end="url(#arr3)"/>
+        <text x="640" y="86" font-size="9" class="lbl-soft">editions.profile (RESTRICT)</text>
+        <!-- sessions/invites/audit from users -->
+        <path d="M 60 88 L 60 110" class="edge" marker-end="url(#arr3)"/>
+        <path d="M 50 88 L 50 186" class="edge" marker-end="url(#arr3)"/>
+        <text x="24" y="150" font-size="9" class="lbl-soft">SET NULL</text>
+        <path d="M 45 88 L 45 338" class="edge" marker-end="url(#arr3)"/>
+        <text x="18" y="260" font-size="9" class="lbl-soft">SET NULL</text>
+        <!-- papers -->
+        <line x1="340" y1="116" x2="340" y2="154" class="edge" marker-end="url(#arr3)"/>
+        <text x="348" y="140" font-size="9" class="lbl-soft">CASCADE</text>
+        <line x1="340" y1="212" x2="340" y2="250" class="edge" marker-end="url(#arr3)"/>
+        <text x="348" y="236" font-size="9" class="lbl-soft">CASCADE</text>
+        <path d="M 430 88 L 688 92" class="edge" marker-end="url(#arr3)"/>
+        <!-- sources fan -->
+        <path d="M 560 96 L 560 118" class="edge" marker-end="url(#arr3)"/>
+        <text x="568" y="110" font-size="9" class="lbl-soft">CASCADE</text>
+        <path d="M 560 176 L 560 198" class="edge" marker-end="url(#arr3)"/>
+        <text x="568" y="190" font-size="9" class="lbl-soft">CASCADE</text>
+        <path d="M 560 256 L 560 278" class="edge" marker-end="url(#arr3)"/>
+        <text x="568" y="270" font-size="9" class="lbl-soft">RESTRICT</text>
+        <line x1="560" y1="336" x2="560" y2="358" class="edge" marker-end="url(#arr3)"/>
+        <text x="568" y="352" font-size="9" class="lbl-soft">RESTRICT</text>
+        <path d="M 470 66 L 432 176" class="edge" marker-end="url(#arr3)"/>
+        <text x="420" y="120" font-size="9" class="lbl-soft">RESTRICT</text>
+        <path d="M 650 300 L 692 290" class="edge" marker-end="url(#arr3)"/>
+        <text x="628" y="322" font-size="9" class="lbl-soft">SET NULL</text>
+        <!-- items to seen -->
+        <path d="M 470 310 L 432 284" class="edge" marker-end="url(#arr3)"/>
+        <!-- editions fan -->
+        <line x1="775" y1="130" x2="775" y2="168" class="edge" marker-end="url(#arr3)"/>
+        <text x="783" y="152" font-size="9" class="lbl-soft">RESTRICT</text>
+        <line x1="775" y1="226" x2="775" y2="264" class="edge" marker-end="url(#arr3)"/>
+        <text x="783" y="250" font-size="9" class="lbl-soft">RESTRICT</text>
+        <path d="M 690 294 L 660 290" class="edge" style="display:none"/>
+        <!-- item_versions to edition rows -->
+        <path d="M 650 390 L 770 228" class="edge" marker-end="url(#arr3)"/>
+        <text x="700" y="330" font-size="9" class="lbl-soft">RESTRICT (pins)</text>
+        <path d="M 650 400 L 770 266" class="edge" marker-end="url(#arr3)"/>
+        <text x="712" y="348" font-size="9" class="lbl-soft">SET NULL</text>
+        <!-- editions to seen.first_edition -->
+        <path d="M 690 120 L 432 280" class="edge" marker-end="url(#arr3)"/>
+        <text x="520" y="216" font-size="9" class="lbl-soft">SET NULL</text>
+        <text x="520" y="530" text-anchor="middle" font-size="10.5" class="lbl-soft">Solid edges: 1:1 or 1:N foreign keys (all child FKs are composite on (id, user_id) except the single-column ones on users).  The three SET NULL edges are the only updates retention may perform.</text>
+      </svg>
+    </div>
+    <figcaption>The 19 tables in five groups. Green = a paper's configuration, amber = the pool, red = frozen editions. <span class="cite">docs/schema.md:44</span></figcaption>
+  </figure>
+
+  <details>
+    <summary>The full-column ERD (generated from the database)</summary>
+    <div class="body">
+      <figure>
+        <img src="assets/ERD_DB.png" alt="Full entity-relationship diagram of all 19 tables with every column and constraint, generated from the database" loading="lazy">
+        <figcaption>Every table, every column, every constraint, and every relationship line — generated straight from the database. The grouped diagram above is for orientation; this one is for the exact shape of a table. It is a snapshot and goes stale as the schema moves — the generated DDL in <code>docs/schema.md</code> stays the contract.</figcaption>
+      </figure>
+
+      <p><strong>How to read it.</strong> Each box is one table listing all of its columns; the relationship lines connect each foreign key to the parent column it constrains. Almost every line into a user-scoped table is a <em>composite</em> key: <code>(child columns…, user_id) → (parent id, user_id)</code>. That is the repo-scoping invariant made structural — a cross-tenant reference is a foreign-key violation, not something a test has to catch. Every JSON column carries a <code>jsonb_typeof = 'object'</code> (or <code>'array'</code>) check, and most JSON documents sit beside a generated <code>*_schema</code> or <code>*_version</code> column so a format change is a backfill, not a mystery. <span class="cite">docs/schema.md</span></p>
+
+      <p><strong>The 19 tables in five groups.</strong> Find them in the diagram and match each to what it does:</p>
+      <ul>
+        <li><strong>Identity (6).</strong> <code>users</code> (username format check, unique username, unique lower-cased email, interests array capped at 50) · <code>sessions</code> (unique <code>token_hash</code> bytea, expiry index) · <code>invites</code> (<code>created_by</code>/<code>used_by</code> both SET NULL on account deletion; a pairing check ties <code>used_by</code> to <code>used_at</code>) · <code>instance_settings</code> (key → JSONB) · <code>audit_log</code> (append-only, actor SET NULL) · <code>worker_heartbeat</code> (<code>worker_id</code> → last beat).</li>
+        <li><strong>Papers (3).</strong> <code>profiles</code> (the paper: <code>schedule</code> and <code>layout</code> JSONB, each with a generated <code>*_schema</code> version column; <code>next_compose_at</code> behind a partial “due” index; user link RESTRICT — you cannot delete a user who has papers) · <code>profile_sources</code> (a paper’s slots: composite PK <code>(profile_id, source_id)</code>, alias format check, priority 1–5, CASCADE when the paper dies, RESTRICT while the source is slotted) · <code>profile_item_seen</code> (dedupe: which items a paper has already shown; <code>first_edition_id</code> is the one column retention may SET NULL).</li>
+        <li><strong>Pool (5).</strong> <code>sources</code> (the user’s fetch config; unique <code>(user_id, plugin_id, config_hash)</code> so an unchanged edit is a no-op; <code>secrets_encrypted</code>) · <code>source_state</code> (1:1, PK is <code>source_id</code>; health, failure streak, <code>next_fetch_at</code> behind a partial “due” index; the sole documented table with no <code>user_id</code> — the worker reaches it through the source) · <code>source_runs</code> (append-only per-fetch counters: seen/new/invalid, <code>running → ok|partial|failed</code>) · <code>items</code> (identity only — unique <code>(source_id, external_id)</code>, no content) · <code>item_versions</code> (the append-only content history: payload, <code>content_hash</code> + version, <code>canonical_url</code> + version behind a partial index that powers cross-source dedupe).</li>
+        <li><strong>Editions (3).</strong> <code>editions</code> (the immutable snapshot: frozen layout + sources JSONB, trigger, <code>ready|partial</code> status, cut counters, unique <code>(profile_id, number)</code>) · <code>edition_items</code> (what made the paper: section + position, a <code>reasons</code> array, unique <code>(edition_id, section_key, position)</code>; a jsonpath check forces every reason to carry string <code>kind</code> and <code>code</code>) · <code>edition_cuts</code> (what did <em>not</em> make it, and why — the transparency law; its item and source links SET NULL when retention deletes them, with title/URL snapshots so the reason survives).</li>
+        <li><strong>Instance (2).</strong> <code>plugins</code> (what the worker found at startup: manifest, loaded, error) · <code>jobs</code> (the work queue: <code>pending → running → succeeded|failed|dead</code> state check, <code>dedupe_key</code> unique while active, partial indexes for “next pending job” and “stale running jobs” — the SKIP LOCKED claim mechanics).</li>
+      </ul>
+
+      <p><strong>What the diagram cannot show.</strong> Three rules are enforced in code and tests, not in DDL: <code>editions</code> and <code>item_versions</code> are never <code>UPDATE</code>d (immutability), only the three SET NULL links are what retention may ever write (the registry in <code>docs/data-model.md</code>), and repositories cannot even be constructed without a <code>user_id</code> (scoping). When the diagram and one of those rules seem to conflict, the code wins. <span class="cite">backend/migrations/versions/20261012_1200_0001_initial_schema.py</span></p>
+    </div>
+  </details>
+
+  <h3>Table reference</h3>
+  <p>Exact columns per the generated DDL in <code>docs/schema.md</code> (CI regenerates it; it is the contract).
+  Open a domain for detail.</p>
+
+  <details>
+    <summary>Identity — users, sessions, invites, instance_settings, audit_log, worker_heartbeat</summary>
+    <div class="body">
+      <div class="tablewrap"><table>
+        <tr><th>Table</th><th>Key columns</th><th>Constraints and notes</th></tr>
+        <tr><td><code>users</code></td><td>id, username, email?, password_hash, timezone, interests[], role (user|admin), onboarded_at?, disabled</td><td>UNIQUE username (lowercase <code>^[a-z0-9_]{3,24}$</code>, <code>admin</code> reserved); UNIQUE email WHERE set. <span class="cite">docs/schema.md:166</span></td></tr>
+        <tr><td><code>sessions</code></td><td>token_hash bytea, expires_at, last_seen_at?</td><td>FK user_id &rarr; users RESTRICT. No <code>absolute_expires_at</code> — that column was a sign-in blocker and was dropped before the squash. <span class="cite">docs/KNOWN-ISSUES.md:3</span></td></tr>
+        <tr><td><code>invites</code></td><td>token_hash, expires_at, used_at?, created_by?, used_by?</td><td>Both user FKs are <strong>SET NULL</strong>: an account that created or redeemed an invite must still be deletable. <code>used_at</code> stays as the durable "was used" record. Instance-level — outside the scoped-delete list. <span class="cite">docs/data-model.md:121</span></td></tr>
+        <tr><td><code>instance_settings</code></td><td>key, value jsonb, updated_at</td><td>PK key. Signup mode, default quotas.</td></tr>
+        <tr><td><code>audit_log</code></td><td>actor_id?, action, target_type?, target_id?, created_at</td><td>Append-only. Admin content reads also write a row. <code>actor_id</code> is SET NULL: the row outlives its actor. <span class="cite">docs/schema.md:243</span></td></tr>
+        <tr><td><code>worker_heartbeat</code></td><td>worker_id, last_beat_at, info jsonb</td><td>PK worker_id (<code>hostname:pid</code>).</td></tr>
+      </table></div>
+    </div>
+  </details>
+
+  <details>
+    <summary>Papers — profiles, profile_sources, profile_item_seen</summary>
+    <div class="body">
+      <div class="tablewrap"><table>
+        <tr><th>Table</th><th>Key columns</th><th>Constraints and notes</th></tr>
+        <tr><td><code>profiles</code></td><td>name, schedule jsonb, next_compose_at?, layout jsonb, archived_at?</td><td><strong>Generated columns</strong> <code>schedule_schema</code> / <code>layout_schema</code> stamp the version of each JSON shape. FK user_id RESTRICT. Partial index on <code>next_compose_at</code> WHERE not archived — the worker polls it. <span class="cite">docs/schema.md:267, docs/data-model.md:121</span></td></tr>
+        <tr><td><code>profile_sources</code></td><td>alias, priority 1-5, muted</td><td>PK (profile_id, source_id). UNIQUE (profile_id, alias) — layouts reference aliases, never source IDs, so shared JSON is portable. FK profile CASCADE, source RESTRICT.</td></tr>
+        <tr><td><code>profile_item_seen</code></td><td>first_edition_id?, first_seen_at, canonical_url?, canonical_url_version?</td><td>PK (profile_id, item_id). "Shown in a stored edition", not "read". The <code>canonical_url</code> pair must be both-NULL or both-set. FKs: first_edition SET NULL, item RESTRICT, profile CASCADE. <span class="cite">docs/data-model.md:96</span></td></tr>
+      </table></div>
+    </div>
+  </details>
+
+  <details>
+    <summary>Pool — sources, source_state, source_runs, items, item_versions</summary>
+    <div class="body">
+      <div class="tablewrap"><table>
+        <tr><th>Table</th><th>Key columns</th><th>Constraints and notes</th></tr>
+        <tr><td><code>sources</code></td><td>plugin_id, name, config jsonb, secrets_encrypted bytea?, tags[], enabled, schedule_override?, archived_at?, config_hash, allow_external_processing, catalog_ref?</td><td>archived_at is <strong>soft delete</strong> — history never loses its source. UNIQUE (user_id, plugin_id, config_hash) is <strong>total</strong> (not filtered by archived_at): one row per config, ever, so refollow un-archives the existing row. <span class="cite">docs/data-model.md:47</span></td></tr>
+        <tr><td><code>source_state</code></td><td>health (unknown|ok|degraded|failed), consecutive_failures, next_fetch_at?, state jsonb</td><td>PK source_id, FK CASCADE. Worker-owned. <strong>The one table without user_id</strong> — reached only through source_id. <span class="cite">docs/data-model.md:121</span></td></tr>
+        <tr><td><code>source_runs</code></td><td>started_at, finished_at?, status, error_code?, items_seen/new/invalid, duration_ms?</td><td>identity PK. CHECK: status running &rArr; finished_at NOT NULL. One row per ingest.</td></tr>
+        <tr><td><code>items</code></td><td>source_id, external_id</td><td>UNIQUE (source_id, external_id) — stable identity. FK source RESTRICT. <span class="cite">docs/data-model.md:47</span></td></tr>
+        <tr><td><code>item_versions</code></td><td>item_id, type, schema_version, title?, url?, canonical_url?, canonical_url_version?, published_at?, payload jsonb, content_hash bytea, content_hash_version, fetched_at</td><td><strong>Append-only.</strong> A changed hash adds a version. Never updated. <span class="cite">docs/data-model.md:47, docs/schema.md:344</span></td></tr>
+      </table></div>
+    </div>
+  </details>
+
+  <details>
+    <summary>Editions — editions, edition_items, edition_cuts</summary>
+    <div class="body">
+      <div class="tablewrap"><table>
+        <tr><th>Table</th><th>Key columns</th><th>Constraints and notes</th></tr>
+        <tr><td><code>editions</code></td><td>profile_id, number, local_date, composed_at, trigger (schedule|manual|catchup), status (ready|partial), frozen_layout jsonb, frozen_sources jsonb, composer_version, cut_window_count, cut_seen_count</td><td>UNIQUE (profile_id, number). FK profile RESTRICT. Never updated. The frozen layout and source snapshot (without secrets) are what make an old edition render identically. <span class="cite">docs/schema.md:471</span></td></tr>
+        <tr><td><code>edition_items</code></td><td>edition_id, section_key, position, item_version_id, display jsonb, reasons jsonb</td><td>UNIQUE (edition_id, item_version_id) and (edition_id, section_key, position). CHECK enforces reasons is a non-empty array of <code>{kind, code, params}</code> objects. FK item_version RESTRICT — retention cannot purge anything an edition shows. <span class="cite">docs/data-model.md:65</span></td></tr>
+        <tr><td><code>edition_cuts</code></td><td>edition_id, section_key, item_version_id?, source_id?, title_snapshot?, url_snapshot?, reasons jsonb</td><td>Only rows a reader can act on are written (<code>cut_cap</code>, <code>cut_claimed_by_section</code>, <code>duplicate_of</code>); <code>cut_window</code>/<code>cut_seen</code> are <strong>counted on the edition</strong>. FKs: item_version SET NULL, source SET NULL. <span class="cite">docs/composition.md:100</span></td></tr>
+      </table></div>
+    </div>
+  </details>
+
+  <details>
+    <summary>Instance — jobs, plugins</summary>
+    <div class="body">
+      <div class="tablewrap"><table>
+        <tr><th>Table</th><th>Key columns</th><th>Constraints and notes</th></tr>
+        <tr><td><code>jobs</code></td><td>kind, payload jsonb, state, run_at, attempts, max_attempts, locked_by?, locked_at?, last_error?, dedupe_key?, user_id?, result jsonb?</td><td>identity PK. state &isin; pending|running|succeeded|failed|dead. Partial unique index on dedupe_key WHERE state IN (pending, running) — ticks never double-enqueue. Partial indexes for pending and stale-running. <span class="cite">docs/schema.md:561</span></td></tr>
+        <tr><td><code>plugins</code></td><td>id (text PK), version, manifest jsonb, loaded, error?, scanned_at</td><td>Written by the worker at startup.</td></tr>
+      </table></div>
+    </div>
+  </details>
+
+  <div class="card">
+    <strong>Retention at a glance.</strong> The registry in <code>backend/app/core/retention.py:20</code>
+    lists the tables that pin <code>item_versions</code>: <code>edition_items</code> (RESTRICT) and
+    <code>edition_cuts</code> (SET NULL). A version that is the latest for its item is never pruned; the
+    prune floor sits above the longest permitted window; a compose that loses the race (23503) retries
+    once. Every append-heavy table has a stated policy in the matrix. <span class="cite">docs/data-model.md:121</span>
+  </div>
+
+  <h3>Three mechanisms worth understanding</h3>
+  <details open>
+    <summary>Why composite foreign keys, and what they buy</summary>
+    <div class="body">
+      <p>Every child table links to its parent with a foreign key on
+      <code>(parent_id, user_id)</code>, and every parent declares
+      <code>UNIQUE (id, user_id)</code>. The payoff is that a cross-tenant link is a
+      <strong>database violation</strong>, not a code path someone might forget to test.
+      It also makes account deletion trivial: one scoped
+      <code>DELETE ... WHERE user_id = $1</code> per table, with a "zero rows left"
+      post-condition — no joins, no subqueries, no way to leave an orphan behind
+      for another user.</p>
+      <p>The three retention edges are composite too, using
+      <code>ON DELETE SET NULL (column_list)</code> (PostgreSQL 15+): the null touches
+      only the pointer column, so <code>user_id</code> survives the prune. There is no
+      single-column exception anywhere — ADR-0005 superseded the old
+      single-column design in ADR-0003. <span class="cite">docs/data-model.md:121</span></p>
+    </div>
+  </details>
+  <details>
+    <summary>Account deletion: the order is the design</summary>
+    <div class="body">
+      <p>Deletion is an explicit job, and the job encodes the order: editions go
+      first (cascading to their items and cuts), then pool rows, then
+      <code>sources</code> and <code>profiles</code>, then sessions and the user. A naive
+      "delete items first" fails against <code>edition_items.item_version_id
+      RESTRICT</code> — the database refuses to break a frozen edition's pin. The
+      <code>source_state</code> row, the one table without <code>user_id</code>, falls out of
+      the <code>sources</code> cascade. <code>invites</code> and <code>audit_log</code> rows survive their
+      actor via the SET NULL edges: the audit row keeps its action, target, and
+      time. <span class="cite">docs/user-flows.md:180</span></p>
+    </div>
+  </details>
+  <details>
+    <summary>The jobs queue, and why it is a table</summary>
+    <div class="body">
+      <figure>
+        <svg viewBox="0 0 640 250" role="img" aria-label="Jobs state machine: pending, running, succeeded, failed, dead">
+          <defs>
+            <marker id="arr8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="var(--ink-faint)"/>
+            </marker>
+          </defs>
+          <rect x="20" y="50" width="120" height="48" rx="9" class="box" fill="var(--bg-soft)" stroke="var(--line)"/>
+          <text x="80" y="80" text-anchor="middle" font-size="13" font-weight="700">pending</text>
+          <rect x="260" y="50" width="120" height="48" rx="9" class="box" fill="var(--t-papers)" stroke="var(--t-papers-b)"/>
+          <text x="320" y="80" text-anchor="middle" font-size="13" font-weight="700">running</text>
+          <rect x="260" y="150" width="120" height="48" rx="9" class="box" fill="var(--t-editions)" stroke="var(--t-editions-b)"/>
+          <text x="320" y="180" text-anchor="middle" font-size="13" font-weight="700">succeeded</text>
+          <rect x="20" y="150" width="120" height="48" rx="9" class="box" fill="var(--t-pool)" stroke="var(--t-pool-b)"/>
+          <text x="80" y="180" text-anchor="middle" font-size="13" font-weight="700">failed</text>
+          <rect x="500" y="50" width="110" height="48" rx="9" class="box" fill="var(--t-instance)" stroke="var(--t-instance-b)"/>
+          <text x="555" y="80" text-anchor="middle" font-size="13" font-weight="700">dead</text>
+          <line x1="140" y1="74" x2="258" y2="74" class="edge" marker-end="url(#arr8)"/>
+          <text x="199" y="64" text-anchor="middle" font-size="10" class="lbl-soft">claim: SKIP LOCKED</text>
+          <line x1="320" y1="98" x2="320" y2="148" class="edge" marker-end="url(#arr8)"/>
+          <line x1="260" y1="86" x2="140" y2="164" class="edge" marker-end="url(#arr8)"/>
+          <path d="M 80 150 L 80 98 L 258 98" class="edge" stroke-dasharray="5 4" marker-end="url(#arr8)"/>
+          <text x="86" y="132" font-size="10" class="lbl-soft">retry while attempts remain</text>
+          <line x1="380" y1="74" x2="498" y2="74" class="edge" marker-end="url(#arr8)"/>
+          <text x="439" y="64" text-anchor="middle" font-size="10" class="lbl-soft">past max_attempts</text>
+        </svg>
+        <figcaption>The queue is claims on a table. <span class="cite">docs/schema.md:561, docs/data-model.md:111</span></figcaption>
+      </figure>
+      <p>There is no Redis, no queue service: <code>jobs</code> is a Postgres table, and the
+      queue is claims. A worker claims with <code>SELECT ... FOR UPDATE SKIP LOCKED</code>,
+      so any number of worker containers can pull work concurrently without a
+      broker. The state machine is <code>pending &rarr; running &rarr; succeeded / failed</code>,
+      with <code>dead</code> for jobs past their attempts; terminal rows are pruned after
+      the dedupe window. A partial unique index on <code>dedupe_key</code> (only for
+      <code>pending</code>/<code>running</code> rows) makes "tick fires twice" a no-op, and a partial
+      index over stale <code>running</code> rows is what makes a crashed worker's jobs
+      recoverable. Kinds today: <code>ingest_source</code>, <code>compose_profile</code>,
+      <code>retention</code>, <code>delete_account</code>. <span class="cite">docs/schema.md:561, docs/data-model.md:111</span></p>
+    </div>
+  </details>
+  <details>
+    <summary>Retention: how pruning stays safe</summary>
+    <div class="body">
+      <p>Retention prunes <code>item_versions</code> that no edition references, and cut rows
+      older than the window (default 30 days). Three rules keep it from colliding
+      with composition: a version that is the <em>latest for its item</em> is never
+      pruned (a compose may be about to reference it); the prune floor sits above
+      the longest permitted window plus a margin; and a compose that loses the
+      race anyway (23503 foreign-key violation) retries once before failing. So
+      retention and composition cannot deadlock against each other. Identity rows
+      (<code>items</code>) and <code>profile_item_seen</code> are kept by default: they are what stop
+      a re-emitted old article from looking new. <span class="cite">docs/data-model.md:121</span></p>
+    </div>
+  </details>
+</section>
+
+<!-- ================= 10. HARNESS ================= -->
+<section id="s10">
+  <div class="kicker">Section 10</div>
+  <h2>10 &middot; The harness</h2>
+  <p>The harness is the operating system for agent work in this repo: tasks, memory, verification gates,
+  and a doc-trigger system. The command contract is <code>harness/README.md</code>; the config is
+  <code>harness/harness.toml</code>. <span class="cite">harness/README.md:126</span></p>
+
+  <div class="tablewrap"><table>
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>harness recall --domain &lt;d&gt;</code></td><td>Recall rules and past failures for a domain before non-trivial work. <span class="cite">harness/README.md:135</span></td></tr>
+    <tr><td><code>harness capture</code></td><td>Record a failure, lesson, or success to the daily inbox (<code>harness-local/</code>, gitignored).</td></tr>
+    <tr><td><code>harness check</code></td><td>Scan the diff for critical seams; print recall commands. Advisory, never blocks. <span class="cite">harness/README.md:171</span></td></tr>
+    <tr><td><code>harness scrub</code></td><td>Personal-identifier scan; part of <code>verify-fast</code>. <span class="cite">harness/README.md:185</span></td></tr>
+    <tr><td><code>harness task new / update</code></td><td>One task = one branch = one file in <code>harness/tasks/active/</code>. <code>update --status READY_FOR_REVIEW</code> runs <code>make verify-fast</code> and refuses the transition on failure.</td></tr>
+    <tr><td><code>harness promote accept</code></td><td>Weekly, by one designated person: promote an inbox capture to a rule in <code>harness/memory/rules/</code>. <span class="cite">harness/README.md:160</span></td></tr>
+  </table></div>
+
+  <div class="grid">
+    <div class="card"><strong>Rules.</strong> One rule exists: <strong>RULE-004</strong> — do not commit work without first presenting the findings, tradeoffs, and limitations, and letting the user make the go/no-go call. <span class="cite">harness/memory/rules/</span></div>
+    <div class="card"><strong>Doc triggers.</strong> A diff touching certain paths acts on a tier: <em>auto</em> (CI regenerates), <em>gated</em> (draft an ADR; a human merges it with the code), <em>spec</em> (reserved seam — stop, ADR + human review required). <span class="cite">AGENTS.md (Doc triggers)</span></div>
+    <div class="card"><strong>The 6 Laws.</strong> Deterministic tasks are code, not prompting. Prove work with tests. Pull context surgically. Durable state lives in Git and task files. Sensors over guides. <span class="cite">AGENTS.md:24</span></div>
+  </div>
+</section>
+
+<!-- ================= 11. CURRENT STATE ================= -->
+<section id="s11">
+  <div class="kicker">Section 11</div>
+  <h2>11 &middot; Current state <span class="tag info">SNAPSHOT @ 14403bc, 2026-10-09</span></h2>
+
+  <h3>Stable</h3>
+  <ul>
+    <li><strong>Schema.</strong> One baseline migration, all 20 tables, all invariants from the review baked in (ADR-0005). Local, <code>dailytea_test</code>, and the shared Supabase box all sit at <code>000000000001</code>.</li>
+    <li><strong>Auth core.</strong> Argon2 passwords, 256-bit session tokens with SHA-256 digests, constant-time comparison, session rules, role operations. <span class="cite">backend/app/core/auth/</span></li>
+    <li><strong>Plugin host.</strong> Discovery, manifest validation (SDK range, data class), load with skip-on-failure. The first-party RSS plugin is loaded as a stub. <span class="cite">backend/app/plugins/host.py:54, plugins/rss/plugin.toml:7</span></li>
+    <li><strong>Composer pipeline.</strong> Pure selection (window, seen, duplicate, cap), bounded cut volume, window clock. <span class="cite">backend/app/composition/pipeline.py:153</span></li>
+    <li><strong>Foundations.</strong> Typed settings, migration runner under advisory lock, JSON logging with redaction, <code>/readyz</code> with migration-head check, <code>BaseRepository</code> scoping, retention registry with registry-vs-schema test. <span class="cite">backend/app/config.py:50, backend/app/migrations.py:91, backend/app/main.py:129</span></li>
+    <li><strong>Docs.</strong> The full doc map: architecture, data model, composition, schema (generated DDL), user flows, auth/API, plugins, layout, extension seams, testing/deployment, onboarding, ADRs 0001&ndash;0005. <span class="cite">docs/ARCHITECTURE.md:163</span></li>
+  </ul>
+
+  <h3>In progress / next</h3>
+  <ul>
+    <li><span class="tag designed">NEXT</span> Sub-project 2: the real RSS fetch behind <code>ctx.http</code> (the shared fetch layer package is empty today).</li>
+    <li><span class="tag designed">NEXT</span> Scheduler tick + job claiming in the worker; API routes (<code>backend/app/api/v1</code> is an empty package); rankers (<code>backend/app/rankers</code> empty); composition feed match + claim check.</li>
+    <li><span class="tag designed">NEXT</span> Step 13 scripts: OpenAPI export, catalog and layout validators, generated client (<code>openapi.json</code> missing).</li>
+  </ul>
+
+  <h3>Not started</h3>
+  <ul>
+    <li>Frontend pages beyond the landing placeholder (sub-project 4).</li>
+    <li>The decision-model stage — a named gap by design; no provider, no Protocol, no code. <span class="cite">docs/composition.md:87</span></li>
+  </ul>
+  <h3>New here? Where to start</h3>
+  <p>Concrete, in-scope first tasks, all citable above: <strong>sub-project 2</strong> (the real RSS fetch behind <code>ctx.http</code> — <code>plugins/rss</code> is a stub, the shared fetch layer package is empty), the <strong>API routes</strong> (<code>backend/app/api/v1</code> is an empty package), the <strong>rankers</strong> (<code>backend/app/rankers</code> empty), the <strong>scheduler tick and job claiming</strong> in the worker, and the <strong>step 13 scripts</strong> (OpenAPI export, validators).</p>
+  <p>The path from idea to merge, end to end:</p>
+  <ol>
+    <li>Mint a task: <code>harness task new</code> — one task = one branch = one file in <code>harness/tasks/active/</code>, ID <code>TASK-&lt;initials&gt;&lt;NNNN&gt;.</code></li>
+    <li>Work with tests. <code>harness recall --domain &lt;d&gt;</code> first if the domain is non-trivial.</li>
+    <li><code>harness task update &lt;id&gt; --status READY_FOR_REVIEW</code> — runs <code>make verify-fast</code> and refuses the transition on failure.</li>
+    <li>Open the PR. CI is the hard gate; on merge, move the task file to <code>harness/tasks/done/</code>.</li>
+  </ol>
+  <p class="cite">AGENTS.md (Task lifecycle), harness/README.md</p>
+</section>
+
+<!-- ================= 12. KEEP IN MIND ================= -->
+<section id="s12">
+  <div class="kicker">Section 12</div>
+  <h2>12 &middot; Keep in mind as you code</h2>
+
+  <div class="tablewrap"><table>
+    <tr><th>Rule</th><th>Reason</th><th>Source</th></tr>
+    <tr><td>Scope every query. There is no way to build an unscoped repository.</td><td>Construction-time scoping makes "forgot to scope" unrepresentable; tests assert two users never cross. <span class="cite">backend/app/repositories/base.py:42</span></td></tr>
+    <tr><td>Never <code>UPDATE</code> <code>editions</code> or <code>item_versions</code>.</td><td>Append-only history; the only allowed update is nulling a SET NULL pointer on retention. <span class="cite">docs/data-model.md:121</span></td></tr>
+    <tr><td>Reasons are <code>{kind, code, params}</code>. Never prose.</td><td>A reason is data: the UI renders the sentence, tests assert the code, and a future ranker needs no schema change. <span class="cite">docs/composition.md:100</span></td></tr>
+    <tr><td>Plugins import only the SDK; network only via <code>ctx.http</code>.</td><td>The import-linter boundary in CI. A crashing operator plugin must not take down the worker. <span class="cite">AGENTS.md:52, backend/app/plugins/host.py:1</span></td></tr>
+    <tr><td>No secret or content logging.</td><td>Redaction runs at the root logger, but the rule is not to rely on it. <span class="cite">backend/app/main.py:40, AGENTS.md</span></td></tr>
+    <tr><td>Migrations run on the direct URL.</td><td>Advisory locks do not survive a transaction-mode pooler. <span class="cite">backend/app/migrations.py:51</span></td></tr>
+    <tr><td>Present findings before committing.</td><td>RULE-004: building is not a decision; the user owns the commit call. <span class="cite">harness/memory/rules/RULE-004*</span></td></tr>
+    <tr><td>Run <code>make verify-fast</code> before handoff.</td><td>The READY_FOR_REVIEW transition runs it automatically and refuses on failure. <span class="cite">Makefile:18, AGENTS.md (Verification and gates)</span></td></tr>
+    <tr><td>A new composition stage is a core change with an ADR.</td><td>The stage list is closed; additive seams are the extension model. <span class="cite">docs/composition.md:47, docs/extension-seams.md</span></td></tr>
+  </table></div>
+  <p>The one aside worth keeping: the window clock is
+  <code>coalesce(published_at, items.created_at)</code> — never the fetch time. Versions are pruned and
+  re-fetched, so a fetch-based clock makes an old, undated item look new after every prune.
+  <span class="cite">docs/data-model.md:96</span></p>
+</section>
+
+<!-- ================= 13. GLOSSARY ================= -->
+<section id="s13">
+  <div class="kicker">Section 13</div>
+  <h2>13 &middot; Glossary &amp; open questions</h2>
+
+  <h3>Glossary</h3>
+  <div class="tablewrap"><table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td><span class="term">paper<span class="tip">A configured newspaper: a schedule, a layout, and a set of linked sources. Table: profiles.</span></span></td><td>One user's newspaper. <code>profiles</code> row plus its links.</td></tr>
+    <tr><td><span class="term">source<span class="tip">A plugin instance with config, owned by a user and shared across that user's papers.</span></span></td><td>Where items come from. Ingested once per user.</td></tr>
+    <tr><td><span class="term">pool<span class="tip">The items and item_versions of a user's sources. Append-only.</span></span></td><td>The raw material between fetch and compose.</td></tr>
+    <tr><td><span class="term">item_version<span class="tip">One immutable record of what an item said at one fetch. Never updated; a changed content hash adds a version.</span></span></td><td>Append-only history row.</td></tr>
+    <tr><td><span class="term">edition<span class="tip">A frozen snapshot: the layout, the source snapshot, and the reasons for every inclusion and cut. Never updated.</span></span></td><td>The finished newspaper for one day.</td></tr>
+    <tr><td><span class="term">slot<span class="tip">A section's place in a layout. A failing source degrades its own slot, never the edition.</span></span></td><td>One layout section at compose time.</td></tr>
+    <tr><td><span class="term">reason<span class="tip">Structured provenance: {kind, code, params}. Rendered to a sentence by the UI.</span></span></td><td>The "why am I here?" answer, as data.</td></tr>
+    <tr><td><span class="term">canonical_url<span class="tip">A normalized URL used to recognize the same article across sources and after edits.</span></span></td><td>Keyed dedupe and seen-check identity.</td></tr>
+    <tr><td><span class="term">retention<span class="tip">The job that prunes the pool and cut records without touching what editions show.</span></span></td><td>Finite-by-design housekeeping.</td></tr>
+    <tr><td><span class="term">seam<span class="tip">A reserved extension point documented in docs/extension-seams.md. Adding one is gated by ADR.</span></span></td><td>The extension model for core changes.</td></tr>
+    <tr><td><span class="term">harness<span class="tip">The agent operating system: tasks, rules, memory, gates. See section 10.</span></span></td><td>How agent work is tracked and verified.</td></tr>
+  </table></div>
+
+  <h3>Needs confirmation</h3>
+  <ul>
+    <li><strong>Fixed this session:</strong> <code>docs/user-flows.md:169</code> showed an <code>audit_log</code> insert with a <code>target_user_id</code> column; the DDL has <code>target_type</code>/<code>target_id</code>. Corrected.</li>
+    <li><code>backend/app/core/retention.py</code> docstring cites the extinct revision <code>c3d4e5f6a7b8</code> (pre-squash). Cosmetic; the registry itself is correct.</li>
+    <li><code>composition/pipeline.py</code> names the window-clock fallback <code>first_seen_at</code>; the docs name the same value <code>items.created_at</code>. Same value, two names — the caller (not yet built) supplies it. Flag when the ingest code lands.</li>
+    <li>Reasons <code>kind</code> values: <code>docs/data-model.md</code> lists <code>rule|cap|window|seen|decision_model</code>; <code>CutReason</code> codes in code are <code>cut_cap</code> etc. The kind/code split is as documented; confirm the <code>kind</code> for <code>duplicate_of</code> when the writer lands.</li>
+  </ul>
+</section>
+
+<div class="footer">
+  <p>Generated <strong>2026-10-09</strong> at commit <a href="https://github.com/dkhatod/thedailytea/commit/14403bc">14403bc</a>.
+  This guide is a snapshot: the repo moves. Every claim cites <code>path:line</code>; permalinks resolve at the commit above.
+  Relative doc links (e.g. <code>docs/data-model.md</code>) work from a checkout of the repo.</p>
+  <p>Offline: no CDN, no web fonts, no external scripts, no browser storage. One local image asset (<code>assets/ERD_DB.png</code>).</p>
+</div>
+
+</main>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- theme ---------- */
+  var themeBtn = document.getElementById("theme-btn");
+  function setTheme(dark) {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    themeBtn.textContent = dark ? "Light" : "Dark";
+    themeBtn.setAttribute("aria-pressed", String(dark));
+  }
+  themeBtn.addEventListener("click", function () {
+    setTheme(document.documentElement.dataset.theme !== "dark");
+  });
+
+  /* ---------- scrollspy ---------- */
+  var links = Array.prototype.slice.call(document.querySelectorAll("nav.toc a"));
+  var sections = links.map(function (l) { return document.querySelector(l.getAttribute("href")); });
+  function spy() {
+    var y = window.scrollY + 90;
+    var idx = 0;
+    for (var i = 0; i < sections.length; i++) {
+      if (sections[i] && sections[i].offsetTop <= y) idx = i;
+    }
+    links.forEach(function (l, i) { l.classList.toggle("active", i === idx); });
+    if (document.body.classList.contains("focus-mode")) {
+      sections.forEach(function (s, i) { s.classList.toggle("active", i === idx); });
+    }
+  }
+  window.addEventListener("scroll", spy, { passive: true });
+  spy();
+
+  /* ---------- focus mode ---------- */
+  var focusBtn = document.getElementById("focus-btn");
+  var focusMode = false;
+  function setFocus(on) {
+    focusMode = on;
+    document.body.classList.toggle("focus-mode", on);
+    focusBtn.setAttribute("aria-pressed", String(on));
+    spy();
+  }
+  focusBtn.addEventListener("click", function () { setFocus(!focusMode); });
+  document.addEventListener("keydown", function (e) {
+    if (!focusMode && (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Escape")) return;
+    if (e.key === "Escape") { setFocus(false); return; }
+    if (!focusMode) { setFocus(true); return; }
+    var y = window.scrollY + 90, idx = 0;
+    for (var i = 0; i < sections.length; i++) if (sections[i] && sections[i].offsetTop <= y) idx = i;
+    var next = e.key === "ArrowUp" ? Math.max(0, idx - 1) : Math.min(sections.length - 1, idx + 1);
+    if (sections[next]) { sections[next].scrollIntoView({ behavior: "smooth", block: "start" }); e.preventDefault(); }
+  });
+
+  /* ---------- golden path step-through ---------- */
+  var steps = Array.prototype.slice.call(document.querySelectorAll(".gp-step"));
+  var nodes = ["gp-n1","gp-n2","gp-n3","gp-n4","gp-n5","gp-n6"].map(function (id) { return document.getElementById(id); });
+  var status = document.getElementById("gp-status");
+  var current = -1; /* -1 = all */
+  function render() {
+    steps.forEach(function (s, i) {
+      var stepNo = i + 1;
+      var dim = current !== -1 && stepNo !== current;
+      s.classList.toggle("dim", dim);
+      s.classList.toggle("hot", current !== -1 && stepNo === current);
+    });
+    nodes.forEach(function (n, i) {
+      var dim = current !== -1 && i + 1 !== current;
+      n.classList.toggle("node-dim", dim);
+      n.classList.toggle("node-hot", current !== -1 && i + 1 === current);
+    });
+    status.textContent = current === -1 ? "All steps" : "Step " + current + " of " + steps.length;
+  }
+  document.querySelectorAll(".gp-nav").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (btn.dataset.step === "1") {
+        current = Math.min(steps.length, (current === -1 ? 1 : current) + 1);
+        if (current > steps.length) current = -1;
+      } else {
+        current = current === -1 ? steps.length : current - 1;
+        if (current < 1) current = -1;
+      }
+      render();
+      var hot = document.querySelector(".gp-step.hot");
+      if (hot) hot.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  });
+  document.getElementById("gp-all").addEventListener("click", function () { current = -1; render(); });
+  render();
+})();
+</script>
+</body>
+</html>

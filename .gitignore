@@ -12,7 +12,6 @@
 harness-local/
 
 # Onboarding guide: generated locally, git-ignored per dev decision 2026-10-12
-docs/onboarding/
 
 # Editor / agent tool local configs (keep shared rules in AGENTS.md only)
 .vscode/

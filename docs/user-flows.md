@@ -166,7 +166,7 @@ sequenceDiagram
     W->>A: GET /v1/admin/users/{id}/profiles
     A->>A: role check (admin)
     A->>DB: SELECT profiles WHERE user_id = {id}
-    A->>DB: INSERT audit_log (actor, action=content_read, target_user_id)
+    A->>DB: INSERT audit_log (actor_id, action=content_read, target_type, target_id)
     A-->>W: JSON
     W-->>Adm: rendered list
 ```
