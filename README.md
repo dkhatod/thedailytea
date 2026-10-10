@@ -142,6 +142,8 @@ Two caveats about a cloud database:
 
 ## Understanding the system
 
+New to the repository? Start with the [onboarding guide](docs/onboarding/index.html) — a self-contained HTML walk-through of the system, the golden path, and the current state of the code.
+
 Start at [`docs/README.md`](docs/README.md). It indexes every document and says
 which one owns which topic.
 

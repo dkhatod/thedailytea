@@ -138,6 +138,7 @@ code { overflow-wrap: anywhere; }
 table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.9rem; }
 th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
 th { background: var(--bg-soft); }
+tr.grp td { background: var(--bg-soft); font-weight: 700; color: var(--accent); letter-spacing: 0.02em; }
 
 /* ---------- figures ---------- */
 figure { margin: 18px 0; }
@@ -237,7 +238,7 @@ li { margin: 4px 0; }
   pool. A deterministic composer selects from the pool into an <em>edition</em> — a newspaper with a
   beginning and an end. No infinite scroll. Every item can answer "why am I here?"; every omission can
   answer "why was I left out?" <span class="cite">README.md:5</span></p>
-  <p>It is a <strong>modular monolith</strong>: one repo, deployed as four containers —
+  <p>It is a <strong>modular monolith</strong>: one codebase in one repository, deployed as four cooperating containers —
   <code>web</code> (SvelteKit), <code>api</code> (FastAPI), <code>worker</code> (background jobs, same
   image as the api), and <code>postgres</code>. The browser talks only to SvelteKit; FastAPI lives on
   the internal network. <span class="cite">docs/ARCHITECTURE.md:130</span></p>
@@ -285,14 +286,43 @@ li { margin: 4px 0; }
   </figure>
 
   <h3>Must know (7)</h3>
+  <p>These seven rules shape the whole system, and later sections go deeper on each.
+  Keep them in mind so the code makes sense when you read it.</p>
   <ol>
-    <li><strong>Repo scoping.</strong> Every repository query takes a <code>user_id</code>. Construction enforces it: a repository cannot be built without one. <span class="cite">backend/app/repositories/base.py:42</span></li>
-    <li><strong>Immutability.</strong> <code>editions</code> and <code>item_versions</code> are never updated. Append-only history. <span class="cite">docs/data-model.md:121</span></li>
-    <li><strong>Composite FKs.</strong> Child tables reference <code>(id, user_id)</code> on parents, so a cross-tenant link is a foreign-key violation, not a bug to test against. <span class="cite">docs/data-model.md:121</span></li>
-    <li><strong>Structured reasons.</strong> Reasons are <code>{kind, code, params}</code> — data, never prose. A ranker without a reason is rejected. <span class="cite">docs/composition.md:100</span></li>
-    <li><strong>Plugin boundary.</strong> Plugins import only the SDK. Network only via <code>ctx.http</code>. <span class="cite">AGENTS.md:52</span></li>
-    <li><strong>FastAPI is internal.</strong> The browser never talks to it. <span class="cite">docs/ARCHITECTURE.md:137</span></li>
-    <li><strong>Fail small.</strong> A failing source degrades its own slot. It never fails a run, an edition, or another user. <span class="cite">docs/data-model.md:85</span></li>
+    <li><strong>Everything belongs to exactly one user.</strong>
+      The site serves many people, each with their own papers. Before the backend reads anything
+      from the database, it must say whose data it wants. The code makes that statement mandatory,
+      so one person's articles can never appear on another person's page.
+      <span class="cite">backend/app/repositories/base.py:42</span></li>
+    <li><strong>Once a paper is published, it is frozen.</strong>
+      We never change a published edition in place. If content changes, we add a new record next to
+      it. That is why a paper from a year ago still reads exactly as it did on the day it shipped.
+      <span class="cite">docs/data-model.md:121</span></li>
+    <li><strong>The database stops mistakes before your code can make them.</strong>
+      The tables are built so that a connection between one user's record and a different user's
+      record is an error the database refuses. You cannot write code that links two users' data,
+      because the database rejects it before your code ever runs.
+      <span class="cite">docs/data-model.md:121</span></li>
+    <li><strong>Every inclusion and exclusion is saved with a reason.</strong>
+      The project promises that each article can explain why it made the paper, and each omitted
+      article can explain why it did not. Those explanations are saved as structured data when the
+      paper is built — never as free sentences, because sentences cannot be searched.
+      <span class="cite">docs/composition.md:100</span></li>
+    <li><strong>Plugins can only use what we let them use.</strong>
+      A news source is a plugin: a small program the worker starts on demand. Each plugin may only
+      use one shared library, and that library is its only way to reach the internet. A plugin
+      cannot open the database and cannot call the other parts of the system, so a broken plugin
+      harms only its own feed.
+      <span class="cite">AGENTS.md:52</span></li>
+    <li><strong>Your browser talks to one app only.</strong>
+      The only thing your browser ever requests is the SvelteKit app in <code>frontend/</code>.
+      The Python backend in <code>backend/</code> runs behind it, on the internal network, and has
+      no public address. So when a page misbehaves, start debugging in SvelteKit.
+      <span class="cite">docs/ARCHITECTURE.md:137</span></li>
+    <li><strong>A failure stays small.</strong>
+      If one news source stops working, the paper still ships on time. The section that used that
+      source comes out shorter; nothing else changes, and no other person's paper is affected.
+      <span class="cite">docs/data-model.md:85</span></li>
   </ol>
 </section>
 
@@ -300,35 +330,62 @@ li { margin: 4px 0; }
 <section id="s2">
   <div class="kicker">Section 2</div>
   <h2>2 &middot; Repo map</h2>
-  <p>Top-level layout, and what each part owns. The backend is layered: <code>api</code>/<code>worker</code>
-  entry points &rarr; services &rarr; repositories (the only SQL) &rarr; Postgres. <span class="cite">docs/ARCHITECTURE.md:144</span></p>
+  <p>This is a monorepo: one repository, three kinds of things. The <strong>application</strong> is Python
+  code in <code>backend/</code> (the web API and the background worker) plus a SvelteKit app in
+  <code>frontend/</code>; the database schema lives in <code>backend/migrations/</code>.
+  The <strong>plugins</strong> in <code>plugins/</code> are the source connectors the application loads.
+  Everything else — <code>docs/</code>, <code>harness/</code>, <code>scripts/</code>, <code>Makefile</code> —
+  is material to help you understand and verify the application. Read the tree first, then use the table
+  for what each part owns.</p>
+
+  <figure>
+    <pre><code>thedailytea/
+├── backend/        The application, in Python: the web API and the background worker
+│   ├── app/        The code itself — auth, composer, plugin host, SQL, config
+│   ├── migrations/ The database schema: one baseline file, all 19 tables
+│   └── tests/      The test suite (runs against real Postgres)
+├── frontend/       SvelteKit app — the only part the browser talks to
+├── plugins/        Source plugins; rss/ is the first one
+├── docs/           Design docs — one file per topic, the best place to start
+├── harness/        Tooling for the AI coding agent: tasks, rules, memory
+├── scripts/        One-off tools: setup.sh, setup.py, migrate.py, check_scaffold.py
+├── Makefile        make verify-fast and make verify-full
+└── AGENTS.md       The rules the AI coding agent follows (worth reading as a human)</code></pre>
+    <figcaption>The whole repository in twelve lines. <code>backend/</code> is layered inside:
+    entry points &rarr; services &rarr; repositories (the only SQL) &rarr; Postgres.
+    <span class="cite">docs/ARCHITECTURE.md:144</span></figcaption>
+  </figure>
 
   <div class="tablewrap"><table>
-    <tr><th>Path</th><th>Owns</th><th>Notes</th></tr>
-    <tr><td><code>backend/app/main.py</code></td><td>FastAPI entry point</td><td><code>/healthz</code>, <code>/readyz</code>, JSON logging with secret redaction. Internal network only. <span class="cite">main.py:97</span></td></tr>
-    <tr><td><code>backend/app/worker.py</code></td><td>Worker entry point</td><td>Boots, registers plugins, beats <code>worker_heartbeat</code> every 15 s. Refuses to start without <code>RUN_WORKER=1</code>. <span class="cite">worker.py:27</span></td></tr>
-    <tr><td><code>backend/app/migrations.py</code></td><td>Migration runner</td><td><code>alembic upgrade head</code> under a Postgres advisory lock. <span class="cite">migrations.py:91</span></td></tr>
-    <tr><td><code>backend/app/config.py</code></td><td>Typed settings</td><td>Pydantic settings from env. <code>DATABASE_DIRECT_URL</code> for migrations/worker. <span class="cite">config.py:50</span></td></tr>
-    <tr><td><code>backend/app/core/auth/</code></td><td>Auth core</td><td>Argon2 passwords, 256-bit session tokens (SHA-256 digest stored), session rules, role operations. <span class="cite">core/auth/tokens.py:22</span></td></tr>
-    <tr><td><code>backend/app/composition/</code></td><td>Composer</td><td>Pure selection pipeline (window, seen, duplicate, cap) plus content hashing. No I/O. <span class="cite">composition/pipeline.py:153</span></td></tr>
-    <tr><td><code>backend/app/plugins/</code></td><td>Plugin host + SDK</td><td>Discovery and loading; a failing plugin is skipped, never fatal. <span class="cite">plugins/host.py:47</span></td></tr>
-    <tr><td><code>backend/app/repositories/</code></td><td>SQL layer</td><td><code>BaseRepository</code> scopes every query to one user. <span class="cite">repositories/base.py:35</span></td></tr>
-    <tr><td><code>backend/app/{api/v1, rankers, fetch, features}/</code></td><td>Empty packages</td><td>Reserved seams for the next sub-projects. <span class="cite">docs/extension-seams.md</span></td></tr>
-    <tr><td><code>backend/migrations/versions/</code></td><td>One baseline migration</td><td><code>20261012_1200_0001_initial_schema.py</code> — all 19 tables in revision <code>000000000001</code>. <span class="cite">docs/adr/0005-baseline-squash-and-invariant-fixes.md</span></td></tr>
-    <tr><td><code>backend/tests/</code></td><td>Tests</td><td>Real Postgres, never SQLite. Invariant tests assert scoping and the retention registry. <span class="cite">docs/testing-and-deployment.md:5</span></td></tr>
-    <tr><td><code>frontend/</code></td><td>SvelteKit app</td><td>Minimal skeleton today: one landing page, print-ready shell. Svelte 5. <span class="cite">frontend/src/routes/+page.svelte:1</span></td></tr>
-    <tr><td><code>plugins/rss/</code></td><td>First-party RSS plugin</td><td>Manifest plus a fetch stub. Real fetch arrives in sub-project 2. <span class="cite">plugins/rss/plugin.toml:7</span></td></tr>
-    <tr><td><code>scripts/</code></td><td>Operator scripts</td><td><code>setup.py</code> (bootstrap), <code>migrate.py</code>, <code>check_scaffold.py</code>. <span class="cite">scripts/check_scaffold.py:26</span></td></tr>
-    <tr><td><code>harness/</code></td><td>Agent harness</td><td>Command contract, tasks, rules, memory. See section 10.</td></tr>
-    <tr><td><code>docs/</code></td><td>Design documents</td><td>Each spoke owns its content; the doc map is the index. <span class="cite">docs/ARCHITECTURE.md:163</span></td></tr>
-    <tr><td><code>Makefile</code></td><td>Verification gates</td><td><code>verify-fast</code> (linters, tests, scaffold) and <code>verify-full</code> (adds e2e, OpenAPI drift, Docker boot). <span class="cite">Makefile:18</span></td></tr>
+    <tr><th>Path</th><th>What it is</th><th>Notes</th></tr>
+    <tr class="grp"><td colspan="3">The application</td></tr>
+    <tr><td><code>backend/app/main.py</code></td><td>The web API, starting</td><td>Boots the FastAPI app. Internal network only — the browser never reaches it. Serves <code>/healthz</code> and <code>/readyz</code>; logs are JSON with secrets redacted. <span class="cite">main.py:97</span></td></tr>
+    <tr><td><code>backend/app/worker.py</code></td><td>The background worker, starting</td><td>Boots the worker that fetches sources and composes editions. Registers plugins, then writes a heartbeat to Postgres every 15 s. Refuses to start without <code>RUN_WORKER=1</code>. <span class="cite">worker.py:27</span></td></tr>
+    <tr><td><code>backend/app/migrations.py</code></td><td>Schema changes</td><td>Runs <code>alembic upgrade head</code> while holding a Postgres advisory lock, so two workers never migrate the database at once. <span class="cite">migrations.py:91</span></td></tr>
+    <tr><td><code>backend/app/config.py</code></td><td>Settings</td><td>Typed settings read from environment variables. Migrations and the worker use <code>DATABASE_DIRECT_URL</code>. <span class="cite">config.py:50</span></td></tr>
+    <tr><td><code>backend/app/core/auth/</code></td><td>Login and sessions</td><td>Argon2 password hashing, 256-bit session tokens (only the SHA-256 digest is stored), session rules, role changes. <span class="cite">core/auth/tokens.py:22</span></td></tr>
+    <tr><td><code>backend/app/composition/</code></td><td>The composer</td><td>The pure (no I/O) pipeline that decides which articles make today's edition, and records why each article was kept or cut. <span class="cite">composition/pipeline.py:153</span></td></tr>
+    <tr><td><code>backend/app/plugins/</code></td><td>Plugin host + SDK</td><td>Finds and loads the plugins in <code>plugins/</code>. A failing plugin is skipped, never fatal. <span class="cite">plugins/host.py:47</span></td></tr>
+    <tr><td><code>backend/app/repositories/</code></td><td>The SQL layer</td><td>The only place SQL lives. Each class is built with one user's id, which scopes every query (see Must know, item 1). <span class="cite">repositories/base.py:35</span></td></tr>
+    <tr><td><code>backend/app/{api/v1, rankers, fetch, features}/</code></td><td>Empty packages</td><td>Reserved places for the next sub-projects; no code here yet. <span class="cite">docs/extension-seams.md</span></td></tr>
+    <tr><td><code>backend/migrations/versions/</code></td><td>The schema</td><td>One baseline migration: all 19 tables in revision <code>000000000001</code>. <span class="cite">docs/adr/0005-baseline-squash-and-invariant-fixes.md</span></td></tr>
+    <tr><td><code>backend/tests/</code></td><td>Tests</td><td>Run against real Postgres, never SQLite. Includes invariant tests that assert scoping and the retention registry. <span class="cite">docs/testing-and-deployment.md:5</span></td></tr>
+    <tr><td><code>frontend/</code></td><td>The web app</td><td>SvelteKit, Svelte 5. A minimal skeleton today: one landing page, a print-ready shell. <span class="cite">frontend/src/routes/+page.svelte:1</span></td></tr>
+    <tr><td><code>plugins/rss/</code></td><td>The first plugin</td><td>The RSS source connector. Manifest plus a fetch stub; the real fetch arrives in sub-project 2. <span class="cite">plugins/rss/plugin.toml:7</span></td></tr>
+    <tr class="grp"><td colspan="3">Your day-to-day</td></tr>
+    <tr><td><code>Makefile</code></td><td>Verification</td><td><code>verify-fast</code> (linters, tests, svelte-check) and <code>verify-full</code> (adds the full test suite and e2e). The OpenAPI drift check and Docker boot run in CI. <span class="cite">Makefile:3, Makefile:10</span></td></tr>
+    <tr><td><code>scripts/</code></td><td>One-off tools</td><td><code>setup.sh</code> (uv bootstrap), <code>setup.py</code> (full setup), <code>migrate.py</code>, <code>check_scaffold.py</code>. <span class="cite">scripts/check_scaffold.py:26</span></td></tr>
+    <tr><td><code>AGENTS.md</code></td><td>Agent rules</td><td>The rules the AI coding agent follows. Its "hard invariants" list doubles as a short map of the team's key decisions.</td></tr>
+    <tr class="grp"><td colspan="3">Understanding it</td></tr>
+    <tr><td><code>docs/</code></td><td>Design documents</td><td>One file per topic; the doc map below is the index. <span class="cite">docs/ARCHITECTURE.md:163</span></td></tr>
+    <tr><td><code>harness/</code></td><td>Agent tooling</td><td>Tasks, rules, and memory for the coding agent. Explained in section 10.</td></tr>
   </table></div>
 
   <div class="card">
-    <strong>Scaffold status.</strong> <code>scripts/check_scaffold.py</code> reports <strong>16/20 pieces</strong> present.
-    The four missing pieces are all step 13: <code>scripts/export_openapi.py</code>, <code>scripts/validate_catalog.py</code>,
-    <code>scripts/validate_layouts.py</code>, and <code>openapi.json</code>. <code>make verify-fast</code> fails until the
-    scaffold is complete. <span class="cite">scripts/check_scaffold.py:95, Makefile:13</span>
+    <strong>Scaffold status.</strong> <code>scripts/check_scaffold.py</code> reports <strong>18/20 pieces</strong> present.
+    The two missing pieces are step 13: <code>scripts/export_openapi.py</code> and <code>openapi.json</code>. The catalog and
+    layout validators have landed in <code>scripts/</code>. The check reports status; it is not part of
+    <code>make verify-fast</code>. <span class="cite">scripts/check_scaffold.py:95</span>
   </div>
 
   <h3>Where the answers live</h3>
@@ -350,7 +407,8 @@ li { margin: 4px 0; }
   <div class="kicker">Section 3</div>
   <h2>3 &middot; Golden path: how an edition is delivered</h2>
   <p>The scenario every other flow hangs off: a user's paper is composed on schedule and read back
-  years later unchanged. Each step is tagged <span class="tag implemented">IMPLEMENTED</span> (code exists, cited)
+  years later unchanged. Each step is tagged <span class="tag implemented">IMPLEMENTED</span> (code exists, cited),
+  <span class="tag designed">PARTIAL</span> (code exists but incomplete),
   or <span class="tag designed">DESIGNED</span> (docs specify it; code not yet built).
   Use the buttons to walk the steps.</p>
 
@@ -431,7 +489,7 @@ li { margin: 4px 0; }
   </div>
   <div class="gp-step" data-step="4" id="gp-s4">
     <span class="num">4</span><strong>Compose: a pure, deterministic function.</strong>
-    <span class="tag implemented">PARTIAL</span><br>
+    <span class="tag designed">PARTIAL</span><br>
     The composer is a pure function: frozen layout, source snapshot, pool, seen set, and an injected
     clock in; an edition plus decision records out. Per section: feed match, window, seen filter,
     duplicate check, claim check, rank, cap. It does no I/O and records its version.
@@ -549,12 +607,14 @@ li { margin: 4px 0; }
   database for routine development.</p>
 
   <h3>Getting a running stack</h3>
-  <p><code>scripts/setup.py</code> bootstraps everything: it checks prerequisites,
-  installs pinned Python (3.13) and Node (24+), configures <code>.env</code> from
-  <code>.env.example</code>, sets up the databases, and runs the verification gates.
-  A Docker-compatible runtime is needed <strong>only if you choose the local
-  container</strong>, which is the default: <code>docker compose up postgres</code>.
-  Nothing in the workflow requires owning a database.</p>
+  <p><code>make setup</code> bootstraps everything: <code>scripts/setup.sh</code>
+  installs <code>uv</code> and Node 26+ if they are missing, then
+  <code>scripts/setup.py</code> installs the pinned Python (3.13), syncs
+  dependencies, configures <code>.env</code> from <code>.env.example</code>, sets up
+  the databases, and runs the verification gates. A Docker-compatible runtime is
+  needed <strong>only if you choose the local container</strong>, which is the
+  default: <code>docker compose up postgres</code>. Nothing in the workflow requires
+  owning a database.</p>
   <div class="card"><strong>Database choices, in the documented preference order.</strong>
   1. A local container (default — no questions about whose worker claimed a job).
   2. A personal installed Postgres.
@@ -565,7 +625,6 @@ li { margin: 4px 0; }
 
   <h3>Your first hour, exactly</h3>
   <div class="card">
-    <strong>Prereqs:</strong> <code>uv</code> and Node 24+; a Docker runtime only if you pick the local container (the default). <span class="cite">README.md:21</span>
     <ol>
       <li><code>uv run python scripts/setup.py --db local --test-db docker</code> — asks nothing (piped-safe flags), installs pinned Python, syncs deps, creates <code>.env</code> with a generated <code>SECRETS_KEY</code>, brings up Postgres, and <strong>verifies by running the test suite and architecture contracts</strong>. Safe to re-run. <span class="cite">README.md:29</span></li>
       <li>Start the two dev servers: <code>uv run uvicorn app.main:create_app --factory --reload</code> (API :8000) and <code>cd frontend &amp;&amp; npm run dev</code> (web :5173). <span class="cite">README.md:52</span></li>
@@ -577,8 +636,8 @@ li { margin: 4px 0; }
   <h3>Two gates</h3>
   <div class="tablewrap"><table>
     <tr><th>Command</th><th>Runs</th></tr>
-    <tr><td><code>make verify-fast</code> <span class="cite">Makefile:18</span></td><td>check-scaffold, ruff, Pyrefly, import-linter, pytest (fast), svelte-check, harness check and scrub.</td></tr>
-    <tr><td><code>make verify-full</code> <span class="cite">Makefile:36</span></td><td>Everything in verify-fast, plus Vitest, Playwright, the OpenAPI/client drift check, pip-audit, npm audit, zizmor, gitleaks, and the Docker build-and-boot check.</td></tr>
+    <tr><td><code>make verify-fast</code> <span class="cite">Makefile:3</span></td><td>ruff, Pyrefly, import-linter, pytest (fast), svelte-check.</td></tr>
+    <tr><td><code>make verify-full</code> <span class="cite">Makefile:10</span></td><td>Everything in verify-fast, plus the full pytest run, Vitest, and Playwright. The OpenAPI/client drift check and the Docker build-and-boot run in CI.</td></tr>
   </table></div>
   <p>The <code>harness task update &lt;id&gt; --status READY_FOR_REVIEW</code> command runs
   <code>verify-fast</code> automatically and refuses the transition on failure. CI is the
@@ -697,7 +756,7 @@ li { margin: 4px 0; }
 
   <h3>What a plugin declares</h3>
   <p>The manifest (<code>plugin.toml</code>) names the plugin, its version, the SDK contract
-  version it targets (<code>sdk = ">&gt;=1.0,&lt;2.0"</code>), the item types it produces
+  version it targets (<code>sdk = "&gt;=1.0,&lt;2.0"</code>), the item types it produces
   (<code>article@1</code>), and points at a JSON Schema that validates the user's config
   and drives the settings UI. Config fields can be marked <code>secret</code> or
   <code>personal</code>. The host refuses a manifest that does not fit the SDK range —
@@ -1277,7 +1336,7 @@ li { margin: 4px 0; }
 
   <h3>Stable</h3>
   <ul>
-    <li><strong>Schema.</strong> One baseline migration, all 20 tables, all invariants from the review baked in (ADR-0005). Local, <code>dailytea_test</code>, and the shared Supabase box all sit at <code>000000000001</code>.</li>
+    <li><strong>Schema.</strong> One baseline migration, all 19 tables, all invariants from the review baked in (ADR-0005). Local, <code>dailytea_test</code>, and the shared Supabase box all sit at <code>000000000001</code>.</li>
     <li><strong>Auth core.</strong> Argon2 passwords, 256-bit session tokens with SHA-256 digests, constant-time comparison, session rules, role operations. <span class="cite">backend/app/core/auth/</span></li>
     <li><strong>Plugin host.</strong> Discovery, manifest validation (SDK range, data class), load with skip-on-failure. The first-party RSS plugin is loaded as a stub. <span class="cite">backend/app/plugins/host.py:54, plugins/rss/plugin.toml:7</span></li>
     <li><strong>Composer pipeline.</strong> Pure selection (window, seen, duplicate, cap), bounded cut volume, window clock. <span class="cite">backend/app/composition/pipeline.py:153</span></li>
@@ -1289,7 +1348,7 @@ li { margin: 4px 0; }
   <ul>
     <li><span class="tag designed">NEXT</span> Sub-project 2: the real RSS fetch behind <code>ctx.http</code> (the shared fetch layer package is empty today).</li>
     <li><span class="tag designed">NEXT</span> Scheduler tick + job claiming in the worker; API routes (<code>backend/app/api/v1</code> is an empty package); rankers (<code>backend/app/rankers</code> empty); composition feed match + claim check.</li>
-    <li><span class="tag designed">NEXT</span> Step 13 scripts: OpenAPI export, catalog and layout validators, generated client (<code>openapi.json</code> missing).</li>
+    <li><span class="tag designed">NEXT</span> Step 13: the OpenAPI export (expected at <code>backend/app/export_openapi.py</code>) and the committed <code>openapi.json</code> that CI generates into the TypeScript client.</li>
   </ul>
 
   <h3>Not started</h3>
@@ -1298,7 +1357,7 @@ li { margin: 4px 0; }
     <li>The decision-model stage — a named gap by design; no provider, no Protocol, no code. <span class="cite">docs/composition.md:87</span></li>
   </ul>
   <h3>New here? Where to start</h3>
-  <p>Concrete, in-scope first tasks, all citable above: <strong>sub-project 2</strong> (the real RSS fetch behind <code>ctx.http</code> — <code>plugins/rss</code> is a stub, the shared fetch layer package is empty), the <strong>API routes</strong> (<code>backend/app/api/v1</code> is an empty package), the <strong>rankers</strong> (<code>backend/app/rankers</code> empty), the <strong>scheduler tick and job claiming</strong> in the worker, and the <strong>step 13 scripts</strong> (OpenAPI export, validators).</p>
+  <p>Concrete, in-scope first tasks, all citable above: <strong>sub-project 2</strong> (the real RSS fetch behind <code>ctx.http</code> — <code>plugins/rss</code> is a stub, the shared fetch layer package is empty), the <strong>API routes</strong> (<code>backend/app/api/v1</code> is an empty package), the <strong>rankers</strong> (<code>backend/app/rankers</code> empty), the <strong>scheduler tick and job claiming</strong> in the worker, and the <strong>OpenAPI export plus <code>openapi.json</code></strong> (step 13).</p>
   <p>The path from idea to merge, end to end:</p>
   <ol>
     <li>Mint a task: <code>harness task new</code> — one task = one branch = one file in <code>harness/tasks/active/</code>, ID <code>TASK-&lt;initials&gt;&lt;NNNN&gt;.</code></li>
@@ -1323,7 +1382,7 @@ li { margin: 4px 0; }
     <tr><td>No secret or content logging.</td><td>Redaction runs at the root logger, but the rule is not to rely on it. <span class="cite">backend/app/main.py:40, AGENTS.md</span></td></tr>
     <tr><td>Migrations run on the direct URL.</td><td>Advisory locks do not survive a transaction-mode pooler. <span class="cite">backend/app/migrations.py:51</span></td></tr>
     <tr><td>Present findings before committing.</td><td>RULE-004: building is not a decision; the user owns the commit call. <span class="cite">harness/memory/rules/RULE-004*</span></td></tr>
-    <tr><td>Run <code>make verify-fast</code> before handoff.</td><td>The READY_FOR_REVIEW transition runs it automatically and refuses on failure. <span class="cite">Makefile:18, AGENTS.md (Verification and gates)</span></td></tr>
+    <tr><td>Run <code>make verify-fast</code> before handoff.</td><td>The READY_FOR_REVIEW transition runs it automatically and refuses on failure. <span class="cite">Makefile:3, AGENTS.md (Verification and gates)</span></td></tr>
     <tr><td>A new composition stage is a core change with an ADR.</td><td>The stage list is closed; additive seams are the extension model. <span class="cite">docs/composition.md:47, docs/extension-seams.md</span></td></tr>
   </table></div>
   <p>The one aside worth keeping: the window clock is
@@ -1342,7 +1401,10 @@ li { margin: 4px 0; }
     <tr><th>Term</th><th>Meaning</th></tr>
     <tr><td><span class="term">paper<span class="tip">A configured newspaper: a schedule, a layout, and a set of linked sources. Table: profiles.</span></span></td><td>One user's newspaper. <code>profiles</code> row plus its links.</td></tr>
     <tr><td><span class="term">source<span class="tip">A plugin instance with config, owned by a user and shared across that user's papers.</span></span></td><td>Where items come from. Ingested once per user.</td></tr>
+    <tr><td><span class="term">plugin<span class="tip">A source connector: a folder with a manifest plus one fetch() function. Loaded by the worker; see section 7.</span></span></td><td>The unit of extensibility for new sources.</td></tr>
+    <tr><td><span class="term">worker<span class="tip">The background program that claims jobs, fetches sources, and composes editions. Runs the same image as the api.</span></span></td><td>One entry point for all scheduled work.</td></tr>
     <tr><td><span class="term">pool<span class="tip">The items and item_versions of a user's sources. Append-only.</span></span></td><td>The raw material between fetch and compose.</td></tr>
+    <tr><td><span class="term">repository<span class="tip">A backend class that talks to the database. Built with one user's id, which scopes every query. Not the code repository.</span></span></td><td>The only code that runs SQL.</td></tr>
     <tr><td><span class="term">item_version<span class="tip">One immutable record of what an item said at one fetch. Never updated; a changed content hash adds a version.</span></span></td><td>Append-only history row.</td></tr>
     <tr><td><span class="term">edition<span class="tip">A frozen snapshot: the layout, the source snapshot, and the reasons for every inclusion and cut. Never updated.</span></span></td><td>The finished newspaper for one day.</td></tr>
     <tr><td><span class="term">slot<span class="tip">A section's place in a layout. A failing source degrades its own slot, never the edition.</span></span></td><td>One layout section at compose time.</td></tr>
