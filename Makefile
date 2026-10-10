@@ -1,3 +1,13 @@
+# --- Setup (README.md, Setup) ---
+# setup.sh bootstraps uv if missing, then runs scripts/setup.py.
+# Non-interactive: make setup ARGS="--db cloud --test-db skip"
+.PHONY: setup setup-check
+setup:
+	bash scripts/setup.sh $(ARGS)
+
+setup-check:
+	bash scripts/setup.sh --check
+
 # --- Verification (§13 CI gates) ---
 .PHONY: verify-fast verify-full
 verify-fast:

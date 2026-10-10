@@ -121,6 +121,54 @@ def test_is_postgres_url_rejects_an_unparsable_port_without_raising() -> None:
     assert not setup.is_postgres_url("postgresql://u:p@h:notaport/d")
 
 
+def test_problem_is_none_for_a_usable_url() -> None:
+    assert setup.postgres_url_problem("postgresql://u:p@h:5432/d") is None
+
+
+def test_problem_reports_a_spliced_second_url() -> None:
+    """A paste race can land the tail of the URL in the path: `urlsplit`
+    parses that fine (host `db.tp`, path is a second URL), so the check must
+    look past the port. The mangled string is the one from the incident."""
+    url = (
+        "postgresql://u:pw@db.tppostgresql://u:pw@db.tprmzqykebdgnwfqcxwa.supabase.co:5432/postgres"
+    )
+    problem = setup.postgres_url_problem(url)
+    assert problem is not None
+    assert "paste" in problem
+
+
+def test_problem_reports_other_flaws() -> None:
+    assert "not a postgresql" in setup.postgres_url_problem("mysql://u:p@h:3306/d")
+    assert "no host" in setup.postgres_url_problem("postgresql://")
+    assert "port" in setup.postgres_url_problem("postgresql://u:p@h:99999/d")
+    assert "port" in setup.postgres_url_problem("postgresql://u:p@h:notaport/d")
+
+
+def test_host_reachable_reports_a_dead_hostname(monkeypatch) -> None:
+    def boom(host: str, port: int) -> None:
+        import socket
+
+        raise socket.gaierror(8, "nodename nor servname provided, or not known")
+
+    monkeypatch.setattr(setup.socket, "getaddrinfo", boom)
+    assert "does not resolve" in setup.host_reachable("postgresql://u:p@db.tppostgresql:5432/d")
+
+
+def test_host_reachable_passes_when_dns_resolves(monkeypatch) -> None:
+    monkeypatch.setattr(setup.socket, "getaddrinfo", lambda host, port: [()])
+    assert setup.host_reachable("postgresql://u:p@db.tprmzq.example:5432/d") is None
+
+
+def test_ask_url_reprompts_after_a_bad_paste(monkeypatch) -> None:
+    """A spliced paste must not be returned; the user gets to try again."""
+    bad = "postgresql://u:pw@db.tppostgresql://u:pw@db.tprmzq.example:5432/d"
+    good = "postgresql://u:pw@db.tprmzq.example:5432/d"
+    answers = iter([bad, good])
+    monkeypatch.setattr(setup, "ask_secret", lambda *a, **k: next(answers))
+    monkeypatch.setattr(setup, "host_reachable", lambda url: "nope" if url == bad else None)
+    assert setup.ask_url("Connection string", "", "format: postgresql://…") == good
+
+
 @pytest.mark.parametrize(
     ("url", "expected"),
     [

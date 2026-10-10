@@ -37,6 +37,7 @@ import getpass
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -94,22 +95,53 @@ def redact_url(url: str) -> str:
     return urlunsplit((parts.scheme, f"{user}:***@{host_port}", parts.path, "", ""))
 
 
-def is_postgres_url(url: str) -> bool:
-    """True for a URL the app can actually connect with.
+def postgres_url_problem(url: str) -> str | None:
+    """Return a human-facing reason `url` is not a usable Postgres URL.
 
-    A malformed authority (an unparsable port, say) raises from `urlsplit`, so
-    a bad paste is reported as "not a Postgres URL" rather than a traceback.
+    Catches the corruption class a paste race produces: a tail of the URL
+    spliced into the path. `urlsplit` parses that fine (host `db.tp`, path is
+    a second URL), and a later DNS failure leaks the mangled string, so the
+    path is checked explicitly. Returns `None` when the URL is syntactically
+    usable; DNS reachability is checked separately by `host_reachable`.
     """
     try:
         parts = urlsplit(url)
-        # Touch `.port`: it raises ValueError on a malformed authority, which
-        # `hostname` alone does not. A bad port must fail here rather than at
-        # connect time.
-        if parts.port is not None and not 0 < parts.port < 65536:
-            return False
-        return parts.scheme.startswith("postgres") and bool(parts.hostname)
+        port = parts.port  # touches the port: raises ValueError on a bad authority
     except ValueError:
-        return False
+        return "unparsable port (typo?)"
+    if not parts.scheme.startswith("postgres"):
+        return f"not a postgresql:// URL (scheme {parts.scheme!r})"
+    if not parts.hostname:
+        return "no host"
+    if port is not None and not 0 < port < 65536:
+        return f"port {port} is out of range"
+    if "@" in parts.path or "://" in parts.path:
+        return "the path looks like a second URL was spliced into the paste"
+    return None
+
+
+def is_postgres_url(url: str) -> bool:
+    """True for a URL the app can actually connect with."""
+    return postgres_url_problem(url) is None
+
+
+def host_reachable(url: str) -> str | None:
+    """Return a reason string when the URL's host does not resolve, else `None`.
+
+    DNS is the strongest signal a paste survived intact: the incident's
+    mangled host (`db.tppostgresql`) is a syntactically valid name that only
+    the resolver rejects. Not checked for flag-supplied URLs, where a DNS
+    hiccup must not wedge a non-interactive run. Malformed authorities are
+    reported by `postgres_url_problem`, not here.
+    """
+    host = urlsplit(url).hostname
+    if not host:
+        return "no host"
+    try:
+        socket.getaddrinfo(host, None)
+    except socket.gaierror:
+        return f"host {host} does not resolve"
+    return None
 
 
 def is_pooler_url(url: str) -> bool:
@@ -333,6 +365,22 @@ def ask_secret(prompt: str, default: str, hint: str | None = None) -> str:
     return reply or default
 
 
+def ask_url(prompt: str, default: str, hint: str | None = None) -> str:
+    """`ask_secret` plus validation and re-prompt for connection strings.
+
+    A paste race can splice a second URL into the input; without this loop the
+    mangled string would be written to `.env` and only fail later at migration
+    time, leaking the bad host into the output.
+    """
+    while True:
+        url = ask_secret(prompt, default, hint)
+        problem = postgres_url_problem(url) or host_reachable(url)
+        if problem is None:
+            return url
+        print(f"  {redact_url(url)} — {problem}")
+        print("  Please paste the full connection string once, from the start.")
+
+
 def ask_choice(title: str, options: list[tuple[str, str]], default: str) -> str:
     print(f"\n  {title}")
     for key, label in options:
@@ -438,27 +486,33 @@ def gather_choices(
                 "Host port", local["port"], "port on your machine the container listens on"
             )
     elif (
-        app_db == APP_DB_LOCAL
+        not args.db
+        and app_db == APP_DB_LOCAL
         and not args.database_url
         and current.get("DATABASE_URL")
         and "localhost" not in current["DATABASE_URL"]
     ):
-        # Non-interactive: honour an explicit URL by treating it as cloud.
+        # Non-interactive, no explicit --db: honour the configured URL by
+        # treating it as cloud. An explicit `--db local` switches it back.
         app_db = APP_DB_CLOUD
         cloud_url = current["DATABASE_URL"]
         direct_url = current.get("DATABASE_DIRECT_URL", cloud_url)
+        report.note(
+            "non-interactive run: keeping the configured cloud database "
+            f"({redact_url(cloud_url)}). Pass --db local to switch to the local container."
+        )
 
     if app_db == APP_DB_CLOUD:
         if not cloud_url and interactive:
-            cloud_url = ask_secret(
+            cloud_url = ask_url(
                 "Connection string",
                 current.get("DATABASE_URL", ""),
                 "format: postgresql://user:password@host:port/dbname (not echoed)",
             )
         if not cloud_url:
             report.fail("cloud database selected but no connection string was given")
-        elif not is_postgres_url(cloud_url):
-            report.fail(f"not a Postgres connection string: {redact_url(cloud_url)}")
+        elif problem := postgres_url_problem(cloud_url):
+            report.fail(f"not a Postgres connection string ({problem}): {redact_url(cloud_url)}")
             cloud_url = ""
         else:
             direct_url = direct_url or cloud_url
@@ -470,7 +524,7 @@ def gather_choices(
                 )
                 if interactive:
                     direct_url = (
-                        ask_secret(
+                        ask_url(
                             "Direct connection string",
                             cloud_url,
                             "an unpooled connection for migrations; Enter keeps the main URL",
@@ -503,7 +557,7 @@ def gather_choices(
     test_url = args.test_db_url or ""
     if test_db == TEST_DB_URL:
         if not test_url and interactive:
-            test_url = ask_secret(
+            test_url = ask_url(
                 "Test database connection string",
                 "",
                 "format: postgresql://user:password@host:port/dbname — a throwaway database",

@@ -360,7 +360,7 @@ li { margin: 4px 0; }
     <tr><th>Path</th><th>What it is</th><th>Notes</th></tr>
     <tr class="grp"><td colspan="3">The application</td></tr>
     <tr><td><code>backend/app/main.py</code></td><td>The web API, starting</td><td>Boots the FastAPI app. Internal network only — the browser never reaches it. Serves <code>/healthz</code> and <code>/readyz</code>; logs are JSON with secrets redacted. <span class="cite">main.py:97</span></td></tr>
-    <tr><td><code>backend/app/worker.py</code></td><td>The background worker, starting</td><td>Boots the worker that fetches sources and composes editions. Registers plugins, then writes a heartbeat to Postgres every 15 s. Refuses to start without <code>RUN_WORKER=1</code>. <span class="cite">worker.py:27</span></td></tr>
+    <tr><td><code>backend/app/worker.py</code></td><td>The background worker, starting</td><td>Boots the background worker — a separate process with no HTTP surface (Section 4). Today it registers plugins, then writes a heartbeat row every 15 s; the scheduler tick and job claiming are designed, not built. Refuses to start without <code>RUN_WORKER=1</code>. <span class="cite">worker.py:95</span></td></tr>
     <tr><td><code>backend/app/migrations.py</code></td><td>Schema changes</td><td>Runs <code>alembic upgrade head</code> while holding a Postgres advisory lock, so two workers never migrate the database at once. <span class="cite">migrations.py:91</span></td></tr>
     <tr><td><code>backend/app/config.py</code></td><td>Settings</td><td>Typed settings read from environment variables. Migrations and the worker use <code>DATABASE_DIRECT_URL</code>. <span class="cite">config.py:50</span></td></tr>
     <tr><td><code>backend/app/core/auth/</code></td><td>Login and sessions</td><td>Argon2 password hashing, 256-bit session tokens (only the SHA-256 digest is stored), session rules, role changes. <span class="cite">core/auth/tokens.py:22</span></td></tr>
@@ -563,17 +563,52 @@ li { margin: 4px 0; }
   <div class="kicker">Section 4</div>
   <h2>4 &middot; Architecture &amp; boundaries</h2>
 
-  <h3>Two entry points, one codebase</h3>
-  <p><code>api</code> and <code>worker</code> run the <strong>same backend image</strong> with different
-  commands. "Worker is just the backend" is fair shorthand: they share the package, the services, and
-  the repositories. The split exists because a long compose should not hold an HTTP worker, and several
-  worker containers can claim jobs concurrently (<code>FOR UPDATE SKIP LOCKED</code>).
-  <span class="cite">docs/ARCHITECTURE.md:131, docs/data-model.md:111</span></p>
+  <h3>The worker: a separate process, not a part of the api</h3>
+  <p>The worker is the easiest part of this codebase to misread. It lives in the same
+  package as the api, so it <em>looks</em> like a module the backend starts on boot. It is
+  not. The api is the HTTP server. The worker is a second program that listens on no port.
+  In production they are two containers built from the same image, started by separate
+  commands. Nothing in the api starts the worker, and the worker never calls the api.
+  The api enqueues jobs; the worker takes them.
+  <span class="cite">docs/ARCHITECTURE.md:132&ndash;141, compose.yaml:140&ndash;144</span></p>
+  <p>Two design points follow from the split. A long compose must not sit in the api's
+  request loop, so the slow work gets its own process. And several worker containers can
+  pull jobs at once: each claim uses <code>FOR UPDATE SKIP LOCKED</code>, so two workers
+  never take the same job. <span class="cite">docs/data-model.md:111</span></p>
   <div class="card">
-    <strong>The worker guard.</strong> The worker refuses to start without <code>RUN_WORKER=1</code>:
-    a stray <code>python -m app.worker</code> must not claim jobs from a run the operator did not mean
-    to start. <span class="cite">backend/app/worker.py:116</span>
+    <strong>The worker guard.</strong> The worker refuses to start without
+    <code>RUN_WORKER=1</code>: a stray <code>python -m app.worker</code> must not claim jobs from a
+    run the operator did not mean to start. The guard cannot stop a <em>second deliberate</em>
+    worker — the documented rule is one worker per database. In production,
+    <code>compose.yaml</code> is the one place that always sets the flag.
+    <span class="cite">backend/app/worker.py:96, README.md:181&ndash;191, compose.yaml:155</span>
   </div>
+  <details><summary>Worker boot, step by step</summary><div class="body">
+    <ol>
+      <li>Check the guard: <code>RUN_WORKER=1</code> or exit. <span class="cite">backend/app/worker.py:96&ndash;100</span></li>
+      <li>Load settings, configure logging. <span class="cite">backend/app/worker.py:101&ndash;105</span></li>
+      <li>Take an identity: the process's <code>hostname:pid</code>. One heartbeat row per live worker. <span class="cite">backend/app/worker.py:33&ndash;34</span></li>
+      <li>Discover plugins: the repo's <code>plugins/</code> folder plus an optional <code>PLUGINS_DIR</code>. Each plugin that fails to load is logged and skipped, never fatal. <span class="cite">backend/app/worker.py:38&ndash;50, backend/app/plugins/host.py:54</span></li>
+      <li>Open one database engine, then loop: upsert a <code>worker_heartbeat</code> row every 15 s, sleeping in 1 s slices so shutdown stays prompt. <span class="cite">backend/app/worker.py:121&ndash;126</span></li>
+      <li><code>SIGTERM</code> or <code>SIGINT</code> sets a stop flag; the loop exits and the engine closes. <span class="cite">backend/app/worker.py:112&ndash;118</span></li>
+    </ol>
+    <p>There is no port and no health endpoint. The admin ops page reads the
+    <code>worker_heartbeat</code> table instead of calling the worker.
+    <span class="cite">compose.yaml:163&ndash;165</span></p>
+  </div></details>
+  <div class="card">
+    <strong>Current vs. planned.</strong>
+    <span class="tag designed">DESIGNED</span> The docs assign the worker the scheduler tick, ingest jobs,
+    compose jobs, retention, and account deletion, and make it the only place plugin
+    code runs. <span class="cite">docs/ARCHITECTURE.md:140&ndash;141</span><br>
+    <span class="tag designed">PARTIAL</span> Today the boot loop registers plugins and beats the heartbeat
+    table. The scheduler tick and job claiming are not built; the <code>jobs</code> table and
+    its indexes are ready for them. <span class="cite">backend/app/worker.py:95&ndash;130, docs/schema.md:561</span>
+  </div>
+  <p>In development you run the api and the web server natively (Section 5). The worker
+  is a third, optional process: <code>RUN_WORKER=1 uv run python -m app.worker</code>. It is not
+  part of the daily dev loop yet, because it has no work to do beyond heartbeats.
+  <span class="cite">README.md:184</span></p>
 
   <h3>Layering, enforced by import-linter</h3>
   <ul>
