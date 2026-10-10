@@ -517,20 +517,14 @@ def gather_choices(
         else:
             direct_url = direct_url or cloud_url
             if is_pooler_url(cloud_url) and not args.direct_database_url:
+                # The migration URL defaults to the app URL below; we only warn,
+                # never ask again, so a cloud user answers a single question.
                 report.note(
-                    "that URL is a transaction-mode pooler. Migrations need a direct "
-                    "or session connection for the advisory lock. Pass "
-                    "--direct-database-url, or set DATABASE_DIRECT_URL by hand."
+                    "that URL is a transaction-mode pooler (port 6543). The app uses "
+                    "it fine and migrations run against it too; it just will not "
+                    "serialise concurrent runs. Pass --direct-database-url to point "
+                    "migrations at a session-mode URL when that matters."
                 )
-                if interactive:
-                    direct_url = (
-                        ask_url(
-                            "Direct connection string",
-                            cloud_url,
-                            "an unpooled connection for migrations; Enter keeps the main URL",
-                        )
-                        or cloud_url
-                    )
 
     # --- test database -------------------------------------------------------
     if args.test_db_url:
@@ -1047,7 +1041,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--direct-database-url",
-        help="Unpooled URL for migrations (required when the main URL is pooled).",
+        help="Session-mode URL for migrations; defaults to the main URL.",
     )
     parser.add_argument(
         "--test-db",

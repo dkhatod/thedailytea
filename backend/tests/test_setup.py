@@ -385,6 +385,28 @@ def test_docker_reason_names_the_answer_that_required_it() -> None:
     assert neither.docker_reason == "no local container is needed"
 
 
+def test_a_pooled_cloud_url_defaults_direct_without_a_second_prompt(monkeypatch) -> None:
+    """Cloud + pooler must not ask for a URL twice.
+
+    The migration URL simply defaults to the app URL; the only thing that
+    changes is a note. Only the app connection string is ever prompted.
+    """
+    report = setup.Report()
+    prompts: list[str] = []
+
+    def ask_url(prompt: str, default: str, hint: str | None = None) -> str:
+        prompts.append(prompt)
+        return "postgresql://u:p@h:6543/d"
+
+    monkeypatch.setattr(setup, "ask_url", ask_url)
+    args = setup.build_parser().parse_args(["--db", "cloud", "--test-db", "skip"])
+    choices = setup.gather_choices(report, args=args, interactive=True, current={})
+
+    assert prompts == ["Connection string"]
+    assert choices.direct_url == "postgresql://u:p@h:6543/d"
+    assert any("pooler" in note.lower() for note in report.notes)
+
+
 # ------------------------------------------------------------------------- CLI
 
 
