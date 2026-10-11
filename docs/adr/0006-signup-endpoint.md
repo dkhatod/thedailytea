@@ -1,6 +1,6 @@
 # ADR-0006: Signup endpoint contract
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-10-11
 - **Deciders:** unchangingConstant
 - **Related:** TASK-U0001, ADR-0001, docs/auth-and-api.md §1-4
@@ -90,6 +90,12 @@ error format, the session cookie, and how signup mode gates account creation.
   429 `rate_limited` and a `Retry-After` header.
 - The address is the last `X-Forwarded-For` entry, else the socket peer.
   FastAPI is internal-only, so the SvelteKit proxy must append the real client
-  address. Earlier entries are client-supplied and ignored.
+  address. Earlier entries are client-supplied and ignored. The proxy sends the
+  header only when `getClientAddress()` is defined: an `undefined` value would
+  stringify, and every anonymous client would then share one bucket. The
+  contract is pinned by `backend/tests/test_signup_review.py`.
+- The window is a fixed one-hour bucket, so a client can make `2 x limit`
+  attempts straddling a boundary. Accepted for the MVP; a sliding window or
+  token bucket is the upgrade path if it ever matters.
 - The 201 body carries `onboarded: false`. The web app sends the user to
   `/onboarding` (US-5). That redirect is frontend work and is not built.
