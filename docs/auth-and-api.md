@@ -98,7 +98,7 @@ Origin check). The app sets security headers including a strict CSP.
 
 One typed settings object from environment variables: `DATABASE_URL`, optional
 `DATABASE_DIRECT_URL` (see `docs/testing-and-deployment.md`), `SECRETS_KEY`,
-`SIGNUP_MODE` (first-start default), `PLUGINS_DIR`, `MODELS_DIR`, and the caps
+`SIGNUP_MODE` (first-start default), `SIGNUP_ATTEMPTS_PER_HOUR`, `PLUGINS_DIR`, `MODELS_DIR`, and the caps
 above. The app fails fast at startup if a required value is missing or invalid.
 Secrets, paths and database URLs are env-only and never editable from the web.
 

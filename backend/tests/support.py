@@ -50,9 +50,14 @@ def db_url() -> str:
     return str(PostgresDsn(url))
 
 
-def app_settings() -> Settings:
-    """Settings for database tests, built explicitly rather than from `.env`."""
+def app_settings(*, signup_attempts_per_hour: int = 1000) -> Settings:
+    """Settings for database tests, built explicitly rather than from `.env`.
+
+    The signup limit is high by default so tests that sign up many users do not
+    trip it. Throttle tests pass a low value.
+    """
     return Settings(
+        signup_attempts_per_hour=signup_attempts_per_hour,
         database_url=PostgresDsn(db_url()),
         database_direct_url=PostgresDsn(db_url()),
         secrets_key=SecretStr("k" * 32),

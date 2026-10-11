@@ -165,6 +165,9 @@ name = "Entry points do not touch repositories or models"
 type = "forbidden"
 source_modules = ["app.api", "app.main", "app.worker"]
 forbidden_modules = ["app.repositories", "app.models"]
+# Direct imports only: entry points reach repositories *through* services, so
+# the transitive chain api -> services -> repositories is the intended shape.
+allow_indirect_imports = true
 
 # §5, §12: core never imports features; features never import each other.
 # Declared now so a later feature cannot quietly couple.
