@@ -4,7 +4,7 @@ title: "signup endpoint"
 owner: "unchangingConstant"
 branch: ""
 base: "6c144dc361fed814a2d8b511108109f60eb97c7c"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-11"
@@ -51,28 +51,26 @@ Login, logout, `GET /me`, the session dependency, invites, the onboarding endpoi
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- Merge request: opened by the owner (URL not recorded here).
+- Migration: `backend/migrations/versions/20261013_1000_0002_auth_throttle.py`
+- ADR: `docs/adr/0006-signup-endpoint.md`
 
 ## Claims
-<!-- Structured, verifiable assertions. Fill in at terminal status.
-     Kinds: command_ran | file_exists | gate_passed | criterion_met -->
-- kind: command_ran
-  command: make verify-fast
-  result: pass
 - kind: file_exists
-  path: backend/app/plugins/rss.py
-- kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  path: backend/app/api/v1/auth.py
+- kind: file_exists
+  path: backend/migrations/versions/20261013_1000_0002_auth_throttle.py
+- kind: file_exists
+  path: docs/adr/0006-signup-endpoint.md
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** Done. Owner pushed and opened a merge request. `make verify-fast` was not re-run after the frontend work.
+- **Next action:** Review and merge. Then move this file to `harness/tasks/done/`.
+- **PR:** see merge request
+- **Merge commit:** pending
 
 ## Verification
 

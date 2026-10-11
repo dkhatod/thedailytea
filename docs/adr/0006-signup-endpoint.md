@@ -76,9 +76,7 @@ error format, the session cookie, and how signup mode gates account creation.
 
 ## Open items
 
-- Origin check (docs/auth-and-api.md §1) is **not implemented**: there is no
-  setting for the allowed origin. Needs a config field first.
-- Login throttling reuses `auth_throttle` and is not built yet.
+- Origin check and login throttling: built in ADR-0007.
 
 ## Rate limit and onboarding
 

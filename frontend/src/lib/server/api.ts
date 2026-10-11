@@ -10,6 +10,8 @@ export interface AuthResult {
 	status: number;
 	/** Stable `code` from the problem+json body. */
 	code?: string;
+	/** JSON body of a successful response, if it had one. */
+	data?: Record<string, unknown>;
 }
 
 const MESSAGES: Record<string, string> = {
@@ -53,21 +55,31 @@ export function fieldFor(code: string | undefined): string | undefined {
  * headers onto the browser response unchanged, which is how the session starts.
  */
 export async function postAuth(
-	event: Pick<RequestEvent, 'fetch' | 'cookies' | 'getClientAddress'>,
+	event: Pick<RequestEvent, 'fetch' | 'cookies' | 'getClientAddress' | 'url' | 'request'>,
 	path: string,
-	body: Record<string, unknown>
+	body: Record<string, unknown> | null = {}
 ): Promise<AuthResult> {
 	const base = process.env.INTERNAL_API_URL ?? 'http://localhost:8000';
 	let response: Response;
 	try {
+		// The session cookie goes to the API only when the browser sent one. The
+		// API reads it to revoke the session on logout, and to replace it on login.
+		const session = event.cookies.get('tdt_session');
 		response = await event.fetch(`${base}${path}`, {
 			method: 'POST',
 			headers: {
 				'content-type': 'application/json',
+				...(session ? { cookie: `tdt_session=${session}` } : {}),
 				// The API throttles by this address. It reads the last entry.
-				'x-forwarded-for': event.getClientAddress()
+				'x-forwarded-for': event.getClientAddress(),
+				// The API checks these for CSRF (docs/auth-and-api.md §1). The browser's
+				// own Origin is passed on, and the host it used, not the internal one.
+				'x-forwarded-host': event.url.host,
+				...(event.request.headers.get('origin')
+					? { origin: event.request.headers.get('origin') as string }
+					: {})
 			},
-			body: JSON.stringify(body)
+			body: body === null ? undefined : JSON.stringify(body)
 		});
 	} catch {
 		return { ok: false, status: 503, code: 'unavailable' };
@@ -78,7 +90,13 @@ export async function postAuth(
 			const cookie = parseSetCookie(header);
 			if (cookie) event.cookies.set(cookie.name, cookie.value, cookie.options);
 		}
-		return { ok: true, status: response.status };
+		let data: Record<string, unknown> | undefined;
+		try {
+			data = (await response.json()) as Record<string, unknown>;
+		} catch {
+			// 204 has no body.
+		}
+		return { ok: true, status: response.status, data };
 	}
 
 	let code: string | undefined;
