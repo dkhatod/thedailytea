@@ -40,6 +40,7 @@ async def client(database: Database, session: AsyncSession) -> AsyncIterator[htt
         text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")
     )
     await session.execute(text("DELETE FROM instance_settings WHERE key = 'signup_mode'"))
+    await session.execute(text("DELETE FROM auth_throttle"))
     await session.commit()
 
 
@@ -65,10 +66,10 @@ async def test_signup_creates_the_user_and_sets_the_cookie(
     assert r.status_code == 201
     body = r.json()
     assert body["username"] == name
-    assert body["email"] == "a@b.co"
     assert body["role"] == "user"
     assert body["timezone"] == "UTC"  # instance default
-    assert set(body) == {"id", "username", "email", "timezone", "role"}
+    assert body["onboarded"] is False
+    assert set(body) == {"id", "username", "timezone", "role", "onboarded"}
     assert "password" not in r.text and "argon2" not in r.text
 
     row = (
@@ -131,8 +132,8 @@ async def test_duplicate_username_is_409_username_taken(client: httpx.AsyncClien
     assert "set-cookie" not in second.headers
 
 
-async def test_duplicate_email_is_409_email_taken_case_insensitively(
-    client: httpx.AsyncClient,
+async def test_duplicate_email_is_not_revealed_and_is_not_stored_twice(
+    client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     first = await client.post(
         "/v1/signup",
@@ -143,8 +144,55 @@ async def test_duplicate_email_is_409_email_taken_case_insensitively(
         json={"username": _name(), "password": TEST_PASSWORD, "email": "dup@example.com"},
     )
     assert first.status_code == 201
-    assert second.status_code == 409
-    assert second.json()["code"] == "email_taken"
+    assert second.status_code == 201
+    # Same shape and no email field, so the two responses look alike.
+    assert set(first.json()) == set(second.json())
+    assert "set-cookie" in second.headers
+    stored = (
+        await session.execute(
+            text("SELECT email FROM users WHERE id = :id"), {"id": second.json()["id"]}
+        )
+    ).scalar_one()
+    assert stored is None
+
+
+async def test_signup_is_rate_limited_per_client_and_failures_count(
+    database: Database, session: AsyncSession
+) -> None:
+    app = create_app(app_settings(signup_attempts_per_hour=3))
+    transport = httpx.ASGITransport(app=app)
+    addr = f"203.0.113.{uuid.uuid4().int % 250 + 1}"
+    try:
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+            headers = {"x-forwarded-for": addr}
+            bad = {"username": "x", "password": TEST_PASSWORD}  # invalid_username
+            for _ in range(3):
+                r = await c.post("/v1/signup", json=bad, headers=headers)
+                assert r.status_code == 422
+            blocked = await c.post(
+                "/v1/signup", json={"username": _name(), "password": TEST_PASSWORD}, headers=headers
+            )
+            assert blocked.status_code == 429
+            assert blocked.json()["code"] == "rate_limited"
+            assert int(blocked.headers["retry-after"]) >= 1
+            assert "set-cookie" not in blocked.headers
+
+            other = await c.post(
+                "/v1/signup",
+                json={"username": _name(), "password": TEST_PASSWORD},
+                headers={"x-forwarded-for": "198.51.100.7"},
+            )
+            assert other.status_code == 201
+
+        raw = (await session.execute(text("SELECT key FROM auth_throttle"))).scalars().all()
+        assert addr not in raw  # stored hashed, never raw
+    finally:
+        await app.state.engine.dispose()
+        await session.execute(
+            text("DELETE FROM users WHERE username ~ '^t[0-9a-f]{12}$'")
+        )
+        await session.execute(text("DELETE FROM auth_throttle"))
+        await session.commit()
 
 
 async def test_concurrent_signups_with_one_username_yield_one_201_and_one_409(

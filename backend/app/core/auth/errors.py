@@ -111,7 +111,11 @@ class UsernameTakenError(AuthError):
 
 
 class EmailTakenError(AuthError):
-    """Signup collided with an existing email (`users_email_lower_key`)."""
+    """Signup collided with an existing email (`users_email_lower_key`).
+
+    Raised by the repository only. The signup service catches it and creates the
+    account without the email, so the API never reports that an email exists.
+    """
 
     code = "email_taken"
     http_status = 409
@@ -122,3 +126,14 @@ class SignupClosedError(AuthError):
 
     code = "signup_closed"
     http_status = 403
+
+
+class RateLimitedError(AuthError):
+    """Too many attempts from one client in the current window."""
+
+    code = "rate_limited"
+    http_status = 429
+
+    def __init__(self, message: str = "too many attempts", *, retry_after: int = 60) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after

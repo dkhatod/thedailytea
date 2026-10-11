@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_session, get_settings
+from app.api.deps import client_address, get_session, get_settings
 from app.config import Settings
 from app.core.auth.sessions import ABSOLUTE_TTL
 from app.services.signup import signup
+from app.services.throttle import check_signup_rate
 
 router = APIRouter(prefix="/v1", tags=["auth"])
 
@@ -29,20 +30,31 @@ class SignupRequest(BaseModel):
 
 
 class SignupResponse(BaseModel):
+    # No `email`: a duplicate email is dropped silently, and echoing the stored
+    # value would reveal it. The address is editable later through `PATCH /me`.
     id: uuid.UUID
     username: str
-    email: str | None
     timezone: str
     role: str
+    # A new account has not finished onboarding (US-5). The web app sends the
+    # user to /onboarding while this is false.
+    onboarded: bool
 
 
 @router.post("/signup", status_code=201, response_model=SignupResponse)
 async def post_signup(
+    request: Request,
     body: SignupRequest,
     response: Response,
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> SignupResponse:
+    # Count the attempt first and commit it, so a failed signup still counts.
+    await check_signup_rate(
+        session, client=client_address(request), limit=settings.signup_attempts_per_hour
+    )
+    await session.commit()
+
     result = await signup(
         session,
         settings,
@@ -68,7 +80,7 @@ async def post_signup(
     return SignupResponse(
         id=user.id,
         username=user.username,
-        email=user.email,
         timezone=user.timezone,
         role=user.role,
+        onboarded=False,
     )

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, SignupMode
-from app.core.auth.errors import SignupClosedError
+from app.core.auth.errors import EmailTakenError, SignupClosedError
 from app.core.auth.passwords import hash_password, validate_password
 from app.core.auth.provider import create_session
 from app.core.auth.signup_rules import normalize_email, normalize_username, resolve_timezone
@@ -64,8 +64,16 @@ async def signup(
     # Argon2 is ~100 ms of CPU; keep it off the event loop.
     password_hash = await asyncio.to_thread(hash_password, password)
 
-    user = await UserRepository(session).create(
-        username=username, email=email, timezone=timezone, password_hash=password_hash
-    )
+    users = UserRepository(session)
+    try:
+        user = await users.create(
+            username=username, email=email, timezone=timezone, password_hash=password_hash
+        )
+    except EmailTakenError:
+        # A taken email must not be visible to the caller (open decision 4).
+        # Nothing in the MVP reads email, so the account is made without it.
+        user = await users.create(
+            username=username, email=None, timezone=timezone, password_hash=password_hash
+        )
     raw_token, record = await create_session(session, user.id)
     return SignupResult(user=user, raw_token=raw_token, expires_at=record.expires_at)

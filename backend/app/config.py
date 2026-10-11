@@ -106,6 +106,14 @@ class Settings(BaseSettings):
         default=SignupMode.OPEN,
         description="First-start default for instance_settings.signup_mode (§10).",
     )
+    signup_attempts_per_hour: int = Field(
+        default=10,
+        ge=1,
+        description=(
+            "Signup attempts allowed per client address per hour (§1 throttling). "
+            "Failed attempts count, so guessing usernames is bounded too."
+        ),
+    )
     timezone: str = Field(
         default="UTC",
         description="Instance default timezone, used when a user has not set one.",

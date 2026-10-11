@@ -22,8 +22,8 @@ error format, the session cookie, and how signup mode gates account creation.
   `validate_password`, then Argon2id, hashed off the event loop.
 - **Errors:** RFC 9457 `application/problem+json` with a stable `code`:
   `validation_error`, `invalid_username`, `password_policy`, `invalid_email`,
-  `invalid_timezone` (422); `username_taken`, `email_taken` (409);
-  `signup_closed` (403); `internal_error` (500). Request input is never echoed.
+  `invalid_timezone` (422); `username_taken` (409);
+  `signup_closed` (403); `rate_limited` (429, with `Retry-After`); `internal_error` (500). Request input is never echoed.
 - **Duplicates:** the `INSERT` runs and the violated constraint decides the
   code. There is no check-then-insert, so concurrent signups yield one 201 and
   one 409.
@@ -51,9 +51,13 @@ error format, the session cookie, and how signup mode gates account creation.
 - No cookie content to forge or decode; revocation takes effect immediately.
 
 ### Negative
-- `username_taken` and `email_taken` reveal that a name or address is
-  registered. Signup cannot hide this without email verification (ADR-0001
-  flags the issue). Mitigation is per-IP throttling, a follow-up.
+- `username_taken` reveals that a name is registered. Signup cannot hide this
+  without making the username unreachable (ADR-0001 flags the issue). The
+  per-client rate limit bounds how fast a name list can be tested.
+- A taken email is **not** reported. The account is created without the email
+  and the response has no `email` field, so both outcomes look alike. A user
+  who typed a taken email does not learn this at signup. Email is unused in the
+  MVP; the `PATCH /me` email change will need its own answer.
 - An instance in `invite` mode cannot sign anyone up until invites land.
 
 ### Neutral
@@ -74,4 +78,18 @@ error format, the session cookie, and how signup mode gates account creation.
 
 - Origin check (docs/auth-and-api.md §1) is **not implemented**: there is no
   setting for the allowed origin. Needs a config field first.
-- Per-IP signup throttling: no counter table exists yet.
+- Login throttling reuses `auth_throttle` and is not built yet.
+
+## Rate limit and onboarding
+
+- Table `auth_throttle (scope, key, window_start, attempts)`, migration
+  `000000000002`. `key` is a SHA-256 of the client address. Fixed one-hour
+  window. One upsert counts the attempt, so concurrent requests cannot share a
+  count. The count is committed before signup runs, so failed signups count.
+- Limit: `SIGNUP_ATTEMPTS_PER_HOUR` (default 10) per address. Over the limit:
+  429 `rate_limited` and a `Retry-After` header.
+- The address is the last `X-Forwarded-For` entry, else the socket peer.
+  FastAPI is internal-only, so the SvelteKit proxy must append the real client
+  address. Earlier entries are client-supplied and ignored.
+- The 201 body carries `onboarded: false`. The web app sends the user to
+  `/onboarding` (US-5). That redirect is frontend work and is not built.

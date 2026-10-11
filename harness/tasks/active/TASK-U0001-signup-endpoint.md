@@ -19,7 +19,7 @@ transaction, sets the `tdt_session` cookie, and reports every failure as
 
 ## Non-goals
 
-Login, logout, `GET /me`, the session dependency, invites, throttling, onboarding, the Origin check.
+Login, logout, `GET /me`, the session dependency, invites, the onboarding endpoint and redirect, the Origin check.
 
 ## Budget
 - max_attempts: 3
@@ -41,6 +41,10 @@ Login, logout, `GET /me`, the session dependency, invites, throttling, onboardin
 - 2026-10-11: Implemented. Entry-point import contract made direct-only (ADR-0006).
   Created and migrated the local `dailytea_test` database to run the slow suite.
   `test_readyz_reports_200_against_a_real_database` fails with and without this change.
+
+- 2026-10-11: Added per-client signup rate limit (`auth_throttle`, migration 0002,
+  429 `rate_limited`), silent drop of a taken email (no `email_taken`), and
+  `onboarded: false` in the 201 body.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
