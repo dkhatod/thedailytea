@@ -60,12 +60,15 @@ export async function postAuth(
 	const base = process.env.INTERNAL_API_URL ?? 'http://localhost:8000';
 	let response: Response;
 	try {
+		// Only when known: an `undefined` value would stringify, and every
+		// anonymous client would then share one rate-limit bucket on the API.
+		const address = event.getClientAddress();
 		response = await event.fetch(`${base}${path}`, {
 			method: 'POST',
 			headers: {
 				'content-type': 'application/json',
 				// The API throttles by this address. It reads the last entry.
-				'x-forwarded-for': event.getClientAddress()
+				...(address ? { 'x-forwarded-for': address } : {})
 			},
 			body: JSON.stringify(body)
 		});
