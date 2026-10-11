@@ -22,8 +22,11 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app import db
+from app.api.errors import install_error_handlers
+from app.api.v1.auth import router as auth_router
 from app.config import Settings, load_settings
 from app.migrations import alembic_config
 
@@ -110,6 +113,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
     app.state.engine = engine
+    app.state.settings = settings
+    app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    install_error_handlers(app)
+    app.include_router(auth_router)
 
     @app.middleware("http")
     async def request_id_middleware(request: Request, call_next):

@@ -76,3 +76,49 @@ class LastAdminError(AuthError):
 
     code = "last_admin"
     http_status = 409
+
+
+class InvalidUsernameError(AuthError):
+    """The username fails the format rule or is reserved (ADR-0001)."""
+
+    code = "invalid_username"
+    http_status = 422
+
+
+class InvalidEmailError(AuthError):
+    """The optional email is not a plausible address."""
+
+    code = "invalid_email"
+    http_status = 422
+
+
+class InvalidTimezoneError(AuthError):
+    """The timezone is not an IANA name this host knows."""
+
+    code = "invalid_timezone"
+    http_status = 422
+
+
+class UsernameTakenError(AuthError):
+    """Signup collided with an existing username (`users_username_key`).
+
+    The explicit 409 reveals that the name exists. Signup cannot hide that
+    without email verification; the trade-off is recorded in the signup ADR.
+    """
+
+    code = "username_taken"
+    http_status = 409
+
+
+class EmailTakenError(AuthError):
+    """Signup collided with an existing email (`users_email_lower_key`)."""
+
+    code = "email_taken"
+    http_status = 409
+
+
+class SignupClosedError(AuthError):
+    """The instance does not accept open signup (mode `invite` or `closed`)."""
+
+    code = "signup_closed"
+    http_status = 403
