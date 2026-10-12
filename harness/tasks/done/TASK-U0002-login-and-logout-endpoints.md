@@ -2,7 +2,7 @@
 id: TASK-U0002
 title: "login and logout endpoints"
 owner: "unchangingConstant"
-branch: ""
+branch: "ISSUE#7"
 base: "3e9f7209295e20a11e20397f6e98d4f10380d0f5"        # HEAD sha at task creation; the gate diffs base..HEAD
 status: READY_FOR_REVIEW
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
@@ -44,6 +44,11 @@ Change password. A frontend logout button.
 - 2026-10-12: Implemented. Slow suite passes against the test database.
   `openapi.json` and `export_openapi.py` do not exist in the repo, so
   `make docs-openapi` fails before and after this change; not addressed.
+- 2026-10-12: Reviewed on `review-issue-7`. Three tests scoped to the test
+  user (they asserted on the whole `sessions` table and failed on a dirty
+  DB); three verification tests added (cross-user session fixation,
+  XFF last-entry throttle key, username key case/padding). Merged as PR #25.
+  Test commit on main: `b11407e`.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
@@ -84,10 +89,10 @@ Change password. A frontend logout button.
 - none
 
 ## Terminal Status
-- **Current state:** Done, except the deferred criterion. Verified with `make verify-fast` and the slow suite. Frontend checked by curl, not in a browser or Playwright.
-- **Next action:** Review and merge. Build `current_user` and the 404 tests with the first edition or settings route.
-- **PR:** see merge request
-- **Merge commit:** pending
+- **Current state:** Done, except the deferred criterion. Verified with `make verify-fast` and the slow suite. Frontend checked by curl, not in a browser or Playwright. Reviewed; three fragile tests fixed and three verification tests added.
+- **Next action:** Build `current_user` and the 404 tests with the first edition or settings route.
+- **PR:** #25, merged.
+- **Merge commit:** `ea9dcce`
 
 ## Verification
 
