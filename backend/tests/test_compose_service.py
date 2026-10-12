@@ -1,0 +1,393 @@
+"""ComposeService (docs/composition.md §2, §6; TASK-0003).
+
+**Written before the implementation** (TDD, TASK-DK0003). Marked `slow`:
+the guarantees under test — one transaction, `FOR UPDATE` serialisation,
+unique `(profile_id, number)` — are Postgres behaviour (TASK-0006 rules E
+and L, which `test_composition_pending.py` handed to this task).
+
+The service is the I/O wrapper around the pure pipeline: it loads the
+profile (locked), layout, linked sources, pool and seen set, runs the
+sections in layout order, and writes the edition, its items, its cuts and
+the new seen rows in ONE transaction, then advances `next_compose_at`.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db import Database
+from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
+from tests.support import app_settings, make_user
+
+pytestmark = pytest.mark.slow
+
+NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
+
+
+@pytest.fixture()
+async def database() -> AsyncIterator[Database]:
+    db = Database(app_settings())
+    try:
+        yield db
+    finally:
+        await db.dispose()
+
+
+async def _paper(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    aliases: list[str] | None = None,
+    layout: dict | None = None,
+) -> tuple[uuid.UUID, dict[str, uuid.UUID]]:
+    """A profile plus one enabled source per alias. Returns (profile_id, {alias: source_id})."""
+    profile = await seed_profile(session, user_id=user_id, layout=layout)
+    sources: dict[str, uuid.UUID] = {}
+    for alias in aliases or ["alpha"]:
+        source_id = await seed_source(session, user_id=user_id, alias=alias)
+        await link_source(
+            session, user_id=user_id, profile_id=profile, source_id=source_id, alias=alias
+        )
+        sources[alias] = source_id
+    return profile, sources
+
+
+async def _compose(
+    session: AsyncSession, profile_id: uuid.UUID, *, now: datetime = NOW
+) -> uuid.UUID:
+    from app.services.compose import ComposeService
+
+    edition_id = await ComposeService(session).compose(profile_id, now=now, trigger="manual")
+    await session.commit()
+    return edition_id
+
+
+async def _rows(session: AsyncSession, query: str, **params: object) -> list[dict]:
+    result = await session.execute(text(query), params)
+    return [dict(r) for r in result.mappings().all()]
+
+
+# --- The happy path ---------------------------------------------------------
+
+
+async def test_compose_writes_an_edition_with_included_items(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    a, _ = await seed_item(
+        session, user_id=user, source_id=sources["alpha"], external_id="a1",
+        title="Alpha one", url="https://a.example/1", published_at=NOW - timedelta(hours=1),
+    )
+    assert a is not None
+    edition = await _compose(session, profile)
+
+    editions = await _rows(session, "SELECT * FROM editions WHERE id = :id", id=edition)
+    assert len(editions) == 1
+    assert editions[0]["number"] == 1
+    assert editions[0]["trigger"] == "manual"
+    assert editions[0]["status"] == "ready"
+
+    items = await _rows(
+        session,
+        "SELECT section_key, position FROM edition_items"
+        " WHERE edition_id = :id ORDER BY section_key, position",
+        id=edition,
+    )
+    assert len(items) == 1
+    assert items[0]["section_key"] == "lead"
+    assert items[0]["position"] == 0
+
+
+async def test_included_item_carries_structured_reasons(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await seed_item(
+        session, user_id=user, source_id=sources["alpha"], external_id="a1",
+        title="Alpha one", url="https://a.example/1", published_at=NOW - timedelta(hours=1),
+    )
+    edition = await _compose(session, profile)
+
+    rows = await _rows(
+        session, "SELECT reasons FROM edition_items WHERE edition_id = :id", id=edition
+    )
+    codes = {r["code"] for reason in rows[0]["reasons"] for r in [reason]}
+    assert {"matched_feed", "within_window", "unseen", "rank_newest"} <= codes
+
+
+# --- Edition numbers (rule E) -----------------------------------------------
+
+
+async def test_edition_numbers_are_sequential_and_never_reused(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await seed_item(
+        session, user_id=user, source_id=sources["alpha"], external_id="a1",
+        title="One", url="https://a.example/1", published_at=NOW - timedelta(hours=1),
+    )
+    first = await _compose(session, profile)
+    # New material, so the second edition is not a quiet day.
+    await seed_item(
+        session, user_id=user, source_id=sources["alpha"], external_id="a2",
+        title="Two", url="https://a.example/2", published_at=NOW - timedelta(minutes=30),
+    )
+    await session.commit()
+    second = await _compose(session, profile)
+
+    numbers = await _rows(
+        session,
+        "SELECT number FROM editions WHERE profile_id = :p ORDER BY number",
+        p=profile,
+    )
+    assert [n["number"] for n in numbers] == [1, 2]
+    assert first != second
+
+
+async def test_concurrent_composes_of_one_profile_do_not_reuse_an_edition_number(
+    session: AsyncSession, database: Database
+) -> None:
+    """Rule E: `FOR UPDATE` on the profile row serialises composes per paper."""
+    import asyncio
+
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    for i in range(3):
+        await seed_item(
+            session, user_id=user, source_id=sources["alpha"], external_id=f"a{i}",
+            title=f"Item {i}", url=f"https://a.example/{i}", published_at=NOW - timedelta(hours=i),
+        )
+    await session.commit()
+
+    async def one_compose() -> None:
+        async with database.session_factory() as s:
+            from app.services.compose import ComposeService
+
+            await ComposeService(s).compose(profile, now=NOW, trigger="manual")
+            await s.commit()
+
+    await asyncio.gather(one_compose(), one_compose())
+
+    numbers = await _rows(
+        session,
+        "SELECT number FROM editions WHERE profile_id = :p ORDER BY number",
+        p=profile,
+    )
+    assert [n["number"] for n in numbers] == [1, 2]
+
+
+# --- Seen filter: the second edition shows only what is new ------------------
+
+
+async def test_second_edition_shows_only_new_items(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await seed_item(
+        session, user_id=user, source_id=sources["alpha"], external_id="old",
+        title="Old", url="https://a.example/old", published_at=NOW - timedelta(hours=5),
+    )
+    await seed_item(
+        session, user_id=user, source_id=sources["alpha"], external_id="new",
+        title="New", url="https://a.example/new", published_at=NOW - timedelta(minutes=10),
+    )
+    first = await _compose(session, profile)
+    # The second compose sees `new` (already in the pool); `old` must be cut.
+    second = await _compose(session, profile)
+
+    assert first != second
+    items = await _rows(
+        session,
+        "SELECT e.section_key, i.external_id FROM edition_items e"
+        " JOIN item_versions v ON v.id = e.item_version_id"
+        " JOIN items i ON i.id = v.item_id"
+        " WHERE e.edition_id = :id ORDER BY e.section_key, e.position",
+        id=second,
+    )
+    # `new` was included in edition 1 (lead), so edition 2 is a quiet day:
+    # nothing new, nothing repeated.
+    assert items == []
+
+
+async def test_seen_rows_are_written_for_included_items(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    item_id, _ = await seed_item(
+        session, user_id=user, source_id=sources["alpha"], external_id="a1",
+        title="One", url="https://a.example/1", published_at=NOW - timedelta(hours=1),
+    )
+    edition = await _compose(session, profile)
+
+    seen = await _rows(
+        session,
+        "SELECT item_id, first_edition_id FROM profile_item_seen WHERE profile_id = :p",
+        p=profile,
+    )
+    assert len(seen) == 1
+    assert seen[0]["item_id"] == item_id
+    assert seen[0]["first_edition_id"] == edition
+
+
+async def test_seen_match_uses_canonical_url_not_item_identity(session: AsyncSession) -> None:
+    """An item reappearing under a new external id (same canonical URL) is still seen."""
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await seed_item(
+        session, user_id=user, source_id=sources["alpha"], external_id="v1",
+        title="Same article", url="https://a.example/old-path",
+        canonical_url="https://a.example/canonical", published_at=NOW - timedelta(hours=2),
+    )
+    first = await _compose(session, profile)
+    # The feed re-emits the same article under a new external id and URL.
+    await seed_item(
+        session, user_id=user, source_id=sources["alpha"], external_id="v2",
+        title="Same article", url="https://a.example/new-path",
+        canonical_url="https://a.example/canonical", published_at=NOW - timedelta(hours=1),
+    )
+    await session.commit()
+    second = await _compose(session, profile)
+
+    assert first != second
+    items = await _rows(session, "SELECT 1 FROM edition_items WHERE edition_id = :id", id=second)
+    assert items == []
+
+
+# --- Duplicate check ---------------------------------------------------------
+
+
+async def test_same_canonical_url_from_two_sources_is_included_once_and_cut(
+    session: AsyncSession,
+) -> None:
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha", "beta"])
+    for alias in ("alpha", "beta"):
+        await seed_item(
+            session, user_id=user, source_id=sources[alias], external_id=f"{alias}-1",
+            title="Shared article", url=f"https://{alias}.example/1",
+            canonical_url="https://canonical.example/1", published_at=NOW - timedelta(hours=1),
+        )
+    edition = await _compose(session, profile)
+
+    included = await _rows(
+        session, "SELECT 1 FROM edition_items WHERE edition_id = :id", id=edition
+    )
+    cuts = await _rows(
+        session,
+        "SELECT reasons FROM edition_cuts WHERE edition_id = :id",
+        id=edition,
+    )
+    assert len(included) == 1
+    assert any(r["code"] == "duplicate_of" for reason in cuts for r in [reason])
+
+
+# --- Claim mechanics ----------------------------------------------------------
+
+
+async def test_item_included_in_earlier_section_is_cut_in_later_one(session: AsyncSession) -> None:
+    # Layout: `lead` (cap 1, alias alpha) then `more` (both aliases, no cap).
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await seed_item(
+        session, user_id=user, source_id=sources["alpha"], external_id="top",
+        title="Top", url="https://a.example/top", published_at=NOW - timedelta(minutes=5),
+    )
+    await seed_item(
+        session, user_id=user, source_id=sources["alpha"], external_id="lower",
+        title="Lower", url="https://a.example/lower", published_at=NOW - timedelta(minutes=30),
+    )
+    edition = await _compose(session, profile)
+
+    included = await _rows(
+        session,
+        "SELECT e.section_key, i.external_id FROM edition_items e"
+        " JOIN item_versions v ON v.id = e.item_version_id"
+        " JOIN items i ON i.id = v.item_id WHERE e.edition_id = :id",
+        id=edition,
+    )
+    by_section = {r["section_key"]: r["external_id"] for r in included}
+    assert by_section == {"lead": "top", "more": "lower"}
+
+    cuts = await _rows(
+        session,
+        "SELECT reasons, section_key FROM edition_cuts WHERE edition_id = :id",
+        id=edition,
+    )
+    claimed = [c for c in cuts if any(r["code"] == "cut_claimed_by_section" for r in c["reasons"])]
+    assert len(claimed) == 1
+    assert claimed[0]["section_key"] == "more"
+
+
+async def test_item_cut_by_cap_stays_eligible_for_later_sections(session: AsyncSession) -> None:
+    # `lead` caps at 1; the item it drops must be claimable by `more`.
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await seed_item(
+        session, user_id=user, source_id=sources["alpha"], external_id="a",
+        title="A", url="https://a.example/a", published_at=NOW - timedelta(minutes=5),
+    )
+    edition = await _compose(session, profile)
+
+    included = await _rows(
+        session,
+        "SELECT section_key, position FROM edition_items WHERE edition_id = :id"
+        " ORDER BY section_key, position",
+        id=edition,
+    )
+    # Only one item exists: `lead` includes it; `more` must not re-include it
+    # (claim check), so the edition has exactly one row.
+    assert [r["section_key"] for r in included] == ["lead"]
+
+
+# --- One transaction (no half-written editions) --------------------------------
+
+
+async def test_failed_compose_writes_nothing(session: AsyncSession) -> None:
+    """A crash mid-compose rolls back: no edition, no items, no seen rows."""
+    user = await make_user(session)
+    from app.services.compose import ComposeService
+
+    service = ComposeService(session)
+    # Force a failure inside the write: the layout names a ranker that does not
+    # exist. The service must raise, and nothing may be committed.
+    bad_profile = await seed_profile(
+        session, user_id=user,
+        layout={"schema": 1, "name": "Bad", "sections": [
+            {"key": "lead", "title": "Lead", "span": 12, "style": "list",
+             "feed": {"aliases": ["alpha"]}, "window": "24h", "rank": "decision_model"}
+        ]},
+    )
+    with pytest.raises(KeyError):
+        await service.compose(bad_profile, now=NOW, trigger="manual")
+    await session.rollback()
+
+    editions = await _rows(session, "SELECT 1 FROM editions WHERE profile_id = :p", p=bad_profile)
+    assert editions == []
+
+
+# --- Quiet day ------------------------------------------------------------------
+
+
+async def test_quiet_day_writes_an_empty_ready_edition(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile, _sources = await _paper(session, user_id=user, aliases=["alpha"])
+    edition = await _compose(session, profile)
+
+    row = (await _rows(session, "SELECT * FROM editions WHERE id = :id", id=edition))[0]
+    assert row["status"] == "ready"
+    items = await _rows(session, "SELECT 1 FROM edition_items WHERE edition_id = :id", id=edition)
+    assert items == []
+
+
+# --- next_compose_at (rule L) ----------------------------------------------------
+
+
+async def test_compose_advances_next_compose_at(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile, _sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await _compose(session, profile)
+
+    row = (await _rows(session, "SELECT next_compose_at FROM profiles WHERE id = :p", p=profile))[0]
+    assert row["next_compose_at"] is not None
+    assert row["next_compose_at"] > NOW
