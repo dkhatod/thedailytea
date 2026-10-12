@@ -65,13 +65,16 @@ export async function postAuth(
 		// The session cookie goes to the API only when the browser sent one. The
 		// API reads it to revoke the session on logout, and to replace it on login.
 		const session = event.cookies.get('tdt_session');
+		// Only when known: an `undefined` value would stringify, and every
+		// anonymous client would then share one rate-limit bucket on the API.
+		const address = event.getClientAddress();
 		response = await event.fetch(`${base}${path}`, {
 			method: 'POST',
 			headers: {
 				'content-type': 'application/json',
 				...(session ? { cookie: `tdt_session=${session}` } : {}),
 				// The API throttles by this address. It reads the last entry.
-				'x-forwarded-for': event.getClientAddress(),
+				...(address ? { 'x-forwarded-for': address } : {}),
 				// The API checks these for CSRF (docs/auth-and-api.md §1). The browser's
 				// own Origin is passed on, and the host it used, not the internal one.
 				'x-forwarded-host': event.url.host,
