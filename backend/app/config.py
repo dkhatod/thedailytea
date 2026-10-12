@@ -114,6 +114,27 @@ class Settings(BaseSettings):
             "Failed attempts count, so guessing usernames is bounded too."
         ),
     )
+    login_attempts_per_ip_per_hour: int = Field(
+        default=30,
+        ge=1,
+        description="Login attempts allowed per client address per hour (§1 throttling).",
+    )
+    login_attempts_per_user_per_hour: int = Field(
+        default=10,
+        ge=1,
+        description=(
+            "Login attempts allowed per username per hour, known or not (§1 throttling). "
+            "Bounds a guess spread over many addresses."
+        ),
+    )
+    allowed_origins: str = Field(
+        default="",
+        description=(
+            "Comma-separated browser origins allowed to make state-changing requests "
+            "(§1 CSRF), for example https://tea.example.com. Empty in development "
+            "means the request host."
+        ),
+    )
     timezone: str = Field(
         default="UTC",
         description="Instance default timezone, used when a user has not set one.",
@@ -303,6 +324,12 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    @property
+    def origin_list(self) -> frozenset[str]:
+        """`allowed_origins` as a set, trailing slashes and blanks dropped."""
+        parts = (part.strip().rstrip("/") for part in self.allowed_origins.split(","))
+        return frozenset(part for part in parts if part)
 
     @property
     def cookie_secure(self) -> bool:

@@ -137,3 +137,13 @@ class RateLimitedError(AuthError):
     def __init__(self, message: str = "too many attempts", *, retry_after: int = 60) -> None:
         super().__init__(message)
         self.retry_after = retry_after
+
+
+class OriginMismatchError(AuthError):
+    """A state-changing request came from an origin we do not accept (§1 CSRF)."""
+
+    code = "origin_mismatch"
+    http_status = 403
+
+    def __init__(self, message: str = "request origin is not allowed") -> None:
+        super().__init__(message)

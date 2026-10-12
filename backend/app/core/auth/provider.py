@@ -12,6 +12,7 @@ concerns; they are the same whichever way a user authenticated.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import uuid
 from dataclasses import dataclass
@@ -22,8 +23,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.core.auth.errors import InvalidCredentialsError
-from app.core.auth.passwords import verify_password
+from app.core.auth.passwords import hash_password, verify_password
 from app.core.auth.sessions import IDLE_TTL
+from app.repositories.users import Account, UserRepository
 
 
 @dataclass(frozen=True)
@@ -53,29 +55,35 @@ class AuthProvider(Protocol):
     ) -> uuid.UUID: ...
 
 
+# Verified against when the username does not exist, so an unknown name costs
+# the same Argon2 work as a wrong password. Made once, at import.
+_DUMMY_HASH = hash_password("not-a-real-password")
+
+
 class PasswordAuthProvider:
     """Username + password, checked against `users.password_hash` (§1)."""
 
-    async def authenticate(self, session: AsyncSession, username: str, password: str) -> uuid.UUID:
-        """Return the user id, or raise `InvalidCredentialsError`.
+    async def authenticate_account(
+        self, session: AsyncSession, username: str, password: str
+    ) -> Account:
+        """Return the account, or raise `InvalidCredentialsError`.
 
-        One error for every failure path — unknown username, wrong password,
+        One error for every failure path: unknown username, wrong password,
         disabled account. The caller cannot tell them apart, which is the
         point: §1 requires failure responses that do not reveal whether a
-        username is registered.
+        username is registered. The hash check runs on every path, in a worker
+        thread, so response time does not tell them apart either.
         """
-        row = await session.execute(
-            text("SELECT id, password_hash, disabled_at FROM users WHERE username = :username"),
-            {"username": username},
-        )
-        record = row.mappings().first()
-        if record is None:
+        account = await UserRepository(session).get_account(username)
+        stored = account.password_hash if account is not None else _DUMMY_HASH
+        matches = await asyncio.to_thread(verify_password, stored, password)
+        if account is None or account.disabled or not matches:
             raise InvalidCredentialsError()
-        if record["disabled_at"] is not None:
-            raise InvalidCredentialsError()
-        if not verify_password(record["password_hash"], password):
-            raise InvalidCredentialsError()
-        return record["id"]
+        return account
+
+    async def authenticate(self, session: AsyncSession, username: str, password: str) -> uuid.UUID:
+        """Return the user id, or raise `InvalidCredentialsError`."""
+        return (await self.authenticate_account(session, username, password)).id
 
     async def sign_in(
         self, session: AsyncSession, username: str, password: str

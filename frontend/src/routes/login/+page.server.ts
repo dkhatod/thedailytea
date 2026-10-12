@@ -15,6 +15,7 @@ export const actions: Actions = {
 				values: { username }
 			});
 		}
-		redirect(303, '/');
+		// A user who has not finished onboarding goes back to it.
+		redirect(303, result.data?.onboarded === false ? '/onboarding' : '/home');
 	}
 };
