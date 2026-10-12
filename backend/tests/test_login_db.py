@@ -184,12 +184,18 @@ async def test_logout_leaves_other_sessions_alone(
 ) -> None:
     name = await _user(session)
     a, b = make_client(), make_client()
-    for c in (a, b):
-        assert (
-            await c.post("/v1/login", json={"username": name, "password": TEST_PASSWORD})
-        ).status_code == 200
+    ra = await a.post("/v1/login", json={"username": name, "password": TEST_PASSWORD})
+    rb = await b.post("/v1/login", json={"username": name, "password": TEST_PASSWORD})
+    assert ra.status_code == 200 and rb.status_code == 200
+    user_id = ra.json()["id"]
     await a.post("/v1/logout")
-    assert (await session.execute(text("SELECT count(*) FROM sessions"))).scalar_one() == 1
+    # Count this user's sessions only: the table may hold other users' rows.
+    count = (
+        await session.execute(
+            text("SELECT count(*) FROM sessions WHERE user_id = :id"), {"id": user_id}
+        )
+    ).scalar_one()
+    assert count == 1
     await verify_session(session, b.cookies["tdt_session"])
 
 
@@ -204,6 +210,26 @@ async def test_login_with_an_old_cookie_revokes_it_and_issues_a_new_token(
     assert new != old
     with pytest.raises(SessionRevokedError):
         await verify_session(session, old)
+    await verify_session(session, new)
+
+
+async def test_login_with_another_users_cookie_revokes_that_session(
+    make_client: ClientFactory, session: AsyncSession
+) -> None:
+    """Session fixation across users: the presented token is revoked
+    unconditionally, not only when it belongs to the logging-in user."""
+    a = await _user(session)
+    b = await _user(session)
+    c1, c2 = make_client(), make_client()
+    first = await c1.post("/v1/login", json={"username": a, "password": TEST_PASSWORD})
+    assert first.status_code == 200
+    stolen = _cookie(first)
+    c2.cookies.set("tdt_session", stolen)
+    second = await c2.post("/v1/login", json={"username": b, "password": TEST_PASSWORD})
+    assert second.status_code == 200
+    new = _cookie(second)  # from the response, not the jar (the jar holds both)
+    with pytest.raises(SessionRevokedError):
+        await verify_session(session, stolen)
     await verify_session(session, new)
 
 
@@ -282,7 +308,12 @@ async def test_activity_slides_the_expiry_but_never_past_the_cap(
     await _age(session, token, created_at=dt.timedelta(days=28))
     await verify_session(session, token)
     row = (
-        (await session.execute(text("SELECT created_at, expires_at FROM sessions")))
+        (
+            await session.execute(
+                text("SELECT created_at, expires_at FROM sessions WHERE token_hash = :d"),
+                {"d": hashlib.sha256(token.encode()).digest()},
+            )
+        )
         .mappings()
         .one()
     )
@@ -293,7 +324,10 @@ async def test_activity_slides_the_expiry_but_never_past_the_cap(
 async def test_an_expired_session_can_still_log_out(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    token = await _login_token(client, await _user(session))
+    name = await _user(session)
+    r = await client.post("/v1/login", json={"username": name, "password": TEST_PASSWORD})
+    token = _cookie(r)
+    user_id = r.json()["id"]
     await _age(
         session,
         token,
@@ -302,7 +336,12 @@ async def test_an_expired_session_can_still_log_out(
         expires_at=dt.timedelta(days=40),
     )
     assert (await client.post("/v1/logout")).status_code == 204
-    assert (await session.execute(text("SELECT count(*) FROM sessions"))).scalar_one() == 0
+    count = (
+        await session.execute(
+            text("SELECT count(*) FROM sessions WHERE user_id = :id"), {"id": user_id}
+        )
+    ).scalar_one()
+    assert count == 0
 
 
 # ---------------------------------------------------------------- throttle
@@ -313,16 +352,18 @@ async def test_login_is_throttled_per_address(
 ) -> None:
     c = make_client(app_settings(login_attempts_per_ip_per_hour=3))
     ip = {"x-forwarded-for": "198.51.100.7"}
-    codes = []
+    codes: list[int] = []
+    last: httpx.Response | None = None
     for _ in range(5):
         # A fresh name each time, so only the address counter can trip.
-        r = await c.post(
+        last = await c.post(
             "/v1/login", json={"username": _name(), "password": TEST_PASSWORD}, headers=ip
         )
-        codes.append(r.status_code)
+        codes.append(last.status_code)
     assert codes == [401, 401, 401, 429, 429]
-    assert int(r.headers["retry-after"]) >= 1
-    assert r.json()["code"] == "rate_limited"
+    assert last is not None
+    assert int(last.headers["retry-after"]) >= 1
+    assert last.json()["code"] == "rate_limited"
     # Another address is unaffected.
     other = await c.post(
         "/v1/login",
@@ -364,6 +405,42 @@ async def test_login_is_throttled_per_username_across_addresses(
         for _ in range(3)
     ]
     assert ghost_codes == [401, 401, 429]
+
+
+async def test_throttle_reads_the_last_xff_entry(
+    make_client: ClientFactory, session: AsyncSession
+) -> None:
+    """The client-supplied prefix of X-Forwarded-For is ignored: the entry our
+    proxy wrote (last) is the throttle key. Different prefixes, one address,
+    so only a last-entry read can trip the limit."""
+    c = make_client(app_settings(login_attempts_per_ip_per_hour=2))
+    codes = []
+    for prefix in ("1.2.3.4", "5.6.7.8", "9.10.11.12"):
+        r = await c.post(
+            "/v1/login",
+            json={"username": _name(), "password": TEST_PASSWORD},
+            headers={"x-forwarded-for": f"{prefix}, 198.51.100.7"},
+        )
+        codes.append(r.status_code)
+    assert codes == [401, 401, 429]
+
+
+async def test_throttle_username_key_ignores_case_and_padding(
+    make_client: ClientFactory, session: AsyncSession
+) -> None:
+    """`Bob`, `bob` and ` bob ` share one user bucket, so padding or casing
+    cannot reset the counter."""
+    c = make_client(app_settings(login_attempts_per_user_per_hour=2))
+    name = await _user(session)
+    codes = []
+    for variant in (name, name.upper(), f" {name} "):
+        r = await c.post(
+            "/v1/login",
+            json={"username": variant, "password": "wrong password here"},
+            headers={"x-forwarded-for": "203.0.113.42"},
+        )
+        codes.append(r.status_code)
+    assert codes == [401, 401, 429]
 
 
 # ------------------------------------------------------------------ origin
