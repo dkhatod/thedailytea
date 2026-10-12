@@ -13,8 +13,8 @@ function makeEvent(
 ): Stubbed {
 	const init: RequestInit[] = [];
 	const setCalls: Stubbed['setCalls'] = [];
-	// Only `fetch`, `cookies.set` and `getClientAddress` are exercised, so a
-	// structural stub cast to the full event type is fine here.
+	// Only the members `postAuth` touches are stubbed, so a structural stub cast
+	// to the event type is fine here.
 	const event = {
 		fetch: async (_url: RequestInfo | URL, i?: RequestInit) => {
 			init.push(i ?? {});
@@ -27,7 +27,10 @@ function makeEvent(
 				}
 			});
 		},
+		url: new URL('https://tea.example/register'),
+		request: new Request('https://tea.example/register'),
 		cookies: {
+			get: () => undefined,
 			set: (name: string, value: string, options: unknown) => setCalls.push({ name, value, options })
 		},
 		getClientAddress: () => address

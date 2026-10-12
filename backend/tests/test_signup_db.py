@@ -188,9 +188,7 @@ async def test_signup_is_rate_limited_per_client_and_failures_count(
         assert addr not in raw  # stored hashed, never raw
     finally:
         await app.state.engine.dispose()
-        await session.execute(
-            text("DELETE FROM users WHERE username ~ '^t[0-9a-f]{12}$'")
-        )
+        await session.execute(text("DELETE FROM users WHERE username ~ '^t[0-9a-f]{12}$'"))
         await session.execute(text("DELETE FROM auth_throttle"))
         await session.commit()
 

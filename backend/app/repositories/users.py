@@ -1,8 +1,10 @@
 """Account creation (docs/auth-and-api.md §1-2, ADR-0001).
 
 The one repository that is not user-scoped: a signup has no `user_id` yet, and
-the row it inserts *becomes* the scope for everything after. It creates and
-nothing else. Reads of an existing user go through user-scoped repositories.
+the row it inserts *becomes* the scope for everything after. A login has no
+`user_id` either: it finds the account by username. Both are keyed by the
+credential the caller presents, not by a scope. Other reads of a user go
+through user-scoped repositories.
 """
 
 from __future__ import annotations
@@ -29,6 +31,19 @@ class CreatedUser:
     email: str | None
     timezone: str
     role: str
+
+
+@dataclass(frozen=True)
+class Account:
+    """A user as login needs it. Carries the hash: never return it to a client."""
+
+    id: uuid.UUID
+    username: str
+    timezone: str
+    role: str
+    password_hash: str
+    disabled: bool
+    onboarded: bool
 
 
 class UserRepository:
@@ -74,4 +89,35 @@ class UserRepository:
             email=created["email"],
             timezone=created["timezone"],
             role=created["role"],
+        )
+
+    async def get_account(self, username: str) -> Account | None:
+        """The account for a normalised `username`, or `None`."""
+        row = await self._session.execute(
+            text(
+                "SELECT id, username, timezone, role, password_hash,"
+                "       disabled_at IS NOT NULL AS disabled,"
+                "       onboarded_at IS NOT NULL AS onboarded"
+                " FROM users WHERE username = :username"
+            ),
+            {"username": username},
+        )
+        record = row.mappings().first()
+        if record is None:
+            return None
+        return Account(
+            id=record["id"],
+            username=record["username"],
+            timezone=record["timezone"],
+            role=record["role"],
+            password_hash=record["password_hash"],
+            disabled=record["disabled"],
+            onboarded=record["onboarded"],
+        )
+
+    async def set_password_hash(self, user_id: uuid.UUID, password_hash: str) -> None:
+        """Store a hash made with current parameters (transparent upgrade)."""
+        await self._session.execute(
+            text("UPDATE users SET password_hash = :hash WHERE id = :id"),
+            {"hash": password_hash, "id": user_id},
         )
