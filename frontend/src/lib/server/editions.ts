@@ -76,19 +76,18 @@ export async function loadEdition(
 	slug: string,
 	number: number
 ): Promise<EditionPageData> {
-	if (process.env.SAMPLE_EDITIONS === '1') {
+	// A sample paper answers for itself: a number it does not have is a 404,
+	// not a fall-through to an API that may not be running.
+	if (process.env.SAMPLE_EDITIONS === '1' && slug in FIXTURES) {
 		const sample = FIXTURES[slug];
-		if (sample && sample.number === number) {
-			const earlier = number > 1 ? number - 1 : null;
-			return {
-				slug,
-				edition: sample,
-				previous: earlier
-					? { number: earlier, localDate: shiftDay(sample.localDate, -1) }
-					: null,
-				next: null
-			};
-		}
+		if (sample.number !== number) error(404, 'Edition not found');
+		const earlier = number > 1 ? number - 1 : null;
+		return {
+			slug,
+			edition: sample,
+			previous: earlier ? { number: earlier, localDate: shiftDay(sample.localDate, -1) } : null,
+			next: null
+		};
 	}
 
 	const token = reader.cookies.get(SESSION_COOKIE);
