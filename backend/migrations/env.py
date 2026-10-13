@@ -38,7 +38,8 @@ config.set_main_option("sqlalchemy.url", to_sync_url(str(_settings.database_dire
 try:
     from app.models import Base  # type: ignore[attr-defined]
 
-    target_metadata = Base.metadata
+    # `Base` is the MetaData itself (app/models/__init__.py).
+    target_metadata = Base
 except (ImportError, AttributeError):
     target_metadata = None
 

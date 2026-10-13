@@ -185,6 +185,17 @@ transparency core of the product and the live demo.
   404-across-users, ETag). Cross-section canonical dedup fixed in the service
   (twin from a later section cut as `duplicate_of`). `make verify-fast` and
   `make verify-full` pass (443 backend tests).
+- 2026-10-13: Persistence refactor (ADR-0008, proposed): repositories moved
+  off raw `text()` onto SQLAlchemy Core expressions; `app/models/` now
+  mirrors `docs/schema.md` (plain `Table` defs, no ORM; `Base` wired into
+  `alembic/env.py` for drift checks). New composite index
+  `(user_id, composed_at DESC, number DESC)` (migration 0004) with a TDD
+  regression test for the editions list cursor query. Repo split into
+  `EditionReadRepo` / `EditionWriteRepo`; thin services hop
+  (`app/services/editions.query_editions`) satisfies the import-linter
+  entry-point contract. API responses typed with Pydantic models. Wrote
+  ADR-0008 + ARCHITECTURE.md §5 persistence-conventions note; captured the
+  `DATABASE_DIRECT_URL` and import-linter gotchas to the harness inbox.
 
 ## Recall
 ### 2026-10-13T00:11:13+00:00 composition: INBOX
@@ -194,12 +205,21 @@ transparency core of the product and the live demo.
 
 ## Artifacts
 - `backend/migrations/versions/20261013_1500_0003_jobs.py` — jobs table migration
-- `backend/app/services/compose.py` — ComposeService
+- `backend/migrations/versions/20261014_1000_0004_editions_list_index.py` —
+  composite index for cursor pagination (DDL mirrored in `docs/schema.md`)
+- `backend/app/models/__init__.py` — `Table` mirror of `docs/schema.md`
+  (editions, edition_items, edition_cuts, jobs)
+- `backend/app/repositories/editions.py` — `EditionReadRepo` / `EditionWriteRepo`
+- `backend/app/services/compose.py` — ComposeService (reuses read/write repos)
+- `backend/app/services/editions.py` — thin read hop for the API layer
 - `backend/app/services/jobs.py` — job enqueue/claim/finish
-- `backend/app/api/v1/editions.py` — edition API (POST/GET, cuts, jobs)
+- `backend/app/api/v1/editions.py` — edition API (POST/GET, cuts, jobs) +
+  Pydantic response models
 - `backend/app/rankers/` — newest_first, source_priority + contract test
+- `docs/adr/0008-persistence-core-expressions.md` — persistence convention
+  (proposed); pointer in `docs/ARCHITECTURE.md` §5
 - tests: `test_rankers.py`, `test_compose_service.py`, `test_job_queue.py`,
-  `test_edition_api.py`, `test_next_compose_at.py`
+  `test_edition_api.py`, `test_next_compose_at.py`, `test_editions_list_index.py`
 
 ## Claims
 - kind: command_ran
@@ -210,7 +230,7 @@ transparency core of the product and the live demo.
   result: pass (2026-10-13; + Vitest, Playwright; OpenAPI drift + Docker boot in CI)
 - kind: command_ran
   command: uv run pytest backend/tests/ -q
-  result: 443 passed, 6 skipped
+  result: 444 passed, 6 skipped (2026-10-13, after persistence refactor)
 - kind: file_exists
   path: backend/app/services/compose.py
 - kind: file_exists

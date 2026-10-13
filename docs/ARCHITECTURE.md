@@ -154,6 +154,12 @@ different commands.
 - `core` never imports `features`; features never import each other. See
   `docs/extension-seams.md`.
 
+**Persistence conventions** (ADR-0008): repositories use SQLAlchemy Core
+expressions. `app/models/` mirrors `docs/schema.md` as plain `Table`
+definitions (no ORM); the contract stays the source of truth. Raw `text()` is
+reserved for SQL Core cannot express (`FOR UPDATE`, `DISTINCT ON`). One
+repository module per aggregate, split into Read and Write classes.
+
 **Data flow.** The schedule tick enqueues ingest jobs per source. Each job runs
 its plugin and appends item versions to the pool. A compose job applies each
 section's rules to the pool and writes an immutable edition with decision
