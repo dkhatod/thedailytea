@@ -21,7 +21,7 @@ verify-full: verify-fast
 	uv run pytest backend/tests -q
 	cd frontend && npm run test
 	cd frontend && npm run test:e2e
-	@echo "OpenAPI/client drift + Docker boot run in CI; see .github/workflows"
+	@echo "Docker boot runs in CI; see .github/workflows (OpenAPI drift runs in the backend job)"
 
 # --- Harness shortcuts ---
 .PHONY: harness-digest harness-promote
@@ -35,7 +35,7 @@ harness-promote:
 
 docs-openapi:
 	uv run python backend/app/export_openapi.py
-	cd frontend && npx openapi-typescript openapi.json -o src/lib/api/generated/client.ts
+	cd frontend && npx -y openapi-typescript@7.13.0 ../openapi.json -o src/lib/api/generated/client.ts
 
 docs-validate:
 	uv run python scripts/validate_catalog.py     # §11 entries against schema
@@ -43,5 +43,7 @@ docs-validate:
 
 docs: docs-openapi docs-validate
 
-docs-drift: docs
+# `docs-validate`'s scripts (validate_catalog.py, validate_layouts.py) do not
+# exist yet; keep drift independent of them so the CI gate works today.
+docs-drift: docs-openapi
 	git diff --exit-code openapi.json frontend/src/lib/api/generated
