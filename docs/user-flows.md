@@ -119,6 +119,46 @@ the "fail small" principle, made concrete.
 
 ---
 
+## 2a. Add a Substack, then generate now
+
+Adding a source writes configuration only; the API never fetches. The fetch
+happens in the worker when the user asks for an edition. See ADR-0008. The
+compose job, its queue and the edition endpoints are TASK-DK0003's.
+
+``` mermaid
+sequenceDiagram
+    autonumber
+    participant B  as Browser
+    participant W  as SvelteKit (/home)
+    participant A  as FastAPI
+    participant DB as Postgres
+    participant Wk as worker
+    participant P  as rss plugin
+
+    B->>W:  POST ?/addSubstack {handle}
+    W->>A:  POST /v1/sources/substack (session cookie, Origin)
+    A->>DB: get-or-create default paper; INSERT/revive sources; INSERT profile_sources
+    A-->>W: 201 {source_id, alias, feed_url, created}
+
+    B->>W:  POST ?/generate
+    W->>A:  POST /v1/profiles/{id}/editions
+    A->>DB: INSERT jobs (compose, dedupe per paper + slot)
+    A-->>W: 202 {job_id}
+    W-->>B: 303 /home?job=<id> (meta refresh while pending)
+
+    Wk->>DB: claim compose job
+    Wk->>P:  refresh_profile_sources: fetch each source (deadline 20 s)
+    P-->>Wk: items or typed failure
+    Wk->>DB: per source: INSERT items, item_versions (on change), source_runs
+    Wk->>DB: ComposeService.compose: edition, items, cuts, seen (one tx)
+
+    B->>W:  GET /home?job=<id>
+    W->>A:  GET /v1/jobs/{id}, GET /v1/profiles/{id}/editions
+    A-->>W: succeeded + newest edition
+```
+
+---
+
 ## 3. Reading an edition
 
 Reads only touch `editions` and its rows. The reading path never queries the

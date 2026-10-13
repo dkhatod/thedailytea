@@ -1,0 +1,82 @@
+"""Substack normalization, canonical URLs and config hashing (pure; no database)."""
+
+from __future__ import annotations
+
+import pytest
+
+from app.core.sources import InvalidSourceError, config_hash
+from app.core.sources.canonical import canonical_url
+from app.core.sources.substack import normalize_substack
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "astralcodexten",
+        "@astralcodexten",
+        "  AstralCodexTen ",
+        "astralcodexten.substack.com",
+        "www.astralcodexten.substack.com",
+        "https://astralcodexten.substack.com",
+        "https://astralcodexten.substack.com/p/some-post?utm_source=x",
+        "http://astralcodexten.substack.com/feed",
+    ],
+)
+def test_handle_host_and_url_normalize_to_one_feed(raw: str) -> None:
+    result = normalize_substack(raw)
+    assert result.feed_url == "https://astralcodexten.substack.com/feed"
+    assert result.alias == "astralcodexten"
+    assert result.name == "astralcodexten"
+
+
+def test_custom_domain_keeps_its_host() -> None:
+    result = normalize_substack("https://www.slowboring.com/p/a-post")
+    assert result.feed_url == "https://www.slowboring.com/feed"
+    assert result.alias == "slowboring"
+
+
+def test_alias_fits_the_profile_sources_check() -> None:
+    result = normalize_substack("a" * 60)
+    assert len(result.alias) <= 32
+    assert result.alias[0].isalnum()
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "",
+        "   ",
+        "not a handle!",
+        "ftp://example.com/feed",
+        "https://user:pw@example.substack.com",
+        "https://example.substack.com:8443",
+        "https://example.substack.com:notaport",
+        "https://localhost/feed",
+        "https://127.0.0.1/feed",
+        "https://-bad.substack.com",
+    ],
+)
+def test_garbage_is_rejected_with_a_stable_code(raw: str) -> None:
+    with pytest.raises(InvalidSourceError) as exc:
+        normalize_substack(raw)
+    assert exc.value.code == "invalid_source"
+    assert exc.value.http_status == 422
+
+
+def test_canonical_url_drops_tracking_fragment_and_trailing_slash() -> None:
+    assert (
+        canonical_url("HTTPS://Example.COM:443/p/post/?utm_source=x&id=3#comments")
+        == "https://example.com/p/post?id=3"
+    )
+
+
+def test_canonical_url_is_none_for_no_url_or_non_web() -> None:
+    assert canonical_url(None) is None
+    assert canonical_url("") is None
+    assert canonical_url("mailto:a@example.com") is None
+    assert canonical_url("https://example.com:badport/") is None
+
+
+def test_config_hash_ignores_key_order() -> None:
+    assert config_hash({"a": 1, "url": "x"}) == config_hash({"url": "x", "a": 1})
+    assert config_hash({"url": "x"}) != config_hash({"url": "y"})

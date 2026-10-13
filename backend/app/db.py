@@ -16,11 +16,18 @@ documented fix is `prepare_threshold=None`
 
 This is a correctness setting, not a performance tweak. Do not re-enable it
 unless the URL is known to be a direct connection.
+
+**Windows.** psycopg's async mode cannot run on the `ProactorEventLoop` that
+Windows uses by default. Anything that starts its own event loop and uses the
+async engine (the worker, the test suite) must use `event_loop_factory()`.
+`uvicorn --reload` already picks a selector loop on Windows.
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Iterator
+import asyncio
+import sys
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -34,6 +41,16 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
+
+
+def event_loop_factory() -> Callable[[], asyncio.AbstractEventLoop] | None:
+    """The loop factory psycopg's async mode needs: a selector loop on Windows.
+
+    `None` elsewhere means "the platform default", so passing it to
+    `asyncio.run(..., loop_factory=...)` changes nothing on Linux or macOS.
+    """
+    return asyncio.SelectorEventLoop if sys.platform == "win32" else None
+
 
 # psycopg needs an explicit driver in the URL scheme; plain "postgresql://" would
 # select psycopg2, which is not installed.

@@ -1,8 +1,8 @@
-# plugins/rss/plugin.toml — first-party RSS / Atom plugin (TASK-0001-foundation step 7)
+# plugins/rss/plugin.toml — first-party RSS / Atom plugin.
 #
-# Step 7 ships the skeleton only: the manifest plus a fetch() stub that
-# returns a typed failure. Sub-project 2 fills in the real fetch. The purpose
-# of this commit is to prove the host loads it and the SDK boundary holds.
+# Fetches one RSS 2.0, RSS 1.0 or Atom feed (`config.url`). Substack
+# publications are RSS feeds, so "add a Substack" creates a source of this
+# plugin (docs/adr/0008).
 
 id = "rss"
 name = "RSS / Atom feed"
@@ -10,3 +10,6 @@ version = "1.0.0"
 sdk = ">=1.0,<2.0"
 produces = ["article@1"]
 data_class = "public"
+
+[config]
+schema = "config.schema.json"

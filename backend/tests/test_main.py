@@ -72,9 +72,16 @@ def test_readyz_reports_200_against_a_real_database() -> None:
     url = _db_url()
     if not url:
         pytest.skip("no DATABASE_URL in .env or the environment")
+    from app.db import event_loop_factory
     from app.main import create_app
 
-    with TestClient(create_app(make_settings(database_url=url))) as c:
+    # TestClient runs the app on its own loop; on Windows that loop must be a
+    # selector loop for psycopg's async mode (see `app.db.event_loop_factory`).
+    client = TestClient(
+        create_app(make_settings(database_url=url)),
+        backend_options={"loop_factory": event_loop_factory()},
+    )
+    with client as c:
         r = c.get("/readyz")
         assert r.status_code == 200, r.text
         assert r.json()["database"] is True

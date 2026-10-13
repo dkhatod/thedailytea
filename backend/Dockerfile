@@ -43,6 +43,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 # Application source. Order matters for cache reuse: migrations change less
 # often than app code.
 COPY backend/ ./backend/
+# First-party plugins. The worker loads them from /app/plugins at boot.
+COPY plugins/ ./plugins/
 COPY scripts/ ./scripts/
 COPY alembic.ini ./
 # pyproject.toml declares `readme = "README.md"`, so hatchling fails to build the

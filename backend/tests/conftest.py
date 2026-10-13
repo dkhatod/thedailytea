@@ -12,6 +12,7 @@ Tests that need a real database are marked `slow` and excluded from
 from __future__ import annotations
 
 import os
+import sys
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -20,8 +21,18 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db import Database
+from app.db import Database, event_loop_factory
 from tests.support import app_settings
+
+if sys.platform == "win32":
+
+    def pytest_asyncio_loop_factories(config: object, item: object) -> dict[str, object]:
+        """Run async tests on a selector loop: psycopg's async mode cannot use
+        Windows' default `ProactorEventLoop` (see `app.db.event_loop_factory`).
+
+        Defined only on Windows, so CI and macOS keep pytest-asyncio's default.
+        """
+        return {"selector": event_loop_factory()}
 
 
 @pytest.fixture()

@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import signal
+import socket
 import time
 from pathlib import Path
 
@@ -32,7 +33,9 @@ logger = logging.getLogger("app.worker")
 
 def worker_id() -> str:
     """Stable per-process identity: <hostname>:<pid>."""
-    return f"{os.uname().nodename}:{os.getpid()}"
+    # `socket.gethostname()`, not `os.uname()`: the latter does not exist on
+    # Windows, where contributors run the worker natively.
+    return f"{socket.gethostname()}:{os.getpid()}"
 
 
 def register_plugins(
@@ -83,13 +86,13 @@ def run_once(settings: Settings, builtin_dir: Path, plugins_dir: Path | None) ->
         finally:
             await engine.dispose()
 
-    asyncio.run(_beat_and_close())
+    asyncio.run(_beat_and_close(), loop_factory=db.event_loop_factory())
 
 
 def beat_once_blocking(engine: AsyncEngine, wid: str) -> None:
     import asyncio
 
-    asyncio.run(beat_once(engine, wid))
+    asyncio.run(beat_once(engine, wid), loop_factory=db.event_loop_factory())
 
 
 def worker_main() -> None:
@@ -103,7 +106,8 @@ def worker_main() -> None:
 
     setup_logging()
     wid = worker_id()
-    builtin_dir = Path(__file__).resolve().parents[3] / "plugins"
+    # backend/app/worker.py -> parents[2] is the repository (or /app) root.
+    builtin_dir = Path(__file__).resolve().parents[2] / "plugins"
     plugins_dir = settings.plugins_dir
     logger.info("worker booting: id=%s", wid)
     register_plugins(builtin_dir, plugins_dir)
@@ -127,7 +131,7 @@ def worker_main() -> None:
     finally:
         import asyncio
 
-        asyncio.run(engine.dispose())
+        asyncio.run(engine.dispose(), loop_factory=db.event_loop_factory())
     logger.info("worker stopping: id=%s", wid)
 
 
