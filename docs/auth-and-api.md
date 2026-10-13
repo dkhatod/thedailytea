@@ -81,7 +81,7 @@ URLs.
 | Papers | CRUD on `/profiles`, including schedule; `PUT .../layout` validates on save |
 | Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls) |
 | History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts` |
-| Sources | CRUD on `/sources`; `POST /sources/substack` (handle or URL → `rss` source in a paper, ADR-0008); `GET /profiles/{id}/sources`; link to papers with alias, priority, mute; `POST /sources/{id}/fetch`; `GET /sources/{id}/runs` |
+| Sources | CRUD on `/sources`; `POST /sources/substack` (handle or URL → `rss` source in a paper, ADR-0009); `GET /profiles/{id}/sources`; link to papers with alias, priority, mute; `POST /sources/{id}/fetch`; `GET /sources/{id}/runs` |
 | Catalog and plugins | `GET /plugins` (manifests and config schemas), `GET /catalog`, `GET /presets` |
 | Sharing | `GET .../export`; `POST /profiles/import` with a `dry_run` flag |
 | Onboarding | `POST /onboarding` |

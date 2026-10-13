@@ -2,7 +2,7 @@
 #
 # Fetches one RSS 2.0, RSS 1.0 or Atom feed (`config.url`). Substack
 # publications are RSS feeds, so "add a Substack" creates a source of this
-# plugin (docs/adr/0008).
+# plugin (docs/adr/0009).
 
 id = "rss"
 name = "RSS / Atom feed"

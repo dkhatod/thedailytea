@@ -13,7 +13,7 @@ Plugins receive the client built here as `ctx.http`. It enforces:
 
 Known MVP gap: the check resolves the name, then the connection resolves it
 again (a DNS-rebinding window). Pinning the checked address needs a custom
-connection pool; recorded in docs/adr/0008.
+connection pool; recorded in docs/adr/0009.
 
 Not yet here (docs/plugins.md §5): per-host rate limits, retry with backoff,
 and the shared response cache. Conditional GETs need the SDK to let a plugin

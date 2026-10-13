@@ -1,4 +1,4 @@
-# ADR-0008: Substack sources, the fetch layer, ingest, and refresh-before-compose
+# ADR-0009: Substack sources, the fetch layer, ingest, and refresh-before-compose
 
 - **Status:** proposed
 - **Date:** 2026-10-12

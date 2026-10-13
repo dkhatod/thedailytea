@@ -122,7 +122,7 @@ the "fail small" principle, made concrete.
 ## 2a. Add a Substack, then generate now
 
 Adding a source writes configuration only; the API never fetches. The fetch
-happens in the worker when the user asks for an edition. See ADR-0008. The
+happens in the worker when the user asks for an edition. See ADR-0009. The
 compose job, its queue and the edition endpoints are TASK-DK0003's.
 
 ``` mermaid

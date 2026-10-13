@@ -50,7 +50,7 @@ User stories:
 5. API: `POST /v1/sources/substack`, `GET /v1/profiles/default`,
    `GET /v1/profiles/{id}/sources`; shared `current_user` dependency.
 6. `/home` UI: add Substack, sources list, generate + poll, latest edition.
-7. OpenAPI + TS client regenerated; ADR-0008; user-flows §2a.
+7. OpenAPI + TS client regenerated; ADR-0009; user-flows §2a.
 
 ## Progress
 - 2026-10-13: Scope split agreed with the user: DK0003 owns compose/jobs/
@@ -85,7 +85,7 @@ User stories:
 ### frontend: no rules
 
 ## Artifacts
-- ADR: docs/adr/0008-substack-sources-ingest-and-refresh.md
+- ADR: docs/adr/0009-substack-sources-ingest-and-refresh.md
 - PR: <to be opened by the owner>
 
 ## Claims
@@ -105,8 +105,18 @@ User stories:
   path: backend/app/services/refresh.py
 
 ## Blockers
-- Generate-now end to end depends on TASK-DK0003 merging and calling
-  `refresh_profile_sources` in its compose job.
+- Both stories are complete only once TASK-DK0003 merges **and** its compose
+  job calls `refresh_profile_sources` before composing. Verified 2026-10-13 on
+  a scratch merge of main + feat/compose-edition (a0e9a36) + this branch, with
+  the live astralcodexten feed:
+  - combined suite: 508 passed, 7 skipped;
+  - DK0003 as-is: every compose job fails `bad_payload` — `worker.work_tick`
+    calls `json.loads()` on `jobs.payload`, which psycopg already returns as
+    a dict (jsonb). No test covers `work_tick`;
+  - with that one line fixed but no refresh call: edition No.1 has 0 items;
+  - with the refresh call: refresh fetched 20 posts, edition No.2 has 6 items.
+- Merge order: whoever merges second regenerates `openapi.json` + the TS
+  client and keeps both routers in `app/main.py`.
 
 ## Terminal Status
 - **Current state:** edits complete; full suite green on Windows.
