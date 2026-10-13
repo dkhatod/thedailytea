@@ -8,6 +8,18 @@ setup:
 setup-check:
 	bash scripts/setup.sh --check
 
+# --- Local dev servers (README.md, Setup) ---
+# Ports come from .env (API_PORT, WEB_PORT); defaults 8000/5173.
+API_PORT := $(or $(shell sed -n 's/^API_PORT=//p' .env 2>/dev/null),8000)
+WEB_PORT := $(or $(shell sed -n 's/^WEB_PORT=//p' .env 2>/dev/null),5173)
+
+.PHONY: dev-api dev-web
+dev-api:
+	uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT)
+
+dev-web:
+	cd frontend && npm run dev
+
 # --- Verification (§13 CI gates) ---
 .PHONY: verify-fast verify-full
 verify-fast:
