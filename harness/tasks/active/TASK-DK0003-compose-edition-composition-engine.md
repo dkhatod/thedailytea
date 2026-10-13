@@ -179,33 +179,57 @@ transparency core of the product and the live demo.
   read API; no preview endpoint; real worker queue (not in-process); TDD.
   Recall (composition): code rules (c)(d)(e) belong to sub-project 3 — this
   task is where they land.
+- 2026-10-13: All pieces implemented and green — rankers + contract test,
+  ComposeService (transaction, numbering, seen, quiet day, next_compose_at),
+  jobs migration 0003 + worker claim loop, edition API (202/poll, dedupe,
+  404-across-users, ETag). Cross-section canonical dedup fixed in the service
+  (twin from a later section cut as `duplicate_of`). `make verify-fast` and
+  `make verify-full` pass (443 backend tests).
 
 ## Recall
+### 2026-10-13T00:11:13+00:00 composition: INBOX
+### 2026-10-13T00:11:13+00:00 schema: INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `backend/migrations/versions/20261013_1500_0003_jobs.py` — jobs table migration
+- `backend/app/services/compose.py` — ComposeService
+- `backend/app/services/jobs.py` — job enqueue/claim/finish
+- `backend/app/api/v1/editions.py` — edition API (POST/GET, cuts, jobs)
+- `backend/app/rankers/` — newest_first, source_priority + contract test
+- tests: `test_rankers.py`, `test_compose_service.py`, `test_job_queue.py`,
+  `test_edition_api.py`, `test_next_compose_at.py`
 
 ## Claims
-<!-- Structured, verifiable assertions. Fill in at terminal status.
-     Kinds: command_ran | file_exists | gate_passed | criterion_met -->
 - kind: command_ran
   command: make verify-fast
-  result: pass
+  result: pass (2026-10-13; ruff, pyrefly, import-linter, pytest, svelte-check)
+- kind: command_ran
+  command: make verify-full
+  result: pass (2026-10-13; + Vitest, Playwright; OpenAPI drift + Docker boot in CI)
+- kind: command_ran
+  command: uv run pytest backend/tests/ -q
+  result: 443 passed, 6 skipped
 - kind: file_exists
-  path: backend/app/plugins/rss.py
+  path: backend/app/services/compose.py
+- kind: file_exists
+  path: backend/migrations/versions/20261013_1500_0003_jobs.py
 - kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  criterion: Compose twice in a row: numbers 1 → 2, second shows only what is new (seen filter), cuts page explains omissions
+  evidence: test_compose_service.py::test_second_edition_shows_only_new_items, test_compose_service.py::test_edition_numbers_are_sequential_and_never_reused, test_edition_api.py cuts endpoint
+- kind: criterion_met
+  criterion: 404-across-users on all five edition endpoints; dedupe idempotency; 202 → poll → done
+  evidence: test_edition_api.py
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
+- **Current state:** READY_FOR_REVIEW — all plan steps done, verify-fast and
+  verify-full pass locally; OpenAPI drift + Docker boot gated in CI.
+- **Next action:** open PR from `feat/compose-edition` and submit for review.
+- **PR:** (pending)
 - **Merge commit:**
 
 ## Verification

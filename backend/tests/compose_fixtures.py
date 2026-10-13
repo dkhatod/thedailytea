@@ -12,11 +12,12 @@ import hashlib
 import uuid
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-LAYOUT = {
+LAYOUT: dict[str, Any] = {
     "schema": 1,
     "name": "Test layout",
     "sections": [

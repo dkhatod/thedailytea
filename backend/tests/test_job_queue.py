@@ -262,7 +262,7 @@ async def test_reaper_requeues_a_stale_running_job(session: AsyncSession) -> Non
 
     # The claim's `locked_at` is NOW; reaping at NOW + timeout finds it stale.
     timeout = timedelta(minutes=5)
-    reaped = await reap_stale_running(session, now=NOW + timedelta(minutes=10), timeout=timeout)
+    reaped = await reap_stale_running(session, now=NOW + timedelta(minutes=10), stale_after=timeout)
     await session.commit()
 
     assert job_id in reaped
@@ -282,7 +282,7 @@ async def test_reaper_leaves_fresh_running_jobs_alone(session: AsyncSession) -> 
     await session.commit()
 
     timeout = timedelta(minutes=5)
-    reaped = await reap_stale_running(session, now=NOW + timedelta(seconds=30), timeout=timeout)
+    reaped = await reap_stale_running(session, now=NOW + timedelta(seconds=30), stale_after=timeout)
     await session.commit()
     assert reaped == []
     assert (await _jobs(session, user))[0]["state"] == "running"
@@ -302,7 +302,7 @@ async def test_reaper_gives_up_at_max_attempts(session: AsyncSession) -> None:
     await session.commit()
 
     timeout = timedelta(minutes=5)
-    reaped = await reap_stale_running(session, now=NOW + timedelta(minutes=10), timeout=timeout)
+    reaped = await reap_stale_running(session, now=NOW + timedelta(minutes=10), stale_after=timeout)
     await session.commit()
 
     row = next(r for r in await _jobs(session, user) if r["id"] == job_id)

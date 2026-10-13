@@ -15,10 +15,12 @@ import logging
 import os
 import signal
 import time
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app import db
 from app.config import Settings, load_settings
@@ -86,6 +88,90 @@ def run_once(settings: Settings, builtin_dir: Path, plugins_dir: Path | None) ->
     asyncio.run(_beat_and_close())
 
 
+async def work_tick(
+    session_factory: async_sessionmaker, wid: str, now: datetime | None = None
+) -> None:
+    """One claim loop pass: reap stale running jobs, then run every claimable
+    compose job for every user that has one.
+
+    The claim is committed before the job runs: a crash mid-compose then
+    leaves a `running` row the reaper recovers, never a lost job.
+    """
+    from app.services.compose import ComposeService
+    from app.services.jobs import claim_next, finish_job, reap_stale_running
+
+    now = now or datetime.now(UTC)
+    async with session_factory() as session:
+        reaped = await reap_stale_running(session, now=now)
+        if reaped:
+            logger.info("reaped stale running jobs: %s", reaped)
+            await session.commit()
+        users = await session.execute(
+            text(
+                "SELECT DISTINCT user_id FROM jobs"
+                " WHERE state = 'pending' AND run_at <= :now AND user_id IS NOT NULL"
+                " ORDER BY user_id"
+            ),
+            {"now": now},
+        )
+        for (user_id,) in users.all():
+            job_id = await claim_next(session, user_id=user_id, worker=wid, now=now)
+            if job_id is None:
+                continue
+            await session.commit()  # the claim is durable before the work starts
+            payload = await session.scalar(
+                text("SELECT payload FROM jobs WHERE id = :id"), {"id": job_id}
+            )
+            try:
+                profile_id = uuid.UUID(json.loads(payload)["profile_id"])
+            except (TypeError, ValueError, KeyError):
+                logger.warning("job %s has an unparseable payload", job_id)
+                await finish_job(
+                    session,
+                    job_id,
+                    ok=False,
+                    worker=wid,
+                    now=datetime.now(UTC),
+                    error="bad_payload",
+                )
+                await session.commit()
+                continue
+            try:
+                edition_id = await ComposeService(session).compose(
+                    profile_id, now=now, trigger="manual"
+                )
+                await session.commit()
+                await finish_job(
+                    session,
+                    job_id,
+                    ok=True,
+                    worker=wid,
+                    now=datetime.now(UTC),
+                    result={"edition_id": str(edition_id)},
+                )
+            except Exception:
+                # Error code only, never prose (§13: no content logging).
+                logger.exception("compose job %s failed", job_id)
+                await session.rollback()
+                await finish_job(
+                    session,
+                    job_id,
+                    ok=False,
+                    worker=wid,
+                    now=datetime.now(UTC),
+                    error="compose_failed",
+                )
+            await session.commit()
+
+
+def work_tick_blocking(
+    session_factory: async_sessionmaker, wid: str, now: datetime | None = None
+) -> None:
+    import asyncio
+
+    asyncio.run(work_tick(session_factory, wid, now=now))
+
+
 def beat_once_blocking(engine: AsyncEngine, wid: str) -> None:
     import asyncio
 
@@ -117,9 +203,11 @@ def worker_main() -> None:
     signal.signal(signal.SIGTERM, _handle_signal)
     signal.signal(signal.SIGINT, _handle_signal)
 
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
     try:
         while not stop["flag"]:
             beat_once_blocking(engine, wid)
+            work_tick_blocking(session_factory, wid)
             for _ in range(HEARTBEAT_INTERVAL_S):
                 if stop["flag"]:
                     break

@@ -279,7 +279,7 @@ async def test_same_canonical_url_from_two_sources_is_included_once_and_cut(
         id=edition,
     )
     assert len(included) == 1
-    assert any(r["code"] == "duplicate_of" for reason in cuts for r in [reason])
+    assert any(any(r["code"] == "duplicate_of" for r in row["reasons"]) for row in cuts)
 
 
 # --- Claim mechanics ----------------------------------------------------------
