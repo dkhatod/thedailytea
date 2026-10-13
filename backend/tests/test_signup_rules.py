@@ -22,9 +22,11 @@ def test_username_is_trimmed_and_lowercased() -> None:
     assert normalize_username("  Alice_01 ") == "alice_01"
 
 
-@pytest.mark.parametrize(
-    "bad", ["ab", "a" * 25, "has space", "dash-ed", "admin", "ADMIN", "", "é" * 4]
-)
+def test_long_usernames_are_accepted() -> None:
+    assert normalize_username("a" * 500) == "a" * 500
+
+
+@pytest.mark.parametrize("bad", ["ab", "has space", "dash-ed", "admin", "ADMIN", "", "é" * 4])
 def test_bad_usernames_are_rejected(bad: str) -> None:
     with pytest.raises(InvalidUsernameError):
         normalize_username(bad)

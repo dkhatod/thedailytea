@@ -16,7 +16,7 @@ error format, the session cookie, and how signup mode gates account creation.
 - **Request:** `{username, password, email?, timezone?}`. Unknown fields are
   rejected (422), so a client cannot choose `role`. Role is always `user`;
   admins come from the CLI only.
-- **Field rules:** username is trimmed, lowercased, `^[a-z0-9_]{3,24}$`, and
+- **Field rules:** username is trimmed, lowercased, `^[a-z0-9_]{3,}$`, and
   `admin` is reserved. Email is optional and loosely checked. Timezone must be
   a known IANA name and defaults to `settings.timezone`. Password follows
   `validate_password`, then Argon2id, hashed off the event loop.

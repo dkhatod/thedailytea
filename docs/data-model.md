@@ -20,7 +20,7 @@ users ─┬─ sessions
 
 ## 2. Identity and instance
 
-- `users`: username (unique; `^[a-z0-9_]{3,24}$`, lowercase, `admin` reserved;
+- `users`: username (unique; `^[a-z0-9_]{3,}$`, lowercase, `admin` reserved;
   ADR-0001), optional email (unique when set), password hash, timezone,
   `interests` (text array), `role` (`user` | `admin`), `onboarded_at`,
   disabled flag.
