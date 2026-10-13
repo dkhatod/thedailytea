@@ -51,11 +51,24 @@ uv run python scripts/setup.py --db cloud --test-db skip        # no Docker at a
 Then start the two development servers:
 
 ```bash
-uv run uvicorn app.main:create_app --factory --reload --port 1235   # API on :1235
+uv run uvicorn app.main:create_app --factory --reload   # API on :8000
 cd frontend && npm run dev               # Web on :5173
 ```
 
 Open <http://localhost:5173>.
+
+**Using a different port.** Both servers default to the API on port 8000. If
+8000 is already taken by another tool, pick a free port, start the API on it,
+and point the web server at it with `INTERNAL_API_URL`:
+
+```bash
+uv run uvicorn app.main:create_app --factory --reload --port 8080   # API on :8080
+cd frontend && npm run dev -- --backend-port 8080
+```
+
+Without `--backend-port`, the web server assumes the API is on
+`http://localhost:8000`. (The equivalent `INTERNAL_API_URL=http://localhost:8080`
+env var also works if you prefer it.)
 
 Apply migrations once per database:
 
