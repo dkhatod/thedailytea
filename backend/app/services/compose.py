@@ -242,9 +242,7 @@ class ComposeService:
             final_included: list[ItemRef] = []
             for ref in selection.included:
                 if ref.canonical_url is not None and ref.canonical_url in included_urls:
-                    cand = next(
-                        c for c in pool if c.ref.item_version_id == ref.item_version_id
-                    )
+                    cand = next(c for c in pool if c.ref.item_version_id == ref.item_version_id)
                     await self._write_cut(
                         session,
                         edition_id=edition_id,

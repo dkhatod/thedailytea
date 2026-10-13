@@ -80,8 +80,13 @@ async def test_compose_writes_an_edition_with_included_items(session: AsyncSessi
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
     a, _ = await seed_item(
-        session, user_id=user, source_id=sources["alpha"], external_id="a1",
-        title="Alpha one", url="https://a.example/1", published_at=NOW - timedelta(hours=1),
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a1",
+        title="Alpha one",
+        url="https://a.example/1",
+        published_at=NOW - timedelta(hours=1),
     )
     assert a is not None
     edition = await _compose(session, profile)
@@ -107,8 +112,13 @@ async def test_included_item_carries_structured_reasons(session: AsyncSession) -
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
     await seed_item(
-        session, user_id=user, source_id=sources["alpha"], external_id="a1",
-        title="Alpha one", url="https://a.example/1", published_at=NOW - timedelta(hours=1),
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a1",
+        title="Alpha one",
+        url="https://a.example/1",
+        published_at=NOW - timedelta(hours=1),
     )
     edition = await _compose(session, profile)
 
@@ -126,14 +136,24 @@ async def test_edition_numbers_are_sequential_and_never_reused(session: AsyncSes
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
     await seed_item(
-        session, user_id=user, source_id=sources["alpha"], external_id="a1",
-        title="One", url="https://a.example/1", published_at=NOW - timedelta(hours=1),
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a1",
+        title="One",
+        url="https://a.example/1",
+        published_at=NOW - timedelta(hours=1),
     )
     first = await _compose(session, profile)
     # New material, so the second edition is not a quiet day.
     await seed_item(
-        session, user_id=user, source_id=sources["alpha"], external_id="a2",
-        title="Two", url="https://a.example/2", published_at=NOW - timedelta(minutes=30),
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a2",
+        title="Two",
+        url="https://a.example/2",
+        published_at=NOW - timedelta(minutes=30),
     )
     await session.commit()
     second = await _compose(session, profile)
@@ -157,8 +177,13 @@ async def test_concurrent_composes_of_one_profile_do_not_reuse_an_edition_number
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
     for i in range(3):
         await seed_item(
-            session, user_id=user, source_id=sources["alpha"], external_id=f"a{i}",
-            title=f"Item {i}", url=f"https://a.example/{i}", published_at=NOW - timedelta(hours=i),
+            session,
+            user_id=user,
+            source_id=sources["alpha"],
+            external_id=f"a{i}",
+            title=f"Item {i}",
+            url=f"https://a.example/{i}",
+            published_at=NOW - timedelta(hours=i),
         )
     await session.commit()
 
@@ -186,12 +211,22 @@ async def test_second_edition_shows_only_new_items(session: AsyncSession) -> Non
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
     await seed_item(
-        session, user_id=user, source_id=sources["alpha"], external_id="old",
-        title="Old", url="https://a.example/old", published_at=NOW - timedelta(hours=5),
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="old",
+        title="Old",
+        url="https://a.example/old",
+        published_at=NOW - timedelta(hours=5),
     )
     await seed_item(
-        session, user_id=user, source_id=sources["alpha"], external_id="new",
-        title="New", url="https://a.example/new", published_at=NOW - timedelta(minutes=10),
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="new",
+        title="New",
+        url="https://a.example/new",
+        published_at=NOW - timedelta(minutes=10),
     )
     first = await _compose(session, profile)
     # The second compose sees `new` (already in the pool); `old` must be cut.
@@ -215,8 +250,13 @@ async def test_seen_rows_are_written_for_included_items(session: AsyncSession) -
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
     item_id, _ = await seed_item(
-        session, user_id=user, source_id=sources["alpha"], external_id="a1",
-        title="One", url="https://a.example/1", published_at=NOW - timedelta(hours=1),
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a1",
+        title="One",
+        url="https://a.example/1",
+        published_at=NOW - timedelta(hours=1),
     )
     edition = await _compose(session, profile)
 
@@ -235,16 +275,26 @@ async def test_seen_match_uses_canonical_url_not_item_identity(session: AsyncSes
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
     await seed_item(
-        session, user_id=user, source_id=sources["alpha"], external_id="v1",
-        title="Same article", url="https://a.example/old-path",
-        canonical_url="https://a.example/canonical", published_at=NOW - timedelta(hours=2),
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="v1",
+        title="Same article",
+        url="https://a.example/old-path",
+        canonical_url="https://a.example/canonical",
+        published_at=NOW - timedelta(hours=2),
     )
     first = await _compose(session, profile)
     # The feed re-emits the same article under a new external id and URL.
     await seed_item(
-        session, user_id=user, source_id=sources["alpha"], external_id="v2",
-        title="Same article", url="https://a.example/new-path",
-        canonical_url="https://a.example/canonical", published_at=NOW - timedelta(hours=1),
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="v2",
+        title="Same article",
+        url="https://a.example/new-path",
+        canonical_url="https://a.example/canonical",
+        published_at=NOW - timedelta(hours=1),
     )
     await session.commit()
     second = await _compose(session, profile)
@@ -264,9 +314,14 @@ async def test_same_canonical_url_from_two_sources_is_included_once_and_cut(
     profile, sources = await _paper(session, user_id=user, aliases=["alpha", "beta"])
     for alias in ("alpha", "beta"):
         await seed_item(
-            session, user_id=user, source_id=sources[alias], external_id=f"{alias}-1",
-            title="Shared article", url=f"https://{alias}.example/1",
-            canonical_url="https://canonical.example/1", published_at=NOW - timedelta(hours=1),
+            session,
+            user_id=user,
+            source_id=sources[alias],
+            external_id=f"{alias}-1",
+            title="Shared article",
+            url=f"https://{alias}.example/1",
+            canonical_url="https://canonical.example/1",
+            published_at=NOW - timedelta(hours=1),
         )
     edition = await _compose(session, profile)
 
@@ -290,12 +345,22 @@ async def test_item_included_in_earlier_section_is_cut_in_later_one(session: Asy
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
     await seed_item(
-        session, user_id=user, source_id=sources["alpha"], external_id="top",
-        title="Top", url="https://a.example/top", published_at=NOW - timedelta(minutes=5),
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="top",
+        title="Top",
+        url="https://a.example/top",
+        published_at=NOW - timedelta(minutes=5),
     )
     await seed_item(
-        session, user_id=user, source_id=sources["alpha"], external_id="lower",
-        title="Lower", url="https://a.example/lower", published_at=NOW - timedelta(minutes=30),
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="lower",
+        title="Lower",
+        url="https://a.example/lower",
+        published_at=NOW - timedelta(minutes=30),
     )
     edition = await _compose(session, profile)
 
@@ -324,8 +389,13 @@ async def test_item_cut_by_cap_stays_eligible_for_later_sections(session: AsyncS
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
     await seed_item(
-        session, user_id=user, source_id=sources["alpha"], external_id="a",
-        title="A", url="https://a.example/a", published_at=NOW - timedelta(minutes=5),
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a",
+        title="A",
+        url="https://a.example/a",
+        published_at=NOW - timedelta(minutes=5),
     )
     edition = await _compose(session, profile)
 
@@ -352,11 +422,23 @@ async def test_failed_compose_writes_nothing(session: AsyncSession) -> None:
     # Force a failure inside the write: the layout names a ranker that does not
     # exist. The service must raise, and nothing may be committed.
     bad_profile = await seed_profile(
-        session, user_id=user,
-        layout={"schema": 1, "name": "Bad", "sections": [
-            {"key": "lead", "title": "Lead", "span": 12, "style": "list",
-             "feed": {"aliases": ["alpha"]}, "window": "24h", "rank": "decision_model"}
-        ]},
+        session,
+        user_id=user,
+        layout={
+            "schema": 1,
+            "name": "Bad",
+            "sections": [
+                {
+                    "key": "lead",
+                    "title": "Lead",
+                    "span": 12,
+                    "style": "list",
+                    "feed": {"aliases": ["alpha"]},
+                    "window": "24h",
+                    "rank": "decision_model",
+                }
+            ],
+        },
     )
     with pytest.raises(KeyError):
         await service.compose(bad_profile, now=NOW, trigger="manual")
