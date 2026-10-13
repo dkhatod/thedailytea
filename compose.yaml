@@ -122,7 +122,7 @@ services:
       # Internal only in production (§5): the browser talks to SvelteKit, never
       # to FastAPI. Exposed on loopback for local debugging; the reverse proxy
       # in a real deployment does not publish this at all.
-      - "127.0.0.1:${API_PORT:-9090}:8000"
+      - "127.0.0.1:${API_PORT:-1235}:8000"
     healthcheck:
       # Liveness only. /readyz additionally checks the database and migration
       # state (§13) and is used by the boot smoke test in CI.
