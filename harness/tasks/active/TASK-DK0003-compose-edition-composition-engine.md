@@ -4,11 +4,11 @@ title: "compose: edition composition engine + worker job queue + edition API (#2
 owner: "Dhruv Khatod"
 branch: "feat/compose-edition"
 base: "c5be52b29a86ecaa15b6e990aebe35c536632559"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "3"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-12"
-updated: "2026-10-12"
+updated: "2026-10-13"
 ---
 
 ## Goal
