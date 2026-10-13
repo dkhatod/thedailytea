@@ -1,0 +1,119 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * The edition page (issue #18). Docs: layout-and-rendering.md §4, §6, and the
+ * Reader mockup notes. Sample editions are served by `lib/server/editions.ts`
+ * by slug (`SAMPLE_EDITIONS=1`, set in playwright.config.ts) until the API
+ * returns full article text.
+ */
+
+// The page redirects to /login without a session cookie.
+test.beforeEach(async ({ context }) => {
+	await context.addCookies([
+		{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }
+	]);
+});
+
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('an edition is fully readable, in place', async ({ page }) => {
+		await page.goto('/papers/demo/editions/42');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText("flipersome's Daily Tea");
+		for (const name of ['Front Page', 'Writing', 'Watch', 'Games & Manga', 'Style']) {
+			await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+		}
+		await expect(
+			page.getByRole('heading', { level: 3, name: /Town approves Main Street bike corridor/ })
+		).toBeVisible();
+		// The full story text is on the page, not behind a link.
+		await expect(page.getByText('The Town Council voted 5–2 on Tuesday night')).toBeVisible();
+		await expect(page.getByText("That's everything in Monday's edition.")).toBeVisible();
+	});
+
+	test('a story zooms with only a URL fragment', async ({ page }) => {
+		await page.goto('/papers/demo/editions/42#story-writing-1');
+		const story = page.locator('#story-writing-1');
+		await expect(story).toBeVisible();
+		await expect(story.getByRole('link', { name: '← Back to the page' })).toBeVisible();
+		// Zoomed: the story fills the viewport.
+		const box = await story.boundingBox();
+		expect(box?.width).toBeGreaterThan(1000);
+	});
+
+	test('Finish issue and Regenerate are plain forms', async ({ page }) => {
+		await page.goto('/papers/demo/editions/42');
+		await expect(page.getByRole('button', { name: 'Finish issue' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Regenerate this edition' })).toBeVisible();
+	});
+});
+
+test('stories do not link out', async ({ page }) => {
+	await page.goto('/papers/demo/editions/42');
+	await expect(page.locator('article a[href^="http"]')).toHaveCount(0);
+	await expect(page.getByText('Read the full story')).toHaveCount(0);
+	await expect(page.getByText(/^Read (at|on) /)).toHaveCount(0);
+});
+
+test('has no "why" controls, Left out section or next-edition line', async ({ page }) => {
+	await page.goto('/papers/demo/editions/42');
+	await expect(page.getByText('Why is this here')).toHaveCount(0);
+	await expect(page.getByText('Left out')).toHaveCount(0);
+	await expect(page.getByText('Next edition')).toHaveCount(0);
+});
+
+test('clicking a story zooms it, and Escape closes it', async ({ page }) => {
+	await page.goto('/papers/demo/editions/42');
+	await page.locator('#story-writing-0 .story-open').click();
+	await expect(page).toHaveURL(/#story-writing-0$/);
+	await expect(page.getByRole('link', { name: '← Back to the page' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page).toHaveURL(/#section-writing$/);
+});
+
+test('reports an unavailable source in its section', async ({ page }) => {
+	await page.goto('/papers/demo/editions/42');
+	await expect(page.getByText("X/Twitter didn't respond this morning")).toBeVisible();
+	await expect(page.getByText('Last successful fetch: Sunday, 6:00 AM')).toBeVisible();
+});
+
+test('offers a skip link and links to the previous edition', async ({ page }) => {
+	await page.goto('/papers/demo/editions/42');
+	await expect(page.getByRole('link', { name: "Skip to today's edition" })).toBeAttached();
+	await expect(page.getByRole('link', { name: /No\. 41/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Print this edition' })).toBeVisible();
+});
+
+test('a quiet day says so plainly', async ({ page }) => {
+	await page.goto('/papers/quiet/editions/43');
+	await expect(page.getByText('Nothing new today.')).toBeVisible();
+	await expect(page.getByRole('heading', { level: 2, name: 'Writing' })).toHaveCount(0);
+	await expect(page.getByText("That's everything in Tuesday's edition.")).toBeVisible();
+});
+
+test('a partial edition shows one plain notice and a single column', async ({ page }) => {
+	await page.goto('/papers/limited/editions/44');
+	await expect(page.getByText('Some sources were unavailable for this edition.')).toBeVisible();
+	await expect(page.getByRole('heading', { level: 2, name: 'Style' })).toHaveCount(0);
+});
+
+test('redirects to login without a session', async ({ browser }) => {
+	const context = await browser.newContext();
+	const page = await context.newPage();
+	await page.goto('http://localhost:4173/papers/demo/editions/42');
+	await expect(page).toHaveURL(/\/login$/);
+	await context.close();
+});
+
+test('an unknown edition is a 404', async ({ page }) => {
+	const response = await page.goto('/papers/demo/editions/999');
+	expect(response?.status()).toBe(404);
+});
+
+test('print hides the page tools', async ({ page }) => {
+	await page.goto('/papers/demo/editions/42');
+	await page.emulateMedia({ media: 'print' });
+	await expect(page.getByRole('navigation', { name: 'Edition tools' })).toBeHidden();
+	await expect(page.getByRole('navigation', { name: 'Editions' })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Finish issue' })).toBeHidden();
+});
