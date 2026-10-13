@@ -18,7 +18,6 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Cookie, Depends, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,6 +25,15 @@ from app.api.deps import get_session, require_same_origin
 from app.core.auth import service as auth_service
 from app.core.auth.errors import AuthError
 from app.core.errors import AppError
+from app.schemas.editions import (
+    EditionCutEntry,
+    EditionCutsResponse,
+    EditionDetailResponse,
+    EditionItemEntry,
+    EditionListResponse,
+    EditionSummary,
+    JobStatusResponse,
+)
 from app.services.editions import list_editions as query_editions
 from app.services.jobs import enqueue_compose
 
@@ -57,63 +65,6 @@ class NotFoundError(AppError):
     def __init__(self, resource: str = "resource") -> None:
         super().__init__(f"{resource} not found")
         self.resource = resource
-
-
-# --- Response models ----------------------------------------------------------
-
-
-class JobStatusResponse(BaseModel):
-    status: str
-    error: str | None = None
-
-
-class EditionSummary(BaseModel):
-    id: str
-    number: int
-    composed_at: datetime
-    status: str
-    item_count: int
-    cut_window_count: int
-    cut_seen_count: int
-    cut_count: int
-
-
-class EditionListResponse(BaseModel):
-    items: list[EditionSummary]
-    next_cursor: str | None = None
-
-
-class EditionItemEntry(BaseModel):
-    section_key: str
-    position: int
-    title: str | None = None
-    url: str | None = None
-    reasons: list[dict[str, object]]
-
-
-class EditionDetailResponse(BaseModel):
-    id: str
-    number: int
-    composed_at: datetime
-    status: str
-    frozen_layout: dict[str, object]
-    frozen_sources: dict[str, object]
-    cut_window_count: int
-    cut_seen_count: int
-    items: list[EditionItemEntry]
-
-
-class EditionCutEntry(BaseModel):
-    section_key: str
-    item_version_id: str | None = None
-    source_id: str | None = None
-    title: str | None = None
-    url: str | None = None
-    reasons: list[dict[str, object]]
-
-
-class EditionCutsResponse(BaseModel):
-    items: list[EditionCutEntry]
 
 
 async def require_user(
