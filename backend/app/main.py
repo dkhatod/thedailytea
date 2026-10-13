@@ -173,7 +173,7 @@ def main() -> None:
     # 127.0.0.1 by default: the API is on the internal network (§5) and SvelteKit
     # proxies to it. Containers set TDT_API_HOST=0.0.0.0 deliberately.
     host = os.environ.get("TDT_API_HOST", "127.0.0.1")
-    uvicorn.run(app, host=host, port=8000)
+    uvicorn.run(app, host=host, port=9090)
 
 
 if __name__ == "__main__":

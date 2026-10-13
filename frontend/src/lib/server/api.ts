@@ -59,7 +59,7 @@ export async function postAuth(
 	path: string,
 	body: Record<string, unknown> | null = {}
 ): Promise<AuthResult> {
-	const base = process.env.INTERNAL_API_URL ?? 'http://localhost:8000';
+	const base = process.env.INTERNAL_API_URL ?? 'http://localhost:9090';
 	let response: Response;
 	try {
 		// The session cookie goes to the API only when the browser sent one. The

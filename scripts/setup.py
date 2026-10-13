@@ -1147,7 +1147,7 @@ def report_summary(report: Report, code: int) -> int:
         print(
             "\nReady. Start the two development servers:\n"
             "\n"
-            "  uv run uvicorn app.main:create_app --factory --reload  # API on :8000\n"
+            "  uv run uvicorn app.main:create_app --factory --reload --port 9090  # API on :9090\n"
             "  cd frontend && npm run dev               # Web on :5173\n"
             "\n"
             "Then open http://localhost:5173\n"
