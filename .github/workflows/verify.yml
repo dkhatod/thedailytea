@@ -83,6 +83,8 @@ jobs:
         run: uv sync --locked
       - name: Install frontend deps (verify-fast runs svelte-check)
         run: cd frontend && npm ci
+      - name: OpenAPI/client drift (regenerate, fail on diff; §10)
+        run: make docs-drift
       - name: Audit Python dependencies (pip-audit, PyPI CVEs)
         run: |
           # --no-emit-project drops the `-e .` line pip-audit cannot install;

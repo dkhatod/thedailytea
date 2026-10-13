@@ -51,9 +51,12 @@ uv run python scripts/setup.py --db cloud --test-db skip        # no Docker at a
 Then start the two development servers:
 
 ```bash
-uv run uvicorn app.main:create_app --factory --reload     # API on :8000
-cd frontend && npm run dev               # Web on :5173
+make dev-api     # API on :env.WEB_PORT (default: 8000)
+make dev-web     # Web on :env.API_PORT (default: 5173)
 ```
+
+(Or run them by hand: `uv run uvicorn app.main:create_app --factory --reload`
+and `cd frontend && npm run dev`.)
 
 Open <http://localhost:5173>.
 
