@@ -1,19 +1,16 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * Smoke test for the server-rendered shell.
- *
- * §9: an edition must be fully readable without JavaScript, so this asserts on
- * server-rendered markup. Client-side hydration is not required for the content
- * to appear.
+ * The root route only routes. The redirect is a server-side 303, so it does
+ * not depend on JavaScript (§9).
  */
-test('renders the masthead without JavaScript', async ({ page, javaScriptEnabled }) => {
-	expect(javaScriptEnabled).toBe(true);
+test('redirects to /login without a session cookie', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Daily Tea');
+	await expect(page).toHaveURL(/\/login$/);
 });
 
-test('has a descriptive title for history and bookmarks', async ({ page }) => {
+test('redirects to /home with a session cookie', async ({ page, context, baseURL }) => {
+	await context.addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.goto('/');
-	await expect(page).toHaveTitle('The Daily Tea');
+	await expect(page).toHaveURL(/\/home$/);
 });

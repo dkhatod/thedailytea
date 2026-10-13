@@ -541,7 +541,6 @@
         "properties": {
           "username": {
             "type": "string",
-            "maxLength": 64,
             "title": "Username"
           },
           "password": {
@@ -598,7 +597,6 @@
         "properties": {
           "username": {
             "type": "string",
-            "maxLength": 64,
             "title": "Username"
           },
           "password": {

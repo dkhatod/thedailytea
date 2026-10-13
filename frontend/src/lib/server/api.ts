@@ -16,7 +16,7 @@ export interface AuthResult {
 
 const MESSAGES: Record<string, string> = {
 	invalid_username:
-		'Usernames are 3 to 24 characters: lowercase letters, digits and underscores. "admin" is reserved.',
+		'Usernames are at least 3 characters: lowercase letters, digits and underscores. "admin" is reserved.',
 	password_policy: 'Passwords must be 12 to 1024 characters.',
 	invalid_email: 'Enter an email address like name@example.com, or leave it blank.',
 	invalid_timezone: 'That timezone is not recognised. Use a name like Europe/London.',

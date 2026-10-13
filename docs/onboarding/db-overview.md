@@ -91,7 +91,7 @@ what a paper has already shown so items don't reappear.
 
 | Table | Meaning |
 |---|---|
-| `users` | The account. Unique username (lowercase, 3–24, `admin` reserved), optional unique email, password hash, **timezone** (drives the paper's local date), `interests` (≤50), role. |
+| `users` | The account. Unique username (lowercase, 3+ characters, `admin` reserved), optional unique email, password hash, **timezone** (drives the paper's local date), `interests` (≤50), role. |
 | `sessions` | Hashed bearer token per browser, with expiry and last-seen. Deleted on expiry/revocation. |
 | `invites` | Hashed invite token, creator, expiry, used-by. **Instance-level** — not part of any user's scoped data. Deleting a user nulls `created_by`/`used_by` (SET NULL) so the "who joined via which invite" record survives. |
 | `instance_settings` | Key/value JSONB: signup mode, default quotas. Populated from env vars on first start. |

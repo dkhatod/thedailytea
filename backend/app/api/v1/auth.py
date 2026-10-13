@@ -47,7 +47,7 @@ class SignupRequest(BaseModel):
     # `forbid`: a client that sends `role` (or anything else unknown) gets 422.
     model_config = ConfigDict(extra="forbid")
 
-    username: str = Field(max_length=64)
+    username: str
     password: SecretStr
     email: str | None = Field(default=None, max_length=320)
     timezone: str | None = Field(default=None, max_length=64)
@@ -105,8 +105,8 @@ async def post_signup(
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Not length-checked beyond a cap: a bad value is a 401, like a wrong one.
-    username: str = Field(max_length=64)
+    # Not format-checked here: a bad value is a 401, like a wrong one.
+    username: str
     password: SecretStr = Field(max_length=1024)
 
 

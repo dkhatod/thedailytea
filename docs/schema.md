@@ -187,7 +187,7 @@ CREATE TABLE users (
     CHECK (((interests IS NULL) OR (cardinality(interests) <= 50))),
     CHECK ((role = ANY (ARRAY['user'::text, 'admin'::text]))),
     CHECK ((timezone <> ''::text)),
-    CHECK (((username ~ '^[a-z0-9_]{3,24}$'::text) AND (username <> 'admin'::text))),
+    CHECK (((username ~ '^[a-z0-9_]{3,}$'::text) AND (username <> 'admin'::text))),
     UNIQUE (username)
 );
 CREATE UNIQUE INDEX users_email_lower_key ON users USING btree (lower(email)) WHERE (email IS NOT NULL);
@@ -605,6 +605,21 @@ CREATE UNIQUE INDEX jobs_dedupe_active_uq ON jobs USING btree (dedupe_key) WHERE
 CREATE INDEX jobs_pending_run_at_idx ON jobs USING btree (run_at, id) WHERE (state = 'pending'::text);
 CREATE INDEX jobs_stale_running_idx ON jobs USING btree (locked_at) WHERE (state = 'running'::text);
 CREATE INDEX jobs_user_id_idx ON jobs USING btree (user_id) WHERE (user_id IS NOT NULL);
+```
+
+### 3.6 Undocumented tables
+
+Present in the database but not yet described above. Move each into a section (and `scripts/gen_schema_doc.py`) once it has a purpose.
+
+``` sql
+CREATE TABLE auth_throttle (
+    scope TEXT NOT NULL,
+    key TEXT NOT NULL,
+    window_start TIMESTAMPTZ NOT NULL,
+    attempts INT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (scope, key, window_start),
+    CHECK ((attempts >= 0))
+);
 ```
 
 <!-- GENERATED-DDL: end -->

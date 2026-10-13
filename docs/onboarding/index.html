@@ -1180,7 +1180,7 @@ li { margin: 4px 0; }
     <div class="body">
       <div class="tablewrap"><table>
         <tr><th>Table</th><th>Key columns</th><th>Constraints and notes</th></tr>
-        <tr><td><code>users</code></td><td>id, username, email?, password_hash, timezone, interests[], role (user|admin), onboarded_at?, disabled</td><td>UNIQUE username (lowercase <code>^[a-z0-9_]{3,24}$</code>, <code>admin</code> reserved); UNIQUE email WHERE set. <span class="cite">docs/schema.md:166</span></td></tr>
+        <tr><td><code>users</code></td><td>id, username, email?, password_hash, timezone, interests[], role (user|admin), onboarded_at?, disabled</td><td>UNIQUE username (lowercase <code>^[a-z0-9_]{3,}$</code>, <code>admin</code> reserved); UNIQUE email WHERE set. <span class="cite">docs/schema.md:166</span></td></tr>
         <tr><td><code>sessions</code></td><td>token_hash bytea, expires_at, last_seen_at?</td><td>FK user_id &rarr; users RESTRICT. No <code>absolute_expires_at</code> — that column was a sign-in blocker and was dropped before the squash. <span class="cite">docs/KNOWN-ISSUES.md:3</span></td></tr>
         <tr><td><code>invites</code></td><td>token_hash, expires_at, used_at?, created_by?, used_by?</td><td>Both user FKs are <strong>SET NULL</strong>: an account that created or redeemed an invite must still be deletable. <code>used_at</code> stays as the durable "was used" record. Instance-level — outside the scoped-delete list. <span class="cite">docs/data-model.md:121</span></td></tr>
         <tr><td><code>instance_settings</code></td><td>key, value jsonb, updated_at</td><td>PK key. Signup mode, default quotas.</td></tr>

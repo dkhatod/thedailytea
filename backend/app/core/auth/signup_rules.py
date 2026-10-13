@@ -14,7 +14,7 @@ from app.core.auth.errors import InvalidEmailError, InvalidTimezoneError, Invali
 
 # Mirrors the `users.username` CHECK in the schema. `fullmatch`, because `$`
 # would let a trailing newline through.
-_USERNAME_RE = re.compile(r"[a-z0-9_]{3,24}")
+_USERNAME_RE = re.compile(r"[a-z0-9_]{3,}")
 RESERVED_USERNAMES = frozenset({"admin"})
 
 # RFC 5321 path limit. The shape check is deliberately loose: no email is sent

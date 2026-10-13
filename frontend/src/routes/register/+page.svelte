@@ -54,13 +54,12 @@
 				autocapitalize="none"
 				required
 				minlength="3"
-				maxlength="24"
 				pattern="[A-Za-z0-9_]+"
 				aria-invalid={form?.field === 'username'}
 				value={form?.values?.username ?? ''}
 				class={inputClass}
 			/>
-			<span class={hint}>3 to 24 letters, digits or underscores.</span>
+			<span class={hint}>At least 3 letters, digits or underscores.</span>
 		</label>
 
 		<label class={label}>
@@ -75,7 +74,7 @@
 				aria-invalid={form?.field === 'password'}
 				class={inputClass}
 			/>
-			<span class={hint}>At least 12 characters. No other rules.</span>
+			<span class={hint}>At least 12 characters</span>
 		</label>
 
 		<label class={label}>
