@@ -119,9 +119,7 @@ def test_substack_rss_maps_to_article_items(rss) -> None:
         "url": "https://img.test/1.png",
         "alt": "a pic",
     }
-    assert items[1]["payload"]["body"] == [
-        {"kind": "paragraph", "text": "Simple body."}
-    ]
+    assert items[1]["payload"]["body"] == [{"kind": "paragraph", "text": "Simple body."}]
     assert "image" not in items[1]["payload"]
     assert first["payload"]["author"] == "Ada Writer"
     # An unparseable date is no date, not a crash.
@@ -136,9 +134,7 @@ def test_atom_maps_to_article_items(rss) -> None:
     assert entry["url"] == "https://atom.test/entry-1"
     assert entry["published_at"] == dt.datetime(2026, 10, 9, 8, 30, tzinfo=dt.UTC)
     assert entry["payload"]["author"] == "Grace"
-    assert entry["payload"]["body"] == [
-        {"kind": "paragraph", "text": "Full atom body."}
-    ]
+    assert entry["payload"]["body"] == [{"kind": "paragraph", "text": "Full atom body."}]
 
 
 @pytest.mark.parametrize(

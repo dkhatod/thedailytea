@@ -139,9 +139,7 @@ class _BlockBuilder(HTMLParser):
             self.blocks.append({"kind": "quote", "text": text})
             return
         if heading is not None:
-            self.blocks.append(
-                {"kind": "heading", "level": heading, "text": text}
-            )
+            self.blocks.append({"kind": "heading", "level": heading, "text": text})
             return
         self.blocks.append({"kind": "paragraph", "text": text})
 
@@ -287,9 +285,7 @@ def _rss_item(node: ET.Element) -> Item | None:
         return None
     link = _text(node.find("link"))
     guid = _text(node.find("guid"))
-    published = _rfc822(_text(node.find("pubDate"))) or _iso8601(
-        _text(node.find(f"{DC}date"))
-    )
+    published = _rfc822(_text(node.find("pubDate"))) or _iso8601(_text(node.find(f"{DC}date")))
     return _item(
         external_id=guid or link,
         title=_text(node.find("title")),

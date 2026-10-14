@@ -241,9 +241,7 @@ async def get_edition(
     return await _etag_body(body.model_dump(mode="json"), _IMMUTABLE_CACHE)
 
 
-def _source_name(
-    reasons: list[dict[str, object]], frozen_sources: dict[str, object]
-) -> str | None:
+def _source_name(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
     """The source's display name via the matched_feed reason (ADR-0010)."""
     for reason in reasons:
         if reason.get("code") != "matched_feed":

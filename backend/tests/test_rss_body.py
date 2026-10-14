@@ -41,9 +41,9 @@ def test_image_with_alt(rss) -> None:
 
 
 def test_lists_ordered_and_nested_flatten(rss) -> None:
-    assert rss.html_to_blocks(
-        "<ol><li>one<ul><li>sub</li></ul></li><li>two</li></ol>"
-    ) == [{"kind": "list", "ordered": True, "items": ["one", "sub", "two"]}]
+    assert rss.html_to_blocks("<ol><li>one<ul><li>sub</li></ul></li><li>two</li></ol>") == [
+        {"kind": "list", "ordered": True, "items": ["one", "sub", "two"]}
+    ]
 
 
 def test_quote_and_code(rss) -> None:
@@ -56,9 +56,9 @@ def test_quote_and_code(rss) -> None:
 
 
 def test_link_text_kept_url_dropped(rss) -> None:
-    assert rss.html_to_blocks(
-        '<p>see <a href="https://t.co/x">this tweet</a></p>'
-    ) == [{"kind": "paragraph", "text": "see this tweet"}]
+    assert rss.html_to_blocks('<p>see <a href="https://t.co/x">this tweet</a></p>') == [
+        {"kind": "paragraph", "text": "see this tweet"}
+    ]
 
 
 def test_entities_decoded(rss) -> None:
@@ -79,6 +79,6 @@ def test_empty_and_wrapper_only(rss) -> None:
 
 
 def test_transparent_wrappers(rss) -> None:
-    assert rss.html_to_blocks('<div><section><p>text</p></section></div>') == [
+    assert rss.html_to_blocks("<div><section><p>text</p></section></div>") == [
         {"kind": "paragraph", "text": "text"}
     ]
