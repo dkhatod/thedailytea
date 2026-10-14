@@ -16,16 +16,16 @@
 	aria-labelledby="notice-{notice.sectionKey}-{notice.source}"
 	class="border border-dashed border-(--rule-strong) p-4 break-inside-avoid"
 >
-	<p class="font-label text-[0.68rem] tracking-[0.06em] text-(--accent) uppercase">
+	<p class="font-label text-[10px] tracking-[0.14em] text-(--accent) uppercase">
 		Source notice · {notice.source}
 	</p>
 	<h3
 		id="notice-{notice.sectionKey}-{notice.source}"
-		class="font-headline mt-1.5 text-xl leading-tight font-bold"
+		class="font-headline mt-1 text-[21px] leading-[1.15] font-bold"
 	>
 		{notice.source} didn't respond this morning
 	</h3>
-	<p class="mt-2 text-[0.95rem] leading-[1.5] text-(--ink-soft)">
+	<p class="mt-1.5 text-[14px] leading-[1.5] text-(--ink-soft)">
 		We couldn't reach it while composing this edition. Everything else here is complete.
 	</p>
 	{#if notice.lastSuccessfulAt}
@@ -37,7 +37,7 @@
 	<form method="post" action={regenerateAction} class="mt-3 print:hidden">
 		<button
 			type="submit"
-			class="border border-(--rule-strong) px-3 py-1.5 text-sm font-semibold hover:bg-(--ink) hover:text-(--paper)"
+			class="border border-(--rule-strong) px-3 py-1.5 text-[13px] font-semibold hover:bg-(--ink) hover:text-(--paper)"
 		>
 			Regenerate this edition
 		</button>

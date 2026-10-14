@@ -15,16 +15,20 @@
 	let { items, notices, composedAt, timezone, previous, base }: Props = $props();
 
 	const sources = $derived(summariseSources(items));
+	// Say so when the time is UTC: the API has no owner timezone yet.
+	const composed = $derived(
+		`${formatClock(composedAt, timezone)}${timezone === 'UTC' ? ' UTC' : ''}`
+	);
 </script>
 
-<footer class="mt-12 border-t-2 border-(--rule-strong) pt-6">
-	<div class="grid gap-x-12 gap-y-8 min-[720px]:grid-cols-2">
+<footer class="@container mt-4 border-t-[3px] border-double border-(--rule-strong) pt-4">
+	<div class="grid gap-x-8 gap-y-6 @xl:grid-cols-2">
 		<section aria-labelledby="how-made">
-			<h2 id="how-made" class="text-[0.78rem] font-bold tracking-[0.2em] uppercase">
+			<h2 id="how-made" class="font-label text-[11px] font-bold tracking-[0.25em] uppercase">
 				How this edition was made
 			</h2>
-			<p class="mt-3 text-[1.05rem] leading-[1.6]">
-				Composed at {formatClock(composedAt, timezone)} from the sources in your paper. Stories
+			<p class="mt-2 text-[13px] leading-[1.58] text-justify">
+				Composed at {composed} from the sources in your paper. Stories
 				appear in the order of your layout settings, not by popularity or engagement, and
 				nothing is ranked by a system you can't see.
 			</p>
@@ -34,20 +38,20 @@
 			<div class="flex items-baseline justify-between">
 				<h2
 					id="sources-this-morning"
-					class="text-[0.78rem] font-bold tracking-[0.2em] uppercase"
+					class="font-label text-[11px] font-bold tracking-[0.25em] uppercase"
 				>
 					Sources this morning
 				</h2>
-				<p class="font-label text-[0.68rem] tracking-[0.06em] text-(--muted) uppercase">
-					Updated {formatClock(composedAt, timezone)}
+				<p class="font-label text-[10px] tracking-[0.14em] text-(--muted) uppercase">
+					Updated {composed}
 				</p>
 			</div>
 			<ul class="mt-3 divide-y divide-(--rule) border-y border-(--rule)">
 				{#each sources as row (row.name)}
 					<li class="flex items-baseline justify-between gap-4 py-2">
-						<span class="text-[1.05rem]">{row.name}</span>
+						<span class="text-[13px]">{row.name}</span>
 						<span
-							class="font-label text-[0.68rem] tracking-[0.06em] text-(--muted) uppercase"
+							class="font-label text-[10px] tracking-[0.14em] text-(--muted) uppercase"
 						>
 							{row.sources}
 							{row.sources === 1 ? 'source' : 'sources'} · {row.items}
@@ -57,8 +61,8 @@
 				{/each}
 				{#each notices as notice (notice.source)}
 					<li class="flex items-baseline justify-between gap-4 py-2">
-						<span class="text-[1.05rem]">{notice.source}</span>
-						<span class="font-label text-[0.68rem] tracking-[0.06em] text-(--accent) uppercase"
+						<span class="text-[13px]">{notice.source}</span>
+						<span class="font-label text-[10px] tracking-[0.14em] text-(--accent) uppercase"
 							>No response</span
 						>
 					</li>
@@ -69,7 +73,7 @@
 
 	<nav
 		aria-label="Editions"
-		class="font-label mt-8 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-t border-(--rule) pt-3 text-[0.68rem] tracking-[0.06em] uppercase print:hidden"
+		class="font-label mt-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-t border-(--rule) pt-3 text-[10px] tracking-[0.14em] uppercase print:hidden"
 	>
 		<p class="flex flex-wrap items-baseline gap-x-4">
 			<span class="text-(--muted)">Past editions:</span>

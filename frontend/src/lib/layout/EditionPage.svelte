@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Colophon from './Colophon.svelte';
+	import { orderClass } from './columns';
 	import EndOfEdition from './EndOfEdition.svelte';
+	import { estimateSheetHeight } from './estimate';
 	import { formatWeekday } from './format';
-	import Masthead from './Masthead.svelte';
-	import { buildPagePlan, spanClass } from './plan';
+	import { assignColumns, buildPagePlan, pageIdFor, sheetLetter } from './plan';
+	import type { PlacedSection } from './plan';
 	import SectionBlock from './SectionBlock.svelte';
+	import Sheet from './Sheet.svelte';
 	import type { EditionPageData } from './types';
 
 	let { slug, edition, previous }: EditionPageData = $props();
@@ -13,10 +16,49 @@
 	const plan = $derived(buildPagePlan(edition));
 	const base = $derived(`/papers/${slug}/editions`);
 	const here = $derived(`${base}/${edition.number}`);
-	const sections = $derived(plan.rows.flat());
 
-	// Esc closes a zoomed story, back to the section it came from.
-	function closeZoom(event: KeyboardEvent): void {
+	// One sheet per section (A1, B1, C1...), the masthead on the first, and a
+	// back page. A quiet day is the masthead sheet alone, then the back page.
+	interface Page {
+		label: string;
+		section: PlacedSection | null;
+		kind: 'section' | 'quiet' | 'back';
+	}
+
+	const pages = $derived.by((): Page[] => {
+		const sections: Page[] =
+			plan.format === 'quiet'
+				? [{ label: 'A1', section: null, kind: 'quiet' }]
+				: plan.rows.flat().map((section, index) => ({
+						label: `${sheetLetter(index)}1`,
+						section,
+						kind: 'section'
+					}));
+		return [...sections, { label: 'Back page', section: null, kind: 'back' }];
+	});
+
+	// Pages go under whichever column is shorter, so a long page never holds up
+	// the next. Estimated heights place them on the server; once the browser has
+	// laid the pages out, their real heights replace the estimate.
+	let measured = $state<number[] | null>(null);
+	const heights = $derived(
+		measured && measured.length === pages.length
+			? measured
+			: pages.map((page, index) =>
+					page.kind === 'back' ? 700 : estimateSheetHeight(page.section, index === 0)
+				)
+	);
+	const columnOf = $derived(assignColumns(heights));
+	const left = $derived(pages.map((page, index) => ({ page, index })).filter((e) => columnOf[e.index] === 0));
+	const right = $derived(pages.map((page, index) => ({ page, index })).filter((e) => columnOf[e.index] === 1));
+
+	function measure(): void {
+		const found = pages.map((page) => document.getElementById(pageIdFor(page.label))?.offsetHeight ?? 0);
+		if (found.every((height) => height > 0)) measured = found;
+	}
+
+	// Esc closes the reader, back to the section it came from.
+	function closeReader(event: KeyboardEvent): void {
 		if (event.key !== 'Escape' || !location.hash.startsWith('#story-')) return;
 		const story = document.getElementById(location.hash.slice(1));
 		const heading = story?.closest('section')?.getAttribute('aria-labelledby');
@@ -27,92 +69,135 @@
 	let canPrint = $state(false);
 	onMount(() => {
 		canPrint = true;
+		measure();
+		void document.fonts?.ready.then(measure);
 	});
 </script>
 
-<svelte:window onkeydown={closeZoom} />
+{#snippet sheet(page: Page, index: number)}
+	<!-- A full-width wrapper, so the sheet's max-width follows the screen, not its own 720px. -->
+	<div class={['w-full max-w-[720px]', orderClass(index)]}>
+		{#if page.kind === 'back'}
+			<!-- The back page: how it was made, and the end of the paper. -->
+			<Sheet
+				label="Back page"
+				section={null}
+				first={false}
+				paperName={edition.paperName}
+				number={edition.number}
+				localDate={edition.localDate}
+				stories={plan.itemCount}
+				sources={plan.sourceCount}
+				title="About this edition"
+			>
+				<EndOfEdition
+					weekday={formatWeekday(edition.localDate)}
+					finishAction="{here}/finish"
+					{canPrint}
+				/>
+				<Colophon
+					items={edition.items}
+					notices={edition.notices ?? []}
+					composedAt={edition.composedAt}
+					timezone={edition.timezone}
+					{previous}
+					{base}
+				/>
+			</Sheet>
+		{:else}
+			<Sheet
+				label={page.label}
+				section={page.section}
+				first={index === 0}
+				paperName={edition.paperName}
+				number={edition.number}
+				localDate={edition.localDate}
+				stories={plan.itemCount}
+				sources={plan.sourceCount}
+			>
+				{#if page.kind === 'quiet'}
+					<p class="font-headline py-24 text-center text-2xl">Nothing new today.</p>
+				{:else if page.section}
+					{#if index === 0 && plan.notice}
+						<p class="mb-3 border-l-2 border-(--rule-strong) pl-2.5 text-[13px] text-(--ink-soft)">
+							{plan.notice}
+						</p>
+					{/if}
+					<SectionBlock
+						section={page.section}
+						timezone={edition.timezone}
+						localDate={edition.localDate}
+						regenerateAction="{here}/regenerate"
+					/>
+				{/if}
+			</Sheet>
+		{/if}
+	</div>
+{/snippet}
 
-<div class="font-body min-h-screen bg-(--desk) px-0 py-0 text-(--ink) sm:px-6 sm:py-8 print:p-0">
+<svelte:window onkeydown={closeReader} />
+
+<div class="desk font-body min-h-screen text-(--ink) print:bg-white">
 	<a
 		href="#edition"
-		class="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-(--paper) focus:px-3 focus:py-2"
+		class="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:bg-(--paper) focus:px-3 focus:py-2"
 	>
 		Skip to today's edition
 	</a>
 
-	<div
-		class={[
-			'newsprint mx-auto px-5 py-6 shadow-[0_2px_18px_rgb(0_0_0/0.25)] sm:px-10 sm:py-8 print:max-w-none print:p-0 print:shadow-none',
-			plan.narrow ? 'max-w-3xl' : 'max-w-[1248px]'
-		]}
+	<!-- The bar: where you are, and a button per sheet. -->
+	<nav
+		aria-label="Edition tools"
+		class="font-label fixed inset-x-0 top-0 z-50 flex flex-wrap items-center gap-x-4 gap-y-1 bg-[rgb(24_20_15/0.88)] px-5 py-2.5 text-[13px] text-[#e9e2d2] backdrop-blur print:hidden"
 	>
-		<Masthead
-			paperName={edition.paperName}
-			number={edition.number}
-			localDate={edition.localDate}
-			composedAt={edition.composedAt}
-			timezone={edition.timezone}
-			stories={plan.itemCount}
-			sources={plan.sourceCount}
-			sections={sections.length}
-		/>
-
-		<nav
-			aria-label="Edition tools"
-			class="flex items-baseline justify-end gap-5 border-b border-(--rule-strong) py-2 text-sm print:hidden"
-		>
+		<span class="text-xs font-bold tracking-[0.16em] uppercase">The Daily Tea</span>
+		<span class="text-xs text-[#a89c85]">
+			{formatWeekday(edition.localDate)} · No. {edition.number}
+		</span>
+		<span class="flex gap-2">
+			{#each pages.filter((p) => p.kind !== 'back') as page (page.label)}
+				<a
+					href="#{pageIdFor(page.label)}"
+					class="rounded-sm border border-[#5a5243] px-2.5 py-0.5 text-[11px] tracking-[0.08em] text-[#cfc5ac] hover:bg-[#cfc5ac] hover:text-[#26211a]"
+					>{page.label}</a
+				>
+			{/each}
+		</span>
+		<span class="ml-auto flex items-center gap-3">
 			{#if canPrint}
 				<button
 					type="button"
 					onclick={() => window.print()}
-					class="underline underline-offset-4 hover:no-underline">Print edition</button
+					class="rounded-sm border border-[#5a5243] px-3.5 py-1 text-xs text-[#cfc5ac] hover:border-[#cfc5ac]"
+					>Print edition</button
 				>
 			{/if}
-			<a href={base} class="underline underline-offset-4 hover:no-underline">Past editions</a>
-		</nav>
+			<a
+				href={base}
+				class="rounded-sm border border-[#5a5243] px-3.5 py-1 text-xs text-[#cfc5ac] hover:border-[#cfc5ac]"
+				>Past editions</a
+			>
+		</span>
+	</nav>
 
-		<main id="edition" class="pt-8">
-			{#if plan.notice}
-				<p class="mb-8 border-l-2 border-(--rule-strong) pl-3 text-[0.95rem] text-(--ink-soft)">
-					{plan.notice}
-				</p>
-			{/if}
-
-			{#if plan.format === 'quiet'}
-				<p class="font-headline py-16 text-center text-3xl">Nothing new today.</p>
-			{:else}
-				<div class="space-y-12">
-					{#each plan.rows as row (row[0].key)}
-						<div class="grid grid-cols-1 gap-x-8 gap-y-12 min-[720px]:grid-cols-12">
-							{#each row as section (section.key)}
-								<div class={spanClass(section.span)}>
-									<SectionBlock
-										{section}
-										timezone={edition.timezone}
-										localDate={edition.localDate}
-										regenerateAction="{here}/regenerate"
-									/>
-								</div>
-							{/each}
-						</div>
-					{/each}
-				</div>
-			{/if}
-
-			<EndOfEdition
-				weekday={formatWeekday(edition.localDate)}
-				finishAction="{here}/finish"
-				{canPrint}
-			/>
-		</main>
-
-		<Colophon
-			items={edition.items}
-			notices={edition.notices ?? []}
-			composedAt={edition.composedAt}
-			timezone={edition.timezone}
-			{previous}
-			{base}
-		/>
-	</div>
+	<!--
+		Two page columns on a wide screen, each page under the shorter column.
+		On a narrow one the wrappers dissolve (`contents`) and `order` puts the
+		pages back in A1, B1, C1... order.
+	-->
+	<main
+		id="edition"
+		class="mx-auto flex max-w-[1530px] flex-col items-center gap-[30px] px-3 pt-20 pb-24 min-[1530px]:flex-row min-[1530px]:items-start min-[1530px]:justify-center print:block print:p-0"
+	>
+		<div class="contents min-[1530px]:flex min-[1530px]:w-[720px] min-[1530px]:flex-col min-[1530px]:gap-[30px]">
+			{#each left as entry (entry.page.label)}
+				{@render sheet(entry.page, entry.index)}
+			{/each}
+		</div>
+		<div class="contents min-[1530px]:flex min-[1530px]:w-[720px] min-[1530px]:flex-col min-[1530px]:gap-[30px]">
+			{#each right as entry (entry.page.label)}
+				{@render sheet(entry.page, entry.index)}
+			{/each}
+		</div>
+	</main>
 </div>

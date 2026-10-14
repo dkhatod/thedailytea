@@ -1,59 +1,70 @@
 @import 'tailwindcss';
 
-/* Self-hosted fonts (ARCHITECTURE.md: self-hostable; no third-party requests). */
+/* Self-hosted: the nameplate is blackletter, as on an old masthead. */
 @import '@fontsource/unifrakturmaguntia/400.css';
-@import '@fontsource/newsreader/400.css';
-@import '@fontsource/newsreader/400-italic.css';
-@import '@fontsource/newsreader/700.css';
-@import '@fontsource/source-serif-4/400.css';
-@import '@fontsource/source-serif-4/400-italic.css';
-@import '@fontsource/source-serif-4/600.css';
-@import '@fontsource/ibm-plex-mono/400.css';
-@import '@fontsource/ibm-plex-mono/500.css';
 
 /*
- * The edition page palette: aged newsprint on a grey desk. Components use
- * these variables (`bg-(--paper)`), so print can swap them in one place and a
- * per-user theme can later do the same (layout-and-rendering.md §7).
+ * The edition page, after docs/mockups/newspaper-2x2-zoom.html: fixed-size
+ * sheets of aged paper on a dark desk. Components use these variables
+ * (`bg-(--paper)`), so print can swap them in one place and a per-user theme
+ * can later do the same (layout-and-rendering.md §7).
  */
 :root {
-	--desk: #c9c7c0;
-	--paper: #f3ebd3;
-	--paper-2: #ebe1c2;
-	--photo: #d6cbab;
-	--ink: #1a160f;
-	--ink-soft: #35302a;
-	--muted: #6a6252;
-	--rule: #bdb08a;
-	--rule-strong: #1a160f;
+	--desk: #26211a;
+	--paper: #f5efe3;
+	--paper-2: #ece4d2;
+	--photo: #d9d0bd;
+	--ink: #1f1a14;
+	--ink-soft: #3a342b;
+	--muted: #6f6656;
+	--rule: rgb(31 26 20 / 0.3);
+	--rule-strong: #1f1a14;
 	--accent: #7a2a18;
+	--reader: #faf6ec;
 }
 
 @theme {
-	--font-masthead: 'UnifrakturMaguntia', 'Old English Text MT', 'Didot', Georgia, serif;
-	--font-headline: 'Newsreader', 'Iowan Old Style', Georgia, serif;
-	--font-body: 'Source Serif 4', Georgia, 'Times New Roman', serif;
-	--font-label: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+	--font-masthead: 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif;
+	--font-headline: Georgia, 'Times New Roman', serif;
+	--font-body: Georgia, 'Times New Roman', serif;
+	--font-label: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 /* Keyboard focus (Reader notes): 2px accent ring, 2px offset, on everything. */
 :focus-visible {
-	outline: 2px solid var(--accent);
+	outline: 2px solid #c9b98f;
 	outline-offset: 2px;
 }
 
-/* The sheet: paper grain at the edges and a faint centre fold. */
-.newsprint {
+.sheet :focus-visible,
+.reader-open :focus-visible {
+	outline-color: var(--accent);
+}
+
+/* The desk: dark, with a little grain. */
+.desk {
+	background-color: var(--desk);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* A sheet of newsprint: fixed width, paper grain, a lift off the desk. */
+.sheet {
+	position: relative;
+	width: 720px;
+	max-width: 100%;
+	padding: 28px 28px 44px;
+	color: var(--ink);
 	background-color: var(--paper);
-	background-image:
-		linear-gradient(to bottom, transparent calc(50% - 1px), rgb(90 70 30 / 0.12) 50%, transparent calc(50% + 1px)),
-		radial-gradient(ellipse at center, transparent 58%, rgb(110 85 35 / 0.2) 100%);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.30 0 0 0 0 0.22 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)'/%3E%3C/svg%3E");
+	box-shadow:
+		0 18px 50px rgb(0 0 0 / 0.55),
+		0 2px 8px rgb(0 0 0 / 0.4);
 }
 
 /*
- * A story is a panel on the page. Opening it (URL fragment #story-…) zooms it
- * to fill the screen in larger type. It is plain CSS `:target`, so it works
- * without JavaScript, and the back button closes it.
+ * A story is a panel on the sheet. Opening it (URL fragment #story-…) opens
+ * the distraction-free reader: one centred column, large type. Plain CSS
+ * `:target`, so it works without JavaScript, and the back button closes it.
  */
 .story {
 	position: relative;
@@ -71,65 +82,81 @@
 }
 
 .story:hover:not(:target) {
-	background-color: var(--paper-2);
+	background-color: rgb(31 26 20 / 0.04);
 }
 
 .story:target {
 	position: fixed;
 	inset: 0;
-	z-index: 50;
+	z-index: 100;
 	overflow-y: auto;
-	background-color: var(--paper);
-	padding: clamp(2rem, 7vh, 4.5rem) clamp(1.25rem, 4vw, 3.5rem);
+	background-color: var(--reader);
+	color: #1f1a14;
+	padding: 90px 28px 140px;
 }
 
 .story:target .story-open {
 	display: none;
 }
 
-.story:target .story-close {
-	display: block;
-}
-
 .story:target .story-inner {
-	max-width: 76rem;
+	max-width: 660px;
 	margin-inline: auto;
 }
 
 .story:target .story-inner > p:first-child {
-	text-align: center;
-	margin-bottom: 0.75rem;
+	text-align: left;
+	margin-bottom: 14px;
+	letter-spacing: 0.2em;
 }
 
 .story:target .story-headline {
-	font-size: clamp(2.1rem, 4.2vw, 3.75rem);
-	line-height: 1.05;
-	text-align: center;
-	margin-inline: auto;
-	max-width: 24ch;
+	font-size: clamp(1.7rem, 3.2vw, 2.125rem);
+	line-height: 1.18;
+	text-align: left;
+	margin: 0 0 12px;
+	max-width: none;
 }
 
 .story:target figure {
-	max-width: 62rem;
-	margin-inline: auto;
+	margin-block: 24px;
 }
 
 .story:target figure img,
 .story:target figure [role='img'] {
-	aspect-ratio: 21 / 9;
+	aspect-ratio: 16 / 9;
 }
 
 .story:target .story-body {
-	font-size: 1.15rem;
-	line-height: 1.7;
-	column-gap: 2.5rem;
+	font-size: 17px;
+	line-height: 1.85;
+	column-count: 1;
+	column-rule: none;
+	margin-top: 28px;
 }
 
-@media (min-width: 900px) {
-	.story:target .story-body {
-		column-count: 2;
-		column-rule: 1px solid var(--rule);
-	}
+.story:target .story-body > p {
+	margin-bottom: 20px;
+}
+
+.story:target .story-close {
+	display: block;
+	position: fixed;
+	top: 18px;
+	right: 24px;
+	margin: 0;
+	max-width: none;
+}
+
+.story:target .story-close a {
+	background: var(--reader);
+	border-color: #b5a98e;
+	color: #6f6656;
+	font-size: 12px;
+	letter-spacing: 0;
+	text-transform: none;
+	padding: 6px 16px;
+	border-radius: 3px;
 }
 
 /* Print (docs/layout-and-rendering.md §6): the same page, no separate view. */
@@ -143,15 +170,19 @@
 		--paper: #fff;
 		--paper-2: #fff;
 		--photo: #e5e5e5;
-		--ink: #000;
-		--ink-soft: #222;
-		--muted: #444;
 		--rule: #999;
-		--rule-strong: #000;
 		--accent: #000;
 	}
 
-	.newsprint {
+	.desk {
 		background-image: none;
+	}
+
+	.sheet {
+		width: 100%;
+		padding: 0 0 12mm;
+		background-image: none;
+		box-shadow: none;
+		break-after: page;
 	}
 }
