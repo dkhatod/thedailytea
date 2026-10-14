@@ -110,6 +110,34 @@ describe('loadEdition against the API', () => {
 		expect(data.next?.number).toBe(3);
 	});
 
+	it('reads one page further when the match is the last row of its page', async () => {
+		// Edition 2 ends page 1; its older neighbour, 1, is only on page 2.
+		const fetchFn = api(
+			{
+				'': { items: [summary(3), summary(2)], next_cursor: 'p2' },
+				p2: { items: [summary(1)], next_cursor: null }
+			},
+			{ 'edition-2': detail(2) }
+		);
+		const data = await loadEdition(reader(fetchFn), PROFILE, 2);
+
+		expect(data.previous?.number).toBe(1);
+		expect(data.next?.number).toBe(3);
+	});
+
+	it('does not read an extra page when the older neighbour is already known', async () => {
+		const fetchFn = api(
+			{
+				'': { items: [summary(3), summary(2), summary(1)], next_cursor: 'p2' },
+				p2: { items: [summary(0)], next_cursor: null }
+			},
+			{ 'edition-2': detail(2) }
+		);
+		await loadEdition(reader(fetchFn), PROFILE, 2);
+		// one list page and one detail
+		expect(fetchFn).toHaveBeenCalledTimes(2);
+	});
+
 	it('follows the cursor to find an older edition', async () => {
 		const fetchFn = api(
 			{

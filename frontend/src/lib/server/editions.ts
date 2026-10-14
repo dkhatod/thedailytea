@@ -43,7 +43,11 @@ async function getJson<T>(reader: Reader, token: string, path: string): Promise<
 	return (await response.json()) as T;
 }
 
-/** Page through the newest-first list until the number is found. */
+/**
+ * Page through the newest-first list until the number is found, and read one
+ * page further when the match is the last row of its page, so the previous
+ * (older) edition is known for the "back" link.
+ */
 async function findEdition(
 	reader: Reader,
 	token: string,
@@ -52,17 +56,28 @@ async function findEdition(
 ): Promise<{ match: EditionSummaryDto; seen: EditionSummaryDto[] } | null> {
 	const seen: EditionSummaryDto[] = [];
 	let cursor: string | null = null;
-	for (let page = 0; page < MAX_PAGES; page += 1) {
+
+	const readPage = async (at: string | null): Promise<EditionListDto> => {
 		const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
-		if (cursor) query.set('cursor', cursor);
-		const list: EditionListDto = await getJson<EditionListDto>(
+		if (at) query.set('cursor', at);
+		return getJson<EditionListDto>(
 			reader,
 			token,
 			`/v1/profiles/${encodeURIComponent(profileId)}/editions?${query}`
 		);
+	};
+
+	for (let page = 0; page < MAX_PAGES; page += 1) {
+		const list: EditionListDto = await readPage(cursor);
 		seen.push(...list.items);
 		const match = seen.find((s) => s.number === number);
-		if (match) return { match, seen };
+		if (match) {
+			// The older neighbour is the next row; it may be on the next page.
+			if (seen.at(-1) === match && list.next_cursor) {
+				seen.push(...(await readPage(list.next_cursor)).items);
+			}
+			return { match, seen };
+		}
 		// Newest first: once we are below the number it cannot appear later.
 		const oldest = list.items.at(-1);
 		if (!list.next_cursor || (oldest && oldest.number < number)) return null;
