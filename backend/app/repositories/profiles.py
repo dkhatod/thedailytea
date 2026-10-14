@@ -52,6 +52,16 @@ class ProfileRepository(BaseRepository):
         record = row.mappings().first()
         return _profile(record) if record is not None else None
 
+    async def owner_timezone(self) -> str:
+        """The owner's IANA timezone (`users.timezone`)."""
+        row = await self._session.execute(
+            text("SELECT timezone FROM users WHERE id = :user_id"), {"user_id": self.user_id}
+        )
+        timezone = row.scalar_one_or_none()
+        if timezone is None:
+            raise NotFoundError("user")
+        return timezone
+
     async def create(
         self, *, name: str, layout: dict[str, Any], schedule: dict[str, Any]
     ) -> Profile:

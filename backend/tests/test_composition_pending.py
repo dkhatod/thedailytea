@@ -93,19 +93,11 @@ def test_compose_retries_once_when_retention_races_it() -> None:
 # --- (E) edition-number allocation under FOR UPDATE -------------------------
 
 
-def test_compose_service_is_still_unwritten() -> None:
-    """Premise for the (E) and (L) tests below.
-
-    Same signal as above: when the compose service lands, write these for real.
-    """
-    service = _prerequisite("services/compose.py")
-    assert not service.exists(), (
-        f"{service} now exists. Write the edition-number and next_compose_at "
-        "tests for real (findings E and L) and delete this stub."
-    )
+# (E) is covered for real in tests/test_compose_service.py:
+# test_concurrent_composes_of_one_profile_do_not_reuse_an_edition_number.
 
 
-@pytest.mark.skip(reason="needs app/services/compose.py (finding E) — see the stub above")
+@pytest.mark.skip(reason="covered in test_compose_service.py (finding E)")
 def test_concurrent_composes_of_one_profile_do_not_reuse_an_edition_number() -> None:
     """`FOR UPDATE` on the profile row serialises composes per paper.
 
@@ -117,7 +109,7 @@ def test_concurrent_composes_of_one_profile_do_not_reuse_an_edition_number() -> 
 # --- (L) one owner for next_compose_at -------------------------------------
 
 
-@pytest.mark.skip(reason="needs app/services/compose.py (finding L) — see the stub above")
+@pytest.mark.skip(reason="covered in test_compose_service.py (finding L)")
 def test_next_compose_at_has_a_single_writer() -> None:
     """The composer and the API must call one function, not each compute it."""
 

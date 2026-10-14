@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app import db
 from app.api.errors import install_error_handlers
 from app.api.v1.auth import router as auth_router
+from app.api.v1.editions import router as editions_router
 from app.api.v1.sources import router as sources_router
 from app.config import Settings, load_settings
 from app.migrations import alembic_config
@@ -119,6 +120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     app.include_router(auth_router)
     app.include_router(sources_router)
+    app.include_router(editions_router)
 
     @app.middleware("http")
     async def request_id_middleware(request: Request, call_next):

@@ -13,7 +13,7 @@ import uuid
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.papers import DEFAULT_LAYOUT, DEFAULT_PAPER_NAME, DEFAULT_SCHEDULE
+from app.core.papers import DEFAULT_LAYOUT, DEFAULT_PAPER_NAME, default_schedule
 from app.repositories.profiles import Profile, ProfileRepository
 from app.repositories.sources import LinkedSource, SourceRepository
 
@@ -33,7 +33,9 @@ async def get_or_create_default(session: AsyncSession, *, user_id: uuid.UUID) ->
     if existing is not None:
         return existing
     return await profiles.create(
-        name=DEFAULT_PAPER_NAME, layout=DEFAULT_LAYOUT, schedule=DEFAULT_SCHEDULE
+        name=DEFAULT_PAPER_NAME,
+        layout=DEFAULT_LAYOUT,
+        schedule=default_schedule(await profiles.owner_timezone()),
     )
 
 

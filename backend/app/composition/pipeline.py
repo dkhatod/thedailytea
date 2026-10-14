@@ -156,11 +156,17 @@ def select(
     pool: list[ItemRef],
     seen: frozenset[uuid.UUID],
     now: datetime,
+    seen_canonical_urls: frozenset[str] = frozenset(),
 ) -> Selection:
     """Run the selection steps for one section.
 
     The pool is assumed already filtered by feed match (step 1) by the caller,
     which owns source/tag resolution. This function owns steps 2-4 and the cap.
+
+    `seen_canonical_urls` extends the seen check to canonical URLs
+    (docs/composition.md §2 step 3): an item that reappears under a new
+    external id and URL is still recognised as seen when its canonical URL
+    was already shown.
     """
     cutoff = now - _window_delta(section.window)
 
@@ -179,7 +185,13 @@ def select(
         # --- 3. seen ---------------------------------------------------
         # `repeat: true` opts out of the seen check by design: a section like
         # "arriving today" reports the same items every edition.
-        if not section.repeat and candidate.item_id in seen:
+        if not section.repeat and (
+            candidate.item_id in seen
+            or (
+                candidate.canonical_url is not None
+                and candidate.canonical_url in seen_canonical_urls
+            )
+        ):
             seen_cut += 1
             continue
 

@@ -1,0 +1,123 @@
+"""Job queue operations (docs/schema.md §3.5; TASK-DK0003).
+
+Four operations, all scoped by `user_id` (docs/data-model.md invariants):
+
+- `enqueue_compose` — idempotent per dedupe key: the partial unique index
+  `jobs_dedupe_active_uq` allows at most one active (pending/running) job per
+  key, and the `ON CONFLICT` branch returns the existing job instead of
+  failing.
+- `claim_next` — `FOR UPDATE SKIP LOCKED`: a worker locks the oldest pending
+  job for its user and flips it to running in the same statement, so two
+  workers claiming at the same instant get different jobs (or one gets none).
+- `finish_job` — terminal state plus, on failure, an error *code* (never
+  prose; §13: no content logging).
+- `reap_stale_running` — a worker that died mid-job leaves its job `running`;
+  past the timeout the job goes back to `pending` (counting the attempt) or
+  `dead` at `max_attempts`.
+
+None of these commit: the caller owns the transaction (the worker commits the
+claim before running the job, so a crash leaves a recoverable `running` row).
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import datetime, timedelta
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+# A compose that holds the profile lock this long is stuck, not slow.
+STALE_RUNNING_TIMEOUT = timedelta(minutes=15)
+
+
+async def enqueue_compose(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    profile_id: uuid.UUID,
+    slot: str,
+    now: datetime,
+) -> int:
+    """Enqueue a compose job, or return the active one for this key."""
+    row = await session.execute(
+        text(
+            "INSERT INTO jobs (kind, payload, state, run_at, user_id, dedupe_key)"
+            " VALUES ('compose', :payload, 'pending', :now, :u, :key)"
+            " ON CONFLICT (dedupe_key)"
+            " WHERE (state IN ('pending', 'running') AND dedupe_key IS NOT NULL)"
+            " DO UPDATE SET updated_at = EXCLUDED.updated_at"
+            " RETURNING id"
+        ),
+        {
+            "payload": json.dumps({"profile_id": str(profile_id)}),
+            "now": now,
+            "u": user_id,
+            "key": f"compose:{profile_id}:{slot}",
+        },
+    )
+    return int(row.scalar_one())
+
+
+async def claim_next(
+    session: AsyncSession, *, user_id: uuid.UUID, worker: str, now: datetime
+) -> int | None:
+    """Claim this user's oldest due pending job, or `None`."""
+    row = await session.execute(
+        text(
+            "UPDATE jobs SET state = 'running', locked_by = :w, locked_at = :now,"
+            " attempts = attempts + 1"
+            " WHERE id = ("
+            "   SELECT id FROM jobs"
+            "   WHERE user_id = :u AND state = 'pending' AND run_at <= :now"
+            "   ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED"
+            " ) RETURNING id"
+        ),
+        {"w": worker, "now": now, "u": user_id},
+    )
+    claimed = row.scalar_one_or_none()
+    return int(claimed) if claimed is not None else None
+
+
+async def finish_job(
+    session: AsyncSession,
+    job_id: int,
+    *,
+    ok: bool,
+    worker: str,
+    now: datetime,
+    error: str | None = None,
+    result: dict[str, object] | None = None,
+) -> None:
+    """Mark a claimed job `succeeded` or `failed`. `worker` must match the claim."""
+    await session.execute(
+        text(
+            "UPDATE jobs SET state = :state, last_error = :error, result = :result"
+            " WHERE id = :id AND locked_by = :w"
+        ),
+        {
+            "state": "succeeded" if ok else "failed",
+            "error": error,
+            "result": json.dumps(result) if result is not None else None,
+            "id": job_id,
+            "w": worker,
+        },
+    )
+
+
+async def reap_stale_running(
+    session: AsyncSession, *, now: datetime, stale_after: timedelta = STALE_RUNNING_TIMEOUT
+) -> list[int]:
+    """Re-queue (or kill) jobs whose worker died. Returns the affected ids."""
+    row = await session.execute(
+        text(
+            "UPDATE jobs SET"
+            " state = CASE WHEN attempts >= max_attempts THEN 'dead' ELSE 'pending' END,"
+            " locked_by = NULL, locked_at = NULL, last_error = 'stale_running'"
+            " WHERE state = 'running' AND locked_at <= :cutoff"
+            " RETURNING id"
+        ),
+        {"cutoff": now - stale_after},
+    )
+    return [int(i) for i in row.scalars().all()]

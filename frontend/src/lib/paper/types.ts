@@ -7,22 +7,19 @@ export type Paper = Schemas['PaperOut'];
 export type Source = Schemas['SourceOut'];
 export type AddSubstackResponse = Schemas['AddSubstackResponse'];
 
+/** `GET /v1/jobs/{id}`: `status` is pending | running | succeeded | failed | dead. */
+export type JobStatus = Schemas['JobStatusResponse'];
+
 /*
- * TASK-DK0003 owns the job and edition endpoints. Until they are in
- * openapi.json, these mirror the contract in its tests
- * (backend/tests/test_edition_api.py on feat/compose-edition). Replace them
- * with `Schemas[...]` once that PR merges and the client is regenerated.
+ * `POST /v1/profiles/{id}/editions` and `GET /v1/profiles/{id}/editions`
+ * return untyped JSON (no response model), so openapi.json does not describe
+ * them. These mirror `app.schemas.editions`; switch to `Schemas[...]` if those
+ * routes gain a `response_model`.
  */
 
 /** `POST /v1/profiles/{id}/editions` → 202 (or 200 when one is already queued). */
 export interface GenerateResponse {
-	job_id: number | string;
-}
-
-/** `GET /v1/jobs/{id}`. */
-export interface JobStatus {
-	status: 'pending' | 'running' | 'succeeded' | 'failed' | 'dead';
-	error: string | null;
+	job_id: number;
 }
 
 /** One row of `GET /v1/profiles/{id}/editions`, newest first. */

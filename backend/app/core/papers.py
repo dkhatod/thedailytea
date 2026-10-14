@@ -33,6 +33,16 @@ DEFAULT_LAYOUT: dict[str, Any] = {
     ],
 }
 
-# No scheduled editions: `next_compose_at` stays NULL, so only "generate now"
-# composes this paper until the scheduler story sets real times.
-DEFAULT_SCHEDULE: dict[str, Any] = {"schema": 1, "days": [], "time": "07:00"}
+# Weekdays at 07:00 in the owner's timezone, the shape
+# `app.services.compose.compute_next_compose_at` reads (ISO weekdays 1-7).
+DEFAULT_DAYS = [1, 2, 3, 4, 5]
+DEFAULT_TIME = "07:00"
+
+
+def default_schedule(timezone: str) -> dict[str, Any]:
+    """The default paper's schedule, in the owner's IANA timezone.
+
+    The timezone also sets each edition's `local_date`, so it must be the
+    user's, not the instance's.
+    """
+    return {"schema": 1, "days": list(DEFAULT_DAYS), "time": DEFAULT_TIME, "timezone": timezone}

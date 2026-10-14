@@ -27,10 +27,13 @@ gated `plugins/`, `fetch/`, `repositories/` and API seams. No schema change.
 3. **Refresh before a manual compose.** `app.services.refresh.
    refresh_profile_sources` ingests every enabled, unmuted source of a paper
    concurrently, one transaction per source, and stops at a deadline (20 s).
-   DK0003's compose job calls it before `ComposeService.compose` when the
-   trigger is `manual`. A source over the deadline is cancelled and the
-   compose uses what the pool holds (composition §1: compose does not wait).
-   Scheduled editions keep the planned lead-time ingest instead.
+   The worker's `work_tick` (from TASK-DK0003) calls it for each claimed
+   compose job before `ComposeService.compose`, after committing the claim
+   and its read, so no transaction is held open across the fetch. A source
+   over the deadline is cancelled and the compose uses what the pool holds
+   (composition §1: compose does not wait). When the scheduler lands it
+   should switch scheduled slots to lead-time ingest and keep this for
+   `manual` only.
 4. **Ingest fails small** (`app.services.ingest.run_ingest`). Plugin
    exceptions, timeouts and transport errors become a typed failure on the
    `source_runs` row and a health change (`degraded` after 1-2 consecutive
@@ -47,15 +50,20 @@ gated `plugins/`, `fetch/`, `repositories/` and API seams. No schema change.
 8. **RSS parsing** uses the standard library and refuses documents that
    declare entities. No new dependency.
 9. **Stand-ins**, marked `STAND-IN` in code: `GET /v1/profiles/default`
-   (get-or-create the user's first paper) until onboarding creates papers.
-   `current_user` (cookie → `verify_session`) is the shared authenticated-route
-   dependency; DK0003's routes should use it rather than add a second one.
+   (get-or-create the user's first paper) until onboarding creates papers. Its
+   schedule is weekdays 07:00 in the user's own timezone, the format
+   `compute_next_compose_at` reads, so edition dates are the user's.
+10. **Worker fixes made while integrating DK0003:** the job payload (`jsonb`)
+   is read as the dict psycopg returns, not passed to `json.loads` (every job
+   failed `bad_payload`); `work_tick` runs on `app.db.event_loop_factory()`
+   so the worker works on Windows.
 
 ## Consequences
 
 ### Positive
-- A user can follow a Substack and, once DK0003 lands and calls the refresh
-  hook, get its posts in an edition made on demand.
+- A user can follow a Substack and get its posts in an edition made on
+  demand. Verified with the real worker process and the live astralcodexten
+  feed: "generate now" → 20 posts fetched → edition No. 1 with 5 items.
 - The scheduler story can reuse `run_ingest` for lead-time ingest.
 
 ### Negative
@@ -65,8 +73,11 @@ gated `plugins/`, `fetch/`, `repositories/` and API seams. No schema change.
   conditional GET, because the SDK cannot let a plugin write `ctx.state`
   (an SDK change needs its own ADR).
 - A `GET` that creates a row (`/v1/profiles/default`) is a stand-in shape.
-- Until DK0003 calls the hook, "generate now" composes only what is already
-  in the pool.
+- Two authenticated-route dependencies exist: `api.deps.current_user` (this
+  ADR) and `require_user` in `api/v1/editions.py` (DK0003). They behave the
+  same; merging them is a small follow-up.
+- "Generate now" waits for the fetch (up to 20 s) inside the job, so the
+  worker handles one paper's fetch at a time.
 
 ## Alternatives considered
 

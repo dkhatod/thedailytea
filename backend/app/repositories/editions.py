@@ -1,0 +1,289 @@
+"""Edition repositories (docs/data-model.md invariants; TASK-DK0003 review).
+
+Persistence for the edition engine and its API, split by direction:
+
+- `EditionReadRepo` — the compose loads (profile lock, sources, pool, seen)
+  and the API list query. The compose loads keep `text()` SQL: `FOR UPDATE`
+  and `DISTINCT ON` read best as raw SQL. The list query is Core
+  `select()`: conditional cursor `where()`, scalar-subquery counts.
+- `EditionWriteRepo` — the compose's writes, all Core `insert()`/`update()`
+  with executemany and `on_conflict_do_nothing`. JSONB columns accept
+  Python dicts directly; no manual `json.dumps`.
+
+Nothing here commits: the caller owns the transaction. Every read is
+scoped by `user_id`; another user's row is simply not found (404, never
+403).
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+
+from sqlalchemy import RowMapping, func, select, text, tuple_, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.composition.pipeline import ItemRef
+from app.models import edition_cuts, edition_items, editions, profile_item_seen
+
+
+@dataclass(frozen=True)
+class Source:
+    source_id: uuid.UUID
+    name: str
+    alias: str
+    priority: int
+
+
+@dataclass(frozen=True)
+class Profile:
+    """The profile row as the composer needs it, locked."""
+
+    id: uuid.UUID
+    user_id: uuid.UUID
+    name: str
+    layout: dict[str, object]
+    schedule: dict[str, object]
+
+
+@dataclass(frozen=True)
+class PoolCandidate:
+    """A pool candidate plus the snapshot fields cut rows need."""
+
+    ref: ItemRef
+    source_id: uuid.UUID
+    title: str | None
+    url: str | None
+
+
+class EditionReadRepo:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def lock_profile(self, profile_id: uuid.UUID) -> Profile:
+        """The profile row, locked (`FOR UPDATE`): serialises composes of one
+        paper, so edition numbers stay sequential and never reused."""
+        row = await self._session.execute(
+            text(
+                "SELECT id, user_id, name, layout, schedule FROM profiles WHERE id = :p FOR UPDATE"
+            ),
+            {"p": profile_id},
+        )
+        record = row.mappings().first()
+        if record is None:
+            raise KeyError(f"profile not found: {profile_id}")
+        return Profile(
+            id=record["id"],
+            user_id=record["user_id"],
+            name=record["name"],
+            layout=record["layout"],
+            schedule=record["schedule"],
+        )
+
+    async def next_edition_number(self, profile_id: uuid.UUID) -> int:
+        """The next sequential edition number (rule E: never reused)."""
+        number = await self._session.scalar(
+            text("SELECT COALESCE(MAX(number), 0) + 1 FROM editions WHERE profile_id = :p"),
+            {"p": profile_id},
+        )
+        return int(number)
+
+    async def load_sources(self, *, profile_id: uuid.UUID, user_id: uuid.UUID) -> list[Source]:
+        rows = await self._session.execute(
+            text(
+                "SELECT ps.source_id, s.name, ps.alias, ps.priority"
+                " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
+                " WHERE ps.profile_id = :p AND s.user_id = :u"
+                "   AND s.enabled AND s.archived_at IS NULL AND NOT ps.muted"
+                " ORDER BY ps.alias"
+            ),
+            {"p": profile_id, "u": user_id},
+        )
+        return [
+            Source(
+                source_id=r["source_id"],
+                name=r["name"],
+                alias=r["alias"],
+                priority=r["priority"],
+            )
+            for r in rows.mappings()
+        ]
+
+    async def load_pool(
+        self,
+        *,
+        profile_id: uuid.UUID,
+        user_id: uuid.UUID,
+        source_ids: list[uuid.UUID],
+    ) -> list[PoolCandidate]:
+        if not source_ids:
+            return []
+        rows = await self._session.execute(
+            text(
+                "SELECT DISTINCT ON (i.id)"
+                " v.id, i.id AS item_id, v.canonical_url, v.published_at,"
+                " i.created_at, v.type, v.title, v.url, v.fetched_at,"
+                " ps.source_id, ps.alias"
+                " FROM item_versions v"
+                " JOIN items i ON i.id = v.item_id"
+                " JOIN profile_sources ps ON ps.source_id = i.source_id AND ps.profile_id = :p"
+                " WHERE i.user_id = :u AND ps.source_id = ANY(:ids)"
+                " ORDER BY i.id, v.fetched_at DESC, v.id DESC"
+            ),
+            {"p": profile_id, "u": user_id, "ids": source_ids},
+        )
+        return [
+            PoolCandidate(
+                ref=ItemRef(
+                    item_id=r["item_id"],
+                    item_version_id=r["id"],
+                    canonical_url=r["canonical_url"],
+                    published_at=r["published_at"],
+                    first_seen_at=r["created_at"],
+                    source_alias=r["alias"],
+                    kind=r["type"],
+                ),
+                source_id=r["source_id"],
+                title=r["title"],
+                url=r["url"],
+            )
+            for r in rows.mappings()
+        ]
+
+    async def load_seen(
+        self, *, profile_id: uuid.UUID, user_id: uuid.UUID
+    ) -> tuple[frozenset[uuid.UUID], frozenset[str]]:
+        rows = await self._session.execute(
+            text(
+                "SELECT item_id, canonical_url FROM profile_item_seen"
+                " WHERE profile_id = :p AND user_id = :u"
+            ),
+            {"p": profile_id, "u": user_id},
+        )
+        seen_rows = rows.mappings().all()
+        ids = frozenset(r["item_id"] for r in seen_rows)
+        urls = frozenset(r["canonical_url"] for r in seen_rows if r["canonical_url"])
+        return ids, urls
+
+    async def list_for_profile(
+        self,
+        *,
+        profile_id: uuid.UUID,
+        user_id: uuid.UUID,
+        limit: int,
+        cursor: tuple[datetime, uuid.UUID] | None,
+    ) -> list[RowMapping]:
+        """One page of the editions list, newest first (keyset cursor)."""
+        item_count = (
+            select(func.count())
+            .where(edition_items.c.edition_id == editions.c.id)
+            .correlate(editions)
+            .scalar_subquery()
+        )
+        cut_count = (
+            select(func.count())
+            .where(edition_cuts.c.edition_id == editions.c.id)
+            .correlate(editions)
+            .scalar_subquery()
+        )
+        stmt = (
+            select(
+                editions.c.id,
+                editions.c.number,
+                editions.c.composed_at,
+                editions.c.status,
+                item_count.label("item_count"),
+                editions.c.cut_window_count,
+                editions.c.cut_seen_count,
+                cut_count.label("cut_count"),
+            )
+            .where(
+                editions.c.profile_id == profile_id,
+                editions.c.user_id == user_id,
+            )
+            .order_by(editions.c.composed_at.desc(), editions.c.id.desc())
+            .limit(limit)
+        )
+        if cursor is not None:
+            composed_at, last_id = cursor
+            stmt = stmt.where(
+                tuple_(editions.c.composed_at, editions.c.id) < tuple_(composed_at, last_id)
+            )
+        return list((await self._session.execute(stmt)).mappings())
+
+
+class EditionWriteRepo:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def insert_edition(
+        self,
+        *,
+        profile_id: uuid.UUID,
+        number: int,
+        local_date: date,
+        composed_at: datetime,
+        trigger: str,
+        frozen_layout: Mapping[str, object],
+        frozen_sources: Mapping[str, object],
+        composer_version: str,
+        user_id: uuid.UUID,
+    ) -> uuid.UUID:
+        result = await self._session.execute(
+            insert(editions)
+            .values(
+                profile_id=profile_id,
+                number=number,
+                local_date=local_date,
+                composed_at=composed_at,
+                trigger=trigger,
+                status="ready",
+                frozen_layout=frozen_layout,
+                frozen_sources=frozen_sources,
+                composer_version=composer_version,
+                user_id=user_id,
+            )
+            .returning(editions.c.id)
+        )
+        return uuid.UUID(str(result.scalar_one()))
+
+    async def add_items(self, rows: Sequence[Mapping[str, object]]) -> None:
+        """One executemany for every included item of the edition."""
+        if rows:
+            await self._session.execute(insert(edition_items), rows)
+
+    async def add_cuts(self, rows: Sequence[Mapping[str, object]]) -> None:
+        """One executemany for every cut row of the edition."""
+        if rows:
+            await self._session.execute(insert(edition_cuts), rows)
+
+    async def mark_seen(self, rows: Sequence[Mapping[str, object]]) -> None:
+        """Seen rows are idempotent per (profile, item): the PK carries it."""
+        if not rows:
+            return
+        stmt = insert(profile_item_seen).on_conflict_do_nothing(
+            index_elements=[profile_item_seen.c.profile_id, profile_item_seen.c.item_id]
+        )
+        await self._session.execute(stmt, rows)
+
+    async def set_cut_counts(
+        self, *, edition_id: uuid.UUID, window_cuts: int, seen_cuts: int
+    ) -> None:
+        # Counters live on the edition row; they are written before the caller
+        # commits, so no `UPDATE` of a *stored* edition ever happens.
+        await self._session.execute(
+            update(editions)
+            .where(editions.c.id == edition_id)
+            .values(cut_window_count=window_cuts, cut_seen_count=seen_cuts)
+        )
+
+    async def set_next_compose_at(self, *, profile_id: uuid.UUID, slot: datetime) -> None:
+        updated = await self._session.scalar(
+            text("UPDATE profiles SET next_compose_at = :t WHERE id = :p RETURNING 1"),
+            {"t": slot, "p": profile_id},
+        )
+        if updated is None:
+            raise KeyError(f"profile not found: {profile_id}")

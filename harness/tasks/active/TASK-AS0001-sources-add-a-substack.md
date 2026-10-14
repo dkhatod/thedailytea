@@ -2,11 +2,11 @@
 id: TASK-AS0001
 title: "sources: add a Substack + generate-now UI and ingest"
 owner: "achang252024S"
-branch: ""
+branch: "feat/substack-source-generate-now"
 base: "615905bfe8c0a70127d48c78a095770d1fe5c0dd"        # HEAD sha at task creation; the gate diffs base..HEAD
 status: IN_PROGRESS
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
-depends_on: ["TASK-DK0003"]        # generate-now needs DK0003's compose job + endpoints
+depends_on: ["TASK-DK0003"]        # merged to main as PR #28
 created: "2026-10-13"
 updated: "2026-10-13"
 ---
@@ -76,6 +76,21 @@ User stories:
   dev machine). Live fetch of a real Substack feed through the plugin: 20 valid
   items.
 
+- 2026-10-13: TASK-DK0003 merged to main (PR #28). Merged main into this
+  branch: kept both routers in `app/main.py`; regenerated `openapi.json` and
+  the TS client. Integration fixes in `app/worker.py`: read the jsonb job
+  payload as a dict (`_job_profile_id`; was `json.loads` → every job
+  `bad_payload`); `work_tick` calls `refresh_profile_sources` before
+  composing; `work_tick_blocking` uses `db.event_loop_factory()`. Default
+  paper now has a valid schedule (weekdays 07:00, user's timezone) — the
+  empty `days` list was logged as malformed and dated editions in UTC.
+  New tests: `test_generate_now_db.py` (whole path through `work_tick`;
+  mutation-checked: reintroducing the payload bug fails it),
+  `test_worker_payload.py`, `test_default_paper.py`. Shared feed helpers moved
+  to `tests/feeds.py`, fixtures to `conftest.py`. Live check with the real
+  worker process and astralcodexten: job succeeded in ~10 s, edition No. 1
+  with 5 items, no warnings.
+
 ## Recall
 ### plugins: no rules
 ### fetch: no rules
@@ -93,35 +108,24 @@ User stories:
   command: ruff check . && pyrefly check . && lint-imports
   result: pass
 - kind: command_ran
-  command: pytest backend/tests harness/tests -m "not slow"
-  result: pass (376 passed, 6 skipped)
+  command: pytest backend/tests -q   (full suite, local Docker Postgres at head 0005)
+  result: pass (525 passed, 6 skipped)
 - kind: command_ran
   command: npm run check && vitest --run
   result: pass (0 errors; 18 tests)
-- kind: command_ran
-  command: pytest backend/tests -q   (full suite, local Docker Postgres)
-  result: pass (451 passed, 6 skipped)
+- kind: criterion_met
+  criterion: add a Substack → generate now → its posts appear in the edition
+  evidence: backend/tests/test_generate_now_db.py; live run with the real worker
 - kind: file_exists
   path: backend/app/services/refresh.py
 
 ## Blockers
-- Both stories are complete only once TASK-DK0003 merges **and** its compose
-  job calls `refresh_profile_sources` before composing. Verified 2026-10-13 on
-  a scratch merge of main + feat/compose-edition (a0e9a36) + this branch, with
-  the live astralcodexten feed:
-  - combined suite: 508 passed, 7 skipped;
-  - DK0003 as-is: every compose job fails `bad_payload` — `worker.work_tick`
-    calls `json.loads()` on `jobs.payload`, which psycopg already returns as
-    a dict (jsonb). No test covers `work_tick`;
-  - with that one line fixed but no refresh call: edition No.1 has 0 items;
-  - with the refresh call: refresh fetched 20 posts, edition No.2 has 6 items.
-- Merge order: whoever merges second regenerates `openapi.json` + the TS
-  client and keeps both routers in `app/main.py`.
+- none. Manual click-through on /home with the worker running is the last check.
 
 ## Terminal Status
-- **Current state:** edits complete; full suite green on Windows.
-- **Next action:** manual click-through; open the PR.
-- **PR:**
+- **Current state:** main (incl. DK0003) merged in; both stories work end to end.
+- **Next action:** owner commits the merge, pushes, click-through on /home, READY_FOR_REVIEW.
+- **PR:** feat/substack-source-generate-now
 - **Merge commit:**
 
 ## Verification

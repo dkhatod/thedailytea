@@ -17,11 +17,15 @@ import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database, event_loop_factory
+from app.main import create_app
+from app.plugins.host import LoadedPlugin, PluginHost
+from tests.feeds import REPO_ROOT, FakeWeb, purge
 from tests.support import app_settings
 
 if sys.platform == "win32":
@@ -84,3 +88,36 @@ def _isolate_from_local_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
 
     monkeypatch.chdir(tmp_path)
     yield
+
+
+# --- Feed-ingest tests (tests.feeds) -----------------------------------------
+
+
+@pytest.fixture()
+def web() -> FakeWeb:
+    return FakeWeb()
+
+
+@pytest.fixture(scope="module")
+def plugins() -> dict[str, LoadedPlugin]:
+    loaded, _ = PluginHost(REPO_ROOT / "plugins").discover()
+    return {p.manifest.id: p for p in loaded}
+
+
+@pytest.fixture()
+async def api(database: Database) -> AsyncIterator[httpx.AsyncClient]:
+    app = create_app(app_settings())
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+    await app.state.engine.dispose()
+
+
+@pytest.fixture()
+async def users(session: AsyncSession) -> AsyncIterator[list[str]]:
+    """Usernames created through the API; every row they own is purged after."""
+    names: list[str] = []
+    yield names
+    for name in names:
+        await purge(session, name)
+    await session.commit()
