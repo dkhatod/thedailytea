@@ -31,5 +31,11 @@
 	"imports": {
 		"#lib": "./src/lib/index.js",
 		"#lib/*": "./src/lib/*"
+	},
+	"dependencies": {
+		"@fontsource/ibm-plex-mono": "^5.3.0",
+		"@fontsource/newsreader": "^5.3.0",
+		"@fontsource/source-serif-4": "^5.3.1",
+		"@fontsource/unifrakturmaguntia": "^5.3.0"
 	}
 }
