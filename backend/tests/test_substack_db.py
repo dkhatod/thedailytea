@@ -258,9 +258,7 @@ async def test_disabled_source_is_skipped_without_a_run_or_health(
         text("UPDATE sources SET enabled = false WHERE user_id = :u"), {"u": user_id}
     )
     source_id = (
-        await session.execute(
-            text("SELECT id FROM sources WHERE user_id = :u"), {"u": user_id}
-        )
+        await session.execute(text("SELECT id FROM sources WHERE user_id = :u"), {"u": user_id})
     ).scalar_one()
 
     async with web.client() as http:
@@ -298,8 +296,10 @@ async def test_refollow_resets_stale_failure_state(
         {"i": first["source_id"], "u": user_id},
     )
     await session.execute(
-        text("UPDATE source_state SET health = 'failed', consecutive_failures = 3"
-        " WHERE source_id = :i"),
+        text(
+            "UPDATE source_state SET health = 'failed', consecutive_failures = 3"
+            " WHERE source_id = :i"
+        ),
         {"i": first["source_id"]},
     )
     # Commit: the API's ON CONFLICT update would block on these rows otherwise.
