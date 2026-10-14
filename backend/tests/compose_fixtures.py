@@ -9,6 +9,7 @@ The session fixture rolls everything back at teardown; callers that commit
 from __future__ import annotations
 
 import hashlib
+import json
 import uuid
 from collections.abc import Sequence
 from datetime import datetime
@@ -130,6 +131,7 @@ async def seed_item(
     canonical_url: str | None = None,
     published_at: datetime | None,
     item_type: str = "article",
+    payload: dict[str, object] | None = None,
 ) -> tuple[uuid.UUID, uuid.UUID]:
     """One item with one version. Returns (item_id, item_version_id)."""
     item = await session.execute(
@@ -144,7 +146,7 @@ async def seed_item(
             "INSERT INTO item_versions"
             " (item_id, type, schema_version, title, url, canonical_url, canonical_url_version,"
             "  published_at, payload, content_hash, content_hash_version, user_id)"
-            " VALUES (:i, :t, 1, :title, :url, :c, 1, :p, '{}'::jsonb,"
+            " VALUES (:i, :t, 1, :title, :url, :c, 1, :p, CAST(:payload AS jsonb),"
             "  CAST(:h AS bytea), 1, :u) RETURNING id"
         ),
         {
@@ -154,6 +156,7 @@ async def seed_item(
             "url": url,
             "c": canonical_url if canonical_url is not None else url,
             "p": published_at,
+            "payload": json.dumps(payload or {}),
             "h": _content_hash(title),
             "u": user_id,
         },
@@ -163,8 +166,6 @@ async def seed_item(
 
 
 def _json(value: object) -> str:
-    import json
-
     return json.dumps(value)
 
 
