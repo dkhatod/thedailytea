@@ -177,7 +177,7 @@ async def list_editions(
     return await _etag_body(body.model_dump(mode="json"), _LIST_CACHE)
 
 
-@router.get("/editions/{edition_id}")
+@router.get("/editions/{edition_id}", response_model=EditionDetailResponse)
 async def get_edition(
     edition_id: uuid.UUID,
     session: AsyncSession = Depends(get_session),
@@ -185,7 +185,7 @@ async def get_edition(
 ) -> JSONResponse:
     row = await session.execute(
         text(
-            "SELECT e.id, e.number, e.composed_at, e.status, e.frozen_layout,"
+            "SELECT e.id, e.profile_id, e.number, e.composed_at, e.status, e.frozen_layout,"
             " e.frozen_sources, e.cut_window_count, e.cut_seen_count"
             " FROM editions e WHERE e.id = :id AND e.user_id = :u"
         ),
@@ -205,7 +205,8 @@ async def get_edition(
         {"id": edition_id, "u": user.id},
     )
     body = EditionDetailResponse(
-        id=str(edition["id"]),
+        id=str(edition_id),
+        profile_id=str(edition["profile_id"]),
         number=edition["number"],
         composed_at=edition["composed_at"],
         status=edition["status"],

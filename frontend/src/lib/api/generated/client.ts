@@ -175,6 +175,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/onboarding/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Onboarding Catalog */
+        get: operations["get_onboarding_catalog_v1_onboarding_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Onboarding */
+        post: operations["post_onboarding_v1_onboarding_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -241,6 +275,51 @@ export interface components {
             /** Created */
             created: boolean;
         };
+        /** EditionDetailResponse */
+        EditionDetailResponse: {
+            /** Id */
+            id: string;
+            /** Profile Id */
+            profile_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Status */
+            status: string;
+            /** Frozen Layout */
+            frozen_layout: {
+                [key: string]: unknown;
+            };
+            /** Frozen Sources */
+            frozen_sources: {
+                [key: string]: unknown;
+            };
+            /** Cut Window Count */
+            cut_window_count: number;
+            /** Cut Seen Count */
+            cut_seen_count: number;
+            /** Items */
+            items: components["schemas"]["EditionItemEntry"][];
+        };
+        /** EditionItemEntry */
+        EditionItemEntry: {
+            /** Section Key */
+            section_key: string;
+            /** Position */
+            position: number;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Reasons */
+            reasons: {
+                [key: string]: unknown;
+            }[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -278,6 +357,24 @@ export interface components {
             role: string;
             /** Onboarded */
             onboarded: boolean;
+        };
+        /** OnboardingRequest */
+        OnboardingRequest: {
+            /**
+             * Skip Setup
+             * @constant
+             */
+            skip_setup: true;
+        };
+        /** OnboardingResponse */
+        OnboardingResponse: {
+            /**
+             * Profile Id
+             * Format: uuid
+             */
+            profile_id: string;
+            /** Job Id */
+            job_id: number;
         };
         /** PaperOut */
         PaperOut: {
@@ -342,6 +439,17 @@ export interface components {
             last_run_error: string | null;
             /** Last Run At */
             last_run_at: string | null;
+        };
+        /** StarterSourceResponse */
+        StarterSourceResponse: {
+            /** Alias */
+            alias: string;
+            /** Name */
+            name: string;
+            /** Genre */
+            genre: string;
+            /** Feed Url */
+            feed_url: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -682,7 +790,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EditionDetailResponse"];
                 };
             };
             /** @description Validation Error */
@@ -716,6 +824,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_onboarding_catalog_v1_onboarding_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarterSourceResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_onboarding_v1_onboarding_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingResponse"];
+                };
+            };
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingResponse"];
                 };
             };
             /** @description Validation Error */

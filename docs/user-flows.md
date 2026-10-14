@@ -22,8 +22,11 @@ The schema these flows touch is in `docs/schema.md`. The invariants are in
 
 ## 1. Signup and onboarding
 
-One transaction creates the user, the first paper, the chosen sources, and the
-first jobs. The user sees a "preparing" page that polls for the first edition.
+Signup creates the account and session. An un-onboarded user reaches the
+onboarding page, where they can preview and confirm a shared default starter
+set. One onboarding transaction creates that user's paper and source links,
+marks the user onboarded, and queues a compose. The worker refreshes sources
+independently, then composes an edition even when one or more sources fail.
 
 ``` mermaid
 sequenceDiagram
@@ -33,46 +36,44 @@ sequenceDiagram
     participant A  as api (FastAPI)
     participant DB as Postgres
     participant Wk as worker
-    participant P  as plugin
+    participant P  as RSS plugin
 
-    U->>W: POST /onboarding (username, password, timezone, interests, sources)
-    W->>A: POST /v1/onboarding
-    A->>DB: BEGIN
-    A->>DB: INSERT users
-    A->>DB: INSERT profiles (front_page preset)
-    A->>DB: INSERT sources (from catalog)
-    A->>DB: INSERT profile_sources (aliases)
-    A->>DB: INSERT jobs (ingest_source per source, compose_profile)
+    U->>W: Open /onboarding
+    W->>A: GET /v1/onboarding/catalog
+    A-->>W: Starter sources
+    W-->>U: Preview default paper and ask for confirmation
+    U->>W: Confirm create my paper
+    W->>A: POST /v1/onboarding {skip_setup: true}
+    A->>DB: BEGIN; lock user
+    A->>DB: INSERT/SELECT profiles (front_page, default schedule)
+    A->>DB: INSERT sources and profile_sources (user-owned)
+    A->>DB: INSERT compose job; UPDATE users.onboarded_at
     A->>DB: COMMIT
-    A-->>W: 202 {user_id, profile_id}
-    W-->>U: "preparing your first paper" page
+    A-->>W: 202 {profile_id, job_id}
+    W-->>U: Preparing your first paper
 
-    par Ingest jobs
-        Wk->>DB: claim ingest_source (FOR UPDATE SKIP LOCKED)
-        Wk->>P:  fetch(ctx, config)
-        P-->>Wk: items or typed failure
-        Wk->>DB: INSERT items, item_versions, source_runs
+    Wk->>DB: Claim compose job
+    par Per-source refresh (failure stays local)
+        Wk->>P: Fetch source A
+        P-->>Wk: Items or typed failure
+        Wk->>DB: Store items and source run state
+    and
+        Wk->>P: Fetch source B
+        P-->>Wk: Items or typed failure
+        Wk->>DB: Store items and source run state
     end
-
-    Wk->>DB: claim compose_profile
-    Wk->>DB: SELECT candidates, seen set
-    Wk->>Wk: composer (pure, deterministic)
-    Wk->>DB: BEGIN
-    Wk->>DB: INSERT editions, edition_items, edition_cuts
-    Wk->>DB: INSERT profile_item_seen
-    Wk->>DB: UPDATE profiles.next_compose_at
-    Wk->>DB: COMMIT
-
-    U->>W: GET /papers/{slug}/editions/latest (poll)
-    W->>A: GET /v1/profiles/{id}/editions/latest
-    A->>DB: SELECT edition + edition_items
-    A-->>W: JSON
-    W-->>U: Rendered edition (SSR)
+    Wk->>DB: Compose immutable edition with available items
+    W->>A: GET /v1/jobs/{job_id} (poll)
+    A-->>W: pending/running/succeeded/failed
+    W->>A: GET /v1/profiles/{profile_id}/editions
+    A-->>W: First edition exists
+    W-->>U: Redirect to /home; reader UI is handled separately
 ```
 
-**Why this matters for review.** Onboarding is the only place that writes
-across four tables in one transaction. It is the most complex write in the MVP.
-Test it end-to-end. Assert that a failed compose leaves no half-written user.
+**Why this matters for review.** Onboarding writes the profile, links normal
+source records, enqueues a job, and sets `onboarded_at` in one transaction.
+Test that transaction, retry idempotency, user scoping, and partial-source
+failure behavior. A failed compose must not leave onboarding half-written.
 
 ---
 

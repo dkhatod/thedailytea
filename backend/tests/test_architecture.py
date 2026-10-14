@@ -30,6 +30,7 @@ EXPECTED_LAYERS = {
     "features",
     "fetch",
     "models",
+    "onboarding",
     "plugins",
     "rankers",
     "repositories",

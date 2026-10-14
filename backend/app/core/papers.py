@@ -1,14 +1,12 @@
-"""The default paper (stand-in for the onboarding story, docs/onboarding.md §2).
+"""Default paper values and the shipped `front_page` layout preset.
 
-STAND-IN: the onboarding sub-project owns paper creation from presets
-(`front_page`, `single_column`, `compact`). Until it lands, a user who has no
-paper gets this one the first time they add a source or open their paper.
-Replace the constants with the `front_page` preset when presets exist; keep
-the get-or-create entry point (`app.services.papers.get_or_create_default`).
+`get_or_create_default` uses this preset for the user's first paper. Presets are
+copied into each paper as user-owned JSON and can then be edited independently.
 """
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 
 DEFAULT_PAPER_NAME = "My paper"
@@ -32,6 +30,17 @@ DEFAULT_LAYOUT: dict[str, Any] = {
         }
     ],
 }
+
+LAYOUT_PRESETS: dict[str, dict[str, Any]] = {"front_page": DEFAULT_LAYOUT}
+
+
+def layout_preset(preset_id: str) -> dict[str, Any]:
+    """Return an independent copy of a named layout preset."""
+    try:
+        return deepcopy(LAYOUT_PRESETS[preset_id])
+    except KeyError as exc:
+        raise ValueError(f"unknown layout preset: {preset_id}") from exc
+
 
 # Weekdays at 07:00 in the owner's timezone, the shape
 # `app.services.compose.compute_next_compose_at` reads (ISO weekdays 1-7).
