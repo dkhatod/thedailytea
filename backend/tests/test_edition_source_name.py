@@ -32,9 +32,7 @@ def test_falls_back_to_alias_not_in_snapshot() -> None:
 
 
 def test_no_matched_feed_reason() -> None:
-    reasons: list[dict[str, object]] = [
-        {"kind": "include", "code": "rank_top", "params": {}}
-    ]
+    reasons: list[dict[str, object]] = [{"kind": "include", "code": "rank_top", "params": {}}]
     assert _source_name(reasons, {"alpha": {"name": "X"}}) is None
 
 
