@@ -27,16 +27,26 @@ SUBSTACK_RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
       <guid isPermaLink="false">https://example.substack.com/p/second-post</guid>
       <dc:creator><![CDATA[Ada Writer]]></dc:creator>
       <pubDate>Sat, 10 Oct 2026 12:00:00 GMT</pubDate>
-      <content:encoded><![CDATA[<p>The full post body.</p>]]></content:encoded>
+      <content:encoded><![CDATA[
+        <p>The full post body.</p><h2>More</h2>
+        <p><img src="https://img.test/1.png" alt="a pic"> and more &amp; more.</p>
+      ]]></content:encoded>
     </item>
     <item>
-      <title>First post</title>
+      <title><![CDATA[First post]]></title>
       <link>https://example.substack.com/p/first-post</link>
       <guid isPermaLink="false">post-1</guid>
       <pubDate>not a date</pubDate>
+      <content:encoded><![CDATA[<p>Simple body.</p>]]></content:encoded>
     </item>
     <item>
-      <title>No identity at all</title>
+      <title><![CDATA[Excerpt only]]></title>
+      <description><![CDATA[<p>Just a teaser.</p>]]></description>
+      <link>https://example.substack.com/p/excerpt</link>
+      <guid isPermaLink="false">https://example.substack.com/p/excerpt</guid>
+    </item>
+    <item>
+      <title><![CDATA[No identity at all]]></title>
     </item>
   </channel>
 </rss>"""
@@ -50,7 +60,15 @@ ATOM = b"""<?xml version="1.0" encoding="utf-8"?>
     <link rel="alternate" href="https://atom.test/entry-1"/>
     <published>2026-10-09T08:30:00Z</published>
     <summary>Summary text</summary>
+    <content><![CDATA[<p>Full atom body.</p>]]></content>
     <author><name>Grace</name></author>
+  </entry>
+  <entry>
+    <id>urn:uuid:2</id>
+    <title>Summary only</title>
+    <link rel="alternate" href="https://atom.test/entry-2"/>
+    <published>2026-10-08T08:30:00Z</published>
+    <summary>No full content.</summary>
   </entry>
 </feed>"""
 
@@ -87,6 +105,24 @@ def test_substack_rss_maps_to_article_items(rss) -> None:
     assert first["url"] == "https://example.substack.com/p/second-post"
     assert first["published_at"] == dt.datetime(2026, 10, 10, 12, tzinfo=dt.UTC)
     assert first["payload"]["summary"] == "A short summary."
+    assert first["payload"]["body"] == [
+        {"kind": "paragraph", "text": "The full post body."},
+        {"kind": "heading", "level": 2, "text": "More"},
+        {
+            "kind": "image",
+            "url": "https://img.test/1.png",
+            "alt": "a pic",
+        },
+        {"kind": "paragraph", "text": "and more & more."},
+    ]
+    assert first["payload"]["image"] == {
+        "url": "https://img.test/1.png",
+        "alt": "a pic",
+    }
+    assert items[1]["payload"]["body"] == [
+        {"kind": "paragraph", "text": "Simple body."}
+    ]
+    assert "image" not in items[1]["payload"]
     assert first["payload"]["author"] == "Ada Writer"
     # An unparseable date is no date, not a crash.
     assert items[1]["published_at"] is None
@@ -100,6 +136,9 @@ def test_atom_maps_to_article_items(rss) -> None:
     assert entry["url"] == "https://atom.test/entry-1"
     assert entry["published_at"] == dt.datetime(2026, 10, 9, 8, 30, tzinfo=dt.UTC)
     assert entry["payload"]["author"] == "Grace"
+    assert entry["payload"]["body"] == [
+        {"kind": "paragraph", "text": "Full atom body."}
+    ]
 
 
 @pytest.mark.parametrize(

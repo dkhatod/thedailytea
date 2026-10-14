@@ -28,6 +28,7 @@ from app.plugins.sdk import FetchResult, Item, TypedFailure
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 DC = "{http://purl.org/dc/elements/1.1/}"
+CONTENT = "{http://purl.org/rss/1.0/modules/content/}"
 
 # Summaries are for the item card, not for reading. Keep them short.
 _SUMMARY_MAX = 500
@@ -248,10 +249,23 @@ def _item(
     published_at: datetime | None,
     summary: str,
     author: str,
+    body: list[dict[str, object]],
 ) -> Item | None:
     if not external_id:
         return None
-    payload: dict[str, object] = {"title": title, "url": url, "summary": summary}
+    payload: dict[str, object] = {
+        "title": title,
+        "url": url,
+        "summary": summary,
+        "body": body,
+    }
+    for block in body:
+        if block.get("kind") == "image":
+            image: dict[str, object] = {"url": block["url"]}
+            if block.get("alt"):
+                image["alt"] = block["alt"]
+            payload["image"] = image
+            break
     if author:
         payload["author"] = author
     if published_at is not None:
@@ -268,9 +282,14 @@ def _item(
 
 
 def _rss_item(node: ET.Element) -> Item | None:
+    body = html_to_blocks(_text(node.find(f"{CONTENT}encoded")))
+    if not body:  # full content only: no content:encoded -> not an item
+        return None
     link = _text(node.find("link"))
     guid = _text(node.find("guid"))
-    published = _rfc822(_text(node.find("pubDate"))) or _iso8601(_text(node.find(f"{DC}date")))
+    published = _rfc822(_text(node.find("pubDate"))) or _iso8601(
+        _text(node.find(f"{DC}date"))
+    )
     return _item(
         external_id=guid or link,
         title=_text(node.find("title")),
@@ -278,7 +297,17 @@ def _rss_item(node: ET.Element) -> Item | None:
         published_at=published,
         summary=_summary(_text(node.find("description"))),
         author=_text(node.find(f"{DC}creator")) or _text(node.find("author")),
+        body=body,
     )
+
+
+def _atom_content(node: ET.Element) -> str:
+    content = node.find(f"{ATOM}content")
+    if content is None:
+        return ""
+    if content.get("type", "html") == "xhtml":
+        return "".join(content.itertext())
+    return _text(content)
 
 
 def _atom_entry(node: ET.Element) -> Item | None:
@@ -290,7 +319,10 @@ def _atom_entry(node: ET.Element) -> Item | None:
     published = _iso8601(_text(node.find(f"{ATOM}published"))) or _iso8601(
         _text(node.find(f"{ATOM}updated"))
     )
-    summary = _text(node.find(f"{ATOM}summary")) or _text(node.find(f"{ATOM}content"))
+    body = html_to_blocks(_atom_content(node))
+    if not body:  # full content only: a summary-only entry is not an item
+        return None
+    summary = _text(node.find(f"{ATOM}summary"))
     return _item(
         external_id=_text(node.find(f"{ATOM}id")) or url,
         title=_text(node.find(f"{ATOM}title")),
@@ -298,4 +330,5 @@ def _atom_entry(node: ET.Element) -> Item | None:
         published_at=published,
         summary=_summary(summary),
         author=_text(node.find(f"{ATOM}author/{ATOM}name")),
+        body=body,
     )
