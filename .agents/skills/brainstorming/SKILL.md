@@ -153,15 +153,17 @@ could plan from without going back to your human partner. Cover:
 - the parts of the how they decided, as they decided them
 - what's left to the builder
 
-**Where it goes:** in a software repo,
-`docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, committed.
-Otherwise, ask. Your human partner's preferences override both.
+**Where it goes:** in this repo, a design is an ADR:
+`docs/adr/NNNN-<topic>.md`, next free number, starting from
+`docs/adr/TEMPLATE.md` (repo convention: feature designs and architecture
+decisions both live there). Commit it. Your human partner's preferences
+override this.
 
-**Builder check:** dispatch a fresh subagent with
-`builder-check-prompt.md` in this directory. When you tell your human
-partner you're writing it up, say a reviewer will read it first and you
-may come back once with a few questions. Don't hand over the document
-until the check is back. Sort what the builder asks into three piles:
+**Builder check:** dispatch a fresh subagent with a builder-check prompt
+when you have a subagent tool; without one (the common case here), read the
+document as that builder yourself. When you tell your human partner you're
+writing it up, say a reviewer will read it first and you may come back once
+with a few questions. Sort what the builder asks into three piles:
 
 - **Answered already** by the conversation or the project: put the answer
   in the document.
@@ -173,8 +175,7 @@ until the check is back. Sort what the builder asks into three piles:
 Bring the "theirs" pile in one message, most important first. Update the
 document with their answers, then hand it over with a short list of the
 calls you made so they can check those while reading. That's the only
-round of questions the check produces. Without a subagent tool, read the
-document as that builder yourself.
+round of questions the check produces.
 
 <HARD-GATE>
 Nothing gets built until your human partner approves the full
@@ -188,8 +189,10 @@ and the gate goes with it. A spike they said yes to may be built; it
 stays labeled throwaway, and keeping what it produced is a new request
 that comes back through this gate.
 
-After a project's document is approved, the next step is the plan. For
-software, invoke superpowers:writing-plans and no other skill.
+After a project's document is approved, the next step is the plan: invoke
+the writing-plans skill and no other. In this repo the plan goes in the
+harness task file's `## Plan` section (`harness/tasks/active/`), not a
+separate document.
 </HARD-GATE>
 
 ## Red Flags
