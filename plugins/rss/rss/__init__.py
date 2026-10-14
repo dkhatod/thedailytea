@@ -46,6 +46,8 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
         return TypedFailure("auth_required", f"http {status}")
     if status == 429:
         return TypedFailure("rate_limited", "http 429")
+    if status == 404:
+        return TypedFailure("not_found", "http 404")
     if status >= 400:
         return TypedFailure("unreachable", f"http {status}")
 

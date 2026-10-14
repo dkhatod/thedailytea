@@ -58,11 +58,12 @@ def test_item_payload_is_open() -> None:
     assert item["payload"]["n"] == 1
 
 
-def test_failure_kinds_are_the_seven_doc_kinds() -> None:
+def test_failure_kinds_are_the_doc_kinds() -> None:
     """§6: every ingest records a typed error from this exact set."""
     assert failure_kinds() == {
         "timeout",
         "unreachable",
+        "not_found",
         "parse_error",
         "auth_required",
         "rate_limited",

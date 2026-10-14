@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
 from app.plugins.host import LoadedPlugin
+from app.services.ingest import run_ingest
 from app.services.refresh import refresh_profile_sources
 from tests.feeds import FakeWeb, feed, sign_up
 
@@ -243,6 +244,80 @@ async def test_a_slow_source_is_cut_off_at_the_deadline(
         )
     assert [r.status for r in results] == ["ok"]
     assert await _titles(session, user_id) == ["Fast post"]
+
+
+async def test_disabled_source_is_skipped_without_a_run_or_health(
+    api: httpx.AsyncClient,
+    session: AsyncSession,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    user_id, _ = await _paper_with(api, users, "demo")
+    await session.execute(
+        text("UPDATE sources SET enabled = false WHERE user_id = :u"), {"u": user_id}
+    )
+    source_id = (
+        await session.execute(text("SELECT id FROM sources WHERE user_id = :u"), {"u": user_id})
+    ).scalar_one()
+
+    async with web.client() as http:
+        result = await run_ingest(
+            session, user_id=user_id, source_id=source_id, plugins=plugins, http=http
+        )
+
+    assert (result.status, result.error_code) == ("skipped", None)
+    runs = await session.execute(
+        text("SELECT count(*) FROM source_runs WHERE user_id = :u"), {"u": user_id}
+    )
+    assert runs.scalar_one() == 0
+    state = (
+        await session.execute(
+            text(
+                "SELECT st.health, st.consecutive_failures FROM source_state st"
+                " JOIN sources s ON s.id = st.source_id WHERE s.user_id = :u"
+            ),
+            {"u": user_id},
+        )
+    ).one()
+    assert (state[0], state[1]) == ("unknown", 0)
+
+
+async def test_refollow_resets_stale_failure_state(
+    api: httpx.AsyncClient, session: AsyncSession, users: list[str]
+) -> None:
+    user_id = await sign_up(api, users)
+    first = (await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})).json()
+    assert first["created"] is True
+
+    # Simulate a source that failed and was then archived.
+    await session.execute(
+        text("UPDATE sources SET archived_at = now() WHERE id = :i AND user_id = :u"),
+        {"i": first["source_id"], "u": user_id},
+    )
+    await session.execute(
+        text(
+            "UPDATE source_state SET health = 'failed', consecutive_failures = 3"
+            " WHERE source_id = :i"
+        ),
+        {"i": first["source_id"]},
+    )
+    # Commit: the API's ON CONFLICT update would block on these rows otherwise.
+    await session.commit()
+
+    second = (await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})).json()
+    assert second["created"] is False
+
+    state = (
+        await session.execute(
+            text(
+                "SELECT st.health, st.consecutive_failures FROM source_state st"
+                " JOIN sources s ON s.id = st.source_id WHERE s.user_id = :u"
+            ),
+            {"u": user_id},
+        )
+    ).one()
+    assert (state[0], state[1]) == ("unknown", 0)
 
 
 async def test_refresh_of_an_empty_paper_does_nothing(

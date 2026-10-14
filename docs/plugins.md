@@ -71,7 +71,7 @@ following:
 ## 6. Failure handling
 
 Every ingest writes a `source_runs` row. The row records the status (`ok`,
-`partial`, `failed`), a typed error (`timeout`, `unreachable`, `parse_error`,
+`partial`, `failed`), a typed error (`timeout`, `unreachable`, `not_found`, `parse_error`,
 `auth_required`, `rate_limited`, `plugin_crash`, `schema_violation`), the
 duration and the counts.
 
