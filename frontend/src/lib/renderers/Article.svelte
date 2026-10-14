@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { textColumns } from '../layout/columns';
+	import Blocks from './Blocks.svelte';
 	import Label from './Label.svelte';
 	import Media from './Media.svelte';
 	import type { ItemProps } from './props';
@@ -8,12 +9,15 @@
 	// A story is printed whole, in as many narrow columns as it spans.
 	let { item, style, span = 1 }: ItemProps = $props();
 
-	const paragraphs = $derived(item.body ?? (item.summary ? [item.summary] : []));
+	// No body (an older API, or a source with none): the summary stands in for it.
+	const blocks = $derived(
+		item.body ?? (item.summary ? [{ kind: 'paragraph' as const, text: item.summary }] : [])
+	);
 	const lead = $derived(style === 'lead');
 	// A lead's italic deck, set under the banner, when there is body text to follow.
 	const deck = $derived(lead && item.body && item.summary ? item.summary : null);
 	const dropCap =
-		'[&>p:first-child]:first-letter:float-left [&>p:first-child]:first-letter:mr-1.5 [&>p:first-child]:first-letter:font-headline [&>p:first-child]:first-letter:text-[3.6rem] [&>p:first-child]:first-letter:leading-[0.78] [&>p:first-child]:first-letter:font-bold';
+		'[&>p:first-of-type]:first-letter:float-left [&>p:first-of-type]:first-letter:mr-1.5 [&>p:first-of-type]:first-letter:font-headline [&>p:first-of-type]:first-letter:text-[3.6rem] [&>p:first-of-type]:first-letter:leading-[0.78] [&>p:first-of-type]:first-letter:font-bold';
 </script>
 
 <Label {item} />
@@ -57,7 +61,7 @@
 	</aside>
 {/if}
 
-{#if paragraphs.length > 0 && style !== 'compact'}
+{#if blocks.length > 0 && style !== 'compact'}
 	<div
 		class={[
 			'story-body mt-3 text-justify text-[15px] leading-[1.55] hyphens-auto [&>p]:mb-2.5 [&>p]:indent-4',
@@ -66,8 +70,6 @@
 			(lead || span >= 2) && dropCap
 		]}
 	>
-		{#each paragraphs as paragraph, index (index)}
-			<p>{paragraph}</p>
-		{/each}
+		<Blocks {blocks} skipImageUrl={item.image?.url} />
 	</div>
 {/if}

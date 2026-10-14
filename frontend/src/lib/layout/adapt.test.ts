@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { EditionDetailDto, EditionSummaryDto } from '../api/editions';
-import { layoutFrom, localDateOf, neighbours, sourceNameFor, toEdition } from './adapt';
+import {
+	blocksFrom,
+	imageFrom,
+	layoutFrom,
+	localDateOf,
+	neighbours,
+	sourceNameFor,
+	toEdition
+} from './adapt';
 
 const DETAIL: EditionDetailDto = {
 	id: '0b3a',
@@ -138,5 +146,87 @@ describe('neighbours and local dates', () => {
 	it('computes the local date in a timezone', () => {
 		expect(localDateOf('2026-10-13T02:30:00Z', 'America/New_York')).toBe('2026-10-12');
 		expect(localDateOf('2026-10-13T02:30:00Z', 'UTC')).toBe('2026-10-13');
+	});
+});
+
+describe('the reading fields (ADR-0010)', () => {
+	const entry = (extra: Record<string, unknown>) =>
+		toEdition({
+			...DETAIL,
+			items: [{ ...DETAIL.items[0], ...extra }]
+		} as EditionDetailDto).items[0];
+
+	it('takes type, date, source, summary, author and image from the API', () => {
+		const story = entry({
+			type: 'video',
+			published_at: '2026-10-12T09:40:00Z',
+			source: 'Named by the API',
+			summary: 'A short deck.',
+			author: 'Ana Ruiz',
+			image: { url: 'https://example.com/a.jpg', alt: 'A photo' }
+		});
+		expect(story.type).toBe('video');
+		expect(story.publishedAt).toBe('2026-10-12T09:40:00Z');
+		expect(story.source).toBe('Named by the API');
+		expect(story.summary).toBe('A short deck.');
+		expect(story.byline).toBe('Ana Ruiz');
+		expect(story.image).toEqual({ url: 'https://example.com/a.jpg', alt: 'A photo' });
+	});
+
+	it('falls back to the snapshot for the source and to article for the type', () => {
+		const story = entry({ type: null, source: null });
+		expect(story.type).toBe('article');
+		expect(story.source).toBe('The Long Margin');
+	});
+
+	it('uses the headline as alt text when the image has none', () => {
+		expect(imageFrom({ url: 'https://example.com/a.jpg' }, 'The headline')?.alt).toBe('The headline');
+		expect(imageFrom({ alt: 'no url' }, 'x')).toBeUndefined();
+		expect(imageFrom(null, 'x')).toBeUndefined();
+	});
+});
+
+describe('blocksFrom', () => {
+	it('keeps the six kinds and drops anything else', () => {
+		expect(
+			blocksFrom([
+				{ kind: 'paragraph', text: 'Para' },
+				{ kind: 'heading', level: 3, text: 'Head' },
+				{ kind: 'image', url: 'https://example.com/a.jpg', alt: 'Alt' },
+				{ kind: 'list', ordered: true, items: ['a', 'b'] },
+				{ kind: 'quote', text: 'Quote' },
+				{ kind: 'code', text: 'x = 1' },
+				{ kind: 'video', url: 'https://example.com/v' },
+				'nonsense',
+				{ kind: 'paragraph' },
+				{ kind: 'paragraph', text: '   ' }
+			])
+		).toEqual([
+			{ kind: 'paragraph', text: 'Para' },
+			{ kind: 'heading', level: 3, text: 'Head' },
+			{ kind: 'image', url: 'https://example.com/a.jpg', alt: 'Alt' },
+			{ kind: 'list', ordered: true, items: ['a', 'b'] },
+			{ kind: 'quote', text: 'Quote' },
+			{ kind: 'code', text: 'x = 1' }
+		]);
+	});
+
+	it('clamps heading levels and defaults a missing one', () => {
+		expect(blocksFrom([{ kind: 'heading', level: 99, text: 'a' }])).toEqual([
+			{ kind: 'heading', level: 6, text: 'a' }
+		]);
+		expect(blocksFrom([{ kind: 'heading', text: 'a' }])).toEqual([
+			{ kind: 'heading', level: 2, text: 'a' }
+		]);
+	});
+
+	it('drops empty lists and image blocks without a url', () => {
+		expect(blocksFrom([{ kind: 'list', items: [] }, { kind: 'image' }])).toBeUndefined();
+	});
+
+	it('returns nothing for a missing or malformed body', () => {
+		expect(blocksFrom(undefined)).toBeUndefined();
+		expect(blocksFrom('text')).toBeUndefined();
+		expect(blocksFrom([])).toBeUndefined();
 	});
 });

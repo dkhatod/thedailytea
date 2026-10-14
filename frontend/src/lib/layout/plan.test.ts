@@ -387,7 +387,7 @@ describe('estimating a sheet before it is measured', () => {
 	const story = (chars: number, extra: Partial<EditionItem> = {}): EditionItem => ({
 		...item('a', 0),
 		title: 'A headline of some length',
-		body: ['x'.repeat(chars)],
+		body: [{ kind: 'paragraph', text: 'x'.repeat(chars) }],
 		...extra
 	});
 	const placed = (items: EditionItem[], style: 'grid' | 'lead' = 'grid') => ({
@@ -431,5 +431,26 @@ describe('estimating a sheet before it is measured', () => {
 
 	it('has a fixed height for the back page', () => {
 		expect(estimateSheetHeight(null, false)).toBeGreaterThan(0);
+	});
+});
+
+describe('estimating a sheet with typed blocks', () => {
+	const base = (body: EditionItem['body']): EditionItem => ({
+		...item('a', 0),
+		title: 'A headline',
+		body
+	});
+	const sheet = (entry: EditionItem) =>
+		estimateSheetHeight(
+			{ key: 'a', title: 'A', style: 'grid', span: 12, items: [entry], notices: [], message: null },
+			false
+		);
+
+	it('counts list items as text and ignores image blocks', () => {
+		const prose = sheet(base([{ kind: 'paragraph', text: 'word '.repeat(200) }]));
+		const list = sheet(base([{ kind: 'list', ordered: false, items: Array(40).fill('an item of text') }]));
+		const image = sheet(base([{ kind: 'image', url: 'https://example.com/a.jpg' }]));
+		expect(list).toBeGreaterThan(sheet(base([{ kind: 'paragraph', text: 'short' }])));
+		expect(prose).toBeGreaterThan(image);
 	});
 });

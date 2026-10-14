@@ -57,9 +57,10 @@ describe('the normal edition', () => {
 
 	it('prints each story in full, not an excerpt', () => {
 		const lead = DEMO.items.find((i) => i.sectionKey === 'front' && i.position === 0);
-		const last = lead?.body?.at(-1) ?? '';
-		expect(last.length).toBeGreaterThan(100);
-		expect(page).toContain(last.slice(0, 40));
+		const last = lead?.body?.findLast((block) => block.kind === 'paragraph');
+		const text = last && last.kind === 'paragraph' ? last.text : '';
+		expect(text.length).toBeGreaterThan(100);
+		expect(page).toContain(text.slice(0, 40));
 	});
 
 	it('keeps heading levels in order, never skipping a level', () => {
@@ -168,7 +169,7 @@ describe('hostile content', () => {
 				{
 					...DEMO.items[0],
 					title: '<script>alert(1)</script>',
-					body: ['<img src=x onerror=alert(1)>'],
+					body: [{ kind: 'paragraph', text: '<img src=x onerror=alert(1)>' }],
 					summary: '<b>bold</b>'
 				}
 			],
@@ -189,5 +190,56 @@ describe('hostile content', () => {
 			notices: []
 		};
 		expect(html(hostile)).not.toContain('javascript:');
+	});
+});
+
+describe('body blocks', () => {
+	const withBody = (body: NonNullable<Edition['items'][number]['body']>, extra = {}): string =>
+		html({ ...DEMO, items: [{ ...DEMO.items[0], body, image: undefined, ...extra }], notices: [] });
+
+	it('renders every block kind', () => {
+		const page = withBody([
+			{ kind: 'paragraph', text: 'First paragraph of the story.' },
+			{ kind: 'heading', level: 2, text: 'A section heading' },
+			{ kind: 'list', ordered: true, items: ['one', 'two'] },
+			{ kind: 'list', ordered: false, items: ['red', 'green'] },
+			{ kind: 'quote', text: 'A quoted line.' },
+			{ kind: 'code', text: 'let x = 1;' },
+			{ kind: 'image', url: 'https://example.com/pic.jpg', alt: 'A picture' }
+		]);
+		expect(page).toContain('First paragraph of the story.');
+		expect(page).toMatch(/<h4[^>]*>\s*A section heading/);
+		expect(page).toMatch(/<ol[^>]*>[\s\S]*<li>one<\/li>/);
+		expect(page).toMatch(/<ul[^>]*>[\s\S]*<li>red<\/li>/);
+		expect(page).toMatch(/<blockquote[^>]*>\s*A quoted line\./);
+		expect(page).toMatch(/<pre[^>]*>let x = 1;<\/pre>/);
+		expect(page).toContain('src="https://example.com/pic.jpg"');
+	});
+
+	it('does not repeat the lead image inside the body', () => {
+		const page = withBody(
+			[
+				{ kind: 'paragraph', text: 'Text before.' },
+				{ kind: 'image', url: 'https://example.com/lead.jpg', alt: 'Lead' },
+				{ kind: 'paragraph', text: 'Text after.' }
+			],
+			{ image: { url: 'https://example.com/lead.jpg', alt: 'Lead' } }
+		);
+		expect([...page.matchAll(/src="https:\/\/example\.com\/lead\.jpg"/g)]).toHaveLength(1);
+	});
+
+	it('draws a non-http image as a placeholder, not an <img>', () => {
+		const page = withBody([{ kind: 'image', url: 'javascript:alert(1)', alt: 'Bad' }]);
+		expect(page).not.toContain('javascript:');
+		expect(page).not.toMatch(/<img[^>]*alert/);
+	});
+
+	it('falls back to the summary when an item has no body', () => {
+		const page = html({
+			...DEMO,
+			items: [{ ...DEMO.items[1], body: undefined, summary: 'Only a summary exists.' }],
+			notices: []
+		});
+		expect(page).toContain('Only a summary exists.');
 	});
 });

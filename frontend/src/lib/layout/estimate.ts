@@ -12,11 +12,24 @@ import type { EditionItem } from './types';
 const LINE = 23; // 15px type at 1.55 leading
 const CHARS_PER_LINE = 42; // one column, about 320px
 
+/** Characters and blocks of text a story prints (images are costed separately). */
+function textOf(item: EditionItem): { chars: number; blocks: number } {
+	if (!item.body) {
+		const summary = item.summary ?? '';
+		return { chars: summary.length, blocks: summary ? 1 : 0 };
+	}
+	let chars = 0;
+	for (const block of item.body) {
+		if (block.kind === 'list') chars += block.items.join('').length + block.items.length * 8;
+		else if (block.kind !== 'image') chars += block.text.length;
+	}
+	return { chars, blocks: item.body.length };
+}
+
 function bodyHeight(item: EditionItem, columns: number): number {
-	const paragraphs = item.body ?? (item.summary ? [item.summary] : []);
-	const chars = paragraphs.join('').length;
+	const { chars, blocks } = textOf(item);
 	if (chars === 0) return 0;
-	return Math.ceil(chars / CHARS_PER_LINE / columns) * LINE + paragraphs.length * 10;
+	return Math.ceil(chars / CHARS_PER_LINE / columns) * LINE + blocks * 10;
 }
 
 function storyHeight(item: EditionItem, span: number): number {

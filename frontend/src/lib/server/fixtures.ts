@@ -10,7 +10,7 @@
  * same length so their columns end together, and every section holds a number
  * of stories that fills its rows (see `storySpans`).
  */
-import type { Edition, EditionItem, FrozenLayout, Reason } from '../layout/types';
+import type { BodyBlock, Edition, EditionItem, FrozenLayout, Reason } from '../layout/types';
 
 const REASONS: Reason[] = [
 	{ kind: 'included', code: 'matched_feed', params: {} },
@@ -19,6 +19,15 @@ const REASONS: Reason[] = [
 	{ kind: 'included', code: 'rank_newest', params: {} }
 ];
 
+/** A body is written as plain strings (paragraphs) or as typed blocks. */
+type SampleBody = Array<string | BodyBlock>;
+
+function blocks(body: SampleBody): BodyBlock[] {
+	return body.map((entry) =>
+		typeof entry === 'string' ? ({ kind: 'paragraph', text: entry } as const) : entry
+	);
+}
+
 function item(
 	sectionKey: string,
 	position: number,
@@ -26,7 +35,7 @@ function item(
 	title: string,
 	source: string,
 	publishedAt: string,
-	extra: Partial<EditionItem> = {}
+	{ body, ...extra }: Omit<Partial<EditionItem>, 'body'> & { body?: SampleBody } = {}
 ): EditionItem {
 	return {
 		sectionKey,
@@ -37,6 +46,7 @@ function item(
 		publishedAt,
 		source,
 		reasons: REASONS,
+		...(body ? { body: blocks(body) } : {}),
 		...extra
 	};
 }
@@ -138,8 +148,15 @@ const demoItems: EditionItem[] = [
 			byline: 'Dana Okafor',
 			body: [
 				'Most openings begin by announcing that something is about to be said. “In this essay I want to explore…” “It is worth considering…” Delete the announcement and begin where the sentence you would say aloud begins.',
-				'Okafor’s test is simple: read the paragraph to a friend. Wherever you would skip a sentence out loud, skip it on the page too. The three examples she works through lose between a quarter and a third of their words and gain a clear voice for the first time.',
-				'She is not against warmth or setup. A reader sometimes needs a moment of orientation, which tells them where they are. What to cut is throat-clearing, which only tells them the writer is about to begin.'
+				{ kind: 'heading', level: 3, text: 'The read-aloud test' },
+				'Okafor’s test is simple: read the paragraph to a friend. Wherever you would skip a sentence out loud, skip it on the page too.',
+				{
+					kind: 'list',
+					ordered: false,
+					items: ['Cut the announcement.', 'Start at the second sentence.', 'Keep one idea per paragraph.']
+				},
+				{ kind: 'quote', text: 'If you would not say it, do not print it.' },
+				'The three examples she works through lose between a quarter and a third of their words and gain a clear voice for the first time.'
 			]
 		}
 	),

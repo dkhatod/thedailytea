@@ -70,3 +70,22 @@ test('a paper that is not the caller\'s is a 404', async ({ page }) => {
 	const response = await page.goto('/papers/11111111-1111-4111-8111-111111111111/editions/1');
 	expect(response?.status()).toBe(404);
 });
+
+test('renders the reading fields and body blocks from the API', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/editions/2`);
+	const lead = page.locator('#story-front-0');
+	await expect(lead.getByText('A one-line deck for the lead.')).toBeVisible();
+	await expect(lead.getByText('By Jordan Pike')).toBeVisible();
+	await expect(lead.getByText('The opening paragraph of the lead story.')).toBeVisible();
+	await expect(lead.getByRole('heading', { level: 4, name: 'What happens next' })).toBeVisible();
+	await expect(lead.getByRole('listitem').filter({ hasText: 'Second step' })).toBeVisible();
+	await expect(lead.locator('blockquote')).toHaveText('A line worth quoting.');
+	await expect(lead.locator('pre')).toHaveText('run --now');
+});
+
+test('draws the lead image once and drops an unknown block kind', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/editions/2`);
+	const lead = page.locator('#story-front-0');
+	await expect(lead.locator('img[src="https://example.com/lead.jpg"]')).toHaveCount(1);
+	await expect(lead.getByText('ignored')).toHaveCount(0);
+});

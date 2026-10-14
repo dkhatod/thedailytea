@@ -45,8 +45,23 @@ const DETAILS = {
 			{
 				section_key: 'front',
 				position: 0,
+				type: 'article',
 				title: 'Second edition lead story',
 				url: 'https://example.com/second',
+				published_at: '2026-10-13T09:30:00+00:00',
+				source: 'New River Dispatch',
+				summary: 'A one-line deck for the lead.',
+				author: 'Jordan Pike',
+				image: { url: 'https://example.com/lead.jpg', alt: 'The lead photograph' },
+				body: [
+					{ kind: 'paragraph', text: 'The opening paragraph of the lead story.' },
+					{ kind: 'image', url: 'https://example.com/lead.jpg', alt: 'The lead photograph' },
+					{ kind: 'heading', level: 2, text: 'What happens next' },
+					{ kind: 'list', ordered: false, items: ['First step', 'Second step'] },
+					{ kind: 'quote', text: 'A line worth quoting.' },
+					{ kind: 'code', text: 'run --now' },
+					{ kind: 'video', url: 'https://example.com/ignored' }
+				],
 				reasons: reason('new-river')
 			},
 			{

@@ -54,8 +54,8 @@ export interface EditionItem {
 	byline?: string;
 	/** Shown only when present. The payload key is not defined in the docs yet. */
 	summary?: string;
-	/** Full story text, one string per paragraph, for the lead story. */
-	body?: string[];
+	/** The full text, as typed blocks in document order (ADR-0010). */
+	body?: BodyBlock[];
 	/** A line worth setting apart, drawn in a boxed pull quote. */
 	pullQuote?: string;
 	/** A photo or video still. Without `url` a labelled placeholder is drawn. */
@@ -64,6 +64,15 @@ export interface EditionItem {
 	durationMinutes?: number;
 	reasons: Reason[];
 }
+
+/** The closed set of body block kinds the RSS plugin emits (ADR-0010 §1). */
+export type BodyBlock =
+	| { kind: 'paragraph'; text: string }
+	| { kind: 'heading'; level: number; text: string }
+	| { kind: 'image'; url: string; alt?: string }
+	| { kind: 'list'; ordered: boolean; items: string[] }
+	| { kind: 'quote'; text: string }
+	| { kind: 'code'; text: string };
 
 export interface ItemImage {
 	url?: string;

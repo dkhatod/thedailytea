@@ -30,6 +30,16 @@ export interface EditionItemEntryDto {
 	title: string | null;
 	url: string | null;
 	reasons: Record<string, unknown>[];
+	/** Added by ADR-0010; absent on an older API. */
+	type?: string | null;
+	published_at?: string | null;
+	source?: string | null;
+	summary?: string | null;
+	/** `payload.body`: typed blocks, validated by `blocksFrom`. */
+	body?: Record<string, unknown>[] | null;
+	author?: string | null;
+	/** `payload.image`: `{url, alt?}`. */
+	image?: Record<string, unknown> | null;
 }
 
 /** `GET /v1/editions/{id}`. */
