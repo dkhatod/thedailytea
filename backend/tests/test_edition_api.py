@@ -73,7 +73,9 @@ async def _auth_cookie(client: httpx.AsyncClient, session: AsyncSession, user_id
             "INSERT INTO sessions (user_id, token_hash, expires_at)"
             " VALUES (:u, CAST(:h AS bytea), :e)"
         ),
-        {"u": user_id, "h": digest, "e": NOW + timedelta(days=1)},
+        # Expires on the *real* clock: `NOW` is a fixed compose timestamp,
+        # so `NOW + 1d` went stale and every request 401'd (session_expired).
+        {"u": user_id, "h": digest, "e": datetime.now(UTC) + timedelta(days=1)},
     )
     await session.commit()
     client.cookies.set(COOKIE, raw)
