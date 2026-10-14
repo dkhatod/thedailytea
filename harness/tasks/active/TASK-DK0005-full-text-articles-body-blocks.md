@@ -4,7 +4,7 @@ title: "full-text articles: body blocks in RSS plugin + editions API (#30)"
 owner: "Dhruv Khatod"
 branch: "feat/full-text-articles"
 base: "c2c008e56ac8cc336b16b9bd7d6fe2c9ae7e477f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-14"
@@ -674,31 +674,59 @@ Expected: the gate runs `make verify-fast` and accepts the transition.
   cut from main `c2c008e`. Live Substack feed verified to carry full content
   in `content:encoded`; ElementTree rejects a real body → `html.parser` chosen.
   Feed full-content checker spun out to issue #33.
+- 2026-10-14: Task 1 — `html_to_blocks` converter (10 tests). Plan's
+  list-flattening code had two bugs (inner `</ul>` closed the outer list;
+  `_item` text never reached `_list["items"]`); fixed with a nesting-depth
+  counter and direct append to `items`.
+- 2026-10-14: Task 2 — body wired into `_item`/`_rss_item`/`_atom_entry`;
+  excerpt-only and summary-only entries are dropped; `payload.image` from the
+  first image block. 23 tests pass.
+- 2026-10-14: Task 3 — `EditionItemEntry` gains type, published_at, source,
+  summary, body, author, image; `_source_name` resolves the display name via
+  the `matched_feed` reason; `seed_item` fixture takes a payload. 12 edition
+  API tests pass.
+- 2026-10-14: Task 4 — `get_edition` declared `response_model=EditionDetailResponse`
+  (the route returned a bare JSONResponse, so the Edition models were absent
+  from the spec entirely); `make docs-openapi` regenerated `openapi.json` and
+  the TS client with all 12 fields. `make verify-fast` green (388 passed).
 
 ## Recall
-<!-- `harness recall --domain D --for TASK-DK0005` appends one `### ` line per domain.
-     The gate (check --fail-on-seam) requires a line per touched seam domain. -->
+### api
+- [INBOX] (api, candidate:import-linter,layering) Importing a repository directly in the API layer failed the import-linter contract: entry points may not touch repositories
 
 ## Artifacts
 - `docs/adr/0010-full-text-articles-body-blocks.md`
-- `plugins/rss/rss/__init__.py`, `backend/app/api/v1/editions.py`,
-  `backend/app/schemas/editions.py`
+- `plugins/rss/rss/__init__.py` (`html_to_blocks`, body wiring)
+- `backend/app/api/v1/editions.py`, `backend/app/schemas/editions.py`
+- `backend/tests/test_rss_body.py`, `backend/tests/test_plugin_rss.py`,
+  `backend/tests/test_edition_api.py`, `backend/tests/compose_fixtures.py`
+- `openapi.json`, `frontend/src/lib/api/generated/client.ts` (regenerated)
 
 ## Claims
 <!-- Structured, verifiable assertions. Fill in at terminal status.
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
 - kind: command_ran
+  command: uv run pytest backend/tests/test_rss_body.py backend/tests/test_plugin_rss.py backend/tests/test_edition_api.py -q
+  result: 45 passed
+- kind: gate_passed
   command: make verify-fast
-  result: pass
+  result: pass (ruff, pyrefly, import-linter, pytest 388 passed, svelte-check 0 errors)
+- kind: criterion_met
+  command: python3 -c "import json; spec=json.load(open('openapi.json')); print(sorted(spec['components']['schemas']['EditionItemEntry']['properties']))"
+  result: all 12 fields present (type, published_at, source, summary, body, author, image + existing)
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** READY_FOR_REVIEW — all 4 tasks done, 5 commits on
+  `feat/full-text-articles`, `make verify-fast` green, OpenAPI client
+  regenerated with the reading fields.
+- **Next action:** human review; on merge, move this file to
+  `harness/tasks/done/`. Reader frontend mapping is a follow-up after
+  issue #18 merges (communicate the block schema to the reader author).
+- **PR:** pending (branch `feat/full-text-articles`)
+- **Merge commit:** —
 
 ## Verification
 
