@@ -5,11 +5,14 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from urllib.parse import urlsplit
 
-from fastapi import Request
+from fastapi import Cookie, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
-from app.core.auth.errors import OriginMismatchError
+from app.core.auth.errors import OriginMismatchError, SessionRevokedError
+from app.core.auth.service import AuthenticatedUser, verify_session
+
+SESSION_COOKIE = "tdt_session"
 
 
 def get_settings(request: Request) -> Settings:
@@ -68,3 +71,20 @@ def require_same_origin(request: Request) -> None:
     host = request.headers.get("x-forwarded-host") or request.headers.get("host")
     if urlsplit(origin).netloc != host:
         raise OriginMismatchError()
+
+
+async def current_user(
+    session: AsyncSession = Depends(get_session),
+    token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> AuthenticatedUser:
+    """The user behind the `tdt_session` cookie, or 401.
+
+    Every authenticated route depends on this. `verify_session` slides the
+    idle expiry, so the touch is committed here, before the route's own work.
+    Shared with TASK-DK0003's edition routes: one dependency, not two.
+    """
+    if not token:
+        raise SessionRevokedError("not signed in")
+    user = await verify_session(session, token)
+    await session.commit()
+    return user

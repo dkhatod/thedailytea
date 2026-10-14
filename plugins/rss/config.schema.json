@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RSS / Atom feed",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["url"],
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "title": "Feed URL",
+      "description": "An RSS or Atom feed. For a Substack, https://<name>.substack.com/feed."
+    }
+  }
+}

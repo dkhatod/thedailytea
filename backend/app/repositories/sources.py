@@ -1,0 +1,218 @@
+"""User-scoped source queries (docs/schema.md §3.3, docs/data-model.md §4).
+
+`sources` is user configuration; `source_state` is the worker's bookkeeping
+and carries no `user_id`, so every statement on it is scoped through a join or
+sub-select on `sources.user_id`.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import uuid
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.engine import RowMapping
+
+from app.repositories.base import BaseRepository
+from app.repositories.errors import NotFoundError
+
+ALIAS_MAX = 32
+
+
+@dataclass(frozen=True)
+class Source:
+    id: uuid.UUID
+    plugin_id: str
+    name: str
+    config: dict[str, Any]
+    tags: list[str]
+    enabled: bool
+    archived: bool
+    health: str
+    consecutive_failures: int
+
+
+@dataclass(frozen=True)
+class LinkedSource:
+    """A source as one paper sees it: with its alias, priority and mute flag."""
+
+    source: Source
+    alias: str
+    priority: int
+    muted: bool
+    last_run_status: str | None
+    last_run_error: str | None
+    last_run_at: dt.datetime | None
+
+
+class SourceRepository(BaseRepository):
+    async def create_or_unarchive(
+        self,
+        *,
+        plugin_id: str,
+        name: str,
+        config: dict[str, Any],
+        config_hash: str,
+        tags: list[str],
+    ) -> tuple[uuid.UUID, bool]:
+        """Insert a source, or revive the one with the same config.
+
+        The unique index on `(user_id, plugin_id, config_hash)` is total, so a
+        refollow un-archives the existing row instead of adding a duplicate
+        (docs/data-model.md §4). Returns `(id, created)`.
+        """
+        row = await self._session.execute(
+            text(
+                "INSERT INTO sources (user_id, plugin_id, name, config, config_hash, tags)"
+                " VALUES (:user_id, :plugin_id, :name, CAST(:config AS jsonb), :hash, :tags)"
+                " ON CONFLICT (user_id, plugin_id, config_hash) DO UPDATE"
+                " SET archived_at = NULL, enabled = true"
+                " RETURNING id, (xmax = 0) AS created"
+            ),
+            {
+                "user_id": self.user_id,
+                "plugin_id": plugin_id,
+                "name": name,
+                "config": json.dumps(config),
+                "hash": config_hash,
+                "tags": tags,
+            },
+        )
+        record = row.mappings().one()
+        await self._session.execute(
+            text("INSERT INTO source_state (source_id) VALUES (:id) ON CONFLICT DO NOTHING"),
+            {"id": record["id"]},
+        )
+        return record["id"], bool(record["created"])
+
+    async def get(self, source_id: uuid.UUID) -> Source:
+        row = await self._session.execute(
+            text(
+                "SELECT s.id, s.plugin_id, s.name, s.config, s.tags, s.enabled,"
+                " s.archived_at IS NOT NULL AS archived,"
+                " coalesce(st.health, 'unknown') AS health,"
+                " coalesce(st.consecutive_failures, 0) AS consecutive_failures"
+                " FROM sources s LEFT JOIN source_state st ON st.source_id = s.id"
+                " WHERE s.id = :id AND s.user_id = :user_id"
+            ),
+            {"id": source_id, "user_id": self.user_id},
+        )
+        record = row.mappings().first()
+        if record is None:
+            raise NotFoundError("source")
+        return _source(record)
+
+    async def link(self, *, profile_id: uuid.UUID, source_id: uuid.UUID, alias: str) -> str:
+        """Link a source to a paper and return its alias in that paper.
+
+        Already linked: the existing alias is kept. A taken alias gets a
+        numeric suffix (`name-2`, `name-3`, ...). The composite foreign keys
+        reject a paper or source that belongs to another user.
+        """
+        existing = await self._session.execute(
+            text(
+                "SELECT source_id, alias FROM profile_sources"
+                " WHERE profile_id = :profile_id AND user_id = :user_id"
+            ),
+            {"profile_id": profile_id, "user_id": self.user_id},
+        )
+        taken: set[str] = set()
+        for record in existing.mappings():
+            if record["source_id"] == source_id:
+                return record["alias"]
+            taken.add(record["alias"])
+
+        chosen = alias
+        n = 2
+        while chosen in taken:
+            suffix = f"-{n}"
+            chosen = f"{alias[: ALIAS_MAX - len(suffix)]}{suffix}"
+            n += 1
+
+        await self._session.execute(
+            text(
+                "INSERT INTO profile_sources (profile_id, source_id, alias, user_id)"
+                " VALUES (:profile_id, :source_id, :alias, :user_id)"
+            ),
+            {
+                "profile_id": profile_id,
+                "source_id": source_id,
+                "alias": chosen,
+                "user_id": self.user_id,
+            },
+        )
+        return chosen
+
+    async def list_for_profile(self, profile_id: uuid.UUID) -> list[LinkedSource]:
+        """The paper's live sources with their latest run, in alias order."""
+        rows = await self._session.execute(
+            text(
+                "SELECT s.id, s.plugin_id, s.name, s.config, s.tags, s.enabled,"
+                " s.archived_at IS NOT NULL AS archived,"
+                " coalesce(st.health, 'unknown') AS health,"
+                " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
+                " ps.alias, ps.priority, ps.muted,"
+                " r.status AS run_status, r.error_code AS run_error, r.started_at AS run_at"
+                " FROM profile_sources ps"
+                " JOIN sources s ON s.id = ps.source_id AND s.user_id = ps.user_id"
+                " LEFT JOIN source_state st ON st.source_id = s.id"
+                " LEFT JOIN LATERAL ("
+                "   SELECT status, error_code, started_at FROM source_runs"
+                "   WHERE source_id = s.id AND user_id = :user_id"
+                "   ORDER BY started_at DESC LIMIT 1"
+                " ) r ON true"
+                " WHERE ps.profile_id = :profile_id AND ps.user_id = :user_id"
+                " AND s.archived_at IS NULL"
+                " ORDER BY ps.alias"
+            ),
+            {"profile_id": profile_id, "user_id": self.user_id},
+        )
+        return [
+            LinkedSource(
+                source=_source(record),
+                alias=record["alias"],
+                priority=record["priority"],
+                muted=record["muted"],
+                last_run_status=record["run_status"],
+                last_run_error=record["run_error"],
+                last_run_at=record["run_at"],
+            )
+            for record in rows.mappings()
+        ]
+
+    async def record_outcome(self, source_id: uuid.UUID, *, ok: bool) -> None:
+        """Update fetch health after an ingest (docs/plugins.md §6).
+
+        Three consecutive failures mark the source `failed`; one or two,
+        `degraded`. A success resets the count.
+        """
+        await self._session.execute(
+            text(
+                "UPDATE source_state SET"
+                " consecutive_failures ="
+                "   CASE WHEN :ok THEN 0 ELSE consecutive_failures + 1 END,"
+                " health = CASE WHEN :ok THEN 'ok'"
+                "   WHEN consecutive_failures + 1 >= 3 THEN 'failed' ELSE 'degraded' END"
+                " WHERE source_id = ("
+                "   SELECT id FROM sources WHERE id = :id AND user_id = :user_id"
+                " )"
+            ),
+            {"id": source_id, "user_id": self.user_id, "ok": ok},
+        )
+
+
+def _source(record: RowMapping) -> Source:
+    return Source(
+        id=record["id"],
+        plugin_id=record["plugin_id"],
+        name=record["name"],
+        config=record["config"],
+        tags=list(record["tags"]),
+        enabled=record["enabled"],
+        archived=record["archived"],
+        health=record["health"],
+        consecutive_failures=record["consecutive_failures"],
+    )

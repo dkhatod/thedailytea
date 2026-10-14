@@ -1,0 +1,222 @@
+"""Ingest one source into the pool (docs/plugins.md §2, §6; user-flows §2).
+
+Runs only in the worker. Calls the plugin's `fetch(ctx, config)` through the
+shared fetch layer, validates each item, and appends a version when content
+changed (`app.composition.versions`). Every run writes a `source_runs` row.
+
+**Fail small.** Nothing a plugin does — a typed failure, a timeout, a network
+error, an exception — escapes `run_ingest`. It becomes a `failed` run and a
+health change on that one source.
+
+**No content in logs.** Log lines carry ids, counts and error codes only.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import logging
+import time
+import uuid
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.composition.versions import content_hash, should_insert_version
+from app.core.sources.canonical import CANONICAL_URL_VERSION, canonical_url
+from app.plugins.host import LoadedPlugin
+from app.plugins.sdk import TypedFailure
+from app.repositories.pool import PoolRepository
+from app.repositories.sources import SourceRepository
+
+logger = logging.getLogger("app.ingest")
+
+# `content_hash_version` on item_versions: bump when STABLE_FIELDS changes.
+CONTENT_HASH_VERSION = 1
+_DETAIL_MAX = 200
+
+
+def _utcnow() -> dt.datetime:
+    return dt.datetime.now(dt.UTC)
+
+
+def _no_log(*_: object, **__: object) -> None:
+    return None
+
+
+@dataclass
+class HostContext:
+    """The `FetchContext` the host hands a plugin (app.plugins.sdk)."""
+
+    http: httpx.AsyncClient
+    state: Mapping[str, object] = field(default_factory=dict)
+    log: Callable[..., None] = _no_log
+    now: Callable[[], dt.datetime] = _utcnow
+
+
+@dataclass(frozen=True)
+class IngestResult:
+    source_id: uuid.UUID
+    status: str  # ok | partial | failed
+    error_code: str | None
+    items_seen: int
+    items_new: int
+    items_invalid: int
+
+
+def _valid(item: object) -> bool:
+    """The envelope check (docs/plugins.md §3). Invalid items are dropped and counted."""
+    if not isinstance(item, dict):
+        return False
+    published = item.get("published_at")
+    return (
+        isinstance(item.get("type"), str)
+        and bool(item["type"])
+        and isinstance(item.get("schema_version"), int)
+        and item["schema_version"] >= 1
+        and isinstance(item.get("external_id"), str)
+        and bool(item["external_id"].strip())
+        and isinstance(item.get("title", ""), str)
+        and isinstance(item.get("url", ""), str)
+        and isinstance(item.get("payload"), dict)
+        and (
+            published is None
+            or (isinstance(published, dt.datetime) and published.tzinfo is not None)
+        )
+    )
+
+
+async def _call_plugin(
+    plugin: LoadedPlugin, ctx: HostContext, config: dict[str, Any]
+) -> list[Any] | TypedFailure:
+    try:
+        result = await asyncio.wait_for(
+            plugin.module.fetch(ctx, config), timeout=plugin.manifest.timeout_s
+        )
+    except (TimeoutError, httpx.TimeoutException):
+        return TypedFailure("timeout", "fetch timed out")
+    except httpx.TransportError as exc:
+        return TypedFailure("unreachable", type(exc).__name__)
+    except Exception as exc:  # fail small: a plugin crash is a typed failure
+        return TypedFailure("plugin_crash", type(exc).__name__)
+    if isinstance(result, TypedFailure):
+        return result
+    if not isinstance(result, list):
+        return TypedFailure("schema_violation", "fetch returned neither items nor a failure")
+    return result
+
+
+async def run_ingest(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    source_id: uuid.UUID,
+    plugins: Mapping[str, LoadedPlugin],
+    http: httpx.AsyncClient,
+    now: Callable[[], dt.datetime] = _utcnow,
+) -> IngestResult:
+    """Fetch one source and write what changed. The caller commits."""
+    sources = SourceRepository(session, user_id=user_id)
+    pool = PoolRepository(session, user_id=user_id)
+    source = await sources.get(source_id)
+
+    clock = time.monotonic()
+    run_id = await pool.start_run(source_id, started_at=now())
+
+    plugin = plugins.get(source.plugin_id)
+    if plugin is None:
+        outcome: list[Any] | TypedFailure = TypedFailure(
+            "plugin_crash", f"plugin not loaded: {source.plugin_id}"
+        )
+    elif not source.enabled or source.archived:
+        outcome = TypedFailure("schema_violation", "source is disabled")
+    else:
+        outcome = await _call_plugin(plugin, HostContext(http=http, now=now), dict(source.config))
+
+    seen = new = invalid = 0
+    error_code: str | None = None
+    error_detail: str | None = None
+    if isinstance(outcome, TypedFailure):
+        status = "failed"
+        error_code, error_detail = outcome.kind, outcome.detail[:_DETAIL_MAX]
+    else:
+        fetched_at = now()
+        external_ids: set[str] = set()
+        for raw in outcome:
+            seen += 1
+            if not _valid(raw):
+                invalid += 1
+                continue
+            external_id = raw["external_id"].strip()
+            if external_id in external_ids:
+                continue  # the feed listed the same entry twice
+            external_ids.add(external_id)
+            if await _store(pool, source_id, external_id, raw, fetched_at):
+                new += 1
+        status = "partial" if invalid else "ok"
+
+    await pool.finish_run(
+        run_id,
+        status=status,
+        finished_at=now(),
+        duration_ms=int((time.monotonic() - clock) * 1000),
+        items_seen=seen,
+        items_new=new,
+        items_invalid=invalid,
+        error_code=error_code,
+        error_detail=error_detail,
+    )
+    await sources.record_outcome(source_id, ok=status != "failed")
+    logger.info(
+        "ingest source=%s status=%s error=%s seen=%d new=%d invalid=%d",
+        source_id,
+        status,
+        error_code,
+        seen,
+        new,
+        invalid,
+    )
+    return IngestResult(source_id, status, error_code, seen, new, invalid)
+
+
+async def _store(
+    pool: PoolRepository,
+    source_id: uuid.UUID,
+    external_id: str,
+    raw: dict[str, Any],
+    fetched_at: dt.datetime,
+) -> bool:
+    """Append a version if the content changed. True when a version was written."""
+    title = raw.get("title") or None
+    url = raw.get("url") or None
+    published_at = raw.get("published_at")
+    hashed = {
+        **raw["payload"],
+        "type": raw["type"],
+        "title": title,
+        "url": url,
+        "published_at": published_at.isoformat() if published_at else None,
+    }
+    digest = content_hash(hashed)
+    item_id = await pool.item_id(source_id, external_id)
+    if not should_insert_version(new_hash=digest, latest_hash=await pool.latest_hash(item_id)):
+        return False
+    canonical = canonical_url(url)
+    await pool.insert_version(
+        item_id=item_id,
+        type=raw["type"],
+        schema_version=raw["schema_version"],
+        title=title,
+        url=url,
+        canonical_url=canonical,
+        canonical_url_version=CANONICAL_URL_VERSION if canonical else None,
+        published_at=published_at,
+        payload=raw["payload"],
+        content_hash=digest,
+        content_hash_version=CONTENT_HASH_VERSION,
+        fetched_at=fetched_at,
+    )
+    return True

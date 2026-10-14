@@ -8,7 +8,13 @@ from fastapi import APIRouter, Cookie, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import client_address, get_session, get_settings, require_same_origin
+from app.api.deps import (
+    SESSION_COOKIE,
+    client_address,
+    get_session,
+    get_settings,
+    require_same_origin,
+)
 from app.config import Settings
 from app.core.auth.sessions import ABSOLUTE_TTL
 from app.services.login import count_login_attempt, login, logout
@@ -16,8 +22,6 @@ from app.services.signup import signup
 from app.services.throttle import check_signup_rate
 
 router = APIRouter(prefix="/v1", tags=["auth"], dependencies=[Depends(require_same_origin)])
-
-SESSION_COOKIE = "tdt_session"
 
 
 def set_session_cookie(response: Response, settings: Settings, token: str) -> None:

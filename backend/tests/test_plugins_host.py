@@ -154,8 +154,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_repo_builtin_rss_plugin_loads() -> None:
-    """Step 7's actual purpose: the host loads the repo's first-party plugin
-    and the stub fetch returns a typed failure, not an exception."""
+    """The host loads the repo's first-party plugin, and a bad config is a
+    typed failure, not an exception. Parsing is covered in test_plugin_rss.py."""
     loaded, skipped = PluginHost(REPO_ROOT / "plugins").discover()
     assert skipped == []
     assert [p.manifest.id for p in loaded] == ["rss"]
@@ -163,4 +163,4 @@ def test_repo_builtin_rss_plugin_loads() -> None:
     assert rss.manifest.produces == ("article@1",)
     result = asyncio.run(rss.module.fetch(None, {}))
     assert isinstance(result, TypedFailure)
-    assert result.kind == "unreachable"
+    assert result.kind == "schema_violation"

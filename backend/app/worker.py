@@ -14,16 +14,21 @@ import json
 import logging
 import os
 import signal
+import socket
 import time
 import uuid
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app import db
 from app.config import Settings, load_settings
+from app.fetch import build_client
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
 
 RUN_WORKER_ENV = "RUN_WORKER"
@@ -34,7 +39,9 @@ logger = logging.getLogger("app.worker")
 
 def worker_id() -> str:
     """Stable per-process identity: <hostname>:<pid>."""
-    return f"{os.uname().nodename}:{os.getpid()}"
+    # `socket.gethostname()`, not `os.uname()`: the latter does not exist on
+    # Windows, where contributors run the worker natively.
+    return f"{socket.gethostname()}:{os.getpid()}"
 
 
 def register_plugins(
@@ -85,20 +92,45 @@ def run_once(settings: Settings, builtin_dir: Path, plugins_dir: Path | None) ->
         finally:
             await engine.dispose()
 
-    asyncio.run(_beat_and_close())
+    asyncio.run(_beat_and_close(), loop_factory=db.event_loop_factory())
+
+
+def _job_profile_id(payload: object) -> uuid.UUID:
+    """The paper a compose job is for.
+
+    `jobs.payload` is `jsonb`, so psycopg hands it over as a `dict` already; a
+    `str` is accepted too, in case a caller or driver returns raw JSON.
+    """
+    data = json.loads(payload) if isinstance(payload, (str, bytes)) else payload
+    if not isinstance(data, dict):
+        raise TypeError("job payload is not an object")
+    return uuid.UUID(data["profile_id"])
 
 
 async def work_tick(
-    session_factory: async_sessionmaker, wid: str, now: datetime | None = None
+    session_factory: async_sessionmaker,
+    wid: str,
+    now: datetime | None = None,
+    *,
+    plugins: Mapping[str, LoadedPlugin] | None = None,
+    http: httpx.AsyncClient | None = None,
 ) -> None:
     """One claim loop pass: reap stale running jobs, then run every claimable
     compose job for every user that has one.
 
     The claim is committed before the job runs: a crash mid-compose then
     leaves a `running` row the reaper recovers, never a lost job.
+
+    With `plugins`, each compose first fetches the paper's sources
+    (`refresh_profile_sources`, bounded by its own deadline), so a manual
+    edition includes posts published since the last fetch (ADR-0009). A source
+    that fails or runs out of time degrades its own slot; the compose still
+    runs. `http` is the shared fetch-layer client; one is built for the tick
+    when it is not given.
     """
     from app.services.compose import ComposeService
     from app.services.jobs import claim_next, finish_job, reap_stale_running
+    from app.services.refresh import refresh_profile_sources
 
     now = now or datetime.now(UTC)
     async with session_factory() as session:
@@ -123,7 +155,7 @@ async def work_tick(
                 text("SELECT payload FROM jobs WHERE id = :id"), {"id": job_id}
             )
             try:
-                profile_id = uuid.UUID(json.loads(payload)["profile_id"])
+                profile_id = _job_profile_id(payload)
             except (TypeError, ValueError, KeyError):
                 logger.warning("job %s has an unparseable payload", job_id)
                 await finish_job(
@@ -136,6 +168,17 @@ async def work_tick(
                 )
                 await session.commit()
                 continue
+            # End the read transaction before the (possibly slow) fetch.
+            await session.commit()
+            if plugins is not None:
+                async with _fetch_client(http) as client:
+                    await refresh_profile_sources(
+                        session_factory,
+                        user_id=user_id,
+                        profile_id=profile_id,
+                        plugins=plugins,
+                        http=client,
+                    )
             try:
                 edition_id = await ComposeService(session).compose(
                     profile_id, now=now, trigger="manual"
@@ -164,18 +207,35 @@ async def work_tick(
             await session.commit()
 
 
+@asynccontextmanager
+async def _fetch_client(http: httpx.AsyncClient | None) -> AsyncIterator[httpx.AsyncClient]:
+    """The caller's client, or a fresh fetch-layer client closed afterwards."""
+    if http is not None:
+        yield http
+        return
+    async with build_client() as client:
+        yield client
+
+
 def work_tick_blocking(
-    session_factory: async_sessionmaker, wid: str, now: datetime | None = None
+    session_factory: async_sessionmaker,
+    wid: str,
+    now: datetime | None = None,
+    *,
+    plugins: Mapping[str, LoadedPlugin] | None = None,
 ) -> None:
     import asyncio
 
-    asyncio.run(work_tick(session_factory, wid, now=now))
+    asyncio.run(
+        work_tick(session_factory, wid, now=now, plugins=plugins),
+        loop_factory=db.event_loop_factory(),
+    )
 
 
 def beat_once_blocking(engine: AsyncEngine, wid: str) -> None:
     import asyncio
 
-    asyncio.run(beat_once(engine, wid))
+    asyncio.run(beat_once(engine, wid), loop_factory=db.event_loop_factory())
 
 
 def worker_main() -> None:
@@ -189,10 +249,12 @@ def worker_main() -> None:
 
     setup_logging()
     wid = worker_id()
-    builtin_dir = Path(__file__).resolve().parents[3] / "plugins"
+    # backend/app/worker.py -> parents[2] is the repository (or /app) root.
+    builtin_dir = Path(__file__).resolve().parents[2] / "plugins"
     plugins_dir = settings.plugins_dir
     logger.info("worker booting: id=%s", wid)
-    register_plugins(builtin_dir, plugins_dir)
+    loaded, _ = register_plugins(builtin_dir, plugins_dir)
+    plugins = {p.manifest.id: p for p in loaded}
     engine = db.create_async_engine_from_settings(settings)
 
     stop = {"flag": False}
@@ -207,7 +269,7 @@ def worker_main() -> None:
     try:
         while not stop["flag"]:
             beat_once_blocking(engine, wid)
-            work_tick_blocking(session_factory, wid)
+            work_tick_blocking(session_factory, wid, plugins=plugins)
             for _ in range(HEARTBEAT_INTERVAL_S):
                 if stop["flag"]:
                     break
@@ -215,7 +277,7 @@ def worker_main() -> None:
     finally:
         import asyncio
 
-        asyncio.run(engine.dispose())
+        asyncio.run(engine.dispose(), loop_factory=db.event_loop_factory())
     logger.info("worker stopping: id=%s", wid)
 
 

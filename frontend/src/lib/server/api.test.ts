@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldFor, messageFor, postAuth } from './api';
+import { apiFetch, fieldFor, messageFor, postAuth } from './api';
 
 interface Stubbed {
 	event: Parameters<typeof postAuth>[0];
@@ -103,5 +103,54 @@ describe('messageFor / fieldFor', () => {
 	it('maps codes to form fields', () => {
 		expect(fieldFor('username_taken')).toBe('username');
 		expect(fieldFor('rate_limited')).toBeUndefined();
+	});
+});
+
+describe('apiFetch', () => {
+	function apiEvent(response: { status: number; body?: unknown }, session = 'tok') {
+		const init: RequestInit[] = [];
+		const event = {
+			fetch: async (_url: RequestInfo | URL, i?: RequestInit) => {
+				init.push(i ?? {});
+				return new Response(JSON.stringify(response.body ?? {}), { status: response.status });
+			},
+			url: new URL('https://tea.example/home'),
+			request: new Request('https://tea.example/home', {
+				headers: { origin: 'https://tea.example' }
+			}),
+			cookies: { get: () => session }
+		} as unknown as Parameters<typeof apiFetch>[0];
+		return { event, init };
+	}
+
+	it('forwards the session cookie and the CSRF headers', async () => {
+		const { event, init } = apiEvent({ status: 201, body: { alias: 'demo' } });
+		const result = await apiFetch(event, '/v1/sources/substack', {
+			method: 'POST',
+			body: { handle_or_url: 'demo' }
+		});
+		expect(result).toEqual({ ok: true, status: 201, data: { alias: 'demo' } });
+		const headers = init[0].headers as Record<string, string>;
+		expect(headers.cookie).toBe('tdt_session=tok');
+		expect(headers.origin).toBe('https://tea.example');
+		expect(headers['x-forwarded-host']).toBe('tea.example');
+		expect(headers['content-type']).toBe('application/json');
+		expect(init[0].method).toBe('POST');
+	});
+
+	it('returns the problem code on failure', async () => {
+		const { event } = apiEvent({ status: 422, body: { code: 'invalid_source' } });
+		expect(await apiFetch(event, '/v1/sources/substack')).toEqual({
+			ok: false,
+			status: 422,
+			code: 'invalid_source'
+		});
+	});
+
+	it('reports a missing route as not available', async () => {
+		const { event } = apiEvent({ status: 404, body: { detail: 'Not Found' } });
+		const result = await apiFetch(event, '/v1/jobs/1');
+		expect(result).toEqual({ ok: false, status: 404, code: 'not_available' });
+		expect(messageFor('not_available')).toBe('This is not available yet.');
 	});
 });

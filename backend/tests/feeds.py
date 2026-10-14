@@ -1,0 +1,104 @@
+"""Shared helpers for tests that ingest feeds through the real stack.
+
+Only the network is faked: `FakeWeb` serves feed bodies through an
+`httpx.MockTransport` behind the real fetch-layer guard, and answers DNS with
+a public address. The fixtures that use these live in `conftest.py`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import uuid
+from pathlib import Path
+
+import httpx
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.fetch import build_client
+from tests.support import TEST_PASSWORD
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PUBLIC = "93.184.215.14"
+
+
+# A fixed clock for feed timestamps. Each post's publish time depends only on
+# its slug, never on its position in the feed: a real feed does not re-date old
+# posts when a new one is added, and a changed date is a real content change.
+_BASE = dt.datetime.now(dt.UTC).replace(microsecond=0)
+_PUBLISHED: dict[str, dt.datetime] = {}
+
+
+def _published(slug: str) -> dt.datetime:
+    return _PUBLISHED.setdefault(slug, _BASE - dt.timedelta(hours=len(_PUBLISHED) + 1))
+
+
+def feed(*posts: tuple[str, str]) -> bytes:
+    """An RSS document with `(slug, title)` posts, each with a stable, recent date."""
+    items = "".join(
+        f"<item><title>{title}</title>"
+        f"<link>https://demo.substack.com/p/{slug}</link>"
+        f"<guid isPermaLink='false'>{slug}</guid>"
+        f"<pubDate>{_published(slug).strftime('%a, %d %b %Y %H:%M:%S GMT')}</pubDate>"
+        "</item>"
+        for slug, title in posts
+    )
+    return f"<rss version='2.0'><channel><title>Demo</title>{items}</channel></rss>".encode()
+
+
+class FakeWeb:
+    """One feed body per host. `None` answers 500; `"hang"` never answers."""
+
+    def __init__(self) -> None:
+        self.bodies: dict[str, bytes | str | None] = {}
+
+    async def handler(self, request: httpx.Request) -> httpx.Response:
+        body = self.bodies.get(request.url.host)
+        if body == "hang":
+            await asyncio.sleep(60)
+        if not isinstance(body, bytes):
+            return httpx.Response(500)
+        return httpx.Response(200, content=body)
+
+    async def resolve(self, host: str, port: int) -> list[str]:
+        return [PUBLIC]
+
+    def client(self) -> httpx.AsyncClient:
+        return build_client(inner=httpx.MockTransport(self.handler), resolver=self.resolve)
+
+
+# Child tables first: the user-scoped foreign keys are RESTRICT.
+OWNED_TABLES = (
+    "jobs",
+    "profile_item_seen",
+    "edition_cuts",
+    "edition_items",
+    "editions",
+    "item_versions",
+    "items",
+    "source_runs",
+    "profile_sources",
+    "profiles",
+    "sources",
+    "sessions",
+)
+
+
+async def purge(session: AsyncSession, username: str) -> None:
+    row = await session.execute(text("SELECT id FROM users WHERE username = :u"), {"u": username})
+    uid = row.scalar_one_or_none()
+    if uid is None:
+        return
+    for table in OWNED_TABLES:
+        sql = f"DELETE FROM {table} WHERE user_id = :id"  # noqa: S608 - fixed table names
+        await session.execute(text(sql), {"id": uid})
+    await session.execute(text("DELETE FROM users WHERE id = :id"), {"id": uid})
+
+
+async def sign_up(api: httpx.AsyncClient, users: list[str]) -> uuid.UUID:
+    name = f"s{uuid.uuid4().hex[:12]}"
+    users.append(name)
+    r = await api.post("/v1/signup", json={"username": name, "password": TEST_PASSWORD})
+    assert r.status_code == 201, r.text
+    return uuid.UUID(r.json()["id"])

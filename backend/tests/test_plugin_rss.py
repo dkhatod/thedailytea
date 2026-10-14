@@ -1,0 +1,144 @@
+"""The first-party RSS plugin, loaded through the real plugin host. No network."""
+
+from __future__ import annotations
+
+import datetime as dt
+from pathlib import Path
+
+import httpx
+import pytest
+
+from app.plugins.host import PluginHost
+from app.plugins.sdk import TypedFailure
+from app.services.ingest import HostContext
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+SUBSTACK_RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
+  <channel>
+    <title>Example Substack</title>
+    <link>https://example.substack.com</link>
+    <item>
+      <title><![CDATA[Second post]]></title>
+      <description><![CDATA[<p>A <b>short</b> summary.</p>]]></description>
+      <link>https://example.substack.com/p/second-post</link>
+      <guid isPermaLink="false">https://example.substack.com/p/second-post</guid>
+      <dc:creator><![CDATA[Ada Writer]]></dc:creator>
+      <pubDate>Sat, 10 Oct 2026 12:00:00 GMT</pubDate>
+      <content:encoded><![CDATA[<p>The full post body.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>First post</title>
+      <link>https://example.substack.com/p/first-post</link>
+      <guid isPermaLink="false">post-1</guid>
+      <pubDate>not a date</pubDate>
+    </item>
+    <item>
+      <title>No identity at all</title>
+    </item>
+  </channel>
+</rss>"""
+
+ATOM = b"""<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom example</title>
+  <entry>
+    <id>urn:uuid:1</id>
+    <title>An atom entry</title>
+    <link rel="alternate" href="https://atom.test/entry-1"/>
+    <published>2026-10-09T08:30:00Z</published>
+    <summary>Summary text</summary>
+    <author><name>Grace</name></author>
+  </entry>
+</feed>"""
+
+
+@pytest.fixture(scope="module")
+def rss():
+    loaded, skipped = PluginHost(REPO_ROOT / "plugins").discover()
+    assert skipped == []
+    return next(p for p in loaded if p.manifest.id == "rss").module
+
+
+def _ctx(handler) -> HostContext:
+    return HostContext(http=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+
+
+def test_manifest_declares_a_config_schema() -> None:
+    loaded, _ = PluginHost(REPO_ROOT / "plugins").discover()
+    manifest = next(p for p in loaded if p.manifest.id == "rss").manifest
+    assert manifest.config_schema == {"schema": "config.schema.json"}
+    assert (REPO_ROOT / "plugins" / "rss" / "config.schema.json").is_file()
+
+
+def test_substack_rss_maps_to_article_items(rss) -> None:
+    items = rss.parse_feed(SUBSTACK_RSS)
+    assert isinstance(items, list)
+    assert [i["external_id"] for i in items] == [
+        "https://example.substack.com/p/second-post",
+        "post-1",
+    ]
+    first = items[0]
+    assert first["type"] == "article"
+    assert first["schema_version"] == 1
+    assert first["title"] == "Second post"
+    assert first["url"] == "https://example.substack.com/p/second-post"
+    assert first["published_at"] == dt.datetime(2026, 10, 10, 12, tzinfo=dt.UTC)
+    assert first["payload"]["summary"] == "A short summary."
+    assert first["payload"]["author"] == "Ada Writer"
+    # An unparseable date is no date, not a crash.
+    assert items[1]["published_at"] is None
+
+
+def test_atom_maps_to_article_items(rss) -> None:
+    items = rss.parse_feed(ATOM)
+    assert isinstance(items, list)
+    (entry,) = items
+    assert entry["external_id"] == "urn:uuid:1"
+    assert entry["url"] == "https://atom.test/entry-1"
+    assert entry["published_at"] == dt.datetime(2026, 10, 9, 8, 30, tzinfo=dt.UTC)
+    assert entry["payload"]["author"] == "Grace"
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        b"<rss><channel><item>",
+        b"<html><body>not a feed</body></html>",
+        b'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY a "aaaa">]><rss>&a;</rss>',
+    ],
+)
+def test_bad_documents_are_a_parse_error(rss, document: bytes) -> None:
+    result = rss.parse_feed(document)
+    assert isinstance(result, TypedFailure)
+    assert result.kind == "parse_error"
+
+
+async def test_fetch_reads_the_configured_url(rss) -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(200, content=SUBSTACK_RSS)
+
+    items = await rss.fetch(_ctx(handler), {"url": "https://example.substack.com/feed"})
+    assert seen == ["https://example.substack.com/feed"]
+    assert isinstance(items, list) and len(items) == 2
+
+
+@pytest.mark.parametrize(
+    ("status", "kind"),
+    [(401, "auth_required"), (403, "auth_required"), (429, "rate_limited"), (404, "unreachable")],
+)
+async def test_http_errors_are_typed(rss, status: int, kind: str) -> None:
+    result = await rss.fetch(_ctx(lambda r: httpx.Response(status)), {"url": "https://x.test/"})
+    assert isinstance(result, TypedFailure)
+    assert result.kind == kind
+
+
+async def test_missing_url_is_a_schema_violation(rss) -> None:
+    result = await rss.fetch(_ctx(lambda r: httpx.Response(200)), {})
+    assert isinstance(result, TypedFailure)
+    assert result.kind == "schema_violation"

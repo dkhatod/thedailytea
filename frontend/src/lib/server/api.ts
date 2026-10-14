@@ -26,7 +26,12 @@ const MESSAGES: Record<string, string> = {
 	invalid_credentials: 'Wrong username or password.',
 	validation_error: 'Check the form and try again.',
 	unavailable: 'The server could not be reached. Try again soon.',
-	not_available: 'This is not available yet.'
+	not_available: 'This is not available yet.',
+	invalid_source:
+		'Enter a Substack handle like "astralcodexten" or a URL like https://name.substack.com.',
+	not_found: 'That was not found.',
+	session_expired: 'Your session expired. Sign in again.',
+	session_revoked: 'You are signed out. Sign in again.'
 };
 
 export function messageFor(code: string | undefined): string {
@@ -107,6 +112,57 @@ export async function postAuth(
 		code = ((await response.json()) as { code?: string }).code;
 	} catch {
 		// Not problem+json (a proxy error page, say). Fall back on the status.
+	}
+	if (!code && (response.status === 404 || response.status === 405)) code = 'not_available';
+	return { ok: false, status: response.status, code };
+}
+
+export type ApiResult<T> =
+	| { ok: true; status: number; data: T }
+	| { ok: false; status: number; code?: string };
+
+/**
+ * Call the API as the signed-in user. Forwards the session cookie and, for the
+ * API's CSRF check, the browser's Origin and the host it used — the same
+ * headers `postAuth` sends. `body` makes it a JSON request.
+ */
+export async function apiFetch<T>(
+	event: Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>,
+	path: string,
+	init: { method?: 'GET' | 'POST'; body?: Record<string, unknown> } = {}
+): Promise<ApiResult<T>> {
+	const base = process.env.INTERNAL_API_URL ?? 'http://localhost:8000';
+	const session = event.cookies.get('tdt_session');
+	const origin = event.request.headers.get('origin');
+	let response: Response;
+	try {
+		response = await event.fetch(`${base}${path}`, {
+			method: init.method ?? 'GET',
+			headers: {
+				...(init.body ? { 'content-type': 'application/json' } : {}),
+				...(session ? { cookie: `tdt_session=${session}` } : {}),
+				'x-forwarded-host': event.url.host,
+				...(origin ? { origin } : {})
+			},
+			body: init.body ? JSON.stringify(init.body) : undefined
+		});
+	} catch {
+		return { ok: false, status: 503, code: 'unavailable' };
+	}
+	if (response.ok) {
+		let data: unknown = null;
+		try {
+			data = await response.json();
+		} catch {
+			// 204 has no body.
+		}
+		return { ok: true, status: response.status, data: data as T };
+	}
+	let code: string | undefined;
+	try {
+		code = ((await response.json()) as { code?: string }).code;
+	} catch {
+		// Not problem+json.
 	}
 	if (!code && (response.status === 404 || response.status === 405)) code = 'not_available';
 	return { ok: false, status: response.status, code };
