@@ -135,7 +135,7 @@ words. They can override it.
 |------|----------------------|------|
 | A quick, clear task | the request itself | do it |
 | A small change | in chat | build it through the normal workflow |
-| A project with a written design | a written design document | a full plan (for software: superpowers:writing-plans) |
+| A project with a written design | a written design document | a harness task + the normal workflow |
 
 If it grows mid-task, stop, say so, and step up a size.
 
@@ -153,17 +153,17 @@ could plan from without going back to your human partner. Cover:
 - the parts of the how they decided, as they decided them
 - what's left to the builder
 
-**Where it goes:** in this repo, a design is an ADR:
-`docs/adr/NNNN-<topic>.md`, next free number, starting from
-`docs/adr/TEMPLATE.md` (repo convention: feature designs and architecture
-decisions both live there). Commit it. Your human partner's preferences
-override this.
+**Where it goes:** in this repo, `docs/<topic>-design.md`, committed.
+If the change touches a critical seam, the doc triggers in AGENTS.md also
+require an ADR in `docs/adr/` — draft it alongside the design. Your human
+partner's preferences override both.
 
-**Builder check:** dispatch a fresh subagent with a builder-check prompt
-when you have a subagent tool; without one (the common case here), read the
-document as that builder yourself. When you tell your human partner you're
-writing it up, say a reviewer will read it first and you may come back once
-with a few questions. Sort what the builder asks into three piles:
+**Builder check:** dispatch a fresh subagent with
+`builder-check-prompt.md` in this directory. Without a subagent tool, read the
+document as that builder yourself. When you tell your human
+partner you're writing it up, say a reviewer will read it first and you
+may come back once with a few questions. Don't hand over the document
+until the check is back. Sort what the builder asks into three piles:
 
 - **Answered already** by the conversation or the project: put the answer
   in the document.
@@ -189,10 +189,10 @@ and the gate goes with it. A spike they said yes to may be built; it
 stays labeled throwaway, and keeping what it produced is a new request
 that comes back through this gate.
 
-After a project's document is approved, the next step is the plan: invoke
-the writing-plans skill and no other. In this repo the plan goes in the
-harness task file's `## Plan` section (`harness/tasks/active/`), not a
-separate document.
+After a project's document is approved, the next step is a harness task in
+`harness/tasks/active/` (see AGENTS.md: task lifecycle), and building happens
+through the normal workflow. Do not write step-by-step implementation plans;
+the design doc plus ADR is the handoff.
 </HARD-GATE>
 
 ## Red Flags
@@ -215,7 +215,7 @@ browser.
 above comes up, never upfront. The offer is its own message with nothing
 else in it:
 
-> "This might be easier if I show you. Want me to open a browser tab with some mockups?"
+> "This might be easier if I show you. Want me to write some mockups you can open in your browser?"
 
 If they decline, stay in text and don't offer again unless they raise it.
 
@@ -225,4 +225,4 @@ Requirements, scope, tradeoffs, and conceptual choices stay in text. A
 question about a UI topic isn't automatically a visual question.
 
 If they accept, read `visual-companion.md` in this directory before
-starting the server.
+writing the first mockup (files go in `docs/mockups/`).
