@@ -99,6 +99,10 @@ make verify-full   # adds Vitest, Playwright, OpenAPI drift check, Docker boot
 automatically** and refuses the transition on failure. Use `--skip-verify` only
 in genuine emergencies; note it in the task file if you do.
 
+Before setting READY_FOR_REVIEW, confirm the implementation against the full
+suite: run `make verify-full` yourself, or pass `--full` to `task update`
+so the gate runs it for you. `fast` is the hard floor; `full` is the proof.
+
 `harness check` scans your diff for changes to critical seams and prints
 `recall` commands for the affected domains. It is advisory; it never blocks.
 Wire it into your pre-commit hook. CI is the hard gate.

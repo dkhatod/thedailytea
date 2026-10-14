@@ -1106,7 +1106,8 @@ def cmd_task(a) -> int:
         if a.status:
             gate_statuses = CFG.get("verify", {}).get("gate_statuses", ["READY_FOR_REVIEW"])
             if a.status in gate_statuses and not a.skip_verify:
-                cmd = CFG.get("verify", {}).get("fast", "make verify-fast")
+                key = "full" if a.full else "fast"
+                cmd = CFG.get("verify", {}).get(key, "make verify-fast")
                 print(f"[gate] running {cmd} before setting status={a.status}...", file=sys.stderr)
                 r = subprocess.run(cmd, shell=True, cwd=ROOT, text=True, capture_output=True)
                 if r.returncode != 0:
@@ -1275,6 +1276,11 @@ def main() -> int:
         "--status", choices=["NOT_STARTED", "IN_PROGRESS", "BLOCKED", "READY_FOR_REVIEW"]
     )
     tu.add_argument("--skip-verify", action="store_true")
+    tu.add_argument(
+        "--full",
+        action="store_true",
+        help="run verify.full (make verify-full) in the gate instead of verify.fast",
+    )
     tsp.add_parser("list")
     ts = tsp.add_parser("show")
     ts.add_argument("id")
