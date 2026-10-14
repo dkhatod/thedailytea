@@ -556,7 +556,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/EditionDetailResponse"
+                }
               }
             }
           },
@@ -738,6 +740,197 @@
           "created"
         ],
         "title": "AddSubstackResponse"
+      },
+      "EditionDetailResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "composed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Composed At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "frozen_layout": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Frozen Layout"
+          },
+          "frozen_sources": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Frozen Sources"
+          },
+          "cut_window_count": {
+            "type": "integer",
+            "title": "Cut Window Count"
+          },
+          "cut_seen_count": {
+            "type": "integer",
+            "title": "Cut Seen Count"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EditionItemEntry"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "composed_at",
+          "status",
+          "frozen_layout",
+          "frozen_sources",
+          "cut_window_count",
+          "cut_seen_count",
+          "items"
+        ],
+        "title": "EditionDetailResponse"
+      },
+      "EditionItemEntry": {
+        "properties": {
+          "section_key": {
+            "type": "string",
+            "title": "Section Key"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "reasons": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "section_key",
+          "position",
+          "reasons"
+        ],
+        "title": "EditionItemEntry"
       },
       "HTTPValidationError": {
         "properties": {

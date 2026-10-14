@@ -177,7 +177,10 @@ async def list_editions(
     return await _etag_body(body.model_dump(mode="json"), _LIST_CACHE)
 
 
-@router.get("/editions/{edition_id}")
+@router.get(
+    "/editions/{edition_id}",
+    response_model=EditionDetailResponse,
+)
 async def get_edition(
     edition_id: uuid.UUID,
     session: AsyncSession = Depends(get_session),

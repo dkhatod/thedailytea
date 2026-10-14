@@ -241,6 +241,67 @@ export interface components {
             /** Created */
             created: boolean;
         };
+        /** EditionDetailResponse */
+        EditionDetailResponse: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Status */
+            status: string;
+            /** Frozen Layout */
+            frozen_layout: {
+                [key: string]: unknown;
+            };
+            /** Frozen Sources */
+            frozen_sources: {
+                [key: string]: unknown;
+            };
+            /** Cut Window Count */
+            cut_window_count: number;
+            /** Cut Seen Count */
+            cut_seen_count: number;
+            /** Items */
+            items: components["schemas"]["EditionItemEntry"][];
+        };
+        /** EditionItemEntry */
+        EditionItemEntry: {
+            /** Section Key */
+            section_key: string;
+            /** Position */
+            position: number;
+            /** Type */
+            type?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Author */
+            author?: string | null;
+            /** Image */
+            image?: {
+                [key: string]: unknown;
+            } | null;
+            /** Reasons */
+            reasons: {
+                [key: string]: unknown;
+            }[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -682,7 +743,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EditionDetailResponse"];
                 };
             };
             /** @description Validation Error */
