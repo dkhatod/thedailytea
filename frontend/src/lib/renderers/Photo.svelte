@@ -9,8 +9,8 @@
 <figure>
 	<Media image={item.image ?? { alt: 'Photo' }} ratio="aspect-[3/4]" />
 	<figcaption class="mt-2">
-		<p class="story-headline text-[0.9rem] leading-snug text-(--ink-soft) italic">{item.title}</p>
-		<p class="font-label mt-1 text-[0.64rem] tracking-[0.06em] text-(--muted) uppercase">
+		<p class="story-headline text-[14px] leading-snug text-(--ink-soft) italic">{item.title}</p>
+		<p class="font-label mt-1 text-[10px] tracking-[0.16em] text-(--muted) uppercase">
 			{item.source}
 		</p>
 	</figcaption>

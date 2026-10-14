@@ -9,4 +9,6 @@ export interface ItemProps {
 	timezone: string;
 	/** The edition's local date, to decide time-of-day versus date. */
 	localDate: string;
+	/** How many of the page's six columns the story spans (its text is set in that many). */
+	span?: number;
 }

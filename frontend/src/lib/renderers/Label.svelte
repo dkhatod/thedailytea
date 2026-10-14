@@ -10,6 +10,6 @@
 	);
 </script>
 
-<p class="font-label text-[0.68rem] tracking-[0.06em] text-(--muted) uppercase">
+<p class="font-label text-[10px] tracking-[0.16em] text-(--muted) uppercase">
 	{parts.join(' · ')}
 </p>
