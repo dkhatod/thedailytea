@@ -1,6 +1,6 @@
 # ADR-0010: Full-text articles — structured body blocks in the RSS plugin and editions API
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-10-14
 - **Deciders:** dkatod (design: dkatod + AI agent)
 - **Related:** issue #30, issue #18 (reader, in flight), issue #10, issue #24,
