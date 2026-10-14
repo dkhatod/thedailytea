@@ -1,0 +1,94 @@
+"""SQLAlchemy Core table definitions for edition composition.
+
+**Source of truth is `docs/schema.md` + the Alembic migrations.** These
+definitions mirror the columns the app reads and writes; constraints,
+indexes and defaults live in the migrations, not here. When a migration
+changes a column, change the matching definition in this module.
+
+`alembic/env.py` imports `Base` so `revision --autogenerate` diffs against
+this metadata (see the comment there).
+
+Only the tables the edition engine and its API touch are defined. Other
+tables (jobs, profiles, sources, items) stay in `text()` SQL until they
+need typed expressions.
+"""
+
+from __future__ import annotations
+
+from sqlalchemy import (
+    UUID,
+    BigInteger,
+    Column,
+    Date,
+    DateTime,
+    Integer,
+    MetaData,
+    SmallInteger,
+    Table,
+    Text,
+)
+from sqlalchemy import (
+    text as sa_text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+
+# A single metadata object: `Base.metadata` is what alembic/env.py imports.
+Base = MetaData()
+
+editions = Table(
+    "editions",
+    Base,
+    Column("id", UUID(), primary_key=True, server_default=sa_text("gen_random_uuid()")),
+    Column("profile_id", UUID(), nullable=False),
+    Column("number", Integer(), nullable=False),
+    Column("local_date", Date(), nullable=False),
+    Column("composed_at", DateTime(timezone=True), nullable=False),
+    Column("trigger", Text(), nullable=False),
+    Column("status", Text(), nullable=False),
+    Column("frozen_layout", JSONB(), nullable=False),
+    Column("frozen_sources", JSONB(), nullable=False),
+    Column("composer_version", Text(), nullable=False),
+    Column("cut_window_count", Integer(), nullable=False),
+    Column("cut_seen_count", Integer(), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("user_id", UUID(), nullable=False),
+)
+
+edition_items = Table(
+    "edition_items",
+    Base,
+    Column("id", BigInteger(), primary_key=True),
+    Column("edition_id", UUID(), nullable=False),
+    Column("section_key", Text(), nullable=False),
+    Column("position", Integer(), nullable=False),
+    Column("item_version_id", UUID(), nullable=False),
+    Column("display", JSONB(), nullable=False),
+    Column("reasons", JSONB(), nullable=False),
+    Column("user_id", UUID(), nullable=False),
+)
+
+edition_cuts = Table(
+    "edition_cuts",
+    Base,
+    Column("id", BigInteger(), primary_key=True),
+    Column("edition_id", UUID(), nullable=False),
+    Column("section_key", Text(), nullable=False),
+    Column("item_version_id", UUID()),
+    Column("source_id", UUID()),
+    Column("title_snapshot", Text()),
+    Column("url_snapshot", Text()),
+    Column("reasons", JSONB(), nullable=False),
+    Column("user_id", UUID(), nullable=False),
+)
+
+profile_item_seen = Table(
+    "profile_item_seen",
+    Base,
+    Column("profile_id", UUID(), primary_key=True),
+    Column("item_id", UUID(), primary_key=True),
+    Column("first_edition_id", UUID()),
+    Column("first_seen_at", DateTime(timezone=True), nullable=False),
+    Column("user_id", UUID(), nullable=False),
+    Column("canonical_url", Text()),
+    Column("canonical_url_version", SmallInteger()),
+)

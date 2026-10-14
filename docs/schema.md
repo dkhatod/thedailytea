@@ -505,6 +505,7 @@ ALTER TABLE editions ADD CONSTRAINT editions_profile_id_user_fkey
   FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE RESTRICT;
 CREATE INDEX editions_profile_date_idx ON editions USING btree (profile_id, local_date DESC);
 CREATE INDEX editions_user_id_idx ON editions USING btree (user_id);
+CREATE INDEX editions_list_idx ON editions USING btree (profile_id, user_id, composed_at DESC, id DESC);
 ```
 
 ``` sql

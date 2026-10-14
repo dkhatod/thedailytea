@@ -1,0 +1,300 @@
+"""Edition API (docs/auth-and-api.md §4; TASK-DK0003).
+
+**Written before the implementation** (TDD, TASK-DK0003). Marked `slow`:
+the endpoints write and read through a real Postgres.
+
+Contract under test:
+
+- `POST /v1/profiles/{id}/editions` enqueues a compose: 202 with a `job_id`.
+  Idempotent while a compose is pending/running: 200 with the same id.
+- `GET /v1/jobs/{job_id}` returns `{status, error}` for the caller's own jobs.
+- Edition reads are immutable: long-lived `private` cache + ETag.
+- Repo scoping: another user's profile, edition or job is 404, never 403.
+- Unauthenticated requests are 401.
+
+Auth: a session cookie (`tdt_session`) minted the same way the login flow
+does — a `sessions` row keyed on the token digest. The login/logout PR
+(#7) lands the endpoint; the cookie contract is what these tests pin.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import tokens
+from app.db import Database
+from app.main import create_app
+from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
+from tests.support import app_settings, make_user
+
+pytestmark = pytest.mark.slow
+
+NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
+COOKIE = "tdt_session"
+
+
+@pytest.fixture()
+async def database() -> AsyncIterator[Database]:
+    db = Database(app_settings())
+    try:
+        yield db
+    finally:
+        await db.dispose()
+
+
+@pytest.fixture()
+async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
+    app = create_app(app_settings())
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+    await app.state.engine.dispose()
+    # Sweep what the API created (users are tracked through `cleanup` where
+    # possible; the API-enqueued jobs and editions follow their profiles).
+    await session.execute(
+        text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")
+    )
+    await session.commit()
+
+
+async def _auth_cookie(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> str:
+    """Mint a session the way login does: token digest in `sessions`, raw
+    token on the client's cookie jar."""
+    raw, digest = tokens.new_session_token()
+    await session.execute(
+        text(
+            "INSERT INTO sessions (user_id, token_hash, expires_at)"
+            " VALUES (:u, CAST(:h AS bytea), :e)"
+        ),
+        {"u": user_id, "h": digest, "e": NOW + timedelta(days=1)},
+    )
+    await session.commit()
+    client.cookies.set(COOKIE, raw)
+    return raw
+
+
+async def _paper_with_item(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
+    """A profile with one linked source and one fresh item. Returns the id."""
+    profile = await seed_profile(session, user_id=user_id)
+    source_id = await seed_source(session, user_id=user_id, alias="alpha")
+    await link_source(
+        session, user_id=user_id, profile_id=profile, source_id=source_id, alias="alpha"
+    )
+    await seed_item(
+        session,
+        user_id=user_id,
+        source_id=source_id,
+        external_id="a1",
+        title="One",
+        url="https://a.example/1",
+        published_at=NOW - timedelta(hours=1),
+    )
+    await session.commit()
+    return profile
+
+
+# --- Trigger -----------------------------------------------------------------
+
+
+async def test_post_editions_returns_202_with_a_job_id(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper_with_item(session, user)
+    await _auth_cookie(client, session, user)
+
+    response = await client.post(f"/v1/profiles/{profile}/editions")
+    assert response.status_code == 202, response.text
+    body = response.json()
+    assert "job_id" in body
+
+
+async def test_post_editions_is_idempotent_while_a_compose_is_pending(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper_with_item(session, user)
+    await _auth_cookie(client, session, user)
+
+    first = await client.post(f"/v1/profiles/{profile}/editions")
+    second = await client.post(f"/v1/profiles/{profile}/editions")
+    assert first.status_code == 202
+    assert second.status_code == 200
+    assert first.json()["job_id"] == second.json()["job_id"]
+
+
+async def test_post_editions_requires_authentication(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper_with_item(session, user)
+    response = await client.post(f"/v1/profiles/{profile}/editions")
+    assert response.status_code == 401
+
+
+# --- Job status ------------------------------------------------------------------
+
+
+async def test_get_job_returns_status_for_its_owner(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper_with_item(session, user)
+    await _auth_cookie(client, session, user)
+
+    created = await client.post(f"/v1/profiles/{profile}/editions")
+    job_id = created.json()["job_id"]
+
+    response = await client.get(f"/v1/jobs/{job_id}")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] in {"pending", "running", "succeeded", "failed", "dead"}
+    assert "error" in body
+
+
+# --- Edition reads -----------------------------------------------------------------
+
+
+async def _compose_now(session: AsyncSession, profile_id: uuid.UUID, user: uuid.UUID) -> uuid.UUID:
+    """Run the compose synchronously so the read endpoints have data."""
+    from app.services.compose import ComposeService
+
+    edition = await ComposeService(session).compose(profile_id, now=NOW, trigger="manual")
+    await session.commit()
+    return edition
+
+
+async def test_get_editions_lists_newest_first_with_cache_headers(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper_with_item(session, user)
+    await _auth_cookie(client, session, user)
+    edition = await _compose_now(session, profile, user)
+
+    response = await client.get(f"/v1/profiles/{profile}/editions")
+    assert response.status_code == 200, response.text
+    assert "private" in response.headers.get("cache-control", "")
+    assert response.headers.get("etag")
+    body = response.json()
+    editions = body.get("items", body)
+    assert len(editions) == 1
+    assert editions[0]["id"] == str(edition)
+    assert editions[0]["number"] == 1
+
+
+async def test_get_edition_returns_items_with_reasons(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper_with_item(session, user)
+    await _auth_cookie(client, session, user)
+    edition = await _compose_now(session, profile, user)
+
+    response = await client.get(f"/v1/editions/{edition}")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["id"] == str(edition)
+    assert body["frozen_layout"]["schema"] == 1
+    items = body["items"]
+    flat = items if isinstance(items, list) else [i for s in items for i in s]
+    assert len(flat) == 1
+    assert flat[0]["reasons"], "an included item must carry its reasons"
+    assert all({"kind", "code", "params"} <= set(r) for r in flat[0]["reasons"])
+
+
+async def test_get_edition_cuts_returns_itemised_cuts(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper_with_item(session, user)
+    # A second item so the cap in `lead` cuts one.
+    source_id = (
+        await session.execute(
+            text("SELECT source_id FROM profile_sources WHERE profile_id = :p"),
+            {"p": profile},
+        )
+    ).scalar_one()
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=source_id,
+        external_id="a2",
+        title="Two",
+        url="https://a.example/2",
+        published_at=NOW - timedelta(minutes=5),
+    )
+    await session.commit()
+    await _auth_cookie(client, session, user)
+    edition = await _compose_now(session, profile, user)
+
+    response = await client.get(f"/v1/editions/{edition}/cuts")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    cuts = body.get("items", body)
+    codes = {r["code"] for cut in cuts for r in cut["reasons"]}
+    assert "cut_cap" in codes
+
+
+# --- Repo scoping: 404, never 403 ---------------------------------------------------
+
+
+async def _foreign_profile(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID]:
+    """(other_user, other_user's profile with a composed edition)."""
+    other = await make_user(session)
+    profile = await _paper_with_item(session, other)
+    await _compose_now(session, profile, other)
+    return other, profile
+
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("POST", "/editions"),
+        ("GET", "/editions"),
+    ],
+)
+async def test_other_users_profile_is_404(
+    client: httpx.AsyncClient, session: AsyncSession, method: str, path: str
+) -> None:
+    user = await make_user(session)
+    await _auth_cookie(client, session, user)
+    _other, foreign = await _foreign_profile(session)
+
+    if method == "POST":
+        response = await client.post(f"/v1/profiles/{foreign}{path}")
+    else:
+        response = await client.get(f"/v1/profiles/{foreign}{path}")
+    assert response.status_code == 404, response.text
+
+
+async def test_other_users_edition_is_404(client: httpx.AsyncClient, session: AsyncSession) -> None:
+    user = await make_user(session)
+    await _auth_cookie(client, session, user)
+    _other, foreign = await _foreign_profile(session)
+    edition = (
+        await session.execute(text("SELECT id FROM editions WHERE profile_id = :p"), {"p": foreign})
+    ).scalar_one()
+
+    for path in (f"/v1/editions/{edition}", f"/v1/editions/{edition}/cuts"):
+        response = await client.get(path)
+        assert response.status_code == 404, response.text
+
+
+async def test_other_users_job_is_404(client: httpx.AsyncClient, session: AsyncSession) -> None:
+    user = await make_user(session)
+    other, foreign = await _foreign_profile(session)
+    await _auth_cookie(client, session, other)  # act as the owner first
+    created = await client.post(f"/v1/profiles/{foreign}/editions")
+    job_id = created.json()["job_id"]
+
+    await _auth_cookie(client, session, user)  # then as a stranger
+    response = await client.get(f"/v1/jobs/{job_id}")
+    assert response.status_code == 404, response.text

@@ -1,0 +1,310 @@
+"""Job queue: enqueue, claim, finish, reap (TASK-DK0003).
+
+**Written before the implementation** (TDD, TASK-DK0003). Marked `slow`:
+`FOR UPDATE SKIP LOCKED` claiming and the partial unique dedupe index are
+Postgres behaviour. The `jobs` table already exists in the baseline schema
+with `state IN ('pending', 'running', 'succeeded', 'failed', 'dead')`, an
+active-dedupe unique index over `dedupe_key` (pending + running), and a
+stale-running reclaim index — this task adds the code around it, not the
+table.
+
+Contract:
+
+- Enqueue is idempotent per `dedupe_key`: a second enqueue while the first is
+  pending/running returns the existing job, never a duplicate.
+- Exactly one worker claims a job: the claim flips pending → running in the
+  same statement that locks it.
+- A worker that dies mid-job leaves it `running`; the reaper re-queues it
+  (incrementing `attempts`) and gives up (`dead`) at `max_attempts`.
+- Every query is scoped by `user_id`.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db import Database
+from tests.support import app_settings, make_user
+
+pytestmark = pytest.mark.slow
+
+NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
+WORKER_A = "worker-a"
+WORKER_B = "worker-b"
+
+
+@pytest.fixture()
+async def database() -> AsyncIterator[Database]:
+    db = Database(app_settings())
+    try:
+        yield db
+    finally:
+        await db.dispose()
+
+
+async def _enqueue(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    profile_id: uuid.UUID,
+    slot: str = "manual",
+) -> int:
+    from app.services.jobs import enqueue_compose
+
+    job_id = await enqueue_compose(
+        session, user_id=user_id, profile_id=profile_id, slot=slot, now=NOW
+    )
+    await session.commit()
+    return job_id
+
+
+async def _jobs(session: AsyncSession, user_id: uuid.UUID) -> list[dict]:
+    result = await session.execute(
+        text(
+            "SELECT id, kind, state, dedupe_key, locked_by, attempts, last_error, result"
+            " FROM jobs WHERE user_id = :u ORDER BY id"
+        ),
+        {"u": user_id},
+    )
+    return [dict(r) for r in result.mappings().all()]
+
+
+async def _profile(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
+    from tests.compose_fixtures import seed_profile
+
+    return await seed_profile(session, user_id=user_id)
+
+
+# --- Enqueue -----------------------------------------------------------------
+
+
+async def test_enqueue_creates_a_pending_compose_job(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile = await _profile(session, user)
+    job_id = await _enqueue(session, user_id=user, profile_id=profile)
+
+    rows = await _jobs(session, user)
+    assert len(rows) == 1
+    assert rows[0]["id"] == job_id
+    assert rows[0]["kind"] == "compose"
+    assert rows[0]["state"] == "pending"
+    assert rows[0]["dedupe_key"] == f"compose:{profile}:manual"
+
+
+async def test_enqueue_is_idempotent_per_dedupe_key(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile = await _profile(session, user)
+    first = await _enqueue(session, user_id=user, profile_id=profile)
+    second = await _enqueue(session, user_id=user, profile_id=profile)
+
+    rows = await _jobs(session, user)
+    assert len(rows) == 1
+    assert first == second
+
+
+async def test_enqueue_allows_a_new_job_after_the_previous_one_finished(
+    session: AsyncSession,
+) -> None:
+    """The active-dedupe index covers pending + running only: a finished job
+    frees the key for the next compose."""
+    from app.services.jobs import finish_job
+
+    user = await make_user(session)
+    profile = await _profile(session, user)
+    first = await _enqueue(session, user_id=user, profile_id=profile)
+    claimed = await _claim(session, WORKER_A, user)
+    assert claimed == first
+    await finish_job(session, first, ok=True, worker=WORKER_A, now=NOW)
+    await session.commit()
+
+    second = await _enqueue(session, user_id=user, profile_id=profile)
+    rows = await _jobs(session, user)
+    assert len(rows) == 2
+    assert second != first
+
+
+async def test_enqueue_is_scoped_per_user(session: AsyncSession) -> None:
+    """Another user's pending job does not block this user's enqueue."""
+    user_a = await make_user(session)
+    user_b = await make_user(session)
+    profile_a = await _profile(session, user_a)
+    profile_b = await _profile(session, user_b)
+    job_a = await _enqueue(session, user_id=user_a, profile_id=profile_a)
+    job_b = await _enqueue(session, user_id=user_b, profile_id=profile_b)
+
+    assert job_a != job_b
+    assert len(await _jobs(session, user_a)) == 1
+    assert len(await _jobs(session, user_b)) == 1
+
+
+# --- Claim ---------------------------------------------------------------------
+
+
+async def _claim(session: AsyncSession, worker: str, user: uuid.UUID) -> int | None:
+    from app.services.jobs import claim_next
+
+    return await claim_next(session, user_id=user, worker=worker, now=NOW)
+
+
+async def test_claim_flips_pending_to_running(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile = await _profile(session, user)
+    job_id = await _enqueue(session, user_id=user, profile_id=profile)
+
+    claimed = await _claim(session, WORKER_A, user)
+    await session.commit()
+
+    assert claimed == job_id
+    rows = await _jobs(session, user)
+    assert rows[0]["state"] == "running"
+    assert rows[0]["locked_by"] == WORKER_A
+
+
+async def test_claim_returns_none_when_nothing_is_pending(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile = await _profile(session, user)
+    await _enqueue(session, user_id=user, profile_id=profile)
+    job_id = (await _jobs(session, user))[0]["id"]
+    assert await _claim(session, WORKER_A, user) == job_id
+    await session.commit()
+    assert await _claim(session, WORKER_A, user) is None
+
+
+async def test_two_concurrent_claimers_exactly_one_wins(
+    session: AsyncSession, database: Database
+) -> None:
+    """`FOR UPDATE SKIP LOCKED`: two workers claim the same job at the same
+    instant; exactly one gets it."""
+    import asyncio
+
+    user = await make_user(session)
+    profile = await _profile(session, user)
+    job_id = await _enqueue(session, user_id=user, profile_id=profile)
+
+    async def claim_as(worker: str) -> int | None:
+        async with database.session_factory() as s:
+            from app.services.jobs import claim_next
+
+            result = await claim_next(s, user_id=user, worker=worker, now=NOW)
+            await s.commit()
+            return result
+
+    a, b = await asyncio.gather(claim_as(WORKER_A), claim_as(WORKER_B))
+    assert sorted(x for x in (a, b) if x is not None) == [job_id]
+
+
+async def test_claim_is_scoped_per_user(session: AsyncSession) -> None:
+    """Worker claiming for user B must not take user A's job."""
+    user_a = await make_user(session)
+    user_b = await make_user(session)
+    profile_a = await _profile(session, user_a)
+    profile_b = await _profile(session, user_b)
+    await _enqueue(session, user_id=user_a, profile_id=profile_a)
+    await _enqueue(session, user_id=user_b, profile_id=profile_b)
+
+    claimed = await _claim(session, WORKER_A, user_b)
+    await session.commit()
+    rows_b = [r for r in await _jobs(session, user_b) if r["state"] == "running"]
+    assert len(rows_b) == 1
+    assert claimed == rows_b[0]["id"]
+
+
+# --- Finish ----------------------------------------------------------------------
+
+
+async def test_finish_ok_marks_the_job_succeeded(session: AsyncSession) -> None:
+    from app.services.jobs import finish_job
+
+    user = await make_user(session)
+    profile = await _profile(session, user)
+    job_id = await _enqueue(session, user_id=user, profile_id=profile)
+    await _claim(session, WORKER_A, user)
+    await finish_job(session, job_id, ok=True, worker=WORKER_A, now=NOW)
+    await session.commit()
+
+    assert (await _jobs(session, user))[0]["state"] == "succeeded"
+
+
+async def test_finish_failure_records_an_error_code(session: AsyncSession) -> None:
+    from app.services.jobs import finish_job
+
+    user = await make_user(session)
+    profile = await _profile(session, user)
+    job_id = await _enqueue(session, user_id=user, profile_id=profile)
+    await _claim(session, WORKER_A, user)
+    await finish_job(session, job_id, ok=False, worker=WORKER_A, error="compose_failed", now=NOW)
+    await session.commit()
+
+    row = (await _jobs(session, user))[0]
+    assert row["state"] == "failed"
+    assert row["last_error"] == "compose_failed"
+
+
+# --- Stale-running reaper -----------------------------------------------------------
+
+
+async def test_reaper_requeues_a_stale_running_job(session: AsyncSession) -> None:
+    """A worker that died mid-compose leaves the job `running`; the reaper
+    puts it back to pending and counts the attempt."""
+    from app.services.jobs import reap_stale_running
+
+    user = await make_user(session)
+    profile = await _profile(session, user)
+    job_id = await _enqueue(session, user_id=user, profile_id=profile)
+    await _claim(session, WORKER_A, user)
+    await session.commit()
+
+    # The claim's `locked_at` is NOW; reaping at NOW + timeout finds it stale.
+    timeout = timedelta(minutes=5)
+    reaped = await reap_stale_running(session, now=NOW + timedelta(minutes=10), stale_after=timeout)
+    await session.commit()
+
+    assert job_id in reaped
+    row = next(r for r in await _jobs(session, user) if r["id"] == job_id)
+    assert row["state"] == "pending"
+    assert row["attempts"] == 1
+    assert row["locked_by"] is None
+
+
+async def test_reaper_leaves_fresh_running_jobs_alone(session: AsyncSession) -> None:
+    from app.services.jobs import reap_stale_running
+
+    user = await make_user(session)
+    profile = await _profile(session, user)
+    await _enqueue(session, user_id=user, profile_id=profile)
+    await _claim(session, WORKER_A, user)
+    await session.commit()
+
+    timeout = timedelta(minutes=5)
+    reaped = await reap_stale_running(session, now=NOW + timedelta(seconds=30), stale_after=timeout)
+    await session.commit()
+    assert reaped == []
+    assert (await _jobs(session, user))[0]["state"] == "running"
+
+
+async def test_reaper_gives_up_at_max_attempts(session: AsyncSession) -> None:
+    """Attempts exhausted: the job goes `dead`, not back to pending."""
+    from app.services.jobs import reap_stale_running
+
+    user = await make_user(session)
+    profile = await _profile(session, user)
+    job_id = await _enqueue(session, user_id=user, profile_id=profile)
+    await session.execute(
+        text("UPDATE jobs SET attempts = max_attempts - 1 WHERE id = :id"), {"id": job_id}
+    )
+    await _claim(session, WORKER_A, user)
+    await session.commit()
+
+    timeout = timedelta(minutes=5)
+    reaped = await reap_stale_running(session, now=NOW + timedelta(minutes=10), stale_after=timeout)
+    await session.commit()
+
+    row = next(r for r in await _jobs(session, user) if r["id"] == job_id)
+    assert row["state"] == "dead"
+    assert job_id in reaped
