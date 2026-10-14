@@ -22,6 +22,7 @@ import re
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from html.parser import HTMLParser
 
 from app.plugins.sdk import FetchResult, Item, TypedFailure
 
@@ -84,6 +85,139 @@ def _text(node: ET.Element | None) -> str:
 def _summary(raw: str) -> str:
     plain = _SPACE_RE.sub(" ", _TAG_RE.sub(" ", raw)).strip()
     return plain[:_SUMMARY_MAX]
+
+
+# --- Body conversion (ADR-0010) ---------------------------------------------
+#
+# `html.parser` is lenient: real feed bodies are not well-formed XML (a live
+# Substack post fails ElementTree on a bare `&`). The block set is closed:
+# paragraph, heading, image, list, quote, code. Inline formatting flattens to
+# text; link URLs are dropped (MVP). Images keep their position in the body.
+
+_HEADING_TAGS = {f"h{i}": i for i in range(1, 7)}
+
+
+class _BlockBuilder(HTMLParser):
+    """Walks feed-body HTML and emits structured blocks in document order."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.blocks: list[dict[str, object]] = []
+        self._text: list[str] = []
+        self._heading: int | None = None
+        self._quote = False
+        self._code = False
+        self._list: dict[str, object] | None = None
+        self._list_depth = 0
+        self._in_item = False
+        self._skip = 0
+
+    def handle_data(self, data: str) -> None:
+        if not self._skip:
+            self._text.append(data)
+
+    def _flush(self) -> None:
+        raw = "".join(self._text)
+        self._text = []
+        heading = self._heading
+        self._heading = None
+        if self._code:
+            self._code = False
+            if raw.strip():
+                self.blocks.append({"kind": "code", "text": raw.strip()})
+            return
+        text = " ".join(raw.split())
+        if not text:
+            return
+        if self._list is not None and self._in_item:
+            items = self._list["items"]
+            if isinstance(items, list):
+                items.append(text)
+            return
+        if self._quote:
+            self.blocks.append({"kind": "quote", "text": text})
+            return
+        if heading is not None:
+            self.blocks.append(
+                {"kind": "heading", "level": heading, "text": text}
+            )
+            return
+        self.blocks.append({"kind": "paragraph", "text": text})
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in ("script", "style"):
+            self._skip += 1
+            return
+        if self._skip:
+            return
+        if tag == "img":
+            self._flush()
+            values = dict(attrs)
+            url = values.get("src")
+            if url:
+                block: dict[str, object] = {"kind": "image", "url": url}
+                if values.get("alt"):
+                    block["alt"] = values["alt"]
+                self.blocks.append(block)
+            return
+        if tag in ("ul", "ol"):
+            self._flush()
+            if self._list is None:  # nested lists flatten into the outer one
+                self._list = {"kind": "list", "ordered": tag == "ol", "items": []}
+            self._list_depth += 1
+            return
+        if tag == "li":
+            self._flush()
+            if self._list is not None:
+                self._in_item = True
+            return
+        if tag in _HEADING_TAGS:
+            self._flush()
+            self._heading = _HEADING_TAGS[tag]
+            return
+        if tag == "blockquote":
+            self._flush()
+            self._quote = True
+            return
+        if tag in ("pre", "code"):
+            self._flush()
+            self._code = True
+            return
+        if tag in ("p", "br"):
+            self._flush()
+        # div, section, article, a, span, figure, ... are transparent.
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("script", "style"):
+            self._skip = max(0, self._skip - 1)
+            return
+        if self._skip:
+            return
+        if tag in ("ul", "ol"):
+            self._flush()
+            self._list_depth -= 1
+            if self._list_depth == 0 and self._list is not None and self._list["items"]:
+                self.blocks.append(self._list)
+            if self._list_depth == 0:
+                self._list = None
+                self._in_item = False
+        elif tag == "blockquote":
+            self._flush()
+            self._quote = False
+        elif tag in _HEADING_TAGS or tag in ("pre", "code"):
+            # headings, code and pre all close with a flush
+            self._flush()
+        elif tag == "p":
+            self._flush()
+
+
+def html_to_blocks(html: str) -> list[dict[str, object]]:
+    """Feed-body HTML to ordered structured blocks (ADR-0010); [] when empty."""
+    builder = _BlockBuilder()
+    builder.feed(html)
+    builder.close()
+    builder._flush()
+    return builder.blocks
 
 
 def _rfc822(raw: str) -> datetime | None:
