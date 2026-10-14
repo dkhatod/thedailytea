@@ -1,0 +1,334 @@
+/**
+ * Sample editions for building the reader before the engine exists.
+ *
+ * Hand-written to the shape in `docs/schema.md` §3.4, with the optional media
+ * and attribution fields the Reader draws. They stand in for what the read
+ * endpoint will return once generation (#24) and full-text articles (ADR-0010)
+ * land. Delete this file then. Times are America/New_York (EDT, UTC-4).
+ *
+ * The content is written for the page: stories in the same row are about the
+ * same length so their columns end together, and every section holds a number
+ * of stories that fills its rows (see `storySpans`).
+ */
+import type { BodyBlock, Edition, EditionItem, FrozenLayout, Reason } from '../layout/types';
+
+const REASONS: Reason[] = [
+	{ kind: 'included', code: 'matched_feed', params: {} },
+	{ kind: 'included', code: 'within_window', params: { window: '24h' } },
+	{ kind: 'included', code: 'unseen', params: {} },
+	{ kind: 'included', code: 'rank_newest', params: {} }
+];
+
+/** A body is written as plain strings (paragraphs) or as typed blocks. */
+type SampleBody = Array<string | BodyBlock>;
+
+function blocks(body: SampleBody): BodyBlock[] {
+	return body.map((entry) =>
+		typeof entry === 'string' ? ({ kind: 'paragraph', text: entry } as const) : entry
+	);
+}
+
+function item(
+	sectionKey: string,
+	position: number,
+	type: string,
+	title: string,
+	source: string,
+	publishedAt: string,
+	{ body, ...extra }: Omit<Partial<EditionItem>, 'body'> & { body?: SampleBody } = {}
+): EditionItem {
+	return {
+		sectionKey,
+		position,
+		type,
+		title,
+		url: `https://example.com/${sectionKey}/${position}`,
+		publishedAt,
+		source,
+		reasons: REASONS,
+		...(body ? { body: blocks(body) } : {}),
+		...extra
+	};
+}
+
+const LAYOUT: FrozenLayout = {
+	schema: 1,
+	name: 'Front page',
+	sections: [
+		{ key: 'front', title: 'Front Page', span: 12, style: 'lead' },
+		{ key: 'writing', title: 'Writing', span: 12, style: 'grid' },
+		{ key: 'watch', title: 'Watch', span: 12, style: 'grid' },
+		{ key: 'games', title: 'Games & Manga', span: 12, style: 'grid' },
+		{ key: 'style', title: 'Style', span: 12, style: 'grid' }
+	]
+};
+
+const demoItems: EditionItem[] = [
+	// ---- Front Page: a lead across the page, then two stories of equal length.
+	item(
+		'front',
+		0,
+		'article',
+		'Town approves Main Street bike corridor after two-year debate',
+		'New River Dispatch',
+		'2026-10-12T09:40:00Z',
+		{
+			platform: 'RSS',
+			byline: 'Jordan Pike',
+			summary:
+				'Construction starts in March. Parking on two downtown blocks moves to a new lot behind the library, and the College Avenue bus stop shifts one block east.',
+			pullQuote: '“This is the street people already ride on. Now it will be built for it.”',
+			image: {
+				alt: 'Photo · Main Street, looking north',
+				caption:
+					'Main Street near the Lyric Theatre, where the protected lane will run. Photo via New River Dispatch.'
+			},
+			body: [
+				'The Town Council voted 5–2 on Tuesday night to build a protected bike lane along a mile of Main Street, ending a debate that began with a resident petition in the fall of 2024. The vote followed nearly three hours of public comment, the longest session of the year.',
+				'The design separates cyclists from traffic with a raised curb and removes 38 parking spaces between Roanoke Street and Prices Fork Road. Most of those spaces move to a 60-space lot the town is leasing behind the library, about a two-minute walk from the busiest part of the street.',
+				'Supporters filled the chamber and overflowed into the hall. “This is the street people already ride on,” one council member said before casting her vote. “Now it will be built for it.” A high-school teacher told the council that half of her students cycle to school when the weather allows.',
+				'Business owners on the 200 block remain split. Several asked to keep short-term loading zones, and the final plan adds two. Others feared a loss of walk-in trade during construction, which the town expects to last about four months, with one lane of traffic open throughout.',
+				'The council also set aside money to measure the result. Automatic counters will log bicycle and vehicle traffic before, during and after construction, and the town has promised to publish the numbers each quarter. If the lane misses its targets within eighteen months, the plan calls for a public review.',
+				'Construction is scheduled to begin in March, once the ground thaws, working from the north end toward the library. The town will hold two open houses in January, one in the evening and one on a Saturday morning, where residents can see the drawings and ask engineers questions in person.'
+			]
+		}
+	),
+	item('front', 1, 'article', 'Why I stopped writing every day', 'The Long Margin', '2026-10-12T10:10:00Z', {
+		platform: 'Substack',
+		byline: 'Ana Ruiz',
+		body: [
+			'After four years of daily posts, Ana Ruiz now publishes one essay a week. She says the work is better for it, and that the readers who mattered stayed. The change began in a February when a post she was proud of drew fewer replies than a link she had written in ten minutes.',
+			'Her advice is narrow: pick a number you can sustain for a year, not the number that feels ambitious on a Monday. Volume, she writes, is the cheapest thing a writer can offer, and the easiest to mistake for care.'
+		]
+	}),
+	item(
+		'front',
+		2,
+		'article',
+		'The small database that quietly runs everything',
+		'Open Source Weekly',
+		'2026-10-12T09:15:00Z',
+		{
+			platform: 'RSS',
+			byline: 'Priya Natarajan',
+			body: [
+				'An embedded database maintained by three people ships inside phones, browsers and aircraft. Its testing culture is the reason why. The suite simulates power loss in the middle of a write, corrupts files on purpose and runs out of memory at every allocation in turn.',
+				'Every bug report becomes a permanent regression test before it is fixed. For small teams the lesson is modest: decide what must never break, and spend your testing budget there first.'
+			]
+		}
+	),
+
+	// ---- Writing: a longer feature across the page, then two essays of equal length.
+	item(
+		'writing',
+		0,
+		'article',
+		'The case for owning fewer, better shirts',
+		'Field Notes on Style',
+		'2026-10-12T08:00:00Z',
+		{
+			platform: 'Substack',
+			byline: 'Theo Banks',
+			body: [
+				'Theo Banks tracked a year of wearing the same six shirts, and what it did to his spending, his laundry and his mornings. The project started as a joke at a dinner party and became a spreadsheet by March.',
+				'He spent less on clothes in the year than he had on a single jacket the year before. The laundry became one predictable load a week, and the morning decision disappeared. He had expected to be bored; instead he noticed he had been spending ten quiet minutes a day choosing between nearly identical options.',
+				'The surprise was how much more he noticed fit and fabric once there were fewer shirts to compare. Collars that rolled, cuffs that frayed, seams that moved after a wash: all of it became visible because there was nowhere to hide it. He now buys one good shirt a year and retires the oldest.'
+			]
+		}
+	),
+	item(
+		'writing',
+		1,
+		'article',
+		'Write the sentence you would say out loud',
+		'Plain Words',
+		'2026-10-11T14:00:00Z',
+		{
+			platform: 'Substack',
+			byline: 'Dana Okafor',
+			body: [
+				'Most openings begin by announcing that something is about to be said. “In this essay I want to explore…” “It is worth considering…” Delete the announcement and begin where the sentence you would say aloud begins.',
+				{ kind: 'heading', level: 3, text: 'The read-aloud test' },
+				'Okafor’s test is simple: read the paragraph to a friend. Wherever you would skip a sentence out loud, skip it on the page too.',
+				{
+					kind: 'list',
+					ordered: false,
+					items: ['Cut the announcement.', 'Start at the second sentence.', 'Keep one idea per paragraph.']
+				},
+				{ kind: 'quote', text: 'If you would not say it, do not print it.' },
+				'The three examples she works through lose between a quarter and a third of their words and gain a clear voice for the first time.'
+			]
+		}
+	),
+	item(
+		'writing',
+		2,
+		'article',
+		'What a one-person software business looks like in year three',
+		'Small Bets',
+		'2026-10-11T12:00:00Z',
+		{
+			platform: 'Substack',
+			byline: 'Marcus Lee',
+			body: [
+				'Marcus Lee lays out revenue, hours and the two features he regrets building after three years as a one-person software business. Revenue is steady and modest. The hours are fewer than his last job, but they arrive in unpredictable bursts that no calendar has tamed.',
+				'Both regretted features were requested by a single loud customer. One took six weeks and is used by four people. His rule now is to build for the third person to ask, never the first, and to write down what he will not build before the request arrives.',
+				'The best decision, he says, was raising prices once a year on a schedule. Nobody left, and it paid for the one hire he has made: a part-time support person who answers mail on the mornings he would otherwise lose.'
+			]
+		}
+	),
+
+	// ---- Watch: a feature video across the page, then three of equal length.
+	item(
+		'watch',
+		0,
+		'video',
+		'Restoring a 1970s typewriter in one sitting',
+		'Workbench Hour',
+		'2026-10-12T07:00:00Z',
+		{
+			platform: 'YouTube',
+			byline: 'Sam Ortiz',
+			durationMinutes: 23,
+			image: { alt: 'Video · 23 min', caption: 'The restorer works through the carriage, still in the first hour.' },
+			body: [
+				'A calm, start-to-finish repair: cleaning the typebars, replacing the ribbon spools and adjusting the escapement. The video runs twenty-three minutes with no cuts and no music, and the restorer speaks only when a step needs explaining.',
+				'It ends with a test page typed in a single pass, the first the machine has produced in thirty years. The sound of the carriage return is left in on purpose.',
+				'Viewers who want the parts list will find it in the description, along with the source of the replacement ribbon.'
+			]
+		}
+	),
+	item(
+		'watch',
+		1,
+		'video',
+		'How film editors build tension without music',
+		'The Plot Desk',
+		'2026-10-12T06:00:00Z',
+		{
+			platform: 'YouTube',
+			byline: 'Hana Mori',
+			durationMinutes: 14,
+			image: { alt: 'Video · 14 min' },
+			body: [
+				'Four scenes broken down cut by cut, showing how timing alone does the work that a score usually does. The editor argues that tension comes from withholding the cut a beat longer than expected, then releasing it before the audience relaxes.'
+			]
+		}
+	),
+	item(
+		'watch',
+		2,
+		'video',
+		'A walk through a working ceramics studio',
+		'Kiln Notes',
+		'2026-10-11T18:00:00Z',
+		{
+			platform: 'YouTube',
+			byline: 'Ines Duarte',
+			durationMinutes: 11,
+			image: { alt: 'Video · 11 min' },
+			body: [
+				'Eleven minutes inside a shared studio at the hour the kilns are loaded. Four potters explain how they schedule firings, why the glaze room is kept apart, and what goes wrong when a load is rushed.'
+			]
+		}
+	),
+	item(
+		'watch',
+		3,
+		'video',
+		'Why the oldest bridge in town still stands',
+		'Civil Eyes',
+		'2026-10-10T20:00:00Z',
+		{
+			platform: 'YouTube',
+			byline: 'Walt Greaves',
+			durationMinutes: 17,
+			image: { alt: 'Video · 17 min' },
+			body: [
+				'An engineer walks the span with a hammer and a notebook. The arches carry the load as intended; the surprise, he says, is the drainage, which was designed in 1911 and has not been improved on.'
+			]
+		}
+	),
+
+	// ---- Games & Manga: one story and a source notice make a pair.
+	item(
+		'games',
+		0,
+		'article',
+		"This week's new chapters, in one list",
+		'r/manga',
+		'2026-10-12T08:12:00Z',
+		{
+			platform: 'Reddit',
+			byline: 'Weekly release thread',
+			body: [
+				'Release notes for the series you follow, linked to official sources, with spoilers kept out of the summary. Four series released new chapters on Tuesday, two on Thursday, and one went on a scheduled break until the end of the month.',
+				'Translators noted two delays and one change of publisher, which affects when the next collected volumes are expected. The thread also lists which releases are free to read for the first week.'
+			]
+		}
+	),
+
+	// ---- Style: three photographs with captions.
+	item(
+		'style',
+		0,
+		'photo',
+		'Harajuku, Saturday afternoon. Long wool coat over wide trousers.',
+		'Tokyo Fashion',
+		'2026-10-11T06:00:00Z',
+		{ url: null, image: { alt: 'Photo' } }
+	),
+	item(
+		'style',
+		1,
+		'photo',
+		'Shibuya. Layered knit vest, pleated skirt and loafers.',
+		'Tokyo Fashion',
+		'2026-10-11T06:00:00Z',
+		{ url: null, image: { alt: 'Photo' } }
+	),
+	item(
+		'style',
+		2,
+		'photo',
+		'Omotesando. Workwear jacket, straight denim, white sneakers.',
+		'Tokyo Fashion',
+		'2026-10-11T06:00:00Z',
+		{ url: null, image: { alt: 'Photo' } }
+	)
+];
+
+export const DEMO: Edition = {
+	paperName: "flipersome's Daily Tea",
+	number: 42,
+	localDate: '2026-10-12',
+	composedAt: '2026-10-12T10:02:00Z',
+	timezone: 'America/New_York',
+	status: 'ready',
+	layout: LAYOUT,
+	items: demoItems,
+	notices: [{ sectionKey: 'games', source: 'X/Twitter', lastSuccessfulAt: '2026-10-11T10:00:00Z' }]
+};
+
+/** Nothing new: the same paper with every section empty. */
+export const QUIET: Edition = {
+	...DEMO,
+	number: 43,
+	localDate: '2026-10-13',
+	composedAt: '2026-10-13T10:02:00Z',
+	items: [],
+	notices: []
+};
+
+/** A partial edition where only a lead and two essays had anything. */
+export const LIMITED: Edition = {
+	...DEMO,
+	number: 44,
+	localDate: '2026-10-14',
+	composedAt: '2026-10-14T10:02:00Z',
+	status: 'partial',
+	items: [demoItems[0], demoItems[3], demoItems[4]],
+	notices: [{ sectionKey: 'games', source: 'X/Twitter', lastSuccessfulAt: '2026-10-11T10:00:00Z' }]
+};
+
+export const FIXTURES: Record<string, Edition> = { demo: DEMO, quiet: QUIET, limited: LIMITED };
