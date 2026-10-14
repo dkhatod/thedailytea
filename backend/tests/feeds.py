@@ -35,16 +35,24 @@ def _published(slug: str) -> dt.datetime:
 
 
 def feed(*posts: tuple[str, str]) -> bytes:
-    """An RSS document with `(slug, title)` posts, each with a stable, recent date."""
+    """An RSS document with `(slug, title)` posts, each with a stable, recent date.
+
+    Every post carries `content:encoded`: full content only (ADR-0010), so a
+    description-only entry is not an item.
+    """
     items = "".join(
         f"<item><title>{title}</title>"
         f"<link>https://demo.substack.com/p/{slug}</link>"
         f"<guid isPermaLink='false'>{slug}</guid>"
         f"<pubDate>{_published(slug).strftime('%a, %d %b %Y %H:%M:%S GMT')}</pubDate>"
+        f"<content:encoded><![CDATA[<p>Body of {title}.</p>]]></content:encoded>"
         "</item>"
         for slug, title in posts
     )
-    return f"<rss version='2.0'><channel><title>Demo</title>{items}</channel></rss>".encode()
+    return (
+        "<rss version='2.0' xmlns:content='http://purl.org/rss/1.0/modules/content/'>"
+        f"<channel><title>Demo</title>{items}</channel></rss>"
+    ).encode()
 
 
 class FakeWeb:
