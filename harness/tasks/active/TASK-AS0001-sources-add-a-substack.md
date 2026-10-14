@@ -4,7 +4,7 @@ title: "sources: add a Substack + generate-now UI and ingest"
 owner: "achang252024S"
 branch: "feat/substack-source-generate-now"
 base: "615905bfe8c0a70127d48c78a095770d1fe5c0dd"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0003"]        # merged to main as PR #28
 created: "2026-10-13"
