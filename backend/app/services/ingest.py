@@ -60,7 +60,7 @@ class HostContext:
 @dataclass(frozen=True)
 class IngestResult:
     source_id: uuid.UUID
-    status: str  # ok | partial | failed
+    status: str  # ok | partial | failed | skipped
     error_code: str | None
     items_seen: int
     items_new: int
@@ -123,6 +123,11 @@ async def run_ingest(
     pool = PoolRepository(session, user_id=user_id)
     source = await sources.get(source_id)
 
+    # A disabled or archived source is a user choice, not a failure: no run
+    # row, no health change, nothing fetched.
+    if not source.enabled or source.archived:
+        return IngestResult(source_id, "skipped", None, 0, 0, 0)
+
     clock = time.monotonic()
     run_id = await pool.start_run(source_id, started_at=now())
 
@@ -131,8 +136,6 @@ async def run_ingest(
         outcome: list[Any] | TypedFailure = TypedFailure(
             "plugin_crash", f"plugin not loaded: {source.plugin_id}"
         )
-    elif not source.enabled or source.archived:
-        outcome = TypedFailure("schema_violation", "source is disabled")
     else:
         outcome = await _call_plugin(plugin, HostContext(http=http, now=now), dict(source.config))
 

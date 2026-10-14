@@ -130,7 +130,13 @@ async def test_fetch_reads_the_configured_url(rss) -> None:
 
 @pytest.mark.parametrize(
     ("status", "kind"),
-    [(401, "auth_required"), (403, "auth_required"), (429, "rate_limited"), (404, "unreachable")],
+    [
+        (401, "auth_required"),
+        (403, "auth_required"),
+        (429, "rate_limited"),
+        (404, "not_found"),
+        (500, "unreachable"),
+    ],
 )
 async def test_http_errors_are_typed(rss, status: int, kind: str) -> None:
     result = await rss.fetch(_ctx(lambda r: httpx.Response(status)), {"url": "https://x.test/"})

@@ -32,6 +32,7 @@ SDK_VERSION = "1.0.0"
 FailureKind = Literal[
     "timeout",
     "unreachable",
+    "not_found",
     "parse_error",
     "auth_required",
     "rate_limited",
@@ -42,6 +43,7 @@ FailureKind = Literal[
 _FAILURE_KINDS: tuple[str, ...] = (
     "timeout",
     "unreachable",
+    "not_found",
     "parse_error",
     "auth_required",
     "rate_limited",

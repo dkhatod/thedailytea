@@ -9,7 +9,7 @@
  *
  * Rendering the edition itself belongs to the reading story.
  */
-import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { fail, isRedirect, redirect, type RequestEvent } from '@sveltejs/kit';
 import { apiFetch, messageFor, postAuth } from '../../lib/server/api';
 import {
 	editionRows,
@@ -38,7 +38,9 @@ export const load: PageServerLoad = async (event) => {
 	let paper: Paper;
 	try {
 		paper = await defaultPaper(event);
-	} catch {
+	} catch (e) {
+		// defaultPaper redirects to /login on 401; that redirect must win.
+		if (isRedirect(e)) throw e;
 		return { paper: null, sources: [], job: null, latest: null, error: messageFor('unavailable') };
 	}
 

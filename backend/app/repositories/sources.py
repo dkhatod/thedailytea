@@ -82,11 +82,24 @@ class SourceRepository(BaseRepository):
             },
         )
         record = row.mappings().one()
+        created = bool(record["created"])
         await self._session.execute(
             text("INSERT INTO source_state (source_id) VALUES (:id) ON CONFLICT DO NOTHING"),
             {"id": record["id"]},
         )
-        return record["id"], bool(record["created"])
+        if not created:
+            # A refollow starts fresh: the archived source's old failure count
+            # and health are stale.
+            await self._session.execute(
+                text(
+                    "UPDATE source_state SET consecutive_failures = 0, health = 'unknown'"
+                    " WHERE source_id = ("
+                    "   SELECT id FROM sources WHERE id = :id AND user_id = :user_id"
+                    " )"
+                ),
+                {"id": record["id"], "user_id": self.user_id},
+            )
+        return record["id"], created
 
     async def get(self, source_id: uuid.UUID) -> Source:
         row = await self._session.execute(

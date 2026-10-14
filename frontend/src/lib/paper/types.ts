@@ -42,6 +42,7 @@ export function editionRows(body: unknown): EditionSummary[] {
 const SOURCE_ERRORS: Record<string, string> = {
 	timeout: 'timed out',
 	unreachable: 'could not be reached',
+	not_found: 'could not be found',
 	parse_error: 'did not return a readable feed',
 	auth_required: 'needs a login',
 	rate_limited: 'asked us to slow down',
