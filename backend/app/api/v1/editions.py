@@ -177,7 +177,10 @@ async def list_editions(
     return await _etag_body(body.model_dump(mode="json"), _LIST_CACHE)
 
 
-@router.get("/editions/{edition_id}", response_model=EditionDetailResponse)
+@router.get(
+    "/editions/{edition_id}",
+    response_model=EditionDetailResponse,
+)
 async def get_edition(
     edition_id: uuid.UUID,
     session: AsyncSession = Depends(get_session),
@@ -196,7 +199,8 @@ async def get_edition(
         raise NotFoundError("edition")
     items = await session.execute(
         text(
-            "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url"
+            "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
+            " v.type, v.published_at, v.payload"
             " FROM edition_items ei"
             " JOIN item_versions v ON v.id = ei.item_version_id"
             " WHERE ei.edition_id = :id AND ei.user_id = :u"
@@ -204,6 +208,25 @@ async def get_edition(
         ),
         {"id": edition_id, "u": user.id},
     )
+    entries = []
+    for r in items.mappings():
+        payload = r["payload"] if isinstance(r["payload"], dict) else {}
+        entries.append(
+            EditionItemEntry(
+                section_key=r["section_key"],
+                position=r["position"],
+                type=r["type"],
+                title=r["title"],
+                url=r["url"],
+                published_at=r["published_at"],
+                source=_source_name(r["reasons"], edition["frozen_sources"]),
+                summary=payload.get("summary"),
+                body=payload.get("body"),
+                author=payload.get("author"),
+                image=payload.get("image"),
+                reasons=r["reasons"],
+            )
+        )
     body = EditionDetailResponse(
         id=str(edition_id),
         profile_id=str(edition["profile_id"]),
@@ -214,18 +237,25 @@ async def get_edition(
         frozen_sources=edition["frozen_sources"],
         cut_window_count=edition["cut_window_count"],
         cut_seen_count=edition["cut_seen_count"],
-        items=[
-            EditionItemEntry(
-                section_key=r["section_key"],
-                position=r["position"],
-                title=r["title"],
-                url=r["url"],
-                reasons=r["reasons"],
-            )
-            for r in items.mappings()
-        ],
+        items=entries,
     )
     return await _etag_body(body.model_dump(mode="json"), _IMMUTABLE_CACHE)
+
+
+def _source_name(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
+    """The source's display name via the matched_feed reason (ADR-0010)."""
+    for reason in reasons:
+        if reason.get("code") != "matched_feed":
+            continue
+        params = reason.get("params")
+        alias = params.get("alias") if isinstance(params, dict) else None
+        if not isinstance(alias, str):
+            return None
+        source = frozen_sources.get(alias)
+        if isinstance(source, dict) and isinstance(source.get("name"), str):
+            return source["name"]
+        return alias
+    return None
 
 
 @router.get("/editions/{edition_id}/cuts")

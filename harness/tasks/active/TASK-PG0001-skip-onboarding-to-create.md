@@ -37,7 +37,7 @@ A user who skips onboarding can confirm creation of a user-owned `front_page` pa
 1. Add failing backend tests for starter catalog validity, onboarding creation, user scoping, idempotency, and partial source failure; add frontend route/action/reader tests for confirmation, progress, failure and completion states.
 2. Implement versioned starter catalog and an authenticated onboarding service/endpoint that atomically creates the first paper, links six RSS sources, stores defaults, marks onboarding complete and queues compose work.
 3. Implement SvelteKit onboarding confirmation/action and progress polling using existing job APIs; route new users through onboarding while preserving full-settings access.
-4. Add an edition reader route for the generated immutable edition, unavailable-source display, and dismissible first-edition intro; use the newspaper mockup as a reference.
+4. Keep edition generation and data APIs available; defer the edition reader UI to the other frontend workstream.
 5. Update onboarding/user-flow/API docs and generated OpenAPI artifacts as required; run targeted tests, then `make verify-fast` and relevant full verification.
 
 ## Progress
@@ -45,6 +45,7 @@ A user who skips onboarding can confirm creation of a user-owned `front_page` pa
 - 2026-10-14: Implemented the catalog, authenticated onboarding API/service, idempotent first-paper job creation, onboarding confirmation/progress UI, edition reader/intro and unavailable-source display, and related documentation/OpenAPI updates. Added and updated backend/frontend tests. `make verify-fast`, `make verify-full`, frontend autofixer and harness seam check pass.
 - 2026-10-14: Follow-up: traced apparently stuck onboarding to local setup omitting the required background worker. Added `make dev-worker` and corrected README setup. Replaced full-page progress refresh with SvelteKit polling and added stage-based progress feedback with a clear note that it is not a time estimate.
 - 2026-10-14: Removed the custom edition reader frontend at the user's request while preserving backend edition generation and data APIs. Onboarding success and old edition URLs now redirect to `/home`; reader UI is out of scope for this task.
+- 2026-10-14: Merged latest `origin/main` (full-text article fields). Resolved edition API response and regenerated OpenAPI/client to keep both `profile_id` and article fields. `make verify-full` passed (555 backend passed, 6 skipped; 18 frontend unit tests; 2 Playwright tests), `make docs-drift` passed, slow CI tests passed (157), npm audit found no vulnerabilities, and isolated Docker app stack returned `/readyz` status ok. Harness seam check passed.
 
 ## Recall
 ### 2026-10-14T19:43:31+00:00 frontend: none
@@ -72,8 +73,20 @@ A user who skips onboarding can confirm creation of a user-owned `front_page` pa
   command: frontend npm run check, npm run test:unit -- --run, Svelte autofixer, make -n dev-worker, git diff --check
   result: pass (22 unit tests; 0 Svelte diagnostics; autofixer clear)
 - kind: command_ran
-  command: make verify-full
-  result: pass (2026-10-14; Docker boot and OpenAPI drift remain CI checks)
+  command: make verify-full after merging origin/main
+  result: pass (555 backend passed, 6 skipped; 18 frontend unit tests and 2 Playwright tests passed)
+- kind: command_ran
+  command: make docs-drift
+  result: pass after merging origin/main
+- kind: command_ran
+  command: uv run pytest backend/tests harness/tests -q -m slow
+  result: pass (157)
+- kind: command_ran
+  command: npm audit --audit-level=high
+  result: pass (0 vulnerabilities)
+- kind: command_ran
+  command: isolated docker compose app boot and GET /readyz
+  result: pass (database ready; migration head 000000000005)
 - kind: command_ran
   command: frontend npm run check, npm run test, and Svelte autofixer for edited pages
   result: pass (0 diagnostics; 20 unit tests and 2 Playwright tests passed)
@@ -91,8 +104,8 @@ A user who skips onboarding can confirm creation of a user-owned `front_page` pa
 - none
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS
-- **Next action:** Set READY_FOR_REVIEW through the harness task update gate.
+- **Current state:** READY_FOR_REVIEW
+- **Next action:** Review and push the merged ISSUE#9 branch.
 - **PR:**
 - **Merge commit:**
 

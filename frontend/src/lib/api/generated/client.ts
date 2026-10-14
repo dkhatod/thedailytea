@@ -311,10 +311,28 @@ export interface components {
             section_key: string;
             /** Position */
             position: number;
+            /** Type */
+            type?: string | null;
             /** Title */
             title?: string | null;
             /** Url */
             url?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Author */
+            author?: string | null;
+            /** Image */
+            image?: {
+                [key: string]: unknown;
+            } | null;
             /** Reasons */
             reasons: {
                 [key: string]: unknown;

@@ -224,6 +224,10 @@ Updates the status field. If the new status is in `verify.gate_statuses`
 does **not** change and the exit code is 1. `--skip-verify` overrides the gate.
 Use it only in an emergency. Note the use in the task file.
 
+`--full` runs `verify.full` (`make verify-full`) in the gate instead of
+`verify.fast`. Run it when the work should be confirmed against the full suite
+(frontend tests, e2e, everything `fast` skips) before the status changes.
+
 ### `task list` / `task show <id>`
 
 Lists or prints task files.
