@@ -70,6 +70,15 @@ ATOM = b"""<?xml version="1.0" encoding="utf-8"?>
     <published>2026-10-08T08:30:00Z</published>
     <summary>No full content.</summary>
   </entry>
+  <entry>
+    <id>urn:uuid:3</id>
+    <title>Xhtml entry</title>
+    <link rel="alternate" href="https://atom.test/entry-3"/>
+    <published>2026-10-07T08:30:00Z</published>
+    <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">
+      <p>Xhtml body.</p>
+    </div></content>
+  </entry>
 </feed>"""
 
 
@@ -129,12 +138,15 @@ def test_substack_rss_maps_to_article_items(rss) -> None:
 def test_atom_maps_to_article_items(rss) -> None:
     items = rss.parse_feed(ATOM)
     assert isinstance(items, list)
-    (entry,) = items
-    assert entry["external_id"] == "urn:uuid:1"
-    assert entry["url"] == "https://atom.test/entry-1"
-    assert entry["published_at"] == dt.datetime(2026, 10, 9, 8, 30, tzinfo=dt.UTC)
-    assert entry["payload"]["author"] == "Grace"
-    assert entry["payload"]["body"] == [{"kind": "paragraph", "text": "Full atom body."}]
+    first, xhtml = items
+    assert first["external_id"] == "urn:uuid:1"
+    assert first["url"] == "https://atom.test/entry-1"
+    assert first["published_at"] == dt.datetime(2026, 10, 9, 8, 30, tzinfo=dt.UTC)
+    assert first["payload"]["author"] == "Grace"
+    assert first["payload"]["body"] == [{"kind": "paragraph", "text": "Full atom body."}]
+    # xhtml content flattens to text, then takes the same block walk.
+    assert xhtml["external_id"] == "urn:uuid:3"
+    assert xhtml["payload"]["body"] == [{"kind": "paragraph", "text": "Xhtml body."}]
 
 
 @pytest.mark.parametrize(
