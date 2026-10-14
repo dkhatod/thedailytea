@@ -1,0 +1,91 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * The page reading a paper from the edition API, over HTTP, with no sample
+ * data in the way. The API is `tests/fake-api.mjs`, which answers like the
+ * real endpoints: a cursor-paginated list and a detail by edition id.
+ */
+const PROFILE = '00000000-0000-4000-8000-000000000001';
+
+test.beforeEach(async ({ context }) => {
+	await context.addCookies([
+		{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }
+	]);
+});
+
+test('renders the newest edition from the API', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/editions/2`);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Daily Tea');
+	await expect(
+		page.getByRole('heading', { level: 3, name: 'Second edition lead story' })
+	).toBeVisible();
+	await expect(page.getByRole('heading', { level: 2, name: 'Also today' })).toBeVisible();
+	// The colophon says when it was composed, and that the time is UTC.
+	await expect(page.getByText('Updated 10:02 AM UTC')).toBeVisible();
+});
+
+test('names each story source from the edition snapshot', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/editions/2`);
+	// Scoped to each section: the back page's table lists the sources again.
+	const front = page.getByRole('region', { name: 'Front Page' });
+	const more = page.getByRole('region', { name: 'Also today' });
+	await expect(front.getByText('New River Dispatch')).toBeVisible();
+	await expect(more.getByText('The Long Margin')).toBeVisible();
+});
+
+test('finds an older edition on the second page of the list', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/editions/1`);
+	await expect(
+		page.getByRole('heading', { level: 3, name: 'First edition lead story' })
+	).toBeVisible();
+	await expect(page.getByText('Some sources were unavailable for this edition.')).toBeVisible();
+});
+
+test('links the neighbouring editions', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/editions/2`);
+	await expect(page.getByRole('link', { name: /No\. 1 /i })).toHaveAttribute(
+		'href',
+		`/papers/${PROFILE}/editions/1`
+	);
+});
+
+test('a stored story still zooms by fragment, without JavaScript', async ({ browser }) => {
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	await context.addCookies([
+		{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }
+	]);
+	const page = await context.newPage();
+	await page.goto(`/papers/${PROFILE}/editions/2#story-front-0`);
+	await expect(page.locator('#story-front-0')).toBeVisible();
+	await expect(page.getByRole('link', { name: '← Back to the page' })).toBeVisible();
+	await context.close();
+});
+
+test('an edition number the paper does not have is a 404', async ({ page }) => {
+	const response = await page.goto(`/papers/${PROFILE}/editions/7`);
+	expect(response?.status()).toBe(404);
+});
+
+test('a paper that is not the caller\'s is a 404', async ({ page }) => {
+	const response = await page.goto('/papers/11111111-1111-4111-8111-111111111111/editions/1');
+	expect(response?.status()).toBe(404);
+});
+
+test('renders the reading fields and body blocks from the API', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/editions/2`);
+	const lead = page.locator('#story-front-0');
+	await expect(lead.getByText('A one-line deck for the lead.')).toBeVisible();
+	await expect(lead.getByText('By Jordan Pike')).toBeVisible();
+	await expect(lead.getByText('The opening paragraph of the lead story.')).toBeVisible();
+	await expect(lead.getByRole('heading', { level: 4, name: 'What happens next' })).toBeVisible();
+	await expect(lead.getByRole('listitem').filter({ hasText: 'Second step' })).toBeVisible();
+	await expect(lead.locator('blockquote')).toHaveText('A line worth quoting.');
+	await expect(lead.locator('pre')).toHaveText('run --now');
+});
+
+test('draws the lead image once and drops an unknown block kind', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/editions/2`);
+	const lead = page.locator('#story-front-0');
+	await expect(lead.locator('img[src="https://example.com/lead.jpg"]')).toHaveCount(1);
+	await expect(lead.getByText('ignored')).toHaveCount(0);
+});

@@ -1,0 +1,127 @@
+/**
+ * The one place the edition page gets its data (docs/auth-and-api.md §5).
+ *
+ * Reads the paper's edition list to find the edition by number, then its
+ * detail, forwarding the session cookie on the internal network, as `api.ts`
+ * does for auth. FastAPI is never reached from the browser.
+ *
+ * `SAMPLE_EDITIONS=1` serves the hand-written editions in `fixtures.ts` for
+ * the slugs `demo`, `quiet` and `limited`. It exists for design work and the
+ * Playwright suite, because the real API does not return media or bylines yet.
+ */
+import { error, redirect } from '@sveltejs/kit';
+import type { EditionDetailDto, EditionListDto, EditionSummaryDto } from '../api/editions';
+import { neighbours, toEdition } from '../layout/adapt';
+import type { EditionPageData } from '../layout/types';
+import { FIXTURES } from './fixtures';
+
+const SESSION_COOKIE = 'tdt_session';
+const PAGE_SIZE = 100;
+const MAX_PAGES = 5;
+
+interface Reader {
+	fetch: typeof fetch;
+	cookies: { get(name: string): string | undefined };
+}
+
+function baseUrl(): string {
+	return process.env.INTERNAL_API_URL ?? 'http://localhost:8000';
+}
+
+async function getJson<T>(reader: Reader, token: string, path: string): Promise<T> {
+	let response: Response;
+	try {
+		response = await reader.fetch(`${baseUrl()}${path}`, {
+			headers: { cookie: `${SESSION_COOKIE}=${token}` }
+		});
+	} catch {
+		error(503, 'The server could not be reached. Try again soon.');
+	}
+	if (response.status === 401) redirect(303, '/login');
+	if (response.status === 404) error(404, 'Edition not found');
+	if (!response.ok) error(502, 'The edition could not be loaded.');
+	return (await response.json()) as T;
+}
+
+/**
+ * Page through the newest-first list until the number is found, and read one
+ * page further when the match is the last row of its page, so the previous
+ * (older) edition is known for the "back" link.
+ */
+async function findEdition(
+	reader: Reader,
+	token: string,
+	profileId: string,
+	number: number
+): Promise<{ match: EditionSummaryDto; seen: EditionSummaryDto[] } | null> {
+	const seen: EditionSummaryDto[] = [];
+	let cursor: string | null = null;
+
+	const readPage = async (at: string | null): Promise<EditionListDto> => {
+		const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
+		if (at) query.set('cursor', at);
+		return getJson<EditionListDto>(
+			reader,
+			token,
+			`/v1/profiles/${encodeURIComponent(profileId)}/editions?${query}`
+		);
+	};
+
+	for (let page = 0; page < MAX_PAGES; page += 1) {
+		const list: EditionListDto = await readPage(cursor);
+		seen.push(...list.items);
+		const match = seen.find((s) => s.number === number);
+		if (match) {
+			// The older neighbour is the next row; it may be on the next page.
+			if (seen.at(-1) === match && list.next_cursor) {
+				seen.push(...(await readPage(list.next_cursor)).items);
+			}
+			return { match, seen };
+		}
+		// Newest first: once we are below the number it cannot appear later.
+		const oldest = list.items.at(-1);
+		if (!list.next_cursor || (oldest && oldest.number < number)) return null;
+		cursor = list.next_cursor;
+	}
+	return null;
+}
+
+export async function loadEdition(
+	reader: Reader,
+	slug: string,
+	number: number
+): Promise<EditionPageData> {
+	// A sample paper answers for itself: a number it does not have is a 404,
+	// not a fall-through to an API that may not be running.
+	if (process.env.SAMPLE_EDITIONS === '1' && slug in FIXTURES) {
+		const sample = FIXTURES[slug];
+		if (sample.number !== number) error(404, 'Edition not found');
+		const earlier = number > 1 ? number - 1 : null;
+		return {
+			slug,
+			edition: sample,
+			previous: earlier ? { number: earlier, localDate: shiftDay(sample.localDate, -1) } : null,
+			next: null
+		};
+	}
+
+	const token = reader.cookies.get(SESSION_COOKIE);
+	if (!token) redirect(303, '/login');
+
+	// The URL segment is the paper's id until papers get slugs.
+	const found = await findEdition(reader, token, slug, number);
+	if (!found) error(404, 'Edition not found');
+
+	const detail = await getJson<EditionDetailDto>(reader, token, `/v1/editions/${found.match.id}`);
+	return {
+		slug,
+		edition: toEdition(detail),
+		...neighbours(found.seen, number)
+	};
+}
+
+function shiftDay(localDate: string, days: number): string {
+	const day = new Date(`${localDate}T00:00:00Z`);
+	day.setUTCDate(day.getUTCDate() + days);
+	return day.toISOString().slice(0, 10);
+}
