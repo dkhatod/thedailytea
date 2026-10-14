@@ -5,9 +5,16 @@ import EditionPage from './EditionPage.svelte';
 import type { Edition } from './types';
 
 /** The server-rendered HTML of the whole page: what a reader without JS gets. */
-function html(edition: Edition, previous: { number: number; localDate: string } | null = null) {
+function html(
+	edition: Edition,
+	previous: { number: number; localDate: string } | null = null,
+	editions: { number: number; localDate: string }[] = [
+		{ number: edition.number, localDate: edition.localDate }
+	],
+	hasMore = false
+) {
 	return render(EditionPage, {
-		props: { slug: 'demo', edition, previous, next: null }
+		props: { slug: 'demo', edition, previous, next: null, editions, hasMore }
 	}).body;
 }
 
@@ -21,6 +28,26 @@ describe('the normal edition', () => {
 	it('has one h1 with the paper name', () => {
 		expect([...page.matchAll(/<h1[\s>]/g)]).toHaveLength(1);
 		expect(page).toContain("flipersome's Daily Tea");
+	});
+
+	it('links the toolbar wordmark to home', () => {
+		expect(page).toMatch(/<a[^>]*href="\/home"[^>]*>\s*The Daily Tea\s*<\/a>/);
+	});
+
+	it('lists past editions in a sidebar that links to the reader', () => {
+		const body = html(DEMO, null, [
+			{ number: 42, localDate: '2026-10-12' },
+			{ number: 41, localDate: '2026-10-11' }
+		]);
+		expect(body).toMatch(/<summary[^>]*>[\s\S]*?Past editions/);
+		expect(body).toContain('href="/papers/demo/editions/42"');
+		expect(body).toContain('href="/papers/demo/editions/41"');
+	});
+
+	it('says so when the sidebar leaves older editions out', () => {
+		expect(html(DEMO, null, [{ number: 42, localDate: '2026-10-12' }], true)).toContain(
+			'Showing the newest'
+		);
 	});
 
 	it('puts every story in its own zoomable article', () => {

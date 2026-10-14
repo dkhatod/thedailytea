@@ -11,8 +11,9 @@
  */
 import { error, redirect } from '@sveltejs/kit';
 import type { EditionDetailDto, EditionListDto, EditionSummaryDto } from '../api/editions';
-import { neighbours, toEdition } from '../layout/adapt';
+import { editionLink, neighbours, toEdition } from '../layout/adapt';
 import type { EditionPageData } from '../layout/types';
+import { readerPath } from '../paper/routes';
 import { FIXTURES } from './fixtures';
 
 const SESSION_COOKIE = 'tdt_session';
@@ -53,8 +54,15 @@ async function findEdition(
 	token: string,
 	profileId: string,
 	number: number
-): Promise<{ match: EditionSummaryDto; seen: EditionSummaryDto[] } | null> {
+): Promise<{
+	match: EditionSummaryDto;
+	seen: EditionSummaryDto[];
+	newest: EditionSummaryDto[];
+	hasMore: boolean;
+} | null> {
 	const seen: EditionSummaryDto[] = [];
+	let newest: EditionSummaryDto[] = [];
+	let firstNext: string | null = null;
 	let cursor: string | null = null;
 
 	const readPage = async (at: string | null): Promise<EditionListDto> => {
@@ -69,6 +77,11 @@ async function findEdition(
 
 	for (let page = 0; page < MAX_PAGES; page += 1) {
 		const list: EditionListDto = await readPage(cursor);
+		// Page one is the reader sidebar: the newest editions, in order.
+		if (page === 0) {
+			newest = list.items;
+			firstNext = list.next_cursor;
+		}
 		seen.push(...list.items);
 		const match = seen.find((s) => s.number === number);
 		if (match) {
@@ -76,7 +89,7 @@ async function findEdition(
 			if (seen.at(-1) === match && list.next_cursor) {
 				seen.push(...(await readPage(list.next_cursor)).items);
 			}
-			return { match, seen };
+			return { match, seen, newest, hasMore: firstNext !== null };
 		}
 		// Newest first: once we are below the number it cannot appear later.
 		const oldest = list.items.at(-1);
@@ -101,7 +114,9 @@ export async function loadEdition(
 			slug,
 			edition: sample,
 			previous: earlier ? { number: earlier, localDate: shiftDay(sample.localDate, -1) } : null,
-			next: null
+			next: null,
+			editions: [{ number: sample.number, localDate: sample.localDate }],
+			hasMore: false
 		};
 	}
 
@@ -116,6 +131,8 @@ export async function loadEdition(
 	return {
 		slug,
 		edition: toEdition(detail),
+		editions: found.newest.map((s) => editionLink(s)),
+		hasMore: found.hasMore,
 		...neighbours(found.seen, number)
 	};
 }
@@ -124,4 +141,20 @@ function shiftDay(localDate: string, days: number): string {
 	const day = new Date(`${localDate}T00:00:00Z`);
 	day.setUTCDate(day.getUTCDate() + days);
 	return day.toISOString().slice(0, 10);
+}
+
+/**
+ * The reader path for an edition id, for the legacy `/edition/{id}` URL. The
+ * detail endpoint is the only read that starts from an id, not a paper number.
+ */
+export async function editionReaderPath(reader: Reader, editionId: string): Promise<string> {
+	const token = reader.cookies.get(SESSION_COOKIE);
+	if (!token) redirect(303, '/login');
+
+	const detail = await getJson<EditionDetailDto>(
+		reader,
+		token,
+		`/v1/editions/${encodeURIComponent(editionId)}`
+	);
+	return readerPath(detail.profile_id, detail.number);
 }

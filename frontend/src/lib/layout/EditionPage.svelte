@@ -4,18 +4,19 @@
 	import { orderClass } from './columns';
 	import EndOfEdition from './EndOfEdition.svelte';
 	import { estimateSheetHeight } from './estimate';
-	import { formatWeekday } from './format';
+	import { formatShortDate, formatWeekday } from './format';
 	import { assignColumns, buildPagePlan, pageIdFor, sheetLetter } from './plan';
 	import type { PlacedSection } from './plan';
+	import { readerBase, readerPath } from '../paper/routes';
 	import SectionBlock from './SectionBlock.svelte';
 	import Sheet from './Sheet.svelte';
 	import type { EditionPageData } from './types';
 
-	let { slug, edition, previous }: EditionPageData = $props();
+	let { slug, edition, previous, editions, hasMore }: EditionPageData = $props();
 
 	const plan = $derived(buildPagePlan(edition));
-	const base = $derived(`/papers/${slug}/editions`);
-	const here = $derived(`${base}/${edition.number}`);
+	const base = $derived(readerBase(slug));
+	const here = $derived(readerPath(slug, edition.number));
 
 	// One sheet per section (A1, B1, C1...), the masthead on the first, and a
 	// back page. A quiet day is the masthead sheet alone, then the back page.
@@ -150,7 +151,9 @@
 		aria-label="Edition tools"
 		class="font-label fixed inset-x-0 top-0 z-50 flex flex-wrap items-center gap-x-4 gap-y-1 bg-[rgb(24_20_15/0.88)] px-5 py-2.5 text-[13px] text-[#e9e2d2] backdrop-blur print:hidden"
 	>
-		<span class="text-xs font-bold tracking-[0.16em] uppercase">The Daily Tea</span>
+		<a href="/home" class="text-xs font-bold tracking-[0.16em] uppercase hover:underline">
+			The Daily Tea
+		</a>
 		<span class="text-xs text-[#a89c85]">
 			{formatWeekday(edition.localDate)} · No. {edition.number}
 		</span>
@@ -172,11 +175,38 @@
 					>Print edition</button
 				>
 			{/if}
-			<a
-				href={base}
-				class="rounded-sm border border-[#5a5243] px-3.5 py-1 text-xs text-[#cfc5ac] hover:border-[#cfc5ac]"
-				>Past editions</a
-			>
+			<details class="relative">
+				<summary
+					class="cursor-pointer list-none rounded-sm border border-[#5a5243] px-3.5 py-1 text-xs text-[#cfc5ac] hover:border-[#cfc5ac] [&::-webkit-details-marker]:hidden"
+					>Past editions</summary
+				>
+				<nav
+					aria-label="Past editions"
+					class="absolute top-[calc(100%+6px)] right-0 z-[60] max-h-[70vh] w-[min(20rem,calc(100vw-2.5rem))] overflow-y-auto border border-[#5a5243] bg-(--paper) p-3 text-(--ink) shadow-2xl"
+				>
+					<p class="font-label text-[10px] tracking-[0.14em] text-(--muted) uppercase">
+						Past editions
+					</p>
+					<ol class="mt-2 divide-y divide-(--rule)">
+						{#each editions as past (past.number)}
+							<li>
+								<a
+									href={readerPath(slug, past.number)}
+									class="flex items-baseline justify-between gap-3 py-2 text-[13px] hover:underline"
+								>
+									<span class="font-bold">No. {past.number}</span>
+									<span class="text-(--muted)">{formatShortDate(past.localDate)}</span>
+								</a>
+							</li>
+						{/each}
+					</ol>
+					{#if hasMore}
+						<p class="mt-2 text-[11px] text-(--muted)">
+							Showing the newest {editions.length} editions.
+						</p>
+					{/if}
+				</nav>
+			</details>
 		</span>
 	</nav>
 

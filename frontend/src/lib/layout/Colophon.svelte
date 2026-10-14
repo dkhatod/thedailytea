@@ -82,7 +82,6 @@
 					No. {previous.number} · {formatShortDate(previous.localDate)}
 				</a>
 			{/if}
-			<a href={base} class="underline underline-offset-4">All editions</a>
 		</p>
 		<p class="text-(--muted)">The Daily Tea · Self-hosted</p>
 	</nav>

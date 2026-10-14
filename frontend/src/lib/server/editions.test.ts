@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditionDetailDto, EditionListDto, EditionSummaryDto } from '../api/editions';
-import { loadEdition } from './editions';
+import { editionReaderPath, loadEdition } from './editions';
 
 const PROFILE = '3c865e07-e43b-4504-a476-47fec4ec9b8a';
 
@@ -20,6 +20,7 @@ function summary(number: number, composed = `2026-10-${10 + number}T10:00:00Z`):
 function detail(number: number): EditionDetailDto {
 	return {
 		id: `edition-${number}`,
+		profile_id: PROFILE,
 		number,
 		composed_at: `2026-10-${10 + number}T10:00:00Z`,
 		status: 'ready',
@@ -75,8 +76,7 @@ afterEach(() => {
 });
 
 describe('loadEdition against the API', () => {
-	it('forwards the session cookie on every request', async () => {
-		const fetchFn = api({ '': { items: [summary(1)], next_cursor: null } }, { 'edition-1': detail(1) });
+	it('forwards the session cookie on every request', async () => {		const fetchFn = api({ '': { items: [summary(1)], next_cursor: null } }, { 'edition-1': detail(1) });
 		await loadEdition(reader(fetchFn), PROFILE, 1);
 
 		expect(fetchFn).toHaveBeenCalledTimes(2);
@@ -108,6 +108,31 @@ describe('loadEdition against the API', () => {
 
 		expect(data.previous?.number).toBe(1);
 		expect(data.next?.number).toBe(3);
+	});
+
+	it('returns the newest page of editions for the reader sidebar', async () => {
+		const fetchFn = api(
+			{ '': { items: [summary(3), summary(2), summary(1)], next_cursor: null } },
+			{ 'edition-2': detail(2) }
+		);
+		const data = await loadEdition(reader(fetchFn), PROFILE, 2);
+
+		expect(data.editions.map((e) => e.number)).toEqual([3, 2, 1]);
+		expect(data.hasMore).toBe(false);
+	});
+
+	it('flags that the sidebar leaves older editions out', async () => {
+		const fetchFn = api(
+			{
+				'': { items: [summary(3), summary(2)], next_cursor: 'p2' },
+				p2: { items: [summary(1)], next_cursor: null }
+			},
+			{ 'edition-2': detail(2) }
+		);
+		const data = await loadEdition(reader(fetchFn), PROFILE, 2);
+
+		expect(data.editions.map((e) => e.number)).toEqual([3, 2]);
+		expect(data.hasMore).toBe(true);
 	});
 
 	it('reads one page further when the match is the last row of its page', async () => {
@@ -222,7 +247,6 @@ describe('loadEdition failure mapping', () => {
 
 describe('loadEdition in sample mode', () => {
 	beforeEach(() => vi.stubEnv('SAMPLE_EDITIONS', '1'));
-
 	it('serves a sample edition without calling the API', async () => {
 		const fetchFn = vi.fn();
 		const data = await loadEdition(reader(fetchFn), 'demo', 42);
@@ -246,5 +270,28 @@ describe('loadEdition in sample mode', () => {
 			status: 503
 		});
 		expect(fetchFn).toHaveBeenCalled();
+	});
+});
+
+describe('editionReaderPath', () => {
+	it('builds the reader path from the edition detail', async () => {
+		const fetchFn = api({}, { 'edition-2': detail(2) });
+		await expect(editionReaderPath(reader(fetchFn), 'edition-2')).resolves.toBe(
+			`/papers/${PROFILE}/editions/2`
+		);
+	});
+
+	it('redirects to /login without calling the API when there is no cookie', async () => {
+		const fetchFn = vi.fn();
+		await expect(editionReaderPath(reader(fetchFn, null), 'edition-2')).rejects.toMatchObject({
+			status: 303,
+			location: '/login'
+		});
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	it('maps a missing edition to 404', async () => {
+		const fetchFn = api({}, {});
+		await expect(editionReaderPath(reader(fetchFn), 'nope')).rejects.toMatchObject({ status: 404 });
 	});
 });

@@ -70,7 +70,10 @@ JSON.
 - A native `<details>` "why is this here?" disclosure on each item, rendered
   from its reasons.
 - A collapsed **"Left out"** page at the end, built from `edition_cuts`.
-- Previous and next links, plus a per-paper history list by date.
+- Previous and next links, plus a per-paper history list by date. The list is
+  a sidebar in the reader toolbar: it opens in place and links to each edition.
+  The newest page of editions loads with the reader, so it works without
+  JavaScript; when older editions are left out, the sidebar says so.
 
 ## 6. Print
 

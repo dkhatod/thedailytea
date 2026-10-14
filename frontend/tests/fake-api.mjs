@@ -32,8 +32,9 @@ const sources = {
 };
 
 const DETAILS = {
-	'ed-2': {
-		id: 'ed-2',
+	'10000000-0000-4000-8000-000000000002': {
+		id: '10000000-0000-4000-8000-000000000002',
+		profile_id: PROFILE,
 		number: 2,
 		composed_at: '2026-10-13T10:02:00+00:00',
 		status: 'ready',
@@ -73,8 +74,9 @@ const DETAILS = {
 			}
 		]
 	},
-	'ed-1': {
-		id: 'ed-1',
+	'10000000-0000-4000-8000-000000000001': {
+		id: '10000000-0000-4000-8000-000000000001',
+		profile_id: PROFILE,
 		number: 1,
 		composed_at: '2026-10-12T10:02:00+00:00',
 		status: 'partial',
@@ -106,8 +108,8 @@ const summary = (d) => ({
 });
 
 const PAGES = {
-	'': { items: [summary(DETAILS['ed-2'])], next_cursor: 'page2' },
-	page2: { items: [summary(DETAILS['ed-1'])], next_cursor: null }
+	'': { items: [summary(DETAILS['10000000-0000-4000-8000-000000000002'])], next_cursor: 'page2' },
+	page2: { items: [summary(DETAILS['10000000-0000-4000-8000-000000000001'])], next_cursor: null }
 };
 
 function send(res, status, body) {

@@ -45,6 +45,7 @@ export interface EditionItemEntryDto {
 /** `GET /v1/editions/{id}`. */
 export interface EditionDetailDto {
 	id: string;
+	profile_id: string;
 	number: number;
 	composed_at: string;
 	status: string;

@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../lib/server/api';
+import { readerPath } from '../../lib/paper/routes';
 import type { Actions, PageServerLoad } from './$types';
 
 interface StarterSource {
@@ -60,7 +61,7 @@ export const load: PageServerLoad = async (event) => {
 
 	const latest = editions.data.items?.[0];
 	if (job.data.status === 'succeeded') {
-		if (latest) redirect(303, '/home');
+		if (latest) redirect(303, readerPath(profileId, latest.number));
 		return {
 			stage: 'error' as const,
 			message: 'The job finished, but the first edition could not be found. Open your paper and try again.',

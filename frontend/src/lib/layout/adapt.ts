@@ -166,16 +166,21 @@ export function toEdition(detail: EditionDetailDto, options: AdaptOptions = {}):
 	};
 }
 
+/** One newest-first summary as a reader link (number plus local date). */
+export function editionLink(
+	summary: EditionSummaryDto,
+	timeZone: string = DEFAULT_TIMEZONE
+): EditionLink {
+	return { number: summary.number, localDate: localDateOf(summary.composed_at, timeZone) };
+}
+
 /** The nearest older and newer editions in a (newest-first) summary list. */
 export function neighbours(
 	summaries: EditionSummaryDto[],
 	number: number,
 	timeZone: string = DEFAULT_TIMEZONE
 ): { previous: EditionLink | null; next: EditionLink | null } {
-	const link = (s: EditionSummaryDto): EditionLink => ({
-		number: s.number,
-		localDate: localDateOf(s.composed_at, timeZone)
-	});
+	const link = (s: EditionSummaryDto) => editionLink(s, timeZone);
 	const older = summaries.filter((s) => s.number < number).sort((a, b) => b.number - a.number);
 	const newer = summaries.filter((s) => s.number > number).sort((a, b) => a.number - b.number);
 	return {

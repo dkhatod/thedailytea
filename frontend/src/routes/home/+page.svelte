@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { buttonClass, inputClass } from '#lib';
+	import { readerPath } from '../../lib/paper/routes';
 	import { sourceErrorText } from '../../lib/paper/types';
 	import type { PageProps } from './$types';
 
@@ -13,6 +14,9 @@
 	const addError = $derived(form?.action === 'addSubstack' && 'message' in form ? form : null);
 	const added = $derived(form?.action === 'addSubstack' && 'added' in form ? form : null);
 	const generateError = $derived(form?.action === 'generate' && 'message' in form ? form : null);
+	const latestHref = $derived(
+		data.paper && data.latest ? readerPath(data.paper.id, data.latest.number) : null
+	);
 
 	const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' });
 </script>
@@ -121,7 +125,11 @@
 			</h2>
 			{#if data.latest}
 				<p class="mt-2 text-sm">
-					No. {data.latest.number}
+					{#if latestHref}
+						<a class="font-semibold underline" href={latestHref}>No. {data.latest.number}</a>
+					{:else}
+						No. {data.latest.number}
+					{/if}
 					{#if data.latest.composed_at}
 						· composed {timeFormat.format(new Date(data.latest.composed_at))}
 					{/if}
@@ -129,6 +137,11 @@
 						· {data.latest.item_count} item{data.latest.item_count === 1 ? '' : 's'}
 					{/if}
 				</p>
+				{#if latestHref}
+					<a class="mt-1 inline-block text-sm font-semibold underline" href={latestHref}>
+						Read it
+					</a>
+				{/if}
 
 			{:else if !working}
 				<p class="mt-2 text-sm text-neutral-600">No editions yet. Generate your paper.</p>

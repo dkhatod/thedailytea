@@ -67,7 +67,7 @@ sequenceDiagram
     A-->>W: pending/running/succeeded/failed
     W->>A: GET /v1/profiles/{profile_id}/editions
     A-->>W: First edition exists
-    W-->>U: Redirect to /home; reader UI is handled separately
+    W-->>U: Open the first edition in the reader (/papers/{profile_id}/editions/{number})
 ```
 
 **Why this matters for review.** Onboarding writes the profile, links normal
@@ -156,6 +156,7 @@ sequenceDiagram
     B->>W:  GET /home?job=<id>
     W->>A:  GET /v1/jobs/{id}, GET /v1/profiles/{id}/editions
     A-->>W: succeeded + newest edition
+    B->>W:  GET /papers/{id}/editions/{number} (the "Read it" link)
 ```
 
 ---
@@ -187,6 +188,32 @@ sequenceDiagram
 **Why this matters for review.** A past edition renders identically years
 later, even if sources change, plugins update, or the pool prunes. The frozen
 layout and the `RESTRICT` FK are what make that true.
+
+### 3a. Browsing past editions
+
+The reader's "Past editions" control opens a sidebar in place. It does not
+navigate away. The reader load returns the newest page of editions (newest
+first) alongside the edition, so the sidebar works without JavaScript. Each row
+links to `/papers/{paper_id}/editions/{number}`. When the paper has more
+editions than one page, the sidebar says it shows the newest N.
+
+The old `/edition/{edition_id}` URL still works. It reads the edition by id,
+then redirects to the canonical reader path.
+
+``` mermaid
+sequenceDiagram
+    autonumber
+    participant U as User (browser)
+    participant W as web (SvelteKit)
+    participant A as api (FastAPI)
+
+    U->>W: GET /papers/{paper_id}/editions/{n}
+    W->>A: GET /v1/profiles/{id}/editions?limit=100
+    A-->>W: {items: newest first, next_cursor}
+    W-->>U: reader HTML + the sidebar list
+    U->>W: opens "Past editions" (in place; no navigation)
+    U->>W: GET /papers/{paper_id}/editions/{m}
+```
 
 ---
 

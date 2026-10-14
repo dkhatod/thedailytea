@@ -12,6 +12,7 @@ import {
 
 const DETAIL: EditionDetailDto = {
 	id: '0b3a',
+	profile_id: '0b3a-profile',
 	number: 7,
 	composed_at: '2026-10-13T10:02:00+00:00',
 	status: 'ready',

@@ -84,6 +84,24 @@ test('offers a skip link and links to the previous edition', async ({ page }) =>
 	await expect(page.getByRole('button', { name: 'Print this edition' })).toBeVisible();
 });
 
+test('opens the past-editions sidebar without leaving the reader', async ({ page }) => {
+	await page.goto('/papers/demo/editions/42');
+	await page.locator('summary', { hasText: 'Past editions' }).click();
+
+	// The sidebar opens in place: the URL does not move to another page.
+	await expect(page).toHaveURL('/papers/demo/editions/42');
+	await expect(page.getByRole('link', { name: /No\. 42/ })).toBeVisible();
+
+	await page.getByRole('link', { name: /No\. 42/ }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText("flipersome's Daily Tea");
+});
+
+test('the reader wordmark links to home', async ({ page }) => {
+	await page.goto('/papers/demo/editions/42');
+	await page.getByRole('link', { name: 'The Daily Tea' }).click();
+	await expect(page).toHaveURL('/home');
+});
+
 test('a quiet day says so plainly', async ({ page }) => {
 	await page.goto('/papers/quiet/editions/43');
 	await expect(page.getByText('Nothing new today.')).toBeVisible();

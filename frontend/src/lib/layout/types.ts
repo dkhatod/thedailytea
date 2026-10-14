@@ -115,4 +115,8 @@ export interface EditionPageData {
 	edition: Edition;
 	previous: EditionLink | null;
 	next: EditionLink | null;
+	/** Every past edition, newest first, for the reader's sidebar. */
+	editions: EditionLink[];
+	/** True when the sidebar omits older editions. */
+	hasMore: boolean;
 }
