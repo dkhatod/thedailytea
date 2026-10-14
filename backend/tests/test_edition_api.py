@@ -82,7 +82,11 @@ async def _auth_cookie(client: httpx.AsyncClient, session: AsyncSession, user_id
     return raw
 
 
-async def _paper_with_item(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
+async def _paper_with_item(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    payload: dict[str, object] | None = None,
+) -> uuid.UUID:
     """A profile with one linked source and one fresh item. Returns the id."""
     profile = await seed_profile(session, user_id=user_id)
     source_id = await seed_source(session, user_id=user_id, alias="alpha")
@@ -97,6 +101,7 @@ async def _paper_with_item(session: AsyncSession, user_id: uuid.UUID) -> uuid.UU
         title="One",
         url="https://a.example/1",
         published_at=NOW - timedelta(hours=1),
+        payload=payload,
     )
     await session.commit()
     return profile
@@ -210,6 +215,36 @@ async def test_get_edition_returns_items_with_reasons(
     assert len(flat) == 1
     assert flat[0]["reasons"], "an included item must carry its reasons"
     assert all({"kind", "code", "params"} <= set(r) for r in flat[0]["reasons"])
+
+
+async def test_get_edition_returns_reading_fields(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper_with_item(
+        session,
+        user,
+        payload={
+            "summary": "Preview.",
+            "author": "Ada",
+            "body": [{"kind": "paragraph", "text": "Full text."}],
+            "image": {"url": "https://img.test/1.png"},
+        },
+    )
+    await _auth_cookie(client, session, user)
+    edition = await _compose_now(session, profile, user)
+
+    response = await client.get(f"/v1/editions/{edition}")
+    assert response.status_code == 200, response.text
+    (item,) = response.json()["items"]
+    assert item["type"] == "article"
+    assert item["summary"] == "Preview."
+    assert item["author"] == "Ada"
+    assert item["body"] == [{"kind": "paragraph", "text": "Full text."}]
+    assert item["image"] == {"url": "https://img.test/1.png"}
+    assert item["source"] == "alpha"  # seed_source names the source by alias
+    # Compare instants: Postgres may return the same moment in another offset.
+    assert datetime.fromisoformat(item["published_at"]) == NOW - timedelta(hours=1)
 
 
 async def test_get_edition_cuts_returns_itemised_cuts(

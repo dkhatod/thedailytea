@@ -35,8 +35,15 @@ class EditionListResponse(BaseModel):
 class EditionItemEntry(BaseModel):
     section_key: str
     position: int
+    type: str | None = None
     title: str | None = None
     url: str | None = None
+    published_at: datetime | None = None
+    source: str | None = None
+    summary: str | None = None
+    body: list[dict[str, object]] | None = None
+    author: str | None = None
+    image: dict[str, object] | None = None
     reasons: list[dict[str, object]]
 
 
