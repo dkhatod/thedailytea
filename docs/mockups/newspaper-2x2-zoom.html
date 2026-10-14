@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Daily Tea — 2x2 spread, anchored zoom</title>
+<style>
+  :root {
+    --paper: #f5efe3;
+    --ink: #1f1a14;
+    --rule: #1f1a14;
+    --muted: #6f6656;
+    --desk: #26211a;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--desk); font-family: Georgia, 'Times New Roman', serif; color: var(--ink); overflow: hidden; }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .5;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .bar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+    display: flex; align-items: center; gap: 18px;
+    padding: 10px 22px;
+    background: rgba(24,20,15,.88); backdrop-filter: blur(6px);
+    font-family: system-ui, sans-serif; color: #e9e2d2; font-size: 13px;
+  }
+  .bar .name { font-weight: 700; letter-spacing: 2px; font-size: 12px; }
+  .bar .date { color: #a89c85; font-size: 12px; }
+  .bar .pages { display: flex; gap: 8px; margin-left: 8px; }
+  .bar .pages button {
+    font-family: system-ui, sans-serif; font-size: 11px; letter-spacing: 1px;
+    background: none; border: 1px solid #5a5243; color: #cfc5ac;
+    padding: 3px 10px; cursor: pointer; border-radius: 2px;
+  }
+  .bar .pages button.on { background: #cfc5ac; color: #26211a; border-color: #cfc5ac; }
+  .bar .spacer { margin-left: auto; }
+  .bar button.ctl {
+    font-family: system-ui, sans-serif; font-size: 12px;
+    background: none; border: 1px solid #5a5243; color: #cfc5ac;
+    padding: 5px 14px; cursor: pointer; border-radius: 2px;
+  }
+  .bar button.ctl:hover { border-color: #cfc5ac; }
+  .bar button.ctl.on { background: #8a7d61; border-color: #8a7d61; color: #fff; }
+  .hint {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 50;
+    font-family: system-ui, sans-serif; font-size: 12px; color: #a89c85;
+    background: rgba(24,20,15,.8); padding: 6px 16px; border-radius: 3px;
+    pointer-events: none; transition: opacity 400ms;
+  }
+  #viewport { position: fixed; inset: 0; overflow: hidden; }
+  #spread {
+    position: absolute; top: 0; left: 0;
+    display: grid; grid-template-columns: repeat(2, 700px); gap: 30px;
+    transform-origin: 0 0; will-change: transform;
+  }
+  #spread.anim { transition: transform 950ms cubic-bezier(.22,.61,.36,1); }
+  .page {
+    width: 700px; height: 880px;
+    background-color: var(--paper);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.30 0 0 0 0 0.22 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)'/%3E%3C/svg%3E");
+    color: var(--ink);
+    padding: 30px 26px; position: relative; overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.4);
+    cursor: pointer;
+  }
+  .page.hidden { display: none; }
+  .masthead { text-align: center; border-bottom: 3px double var(--rule); padding-bottom: 10px; margin-bottom: 16px; }
+  .masthead .name { font-size: 34px; font-weight: 700; letter-spacing: 1.5px; }
+  .masthead .name.sub { font-size: 20px; }
+  .masthead .tagline { font-size: 10px; font-style: italic; color: var(--muted); margin-top: 2px; }
+  .masthead .dateline { font-family: system-ui, sans-serif; font-size: 9px; text-transform: uppercase; letter-spacing: 2.5px; color: var(--muted); display: flex; justify-content: space-between; margin-top: 6px; }
+  .cols { display: grid; gap: 0 18px; }
+  .cols-6 { grid-template-columns: repeat(6, 1fr); }
+  .cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .col-rule { border-left: 1px solid rgba(31,26,20,.3); padding-left: 15px; }
+  .col-rule:first-child { border-left: none; padding-left: 0; }
+  .kicker { font-family: system-ui, sans-serif; font-size: 8.5px; text-transform: uppercase; letter-spacing: 2.5px; color: var(--muted); margin-bottom: 4px; }
+  .headline { font-size: 17px; line-height: 1.22; font-weight: 700; margin-bottom: 6px; }
+  .headline.big { font-size: 27px; }
+  .byline { font-family: system-ui, sans-serif; font-size: 9px; color: var(--muted); margin-bottom: 8px; }
+  .body { font-size: 11px; line-height: 1.58; text-align: justify; }
+  .body.small { font-size: 10px; }
+  .continue {
+    font-family: system-ui, sans-serif; font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px;
+    margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--rule);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .continue button {
+    font: inherit; letter-spacing: inherit; text-transform: inherit;
+    background: never; border: none; color: var(--ink); cursor: pointer;
+    border-bottom: 1px solid var(--muted); padding: 0 0 1px;
+  }
+  .continue button:hover { color: #000; border-color: #000; }
+  .section-bar {
+    grid-column: 1 / -1; font-family: system-ui, sans-serif;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 3.5px; text-align: center;
+    border-top: 2px solid var(--rule); border-bottom: 1px solid var(--rule);
+    padding: 5px 0; margin-bottom: 12px;
+  }
+  .img {
+    background: repeating-linear-gradient(45deg, #d9d0bd, #d9d0bd 8px, #cfc5af 8px, #cfc5af 16px);
+    border: 1px solid var(--rule); display: flex; align-items: flex-end;
+  }
+  .img span { background: var(--paper); font-family: system-ui, sans-serif; font-size: 8px; padding: 2px 5px; color: var(--muted); width: 100%; text-transform: uppercase; letter-spacing: 1px; }
+  .teaser-list { font-size: 10px; line-height: 1.4; }
+  .teaser-list div { padding: 5px 0; border-bottom: 1px dotted rgba(31,26,20,.4); }
+  .teaser-list b { font-weight: 700; }
+  .widget { border: 1px solid var(--rule); padding: 8px; font-size: 10px; }
+  .widget .w-head { font-family: system-ui, sans-serif; font-size: 7.5px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin-bottom: 6px; border-bottom: 1px solid var(--rule); padding-bottom: 4px; }
+  .widget .w-row { display: flex; justify-content: space-between; padding: 3px 0; }
+  .pagenum { position: absolute; bottom: 10px; width: 100%; text-align: center; font-family: system-ui, sans-serif; font-size: 9px; color: var(--muted); letter-spacing: 2px; }
+  /* floor-mode sheet labels: shelf labels, clickable, only when zoomed out */
+  .sheet-label {
+    position: absolute; top: 10px; left: 10px; z-index: 6;
+    font-family: system-ui, sans-serif; font-size: 9px; font-weight: 600;
+    letter-spacing: 1.5px; text-transform: uppercase; color: #cfc5ac;
+    background: rgba(24,20,15,.45); padding: 4px 9px; border-radius: 2px;
+    opacity: 0; transition: opacity 500ms; pointer-events: none;
+  }
+  #spread.floored .sheet-label { opacity: 1; pointer-events: auto; cursor: pointer; }
+  /* running head: quiet "where am I" line */
+  .runhead {
+    display: flex; justify-content: space-between;
+    font-family: system-ui, sans-serif; font-size: 8.5px; letter-spacing: 2.5px;
+    text-transform: uppercase; color: var(--muted);
+    border-bottom: 1px solid var(--rule); padding-bottom: 6px; margin-bottom: 14px;
+  }
+  /* section cover header */
+  .section-head { text-align: center; margin-bottom: 16px; }
+  .section-head .letter { font-size: 64px; font-weight: 700; line-height: 1; }
+  .section-head .sname { font-family: system-ui, sans-serif; font-size: 13px; letter-spacing: 6px; text-transform: uppercase; margin-top: 6px; }
+  .section-head .sdesc { font-size: 10px; font-style: italic; color: var(--muted); margin-top: 4px; }
+  .section-head .rule { border-top: 3px double var(--rule); margin-top: 10px; }
+  /* placeable section index panel */
+  .index-panel .i-row {
+    display: flex; justify-content: space-between; font-size: 10px;
+    padding: 4px 0; border-bottom: 1px dotted rgba(31,26,20,.4); cursor: pointer;
+  }
+  .index-panel .i-row:last-child { border-bottom: none; }
+  .index-panel .i-row:hover span:first-child { text-decoration: underline; }
+  .cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .bench { display: grid; grid-template-columns: 2fr 1fr 1fr; font-size: 10px; }
+  .bench > div { padding: 4px 2px; border-bottom: 1px dotted rgba(31,26,20,.4); }
+  .bench .bh { font-family: system-ui, sans-serif; font-size: 8px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--rule); }
+  /* faint section label, fades in after the glide settles */
+  .section-label {
+    position: fixed; top: 54px; left: 50%; z-index: 40;
+    transform: translateX(-50%) translateY(-10px);
+    font-family: system-ui, sans-serif; font-size: 11px; letter-spacing: 3.5px; text-transform: uppercase;
+    color: #cfc5ac; background: rgba(24,20,15,.5);
+    padding: 5px 20px; border-radius: 3px;
+    opacity: 0; transition: opacity 600ms ease, transform 600ms ease;
+    pointer-events: none;
+  }
+  .section-label.show { opacity: .8; transform: translateX(-50%) translateY(0); }
+  /* opt-in distraction-free reader */
+  #reader { position: fixed; inset: 0; z-index: 100; background: #faf6ec; display: none; overflow: auto; }
+  #reader.open { display: block; }
+  #reader .inner { max-width: 660px; margin: 0 auto; padding: 90px 28px 140px; }
+  #reader .r-kicker { font-family: system-ui, sans-serif; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #6f6656; margin-bottom: 14px; }
+  #reader h2 { font-size: 34px; line-height: 1.18; font-weight: 700; margin: 0 0 12px; }
+  #reader .r-meta { font-family: system-ui, sans-serif; font-size: 12px; color: #6f6656; margin-bottom: 36px; }
+  #reader p { font-size: 17px; line-height: 1.85; margin: 0 0 20px; text-align: justify; }
+  #reader .r-close {
+    position: fixed; top: 18px; right: 24px;
+    font-family: system-ui, sans-serif; font-size: 12px;
+    background: none; border: 1px solid #b5a98e; color: #6f6656;
+    padding: 6px 16px; cursor: pointer; border-radius: 3px;
+  }
+  #reader .r-close:hover { border-color: #6f6656; color: #1f1a14; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <span class="name">THE DAILY TEA</span>
+    <span class="date">Mon 12 Oct 2026 · No. 47</span>
+    <span class="pages">
+      <button data-page="0" class="on">A1</button>
+      <button data-page="1">A2</button>
+      <button data-page="2" id="dotB1">B1</button>
+      <button data-page="3" id="dotC1">C1</button>
+    </span>
+    <span class="spacer"></span>
+    <button class="ctl" id="sparseBtn">Sparse day</button>
+    <button class="ctl" id="floorBtn">Whole paper</button>
+  </div>
+
+  <div class="hint" id="hint">Double-click a sheet to zoom in · double-click or Esc to zoom out · pinch / ctrl+scroll works too · swipe to move between pages</div>
+
+  <div id="viewport">
+    <div id="spread">
+
+      <!-- A1 -->
+      <div class="page" data-idx="0" data-section="Front Page">
+        <div class="sheet-label">A · Front</div>
+        <div class="masthead">
+          <div class="name">The Daily Tea</div>
+          <div class="tagline">A finite paper for people who follow things</div>
+          <div class="dateline"><span>Monday 12 October 2026</span><span>No. 47</span><span>A1</span></div>
+        </div>
+        <div class="cols cols-6">
+          <div style="grid-column: 1 / 5;">
+            <div class="kicker">Feature</div>
+            <div class="headline big">Local model beats frontier on tea-leaf classification, at 1/40th the cost</div>
+            <div class="byline">By A. Researcher · The Batch</div>
+            <div class="img" style="height:150px"><span>Image — from post</span></div>
+            <div class="body" style="margin-top:10px; columns:3; column-gap:14px; column-rule:1px solid rgba(31,26,20,.22)">
+              A 700-million-parameter fine-tune released this week classifies tea-leaf disease
+              photos with 94 per cent accuracy on the public benchmark, matching a frontier
+              model at a fraction of the inference cost. The authors, a two-person lab, say the
+              result is less about the model and more about the dataset: 40,000 labelled photos
+              collected over three growing seasons, each one tagged in the field within the hour
+              of being taken. We asked what comes next. The answer, briefly, is smaller. The
+              interesting version of this model, the lead author says, is the one that runs on
+              the phone in the field, offline, on battery, in the rain. The full write-up
+              follows, with the training curves and the failures.
+            </div>
+            <div class="continue"><span>Continued</span><button data-continue="1">A2 &rarr;</button></div>
+          </div>
+          <div style="grid-column: 5 / 7;" class="col-rule">
+            <div class="kicker">Weather</div>
+            <div class="widget">
+              <div class="w-head">Weather</div>
+              <div class="w-row"><span>Now</span><span>14&deg;C, rain</span></div>
+              <div class="w-row"><span>Tomorrow</span><span>16&deg;C, clear</span></div>
+              <div class="w-row"><span>Weekend</span><span>18&deg;C, dry</span></div>
+            </div>
+            <div style="height:14px"></div>
+            <div class="kicker">Brief</div>
+            <div class="headline" style="font-size:14px">Postgres 18's one-line win</div>
+            <div class="body small">A maintenance window, halved. The release notes bury it, but one setting
+              change is worth a rewrite of your cron. We ran it on a 400-database cluster:
+              the window dropped from 40 minutes to 19.</div>
+          </div>
+        </div>
+        <div class="widget index-panel" style="margin-top:12px">
+          <div class="w-head">In this paper</div>
+          <div class="i-row" data-goto="2"><span><b>B</b>&nbsp;&nbsp;Tech</span><span>B1</span></div>
+          <div class="i-row" data-goto="3"><span><b>C</b>&nbsp;&nbsp;Culture &amp; Numbers</span><span>C1</span></div>
+        </div>
+        <div class="cols cols-6" style="margin-top:4px">
+          <div class="teaser-list" style="grid-column:1/3">
+            <div class="kicker" style="margin-bottom:6px">Tech</div>
+            <div><b>Rust rewrite saves 40ms per request</b> — and 200 lines</div>
+            <div><b>The quiet end of the build step</b></div>
+          </div>
+          <div class="teaser-list col-rule" style="grid-column:3/5">
+            <div class="kicker" style="margin-bottom:6px">Culture</div>
+            <div><b>Why every app wants to be a newspaper</b></div>
+            <div><b>The return of the morning paper, digital</b></div>
+          </div>
+          <div class="teaser-list col-rule" style="grid-column:5/7">
+            <div class="kicker" style="margin-bottom:6px">Numbers</div>
+            <div><b>Charts: inference cost, 2023–2026</b></div>
+            <div><b>Table: the week's benchmarks</b></div>
+          </div>
+        </div>
+        <div class="pagenum">A1</div>
+      </div>
+
+      <!-- A2 -->
+      <div class="page" data-idx="1" data-section="Front Page">
+        <div class="sheet-label">A · Front</div>
+        <div class="masthead">
+          <div class="name sub">The Daily Tea</div>
+          <div class="dateline"><span>Monday 12 October 2026</span><span>No. 47</span><span>A2</span></div>
+        </div>
+        <div class="runhead"><span>Front Page</span><span>A2</span></div>
+        <div class="cols cols-4">
+          <div style="grid-column: 1 / 3;">
+            <div class="kicker">Feature — continued from A1</div>
+            <div class="body">
+              …the field notes from the second season that almost killed the project. When the
+              rain came early, half the labelled set was unusable, and the lab's first improved
+              model got measurably dumber. The fix was not more data but better rejection: a
+              small gate that discards photos taken through wet glass. The gate is eleven lines
+              of code. It is, the authors admit, the whole paper.
+            </div>
+            <div style="height:8px"></div>
+            <div class="body">
+              The training curves follow in the print supplement. What is striking in the
+              write-up is the honesty of the failure section: three models, each one built to
+              fix the last one's mistake, each one failing in a new direction. The fourth model
+              works because the team stopped improving the model and started improving the
+              question. Smaller, they conclude, is not a compromise. It is the product.
+            </div>
+          </div>
+          <div class="col-rule" style="grid-column: 3 / 5;">
+            <div class="kicker">Tools</div>
+            <div class="headline">The quiet end of the build step</div>
+            <div class="body">Tooling keeps eating the compile. Source runs, tests run, and the
+              "build" is a formality. What dies first is the CI cache, and with it an entire
+              category of build-server jobs. We trace the lineage from makefiles to
+              zero-config, and ask what developers lose when the machine stops arguing with
+              them. The short answer: the excuse. The long answer is in the second column.</div>
+          </div>
+        </div>
+        <div class="runhead"><span>The Long Read</span><span>Continues</span></div>
+        <div class="cols cols-4" style="margin-top:4px">
+          <div style="grid-column: 1 / 5;">
+            <div class="headline">What your RSS reader knows about you</div>
+            <div class="body" style="columns:4; column-gap:15px; column-rule:1px solid rgba(31,26,20,.22)">
+              Every feed you follow is a confession. Your section weights are your politics;
+              your muted sources are your grudges; the one feed you check first is your
+              anxiety. We spent a week instrumenting our own papers and counting the tells.
+              The results are flattering in the way horoscopes are. You are, the data says,
+              a person who follows exactly one feed about lighthouses and pretends it is a
+              hobby. It is not a hobby. It is a diet. The full inventory follows, with the
+              methodology, and the one feed we were not brave enough to instrument.
+            </div>
+            <div class="continue"><span>Continued</span><button data-continue="2">B1 &rarr;</button></div>
+          </div>
+        </div>
+        <div class="runhead"><span>Briefs</span><span>Three things worth a minute</span></div>
+        <div class="cols cols-3" style="margin-top:10px">
+          <div>
+            <div class="headline" style="font-size:13px">The patch that un-broke the pager</div>
+            <div class="body small">Ninety days of silence, one config line, a team that can sleep again.</div>
+          </div>
+          <div class="col-rule">
+            <div class="headline" style="font-size:13px">A database for your desk plant</div>
+            <div class="body small">Eleven users, one of whom is the cat. The cat has not lost data.</div>
+          </div>
+          <div class="col-rule">
+            <div class="headline" style="font-size:13px">The last dial-up modem, archived</div>
+            <div class="body small">It sounded like a fax having a bad day. The archive keeps the noise.</div>
+          </div>
+        </div>
+        <div class="pagenum">A2</div>
+      </div>
+
+      <!-- B1 -->
+      <div class="page" data-idx="2" data-section="Tech">
+        <div class="sheet-label">B · Tech</div>
+        <div class="section-head">
+          <div class="letter">B</div>
+          <div class="sname">Tech</div>
+          <div class="sdesc">Systems, hardware and the week's builds</div>
+          <div class="rule"></div>
+        </div>
+        <div class="runhead"><span>The Daily Tea · Monday 12 October 2026</span><span>B1</span></div>
+        <div class="cols cols-4">
+          <div style="grid-column:1/3">
+            <div class="kicker">Systems</div>
+            <div class="headline">Rust rewrite saves 40ms per request — and 200 lines</div>
+            <div class="body">The hot path moved to Rust last month. The latency win is real; the
+              line-count win is the surprise. The garbage collector was doing a lot of
+              invisible work, and the new code simply does not ask it to. p99 dropped from
+              118ms to 79ms on the same hardware, and the on-call rotation has been quiet
+              for eleven days, which the team describes as "suspicious."</div>
+          </div>
+          <div class="col-rule" style="grid-column:3/5">
+            <div class="kicker">Hardware</div>
+            <div class="headline">Kernel 6.12: what changed for laptops</div>
+            <div class="body">Battery scheduling got quieter, suspend got faster, and the
+              fingerprint readers finally stopped pretending to be keyboards. The update is
+              uneventful by design, which is the point: the interesting work is the work you
+              no longer notice. We list the six changes worth knowing and the two to watch.</div>
+          </div>
+        </div>
+        <div class="runhead"><span>Continued from A2</span><span>The Long Read</span></div>
+        <div class="cols cols-4" style="margin-top:4px">
+          <div style="grid-column:1/5">
+            <div class="body">
+              …the lighthouse feed, it turns out, was the second-most-instrumented thing in
+              our fleet, after the weather. Which is to say: the paper knows about the
+              lighthouses. The paper always knows about the lighthouses. The methodology,
+              and the feed we did not instrument, are on B2.
+            </div>
+          </div>
+        </div>
+        <div class="runhead"><span>Briefs</span><span>From the wire</span></div>
+        <div class="cols cols-3" style="margin-top:10px">
+          <div>
+            <div class="headline" style="font-size:13px">TypeScript 6.0 ships, quietly</div>
+            <div class="body small">No keynotes, no memes. The changelog is the announcement.</div>
+          </div>
+          <div class="col-rule">
+            <div class="headline" style="font-size:13px">Your laptop's fan, explained</div>
+            <div class="body small">It is not angry. It is doing its job, loudly.</div>
+          </div>
+          <div class="col-rule">
+            <div class="headline" style="font-size:13px">The 11-line gate, published</div>
+            <div class="body small">The whole paper, as code. It discards wet-glass photos.</div>
+          </div>
+        </div>
+        <div class="pagenum">B1</div>
+      </div>
+
+      <!-- B2 -->
+      <div class="page" data-idx="3" data-section="Culture &amp; Numbers">
+        <div class="sheet-label">C · Culture</div>
+        <div class="section-head">
+          <div class="letter">C</div>
+          <div class="sname">Culture &amp; Numbers</div>
+          <div class="sdesc">What the week felt like, and what it measured</div>
+          <div class="rule"></div>
+        </div>
+        <div class="runhead"><span>The Daily Tea · Monday 12 October 2026</span><span>C1</span></div>
+        <div class="cols cols-4">
+          <div style="grid-column:1/3">
+            <div class="kicker">Culture</div>
+            <div class="headline">Why every app wants to be a newspaper</div>
+            <div class="body">The feed died, the timeline folded, and the morning digest won.
+              Apps are borrowing the oldest interface in the west: a bounded set of things,
+              in order, with an end. The infinite scroll was a promise that never kept
+              itself; the edition is a promise that does. What the apps get right, what
+              they get wrong, and why the masthead is doing more work than the algorithm.</div>
+          </div>
+          <div class="col-rule" style="grid-column:3/5">
+            <div class="kicker">Numbers</div>
+            <div class="headline">Inference cost, 2023–2026</div>
+            <div class="img" style="height:120px"><span>Chart</span></div>
+            <div class="body" style="margin-top:8px">The line keeps falling. This week's
+              benchmarks confirm the trend held through Q3, and the 2027 forecasts assume it
+              does not bend. The full table is in the print supplement.</div>
+          </div>
+        </div>
+        <div class="runhead"><span>Numbers</span><span>The week's benchmarks</span></div>
+        <div style="margin-top:10px">
+          <div class="bench">
+            <div class="bh">Model</div><div class="bh">Cost / 1k</div><div class="bh">Δ week</div>
+            <div>Frontier-700B</div><div>€0.42</div><div>−3%</div>
+            <div>TeaLeaf-700M</div><div>€0.01</div><div>0%</div>
+            <div>Local-8B</div><div>€0.06</div><div>−8%</div>
+          </div>
+          <div class="body small" style="margin-top:8px">Full tables, methodology and the one benchmark we refused to run are in the print supplement.</div>
+        </div>
+        <div class="pagenum">C1</div>
+      </div>
+
+    </div>
+  </div>
+  <div class="section-label" id="slabel"></div>
+
+  <div id="reader">
+    <button class="r-close" id="r-close">Back to the paper</button>
+    <div class="inner">
+      <div class="r-kicker" id="r-kicker"></div>
+      <h2 id="r-title"></h2>
+      <div class="r-meta" id="r-meta"></div>
+      <div id="r-body"></div>
+    </div>
+  </div>
+
+<script>
+  const viewport = document.getElementById('viewport');
+  const spread = document.getElementById('spread');
+  const pages = Array.from(document.querySelectorAll('.page'));
+  const dots = Array.from(document.querySelectorAll('.pages button'));
+  const hint = document.getElementById('hint');
+  let cam = { x: 0, y: 0, s: 1 };
+  let gesturing = false;
+  let snapTimer = null;
+  let sparse = false;
+  let readerOpen = false;
+  const slabel = document.getElementById('slabel');
+  let labelTimer = null;
+  function showLabel(text) {
+    clearTimeout(labelTimer);
+    slabel.classList.remove('show');
+    if (!text) return;
+    labelTimer = setTimeout(() => { slabel.textContent = text; slabel.classList.add('show'); }, 650);
+  }
+  function hideLabel() {
+    clearTimeout(labelTimer);
+    slabel.classList.remove('show');
+  }
+
+  function apply(animate) {
+    spread.classList.toggle('anim', !!animate);
+    spread.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.s})`;
+  }
+  function visiblePages() { return pages.filter(p => !p.classList.contains('hidden')); }
+  function floorScale() {
+    const vw = viewport.clientWidth, vh = viewport.clientHeight;
+    const vp = visiblePages();
+    if (vp.length === 0) return { s: 1, x: 0, y: 0 };
+    const left = Math.min(...vp.map(p => p.offsetLeft));
+    const top = Math.min(...vp.map(p => p.offsetTop));
+    const right = Math.max(...vp.map(p => p.offsetLeft + p.offsetWidth));
+    const bottom = Math.max(...vp.map(p => p.offsetTop + p.offsetHeight));
+    const w = right - left, h = bottom - top;
+    const s = Math.min((vw - 70) / w, (vh - 90) / h);
+    return { s, x: (vw - w * s) / 2 - left * s, y: (vh - h * s) / 2 - top * s };
+  }
+  function pageScale(i) {
+    const p = pages[i];
+    const vw = viewport.clientWidth, vh = viewport.clientHeight;
+    const s = Math.min((vw - 40) / p.offsetWidth, (vh - 70) / p.offsetHeight);
+    return { s, x: vw / 2 - (p.offsetLeft + p.offsetWidth / 2) * s, y: (vh + 34) / 2 - (p.offsetTop + p.offsetHeight / 2) * s };
+  }
+  function goFloor(animate = true) {
+    Object.assign(cam, floorScale());
+    apply(animate);
+    setDots(-1);
+    hideLabel();
+    spread.classList.add('floored');
+  }
+  function goPage(i, animate = true) {
+    Object.assign(cam, pageScale(i));
+    apply(animate);
+    setDots(i);
+    showLabel(pages[i].dataset.section);
+    spread.classList.remove('floored');
+  }
+  function setDots(i) {
+    dots.forEach((d, j) => {
+      d.classList.toggle('on', j === i);
+      const hidden = sparse && j >= 2;
+      d.style.visibility = hidden ? 'hidden' : 'visible';
+    });
+  }
+  function pageAt(wx, wy) {
+    let best = null, bestDist = Infinity;
+    for (const p of visiblePages()) {
+      const cx = p.offsetLeft + p.offsetWidth / 2;
+      const cy = p.offsetTop + p.offsetHeight / 2;
+      const inside = wx >= p.offsetLeft && wx <= p.offsetLeft + p.offsetWidth &&
+                     wy >= p.offsetTop && wy <= p.offsetTop + p.offsetHeight;
+      const d = Math.hypot(wx - cx, wy - cy);
+      if (inside && d < bestDist) { best = Number(p.dataset.idx); bestDist = d; }
+    }
+    return best;
+  }
+  function floorS() { return floorScale().s; }
+  function inPageMode() { return cam.s > floorS() * 1.5; }
+  function pageInDirection(dx, dy) {
+    const cur = pageAt((viewport.clientWidth / 2 - cam.x) / cam.s, (viewport.clientHeight / 2 - cam.y) / cam.s);
+    if (cur === null) return null;
+    const c = pages[cur];
+    const ccx = c.offsetLeft + c.offsetWidth / 2;
+    const ccy = c.offsetTop + c.offsetHeight / 2;
+    let best = null, bestScore = Infinity;
+    for (const p of visiblePages()) {
+      const i = Number(p.dataset.idx);
+      if (i === cur) continue;
+      const ox = (p.offsetLeft + p.offsetWidth / 2) - ccx;
+      const oy = (p.offsetTop + p.offsetHeight / 2) - ccy;
+      const along = ox * dx + oy * dy;              // progress in the swipe direction
+      const cross = Math.abs(ox * dy) + Math.abs(oy * dx); // sideways drift
+      if (along <= 60 || cross > along * 0.6) continue;
+      if (along < bestScore) { best = i; bestScore = along; }
+    }
+    return best;
+  }
+  const swipeAcc = { x: 0, y: 0 };
+  let swipeTimer = null;
+  // anchored continuous zoom (pinch / ctrl+scroll); zoom-out is the sensitive direction
+  viewport.addEventListener('wheel', e => {
+    if (readerOpen) return;
+    hint.style.opacity = '0';
+    if (e.ctrlKey) {
+      e.preventDefault();
+      gesturing = true;
+      spread.classList.remove('anim');
+      clearTimeout(snapTimer);
+      const sens = e.deltaY > 0 ? 0.008 : 0.006; // zoom-out moves fastest, zoom-in is now easy too
+      const factor = Math.exp(-e.deltaY * sens);
+      const ns = Math.min(3, Math.max(0.05, cam.s * factor));
+      const wx = (e.clientX - cam.x) / cam.s;
+      const wy = (e.clientY - cam.y) / cam.s;
+      cam = { s: ns, x: e.clientX - wx * ns, y: e.clientY - wy * ns };
+      apply(false);
+      snapTimer = setTimeout(() => {
+        gesturing = false;
+        const f = floorScale().s;
+        const wx = (e.clientX - cam.x) / cam.s;
+        const wy = (e.clientY - cam.y) / cam.s;
+        if (cam.s > Math.sqrt(f * 1.2)) {
+          const p = pageAt(wx, wy);
+          if (p !== null) goPage(p); else goFloor();
+        } else {
+          goFloor();
+        }
+      }, 160);
+    } else if (inPageMode()) {
+      // two-finger swipe: glide to the neighbouring page in that direction
+      swipeAcc.x += e.deltaX;
+      swipeAcc.y += e.deltaY;
+      clearTimeout(swipeTimer);
+      swipeTimer = setTimeout(() => { swipeAcc.x = 0; swipeAcc.y = 0; }, 180);
+      if (Math.hypot(swipeAcc.x, swipeAcc.y) < 200) return;
+      const [dx, dy] = Math.abs(swipeAcc.x) > Math.abs(swipeAcc.y)
+        ? [Math.sign(swipeAcc.x), 0]
+        : [0, Math.sign(swipeAcc.y)];
+      swipeAcc.x = 0; swipeAcc.y = 0;
+      const t = pageInDirection(dx, dy);
+      if (t !== null) goPage(t);
+    }
+  }, { passive: false });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && readerOpen) { closeReader(); return; }
+    if (readerOpen) return;
+    if (e.key === 'Escape' && inPageMode()) { goFloor(); return; }
+    if (!inPageMode()) return;
+    const dirs = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+    const d = dirs[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const t = pageInDirection(d[0], d[1]);
+    if (t !== null) goPage(t);
+  });
+  // opt-in distraction-free reader: click an article while on the page
+  const reader = document.getElementById('reader');
+  function articleFrom(el) {
+    const block = el.closest('.cols > div');
+    if (!block || !block.querySelector('.headline')) return null;
+    return block;
+  }
+  function openReader(block) {
+    readerOpen = true;
+    const k = block.querySelector('.kicker');
+    const h = block.querySelector('.headline');
+    const b = block.querySelector('.byline');
+    document.getElementById('r-kicker').textContent = k ? k.textContent : '';
+    document.getElementById('r-title').textContent = h ? h.textContent : '';
+    document.getElementById('r-meta').textContent = b ? b.textContent : '';
+    const rb = document.getElementById('r-body');
+    rb.replaceChildren();
+    block.querySelectorAll('.body').forEach(el => {
+      const p = document.createElement('p');
+      p.textContent = el.textContent.replace(/^\u2026/, '');
+      rb.appendChild(p);
+    });
+    reader.classList.add('open');
+  }
+  function closeReader() { readerOpen = false; reader.classList.remove('open'); }
+  document.getElementById('r-close').addEventListener('click', closeReader);
+
+  // double-click: the easy way in and out
+  viewport.addEventListener('dblclick', e => {
+    if (readerOpen) return;
+    hint.style.opacity = '0';
+    if (inPageMode()) { goFloor(); return; }
+    const wx = (e.clientX - cam.x) / cam.s;
+    const wy = (e.clientY - cam.y) / cam.s;
+    const p = pageAt(wx, wy);
+    if (p !== null) goPage(p);
+  });
+  // section index panel rows
+  document.querySelectorAll('.i-row[data-goto]').forEach(r =>
+    r.addEventListener('click', () => goPage(Number(r.dataset.goto))));
+
+  pages.forEach(p => p.addEventListener('click', e => {
+    if (e.target.closest('button') || gesturing || readerOpen) return;
+    if (inPageMode()) {
+      const a = articleFrom(e.target);
+      if (a) { openReader(a); return; }
+    }
+    goPage(Number(p.dataset.idx));
+  }));
+  dots.forEach((d, i) => d.addEventListener('click', () => goPage(i)));
+  document.getElementById('floorBtn').addEventListener('click', () => goFloor());
+  document.getElementById('sparseBtn').addEventListener('click', function () {
+    sparse = !sparse;
+    this.classList.toggle('on', sparse);
+    pages.forEach((p, i) => p.classList.toggle('hidden', sparse && i >= 2));
+    goFloor();
+  });
+  window.addEventListener('resize', () => {
+    const f = floorScale().s;
+    (cam.s > f * 1.5 ? goPage : goFloor).call(null, pageAt((viewport.clientWidth / 2 - cam.x) / cam.s, (viewport.clientHeight / 2 - cam.y) / cam.s) ?? 0);
+  });
+  goPage(0, false);
+  setTimeout(() => { hint.style.opacity = '0'; }, 9000);
+</script>
+</body>
+</html>
