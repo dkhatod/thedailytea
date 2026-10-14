@@ -20,5 +20,8 @@ export default defineConfig({
 			}
 		}
 	],
+	// With more than one webServer Playwright no longer infers the base URL, so
+	// relative `page.goto('/...')` and cookies need it set here.
+	use: { baseURL: 'http://localhost:4173' },
 	testMatch: '**/*.e2e.{ts,js}'
 });
