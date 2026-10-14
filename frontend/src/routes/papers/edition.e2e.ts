@@ -153,3 +153,68 @@ test('every story has a control that opens it', async ({ page }) => {
 	expect(stories).toBeGreaterThan(10);
 	expect(openers).toBe(stories);
 });
+
+test.describe('on a wide screen', () => {
+	test.use({ viewport: { width: 1600, height: 1000 } });
+
+	test('the next page starts under the shorter column', async ({ page }) => {
+		await page.goto('/papers/demo/editions/42');
+		// Placement runs from measured heights once the page has hydrated.
+		await expect(page.getByRole('button', { name: 'Print edition' })).toBeVisible();
+		await page.waitForTimeout(300);
+
+		const box = async (label: string) => {
+			const found = await page.locator(`#page-${label}`).boundingBox();
+			if (!found) throw new Error(`no box for ${label}`);
+			return found;
+		};
+		const a = await box('A1');
+		const b = await box('B1');
+		const c = await box('C1');
+
+		// A1 and B1 face each other; A1 is the taller page.
+		expect(b.x).toBeGreaterThan(a.x);
+		expect(a.height).toBeGreaterThan(b.height);
+		// C1 does not wait for A1: it goes straight under B1, a gap below it.
+		expect(c.x).toBeCloseTo(b.x, 0);
+		expect(c.y).toBeCloseTo(b.y + b.height + 30, 0);
+		expect(c.y).toBeLessThan(a.y + a.height);
+	});
+
+	test('no column is left with a band of empty paper beside a short page', async ({ page }) => {
+		await page.goto('/papers/demo/editions/42');
+		await expect(page.getByRole('button', { name: 'Print edition' })).toBeVisible();
+		await page.waitForTimeout(300);
+		const bottoms = await page.locator('.sheet').evaluateAll((sheets) => {
+			const byColumn: Record<number, number> = {};
+			for (const sheet of sheets) {
+				const r = sheet.getBoundingClientRect();
+				const column = Math.round(r.left);
+				byColumn[column] = Math.max(byColumn[column] ?? 0, r.bottom + window.scrollY);
+			}
+			return Object.values(byColumn);
+		});
+		expect(bottoms).toHaveLength(2);
+		// The columns end within about one sheet of each other.
+		expect(Math.abs(bottoms[0] - bottoms[1])).toBeLessThan(1700);
+	});
+});
+
+test('on a narrow screen the pages read A1, B1, C1 in order', async ({ page }) => {
+	await page.setViewportSize({ width: 800, height: 900 });
+	await page.goto('/papers/demo/editions/42');
+	const ids = await page.locator('.sheet').evaluateAll((sheets) =>
+		sheets
+			.map((s) => ({ id: s.id, top: s.getBoundingClientRect().top + window.scrollY }))
+			.sort((a, b) => a.top - b.top)
+			.map((s) => s.id)
+	);
+	expect(ids).toEqual([
+		'page-A1',
+		'page-B1',
+		'page-C1',
+		'page-D1',
+		'page-E1',
+		'page-Back-page'
+	]);
+});

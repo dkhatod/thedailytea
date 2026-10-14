@@ -20,15 +20,17 @@ test('renders the newest edition from the API', async ({ page }) => {
 		page.getByRole('heading', { level: 3, name: 'Second edition lead story' })
 	).toBeVisible();
 	await expect(page.getByRole('heading', { level: 2, name: 'Also today' })).toBeVisible();
+	// The colophon says when it was composed, and that the time is UTC.
 	await expect(page.getByText('Updated 10:02 AM UTC')).toBeVisible();
 });
 
 test('names each story source from the edition snapshot', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/editions/2`);
-	// Scoped to the page body: the footer table lists the sources again.
-	const body = page.locator('main');
-	await expect(body.getByText('New River Dispatch')).toBeVisible();
-	await expect(body.getByText('The Long Margin')).toBeVisible();
+	// Scoped to each section: the back page's table lists the sources again.
+	const front = page.getByRole('region', { name: 'Front Page' });
+	const more = page.getByRole('region', { name: 'Also today' });
+	await expect(front.getByText('New River Dispatch')).toBeVisible();
+	await expect(more.getByText('The Long Margin')).toBeVisible();
 });
 
 test('finds an older edition on the second page of the list', async ({ page }) => {

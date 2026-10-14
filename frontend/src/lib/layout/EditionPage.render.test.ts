@@ -82,6 +82,38 @@ describe('the normal edition', () => {
 		expect(page).not.toContain('Next edition');
 	});
 
+	it('sets one sheet per section, lettered, with the masthead only on the first', () => {
+		const sheets = [...page.matchAll(/<div id="page-([A-Z]1)" class="sheet/g)].map((m) => m[1]);
+		// Pages are split between two columns, so compare the set, not the order.
+		expect([...sheets].sort()).toEqual(['A1', 'B1', 'C1', 'D1', 'E1']);
+		expect([...page.matchAll(/<h1[\s>]/g)]).toHaveLength(1);
+		// The bar has a button for every lettered sheet, pointing at its id.
+		for (const label of sheets) expect(page).toContain(`href="#page-${label}"`);
+	});
+
+	it('places every page exactly once, in one of the two columns', () => {
+		const ids = [...page.matchAll(/<div id="(page-[^"]+)" class="sheet/g)].map((m) => m[1]);
+		expect(new Set(ids).size).toBe(ids.length);
+		expect(ids).toHaveLength(6);
+	});
+
+	it('keeps document order for a single column with order classes', () => {
+		for (const [index, label] of ['A1', 'B1', 'C1', 'D1', 'E1', 'Back-page'].entries()) {
+			// The wrapper may be followed by Svelte's hydration comments.
+			const wrapper = new RegExp(
+				`class="[^"]*\\b(order-(?:\\d+|last))\\b[^"]*">(?:<!--[^>]*-->)*<div id="page-${label}"`
+			);
+			const match = page.match(wrapper);
+			expect(match, `order class for ${label}`).not.toBeNull();
+			if (index < 12) expect(match?.[1]).toBe(`order-${index + 1}`);
+		}
+	});
+
+	it('gives the back page an id without spaces', () => {
+		expect(page).toContain('id="page-Back-page"');
+		expect(page).not.toMatch(/id="[^"]* [^"]*"/);
+	});
+
 	it('drops the removed features', () => {
 		for (const gone of ['Why is this here', 'Left out of this edition']) {
 			expect(page).not.toContain(gone);
