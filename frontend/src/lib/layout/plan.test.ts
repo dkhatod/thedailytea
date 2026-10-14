@@ -222,3 +222,67 @@ describe('notices and sources', () => {
 		expect(gridColumnsClass(4)).toContain('@4xl:grid-cols-4');
 	});
 });
+
+describe('invariants over many layouts', () => {
+	// A small deterministic generator, so a failure is reproducible.
+	function rng(seed: number) {
+		let state = seed;
+		return () => {
+			state = (state * 1664525 + 1013904223) % 4294967296;
+			return state / 4294967296;
+		};
+	}
+
+	it('packRows never overfills a row, never reorders, never drops a section', () => {
+		const next = rng(42);
+		for (let run = 0; run < 300; run += 1) {
+			const count = 1 + Math.floor(next() * 12);
+			const sections = Array.from({ length: count }, (_, index) => ({
+				id: index,
+				span: 1 + Math.floor(next() * 14) // includes out-of-range spans
+			}));
+			const rows = packRows(sections);
+
+			expect(rows.flat().map((s) => s.id)).toEqual(sections.map((s) => s.id));
+			for (const row of rows) {
+				const total = row.reduce((sum, s) => sum + clampSpan(s.span), 0);
+				// A single oversized section is clamped to a full row; otherwise <= 12.
+				expect(total).toBeLessThanOrEqual(12);
+				expect(row.length).toBeGreaterThan(0);
+			}
+		}
+	});
+
+	it('buildPagePlan places each section at most once and keeps layout order', () => {
+		const next = rng(7);
+		for (let run = 0; run < 200; run += 1) {
+			const count = 1 + Math.floor(next() * 8);
+			const sections = Array.from({ length: count }, (_, index) =>
+				section(`s${index}`, 1 + Math.floor(next() * 12))
+			);
+			const items = sections.flatMap((s) =>
+				next() < 0.6 ? [item(s.key, 0), item(s.key, 1)] : []
+			);
+			const plan = buildPagePlan(edition(sections, items, next() < 0.2 ? 'partial' : 'ready'));
+
+			const placed = plan.rows.flat().map((s) => s.key);
+			expect(new Set(placed).size).toBe(placed.length);
+			const order = sections.map((s) => s.key).filter((key) => placed.includes(key));
+			expect(placed).toEqual(order);
+			for (const row of plan.rows) {
+				expect(row.reduce((sum, s) => sum + s.span, 0)).toBeLessThanOrEqual(12);
+			}
+			if (items.length === 0) expect(plan.format).toBe('quiet');
+		}
+	});
+
+	it('every item lands in exactly one placed section', () => {
+		const layout = [section('a', 6), section('b', 6), section('c', 12)];
+		const items = [item('a', 0), item('a', 1), item('b', 0), item('c', 0), item('nowhere', 0)];
+		const plan = buildPagePlan(edition(layout, items));
+		const placedItems = plan.rows.flat().flatMap((s) => s.items);
+		// An item whose section is not in the layout is not rendered.
+		expect(placedItems).toHaveLength(4);
+		expect(plan.itemCount).toBe(5);
+	});
+});
