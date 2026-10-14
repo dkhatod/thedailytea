@@ -117,3 +117,39 @@ test('print hides the page tools', async ({ page }) => {
 	await expect(page.getByRole('navigation', { name: 'Editions' })).toBeHidden();
 	await expect(page.getByRole('button', { name: 'Finish issue' })).toBeHidden();
 });
+
+test('keeps heading levels in order', async ({ page }) => {
+	await page.goto('/papers/demo/editions/42');
+	const levels = await page
+		.locator('h1, h2, h3, h4, h5, h6')
+		.evaluateAll((nodes) => nodes.map((n) => Number(n.tagName.slice(1))));
+	expect(levels[0]).toBe(1);
+	for (let i = 1; i < levels.length; i += 1) {
+		expect(levels[i]).toBeLessThanOrEqual(levels[i - 1] + 1);
+	}
+});
+
+test('does not scroll sideways on a phone', async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 812 });
+	await page.goto('/papers/demo/editions/42');
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test('a story opens from the keyboard', async ({ page }) => {
+	await page.goto('/papers/demo/editions/42');
+	await page.locator('#story-writing-0 .story-open').focus();
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/#story-writing-0$/);
+	await expect(page.locator('#story-writing-0')).toBeVisible();
+});
+
+test('every story has a control that opens it', async ({ page }) => {
+	await page.goto('/papers/demo/editions/42');
+	const stories = await page.locator('article.story').count();
+	const openers = await page.locator('article.story > a.story-open').count();
+	expect(stories).toBeGreaterThan(10);
+	expect(openers).toBe(stories);
+});
