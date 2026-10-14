@@ -6,9 +6,17 @@ import {
 	normalizeStyle,
 	packRows,
 	PARTIAL_NOTICE,
+	PAGE_COLUMNS,
+	pageIdFor,
+	assignColumns,
+	sectionMeta,
+	sheetLetter,
 	spanClass,
+	storySpans,
 	summariseSources
 } from './plan';
+import { orderClass, textColumns } from './columns';
+import { estimateSheetHeight } from './estimate';
 import type { Edition, EditionItem, LayoutSection } from './types';
 
 function section(key: string, span: number, extra: Partial<LayoutSection> = {}): LayoutSection {
@@ -284,5 +292,144 @@ describe('invariants over many layouts', () => {
 		// An item whose section is not in the layout is not rendered.
 		expect(placedItems).toHaveLength(4);
 		expect(plan.itemCount).toBe(5);
+	});
+});
+
+describe('sheets', () => {
+	it('letters sheets A, B, C and wraps after Z', () => {
+		expect([0, 1, 2, 25, 26].map(sheetLetter)).toEqual(['A', 'B', 'C', 'Z', 'A']);
+	});
+
+	it('summarises a section from its platforms and story count', () => {
+		const make = (platform?: string): EditionItem => ({ ...item('a', 0), platform });
+		expect(sectionMeta({ items: [make('Substack'), make('Substack'), make('RSS')] })).toBe(
+			'From Substack, RSS · 3 stories'
+		);
+		expect(sectionMeta({ items: [make()] })).toBe('1 story');
+		expect(sectionMeta({ items: [] })).toBe('');
+	});
+});
+
+describe('the two-column page', () => {
+	it('closes every row for any number of stories', () => {
+		for (let count = 1; count <= 12; count += 1) {
+			const spans = storySpans(count);
+			expect(spans).toHaveLength(count);
+			let used = 0;
+			for (const span of spans) {
+				used += span;
+				expect(used).toBeLessThanOrEqual(PAGE_COLUMNS);
+				if (used === PAGE_COLUMNS) used = 0;
+			}
+			expect(used).toBe(0);
+		}
+	});
+
+	it('is only ever two columns wide', () => {
+		expect(PAGE_COLUMNS).toBe(2);
+		expect(textColumns(1)).toBe('');
+		expect(textColumns(2)).toBe('min-[900px]:columns-2');
+		// Anything wider is clamped: text is never split into narrow strips.
+		expect(textColumns(6)).toBe('min-[900px]:columns-2');
+	});
+
+	it('opens an odd count with a feature across the page', () => {
+		expect(storySpans(0)).toEqual([]);
+		expect(storySpans(1)).toEqual([2]);
+		expect(storySpans(2)).toEqual([1, 1]);
+		expect(storySpans(3)).toEqual([2, 1, 1]);
+		expect(storySpans(4)).toEqual([1, 1, 1, 1]);
+	});
+});
+
+describe('placing pages in two columns', () => {
+	it('puts each page under the shorter column', () => {
+		// A1 is tall; B1, C1 and D1 stack beside it until the left catches up.
+		expect(assignColumns([1700, 550, 600, 520, 1700, 640])).toEqual([0, 1, 1, 1, 1, 0]);
+	});
+
+	it('starts left on a tie and alternates for equal pages', () => {
+		expect(assignColumns([500, 500, 500, 500])).toEqual([0, 1, 0, 1]);
+		expect(assignColumns([])).toEqual([]);
+		expect(assignColumns([900])).toEqual([0]);
+	});
+
+	it('never leaves one column more than one page taller than the other', () => {
+		const heights = [1200, 400, 900, 300, 1500, 250, 700, 800];
+		const columns = assignColumns(heights);
+		const used = [0, 0];
+		heights.forEach((h, i) => (used[columns[i]] += h));
+		// The greedy rule keeps the gap below the tallest single page.
+		expect(Math.abs(used[0] - used[1])).toBeLessThan(Math.max(...heights));
+	});
+
+	it('keeps each column in page order', () => {
+		const columns = assignColumns([300, 900, 200, 700, 400, 500]);
+		for (const column of [0, 1]) {
+			const indexes = columns.flatMap((c, i) => (c === column ? [i] : []));
+			expect(indexes).toEqual([...indexes].sort((a, b) => a - b));
+		}
+	});
+
+	it('gives pages ids without spaces', () => {
+		expect(pageIdFor('A1')).toBe('page-A1');
+		expect(pageIdFor('Back page')).toBe('page-Back-page');
+	});
+
+	it('orders pages for the single-column layout', () => {
+		expect(orderClass(0)).toBe('order-1');
+		expect(orderClass(5)).toBe('order-6');
+		expect(orderClass(99)).toBe('order-last');
+	});
+});
+
+describe('estimating a sheet before it is measured', () => {
+	const story = (chars: number, extra: Partial<EditionItem> = {}): EditionItem => ({
+		...item('a', 0),
+		title: 'A headline of some length',
+		body: ['x'.repeat(chars)],
+		...extra
+	});
+	const placed = (items: EditionItem[], style: 'grid' | 'lead' = 'grid') => ({
+		key: 'a',
+		title: 'A',
+		style,
+		span: 12,
+		items,
+		notices: [],
+		message: null
+	});
+
+	it('is taller for more text', () => {
+		const short = estimateSheetHeight(placed([story(300), story(300)]), false);
+		const long = estimateSheetHeight(placed([story(3000), story(3000)]), false);
+		expect(long).toBeGreaterThan(short);
+	});
+
+	it('is taller with a photograph', () => {
+		const plain = estimateSheetHeight(placed([story(600)]), false);
+		const photo = estimateSheetHeight(
+			placed([story(600, { image: { alt: 'Photo', caption: 'A caption' } })]),
+			false
+		);
+		expect(photo).toBeGreaterThan(plain);
+	});
+
+	it('counts the masthead on the first sheet', () => {
+		const items = [story(600)];
+		expect(estimateSheetHeight(placed(items), true)).toBeGreaterThan(
+			estimateSheetHeight(placed(items), false)
+		);
+	});
+
+	it('gives a lead story its banner and photograph', () => {
+		const lead = story(1500, { image: { alt: 'Photo' }, summary: 'A deck' });
+		expect(estimateSheetHeight(placed([lead], 'lead'), true)).toBeGreaterThan(
+			estimateSheetHeight(placed([story(1500)]), true)
+		);
+	});
+
+	it('has a fixed height for the back page', () => {
+		expect(estimateSheetHeight(null, false)).toBeGreaterThan(0);
 	});
 });

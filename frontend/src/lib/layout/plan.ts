@@ -201,3 +201,56 @@ export function summariseSources(items: EditionItem[]): SourceSummary[] {
 export function storyId(item: Pick<EditionItem, 'sectionKey' | 'position'>): string {
 	return `story-${item.sectionKey}-${item.position}`;
 }
+
+/** Section letters for the printed sheets: A, B, C, ... (A1, B1, C1 in the nav). */
+export function sheetLetter(index: number): string {
+	const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+	return letters[index % letters.length];
+}
+
+/** "From Substack · 3 stories": only what the section's data actually says. */
+export function sectionMeta(section: Pick<PlacedSection, 'items'>): string {
+	const platforms = [
+		...new Set(section.items.map((item) => item.platform).filter((p): p is string => !!p))
+	];
+	const count = section.items.length;
+	return [
+		platforms.length > 0 ? `From ${platforms.join(', ')}` : null,
+		count > 0 ? `${count} ${count === 1 ? 'story' : 'stories'}` : null
+	]
+		.filter(Boolean)
+		.join(' · ');
+}
+
+/** Each page is two columns wide: few, wide columns, never narrow strips. */
+export const PAGE_COLUMNS = 2;
+
+/**
+ * How wide each story is, from how many there are, so every row closes: an
+ * odd count opens with one story across the whole page (a feature), then the
+ * rest sit two to a row.
+ */
+export function storySpans(count: number): number[] {
+	if (count <= 0) return [];
+	if (count % 2 === 1) return [2, ...Array.from({ length: count - 1 }, () => 1)];
+	return Array.from({ length: count }, () => 1);
+}
+
+/** The anchor id of a sheet: "A1" stays "A1"; "Back page" has no space in its id. */
+export function pageIdFor(label: string): string {
+	return `page-${label.replace(/\s+/g, '-')}`;
+}
+
+/**
+ * Which of the two page columns each sheet goes in. Sheets keep their order
+ * (A1, B1, C1...), and each goes under whichever column is currently shorter,
+ * so a long page never holds up the next one. A tie goes to the left.
+ */
+export function assignColumns(heights: number[]): number[] {
+	const used = [0, 0];
+	return heights.map((height) => {
+		const column = used[1] < used[0] ? 1 : 0;
+		used[column] += height;
+		return column;
+	});
+}
