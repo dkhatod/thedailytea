@@ -48,15 +48,18 @@ uv run python scripts/setup.py --db cloud --database-url postgresql://...
 uv run python scripts/setup.py --db cloud --test-db skip        # no Docker at all
 ```
 
-Then start the two development servers:
+Then start the API, web app, and background worker in three separate terminals:
 
 ```bash
-make dev-api     # API on :env.WEB_PORT (default: 8000)
-make dev-web     # Web on :env.API_PORT (default: 5173)
+make dev-api     # API on :env.API_PORT (default: 8000)
+make dev-web     # Web on :env.WEB_PORT (default: 5173)
+make dev-worker  # Processes queued source refresh and edition jobs
 ```
 
-(Or run them by hand: `uv run uvicorn app.main:create_app --factory --reload`
-and `cd frontend && npm run dev`.)
+The worker is required to process first-edition jobs. If you only start the API
+and web app, onboarding remains queued. (Or run them by hand: `uv run uvicorn
+app.main:create_app --factory --reload`, `cd frontend && npm run dev`, and
+`RUN_WORKER=1 uv run python -m app.worker`.)
 
 Open <http://localhost:5173>.
 

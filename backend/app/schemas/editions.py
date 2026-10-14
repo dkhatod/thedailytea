@@ -49,6 +49,7 @@ class EditionItemEntry(BaseModel):
 
 class EditionDetailResponse(BaseModel):
     id: str
+    profile_id: str
     number: int
     composed_at: datetime
     status: str

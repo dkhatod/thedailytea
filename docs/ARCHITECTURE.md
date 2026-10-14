@@ -147,6 +147,8 @@ different commands.
   domain logic lives.
 - Services call **repositories**, the only code that touches SQL. Repositories
   enforce per-user scoping.
+- `app.onboarding` contains versioned, immutable starter-catalog data. Routes
+  read it through onboarding services; creation and persistence stay in services.
 - **Plugins** import only the plugin SDK. The **shared fetch layer** is their
   only route to the network. See `docs/plugins.md`.
 - The **ranker / `DecisionProvider`** interface sits beside the composer so

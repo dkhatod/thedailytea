@@ -33,6 +33,8 @@ async def add_substack(
     user_id: uuid.UUID,
     handle_or_url: str,
     profile_id: uuid.UUID | None = None,
+    alias: str | None = None,
+    name: str | None = None,
 ) -> FollowResult:
     """Follow a Substack in a paper (the default paper when none is given).
 
@@ -51,17 +53,20 @@ async def add_substack(
     sources = SourceRepository(session, user_id=user_id)
     source_id, created = await sources.create_or_unarchive(
         plugin_id=RSS_PLUGIN,
-        name=substack.name,
+        name=name or substack.name,
         config=config,
         config_hash=config_hash(config),
         tags=[SUBSTACK_TAG],
     )
-    alias = await sources.link(profile_id=profile_id, source_id=source_id, alias=substack.alias)
+    linked_alias = await sources.link(
+        profile_id=profile_id, source_id=source_id, alias=alias or substack.alias
+    )
+    display_name = name or substack.name
     return FollowResult(
         source_id=source_id,
         profile_id=profile_id,
-        alias=alias,
-        name=substack.name,
+        alias=linked_alias,
+        name=display_name,
         feed_url=substack.feed_url,
         created=created,
     )

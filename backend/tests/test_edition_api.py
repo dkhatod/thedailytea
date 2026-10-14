@@ -209,6 +209,7 @@ async def test_get_edition_returns_items_with_reasons(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["id"] == str(edition)
+    assert body["profile_id"] == str(profile)
     assert body["frozen_layout"]["schema"] == 1
     items = body["items"]
     flat = items if isinstance(items, list) else [i for s in items for i in s]

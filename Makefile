@@ -13,12 +13,15 @@ setup-check:
 API_PORT := $(or $(shell sed -n 's/^API_PORT=//p' .env 2>/dev/null),8000)
 WEB_PORT := $(or $(shell sed -n 's/^WEB_PORT=//p' .env 2>/dev/null),5173)
 
-.PHONY: dev-api dev-web
+.PHONY: dev-api dev-web dev-worker
 dev-api:
 	uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT)
 
 dev-web:
 	cd frontend && npm run dev
+
+dev-worker:
+	RUN_WORKER=1 uv run python -m app.worker
 
 # --- Verification (§13 CI gates) ---
 .PHONY: verify-fast verify-full

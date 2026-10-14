@@ -129,6 +129,7 @@
 						· {data.latest.item_count} item{data.latest.item_count === 1 ? '' : 's'}
 					{/if}
 				</p>
+
 			{:else if !working}
 				<p class="mt-2 text-sm text-neutral-600">No editions yet. Generate your paper.</p>
 			{/if}
