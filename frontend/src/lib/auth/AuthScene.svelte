@@ -46,7 +46,9 @@
 	let editionDate = $state('');
 	let timezone = $state('');
 
-	const known = ['UTC', ...new Set(Intl.supportedValuesOf('timeZone'))];
+	// Newer ICU also lists 'UTC' among the IANA zones — dedupe, the keyed each
+	// would otherwise crash the page with a duplicate key.
+	const known = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])];
 	const zones = $derived(!timezone || known.includes(timezone) ? known : [timezone, ...known]);
 
 	// Detected from the browser, editable. Without JavaScript the select posts

@@ -66,6 +66,21 @@ describe('the sign-up scene', () => {
 		expect(page).toMatch(/href="\/login"/);
 		expect(page).not.toMatch(/href="\/login"[^>]*aria-current="page"/);
 	});
+
+	it('lists UTC once even when ICU already includes it', () => {
+		// Newer ICU (2023+) returns 'UTC' among the IANA zones. A duplicate key
+		// in the keyed each makes the page crash client-side.
+		const original = Intl.supportedValuesOf;
+		Intl.supportedValuesOf = ((kind: string) =>
+			kind === 'timeZone' ? ['UTC', 'America/New_York', 'Europe/London'] : []) as typeof Intl.supportedValuesOf;
+		try {
+			const pageWithUtc = html('register');
+			const utcOptions = [...pageWithUtc.matchAll(/>UTC</g)];
+			expect(utcOptions).toHaveLength(1);
+		} finally {
+			Intl.supportedValuesOf = original;
+		}
+	});
 });
 
 describe('server errors as marginalia', () => {
