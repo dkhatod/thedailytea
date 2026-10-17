@@ -47,7 +47,10 @@ typography, no framework dependencies).
 
 1. **Write a standalone HTML file** to `docs/mockups/<name>.html`:
    - Full document: `<!DOCTYPE html>`, inline `<style>`, inline `<script>` if
-     needed. No external CDNs, no build step, no dependencies.
+     needed. No build step, no dependencies that require installation.
+   - External CDNs (e.g. Google Fonts) are allowed, but present them: in the
+     handoff message, name each CDN the file loads and why. The user decides.
+     Never let the rule block a mockup — surface it, don't veto it.
    - Semantic filenames: `edition-layout.html`, `reader-nav.html`
    - Use your file-creation tool — never cat/heredoc (dumps noise into terminal)
    - For side-by-side comparisons, put both options in one file with a simple
