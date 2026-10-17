@@ -27,11 +27,26 @@
 	}
 
 	let {
-		mode,
+		mode: seedMode,
 		form = {}
 	}: { mode: 'login' | 'register'; form?: AuthFormState } = $props();
 
+	// The tabs swap the form in place on this same page — the prop only seeds
+	// which form shows first, based on which URL was loaded. Each route
+	// remounts this component, so capturing the initial value is intentional.
+	// svelte-ignore state_referenced_locally
+	let mode = $state(seedMode);
+
 	const register = $derived(mode === 'register');
+
+	// Without JavaScript the tabs are plain links that navigate to the other
+	// route; with JavaScript they swap in place and sync the URL for refresh
+	// and deep links, keeping SvelteKit's own history state intact.
+	function pick(event: MouseEvent, next: 'login' | 'register') {
+		event.preventDefault();
+		mode = next;
+		history.replaceState(history.state, '', next === 'register' ? '/register' : '/login');
+	}
 	const message = $derived(form.message ?? '');
 	const field = $derived(form.field ?? '');
 
@@ -365,6 +380,7 @@
 
 								<form
 									method="POST"
+									action={register ? '/register' : '/login'}
 									class="auth-form"
 									use:enhance={() => {
 										busy = true;
@@ -488,10 +504,14 @@
 				{/each}
 			</div>
 
-			<nav class="tabs" role="group" aria-label="Sign in or sign up">
-				<a href="/login" aria-current={mode === 'login' ? 'page' : undefined}>Sign in</a>
-				<a href="/register" aria-current={mode === 'register' ? 'page' : undefined}>Sign up</a>
-			</nav>
+		<nav class="tabs" role="group" aria-label="Sign in or sign up">
+				<a href="/login" aria-current={mode === 'login' ? 'page' : undefined} onclick={(e) => pick(e, 'login')}>Sign in</a>
+				<a
+						href="/register"
+						aria-current={mode === 'register' ? 'page' : undefined}
+						onclick={(e) => pick(e, 'register')}
+					>Sign up</a>
+		</nav>
 		</div>
 	</div>
 </div>
@@ -851,8 +871,8 @@
 	.stage {
 		position: relative;
 		z-index: 10;
-		width: 480px;
-		height: 520px;
+		width: 500px;
+		height: 580px;
 		transform: rotate(-1.6deg);
 	}
 
@@ -913,7 +933,7 @@
 	.card {
 		position: absolute;
 		inset: 0;
-		padding: 44px 42px 34px;
+		padding: 48px 44px 40px;
 		display: flex;
 		flex-direction: column;
 		isolation: isolate;
@@ -1069,7 +1089,7 @@
 
 	.field {
 		display: block;
-		margin-bottom: 14px;
+		margin-bottom: 16px;
 	}
 
 	.field > span:first-child {
@@ -1330,11 +1350,11 @@
 		.stage {
 			width: 100%;
 			max-width: 420px;
-			height: 540px;
+			height: 600px;
 		}
 
 		.card {
-			padding: 36px 28px 28px;
+			padding: 40px 28px 32px;
 		}
 
 		.demo-masthead {

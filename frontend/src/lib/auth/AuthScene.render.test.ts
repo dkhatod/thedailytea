@@ -25,6 +25,7 @@ describe('the sign-in scene', () => {
 	it('heads the card "Log In" and the button "Pour me a cup"', () => {
 		expect(page).toContain('Log In');
 		expect(page).toContain('Pour me a cup');
+		expect(page).toMatch(/<form[^>]*action="\/login"/);
 	});
 
 	it('marks the sign-in tab current and links the other tab to /register', () => {
@@ -59,6 +60,7 @@ describe('the sign-up scene', () => {
 	it('heads the card "New Reader" and the button "Bind my copy"', () => {
 		expect(page).toContain('New Reader');
 		expect(page).toContain('Bind my copy');
+		expect(page).toMatch(/<form[^>]*action="\/register"/);
 	});
 
 	it('marks the sign-up tab current and links the other tab to /login', () => {
