@@ -141,6 +141,15 @@ the unpromoted `lesson` and `failure` entries from the last 14 days. Filter with
 recall in the task file's `## Recall` section (idempotent per domain); the
 gate in `check` reads that record. Exits 0.
 
+Every returned inbox candidate is imprinted to `harness-local/stats/usage.jsonl`
+(exposure), and the text output prints the `use` command under each one.
+
+### `use <TASK-XXX@ISO-TIMESTAMP>`
+
+Records that a recalled capture was actually applied. The key is validated
+against the inbox; unknown keys exit 1. Counts feed `promote list` (uses sort
+first) and are stored in `promotion_evidence` at `promote accept`. Exits 0.
+
 ### `digest`
 
 Prints a summary of the inbox for `digest.window_days`. Sections: a volume

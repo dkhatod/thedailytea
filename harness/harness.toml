@@ -5,6 +5,7 @@ rules    = "harness/memory/rules"
 digests  = "harness/digests"
 tasks    = "harness/tasks"
 inbox    = "harness-local/inbox"
+stats    = "harness-local/stats"
 corpus   = "harness/corpus"
 promoted = "harness/memory/promoted.json"
 

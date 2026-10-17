@@ -4,6 +4,7 @@
 Commands:
   capture   Append a failure/lesson/success/note to the inbox.
   recall    Surface relevant rules and unpromoted captures for a domain.
+  use       Record that a recalled capture was actually applied.
   digest    Summarise the inbox over a time window.
   promote   List candidates, or accept one by key.
   rules     List or show promoted rules.
@@ -21,6 +22,7 @@ import argparse
 import datetime
 import json
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -82,6 +84,7 @@ _FALLBACK_CFG: dict[str, Any] = {
     "paths": {
         "rules": "harness/memory/rules",
         "inbox": "harness-local/inbox",
+        "stats": "harness-local/stats",
         "tasks": "harness/tasks",
         "digests": "harness/digests",
         "corpus": "harness/corpus",
@@ -439,6 +442,7 @@ def cmd_recall(a) -> int:
                 "tags": e.get("tags", []),
                 "rule": e.get("summary"),
                 "status": "candidate",
+                "task": e.get("task", ""),
                 "_ts": e.get("ts", ""),
             }
         )
@@ -452,6 +456,8 @@ def cmd_recall(a) -> int:
     )
     rules = rules[: a.limit]
 
+    _recall_imprint(rules)
+
     if a.format == "json":
         print(json.dumps(rules, indent=2))
         return 0
@@ -461,6 +467,8 @@ def cmd_recall(a) -> int:
             status = r.get("status", "active")
             suffix = status + (f":{tags_str}" if tags_str else "")
             print(f"- [{r.get('id')}] ({r.get('domain')}, {suffix}) {r.get('rule')}")
+            if r.get("id") == "INBOX" and r.get("task") and r.get("_ts"):
+                print(f"    was this handy?  harness use {r['task']}@{r['_ts']}")
     else:
         print(f"No rules for domain '{domain}'.")
     if getattr(a, "for_task", None):
@@ -650,6 +658,78 @@ def _occurrence_stats() -> dict[str, dict]:
     return stats
 
 
+# ---------- usage tracking ----------
+
+
+def _usage_path() -> Path:
+    return _p(CFG["paths"]["stats"]) / "usage.jsonl"
+
+
+def _record_usage(event: dict) -> None:
+    p = _usage_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps(event) + "\n")
+    except OSError as err:
+        # Usage logging is advisory: recall and use must never fail because
+        # the local stats file cannot be written.
+        print(f"[warn] cannot write usage log {p}: {err}", file=sys.stderr)
+
+
+def _usage_stats() -> dict[str, dict]:
+    """Usage per candidate key (TASK-XXX@ISO-TIMESTAMP): recall impressions
+    and explicit uses. Reads the local usage log; a missing file is zero
+    usage, not an error."""
+    stats: dict[str, dict] = {}
+    p = _usage_path()
+    if not p.exists():
+        return stats
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        is_recall = ev.get("kind") == "recall"
+        keys = ev.get("keys") if is_recall else [ev.get("key")]
+        for key in keys or []:
+            if not key:
+                continue
+            st = stats.setdefault(key, {"recalls": 0, "uses": 0})
+            st["recalls" if is_recall else "uses"] += 1
+    return stats
+
+
+def _recall_imprint(rules: list[dict]) -> None:
+    """Log the inbox candidates this recall returned, so exposure counts."""
+    keys = [
+        f"{r['task']}@{r['_ts']}"
+        for r in rules
+        if r.get("id") == "INBOX" and r.get("task") and r.get("_ts")
+    ]
+    if keys:
+        _record_usage({"ts": _now_iso(), "kind": "recall", "keys": keys})
+
+
+def cmd_use(a) -> int:
+    key = a.key
+    if "@" not in key:
+        print("[error] key must be TASK-XXX@ISO-TIMESTAMP", file=sys.stderr)
+        return 2
+    task, ts = key.split("@", 1)
+    found = any(e.get("task") == task and e.get("ts") == ts for e in _iter_inbox())
+    if not found:
+        print(f"[error] no inbox capture for {key}", file=sys.stderr)
+        return 1
+    _record_usage({"ts": _now_iso(), "kind": "use", "key": key})
+    total = _usage_stats().get(key, {}).get("uses", 0)
+    print(f"usage recorded for {key} ({total} uses total)")
+    return 0
+
+
 def _next_rule_id() -> str:
     rdir = _p(CFG["paths"]["rules"])
     nums = []
@@ -668,14 +748,25 @@ def cmd_promote(a) -> int:
             print("No unpromoted lessons in inbox.")
             return 0
         stats = _occurrence_stats()
+        usage = _usage_stats()
 
         def occurrences(e: dict) -> int:
             return stats.get(_issue_key(e), {}).get("occurrences", 1)
 
-        # Most-occurred issues first, so high-impact candidates lead the list.
-        for e in sorted(cands, key=lambda x: (-occurrences(x), str(x.get("ts")))):
-            key = f"{e.get('task')}@{e.get('ts')}"
-            print(f"- {key}  [{e.get('domain')}]  \u00d7{occurrences(e)}  {e.get('summary')}")
+        def key_of(e: dict) -> str:
+            return f"{e.get('task')}@{e.get('ts')}"
+
+        def uses_of(e: dict) -> int:
+            return usage.get(key_of(e), {}).get("uses", 0)
+
+        # Applied knowledge leads: explicit uses, then recurrences, then newest.
+        for e in sorted(cands, key=lambda x: (-uses_of(x), -occurrences(x), str(x.get("ts")))):
+            u = usage.get(key_of(e), {})
+            print(
+                f"- {key_of(e)}  [{e.get('domain')}]  "
+                f"\u00d7{occurrences(e)}  {u.get('recalls', 0)} recalls  {u.get('uses', 0)} uses  "
+                f"{e.get('summary')}"
+            )
         return 0
 
     if a.promote_cmd == "accept":
@@ -702,6 +793,7 @@ def cmd_promote(a) -> int:
                 "last_seen": None,
             },
         )
+        u = _usage_stats().get(key, {})
 
         rid = _next_rule_id()
         slug = re.sub(r"[^a-z0-9-]", "", "-".join(summary.lower().split()[:5])) or "rule"
@@ -721,6 +813,8 @@ def cmd_promote(a) -> int:
                 "first_seen": st["first_seen"],
                 "last_seen": st["last_seen"],
                 "independent_sources": len(st["sessions"]) >= 2,
+                "recalls": u.get("recalls", 0),
+                "uses": u.get("uses", 0),
             },
             "evidence": [
                 {
@@ -842,9 +936,10 @@ def cmd_check(a) -> int:
             None,
         )
         if sensor:
+            # shlex.split, no shell: the command comes from a rule file, not a
+            # shell, so config text can never reach a shell.
             r = subprocess.run(
-                sensor["command"],
-                shell=True,
+                shlex.split(sensor["command"]),
                 cwd=ROOT,
                 capture_output=True,
             )
@@ -1109,7 +1204,9 @@ def cmd_task(a) -> int:
                 key = "full" if a.full else "fast"
                 cmd = CFG.get("verify", {}).get(key, "make verify-fast")
                 print(f"[gate] running {cmd} before setting status={a.status}...", file=sys.stderr)
-                r = subprocess.run(cmd, shell=True, cwd=ROOT, text=True, capture_output=True)
+                # shlex.split, no shell: cmd comes from harness.toml, a config
+                # value, and must never reach a shell.
+                r = subprocess.run(shlex.split(cmd), cwd=ROOT, text=True, capture_output=True)
                 if r.returncode != 0:
                     print(f"[gate] verification failed (exit {r.returncode})", file=sys.stderr)
                     print(r.stdout[-2000:], file=sys.stderr)
@@ -1178,7 +1275,8 @@ def cmd_corpus(a) -> int:
             if not cmd:
                 continue
             expected = s.get("expect_returncode", 0)
-            r = subprocess.run(cmd, shell=True, cwd=ROOT, text=True, capture_output=True)
+            # shlex.split, no shell: scenario commands are config, not shell text.
+            r = subprocess.run(shlex.split(cmd), cwd=ROOT, text=True, capture_output=True)
             ok = r.returncode == expected
             print(f"[{'PASS' if ok else 'FAIL'}] {s.get('id', f.stem)}")
             if ok:
@@ -1223,6 +1321,14 @@ def main() -> int:
         help="record the recall in the task file's ## Recall section",
     )
     r.set_defaults(fn=cmd_recall)
+
+    u = sub.add_parser("use")
+    u.add_argument(
+        "key",
+        metavar="TASK-XXX@ISO-TIMESTAMP",
+        help="candidate key from recall output or `promote list`",
+    )
+    u.set_defaults(fn=cmd_use)
 
     d = sub.add_parser("digest")
     d.add_argument("--week", action="store_true")

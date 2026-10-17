@@ -79,7 +79,8 @@ uv run harness/bin/harness.py recall --domain plugins --limit 5
 uv run harness/bin/harness.py recall --domain plugins --tags import-linter,sdk
 ```
 
-While working, capture failures, lessons, and successes:
+While working, capture failures, lessons, and successes — and always before
+setting a task to READY_FOR_REVIEW (see Task lifecycle):
 
 ``` bash
 uv run harness/bin/harness.py capture --task TASK-042 --type failure \
@@ -87,6 +88,10 @@ uv run harness/bin/harness.py capture --task TASK-042 --type failure \
     --summary "Imported services directly into plugin.py" \
     --resolution "Refactored to use ctx.http"
 ```
+
+When a recalled capture actually helped, record it — usage is the
+promotion signal (`harness use <TASK-XXX@ISO-TIMESTAMP>`; the command is
+printed under each candidate in `recall` output):
 
 Memory promotion is done weekly by one designated person, using
 `harness promote list` and `harness promote accept <key>`. Do not edit
@@ -142,4 +147,9 @@ When your diff touches certain paths, act on the tier:
 - Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, READY_FOR_REVIEW.
 - Fill `Claims`, `Artifacts`, `Blockers`, and `Terminal Status` before setting
   READY_FOR_REVIEW. The verification gate requires a passing `make verify-fast`.
+- Capture before review. Before setting READY_FOR_REVIEW, run `harness capture`
+  for every failure, lesson, and success the work produced (Memory: rules and
+  captures). The inbox is personal and gitignored, so this is not for
+  reviewers; it feeds the weekly digest and promotion. A task whose session
+  learned nothing needs no capture — do not manufacture one.
 - When a PR merges, move the task file to `harness/tasks/done/` or delete it.
