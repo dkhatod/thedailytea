@@ -4,7 +4,7 @@ title: "Recall lifecycle: resolve, window, validation, expiring-soon digest"
 owner: "Dhruv Khatod"
 branch: "feat/harness-recall-lifecycle"
 base: "09526c13bddb8a77c753f81b4fca528eb5436c09"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "harness"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-17"
@@ -123,7 +123,7 @@ pair — never deleting; prove it with lifecycle tests and a live curation run.
 ## Terminal Status
 - **Current state:** implementation complete, tests green, verify-fast green
 - **Next action:** user reviews; then READY_FOR_REVIEW (gate re-runs verify-fast)
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/46
 - **Merge commit:**
 
 ## Verification

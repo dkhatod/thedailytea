@@ -4,7 +4,7 @@ title: "task done closes the task at PR creation"
 owner: "Dhruv Khatod"
 branch: "feat/harness-task-done"
 base: "7106697b12a6922cc242af599cb5cba1668f3046"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: DONE
 subproject: "foundation"
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-17"
@@ -104,7 +104,7 @@ means "gated work, PR opened". Rework inverts the move with a plain
 ## Terminal Status
 - **Current state:** implementation + tests + docs complete; awaiting gate and commit
 - **Next action:** make verify-fast; commit; open PR; `task done --pr <url>`
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/46
 - **Merge commit:**
 
 ## Verification

@@ -4,7 +4,7 @@ title: "Track usage of inbox captures for promotion significance"
 owner: "Dhruv Khatod"
 branch: "feat/harness-usage-tracking"
 base: "532bffa9cec37cc101fce3010a666044dc34b173"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: DONE
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-17"
@@ -89,7 +89,7 @@ outranks merely recurring issues.
 ## Terminal Status
 - **Current state:**
 - **Next action:**
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/46
 - **Merge commit:**
 
 ## Verification
