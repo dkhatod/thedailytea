@@ -221,6 +221,11 @@ test.describe('on a wide screen', () => {
 test('on a narrow screen the pages read A1, B1, C1 in order', async ({ page }) => {
 	await page.setViewportSize({ width: 800, height: 900 });
 	await page.goto('/papers/demo/editions/42');
+	// Placement re-runs from real heights once the web fonts land, and pages
+	// move between the two columns while that happens. Wait for that pass to
+	// settle before reading the order, or a mid-move sheet reports top 0.
+	await expect(page.getByRole('button', { name: 'Print edition' })).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
 	const ids = await page.locator('.sheet').evaluateAll((sheets) =>
 		sheets
 			.map((s) => ({ id: s.id, top: s.getBoundingClientRect().top + window.scrollY }))
@@ -235,4 +240,40 @@ test('on a narrow screen the pages read A1, B1, C1 in order', async ({ page }) =
 		'page-E1',
 		'page-Back-page'
 	]);
+});
+
+test('on a narrow screen the placement is final: pages are never re-placed', async ({ page }) => {
+	// Count sheet wrappers moving into or out of the two column containers,
+	// watching from before hydration so a re-placement cannot hide behind
+	// timing. Below 1530px the columns collapse (display:contents), so any
+	// measured re-placement there is invisible and must not run: it moves
+	// sheets in the DOM and briefly detaches them.
+	await page.addInitScript(() => {
+		// SAFETY: the init script runs before any page script, so the counter
+		// exists before anything else can touch it.
+		let moves = 0;
+		const isWrapper = (node: Node) =>
+			node instanceof Element && node.querySelector(':scope > .sheet') !== null;
+		document.addEventListener('DOMContentLoaded', () => {
+			const edition = document.querySelector('#edition');
+			if (!edition) return;
+			const observer = new MutationObserver((records) => {
+				for (const record of records)
+					for (const node of [...record.addedNodes, ...record.removedNodes])
+						if (isWrapper(node)) moves += 1;
+				document.documentElement.dataset.sheetMoves = String(moves);
+			});
+			for (const column of edition.children) observer.observe(column, { childList: true });
+		});
+	});
+	await page.setViewportSize({ width: 800, height: 900 });
+	await page.goto('/papers/demo/editions/42');
+	// Give hydration and the web fonts their full chance to trigger it.
+	await expect(page.getByRole('button', { name: 'Print edition' })).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+	await page.waitForTimeout(300);
+	const moves = await page.evaluate(
+		() => Number(document.documentElement.dataset.sheetMoves ?? '0')
+	);
+	expect(moves).toBe(0);
 });
