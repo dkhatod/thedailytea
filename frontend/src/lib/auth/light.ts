@@ -115,20 +115,10 @@ export function isNight(hour: number): boolean {
 
 /* ---- Static sheet styling (the mockup's `apply()`), computed once. ---- */
 
-/**
- * Lit bump map. The slope/intercept pair re-centres flat paper on pure white,
- * so multiply only adds tooth, never greys the sheet.
- */
-function bump(f: number, s: number, az: number, el: number, g: number): string {
-	const k = (1 - g * Math.sin((el * Math.PI) / 180)).toFixed(3);
-	const fn = (c: string) => `<feFunc${c} type='linear' slope='${g}' intercept='${k}'/>`;
-	const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='520' height='560'><filter id='b' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='${f}' numOctaves='5' seed='3' result='t'/><feDiffuseLighting in='t' lighting-color='#fff' surfaceScale='${s}' result='l'><feDistantLight azimuth='${az}' elevation='${el}'/></feDiffuseLighting><feComponentTransfer in='l'>${fn('R')}${fn('G')}${fn('B')}</feComponentTransfer></filter><rect width='100%' height='100%' filter='url(#b)'/></svg>`;
-	return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-}
-
-/** Clean edge, baked: 2px radius, lit fibre bump map, white-toned sheet. */
+/** Clean edge, baked: 2px radius, white-toned sheet. The card's tooth comes
+ * from the newspaper photograph in static/textures/ — the mockup's
+ * procedural fibre bump reads as napkin wrinkles over it, so it's gone. */
 export const STAGE_VARS: Record<string, string> = {
-	'--fibers': bump(0.04, 2, 75, 45, 2.1),
 	'--grain-o': '.3',
 	'--sheet-shadow': '0 1px 2px rgba(60,45,30,.22), 0 10px 18px rgba(60,45,30,.10), 0 30px 52px rgba(60,45,30,.13)',
 	'--card-bg': 'linear-gradient(172deg,#FFFFFF,#FCFCFA)',

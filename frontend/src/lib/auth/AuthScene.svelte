@@ -964,15 +964,11 @@
 		inset: var(--grain-inset, 0);
 		border-radius: inherit;
 		pointer-events: none;
-		/* Lit fibre bump for the light engine, over a photograph of real
-		   newspaper stock for the tooth. */
-		background-image: var(--fibers), var(--paper-tex);
-		background-size:
-			100% 100%,
-			740px 493px;
-		background-repeat:
-			no-repeat,
-			repeat;
+		/* The newspaper photograph is the card's only texture; the mockup's
+		   procedural fibre bump reads as napkin wrinkles over it. */
+		background-image: var(--paper-tex);
+		background-size: 740px 493px;
+		background-repeat: repeat;
 		mix-blend-mode: multiply;
 		opacity: var(--grain-o, 0.3);
 	}
