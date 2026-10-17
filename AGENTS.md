@@ -37,6 +37,10 @@ See `docs/ARCHITECTURE.md` (Purpose and principles) for the full text.
    ASD-STE100 as a guide for responses. Short sentences, active voice, consistent
    terminology. Relax vocabulary rules when they make explanations awkward.
    Preserve technical precision and uncertainty.
+   Before acting on a decision that changes user-facing scope, design
+   direction, or shared rules, ask for permission: present the options with
+   a one-line tradeoff each and a recommendation. The user decides; proceed
+   only after confirmation.
 
 ## Hard invariants (do not violate)
 
