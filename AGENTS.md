@@ -126,32 +126,6 @@ Wire it into your pre-commit hook. CI is the hard gate.
 - `docs/adr/` — architecture decision records, destination for `gated` and
   `spec` doc triggers.
 
-## Root dotfiles and tool directories
-These are committed on purpose. They are shared project configuration, not
-your personal setup. Nothing here is machine-specific.
-
-- `.pi/mcp.json` — MCP servers every contributor gets (currently the Svelte
-  documentation and autofixer server). Edit it to change the team's tooling.
-- `.agents/skills/` — Svelte 5 skills the coding agent loads. Reference
-  material, not application code. Nothing in `backend/` or `frontend/` imports
-  it. Before creating, editing, or analyzing any `.svelte` file (or any
-  SvelteKit page under `frontend/`), load the matching skill. Use `test-driven-development` before planning to write code. 
-  (`svelte-code-writer`, `svelte-core-bestpractices`) and follow it.
-- `.python-version` — the pinned interpreter. Committed so that you, your
-  teammates and CI run the same Python. Do not gitignore it.
-- `.env.example` — the template for `.env`. `.env` itself is gitignored and is
-  the only file holding real values.
-- `.gitignore`, `.dockerignore` — ignore rules. The Docker one keeps secrets
-  and the frontend out of the backend build context.
-
-Everything else dotted at the root is generated and gitignored: `.venv/`,
-`.git/`, and `.cache/` (which holds the ruff, pytest and import-linter caches,
-redirected there so they do not litter the root).
-
-Per-developer config belongs in a gitignored path, never in a committed one.
-Your editor and OS files (`.vscode/`, `.idea/`, `.DS_Store`, `.envrc`) are
-already ignored.
-
 ## Doc triggers (`harness.toml`)
 When your diff touches certain paths, act on the tier:
 - **auto** — CI regenerates (OpenAPI client, migration digest). Do nothing manual.
