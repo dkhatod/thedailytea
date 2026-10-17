@@ -1,104 +1,150 @@
-# Visual Companion Guide
+---
+name: visual-companion
+description: Co-design UI and visual decisions with the user by asking targeted questions and showing real, configurable visual options in the browser, then converging on a decision. Use when the question is about how something should look, feel, be laid out, or move (UI mockups, layouts, navigation, design polish, side-by-side comparisons, diagrams, state machines), or when the user asks for variations, "show me options", "experiment", or hands over a mockup for suggestions. Escalates from a simple mockup to a multi-axis live "lab" with a control panel when taste is the question. Do NOT use for requirements, scope, tradeoff lists, API or data-model decisions (ask in text), or for implementing a finished spec.
+---
 
-Browser-based visual brainstorming companion for showing mockups, diagrams, and
-options. No server, no tooling: you write standalone HTML files into
-`docs/mockups/`, the user opens them in their browser, and feedback comes back
-in the terminal.
+# Visual Companion
 
-## When to Use
+People react to real UI far better than to prose. Use the browser when seeing beats reading,
+and stay in the terminal when the answer is words.
 
-Decide per-question, not per-session. The test: **would the user understand this
-better by seeing it than reading it?**
+## 1. Per-question routing (decide each time, not per session)
 
-**Use the browser** when the content itself is visual:
+Test: would the user understand this better by seeing it than reading it?
 
-- **UI mockups** — wireframes, layouts, navigation structures, component designs
-- **Architecture diagrams** — system components, data flow, relationship maps
-- **Side-by-side visual comparisons** — comparing two layouts, two color schemes,
-  two design directions
-- **Design polish** — when the question is about look and feel, spacing, visual
-  hierarchy
-- **Spatial relationships** — state machines, flowcharts, entity relationships
-  rendered as diagrams
+- **Browser:** UI mockups, layouts, navigation structure, look-and-feel, spacing, hierarchy,
+  side-by-side design directions, diagrams, flowcharts, state machines.
+- **Terminal / text:** requirements, scope, conceptual A/B/C choices, tradeoff lists,
+  technical decisions, clarifying questions.
+- A question *about* UI is not automatically visual. "What kind of wizard?" is conceptual.
+  "Which of these wizard layouts feels right?" is visual.
 
-**Use the terminal** when the content is text or tabular:
+## 2. Read first
 
-- **Requirements and scope questions** — "what does X mean?", "which features
-  are in scope?"
-- **Conceptual A/B/C choices** — picking between approaches described in words
-- **Tradeoff lists** — pros/cons, comparison tables
-- **Technical decisions** — API design, data modeling, architectural approach
-  selection
-- **Clarifying questions** — anything where the answer is words, not a visual
-  preference
+- Read every attached or referenced file in full (truncated views hide the middle).
+- Keep what already works (copy, motion, structure); build variations around it.
+- Fix real defects silently and report them at the end: contrast, focus states, clipping on
+  short viewports, missing autocomplete, no reduced-motion fallback.
+- If the repo has a reference mockup, read it and match its tone before writing anything.
+- Follow any available frontend/design skill for aesthetics.
 
-A question *about* a UI topic is not automatically a visual question. "What kind
-of wizard do you want?" is conceptual — use the terminal. "Which of these wizard
-layouts feels right?" is visual — use the browser.
+## 3. Ask before building
 
-## Where Files Go
+- Use the tap-to-answer question tool when available; otherwise numbered options in text.
+- 1-3 questions, 2-4 options each. Batch when answers are independent; go one at a time
+  when an answer changes the next question.
+- Ask about structure and interaction (how the main object is presented, how states change,
+  what the variations should explore), not colours.
+- End with a multi-select: "what should the variations explore?" Those become the lab's axes.
+- Skip anything inferable from the files or conversation. If the user says "I'm open to
+  options", turn every option they named into an axis value and build; do not re-ask.
+- If the user says "ask me before we do anything", build nothing until they answer.
 
-All mockups live in `docs/mockups/` — committed, so the team can open them too.
-`docs/mockups/newspaper-2x2-zoom.html` is the reference for quality and style:
-read it first if you haven't, and match its tone (real content, print-grade
-typography, no framework dependencies).
+## 4. Choose fidelity (escalation ladder)
 
-## The Loop
+1. **Wireframe or single comparison:** layout/structure questions. Two options in one file
+   with a toggle or split view. Keep it simple.
+2. **Lab:** taste questions with several independent axes (surface, motion, navigation,
+   theme). One page, a control panel, every combination valid.
 
-1. **Write a standalone HTML file** to `docs/mockups/<name>.html`:
-   - Full document: `<!DOCTYPE html>`, inline `<style>`, inline `<script>` if
-     needed. No external CDNs, no build step, no dependencies.
-   - Semantic filenames: `edition-layout.html`, `reader-nav.html`
-   - Use your file-creation tool — never cat/heredoc (dumps noise into terminal)
-   - For side-by-side comparisons, put both options in one file with a simple
-     toggle or split view
+Scale fidelity to the question. Use real content (plausible headlines, names, data), never
+lorem ipsum. Put a short question header on the page so the file stands alone
+("Which texture feels most like paper?").
 
-2. **Tell the user what to expect and end your turn:**
-   - Give the file path (e.g. `docs/mockups/edition-layout.html`)
-   - Give a brief text summary of what's on screen (e.g. "Showing 2 layout
-     options for the edition page")
-   - Ask them to open it in a browser and respond in the terminal
+## 5. Build rules
 
-3. **On your next turn** — after the user responds in the terminal:
-   - Their terminal message is the primary (and only) feedback channel
+- **One standalone HTML file.** Inline CSS and JS, no build step, no installs.
+- **Create with the file tool**, not heredocs or `cat`. Edit existing files with the edit
+  tool rather than rewriting them.
+- **CDNs:** allowed (e.g. Google Fonts), but name each one and why in the hand-off. Surface,
+  never veto.
+- **Iterate in place.** One file per mockup; git is the history. Only in environments with
+  no repo (plain chat) use `-v2` suffixes so rounds stay comparable.
+- **Naming:** semantic (`reader-nav.html`); `study-` prefix for explorations that aren't
+  decision artifacts.
 
-4. **Iterate in place** — if feedback changes the current mockup, edit the same
-   file. One file per mockup; don't accumulate `-v2`/`-v3` copies. The final
-   version is what gets committed. Only move to the next question when the
-   current step is validated.
+### Lab panel
+- Fixed, collapsible `<details>`; one row per axis, 2-5 pill buttons, `aria-pressed` on the
+  active one. Closed by default on narrow screens.
+- Max ~7 axes in round one. Group: Layout, Navigation, Surface, Motion, Theme/Time.
+- Every axis independent; test the corner combinations.
+- Defaults are your best guess. Include a "Current" option on any axis that changes
+  something they already had.
+- **"Copy my picks"** button writes the state as JSON to the clipboard so the user can paste
+  exact settings into the terminal as feedback.
+- Repo mockups may persist panel state in localStorage (try/catch, handle empty). Never in
+  claude.ai artifacts.
 
-5. **Unload when returning to terminal** — when the next step doesn't need the
-   browser, say so in text. There is no stale browser tab to clear; the file
-   just sits in `docs/mockups/`. When the next visual question comes up, write
-   (or extend) a mockup and point the user at it again.
+### Wiring
+```js
+const st = { pres:'stack', nav:'tear', edge:'deckled', tone:'bright', time:'auto' };
+function apply() {
+  root.dataset.pres = st.pres;                        // structural -> data-* + CSS selectors
+  stage.style.setProperty('--edge-filter', EDGE[st.edge]); // visual parameters -> CSS variables
+}
+```
+- Set per-variant variables as **inline styles** on the element; a stylesheet rule on that
+  element otherwise beats a value inherited from a parent.
+- Generate textures procedurally (SVG feTurbulence/feDiffuseLighting into a data URI) so
+  coarseness, light angle and depth are parameters. Re-centre lit output on white
+  (slope/intercept) so `multiply` adds tooth without greying. Size lit textures to the
+  element instead of tiling them (tiling shows seams).
+- Edge effects on a `::before` underlay via `filter: url(#svg)`; grain on `::after` with
+  `pointer-events:none`, so text stays crisp between the layers.
+- Multi-state navigation: one `go(state)` that dispatches on the current mode (tear, tabs,
+  flip, fade), with an `animating` guard.
+- Theme/time backdrops: a `::before` overlay driven by a `--light` variable per mode; keep
+  the focal object above it.
+- **Make every state reachable** (errors, success, loading, empty) with obvious fake rules
+  (e.g. password `teatime` succeeds) and tell the user the rule.
 
-6. Repeat until done.
+### Baseline quality (always, unrequested)
+Visible `:focus-visible`, AA contrast on small text, labels tied to inputs, `autocomplete`,
+`prefers-reduced-motion`, no horizontal scroll, no clipping on short viewports.
 
-## Writing Mockups
+### Verify
+Syntax-check inline JS (e.g. `new Function(js)` in node). If you haven't seen it rendered,
+say so; never claim visual results you didn't check.
 
-- **Scale fidelity to the question** — wireframes for layout, polish for polish
-  questions
-- **Explain the question on the page** — a short header ("Which layout feels
-  more professional?") so the file makes sense on its own
-- **2-4 options max** per mockup
-- **Use real content when it matters** — for a newspaper layout, use plausible
-  headlines and bylines, not lorem ipsum. Placeholder content obscures design
-  issues.
-- **Keep mockups simple** — focus on layout and structure, not pixel-perfect
-  design
-- **Self-contained interactivity** — if options need to be clickable or toggleable,
-  write plain inline JS; no libraries
+## 6. Hand-off, then stop
 
-## File Naming
+End your turn after:
+1. The file path (or file link in a chat environment).
+2. A short summary of what's on screen and, per axis group, what the options are and your pick.
+3. Any demo rules (credentials, triggers) and any CDNs loaded and why.
+4. Defects you fixed.
+5. One ask: "Open it, play with the panel, then paste Copy my picks and tell me what felt off."
 
-- Semantic: `edition-layout.html`, `reader-nav.html`, `source-config.html`
-- One file per mockup; iterate by editing, not by versioned copies
-- Prefix with a topic when a mockup is a study, not a decision artifact:
-  `study-typography.html`
+Their terminal reply (plus pasted picks) is the feedback channel. Keep under ~25 lines.
 
-## Cleanup
+## 7. Iterate and converge
 
-Mockups are committed artifacts, not session trash. At the end of the
-brainstorm, tell the user which files in `docs/mockups/` are decision artifacts
-(worth keeping) and which are throwaway studies (candidates for deletion).
-Delete throwaway files only with the user's go-ahead.
+- Edit the same file. Remove rejected options; add axes only where feedback opened a new
+  question. Each round has fewer, finer options ("fine / finer / finest"), not more panels.
+- Move to the next question only when the current step is validated.
+- When the question returns to words, say so: the browser is no longer needed.
+- On commit: bake the chosen state in as defaults, delete the panel and unused option code,
+  keep only the chosen variant's CSS, and report what was removed. Keep the lab as a
+  `study-` file if the user wants a fallback.
+- Offer the next states (errors, empty, loading, forgot password) in the chosen style.
+
+## 8. Cleanup
+
+Mockups are committed artifacts, not session trash. At the end, tell the user which files
+are decision artifacts (keep) and which are throwaway studies (candidates for deletion).
+Delete only with their go-ahead.
+
+## 9. Project config (edit per repo, or move to CLAUDE.md)
+
+- Mockups live in `docs/mockups/` and are committed.
+- Quality and tone reference: `docs/mockups/newspaper-2x2-zoom.html` (real content,
+  print-grade typography, no framework dependencies). Read it first.
+
+## Anti-patterns
+- Showing a visual for a question that's really about scope or tradeoffs.
+- Asking five questions, or asking about things visible in the files.
+- Building one best guess and defending it.
+- Variations that differ only in colour; vary structure, material or motion too.
+- Panels so large the user can't tell what changed.
+- Accumulating `-v2`/`-v3` copies in a repo.
+- Rewriting working code the user didn't ask to change.

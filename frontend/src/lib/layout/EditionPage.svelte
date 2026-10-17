@@ -54,6 +54,10 @@
 	const right = $derived(pages.map((page, index) => ({ page, index })).filter((e) => columnOf[e.index] === 1));
 
 	function measure(): void {
+		// The two page columns are real only at 1530px and up. Below that the
+		// wrappers are display:contents, so re-placement would move sheets in
+		// the DOM with no visible change (and briefly detach them). Skip it.
+		if (!window.matchMedia('(min-width: 1530px)').matches) return;
 		const found = pages.map((page) => document.getElementById(pageIdFor(page.label))?.offsetHeight ?? 0);
 		if (found.every((height) => height > 0)) measured = found;
 	}
@@ -70,6 +74,12 @@
 	let canPrint = $state(false);
 	onMount(() => {
 		canPrint = true;
+		// A page loaded narrow has no measured heights; place from real ones
+		// once it widens.
+		const wide = window.matchMedia('(min-width: 1530px)');
+		wide.addEventListener('change', (event) => {
+			if (event.matches) measure();
+		});
 		measure();
 		void document.fonts?.ready.then(measure);
 	});

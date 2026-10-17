@@ -33,6 +33,10 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"dependencies": {
+		"@fontsource/caveat": "^5.3.0",
+		"@fontsource/inter": "^5.3.0",
+		"@fontsource/playfair-display": "^5.3.0",
+		"@fontsource/source-serif-4": "^5.3.1",
 		"@fontsource/unifrakturmaguntia": "^5.3.0"
 	}
 }

@@ -4,6 +4,7 @@
 Commands:
   capture   Append a failure/lesson/success/note to the inbox.
   recall    Surface relevant rules and unpromoted captures for a domain.
+  use       Record that a recalled capture was actually applied.
   digest    Summarise the inbox over a time window.
   promote   List candidates, or accept one by key.
   rules     List or show promoted rules.
@@ -21,6 +22,7 @@ import argparse
 import datetime
 import json
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -44,6 +46,18 @@ updated: ""
 ## Goal
 
 ## Non-goals
+
+## Definition
+<!-- The agent fills this at creation time, before Plan. A task without a
+     Definition is a request, not a task: rewrite the ask, don't just log it. -->
+- **Beyond the ask:** (what a top professional in this field would do here that
+  the requester is not asking for)
+- **Raw material:** (the rawest sources to work from — spec sections, invariants,
+  failing repro, real data — not a digest or summary of them)
+- **Method and tools:** (the specific methods and tools to use)
+- **Independent proof:** (what, other than the agent or the requester, would
+  show the result is right)
+- **Rewritten ask:** (the request restated to ask for exactly the above)
 
 ## Budget
 - max_attempts: 3
@@ -82,6 +96,7 @@ _FALLBACK_CFG: dict[str, Any] = {
     "paths": {
         "rules": "harness/memory/rules",
         "inbox": "harness-local/inbox",
+        "stats": "harness-local/stats",
         "tasks": "harness/tasks",
         "digests": "harness/digests",
         "corpus": "harness/corpus",
@@ -91,6 +106,7 @@ _FALLBACK_CFG: dict[str, Any] = {
     "domain_paths": {},
     "verify": {"fast": "make verify-fast", "gate_statuses": ["READY_FOR_REVIEW"]},
     "digest": {"window_days": 7},
+    "recall_window_days": 30,
 }
 
 
@@ -385,6 +401,20 @@ def cmd_capture(a) -> int:
         "summary": a.summary,
         "resolution": a.resolution or "",
     }
+    domain_values = CFG.get("domains", {}).get("values", [])
+    if domain_values and a.domain not in domain_values:
+        print(
+            f"error: domain '{a.domain}' is not in harness.toml [domains].values:\n"
+            f"  {', '.join(domain_values)}",
+            file=sys.stderr,
+        )
+        return 2
+    if not re.match(r"^TASK-[A-Z]{2}\d{4}$", a.task) and not re.match(r"^TASK-\d{4}$", a.task):
+        print(
+            f"warning: task '{a.task}' does not look like a task id "
+            "(TASK-DK0001 or legacy TASK-0001); recording anyway",
+            file=sys.stderr,
+        )
     path = inbox / f"{_today_utc()}.jsonl"
     try:
         with open(path, "a", encoding="utf-8") as f:
@@ -412,8 +442,17 @@ def _score(rule: dict, domain: str | None, tags: list[str]) -> int:
 
 def cmd_recall(a) -> int:
     domain = a.domain
+    domain_values = CFG.get("domains", {}).get("values", [])
+    if domain and domain_values and domain not in domain_values:
+        print(
+            f"error: domain '{domain}' is not in harness.toml [domains].values:\n"
+            f"  {', '.join(domain_values)}",
+            file=sys.stderr,
+        )
+        return 2
     tags = [t.strip() for t in a.tags.split(",") if t.strip()] if a.tags else []
     promoted_keys = _load_promoted()
+    resolved_keys = _resolved_keys()
 
     rules: list[dict] = []
     rdir = _p(CFG["paths"]["rules"])
@@ -427,10 +466,13 @@ def cmd_recall(a) -> int:
                 continue
             rules.append(r)
 
-    for e in _iter_inbox(window_days=14):
+    window = int(CFG.get("recall_window_days", 30))
+    for e in _iter_inbox(window_days=window):
         if e.get("type") not in ("lesson", "failure"):
             continue
         if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
+            continue
+        if (e.get("task", ""), e.get("ts", "")) in resolved_keys:
             continue
         rules.append(
             {
@@ -439,6 +481,7 @@ def cmd_recall(a) -> int:
                 "tags": e.get("tags", []),
                 "rule": e.get("summary"),
                 "status": "candidate",
+                "task": e.get("task", ""),
                 "_ts": e.get("ts", ""),
             }
         )
@@ -452,6 +495,8 @@ def cmd_recall(a) -> int:
     )
     rules = rules[: a.limit]
 
+    _recall_imprint(rules)
+
     if a.format == "json":
         print(json.dumps(rules, indent=2))
         return 0
@@ -461,6 +506,8 @@ def cmd_recall(a) -> int:
             status = r.get("status", "active")
             suffix = status + (f":{tags_str}" if tags_str else "")
             print(f"- [{r.get('id')}] ({r.get('domain')}, {suffix}) {r.get('rule')}")
+            if r.get("id") == "INBOX" and r.get("task") and r.get("_ts"):
+                print(f"    was this handy?  harness use {r['task']}@{r['_ts']}")
     else:
         print(f"No rules for domain '{domain}'.")
     if getattr(a, "for_task", None):
@@ -486,12 +533,15 @@ def _date(ts) -> str:
 def cmd_digest(a) -> int:
     window = CFG.get("digest", {}).get("window_days", 7)
     promoted_keys = _load_promoted()
+    resolved_keys = _resolved_keys()
     stats = _occurrence_stats()
     by_domain: dict[str, int] = {}
     candidates: dict[str, dict] = {}
     total = 0
     for e in _iter_inbox(window_days=window):
         if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
+            continue
+        if (e.get("task", ""), e.get("ts", "")) in resolved_keys:
             continue
         total += 1
         d = e.get("domain", "general")
@@ -542,8 +592,50 @@ def cmd_digest(a) -> int:
         lines.append("(none this window)")
     lines.append("")
 
+    recall_window = int(CFG.get("recall_window_days", 30))
+    expiring_cutoff = (
+        datetime.datetime.now(UTC).date() - datetime.timedelta(days=recall_window - 7)
+    ).isoformat()
+    # Expiring-soon reads the recall window (not the digest window above): it
+    # must see candidates up to recall_window days old to know what is about
+    # to fall off the cliff.
+    recall_candidates: dict[str, dict] = {}
+    for e in _iter_inbox(window_days=recall_window):
+        if e.get("type") not in ("lesson", "failure"):
+            continue
+        if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
+            continue
+        if (e.get("task", ""), e.get("ts", "")) in resolved_keys:
+            continue
+        k = _issue_key(e)
+        prev = recall_candidates.get(k)
+        if prev is None or (e.get("ts", "") >= prev.get("ts", "")):
+            recall_candidates[k] = e
+    expiring = [
+        e
+        for e in recall_candidates.values()
+        if _date(e.get("ts")) and _date(e.get("ts")) <= expiring_cutoff
+    ]
+    expiring.sort(key=lambda e: e.get("ts", ""))
+    lines.append("## Expiring soon")
+    lines.append("")
+    lines.append(
+        f"Aging out of the {recall_window}-day recall window within 7 days — "
+        "promote or resolve before the cliff."
+    )
+    lines.append("")
+    if expiring:
+        for e in expiring:
+            lines.append(
+                f"- {e.get('summary')} _({e.get('type')} · {e.get('task')} · {_date(e.get('ts'))})_"
+            )
+    else:
+        lines.append("(none this window)")
+    lines.append("")
+
     lines.append("## Unpromoted candidates by domain")
     lines.append("")
+    singles = [e for e in singles if e not in expiring]
     if singles:
         by_dom: dict[str, list[dict]] = {}
         for e in singles:
@@ -597,13 +689,39 @@ def _validate_rule(r: dict) -> list[str]:
     return errs
 
 
+def _resolved_keys() -> set[tuple[str, str]]:
+    """(task, ts) pairs marked handled via `harness resolve`.
+
+    Resolved entries stay in the inbox for the record (and the occurrence
+    count), but leave the recall and promotion pools immediately instead of
+    waiting out the window."""
+    path = _p(CFG["paths"]["stats"]) / "resolved.jsonl"
+    if not path.exists():
+        return set()
+    keys: set[tuple[str, str]] = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+            task, ts = obj["key"].split("@", 1)
+            keys.add((task, ts))
+        except (ValueError, KeyError):
+            continue
+    return keys
+
+
 def _candidates() -> list[dict]:
     promoted_keys = _load_promoted()
+    resolved_keys = _resolved_keys()
     out = []
     for e in _iter_inbox():
         if e.get("type") not in ("lesson", "failure", "success"):
             continue
         if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
+            continue
+        if (e.get("task", ""), e.get("ts", "")) in resolved_keys:
             continue
         out.append(e)
     return out
@@ -650,6 +768,113 @@ def _occurrence_stats() -> dict[str, dict]:
     return stats
 
 
+# ---------- usage tracking ----------
+
+
+def _usage_path() -> Path:
+    return _p(CFG["paths"]["stats"]) / "usage.jsonl"
+
+
+def _record_usage(event: dict) -> None:
+    p = _usage_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps(event) + "\n")
+    except OSError as err:
+        # Usage logging is advisory: recall and use must never fail because
+        # the local stats file cannot be written.
+        print(f"[warn] cannot write usage log {p}: {err}", file=sys.stderr)
+
+
+def _usage_stats() -> dict[str, dict]:
+    """Usage per candidate key (TASK-XXX@ISO-TIMESTAMP): recall impressions
+    and explicit uses. Reads the local usage log; a missing file is zero
+    usage, not an error."""
+    stats: dict[str, dict] = {}
+    p = _usage_path()
+    if not p.exists():
+        return stats
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        is_recall = ev.get("kind") == "recall"
+        keys = ev.get("keys") if is_recall else [ev.get("key")]
+        for key in keys or []:
+            if not key:
+                continue
+            st = stats.setdefault(key, {"recalls": 0, "uses": 0})
+            st["recalls" if is_recall else "uses"] += 1
+    return stats
+
+
+def _recall_imprint(rules: list[dict]) -> None:
+    """Log the inbox candidates this recall returned, so exposure counts."""
+    keys = [
+        f"{r['task']}@{r['_ts']}"
+        for r in rules
+        if r.get("id") == "INBOX" and r.get("task") and r.get("_ts")
+    ]
+    if keys:
+        _record_usage({"ts": _now_iso(), "kind": "recall", "keys": keys})
+
+
+def cmd_use(a) -> int:
+    key = a.key
+    if "@" not in key:
+        print("[error] key must be TASK-XXX@ISO-TIMESTAMP", file=sys.stderr)
+        return 2
+    task, ts = key.split("@", 1)
+    found = any(e.get("task") == task and e.get("ts") == ts for e in _iter_inbox())
+    if not found:
+        print(f"[error] no inbox capture for {key}", file=sys.stderr)
+        return 1
+    _record_usage({"ts": _now_iso(), "kind": "use", "key": key})
+    total = _usage_stats().get(key, {}).get("uses", 0)
+    print(f"usage recorded for {key} ({total} uses total)")
+    return 0
+
+
+def cmd_resolve(a) -> int:
+    key = a.key
+    if "@" not in key:
+        print("[error] key must be TASK-XXX@ISO-TIMESTAMP", file=sys.stderr)
+        return 2
+    task, ts = key.split("@", 1)
+    match = next(
+        (e for e in _iter_inbox() if e.get("task") == task and e.get("ts") == ts),
+        None,
+    )
+    if not match:
+        print(f"[error] no inbox entry for {key}", file=sys.stderr)
+        return 1
+    path = _p(CFG["paths"]["stats"]) / "resolved.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    existing: set[str] = set()
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line:
+                try:
+                    existing.add(json.loads(line)["key"])
+                except (ValueError, KeyError):
+                    continue
+    if key not in existing:
+        try:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"ts": _now_iso(), "key": key}) + "\n")
+        except OSError as err:
+            print(f"[error] cannot write {path}: {err}", file=sys.stderr)
+            return 1
+    print(f"resolved {key} \u2014 excluded from recall and promotion")
+    return 0
+
+
 def _next_rule_id() -> str:
     rdir = _p(CFG["paths"]["rules"])
     nums = []
@@ -668,14 +893,25 @@ def cmd_promote(a) -> int:
             print("No unpromoted lessons in inbox.")
             return 0
         stats = _occurrence_stats()
+        usage = _usage_stats()
 
         def occurrences(e: dict) -> int:
             return stats.get(_issue_key(e), {}).get("occurrences", 1)
 
-        # Most-occurred issues first, so high-impact candidates lead the list.
-        for e in sorted(cands, key=lambda x: (-occurrences(x), str(x.get("ts")))):
-            key = f"{e.get('task')}@{e.get('ts')}"
-            print(f"- {key}  [{e.get('domain')}]  \u00d7{occurrences(e)}  {e.get('summary')}")
+        def key_of(e: dict) -> str:
+            return f"{e.get('task')}@{e.get('ts')}"
+
+        def uses_of(e: dict) -> int:
+            return usage.get(key_of(e), {}).get("uses", 0)
+
+        # Applied knowledge leads: explicit uses, then recurrences, then newest.
+        for e in sorted(cands, key=lambda x: (-uses_of(x), -occurrences(x), str(x.get("ts")))):
+            u = usage.get(key_of(e), {})
+            print(
+                f"- {key_of(e)}  [{e.get('domain')}]  "
+                f"\u00d7{occurrences(e)}  {u.get('recalls', 0)} recalls  {u.get('uses', 0)} uses  "
+                f"{e.get('summary')}"
+            )
         return 0
 
     if a.promote_cmd == "accept":
@@ -702,6 +938,7 @@ def cmd_promote(a) -> int:
                 "last_seen": None,
             },
         )
+        u = _usage_stats().get(key, {})
 
         rid = _next_rule_id()
         slug = re.sub(r"[^a-z0-9-]", "", "-".join(summary.lower().split()[:5])) or "rule"
@@ -721,6 +958,8 @@ def cmd_promote(a) -> int:
                 "first_seen": st["first_seen"],
                 "last_seen": st["last_seen"],
                 "independent_sources": len(st["sessions"]) >= 2,
+                "recalls": u.get("recalls", 0),
+                "uses": u.get("uses", 0),
             },
             "evidence": [
                 {
@@ -842,9 +1081,10 @@ def cmd_check(a) -> int:
             None,
         )
         if sensor:
+            # shlex.split, no shell: the command comes from a rule file, not a
+            # shell, so config text can never reach a shell.
             r = subprocess.run(
-                sensor["command"],
-                shell=True,
+                shlex.split(sensor["command"]),
                 cwd=ROOT,
                 capture_output=True,
             )
@@ -1109,7 +1349,9 @@ def cmd_task(a) -> int:
                 key = "full" if a.full else "fast"
                 cmd = CFG.get("verify", {}).get(key, "make verify-fast")
                 print(f"[gate] running {cmd} before setting status={a.status}...", file=sys.stderr)
-                r = subprocess.run(cmd, shell=True, cwd=ROOT, text=True, capture_output=True)
+                # shlex.split, no shell: cmd comes from harness.toml, a config
+                # value, and must never reach a shell.
+                r = subprocess.run(shlex.split(cmd), cwd=ROOT, text=True, capture_output=True)
                 if r.returncode != 0:
                     print(f"[gate] verification failed (exit {r.returncode})", file=sys.stderr)
                     print(r.stdout[-2000:], file=sys.stderr)
@@ -1124,8 +1366,45 @@ def cmd_task(a) -> int:
             text = re.sub(r"^status: .*$", f"status: {a.status}", text, flags=re.M)
 
         text = re.sub(r"^updated: .*$", f'updated: "{_today_utc()}"', text, flags=re.M)
+        # Reopen: a task that was closed via `task done` lives in done/.
+        # Any return to a working status moves it back to active/.
+        if f.parent == _done_dir():
+            _active_dir().mkdir(parents=True, exist_ok=True)
+            reopened = _active_dir() / f.name
+            f.replace(reopened)
+            f = reopened
         f.write_text(text)
         print(f"updated {f.name}" + (f" -> status={a.status}" if a.status else ""))
+        return 0
+
+    if a.task_cmd == "done":
+        f = _find_task(a.id)
+        if not f:
+            print(f"[error] task {a.id} not found", file=sys.stderr)
+            return 1
+        text = f.read_text()
+        m = re.search(r"^status: (.+)$", text, flags=re.M)
+        current = m.group(1).strip() if m else ""
+        if f.parent != _done_dir() and current != "READY_FOR_REVIEW":
+            print(
+                f"[error] task {a.id} is {current or 'unstatused'}, not READY_FOR_REVIEW.\n"
+                "        Run `harness task update " + a.id + " --status READY_FOR_REVIEW` first",
+                file=sys.stderr,
+            )
+            return 1
+        if a.pr:
+            text = re.sub(r"^- \*\*PR:\*\*.*$", f"- **PR:** {a.pr}", text, flags=re.M)
+        text = re.sub(r"^status: .*$", "status: DONE", text, flags=re.M)
+        text = re.sub(r"^updated: .*$", f'updated: "{_today_utc()}"', text, flags=re.M)
+        if f.parent != _done_dir():
+            _done_dir().mkdir(parents=True, exist_ok=True)
+            dest = _done_dir() / f.name
+            f.write_text(text)
+            f.replace(dest)
+            print(f"done {a.id} -> moved {dest.relative_to(ROOT)}")
+        else:
+            f.write_text(text)
+            print(f"done {a.id} (already in done/)")
         return 0
 
     if a.task_cmd == "list":
@@ -1178,7 +1457,8 @@ def cmd_corpus(a) -> int:
             if not cmd:
                 continue
             expected = s.get("expect_returncode", 0)
-            r = subprocess.run(cmd, shell=True, cwd=ROOT, text=True, capture_output=True)
+            # shlex.split, no shell: scenario commands are config, not shell text.
+            r = subprocess.run(shlex.split(cmd), cwd=ROOT, text=True, capture_output=True)
             ok = r.returncode == expected
             print(f"[{'PASS' if ok else 'FAIL'}] {s.get('id', f.stem)}")
             if ok:
@@ -1223,6 +1503,20 @@ def main() -> int:
         help="record the recall in the task file's ## Recall section",
     )
     r.set_defaults(fn=cmd_recall)
+
+    u = sub.add_parser("use")
+    u.add_argument(
+        "key",
+        metavar="TASK-XXX@ISO-TIMESTAMP",
+        help="candidate key from recall output or `promote list`",
+    )
+    u.set_defaults(fn=cmd_use)
+    rs = sub.add_parser(
+        "resolve",
+        help="mark an inbox entry as handled (leaves recall and promotion pools)",
+    )
+    rs.add_argument("key", help="TASK-XXX@ISO-TIMESTAMP")
+    rs.set_defaults(fn=cmd_resolve)
 
     d = sub.add_parser("digest")
     d.add_argument("--week", action="store_true")
@@ -1273,7 +1567,8 @@ def main() -> int:
     tu = tsp.add_parser("update")
     tu.add_argument("id")
     tu.add_argument(
-        "--status", choices=["NOT_STARTED", "IN_PROGRESS", "BLOCKED", "READY_FOR_REVIEW"]
+        "--status",
+        choices=["NOT_STARTED", "IN_PROGRESS", "BLOCKED", "READY_FOR_REVIEW"],
     )
     tu.add_argument("--skip-verify", action="store_true")
     tu.add_argument(
@@ -1284,6 +1579,12 @@ def main() -> int:
     tsp.add_parser("list")
     ts = tsp.add_parser("show")
     ts.add_argument("id")
+    td = tsp.add_parser(
+        "done", help="close the task at PR creation (moves it to done/, sets status DONE)"
+    )
+    td.add_argument("id")
+    td.add_argument("--pr", help="PR URL to record in Terminal Status")
+    td.set_defaults(task_cmd="done")
     t.set_defaults(fn=cmd_task)
 
     co = sub.add_parser("corpus")

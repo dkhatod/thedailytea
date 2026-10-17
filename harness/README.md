@@ -130,23 +130,50 @@ into the committed `harness/memory/rules/`.
 Appends a JSONL entry to today's inbox file. Fields: `--task`, `--type`
 (`failure|success|lesson|note`), `--domain`, `--subproject`, `--tags`,
 `--summary`, `--resolution`. Prints the destination path. Writes a warning to
-stderr if the diff touches a `seam_warn.warn_paths` prefix. Exits 0.
+stderr if the diff touches a `seam_warn.warn_paths` prefix. `--domain` must be
+in `harness.toml [domains].values`; unknown domains exit 2 with the valid list,
+so a vocabulary change cannot silently strand captures. A `--task` that looks
+neither like `TASK-DK0001` nor legacy `TASK-0002` prints a warning to stderr
+but is recorded. Exits 0.
 
 ### `recall`
 
 Prints the relevant rules. Sources: the promoted rules in `memory/rules/`, plus
-the unpromoted `lesson` and `failure` entries from the last 14 days. Filter with
-`--domain` and `--tags`. Ranks by domain match, then tag overlap, then recency.
-`--format json` returns the full rule objects. `--for <task>` records the
+the unpromoted, unresolved `lesson` and `failure` entries from the last
+`recall_window_days` days (default 30). Filter with
+`--domain` (validated against `[domains].values`) and `--tags`. Ranks by domain
+match, then tag overlap, then recency. `--format json` returns the full rule
+objects. `--for <task>` records the
 recall in the task file's `## Recall` section (idempotent per domain); the
 gate in `check` reads that record. Exits 0.
+
+Every returned inbox candidate is imprinted to `harness-local/stats/usage.jsonl`
+(exposure), and the text output prints the `use` command under each one.
+
+### `use <TASK-XXX@ISO-TIMESTAMP>`
+
+Records that a recalled capture was actually applied. The key is validated
+against the inbox; unknown keys exit 1. Counts feed `promote list` (uses sort
+first) and are stored in `promotion_evidence` at `promote accept`. Exits 0.
+
+### `resolve <TASK-XXX@ISO-TIMESTAMP>`
+
+Marks an inbox entry as handled — fixed, superseded, no longer applicable.
+The key is validated against the inbox; unknown keys exit 1. Resolved entries
+stay in the inbox for the record (and the occurrence count) but leave the
+recall and promotion pools immediately, instead of waiting out
+`recall_window_days`. Use it when a harness update makes a lesson stale; do
+not delete inbox lines. Exits 0.
 
 ### `digest`
 
 Prints a summary of the inbox for `digest.window_days`. Sections: a volume
 by domain table, a **Recurring** section (summaries with ×N > 1, the
-strongest rule candidates, highest count first), and the remaining
-lesson/failure candidates grouped by domain. One line per unique summary:
+strongest rule candidates, highest count first), an **Expiring soon** section
+(candidates aging out of the `recall_window_days` recall window within 7 days
+— promote or resolve before the cliff; reads the recall window, not the digest
+window), and the remaining lesson/failure candidates grouped by domain. One
+line per unique summary:
 a recurring summary is listed once, represented by its most recent capture,
 with metadata _(type · task · date)_. `--week` writes to
 `harness/digests/YYYY-WW.md`. `--out PATH` writes to a specific path. Exits 0.
@@ -227,6 +254,26 @@ Use it only in an emergency. Note the use in the task file.
 `--full` runs `verify.full` (`make verify-full`) in the gate instead of
 `verify.fast`. Run it when the work should be confirmed against the full suite
 (frontend tests, e2e, everything `fast` skips) before the status changes.
+
+### `task done <id> [--pr URL]`
+
+Closes the task at PR creation, so the reviewer never has to touch the branch
+(the reviewer touching it would leave them as a contributor on the PR). The
+author runs it after `task update --status READY_FOR_REVIEW` has passed the
+verification gate:
+
+- **Requires READY_FOR_REVIEW.** Any other status is an error; the task is not
+  done, and the gate has not attested to it. The refusal tells you what to run.
+- **Moves the file** from `harness/tasks/active/` to `harness/tasks/done/`
+  and sets `status: DONE` (a fifth, terminal status outside the update
+  gate's choices — only `task done` can set it, and only from
+  READY_FOR_REVIEW).
+- **`--pr URL`** fills the `**PR:**` line in the Terminal Status section.
+- **Idempotent.** Re-running it on a file already in `done/` is a no-op
+  (useful when the PR link is added a second time).
+- **Rework inverts it.** `task update <id> --status IN_PROGRESS` on a file in
+  `done/` moves it back to `active/`; the cycle then repeats (fix, gate,
+  done). `task list` and `task show` find the file in either directory.
 
 ### `task list` / `task show <id>`
 
