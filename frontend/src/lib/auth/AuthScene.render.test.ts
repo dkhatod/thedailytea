@@ -22,9 +22,9 @@ describe('the sign-in scene', () => {
 		expect(page).not.toMatch(/name="timezone"/);
 	});
 
-	it('heads the card "Log In" and the button "Pour me a cup"', () => {
+	it('heads the card "Log In" and the button "Settle in"', () => {
 		expect(page).toContain('Log In');
-		expect(page).toContain('Pour me a cup');
+		expect(page).toContain('Settle in');
 		expect(page).toMatch(/<form[^>]*action="\/login"/);
 	});
 

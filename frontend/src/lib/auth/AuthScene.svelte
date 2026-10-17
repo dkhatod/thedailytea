@@ -375,7 +375,7 @@
 								<p class="subheading">
 									{register
 										? "Tell us who you are and we'll bind you your first edition."
-										: 'Your paper is waiting. Pour yourself a cup and settle in.'}
+										: 'Your paper is waiting.'}
 								</p>
 
 								<form
@@ -482,7 +482,7 @@
 									{/if}
 
 									<button class="btn" type="submit" disabled={busy}>
-										{busy ? 'Steeping…' : register ? 'Bind my copy' : 'Pour me a cup'}
+										{busy ? 'Steeping…' : register ? 'Bind my copy' : 'Settle in'}
 										<svg
 											viewBox="0 0 24 24"
 											fill="none"

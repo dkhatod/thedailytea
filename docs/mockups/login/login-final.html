@@ -573,9 +573,9 @@
     const isLogin = which === 'login';
     const heading = isLogin ? 'Log In' : 'New Reader';
     const sub = isLogin
-      ? 'Your paper is waiting. Pour yourself a cup and settle in.'
+      ? 'Your paper is waiting.'
       : "Tell us who you are and we'll bind you your first edition.";
-    const btnText = isLogin ? 'Pour me a cup' : 'Bind my copy';
+    const btnText = isLogin ? 'Settle in' : 'Bind my copy';
     const f = (l, t, a, p) => `<label class="field"><span>${l}</span>` + (t === 'password'
       ? `<span class="pw"><input type="password" name="pw" autocomplete="${a}" placeholder="${p}"><button class="peek" type="button" aria-pressed="false" aria-label="Show password">Peek</button></span>`
       : `<input type="${t}" name="${t}" autocomplete="${a}" placeholder="${p}">`) + `<small class="note" role="alert"></small></label>`;
