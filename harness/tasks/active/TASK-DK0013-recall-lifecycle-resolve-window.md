@@ -4,7 +4,7 @@ title: "Recall lifecycle: resolve, window, validation, expiring-soon digest"
 owner: "Dhruv Khatod"
 branch: "feat/harness-recall-lifecycle"
 base: "09526c13bddb8a77c753f81b4fca528eb5436c09"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "harness"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-17"
