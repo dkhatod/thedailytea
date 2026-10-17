@@ -5,8 +5,14 @@ rules    = "harness/memory/rules"
 digests  = "harness/digests"
 tasks    = "harness/tasks"
 inbox    = "harness-local/inbox"
+stats    = "harness-local/stats"
 corpus   = "harness/corpus"
 promoted = "harness/memory/promoted.json"
+
+# How long inbox entries stay recallable. Entries leave the recall pool when
+# promoted (`promote accept`), resolved (`resolve`), or older than this.
+# Resolved entries leave immediately; this is the backstop for the rest.
+recall_window_days = 30
 
 [domains]
 # Domains agents can tag captures/recalls with. Mirrors ARCHITECTURE.md areas.
@@ -14,7 +20,7 @@ values = [
   "auth", "sources", "ingestion", "plugins", "fetch",
   "composition", "rankers", "editions", "retention",
   "layout", "rendering", "onboarding", "admin", "api",
-  "frontend", "testing", "ci", "deployment", "schema",
+  "frontend", "testing", "ci", "deployment", "schema", "tooling",
 ]
 
 [domain_paths]

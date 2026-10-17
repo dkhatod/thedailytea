@@ -20,6 +20,19 @@ final claim can be verified against it.>
 
 <What this task deliberately does NOT touch.>
 
+## Definition
+<!-- The agent fills this at creation, before Plan, and does not start work
+     until all five are answered. A task without a Definition is a request,
+     not a task. -->
+- **Beyond the ask:** <what a top professional in this field would do here that
+  the requester is not asking for>
+- **Raw material:** <the rawest sources to work from — spec sections, invariants,
+  a failing repro, real data — not a digest or summary of them>
+- **Method and tools:** <the specific methods and tools to use>
+- **Independent proof:** <what, other than the agent or the requester, would
+  show the result is right>
+- **Rewritten ask:** <the request restated to ask for exactly the above>
+
 ## Budget
 - max_attempts: 3
 - max_duration: 4h

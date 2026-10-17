@@ -8,18 +8,9 @@ for the harness command contract. Do not guess at conventions those files define
 
 ## Core principles (priority order)
 
-See `docs/ARCHITECTURE.md` (Purpose and principles) for the full text.
-
-1. **Finite** — an edition has an end. No infinite scroll, no live widgets.
-2. **Transparent** — every item answers "why am I here?", every omission
-   "why was I left out?". The answer is stored data, not a display-time guess.
-3. **User-configured** — sources, schedule, layout are user-owned JSON.
-4. **Fail small** — a failing source degrades its own slot, never a run,
-   an edition, or another user.
-5. **Self-hostable, no lock-in** — plain Postgres, our own auth, no required
-   third-party service. Hosted vendors sit behind interfaces.
-6. **Extensible without rewrites** — new source types, rankers, features are additive.
-7. **Lean** — few dependencies. Reserve only what is cheap now, painful to retrofit.
+Finite, Transparent, User-configured, Fail small, Self-hostable/no lock-in,
+Extensible without rewrites, Lean — in priority order. Full text:
+`docs/ARCHITECTURE.md` §1 (Purpose and principles).
 
 ## The 6 Laws of Agentic Engineering
 1. **Code > Prompting.** If a task is deterministic (sort, filter, parse,
@@ -69,24 +60,15 @@ the file wins.
 ## Memory: rules and captures
 
 Rule IDs are a monotonic global counter. Gaps are expected. Do not infer order,
-age, or grouping from the number. `RULE-011` may be the only rule you have.
+age, or grouping from the number.
 
 ### Context and memory protocol
-Before non-trivial work, recall relevant rules and past failures:
-
-``` bash
-uv run harness/bin/harness.py recall --domain plugins --limit 5
-uv run harness/bin/harness.py recall --domain plugins --tags import-linter,sdk
-```
-
-While working, capture failures, lessons, and successes:
-
-``` bash
-uv run harness/bin/harness.py capture --task TASK-042 --type failure \
-    --domain plugins --tags import-linter,sdk \
-    --summary "Imported services directly into plugin.py" \
-    --resolution "Refactored to use ctx.http"
-```
+Before non-trivial work, `harness recall` the relevant domain. While working,
+`harness capture` every failure, lesson, and success (also required before
+READY_FOR_REVIEW — see Task lifecycle). When a recalled capture actually helped,
+record it with `harness use <TASK-XXX@ISO-TIMESTAMP>` — usage is the promotion
+signal, and the command is printed under each candidate in `recall` output.
+Command contract for all three: `harness/README.md`.
 
 Memory promotion is done weekly by one designated person, using
 `harness promote list` and `harness promote accept <key>`. Do not edit
@@ -139,7 +121,34 @@ When your diff touches certain paths, act on the tier:
   `TASK-<initials><NNNN>` (e.g. `TASK-DK0001`), derived from your git
   `user.name`; set it, or `task new` refuses. Legacy `TASK-NNNN` files stay
   valid and are not renamed.
-- Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, READY_FOR_REVIEW.
+- Define before you build. `task new` writes a `## Definition` section; the
+  agent fills it at creation, before Plan, and does not start work until it
+  answers all five: what a top professional in this field would do here that
+  the requester is not asking for; the rawest material to work from (spec
+  sections, invariants, a failing repro, real data — not a digest or summary
+  of them); the specific methods and tools to use; what, other than the agent
+  or the requester, would show the result is right; and the request restated
+  to ask for exactly that. A task file without a Definition is a request, not
+  a task.
+- Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, READY_FOR_REVIEW, DONE (set only
+  by `task done`).
 - Fill `Claims`, `Artifacts`, `Blockers`, and `Terminal Status` before setting
-  READY_FOR_REVIEW. The verification gate requires a passing `make verify-fast`.
-- When a PR merges, move the task file to `harness/tasks/done/` or delete it.
+  READY_FOR_REVIEW.
+- Capture before review. Before setting READY_FOR_REVIEW, run `harness capture`
+  for every failure, lesson, and success the work produced (Memory: rules and
+  captures). The inbox is personal and gitignored, so this is not for
+  reviewers; it feeds the weekly digest and promotion. A task whose session
+  learned nothing needs no capture — do not manufacture one.
+- When the user asks you to open a PR, that is their signal the work has been
+  reviewed. Run the whole flow as one unit — do not stop at `gh pr create`
+  with the task left open:
+  1. Gate each task in the branch to READY_FOR_REVIEW if it isn't already
+     (`harness task update <id> --status READY_FOR_REVIEW`).
+  2. `gh pr create ...` — note the PR URL.
+  3. `harness task done <id> --pr <URL>` for each task: moves the file to
+     `harness/tasks/done/`, sets `status: DONE`, records the PR link.
+  4. Commit the task files and push, so the PR carries the close.
+
+  The reviewer never touches the task file. If review sends it back,
+  `task update <id> --status IN_PROGRESS` moves it back to `active/` and the
+  cycle repeats.
