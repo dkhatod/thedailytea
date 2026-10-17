@@ -533,6 +533,7 @@
 		--display: 'Playfair Display', Georgia, serif;
 		--ui: 'Inter', system-ui, sans-serif;
 		--radius: 14px;
+		--paper-tex: url('/textures/newspaper.jpg');
 		--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .2 0 0 0 0 .1 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 
 		min-height: 100vh;
@@ -963,10 +964,12 @@
 		inset: var(--grain-inset, 0);
 		border-radius: inherit;
 		pointer-events: none;
-		background-image: var(--fibers), var(--grain);
+		/* Lit fibre bump for the light engine, over a photograph of real
+		   newspaper stock for the tooth. */
+		background-image: var(--fibers), var(--paper-tex);
 		background-size:
 			100% 100%,
-			240px 240px;
+			740px 493px;
 		background-repeat:
 			no-repeat,
 			repeat;

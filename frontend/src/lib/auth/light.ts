@@ -129,7 +129,7 @@ function bump(f: number, s: number, az: number, el: number, g: number): string {
 /** Clean edge, baked: 2px radius, lit fibre bump map, white-toned sheet. */
 export const STAGE_VARS: Record<string, string> = {
 	'--fibers': bump(0.04, 2, 75, 45, 2.1),
-	'--grain-o': '.6',
+	'--grain-o': '.3',
 	'--sheet-shadow': '0 1px 2px rgba(60,45,30,.22), 0 10px 18px rgba(60,45,30,.10), 0 30px 52px rgba(60,45,30,.13)',
 	'--card-bg': 'linear-gradient(172deg,#FFFFFF,#FCFCFA)',
 	'--edge-filter': 'none',
