@@ -47,6 +47,18 @@ updated: ""
 
 ## Non-goals
 
+## Definition
+<!-- The agent fills this at creation time, before Plan. A task without a
+     Definition is a request, not a task: rewrite the ask, don't just log it. -->
+- **Beyond the ask:** (what a top professional in this field would do here that
+  the requester is not asking for)
+- **Raw material:** (the rawest sources to work from — spec sections, invariants,
+  failing repro, real data — not a digest or summary of them)
+- **Method and tools:** (the specific methods and tools to use)
+- **Independent proof:** (what, other than the agent or the requester, would
+  show the result is right)
+- **Rewritten ask:** (the request restated to ask for exactly the above)
+
 ## Budget
 - max_attempts: 3
 - max_duration: 4h
@@ -94,6 +106,7 @@ _FALLBACK_CFG: dict[str, Any] = {
     "domain_paths": {},
     "verify": {"fast": "make verify-fast", "gate_statuses": ["READY_FOR_REVIEW"]},
     "digest": {"window_days": 7},
+    "recall_window_days": 30,
 }
 
 
@@ -388,6 +401,20 @@ def cmd_capture(a) -> int:
         "summary": a.summary,
         "resolution": a.resolution or "",
     }
+    domain_values = CFG.get("domains", {}).get("values", [])
+    if domain_values and a.domain not in domain_values:
+        print(
+            f"error: domain '{a.domain}' is not in harness.toml [domains].values:\n"
+            f"  {', '.join(domain_values)}",
+            file=sys.stderr,
+        )
+        return 2
+    if not re.match(r"^TASK-[A-Z]{2}\d{4}$", a.task) and not re.match(r"^TASK-\d{4}$", a.task):
+        print(
+            f"warning: task '{a.task}' does not look like a task id "
+            "(TASK-DK0001 or legacy TASK-0001); recording anyway",
+            file=sys.stderr,
+        )
     path = inbox / f"{_today_utc()}.jsonl"
     try:
         with open(path, "a", encoding="utf-8") as f:
@@ -415,8 +442,17 @@ def _score(rule: dict, domain: str | None, tags: list[str]) -> int:
 
 def cmd_recall(a) -> int:
     domain = a.domain
+    domain_values = CFG.get("domains", {}).get("values", [])
+    if domain and domain_values and domain not in domain_values:
+        print(
+            f"error: domain '{domain}' is not in harness.toml [domains].values:\n"
+            f"  {', '.join(domain_values)}",
+            file=sys.stderr,
+        )
+        return 2
     tags = [t.strip() for t in a.tags.split(",") if t.strip()] if a.tags else []
     promoted_keys = _load_promoted()
+    resolved_keys = _resolved_keys()
 
     rules: list[dict] = []
     rdir = _p(CFG["paths"]["rules"])
@@ -430,10 +466,13 @@ def cmd_recall(a) -> int:
                 continue
             rules.append(r)
 
-    for e in _iter_inbox(window_days=14):
+    window = int(CFG.get("recall_window_days", 30))
+    for e in _iter_inbox(window_days=window):
         if e.get("type") not in ("lesson", "failure"):
             continue
         if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
+            continue
+        if (e.get("task", ""), e.get("ts", "")) in resolved_keys:
             continue
         rules.append(
             {
@@ -494,12 +533,15 @@ def _date(ts) -> str:
 def cmd_digest(a) -> int:
     window = CFG.get("digest", {}).get("window_days", 7)
     promoted_keys = _load_promoted()
+    resolved_keys = _resolved_keys()
     stats = _occurrence_stats()
     by_domain: dict[str, int] = {}
     candidates: dict[str, dict] = {}
     total = 0
     for e in _iter_inbox(window_days=window):
         if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
+            continue
+        if (e.get("task", ""), e.get("ts", "")) in resolved_keys:
             continue
         total += 1
         d = e.get("domain", "general")
@@ -550,8 +592,50 @@ def cmd_digest(a) -> int:
         lines.append("(none this window)")
     lines.append("")
 
+    recall_window = int(CFG.get("recall_window_days", 30))
+    expiring_cutoff = (
+        datetime.datetime.now(UTC).date() - datetime.timedelta(days=recall_window - 7)
+    ).isoformat()
+    # Expiring-soon reads the recall window (not the digest window above): it
+    # must see candidates up to recall_window days old to know what is about
+    # to fall off the cliff.
+    recall_candidates: dict[str, dict] = {}
+    for e in _iter_inbox(window_days=recall_window):
+        if e.get("type") not in ("lesson", "failure"):
+            continue
+        if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
+            continue
+        if (e.get("task", ""), e.get("ts", "")) in resolved_keys:
+            continue
+        k = _issue_key(e)
+        prev = recall_candidates.get(k)
+        if prev is None or (e.get("ts", "") >= prev.get("ts", "")):
+            recall_candidates[k] = e
+    expiring = [
+        e
+        for e in recall_candidates.values()
+        if _date(e.get("ts")) and _date(e.get("ts")) <= expiring_cutoff
+    ]
+    expiring.sort(key=lambda e: e.get("ts", ""))
+    lines.append("## Expiring soon")
+    lines.append("")
+    lines.append(
+        f"Aging out of the {recall_window}-day recall window within 7 days — "
+        "promote or resolve before the cliff."
+    )
+    lines.append("")
+    if expiring:
+        for e in expiring:
+            lines.append(
+                f"- {e.get('summary')} _({e.get('type')} · {e.get('task')} · {_date(e.get('ts'))})_"
+            )
+    else:
+        lines.append("(none this window)")
+    lines.append("")
+
     lines.append("## Unpromoted candidates by domain")
     lines.append("")
+    singles = [e for e in singles if e not in expiring]
     if singles:
         by_dom: dict[str, list[dict]] = {}
         for e in singles:
@@ -605,13 +689,39 @@ def _validate_rule(r: dict) -> list[str]:
     return errs
 
 
+def _resolved_keys() -> set[tuple[str, str]]:
+    """(task, ts) pairs marked handled via `harness resolve`.
+
+    Resolved entries stay in the inbox for the record (and the occurrence
+    count), but leave the recall and promotion pools immediately instead of
+    waiting out the window."""
+    path = _p(CFG["paths"]["stats"]) / "resolved.jsonl"
+    if not path.exists():
+        return set()
+    keys: set[tuple[str, str]] = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+            task, ts = obj["key"].split("@", 1)
+            keys.add((task, ts))
+        except (ValueError, KeyError):
+            continue
+    return keys
+
+
 def _candidates() -> list[dict]:
     promoted_keys = _load_promoted()
+    resolved_keys = _resolved_keys()
     out = []
     for e in _iter_inbox():
         if e.get("type") not in ("lesson", "failure", "success"):
             continue
         if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
+            continue
+        if (e.get("task", ""), e.get("ts", "")) in resolved_keys:
             continue
         out.append(e)
     return out
@@ -727,6 +837,41 @@ def cmd_use(a) -> int:
     _record_usage({"ts": _now_iso(), "kind": "use", "key": key})
     total = _usage_stats().get(key, {}).get("uses", 0)
     print(f"usage recorded for {key} ({total} uses total)")
+    return 0
+
+
+def cmd_resolve(a) -> int:
+    key = a.key
+    if "@" not in key:
+        print("[error] key must be TASK-XXX@ISO-TIMESTAMP", file=sys.stderr)
+        return 2
+    task, ts = key.split("@", 1)
+    match = next(
+        (e for e in _iter_inbox() if e.get("task") == task and e.get("ts") == ts),
+        None,
+    )
+    if not match:
+        print(f"[error] no inbox entry for {key}", file=sys.stderr)
+        return 1
+    path = _p(CFG["paths"]["stats"]) / "resolved.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    existing: set[str] = set()
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line:
+                try:
+                    existing.add(json.loads(line)["key"])
+                except (ValueError, KeyError):
+                    continue
+    if key not in existing:
+        try:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"ts": _now_iso(), "key": key}) + "\n")
+        except OSError as err:
+            print(f"[error] cannot write {path}: {err}", file=sys.stderr)
+            return 1
+    print(f"resolved {key} \u2014 excluded from recall and promotion")
     return 0
 
 
@@ -1329,6 +1474,12 @@ def main() -> int:
         help="candidate key from recall output or `promote list`",
     )
     u.set_defaults(fn=cmd_use)
+    rs = sub.add_parser(
+        "resolve",
+        help="mark an inbox entry as handled (leaves recall and promotion pools)",
+    )
+    rs.add_argument("key", help="TASK-XXX@ISO-TIMESTAMP")
+    rs.set_defaults(fn=cmd_resolve)
 
     d = sub.add_parser("digest")
     d.add_argument("--week", action="store_true")

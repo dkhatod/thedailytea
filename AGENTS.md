@@ -144,6 +144,15 @@ When your diff touches certain paths, act on the tier:
   `TASK-<initials><NNNN>` (e.g. `TASK-DK0001`), derived from your git
   `user.name`; set it, or `task new` refuses. Legacy `TASK-NNNN` files stay
   valid and are not renamed.
+- Define before you build. `task new` writes a `## Definition` section; the
+  agent fills it at creation, before Plan, and does not start work until it
+  answers all five: what a top professional in this field would do here that
+  the requester is not asking for; the rawest material to work from (spec
+  sections, invariants, a failing repro, real data — not a digest or summary
+  of them); the specific methods and tools to use; what, other than the agent
+  or the requester, would show the result is right; and the request restated
+  to ask for exactly that. A task file without a Definition is a request, not
+  a task.
 - Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, READY_FOR_REVIEW.
 - Fill `Claims`, `Artifacts`, `Blockers`, and `Terminal Status` before setting
   READY_FOR_REVIEW. The verification gate requires a passing `make verify-fast`.
