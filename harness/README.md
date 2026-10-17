@@ -255,6 +255,26 @@ Use it only in an emergency. Note the use in the task file.
 `verify.fast`. Run it when the work should be confirmed against the full suite
 (frontend tests, e2e, everything `fast` skips) before the status changes.
 
+### `task done <id> [--pr URL]`
+
+Closes the task at PR creation, so the reviewer never has to touch the branch
+(the reviewer touching it would leave them as a contributor on the PR). The
+author runs it after `task update --status READY_FOR_REVIEW` has passed the
+verification gate:
+
+- **Requires READY_FOR_REVIEW.** Any other status is an error; the task is not
+  done, and the gate has not attested to it. The refusal tells you what to run.
+- **Moves the file** from `harness/tasks/active/` to `harness/tasks/done/`
+  and sets `status: DONE` (a fifth, terminal status outside the update
+  gate's choices — only `task done` can set it, and only from
+  READY_FOR_REVIEW).
+- **`--pr URL`** fills the `**PR:**` line in the Terminal Status section.
+- **Idempotent.** Re-running it on a file already in `done/` is a no-op
+  (useful when the PR link is added a second time).
+- **Rework inverts it.** `task update <id> --status IN_PROGRESS` on a file in
+  `done/` moves it back to `active/`; the cycle then repeats (fix, gate,
+  done). `task list` and `task show` find the file in either directory.
+
 ### `task list` / `task show <id>`
 
 Lists or prints task files.

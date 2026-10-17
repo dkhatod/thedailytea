@@ -1366,8 +1366,45 @@ def cmd_task(a) -> int:
             text = re.sub(r"^status: .*$", f"status: {a.status}", text, flags=re.M)
 
         text = re.sub(r"^updated: .*$", f'updated: "{_today_utc()}"', text, flags=re.M)
+        # Reopen: a task that was closed via `task done` lives in done/.
+        # Any return to a working status moves it back to active/.
+        if f.parent == _done_dir():
+            _active_dir().mkdir(parents=True, exist_ok=True)
+            reopened = _active_dir() / f.name
+            f.replace(reopened)
+            f = reopened
         f.write_text(text)
         print(f"updated {f.name}" + (f" -> status={a.status}" if a.status else ""))
+        return 0
+
+    if a.task_cmd == "done":
+        f = _find_task(a.id)
+        if not f:
+            print(f"[error] task {a.id} not found", file=sys.stderr)
+            return 1
+        text = f.read_text()
+        m = re.search(r"^status: (.+)$", text, flags=re.M)
+        current = m.group(1).strip() if m else ""
+        if f.parent != _done_dir() and current != "READY_FOR_REVIEW":
+            print(
+                f"[error] task {a.id} is {current or 'unstatused'}, not READY_FOR_REVIEW.\n"
+                "        Run `harness task update " + a.id + " --status READY_FOR_REVIEW` first",
+                file=sys.stderr,
+            )
+            return 1
+        if a.pr:
+            text = re.sub(r"^- \*\*PR:\*\*.*$", f"- **PR:** {a.pr}", text, flags=re.M)
+        text = re.sub(r"^status: .*$", "status: DONE", text, flags=re.M)
+        text = re.sub(r"^updated: .*$", f'updated: "{_today_utc()}"', text, flags=re.M)
+        if f.parent != _done_dir():
+            _done_dir().mkdir(parents=True, exist_ok=True)
+            dest = _done_dir() / f.name
+            f.write_text(text)
+            f.replace(dest)
+            print(f"done {a.id} -> moved {dest.relative_to(ROOT)}")
+        else:
+            f.write_text(text)
+            print(f"done {a.id} (already in done/)")
         return 0
 
     if a.task_cmd == "list":
@@ -1530,7 +1567,8 @@ def main() -> int:
     tu = tsp.add_parser("update")
     tu.add_argument("id")
     tu.add_argument(
-        "--status", choices=["NOT_STARTED", "IN_PROGRESS", "BLOCKED", "READY_FOR_REVIEW"]
+        "--status",
+        choices=["NOT_STARTED", "IN_PROGRESS", "BLOCKED", "READY_FOR_REVIEW"],
     )
     tu.add_argument("--skip-verify", action="store_true")
     tu.add_argument(
@@ -1541,6 +1579,12 @@ def main() -> int:
     tsp.add_parser("list")
     ts = tsp.add_parser("show")
     ts.add_argument("id")
+    td = tsp.add_parser(
+        "done", help="close the task at PR creation (moves it to done/, sets status DONE)"
+    )
+    td.add_argument("id")
+    td.add_argument("--pr", help="PR URL to record in Terminal Status")
+    td.set_defaults(task_cmd="done")
     t.set_defaults(fn=cmd_task)
 
     co = sub.add_parser("corpus")

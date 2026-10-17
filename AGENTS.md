@@ -161,4 +161,8 @@ When your diff touches certain paths, act on the tier:
   captures). The inbox is personal and gitignored, so this is not for
   reviewers; it feeds the weekly digest and promotion. A task whose session
   learned nothing needs no capture — do not manufacture one.
-- When a PR merges, move the task file to `harness/tasks/done/` or delete it.
+- When you open the PR, run `harness task done <id> --pr <URL>`: it requires
+  READY_FOR_REVIEW, sets the status to DONE, records the PR link, and moves
+  the file to `harness/tasks/done/`. The reviewer never touches the task
+  file. If review sends it back, `task update <id> --status IN_PROGRESS`
+  moves it back to `active/` and the cycle repeats.
