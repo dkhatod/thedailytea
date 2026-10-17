@@ -161,8 +161,16 @@ When your diff touches certain paths, act on the tier:
   captures). The inbox is personal and gitignored, so this is not for
   reviewers; it feeds the weekly digest and promotion. A task whose session
   learned nothing needs no capture — do not manufacture one.
-- When you open the PR, run `harness task done <id> --pr <URL>`: it requires
-  READY_FOR_REVIEW, sets the status to DONE, records the PR link, and moves
-  the file to `harness/tasks/done/`. The reviewer never touches the task
-  file. If review sends it back, `task update <id> --status IN_PROGRESS`
-  moves it back to `active/` and the cycle repeats.
+- When the user asks you to open a PR, that is their signal the work has been
+  reviewed. Run the whole flow as one unit — do not stop at `gh pr create`
+  with the task left open:
+  1. Gate each task in the branch to READY_FOR_REVIEW if it isn't already
+     (`harness task update <id> --status READY_FOR_REVIEW` runs verify-fast).
+  2. `gh pr create ...` — note the PR URL.
+  3. `harness task done <id> --pr <URL>` for each task: moves the file to
+     `harness/tasks/done/`, sets `status: DONE`, records the PR link.
+  4. Commit the task files and push, so the PR carries the close.
+
+  The reviewer never touches the task file. If review sends it back,
+  `task update <id> --status IN_PROGRESS` moves it back to `active/` and the
+  cycle repeats.
