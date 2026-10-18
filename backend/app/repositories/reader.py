@@ -9,10 +9,9 @@ creates no row.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from sqlalchemy import text
 
+from app.core.reader import DEFAULT_PREFS, ReaderPrefs
 from app.repositories.base import BaseRepository
 
 # One literal per statement, never adjacent literals: an implicit concatenation
@@ -35,20 +34,6 @@ _SAVE_SQL = """
         motion = EXCLUDED.motion,
         updated_at = now()
 """
-
-
-@dataclass(frozen=True)
-class ReaderPrefs:
-    """One reader's view of the paper. Values are the closed sets ADR-0014 fixes."""
-
-    pace: str
-    pages: int
-    text_size_px: float
-    turn: str
-    motion: str
-
-
-DEFAULT_PREFS = ReaderPrefs(pace="paper", pages=2, text_size_px=17.0, turn="slide", motion="auto")
 
 
 class ReaderPrefsRepository(BaseRepository):
