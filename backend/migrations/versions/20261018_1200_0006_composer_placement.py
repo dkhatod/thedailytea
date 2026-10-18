@@ -122,8 +122,7 @@ _CHECKS: tuple[tuple[str, str, str], ...] = (
     (
         "edition_items",
         "edition_items_part_range",
-        "part IS NULL OR parts IS NULL"
-        " OR (part >= 1 AND parts >= 1 AND part <= parts)",
+        "part IS NULL OR parts IS NULL OR (part >= 1 AND parts >= 1 AND part <= parts)",
     ),
     (
         "edition_items",

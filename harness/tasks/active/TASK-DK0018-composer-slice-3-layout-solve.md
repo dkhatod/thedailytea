@@ -98,6 +98,16 @@ host.
   `docs/composer-design.md` §5.1 (one grid row is one line, page sizes, 6-row
   masthead, 4-row bottom strip, the five candidates and their order, the
   weights) and the migrated-page rule is in §13.
+- 2026-10-18: the owner raised PyO3 as a way to make the hot path faster. Not
+  taken, and the reason is recorded here so nobody reopens it blind: the solve
+  runs once per paper per day over a few hundred short strings, and its whole
+  test suite runs in 0.05s, so a native extension would buy time this code does
+  not spend. It would cost a Rust toolchain (or per-platform wheels) and a build
+  step on every self-hosted install, and put compiled code in the way of a
+  result that must stay byte-identical to the Python reference. Revisit only if
+  measurement moves into a request path, or if ingest grows a heavy Python text
+  extractor. Then profile first: a per-string PyO3 call is usually slower than
+  the loop it replaces, and only a batched boundary wins.
 
 ## Recall
 - composition: 2026-10-18 — TASK-DK0016@2026-10-18 (the measurer this slice
