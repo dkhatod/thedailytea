@@ -36,6 +36,7 @@
 	class="sheet absolute overflow-hidden bg-(--paper) text-(--ink)"
 	style="left: {x}px; top: {y}px; width: {width}px; height: {height}px;"
 	data-page={page.key}
+	id="page-{page.key}"
 >
 	<!-- The composer's rows are the paper's rows, so the nameplate is a grid item
 	     spanning the rows it reserved. No arithmetic, no duplicated constants. -->
