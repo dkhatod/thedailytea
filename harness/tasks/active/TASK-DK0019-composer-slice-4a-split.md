@@ -1,7 +1,7 @@
 ---
 id: TASK-DK0019
 title: Composer slice 4a - a story longer than a page is split, not dropped
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 created: 2026-10-18
 subproject: composition
 ---
