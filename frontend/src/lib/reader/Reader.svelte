@@ -75,7 +75,13 @@
 			pages.map((page) => page.key),
 			pageSize,
 			settings.pages,
-			{ gap: 64, joinPairs: settings.pace === 'magazine' && settings.pages === 2 }
+			// Magazine is a run: one row, read left to right, sheets joined at
+			// the fold. The desk's two-column grid is the newspaper's shape, so
+			// using it in magazine read as down-and-up, and with one page per
+			// stop it collapsed to a single column — a newspaper again.
+			settings.pace === 'magazine'
+				? { columns: Math.max(1, pages.length), gap: 0, joinPairs: settings.pages === 2 }
+				: { gap: 64 }
 		)
 	);
 

@@ -59,3 +59,19 @@ describe('the desk', () => {
 		expect(desk.bounds).toEqual({ x: 0, y: 0, w: PAGE.w, h: PAGE.h });
 	});
 });
+
+describe('magazine is a run, not a grid', () => {
+	const page = { w: 100, h: 150 };
+
+	it('lays every sheet in one row so the reader goes left to right', () => {
+		const desk = deskLayout(['A1', 'A2', 'B1'], page, 2, { columns: 3, gap: 0, joinPairs: true });
+		expect(desk.sheets.map((sheet) => sheet.y)).toEqual([0, 0, 0]);
+		expect(desk.sheets.map((sheet) => sheet.x)).toEqual([0, 100, 200]);
+	});
+
+	it('keeps one page per stop horizontal, instead of collapsing to a column', () => {
+		const desk = deskLayout(['A1', 'A2', 'B1'], page, 1, { columns: 3, gap: 0 });
+		expect(desk.sheets.map((sheet) => sheet.y)).toEqual([0, 0, 0]);
+		expect(desk.groups).toHaveLength(3);
+	});
+});
