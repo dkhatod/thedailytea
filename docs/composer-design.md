@@ -302,6 +302,18 @@ same line count, on every host.
 **Tolerance.** The browser may still disagree by a line. The soft bottom (§10)
 absorbs it. The renderer must never clip and never scroll inside a page.
 
+**Three renderer obligations.** Calibrated against Chromium on 2026-10-18:
+with these three rules the browser's line count matched the Python model on
+every sample; without them it diverges.
+
+1. `overflow-wrap: anywhere;` — the model breaks a word that is wider than the
+   column, so the renderer must allow the same break. Without it a long URL
+   overflows the page instead of taking three lines.
+2. One block per paragraph — never a bare newline inside a text node, because
+   the browser collapses it and the model counts it as a line.
+3. `text-wrap: wrap` and `hyphens: none` — no balance, no automatic hyphenation,
+   both of which move words between lines the model has already counted.
+
 **Page size changes** never re-flow a published edition: the spec is frozen.
 They change the next one.
 
