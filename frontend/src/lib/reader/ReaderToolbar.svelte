@@ -24,6 +24,10 @@
 		saveState?: 'idle' | 'saving' | 'saved' | 'failed';
 		onReset: () => void;
 		onJump: (page: string) => void;
+		/** Every page of the paper, left to right, as the mockup's bar shows them. */
+		pageKeys: string[];
+		/** The pages of the open group, so a spread lights both of its tabs. */
+		activeKeys: string[];
 	}
 
 	let {
@@ -38,6 +42,8 @@
 		onSave,
 		onReset,
 		onJump,
+		pageKeys = [],
+		activeKeys = [],
 		saveState = 'idle'
 	}: Props = $props();
 
@@ -45,6 +51,8 @@
 	let moreOpen = $state(false);
 
 	const tool = 'font-label rounded-sm px-2 py-1 text-[13px] hover:bg-white/10';
+	const tab =
+		'font-label rounded-sm border border-white/25 px-2 py-0.5 text-[10px] tracking-[0.12em] uppercase hover:border-white/60 aria-pressed:bg-(--paper) aria-pressed:text-(--ink) aria-pressed:border-(--paper)';
 	const pill =
 		'font-label rounded-sm border border-(--rule) px-2 py-1 text-[11px] tracking-[0.1em] uppercase aria-pressed:bg-(--ink) aria-pressed:text-(--paper) disabled:opacity-50';
 </script>
@@ -91,6 +99,21 @@
 			</div>
 		{/if}
 	</div>
+
+	{#if pageKeys.length > 0}
+		<span class="mx-1 flex gap-1" aria-label="Pages">
+			{#each pageKeys as key (key)}
+				<button
+					type="button"
+					class="tab"
+					aria-pressed={activeKeys.includes(key)}
+					onclick={() => onJump(key)}
+				>
+					{key}
+				</button>
+			{/each}
+		</span>
+	{/if}
 
 	<span class="mx-1 h-4 w-px bg-white/25" aria-hidden="true"></span>
 

@@ -537,6 +537,8 @@
 				{saveState}
 				onReset={resetDefault}
 				onJump={jumpTo}
+				pageKeys={pages.map((page) => page.key)}
+				activeKeys={currentKeys}
 			/>
 		</div>
 
