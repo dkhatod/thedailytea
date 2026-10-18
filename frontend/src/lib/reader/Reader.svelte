@@ -1,0 +1,399 @@
+<script lang="ts">
+	/**
+	 * The reader (docs/reader-design.md).
+	 *
+	 * One camera over the frozen page grid. The server-rendered edition below is
+	 * the base layer: it is what a reader gets with JavaScript off, in print, and
+	 * in a screen reader. The camera replaces it only once it can measure, so the
+	 * paper never depends on this script.
+	 */
+	import { onMount } from 'svelte';
+	import type { EditionPageData } from '../layout/types';
+	import { pageBox, placedPages } from '../layout/page';
+	import EditionPage from '../layout/EditionPage.svelte';
+	import PlacedSheet from './PlacedSheet.svelte';
+	import ReaderToolbar from './ReaderToolbar.svelte';
+	import { deskLayout } from './desk';
+	import {
+		FIT_PAD,
+		anchorZoom,
+		clampZoom,
+		fit,
+		panBy,
+		settle,
+		stepFromDrag,
+		type Camera,
+		type Viewport
+	} from './camera';
+	import { groupLabel, letterOf, lettersOf, stepTarget } from './groups';
+	import { contentsOf } from './contents';
+	import {
+		STORAGE_KEY,
+		defaultSettings,
+		isDefaultSettings,
+		parseSettings,
+		serializeSettings,
+		stepTextSize,
+		type ReaderSettings
+	} from './settings';
+
+	interface Props {
+		data: EditionPageData;
+	}
+
+	let { data }: Props = $props();
+
+	const edition = $derived(data.edition);
+	const pages = $derived(placedPages(edition));
+	const grid = $derived(pageBox(edition));
+
+	/** A page on the desk. The frozen box, or A4 when an edition predates it. */
+	const pageSize = $derived({
+		w: edition.geometry?.widthPx ?? 794,
+		h: edition.geometry?.heightPx ?? 1123
+	});
+
+	let mounted = $state(false);
+	let settings = $state<ReaderSettings>(defaultSettings(1024));
+	let saved = $state<ReaderSettings>(defaultSettings(1024));
+	let stop = $state<'shelf' | 'group'>('shelf');
+	let gi = $state(0);
+	let cam = $state<Camera>({ x: 0, y: 0, s: 1 });
+	let viewport = $state<Viewport>({ w: 1440, h: 900 });
+	let animating = $state(false);
+	let host = $state<HTMLDivElement | null>(null);
+
+	const desk = $derived(
+		deskLayout(
+			pages.map((page) => page.key),
+			pageSize,
+			settings.pages,
+			{ gap: 64, joinPairs: settings.pace === 'magazine' && settings.pages === 2 }
+		)
+	);
+
+	const contents = $derived(contentsOf(pages));
+	const sections = $derived([...new Set(pages.map((page) => letterOf(page.key)))]);
+	const activeLetters = $derived(desk.groups[gi] ? lettersOf(desk.groups[gi].keys) : []);
+	const rangeLabel = $derived(stop === 'shelf' ? 'Shelf' : groupLabel(desk.groups[gi]?.keys ?? []));
+	const isDefault = $derived(isDefaultSettings(settings, saved));
+
+	/** Body size on the page: the frozen size, scaled by the reader's choice. */
+	const readerSize = $derived((grid?.size_px ?? 17) * (settings.textSize / 17));
+
+	function boxOf(index: number) {
+		return desk.groupBoxes[index] ?? desk.bounds;
+	}
+
+	/** The camera that shows a box whole. */
+	function framing(index: number | null): Camera {
+		return index === null ? fit(desk.bounds, viewport, FIT_PAD) : fit(boxOf(index), viewport, FIT_PAD);
+	}
+
+	const fitCamera = $derived(stop === 'shelf' ? framing(null) : framing(gi));
+	const zoomed = $derived(cam.s > fitCamera.s * 1.06);
+
+	/** Centre a box on screen at a given scale. */
+	function centreOn(index: number | null, scale: number): Camera {
+		const box = index === null ? desk.bounds : boxOf(index);
+		return {
+			x: viewport.w / 2 - (box.x + box.w / 2) * scale,
+			y: viewport.h / 2 - (box.y + box.h / 2) * scale,
+			s: scale
+		};
+	}
+
+	function land(keepScale: boolean) {
+		if (stop === 'shelf') {
+			cam = centreOn(null, keepScale ? Math.max(cam.s, framing(null).s) : framing(null).s);
+			return;
+		}
+		cam = centreOn(gi, keepScale ? Math.max(cam.s, framing(gi).s) : framing(gi).s);
+	}
+
+	function goGroup(index: number, keepScale = zoomed) {
+		if (!desk.groups[index]) return;
+		gi = index;
+		stop = 'group';
+		land(keepScale);
+	}
+
+	function goShelf() {
+		stop = 'shelf';
+		land(false);
+	}
+
+	function step(dx: number, dy: number) {
+		if (stop === 'shelf') {
+			if (settings.pace !== 'paper') return;
+			goGroup(dx + dy > 0 ? 0 : desk.groups.length - 1, false);
+			return;
+		}
+		const next = stepTarget(desk.groups.length, desk.groupBoxes, gi, dx, dy);
+		if (next === null) {
+			if (settings.pace === 'paper') goShelf();
+			return;
+		}
+		goGroup(next, zoomed);
+	}
+
+	function escape() {
+		if (stop === 'group' && zoomed) {
+			settleToFit();
+			return;
+		}
+		if (settings.pace === 'paper') goShelf();
+	}
+
+	function settleToFit() {
+		cam = framing(stop === 'shelf' ? null : gi);
+	}
+
+	function zoomBy(direction: -1 | 1) {
+		const anchor = { x: viewport.w / 2, y: viewport.h / 2 };
+		const zoomedCam = anchorZoom(cam, direction > 0 ? 1.25 : 0.8, anchor);
+		cam = settle(clampZoom(zoomedCam, fitCamera.s), fitCamera);
+	}
+
+	function setPages(count: 1 | 2) {
+		settings = { ...settings, pages: count };
+		gi = Math.min(gi, Math.max(0, desk.groups.length - 1));
+		land(false);
+	}
+
+	function setPace(pace: ReaderSettings['pace']) {
+		settings = { ...settings, pace };
+		gi = Math.min(gi, Math.max(0, desk.groups.length - 1));
+		if (pace === 'paper') goShelf();
+		else goGroup(gi, false);
+	}
+
+	function setTurn(turn: ReaderSettings['turn']) {
+		settings = { ...settings, turn };
+	}
+
+	function saveDefault() {
+		saved = { ...settings };
+		localStorage.setItem(STORAGE_KEY, serializeSettings(saved));
+	}
+
+	function resetDefault() {
+		settings = { ...saved };
+		land(false);
+	}
+
+	function jumpTo(page: string) {
+		const index = desk.groups.findIndex((group) => group.keys.includes(page));
+		goGroup(index < 0 ? 0 : index, false);
+	}
+
+	function firstGroupOfLetter(letter: string) {
+		const index = desk.groups.findIndex((group) => lettersOf(group.keys).includes(letter));
+		goGroup(index < 0 ? 0 : index, false);
+	}
+
+	let drag: { x: number; y: number; id: number; moved: boolean } | null = null;
+
+	function onPointerDown(event: PointerEvent) {
+		if (event.button !== 0) return;
+		drag = { x: event.clientX, y: event.clientY, id: event.pointerId, moved: false };
+	}
+
+	function onPointerMove(event: PointerEvent) {
+		if (!drag) return;
+		if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 5) {
+			drag.moved = true;
+			(event.currentTarget as HTMLElement).setPointerCapture?.(drag.id);
+		}
+		// Zoomed in, the paper follows the hand. At the fit, a drag means a step,
+		// so the view does not move under the reader before it decides.
+		if (drag.moved && zoomed) cam = panBy(cam, event.movementX, event.movementY);
+	}
+
+	function onPointerUp(event: PointerEvent) {
+		if (!drag) return;
+		const dx = event.clientX - drag.x;
+		const dy = event.clientY - drag.y;
+		const moved = drag.moved;
+		drag = null;
+		if (!moved) return;
+		if (zoomed) return;
+		const unit = stepFromDrag(dx, dy, 52);
+		if (unit) step(unit.dx, unit.dy);
+		else land(false);
+	}
+
+	let wheelAcc = 0;
+	let wheelLock = 0;
+
+	function onWheel(event: WheelEvent) {
+		if (event.ctrlKey || event.metaKey) {
+			event.preventDefault();
+			const anchor = { x: event.clientX, y: event.clientY };
+			const zoomedCam = anchorZoom(cam, event.deltaY < 0 ? 1.08 : 0.92, anchor);
+			cam = settle(clampZoom(zoomedCam, fitCamera.s), fitCamera);
+			return;
+		}
+		if (zoomed) return;
+		event.preventDefault();
+		const now = Date.now();
+		if (now < wheelLock) return;
+		wheelAcc += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+		if (Math.abs(wheelAcc) < 64) return;
+		const forward = wheelAcc > 0;
+		wheelAcc = 0;
+		wheelLock = now + 420;
+		step(0, forward ? 1 : -1);
+	}
+
+	function onKey(event: KeyboardEvent) {
+		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+		const target = event.target as HTMLElement | null;
+		if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+		const dirs: Record<string, [number, number]> = {
+			ArrowLeft: [-1, 0],
+			ArrowRight: [1, 0],
+			ArrowUp: [0, -1],
+			ArrowDown: [0, 1]
+		};
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			escape();
+			return;
+		}
+		const dir = dirs[event.key];
+		if (!dir) return;
+		event.preventDefault();
+		step(dir[0], dir[1]);
+	}
+
+	onMount(() => {
+		const first = defaultSettings(window.innerWidth);
+		saved = parseSettings(localStorage.getItem(STORAGE_KEY), first);
+		settings = { ...saved };
+		if (settings.pace === 'magazine') stop = 'group';
+
+		const measure = () => {
+			if (!host) return;
+			viewport = { w: host.clientWidth, h: host.clientHeight };
+			land(false);
+		};
+		mounted = true;
+		measure();
+
+		const observer = new ResizeObserver(measure);
+		if (host) observer.observe(host);
+		window.addEventListener('keydown', onKey);
+
+		return () => {
+			observer.disconnect();
+			window.removeEventListener('keydown', onKey);
+		};
+	});
+
+	// A page turn animates; a pan must not, or the paper would lag the hand.
+	let animationTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		void stop;
+		void gi;
+		void settings.pace;
+		void settings.pages;
+		const still = settings.motion === 'reduce' || settings.turn === 'none';
+		animating = !still;
+		clearTimeout(animationTimer);
+		animationTimer = setTimeout(() => (animating = false), 480);
+	});
+</script>
+
+{#if !mounted || pages.length === 0 || grid === null}
+	<!-- No JavaScript, an edition composed before schema 3, or the first frame:
+	     the whole edition, readable, in reading order. -->
+	<EditionPage {...data} />
+{:else}
+	<div
+		class="reader fixed inset-0 z-40 overflow-hidden bg-(--ink) text-(--paper) select-none"
+		bind:this={host}
+		style="--reader-size: {readerSize}px; --reader-leading: 1.42; --page-margin: 60px;"
+	>
+		<div class="absolute inset-x-0 top-0 z-30 flex justify-center bg-(--paper) py-2 shadow-md">
+			<ReaderToolbar
+				{settings}
+				{rangeLabel}
+				{isDefault}
+				{contents}
+				onZoom={zoomBy}
+				onTextSize={(direction) => (settings = { ...settings, textSize: stepTextSize(settings.textSize, direction) })}
+				onPace={setPace}
+				onPages={setPages}
+				onTurn={setTurn}
+				onSave={saveDefault}
+				onReset={resetDefault}
+				onJump={jumpTo}
+			/>
+		</div>
+
+		<!-- Where you are: one letter per section, because the letters are the spine. -->
+		<div class="absolute top-1/2 left-0 z-30 flex -translate-y-1/2 flex-col gap-1 pl-1">
+			{#each sections as letter (letter)}
+				<button
+					type="button"
+					class="font-label rounded-r-sm border-y border-r border-(--paper)/30 px-1 py-2 text-[10px] tracking-[0.2em] uppercase"
+					aria-pressed={activeLetters.includes(letter)}
+					class:bg-(--paper)={activeLetters.includes(letter)}
+					class:text-(--ink)={activeLetters.includes(letter)}
+					onclick={() => firstGroupOfLetter(letter)}
+				>
+					{letter}
+				</button>
+			{/each}
+		</div>
+
+		<div
+			class="absolute inset-0 touch-none"
+			onpointerdown={onPointerDown}
+			onpointermove={onPointerMove}
+			onpointerup={onPointerUp}
+			onpointercancel={() => (drag = null)}
+			onwheel={onWheel}
+			role="application"
+			aria-label="The paper"
+			tabindex="-1"
+		>
+			<div
+				class="absolute top-0 left-0 origin-top-left"
+				class:transition-transform={animating}
+				class:duration-500={animating}
+				class:ease-out={animating}
+				style="transform: translate3d({cam.x}px, {cam.y}px, 0) scale({cam.s});"
+			>
+				{#each desk.sheets as sheet (sheet.key)}
+					{@const page = pages.find((candidate) => candidate.key === sheet.key)}
+					{#if page && grid}
+						<div style="position: absolute; left: {sheet.x}px; top: {sheet.y}px;">
+							<PlacedSheet
+								{page}
+								{edition}
+								width={sheet.w}
+								height={sheet.h}
+								columns={grid.columns}
+								gutter={grid.gutter_px}
+								rows={grid.rows}
+								rowPx={grid.row_px}
+								x={0}
+								y={0}
+							/>
+						</div>
+					{/if}
+				{/each}
+			</div>
+		</div>
+
+		<p
+			class="font-label pointer-events-none absolute inset-x-0 bottom-2 z-30 text-center text-[10px] tracking-[0.2em] uppercase opacity-60"
+		>
+			{stop === 'shelf'
+				? 'A sheet at a time, or the whole paper. Arrows, drag, or a click.'
+				: 'Arrow keys move the way they point. Esc steps out.'}
+		</p>
+	</div>
+{/if}

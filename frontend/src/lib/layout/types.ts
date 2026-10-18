@@ -37,6 +37,64 @@ export interface Reason {
 	params: Record<string, unknown>;
 }
 
+/**
+ * Where the composer placed this item (docs/composer-design.md §5.1). Absent
+ * on editions composed before schema 3, which the reader still flows.
+ */
+export interface Placement {
+	/** The page as stored, e.g. "A1": the section letter and the page number. */
+	page: string;
+	/** A page row. 0 is the paper's top edge, so the masthead band counts. */
+	row: number;
+	/** 0-based column on the page grid. */
+	col: number;
+	colSpan: number;
+	rowSpan: number;
+	/** Rows of type; equal to `rowSpan` for text. */
+	lines: number;
+	blockKey: string | null;
+	role: string | null;
+	part: number | null;
+	parts: number | null;
+	/** Inclusive range of body blocks this row prints (ADR-0013 §11). */
+	blockStart: number | null;
+	blockEnd: number | null;
+	continuesOnPage: string | null;
+	continuedFromPage: string | null;
+}
+
+/** `editions.geometry`: the frozen page box, as the composer measured it. */
+export interface PageGeometry {
+	page: string;
+	columns: number;
+	gutterPx: number;
+	widthPx: number;
+	heightPx: number;
+	contentWidthPx: number;
+	contentHeightPx: number;
+}
+
+/** `editions.type_spec`: the frozen type, in px. */
+export interface TypeSpec {
+	family: string;
+	weight: number;
+	sizePx: number;
+	leadingPx: number;
+	columnPx: number;
+}
+
+/** The grid a page is drawn on: every number here is frozen on the edition. */
+export interface PageBox {
+	columns: number;
+	gutter_px: number;
+	content_width_px: number;
+	content_height_px: number;
+	size_px: number;
+	row_px: number;
+	/** Content height divided by the leading: how many rows a page holds. */
+	rows: number;
+}
+
 export interface EditionItem {
 	sectionKey: string;
 	position: number;
@@ -63,6 +121,8 @@ export interface EditionItem {
 	/** Video length in minutes, for the `video` type. */
 	durationMinutes?: number;
 	reasons: Reason[];
+	/** Where the composer put this item. Absent before schema 3 (see `Placement`). */
+	placement?: Placement;
 }
 
 /** The closed set of body block kinds the RSS plugin emits (ADR-0010 §1). */
@@ -102,6 +162,10 @@ export interface Edition {
 	items: EditionItem[];
 	/** Sources that were unavailable for this edition. */
 	notices?: SourceNotice[];
+	/** The page the edition was composed for. Absent before schema 3. */
+	pageCount?: number;
+	geometry?: PageGeometry;
+	typeSpec?: TypeSpec;
 }
 
 export interface EditionLink {
