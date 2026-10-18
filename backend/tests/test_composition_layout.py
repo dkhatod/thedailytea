@@ -16,6 +16,7 @@ import pytest
 
 from app.composition.layout import (
     MASTHEAD_ROWS,
+    SECTION_BAND_ROWS,
     STRIP_ROWS,
     Block,
     BlockItem,
@@ -111,7 +112,7 @@ def test_a_row_is_a_page_row_so_the_masthead_owns_the_top() -> None:
     plan = _place_one([_block("lead", _item(80), _item(80))], [12], pages=None, masthead=True)
     first, last = plan.placements[0], plan.placements[-1]
     assert first.page == "A1"
-    assert first.row == MASTHEAD_ROWS
+    assert first.row == MASTHEAD_ROWS + SECTION_BAND_ROWS
     assert last.row + last.row_span <= geometry.rows_per_page(SPEC.leading_px)
 
 
@@ -130,7 +131,7 @@ def test_the_masthead_band_follows_the_page_the_paper_starts_on() -> None:
     )
     only = plan.placements[0]
     assert only.page == "B1"
-    assert only.row == MASTHEAD_ROWS
+    assert only.row == MASTHEAD_ROWS + SECTION_BAND_ROWS
 
 
 # --- Blocks and bands ------------------------------------------------------
@@ -147,7 +148,7 @@ def test_items_stack_down_their_block() -> None:
 def test_two_blocks_can_share_a_band() -> None:
     plan = _place_one([_block("lead", _item(40)), _block("brief", _item(20))], [8, 4])
     wide, narrow = plan.placements
-    assert wide.row == narrow.row == 0
+    assert wide.row == narrow.row == SECTION_BAND_ROWS
     assert (wide.col, wide.col_span) == (0, 8)
     assert (narrow.col, narrow.col_span) == (8, 4)
 
@@ -178,7 +179,7 @@ def test_no_placement_leaves_the_page() -> None:
         assert placement.row + placement.row_span <= rows
         # The masthead band is not a placement, so nothing may sit in it.
         if placement.page == "A1":
-            assert placement.row >= MASTHEAD_ROWS
+            assert placement.row >= MASTHEAD_ROWS + SECTION_BAND_ROWS
 
 
 def test_an_item_that_cannot_fit_a_page_is_reported_not_placed() -> None:

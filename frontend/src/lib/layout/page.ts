@@ -38,6 +38,8 @@ export interface DrawnPage {
 	items: PlacedItem[];
 	/** Rows at the top of this page reserved for the nameplate; 0 on inner pages. */
 	mastheadRows: number;
+	/** True when this page is the first page of its section. */
+	sectionStart: boolean;
 }
 
 /**
@@ -65,18 +67,27 @@ export function placedPages(edition: Edition): DrawnPage[] {
 	if (byPage.size === 0) return [];
 
 	const keys = [...byPage.keys()].sort((a, b) => pageOrder(a) - pageOrder(b));
+	let previousSection = '';
 	return keys.map((key, index) => {
-		const items = byPage
-			.get(key)!
-			.sort((a, b) => a.placement.row - b.placement.row || a.placement.col - b.placement.col);
+		// `key` came from this map, so the list exists; ?? [] says so without an
+		// assertion that would break if the lookup ever changed.
+		const items = (byPage.get(key) ?? []).sort(
+			(a, b) => a.placement.row - b.placement.row || a.placement.col - b.placement.col
+		);
+		const sectionKey = items[0]?.item.sectionKey ?? '';
+		const sectionStart = index === 0 || sectionKey !== previousSection;
+		previousSection = sectionKey;
+		// Everything above the first block on a page is furniture the composer
+		// reserved: the nameplate on the paper's first page, the section band on
+		// every section's first page. The renderer reads the height from the
+		// placement, never from a constant, so the two cannot drift.
+		const headRows = sectionStart ? Math.max(0, items[0]?.placement.row ?? 0) : 0;
 		return {
 			key,
-			sectionKey: items[0]?.item.sectionKey ?? '',
+			sectionKey,
 			items,
-			// The nameplate is drawn in the rows above the first block of the
-			// page the paper starts on. The composer reserved them; the renderer
-			// reads how many from the placement, never from a constant.
-			mastheadRows: index === 0 ? Math.max(0, items[0]?.placement.row ?? 0) : 0
+			mastheadRows: index === 0 ? headRows : 0,
+			sectionStart
 		};
 	});
 }

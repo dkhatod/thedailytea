@@ -44,6 +44,12 @@ PAGE_SIZES_MM: dict[str, tuple[int, int]] = {
 # fewer rows. It is not a block: it belongs to the paper, not to a section.
 MASTHEAD_ROWS = 6
 
+# Rows reserved at the top of a section's first page for its band: the letter, the
+# section name and the rule above the text (docs/reader-design.md §8). The composer
+# reserves them so the section is printed on the page, not drawn over it, and
+# existing editions simply carry no band.
+SECTION_BAND_ROWS = 4
+
 # Rows kept free at the bottom of every page for filler (slice 6). The soft
 # bottom: a page that ends 3-6 lines short is finished, not ragged.
 STRIP_ROWS = 4
@@ -421,7 +427,8 @@ def place(
 
         letter = _letter(section_index)
         page_no = 1
-        band_top = 0
+        # The section's first page keeps its band; later pages start at the top.
+        band_top = SECTION_BAND_ROWS
         band_height = 0
         col = 0
         band_closed = False

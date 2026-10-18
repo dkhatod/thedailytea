@@ -47,6 +47,8 @@
 	}: Props = $props();
 
 	const letter = $derived(page.key.replace(/\d+$/, ''));
+	/** Rows above the first block that the composer reserved for the band. */
+	const headRows = $derived(page.sectionStart ? (page.items[0]?.placement.row ?? 0) : 0);
 	const stories = $derived(page.items.filter((placed) => showsTitle(placed.item)).length);
 	const sources = $derived(
 		new Set(page.items.map((placed) => placed.item.source).filter(Boolean)).size
@@ -89,6 +91,20 @@
 				<span>The Daily Tea · {edition.localDate}</span>
 				<span>No. {edition.number}</span>
 			</p>
+			{#if page.sectionStart && headRows > 1}
+				<!-- The band the composer reserved: the section prints on the page,
+				     it is not chrome drawn over measured text. -->
+				<div
+					class="flex flex-col items-center justify-end"
+					style="grid-row: 1 / span {headRows}; grid-column: 1 / -1;"
+				>
+					<span class="font-headline text-[64px] leading-[0.85] font-bold">{letter}</span>
+					<span class="font-label mt-1 text-[12px] tracking-[0.4em] uppercase">
+						{sectionTitle || page.sectionKey}
+					</span>
+					<span class="mt-2 h-0 w-full border-t-[3px] border-double border-(--rule-strong)"></span>
+				</div>
+			{/if}
 		{/if}
 
 		{#each page.items as { item, placement } (`${item.sectionKey}:${item.position}`)}

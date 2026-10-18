@@ -28,7 +28,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.layout import MASTHEAD_ROWS
+from app.composition.layout import MASTHEAD_ROWS, SECTION_BAND_ROWS
 from app.core.auth import tokens
 from app.db import Database
 from app.main import create_app
@@ -269,7 +269,7 @@ async def test_get_edition_returns_the_stored_placement(
     assert body["page_count"] >= 1
     (item,) = body["items"]
     assert item["page"] == "A1"
-    assert item["row"] == MASTHEAD_ROWS
+    assert item["row"] == MASTHEAD_ROWS + SECTION_BAND_ROWS
     assert item["col"] == 0
     assert item["col_span"] == 12
     assert item["row_span"] == item["lines"] >= 1

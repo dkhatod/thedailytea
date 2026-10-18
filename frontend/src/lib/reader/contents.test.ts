@@ -11,7 +11,13 @@ function placed(title: string | null, sectionKey: string, position: number, part
 }
 
 function page(key: string, items: PlacedItem[]): DrawnPage {
-	return { key, sectionKey: items[0]?.item.sectionKey ?? '', items, mastheadRows: key.endsWith('1') ? 6 : 0 };
+	return {
+		key,
+		sectionKey: items[0]?.item.sectionKey ?? '',
+		items,
+		mastheadRows: key.endsWith('1') ? 6 : 0,
+		sectionStart: key.endsWith('1')
+	};
 }
 
 describe('the contents list', () => {

@@ -4,7 +4,7 @@ title: "Composer: reserve rows so a section prints its band"
 owner: "Dhruv Khatod"
 branch: ""
 base: "3e655c44fc871f5eea3eb1aebf12adf01159a403"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-18"
@@ -87,8 +87,34 @@ a section's first page and draws nothing it was not told to.
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
+## Claims
+- The composer reserves `SECTION_BAND_ROWS = 4` at the top of every section's
+  first page, by starting that section's `band_top` at the band height. Because
+  the solver already compares `band_top + block rows` against the page capacity,
+  the band is accounted for without any extra arithmetic, and `row` keeps meaning
+  "absolute page row".
+- The paper's first page therefore starts its text at
+  `MASTHEAD_ROWS + SECTION_BAND_ROWS`, and a later section's first page at
+  `SECTION_BAND_ROWS` (4 updated assertions).
+- The renderer needs no constant: `placedPages` derives the head height from the
+  first placement's row on a section's first page, and marks that page with
+  `sectionStart`, so an edition composed before the band (first row 0) simply has
+  no head to draw and prints exactly as it did.
+- `PlacedSheet` prints the band inside the reserved rows: the letter at 64px, the
+  spaced section name, a double rule.
+- 41 backend tests (layout plus the real compose path), 262 Vitest cases,
+  `svelte-check` 0 errors, ruff clean.
+- NOT claimed: a browser look at the band from a recomposed edition. The sample
+  fixture's hand-written placements predate the band, so it now draws a band
+  inside rows that were sized for the nameplate alone — the sample needs its rows
+  re-cut, which is the next small task.
+
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `backend/app/composition/layout.py` (`SECTION_BAND_ROWS`, section `band_top`)
+- `backend/tests/test_composition_layout.py`, `test_compose_service.py`,
+  `test_edition_api.py`
+- `frontend/src/lib/layout/page.ts` (`sectionStart`, derived head rows)
+- `frontend/src/lib/reader/PlacedSheet.svelte` (the printed band)
 
 ## Claims
 <!-- Structured, verifiable assertions. Fill in at terminal status.
@@ -106,8 +132,8 @@ a section's first page and draws nothing it was not told to.
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** READY_FOR_REVIEW
+- **Next action:** re-cut the sample fixture's rows so it shows the band, then R4b.
 - **PR:**
 - **Merge commit:**
 
