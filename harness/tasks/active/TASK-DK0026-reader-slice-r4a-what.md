@@ -4,7 +4,7 @@ title: "Reader slice R4a: what of today has been read"
 owner: "Dhruv Khatod"
 branch: "feat/reader-shell"
 base: "8a6283ac76077330b5d9cda91f83a64dd81ee8e9"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0025"]        # e.g. ["TASK-041"]
 created: "2026-10-18"
