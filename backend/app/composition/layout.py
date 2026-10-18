@@ -158,10 +158,16 @@ class PageGeometry:
 
 @dataclass(frozen=True, slots=True)
 class BlockItem:
-    """One item as the solve needs it: identity and the text to measure."""
+    """One item as the solve needs it: identity and the text to measure.
+
+    `blocks` are the body blocks, in order, one string each. They are what a
+    continuation indexes, so a split lands on a block boundary and never
+    mid-paragraph. Empty means "measure `text` as one block".
+    """
 
     item_version_id: uuid.UUID
     text: str
+    blocks: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,6 +213,12 @@ class Placement:
     row_span: int
     role: str = "main"
     lines: int = 0
+    part: int = 1
+    parts: int = 1
+    block_start: int = 0
+    block_end: int = 0
+    continues_on_page: str | None = None
+    continued_from_page: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -381,9 +393,70 @@ def geometry_from_layout(layout: Mapping[str, object]) -> PageGeometry:
 
 def _rows_of(item: BlockItem, span: int, geometry: PageGeometry, spec: TypeSpec) -> int:
     """Rows one item needs when it is `span` columns wide. One row is one line."""
-    if not item.text:
-        return 1
-    return max(1, lines_of(item.text, replace(spec, column_px=geometry.span_px(span))))
+    return sum(_rows_per_block(item, span, geometry, spec))
+
+
+def _rows_per_block(
+    item: BlockItem, span: int, geometry: PageGeometry, spec: TypeSpec
+) -> list[int]:
+    """Rows each body block needs. The split point can only be a block boundary."""
+    widths = replace(spec, column_px=geometry.span_px(span))
+    texts = item.blocks or ((item.text,) if item.text else ())
+    if not texts:
+        return [1]
+    return [max(1, lines_of(text, widths)) for text in texts]
+
+
+def _fit(rows: list[int], start: int, room: int) -> tuple[int, int]:
+    """How many whole blocks fit in `room` rows, and how many rows they take."""
+    taken = used = 0
+    for needed in rows[start:]:
+        if used + needed > room:
+            break
+        taken += 1
+        used += needed
+    return taken, used
+
+
+def _number_parts(placements: list[Placement]) -> list[Placement]:
+    """Number a story's parts and hang the jump pointers between them.
+
+    Done once, after the whole paper is solved, because the number of parts is
+    only known then.
+    """
+    totals: dict[uuid.UUID, int] = {}
+    for placement in placements:
+        totals[placement.item_version_id] = totals.get(placement.item_version_id, 0) + 1
+    seen: dict[uuid.UUID, int] = {}
+    numbered: list[Placement] = []
+    for placement in placements:
+        index = seen.get(placement.item_version_id, 0) + 1
+        seen[placement.item_version_id] = index
+        numbered.append(replace(placement, part=index, parts=totals[placement.item_version_id]))
+    linked: list[Placement] = []
+    for index, placement in enumerate(numbered):
+        following = numbered[index + 1] if index + 1 < len(numbered) else None
+        previous = numbered[index - 1] if index > 0 else None
+        continues = (
+            following.page
+            if following is not None
+            and following.item_version_id == placement.item_version_id
+            else None
+        )
+        continued = (
+            previous.page
+            if previous is not None
+            and previous.item_version_id == placement.item_version_id
+            else None
+        )
+        linked.append(
+            replace(
+                placement,
+                continues_on_page=continues,
+                continued_from_page=continued,
+            )
+        )
+    return linked
 
 
 def _letter(index: int) -> str:
@@ -435,8 +508,7 @@ def place(
         placed_any = False
 
         for block, span in zip(section.blocks, pattern, strict=True):
-            heights = [_rows_of(item, span, geometry, type_spec) for item in block.items]
-            if not heights:
+            if not block.items:
                 continue
             if band_closed or col + span > geometry.columns:
                 # Either the previous block continued onto another page (it owns
@@ -448,69 +520,76 @@ def place(
                 band_closed = False
 
             block_rows = 0
-            for item, lines in zip(block.items, heights, strict=True):
-                drop_item = False
-                page_ref = f"{letter}{page_no}"
-                while True:
+            for item in block.items:
+                rows = _rows_per_block(item, span, geometry, type_spec)
+                cursor = 0
+                while cursor < len(rows):
+                    page_ref = f"{letter}{page_no}"
                     # The masthead is drawn once, on the first page of the
                     # paper, and that page holds fewer rows for as long as the
                     # section keeps filling it.
-                    first_page = masthead_page is None and not paper_started
-                    capacity = geometry.page_rows(
-                        leading,
-                        masthead=masthead and (first_page or page_ref == masthead_page),
+                    with_masthead = masthead and (
+                        (masthead_page is None and not paper_started) or page_ref == masthead_page
                     )
-                    if band_top + max(band_height, block_rows + lines) <= capacity:
-                        break
-                    if lines > max_rows:
-                        # One item taller than a whole page. Text splitting is
-                        # slice 4; until then the item is reported, not clipped.
-                        drop_item = True
-                        break
-                    if section.pages is not None and page_no >= section.pages:
-                        drop_item = True
-                        break
-                    page_no += 1
-                    page_ref = f"{letter}{page_no}"
-                    band_top = band_height = col = block_rows = 0
-                    band_closed = True
+                    capacity = geometry.page_rows(leading, masthead=with_masthead)
+                    room = capacity - (band_top + max(band_height, block_rows))
+                    taken, used = _fit(rows, cursor, room)
+                    if taken == 0:
+                        if rows[cursor] > max_rows:
+                            # One body block taller than a whole page. A split
+                            # can only land on a block boundary, and clipping
+                            # rewrites the text (ADR-0010), so the item is
+                            # reported rather than printed wrong.
+                            if cursor == 0:
+                                dropped.append(item.item_version_id)
+                            break
+                        if section.pages is not None and page_no >= section.pages:
+                            if cursor == 0:
+                                dropped.append(item.item_version_id)
+                            break
+                        else:
+                            page_no += 1
+                            band_top = band_height = block_rows = 0
+                            band_closed = True
+                            continue
 
-                if drop_item:
-                    dropped.append(item.item_version_id)
-                    continue
-
-                placements.append(
-                    Placement(
-                        item_version_id=item.item_version_id,
-                        section_key=section.key,
-                        block_key=block.key,
-                        page=page_ref,
-                        row=band_top
-                        + block_rows
-                        + (
-                            MASTHEAD_ROWS
-                            if masthead and (masthead_page is None or page_ref == masthead_page)
-                            else 0
-                        ),
-                        col=col,
-                        col_span=span,
-                        row_span=lines,
-                        lines=lines,
+                    placements.append(
+                        Placement(
+                            item_version_id=item.item_version_id,
+                            section_key=section.key,
+                            block_key=block.key,
+                            page=page_ref,
+                            row=band_top
+                            + block_rows
+                            + (MASTHEAD_ROWS if with_masthead else 0),
+                            col=col,
+                            col_span=span,
+                            row_span=used,
+                            lines=used,
+                            block_start=cursor,
+                            block_end=cursor + taken - 1,
+                        )
                     )
-                )
-                if masthead_page is None:
-                    masthead_page = page_ref
-                block_rows += lines
-                band_height = max(band_height, block_rows)
-                paper_started = True
-                placed_any = True
+                    if masthead_page is None:
+                        masthead_page = page_ref
+                    cursor += taken
+                    block_rows += used
+                    band_height = max(band_height, block_rows)
+                    paper_started = True
+                    placed_any = True
+                    if cursor < len(rows):
+                        # The story continues on the next page, in the same
+                        # column span, at the top.
+                        page_no += 1
+                        band_top = band_height = block_rows = 0
+                        band_closed = True
             col += span
 
         if placed_any:
             page_count += page_no
 
     return LayoutPlan(
-        placements=tuple(placements),
+        placements=tuple(_number_parts(placements)),
         page_count=page_count,
         dropped=tuple(dropped),
     )

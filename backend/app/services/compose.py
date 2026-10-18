@@ -178,13 +178,7 @@ class ComposeService:
         # page and the cell. Items wait here, keyed by version.
         pending: dict[
             uuid.UUID,
-            tuple[
-                ItemRef,
-                str,
-                tuple[dict[str, object], ...],
-                int | None,
-                int | None,
-            ],
+            tuple[ItemRef, str, tuple[dict[str, object], ...]],
         ] = {}
         layout_sections: list[LayoutSection] = []
         for section in sections:
@@ -301,10 +295,8 @@ class ComposeService:
             for block in blocks:
                 for block_item in block.items:
                     ref = cand_by_version[block_item.item_version_id].ref
-                    # Slice 3 places whole stories, so a row prints every body
-                    # block; the range exists now so a continuation row can
-                    # name its own blocks later instead of re-splitting.
-                    body_blocks = len(item_blocks(cand_by_version[ref.item_version_id].payload))
+                    # The placement carries which part it is and which blocks it
+                    # prints, so nothing here duplicates the solver's split.
                     pending[block_item.item_version_id] = (
                         ref,
                         key,
@@ -314,8 +306,6 @@ class ComposeService:
                             _reason("unseen"),
                             *reasons_by_version[ref.item_version_id],
                         ),
-                        0 if body_blocks else None,
-                        body_blocks - 1 if body_blocks else None,
                     )
                     claimed[ref.item_id] = key
                     if ref.canonical_url is not None:
@@ -354,7 +344,7 @@ class ComposeService:
         plan = solve(sections=layout_sections, geometry=geometry, type_spec=type_spec)
         positions: dict[str, int] = {}
         for placement in plan.placements:
-            ref, section_key, reasons, block_start, block_end = pending[placement.item_version_id]
+            ref, section_key, reasons = pending[placement.item_version_id]
             position = positions.get(section_key, 0)
             positions[section_key] = position + 1
             item_rows.append(
@@ -366,15 +356,16 @@ class ComposeService:
                     ref=ref,
                     reasons=(*reasons, _reason("placed_by_block", block=placement.block_key)),
                     placement=placement,
-                    block_start=block_start,
-                    block_end=block_end,
                 )
             )
 
-        # Nowhere to put it: the item did not print. It becomes a cut, and it
-        # is not marked seen, so a later edition can still print it.
+        # Nowhere to put it: the item did not print. `cut_cap` is the capacity
+        # code that already exists, but nothing was capped here — the story has
+        # a single body block taller than a whole page, so it cannot be split at
+        # a boundary and is reported rather than clipped. It is not marked seen,
+        # so a later edition can still print it.
         for version_id in plan.dropped:
-            ref, section_key, _, _, _ = pending[version_id]
+            ref, section_key, _ = pending[version_id]
             claimed.pop(ref.item_id, None)
             cut_rows.append(
                 self._cut_row(
@@ -432,8 +423,6 @@ class ComposeService:
         ref: ItemRef,
         reasons: tuple[dict[str, object], ...],
         placement: Placement | None = None,
-        block_start: int | None = None,
-        block_end: int | None = None,
     ) -> dict[str, object]:
         row: dict[str, object] = {
             "edition_id": edition_id,
@@ -445,8 +434,8 @@ class ComposeService:
             "user_id": user_id,
         }
         if placement is not None:
-            # The row is the page (docs/composer-design.md §14). Until slice 4
-            # can split a story, every placement is whole: `1 of 1`.
+            # The row is the page (docs/composer-design.md §14). A story longer
+            # than a place prints as parts, each naming its own block range.
             row.update(
                 {
                     "page": placement.page,
@@ -456,10 +445,12 @@ class ComposeService:
                     "row_span": placement.row_span,
                     "block_key": placement.block_key,
                     "role": placement.role,
-                    "part": 1,
-                    "parts": 1,
-                    "block_start": block_start,
-                    "block_end": block_end,
+                    "part": placement.part,
+                    "parts": placement.parts,
+                    "block_start": placement.block_start,
+                    "block_end": placement.block_end,
+                    "continues_on_page": placement.continues_on_page,
+                    "continued_from_page": placement.continued_from_page,
                     "lines": placement.lines,
                 }
             )
@@ -519,6 +510,7 @@ class ComposeService:
                     BlockItem(
                         item_version_id=ref.item_version_id,
                         text=item_text(cand.title, cand.payload),
+                        blocks=item_blocks(cand.payload),
                     )
                 )
                 assigned.add(ref.item_version_id)
