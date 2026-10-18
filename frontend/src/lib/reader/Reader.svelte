@@ -114,6 +114,17 @@
 	const activeLetters = $derived(
 		stop === 'shelf' || !desk.groups[gi] ? [] : lettersOf(desk.groups[gi].keys)
 	);
+	/**
+	 * Where the spine sits on screen, for a bound spread. A magazine turns
+	 * about its fold, not about the left edge of the canvas, so the flip reads
+	 * as a page leaving the binding rather than the whole paper swinging.
+	 */
+	const spineX = $derived(
+		stop === 'shelf' || !desk.groups[gi]
+			? 0
+			: cam.x + (boxOf(gi).x + pageSize.w) * cam.s
+	);
+
 	const rangeLabel = $derived(stop === 'shelf' ? 'Shelf' : groupLabel(desk.groups[gi]?.keys ?? []));
 	const isDefault = $derived(isDefaultSettings(settings, saved));
 
@@ -606,7 +617,11 @@
 				style="opacity: {veil.opacity}; transition: opacity 340ms ease; background: radial-gradient(ellipse {veil.rx}px {veil.ry}px at {veil.x}px {veil.y}px, rgba(0, 0, 0, 0) 66%, rgba(11, 8, 5, 0.84) 132%);"
 			></div>
 
-			<div class="world-flip" class:is-flip={flipping}>
+			<div
+				class="world-flip"
+				class:is-flip={flipping}
+				style="--spine: {spineX}px"
+			>
 			<div
 				class="absolute top-0 left-0 origin-top-left"
 				class:transition-transform={animating}
@@ -658,9 +673,11 @@
 	.world-flip {
 		position: absolute;
 		inset: 0;
-		transform-origin: left center;
+		/* The spine of the open spread: a bound magazine turns about its fold. */
+		transform-origin: var(--spine, 50%) center;
 		transform-style: preserve-3d;
 	}
+
 
 	.world-flip.is-flip {
 		animation: page-flip 480ms cubic-bezier(0.33, 0, 0.24, 1);
