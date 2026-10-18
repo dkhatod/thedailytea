@@ -99,6 +99,40 @@ def test_the_masthead_takes_rows_from_the_first_page_only() -> None:
     )
 
 
+def test_a_row_is_a_page_row_so_the_masthead_owns_the_top() -> None:
+    """`row` counts from the paper's top edge, not the usable area.
+
+    The masthead is drawn in the first rows of the page it sits on but is not a
+    placement, so a block whose row were 0 would print on top of the nameplate.
+    The database has to say where a block prints; otherwise every renderer has
+    to know MASTHEAD_ROWS and the two can drift.
+    """
+    geometry = PageGeometry()
+    plan = _place_one([_block("lead", _item(80), _item(80))], [12], pages=None, masthead=True)
+    first, last = plan.placements[0], plan.placements[-1]
+    assert first.page == "A1"
+    assert first.row == MASTHEAD_ROWS
+    assert last.row + last.row_span <= geometry.rows_per_page(SPEC.leading_px)
+
+
+def test_the_masthead_band_follows_the_page_the_paper_starts_on() -> None:
+    # An empty front section puts the paper's first placement on B1, so the
+    # masthead is drawn there and B1 keeps the shorter capacity.
+    plan = place(
+        sections=[
+            _section("front", [], pages=1),
+            _section("more", [_block("all", _item(10))]),
+        ],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        spans=[[], [12]],
+        masthead=True,
+    )
+    only = plan.placements[0]
+    assert only.page == "B1"
+    assert only.row == MASTHEAD_ROWS
+
+
 # --- Blocks and bands ------------------------------------------------------
 
 
@@ -138,14 +172,13 @@ def test_a_block_never_starts_outside_the_grid() -> None:
 def test_no_placement_leaves_the_page() -> None:
     blocks = [_block(f"b{i}", _item(60), _item(60)) for i in range(6)]
     plan = _place_one(blocks, [12] * 6, pages=None, masthead=True)
-    capacities: dict[str, int] = {}
+    rows = PageGeometry().rows_per_page(SPEC.leading_px)
     for placement in plan.placements:
-        capacity = capacities.setdefault(
-            placement.page,
-            PageGeometry().page_rows(SPEC.leading_px, masthead=placement.page == "A1"),
-        )
         assert placement.row >= 0
-        assert placement.row + placement.row_span <= capacity
+        assert placement.row + placement.row_span <= rows
+        # The masthead band is not a placement, so nothing may sit in it.
+        if placement.page == "A1":
+            assert placement.row >= MASTHEAD_ROWS
 
 
 def test_an_item_that_cannot_fit_a_page_is_reported_not_placed() -> None:

@@ -207,31 +207,45 @@ async def test_concurrent_signups_with_one_username_yield_one_201_and_one_409(
 
 
 @pytest.mark.parametrize(
-    ("payload", "status", "code"),
+    ("build", "status", "code"),
     [
-        ({"username": "admin", "password": TEST_PASSWORD}, 422, "invalid_username"),
-        ({"username": "ab", "password": TEST_PASSWORD}, 422, "invalid_username"),
-        ({"username": "valid_name", "password": "short"}, 422, "password_policy"),
         (
-            {"username": "valid_name", "password": TEST_PASSWORD, "email": "nope"},
+            lambda name: {"username": "admin", "password": TEST_PASSWORD},
+            422,
+            "invalid_username",
+        ),
+        (
+            lambda name: {"username": "ab", "password": TEST_PASSWORD},
+            422,
+            "invalid_username",
+        ),
+        (lambda name: {"username": name, "password": "abc"}, 422, "password_policy"),
+        (
+            lambda name: {"username": name, "password": TEST_PASSWORD, "email": "nope"},
             422,
             "invalid_email",
         ),
         (
-            {"username": "valid_name", "password": TEST_PASSWORD, "timezone": "Mars/Olympus"},
+            lambda name: {"username": name, "password": TEST_PASSWORD, "timezone": "Mars/Olympus"},
             422,
             "invalid_timezone",
         ),
     ],
+    ids=["reserved", "too_short", "password", "email", "timezone"],
 )
 async def test_invalid_input_codes(
-    client: httpx.AsyncClient, session: AsyncSession, payload: dict, status: int, code: str
+    client: httpx.AsyncClient, session: AsyncSession, build: object, status: int, code: str
 ) -> None:
+    # The username is generated per run and swept by the fixture: a fixed
+    # placeholder can never be cleaned, so one leaked row poisons every later
+    # case that counts it.
+    name = _name()
+    payload = build(name)  # type: ignore[operator]
     r = await client.post("/v1/signup", json=payload)
     assert r.status_code == status
     assert r.json()["code"] == code
     count = (
-        await session.execute(text("SELECT count(*) FROM users WHERE username = 'valid_name'"))
+        await session.execute(text("SELECT count(*) FROM users WHERE username = :u"), {"u": name})
     ).scalar_one()
     assert count == 0
 

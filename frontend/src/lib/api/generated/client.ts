@@ -304,6 +304,16 @@ export interface components {
             cut_seen_count: number;
             /** Items */
             items: components["schemas"]["EditionItemEntry"][];
+            /** Page Count */
+            page_count?: number | null;
+            /** Geometry */
+            geometry?: {
+                [key: string]: unknown;
+            } | null;
+            /** Type Spec */
+            type_spec?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** EditionItemEntry */
         EditionItemEntry: {
@@ -337,6 +347,34 @@ export interface components {
             reasons: {
                 [key: string]: unknown;
             }[];
+            /** Page */
+            page?: string | null;
+            /** Row */
+            row?: number | null;
+            /** Col */
+            col?: number | null;
+            /** Col Span */
+            col_span?: number | null;
+            /** Row Span */
+            row_span?: number | null;
+            /** Block Key */
+            block_key?: string | null;
+            /** Role */
+            role?: string | null;
+            /** Part */
+            part?: number | null;
+            /** Parts */
+            parts?: number | null;
+            /** Continues On Page */
+            continues_on_page?: string | null;
+            /** Continued From Page */
+            continued_from_page?: string | null;
+            /** Block Start */
+            block_start?: number | null;
+            /** Block End */
+            block_end?: number | null;
+            /** Lines */
+            lines?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

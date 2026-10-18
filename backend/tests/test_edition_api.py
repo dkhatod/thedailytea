@@ -28,6 +28,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.composition.layout import MASTHEAD_ROWS
 from app.core.auth import tokens
 from app.db import Database
 from app.main import create_app
@@ -246,6 +247,36 @@ async def test_get_edition_returns_reading_fields(
     assert item["source"] == "alpha"  # seed_source names the source by alias
     # Compare instants: Postgres may return the same moment in another offset.
     assert datetime.fromisoformat(item["published_at"]) == NOW - timedelta(hours=1)
+
+
+async def test_get_edition_returns_the_stored_placement(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The page is read, not recomputed: the browser draws where it is told."""
+    user = await make_user(session)
+    profile = await _paper_with_item(
+        session, user, payload={"body": [{"kind": "paragraph", "text": "Full text."}]}
+    )
+    await _auth_cookie(client, session, user)
+    edition = await _compose_now(session, profile, user)
+
+    response = await client.get(f"/v1/editions/{edition}")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["geometry"]["page"] == "a4"
+    assert body["geometry"]["columns"] == 12
+    assert body["type_spec"]["leading_px"] > 0
+    assert body["page_count"] >= 1
+    (item,) = body["items"]
+    assert item["page"] == "A1"
+    assert item["row"] == MASTHEAD_ROWS
+    assert item["col"] == 0
+    assert item["col_span"] == 12
+    assert item["row_span"] == item["lines"] >= 1
+    assert item["block_key"] == "lead"
+    assert item["role"] == "main"
+    assert (item["part"], item["parts"]) == (1, 1)
+    assert (item["block_start"], item["block_end"]) == (0, 0)
 
 
 async def test_get_edition_cuts_returns_itemised_cuts(

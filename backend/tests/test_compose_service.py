@@ -21,6 +21,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.composition.layout import MASTHEAD_ROWS
 from app.db import Database
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.support import app_settings, make_user
@@ -509,6 +510,9 @@ async def test_compose_stores_where_each_item_sits(session: AsyncSession) -> Non
     assert edition_row["page_count"] >= 1
     assert edition_row["geometry"]["page"] == "a4"
     assert edition_row["geometry"]["columns"] == 12
+    # The whole page box is frozen, so the renderer needs no page-size table.
+    assert edition_row["geometry"]["content_width_px"] > 0
+    assert edition_row["geometry"]["content_height_px"] > 0
     assert edition_row["type_spec"]["leading_px"] > 0
     # Derived from the frozen layout, so it cannot drift from it.
     assert edition_row["layout_schema"] == 1
@@ -517,7 +521,8 @@ async def test_compose_stores_where_each_item_sits(session: AsyncSession) -> Non
     assert len(items) == 1
     item = items[0]
     assert item["page"] == "A1"
-    assert (item["row"], item["col"]) == (0, 0)
+    # Rows are page rows: the masthead is drawn above the first block.
+    assert (item["row"], item["col"]) == (MASTHEAD_ROWS, 0)
     assert item["col_span"] == 12
     assert item["row_span"] == item["lines"] >= 1
     assert item["block_key"] == "lead"

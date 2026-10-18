@@ -130,11 +130,20 @@ class PageGeometry:
         return rows
 
     def to_json(self) -> dict[str, object]:
+        """The frozen page box, so a renderer needs no page-size table.
+
+        A4 at 96 dpi with the margins above is a fact of this build, not
+        something the browser should recompute and possibly disagree with.
+        """
         return {
             "page": self.page,
             "columns": self.columns,
             "gutter_px": self.gutter_px,
             "margin_mm": self.margin_mm.to_json(),
+            "width_px": self.width_px,
+            "height_px": self.height_px,
+            "content_width_px": self.content_width_px,
+            "content_height_px": self.content_height_px,
         }
 
 
@@ -469,7 +478,13 @@ def place(
                         section_key=section.key,
                         block_key=block.key,
                         page=page_ref,
-                        row=band_top + block_rows,
+                        row=band_top
+                        + block_rows
+                        + (
+                            MASTHEAD_ROWS
+                            if masthead and (masthead_page is None or page_ref == masthead_page)
+                            else 0
+                        ),
                         col=col,
                         col_span=span,
                         row_span=lines,
@@ -545,20 +560,23 @@ def _score(
     *,
     geometry: PageGeometry,
     type_spec: TypeSpec,
-    masthead_page: str | None,
 ) -> int:
-    """Lower is better. Weights make the soft goals lexicographic."""
+    """Lower is better. Weights make the soft goals lexicographic.
+
+    `row` is a page row, so every page's capacity is the same number here: the
+    masthead already costs the pages that carry it their rows.
+    """
     if not placements:
         return 0
     leading = type_spec.leading_px
+    capacity = geometry.rows_per_page(leading)
     bottoms: dict[str, int] = {}
     for placement in placements:
         bottom = placement.row + placement.row_span
         bottoms[placement.page] = max(bottoms.get(placement.page, 0), bottom)
 
     fill = 0
-    for page, bottom in bottoms.items():
-        capacity = geometry.page_rows(leading, masthead=page == masthead_page)
+    for bottom in bottoms.values():
         fill += max(0, capacity - bottom - STRIP_ROWS)
 
     shape = _shape(placements)
@@ -608,12 +626,7 @@ def solve(
                 masthead=masthead,
             )
             mine = [p for p in plan.placements if p.section_key == section.key]
-            score = _score(
-                mine,
-                geometry=geometry,
-                type_spec=type_spec,
-                masthead_page=plan.placements[0].page if plan.placements else None,
-            )
+            score = _score(mine, geometry=geometry, type_spec=type_spec)
             key = (len(plan.dropped), score, candidate_index)
             if best is None or key < best:
                 best = key

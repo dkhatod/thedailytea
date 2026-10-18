@@ -19,6 +19,27 @@ READING_FIELDS = (
     "image",
 )
 
+# The stored placement (docs/composer-design.md §5.1). A reader draws where it
+# is told, so these are part of the reading contract, not admin detail.
+PLACEMENT_FIELDS = (
+    "page",
+    "row",
+    "col",
+    "col_span",
+    "row_span",
+    "block_key",
+    "role",
+    "part",
+    "parts",
+    "continues_on_page",
+    "continued_from_page",
+    "block_start",
+    "block_end",
+    "lines",
+)
+
+EDITION_PLACEMENT_FIELDS = ("page_count", "geometry", "type_spec")
+
 
 def test_edition_item_entry_exposes_the_reading_fields() -> None:
     app = create_app(make_settings())
@@ -26,3 +47,19 @@ def test_edition_item_entry_exposes_the_reading_fields() -> None:
     props = spec["components"]["schemas"]["EditionItemEntry"]["properties"]
     for field in READING_FIELDS:
         assert field in props, f"EditionItemEntry lost the {field!r} field"
+
+
+def test_edition_item_entry_exposes_the_placement() -> None:
+    app = create_app(make_settings())
+    spec = app.openapi()
+    props = spec["components"]["schemas"]["EditionItemEntry"]["properties"]
+    for field in PLACEMENT_FIELDS:
+        assert field in props, f"EditionItemEntry lost the {field!r} field"
+
+
+def test_edition_detail_exposes_the_frozen_page() -> None:
+    app = create_app(make_settings())
+    spec = app.openapi()
+    props = spec["components"]["schemas"]["EditionDetailResponse"]["properties"]
+    for field in EDITION_PLACEMENT_FIELDS:
+        assert field in props, f"EditionDetailResponse lost the {field!r} field"
