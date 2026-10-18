@@ -149,6 +149,45 @@ so it is written down, ordered, and testable.
 
 Ties break by arrangement index, so the result is deterministic.
 
+### 5.1 The grid, as built (slice 3)
+
+These are the numbers `app/composition/layout.py` uses. They are here because a
+page that cannot be computed twice is not a page.
+
+- **One grid row is one line of type.** A page is 12 columns wide and as tall
+  as the content box divided by the leading. `row_span` and `lines` are then the
+  same measurement, so the database, the solver and the renderer cannot
+  disagree about height.
+- **Page sizes.** A4 (210 × 297 mm) and US Letter (216 × 279 mm), converted at
+  96 dpi. Default margins 18 / 16 / 18 / 16 mm. The page, the margins, the
+  gutter and the column count are frozen into `editions.geometry`.
+- **The masthead takes 6 rows from the first page of the paper.** That page is
+  a real page and holds fewer rows; every later page is full height.
+- **The bottom strip is 4 rows.** A page that ends 3–6 rows short is finished,
+  not ragged, so an unterfilled strip costs nothing in the objective.
+- **The candidate set**, in this fixed order, reduced to what a section's block
+  count allows:
+
+  | # | Name | Column spans, in block order |
+  |---|---|---|
+  | 0 | `stack` | 12, 12, 12, … |
+  | 1 | `lead_side` | 8, 4, then 12s |
+  | 2 | `lead_side_then_two_up` | 8, 4, then 6s |
+  | 3 | `two_up` | 12, then 6s |
+  | 4 | `three_up` | 12, then 4s |
+
+- **Weights.** `fill × 1 000 000 + hierarchy × 10 000 + rhythm × 100`. Each
+  weight is larger than the largest possible value of every lower goal, so the
+  soft goals behave as a lexicographic order in integer arithmetic.
+- **Items flow; blocks do not jump.** A block continues on the next page of its
+  section when its items run past the bottom. Only an item taller than a whole
+  page is reported instead of placed (splitting text is slice 4), and only when
+  a section's declared budget is spent does an item leave the paper — as a cut,
+  never as silence.
+- **Sections are independent.** Each owns its pages and its budget, so the best
+  arrangement of one section depends on no other section. The masthead is the
+  single cross-section fact.
+
 ## 6. The three pools
 
 Every item in play belongs to exactly one pool at the moment of composition.
@@ -362,6 +401,10 @@ so a wrong assumption is explainable rather than invisible.
 - `pages` is a positive integer, or `"dynamic"` for the last section only. A
   dynamic budget is content-driven; a continuation page is jump-driven. They
   do not mix.
+- **Layouts saved before schema 3 have no page concept at all**, so every one of
+  their sections migrates to a dynamic budget. The last-section-only rule is an
+  authoring rule; it cannot be applied to a layout that never had pages, and
+  applying it would throw away content a reader already receives today.
 - A block with no `selection` inherits the section's.
 - Unknown keys: rejected on save, dropped and reported on import (unchanged
   from schema 2).

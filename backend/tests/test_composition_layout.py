@@ -1,0 +1,283 @@
+"""The layout solve: blocks, sizes, rows, pages (docs/composer-design.md §4, §5).
+
+**Written before the implementation** (TDD, TASK-DK0018).
+
+The solve is a pure function of (sections with their items, page geometry, type
+spec). These tests pin the grid rules that a page must obey and the objective
+that picks one arrangement over another. They do not need a database: the slow
+compose test proves the rows survive Postgres.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+
+from app.composition.layout import (
+    MASTHEAD_ROWS,
+    STRIP_ROWS,
+    Block,
+    BlockItem,
+    PageGeometry,
+    Section,
+    item_text,
+    place,
+    solve,
+)
+from app.composition.typography import TypeSpec
+
+SPEC = TypeSpec()
+
+
+def _text(words: int) -> str:
+    return " ".join(["word"] * words)
+
+
+def _item(words: int = 20, version: uuid.UUID | None = None) -> BlockItem:
+    return BlockItem(item_version_id=version or uuid.uuid4(), text=_text(words))
+
+
+def _block(key: str, *items: BlockItem) -> Block:
+    return Block(key=key, items=tuple(items))
+
+
+def _section(key: str, blocks: list[Block], pages: int | None = 1) -> Section:
+    return Section(key=key, pages=pages, blocks=tuple(blocks))
+
+
+def _place_one(
+    blocks: list[Block],
+    spans: list[int],
+    *,
+    pages: int | None = 1,
+    geometry: PageGeometry | None = None,
+    masthead: bool = False,
+):  # type: ignore[no-untyped-def]
+    """Place a single section with an explicit span pattern."""
+    return place(
+        sections=[_section("front", blocks, pages)],
+        geometry=geometry or PageGeometry(),
+        type_spec=SPEC,
+        spans=[spans],
+        masthead=masthead,
+    )
+
+
+# --- Page geometry ---------------------------------------------------------
+
+
+def test_the_grid_is_twelve_columns_wide() -> None:
+    geometry = PageGeometry()
+    assert geometry.columns == 12
+    assert geometry.span_px(12) == geometry.content_width_px
+    assert 0 < geometry.span_px(3) < geometry.span_px(6) < geometry.span_px(12)
+
+
+def test_letter_is_shorter_than_a4() -> None:
+    assert PageGeometry(page="letter").content_height_px < (
+        PageGeometry(page="a4").content_height_px
+    )
+
+
+def test_an_unknown_page_size_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        PageGeometry(page="tabloid")
+
+
+def test_a_page_holds_content_height_over_leading() -> None:
+    geometry = PageGeometry()
+    assert geometry.rows_per_page(SPEC.leading_px) == (
+        geometry.content_height_px // SPEC.leading_px
+    )
+
+
+def test_the_masthead_takes_rows_from_the_first_page_only() -> None:
+    geometry = PageGeometry()
+    assert geometry.page_rows(SPEC.leading_px, masthead=True) == (
+        geometry.rows_per_page(SPEC.leading_px) - MASTHEAD_ROWS
+    )
+
+
+# --- Blocks and bands ------------------------------------------------------
+
+
+def test_items_stack_down_their_block() -> None:
+    plan = _place_one([_block("lead", _item(80), _item(80))], [12])
+    first, second = plan.placements
+    assert (first.col, second.col) == (0, 0)
+    assert first.col_span == second.col_span == 12
+    assert second.row == first.row + first.row_span
+
+
+def test_two_blocks_can_share_a_band() -> None:
+    plan = _place_one([_block("lead", _item(40)), _block("brief", _item(20))], [8, 4])
+    wide, narrow = plan.placements
+    assert wide.row == narrow.row == 0
+    assert (wide.col, wide.col_span) == (0, 8)
+    assert (narrow.col, narrow.col_span) == (8, 4)
+
+
+def test_a_third_block_wraps_below_the_band() -> None:
+    plan = _place_one(
+        [_block("lead", _item(40)), _block("brief", _item(20)), _block("more", _item(20))],
+        [8, 4, 8],
+    )
+    wide, narrow, third = plan.placements
+    assert third.col == 0
+    assert third.row == max(wide.row + wide.row_span, narrow.row + narrow.row_span)
+
+
+def test_a_block_never_starts_outside_the_grid() -> None:
+    plan = _place_one([_block("a", _item()), _block("b", _item())], [8, 8])
+    for placement in plan.placements:
+        assert placement.col >= 0
+        assert placement.col + placement.col_span <= 12
+
+
+def test_no_placement_leaves_the_page() -> None:
+    blocks = [_block(f"b{i}", _item(60), _item(60)) for i in range(6)]
+    plan = _place_one(blocks, [12] * 6, pages=None, masthead=True)
+    capacities: dict[str, int] = {}
+    for placement in plan.placements:
+        capacity = capacities.setdefault(
+            placement.page,
+            PageGeometry().page_rows(SPEC.leading_px, masthead=placement.page == "A1"),
+        )
+        assert placement.row >= 0
+        assert placement.row + placement.row_span <= capacity
+
+
+def test_an_item_that_cannot_fit_a_page_is_reported_not_placed() -> None:
+    huge = _item(20_000)
+    plan = _place_one([_block("lead", huge)], [12], pages=None)
+    assert plan.placements == ()
+    assert plan.dropped == (huge.item_version_id,)
+
+
+def test_an_empty_block_places_nothing() -> None:
+    plan = _place_one([_block("lead"), _block("brief", _item())], [12, 12])
+    assert [p.block_key for p in plan.placements] == ["brief"]
+
+
+# --- Pages -----------------------------------------------------------------
+
+
+def test_each_section_gets_its_own_letter() -> None:
+    plan = place(
+        sections=[
+            _section("front", [_block("lead", _item())]),
+            _section("wire", [_block("all", _item())]),
+        ],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        spans=[[12], [12]],
+    )
+    assert [p.page for p in plan.placements] == ["A1", "B1"]
+    assert plan.page_count == 2
+
+
+def test_a_declared_page_budget_is_not_exceeded() -> None:
+    blocks = [_block("lead", *[_item(40) for _ in range(30)])]
+    plan = _place_one(blocks, [12], pages=1)
+    assert {p.page for p in plan.placements} == {"A1"}
+    assert len(plan.dropped) > 0
+
+
+def test_a_dynamic_section_grows_its_own_pages() -> None:
+    blocks = [_block("lead", *[_item(40) for _ in range(30)])]
+    plan = _place_one(blocks, [12], pages=None)
+    pages = {p.page for p in plan.placements}
+    assert "A1" in pages
+    assert "A2" in pages
+    assert plan.dropped == ()
+    assert plan.page_count == len(pages)
+
+
+def test_reading_order_is_page_order() -> None:
+    blocks = [_block(f"b{i}", _item(40)) for i in range(5)]
+    plan = _place_one(blocks, [12] * 5, pages=None)
+    keys = [(p.page, p.row, p.col) for p in plan.placements]
+    assert keys == sorted(keys)
+
+
+def test_every_item_is_placed_at_most_once() -> None:
+    blocks = [_block(f"b{i}", _item(40), _item(40)) for i in range(3)]
+    plan = _place_one(blocks, [12, 12, 12], pages=None)
+    ids = [p.item_version_id for p in plan.placements]
+    assert len(ids) == len(set(ids))
+
+
+# --- The objective ---------------------------------------------------------
+
+
+def test_the_lead_block_is_the_largest() -> None:
+    blocks = [_block("lead", _item(200), _item(200)), _block("brief", _item(20))]
+    plan = solve(
+        sections=[_section("front", blocks, pages=3)],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+    )
+    area: dict[str, int] = {}
+    for placement in plan.placements:
+        area[placement.block_key] = area.get(placement.block_key, 0) + (
+            placement.row_span * placement.col_span
+        )
+    assert area["lead"] >= area["brief"]
+
+
+def test_an_arrangement_that_keeps_more_items_wins() -> None:
+    # The 4-column block is narrow enough to run past the page; the full-width
+    # stack fits. Losing an item to a prettier arrangement is not allowed.
+    blocks = [_block("lead", _item(60)), _block("brief", *[_item(40) for _ in range(6)])]
+    plan = solve(
+        sections=[_section("front", blocks)],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+    )
+    assert plan.dropped == ()
+    assert len(plan.placements) == 7
+
+
+def test_the_same_input_solves_to_the_same_page() -> None:
+    blocks = [_block("lead", _item(80), _item(40)), _block("brief", _item(30))]
+    first = solve(sections=[_section("front", blocks)], geometry=PageGeometry(), type_spec=SPEC)
+    second = solve(sections=[_section("front", blocks)], geometry=PageGeometry(), type_spec=SPEC)
+    assert first == second
+
+
+def test_every_block_records_its_lines() -> None:
+    plan = _place_one([_block("lead", _item(40))], [12])
+    placement = plan.placements[0]
+    assert placement.row_span == placement.lines >= 1
+    assert placement.role == "main"
+
+
+# --- Block assignment (what text one item carries) --------------------------
+
+
+def test_item_text_is_the_source_text_without_images() -> None:
+    payload = {
+        "body": [
+            {"kind": "paragraph", "text": "First paragraph."},
+            {"kind": "image", "url": "https://example.test/a.png"},
+            {"kind": "list", "items": ["one", "two"]},
+            {"kind": "heading", "level": 2, "text": "A heading"},
+            {"kind": "code", "text": "x = 1"},
+        ]
+    }
+    text = item_text("The title", payload)
+    for part in ("The title", "First paragraph.", "one", "two", "A heading", "x = 1"):
+        assert part in text
+    assert "a.png" not in text
+
+
+def test_item_text_never_raises_on_a_thin_payload() -> None:
+    assert item_text(None, {}) == ""
+    assert item_text("Only a title", {"body": "not-a-list"}) == "Only a title"
+
+
+def test_filler_rows_are_reserved_in_the_objective() -> None:
+    # The bottom strip is the slice-6 filler target; the solve must know it
+    # exists so it never treats a 3-6 row gap as a failure.
+    assert 3 <= STRIP_ROWS <= 6

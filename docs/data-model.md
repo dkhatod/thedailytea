@@ -82,6 +82,10 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   jump target is a *page*, not a row id: the composer chose that page and the
   printed line says so, so no self-reference can dangle.
 
+  **A row is one line of type.** The page grid is 12 columns wide and its rows
+  are the leading, so `row_span` and `lines` are the same measurement and the
+  composer, the database and the renderer cannot disagree about height.
+
   The placement columns are **all-or-nothing** (`CHECK`): either the cell, the
   block and the role are present, or the row is a schema-2 row that predates
   pagination. Old editions keep rendering, and no row can be half-placed.

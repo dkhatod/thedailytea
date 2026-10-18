@@ -57,6 +57,9 @@ class PoolCandidate:
     source_id: uuid.UUID
     title: str | None
     url: str | None
+    # The item version's payload. The layout solve measures the text it holds;
+    # it is never stored in the edition.
+    payload: dict[str, object]
 
 
 class EditionReadRepo:
@@ -125,7 +128,7 @@ class EditionReadRepo:
             text(
                 "SELECT DISTINCT ON (i.id)"
                 " v.id, i.id AS item_id, v.canonical_url, v.published_at,"
-                " i.created_at, v.type, v.title, v.url, v.fetched_at,"
+                " i.created_at, v.type, v.title, v.url, v.fetched_at, v.payload,"
                 " ps.source_id, ps.alias"
                 " FROM item_versions v"
                 " JOIN items i ON i.id = v.item_id"
@@ -149,6 +152,7 @@ class EditionReadRepo:
                 source_id=r["source_id"],
                 title=r["title"],
                 url=r["url"],
+                payload=r["payload"] if isinstance(r["payload"], dict) else {},
             )
             for r in rows.mappings()
         ]
@@ -278,6 +282,23 @@ class EditionWriteRepo:
             update(editions)
             .where(editions.c.id == edition_id)
             .values(cut_window_count=window_cuts, cut_seen_count=seen_cuts)
+        )
+
+    async def set_layout(
+        self,
+        *,
+        edition_id: uuid.UUID,
+        page_count: int,
+        geometry: Mapping[str, object],
+        type_spec: Mapping[str, object],
+    ) -> None:
+        """The page the layout solve produced: how many pages, on what grid,
+        in what type. Frozen with the edition, so a later settings change never
+        re-flows a printed paper."""
+        await self._session.execute(
+            update(editions)
+            .where(editions.c.id == edition_id)
+            .values(page_count=page_count, geometry=geometry, type_spec=type_spec)
         )
 
     async def set_next_compose_at(self, *, profile_id: uuid.UUID, slot: datetime) -> None:

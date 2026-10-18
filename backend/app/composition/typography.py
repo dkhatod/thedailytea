@@ -62,6 +62,16 @@ class TypeSpec:
         if self.size_px <= 0 or self.leading_px <= 0 or self.column_px <= 0:
             raise ValueError("size, leading and column width must be positive")
 
+    def to_json(self) -> dict[str, object]:
+        """The frozen spec as it is stored on the edition."""
+        return {
+            "family": self.family,
+            "weight": self.weight,
+            "size_px": self.size_px,
+            "leading_px": self.leading_px,
+            "column_px": self.column_px,
+        }
+
 
 @dataclass(frozen=True, slots=True)
 class Measurement:

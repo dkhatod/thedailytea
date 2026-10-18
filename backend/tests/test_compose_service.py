@@ -473,3 +473,87 @@ async def test_compose_advances_next_compose_at(session: AsyncSession) -> None:
     row = (await _rows(session, "SELECT next_compose_at FROM profiles WHERE id = :p", p=profile))[0]
     assert row["next_compose_at"] is not None
     assert row["next_compose_at"] > NOW
+
+
+# --- The placement (TASK-DK0018) -------------------------------------------
+
+_PLACEMENT = (
+    "SELECT page, row, col, col_span, row_span, block_key, role, part, parts,"
+    " lines, reasons FROM edition_items WHERE edition_id = :id"
+    " ORDER BY section_key, position"
+)
+
+
+async def test_compose_stores_where_each_item_sits(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a1",
+        title="Alpha one",
+        url="https://a.example/1",
+        published_at=NOW - timedelta(hours=1),
+        payload={"body": [{"kind": "paragraph", "text": "The whole story."}]},
+    )
+    edition = await _compose(session, profile)
+
+    edition_row = (
+        await _rows(
+            session,
+            "SELECT page_count, geometry, type_spec, layout_schema FROM editions WHERE id = :id",
+            id=edition,
+        )
+    )[0]
+    assert edition_row["page_count"] >= 1
+    assert edition_row["geometry"]["page"] == "a4"
+    assert edition_row["geometry"]["columns"] == 12
+    assert edition_row["type_spec"]["leading_px"] > 0
+    # Derived from the frozen layout, so it cannot drift from it.
+    assert edition_row["layout_schema"] == 1
+
+    items = await _rows(session, _PLACEMENT, id=edition)
+    assert len(items) == 1
+    item = items[0]
+    assert item["page"] == "A1"
+    assert (item["row"], item["col"]) == (0, 0)
+    assert item["col_span"] == 12
+    assert item["row_span"] == item["lines"] >= 1
+    assert item["block_key"] == "lead"
+    assert item["role"] == "main"
+    assert (item["part"], item["parts"]) == (1, 1)
+    assert "placed_by_block" in {reason["code"] for reason in item["reasons"]}
+
+
+async def test_each_section_prints_on_its_own_page(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha", "beta"])
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a1",
+        title="Alpha one",
+        url="https://a.example/1",
+        published_at=NOW - timedelta(hours=1),
+    )
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["beta"],
+        external_id="b1",
+        title="Beta one",
+        url="https://b.example/1",
+        published_at=NOW - timedelta(hours=1),
+    )
+    edition = await _compose(session, profile)
+
+    items = await _rows(session, _PLACEMENT, id=edition)
+    page_of = {item["block_key"]: item["page"] for item in items}
+    # The fixture layout has two sections, so the second starts a new letter.
+    assert page_of == {"lead": "A1", "more": "B1"}
+    edition_row = (
+        await _rows(session, "SELECT page_count FROM editions WHERE id = :id", id=edition)
+    )[0]
+    assert edition_row["page_count"] == 2
