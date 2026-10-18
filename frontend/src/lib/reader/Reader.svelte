@@ -167,24 +167,6 @@
 		};
 	}
 
-	/**
-	 * Double-click is the missing gesture: frame the sheet (or the spread) under
-	 * the pointer, and double-click again to step back out. The camera only knew
-	 * "the shelf" and "one group", so a reader could not aim at a set of pages.
-	 */
-	function onDoubleClick(event: MouseEvent) {
-		const hit = document.elementFromPoint(event.clientX, event.clientY);
-		const sheet = hit?.closest('[id^="page-"]');
-		const key = sheet?.id.replace(/^page-/, '');
-		if (!key) return;
-		const index = desk.groups.findIndex((group) => group.keys.includes(key));
-		if (index < 0) return;
-		const entering = stop === 'shelf' || index !== gi;
-		gi = index;
-		stop = entering ? 'group' : 'shelf';
-		land(false);
-	}
-
 	function land(keepScale: boolean) {
 		if (stop === 'shelf') {
 			moveTo(centreOn(null, keepScale ? Math.max(cam.s, framing(null).s) : framing(null).s));
@@ -624,7 +606,6 @@
 			onpointerdown={onPointerDown}
 			onpointermove={onPointerMove}
 			onpointerup={onPointerUp}
-			ondblclick={onDoubleClick}
 			onpointercancel={() => (drag = null)}
 			onwheel={onWheel}
 			role="application"
