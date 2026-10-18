@@ -28,7 +28,24 @@ prints none.
 - **The request restated:** "four items are eligible and the cap is twenty, so
   print four."
 
-## Two candidate sites
+## Root cause (measured)
+
+Neither candidate site. The rows come from `compose.py:376-395`: an item the
+layout solver cannot place becomes a cut with `{section: <key>}` — identical to
+the observed reason, including the missing block key.
+
+The algorithm is correct there; the *plan* is not. A page has 37 rows, the solver
+reserves `MASTHEAD_ROWS` 6 plus `SECTION_BAND_ROWS` 4, and the section's block
+spans 12 columns. Each of the four items is a full-length article, so each needs
+more rows than the 27 that remain, `plan.dropped` holds all four, and the paper
+prints nothing. `compose.py:304` says it plainly: "Slice 3 places whole stories".
+
+So the fix is story splitting — `TASK-DK0019-composer-slice-4a-split` — not a cap
+change. Corrections to earlier notes: the payload key is `body`, not `blocks`
+(my query looked for the wrong key and "zero blocks" was my error), the pipeline
+cap at `pipeline.py:216` is correct, and block assignment accepts these items.
+
+## Superseded candidates
 
 1. `backend/app/services/compose.py:323-331` — items a section selected but no
    block accepted are cut as `cut_cap`. Its comment says the block is named, but
