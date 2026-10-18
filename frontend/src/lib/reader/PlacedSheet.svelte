@@ -65,7 +65,7 @@
 			</p>
 		{/if}
 
-		{#each page.items as { item, placement } (item.position)}
+		{#each page.items as { item, placement } (`${item.sectionKey}:${item.position}`)}
 			{@const part = placement.part ?? 1}
 			{@const jump = jumpLine(item)}
 			<div class="overflow-hidden" style={gridStyle(placement)}>

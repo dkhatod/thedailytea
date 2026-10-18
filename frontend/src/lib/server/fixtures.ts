@@ -331,4 +331,54 @@ export const LIMITED: Edition = {
 	notices: [{ sectionKey: 'games', source: 'X/Twitter', lastSuccessfulAt: '2026-10-11T10:00:00Z' }]
 };
 
-export const FIXTURES: Record<string, Edition> = { demo: DEMO, quiet: QUIET, limited: LIMITED };
+/**
+ * The same paper, placed on a page grid by hand.
+ *
+ * This is a sample for design review, not composer output: the real placements
+ * come from `GET /v1/editions/{id}` once an edition is composed. It exists so the
+ * reader's camera can be looked at without a running backend.
+ */
+const PLACED_PAGES = ['A1', 'A2', 'B1', 'C1', 'D1'];
+
+export const PLACED: Edition = {
+	...DEMO,
+	number: 45,
+	pageCount: PLACED_PAGES.length,
+	geometry: {
+		page: 'a4',
+		columns: 12,
+		gutterPx: 12,
+		widthPx: 794,
+		heightPx: 1123,
+		contentWidthPx: 674,
+		contentHeightPx: 987
+	},
+	typeSpec: { family: 'source-serif-4', weight: 400, sizePx: 17, leadingPx: 26, columnPx: 320 },
+	items: demoItems.map((entry, index) => {
+		const pageIndex = Math.min(PLACED_PAGES.length - 1, Math.floor(index / 3));
+		const slot = index % 3;
+		const wide = slot === 0;
+		const rows = wide ? 12 : 10;
+		return {
+			...entry,
+			placement: {
+				page: PLACED_PAGES[pageIndex],
+				row: pageIndex === 0 ? 6 + slot * 14 : slot * 14,
+				col: wide ? 0 : (slot - 1) * 6,
+				colSpan: wide ? 12 : 6,
+				rowSpan: rows,
+				lines: rows,
+				blockKey: wide ? 'lead' : `block-${slot}`,
+				role: 'main',
+				part: 1,
+				parts: 1,
+				blockStart: 0,
+				blockEnd: Math.max(0, (entry.body?.length ?? 1) - 1),
+				continuesOnPage: null,
+				continuedFromPage: null
+			}
+		};
+	})
+};
+
+export const FIXTURES: Record<string, Edition> = { demo: DEMO, quiet: QUIET, limited: LIMITED, placed: PLACED };

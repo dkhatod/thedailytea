@@ -7,7 +7,7 @@
 	 * in a screen reader. The camera replaces it only once it can measure, so the
 	 * paper never depends on this script.
 	 */
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { EditionPageData } from '../layout/types';
 	import { pageBox, placedPages } from '../layout/page';
 	import EditionPage from '../layout/EditionPage.svelte';
@@ -74,7 +74,11 @@
 
 	const contents = $derived(contentsOf(pages));
 	const sections = $derived([...new Set(pages.map((page) => letterOf(page.key)))]);
-	const activeLetters = $derived(desk.groups[gi] ? lettersOf(desk.groups[gi].keys) : []);
+	// At the shelf nothing is current: the whole paper is in view, so no letter
+	// claims to be where the reader is.
+	const activeLetters = $derived(
+		stop === 'shelf' || !desk.groups[gi] ? [] : lettersOf(desk.groups[gi].keys)
+	);
 	const rangeLabel = $derived(stop === 'shelf' ? 'Shelf' : groupLabel(desk.groups[gi]?.keys ?? []));
 	const isDefault = $derived(isDefaultSettings(settings, saved));
 
@@ -216,7 +220,13 @@
 		const dy = event.clientY - drag.y;
 		const moved = drag.moved;
 		drag = null;
-		if (!moved) return;
+		if (!moved) {
+			// A click is a tap on a sheet: enter the group that carries it.
+			const hit = document.elementFromPoint(event.clientX, event.clientY);
+			const sheet = hit?.closest('[data-page]');
+			if (sheet) jumpTo(sheet.getAttribute('data-page') ?? '');
+			return;
+		}
 		if (zoomed) return;
 		const unit = stepFromDrag(dx, dy, 52);
 		if (unit) step(unit.dx, unit.dy);
@@ -272,23 +282,34 @@
 		saved = parseSettings(localStorage.getItem(STORAGE_KEY), first);
 		settings = { ...saved };
 		if (settings.pace === 'magazine') stop = 'group';
-
-		const measure = () => {
-			if (!host) return;
-			viewport = { w: host.clientWidth, h: host.clientHeight };
-			land(false);
-		};
 		mounted = true;
-		measure();
-
-		const observer = new ResizeObserver(measure);
-		if (host) observer.observe(host);
 		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	});
 
-		return () => {
-			observer.disconnect();
-			window.removeEventListener('keydown', onKey);
+	// Measure only once the element exists. `onMount` cannot do it: the camera's
+	// host is bound inside the branch that renders after `mounted` flips, so at
+	// mount time it is still null and the opening fit never runs. An effect sees
+	// the element the frame it appears.
+	$effect(() => {
+		const element = host;
+		if (!element) return;
+		const measure = () => {
+			viewport = { w: element.clientWidth, h: element.clientHeight };
 		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
+		return () => observer.disconnect();
+	});
+
+	// Fit on the first real measurement and on a resize, and never over a reader's
+	// own zoom: the reads inside `land` are untracked so this effect depends on the
+	// viewport alone. Tracking them would re-fit on every page turn and wipe the
+	// sticky zoom the reader set.
+	$effect(() => {
+		if (viewport.w === 0 || viewport.h === 0) return;
+		untrack(() => land(false));
 	});
 
 	// A page turn animates; a pan must not, or the paper would lag the hand.
