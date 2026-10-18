@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from sqlalchemy import text
 
-from app.core.reader import DEFAULT_PREFS, ReaderPrefs
+from app.core.reader_prefs import DEFAULT_PREFS, ReaderPrefs
 from app.repositories.base import BaseRepository
 
 # One literal per statement, never adjacent literals: an implicit concatenation

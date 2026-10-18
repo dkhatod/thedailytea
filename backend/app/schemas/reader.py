@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.core.reader import ReaderPrefs
+from app.core.reader_prefs import ReaderPrefs
 
 
 class ReaderPrefsPayload(BaseModel):

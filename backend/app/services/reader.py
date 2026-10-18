@@ -11,7 +11,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.reader import ReaderPrefs
+from app.core.reader_prefs import ReaderPrefs
 from app.repositories.reader import ReaderPrefsRepository
 
 
