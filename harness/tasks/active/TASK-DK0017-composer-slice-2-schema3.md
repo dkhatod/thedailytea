@@ -4,7 +4,7 @@ title: "Composer slice 2: schema 3 stores the placement"
 owner: "Dhruv Khatod"
 branch: "feat/composer-measurement"
 base: "0d93ad6"        # stacked on TASK-DK0016, itself stacked on TASK-DK0015
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"
 depends_on: ["TASK-DK0015", "TASK-DK0016"]
 created: "2026-10-18"
@@ -122,11 +122,10 @@ constraints, not code promises.
   evidence: downgrade/upgrade cycle, then `gen_schema_doc.py --check` reports up to date.
 
 ## Blockers
-- The slow test `test_main.py::test_readyz_reports_200_against_a_real_database`
-  fails on this machine only because it connects to the shared Supabase database
-  from `.env`, which is at revision 5. CI boots its own database at head. Not a
-  code defect; not fixed locally because migrating a shared database is not mine
-  to do unasked.
+- none. (The `readyz` slow test failed on this machine only because it reads
+  `DATABASE_URL` from `.env`, which points at the shared Supabase database; with
+  the owner's approval migration 0006 was applied there and `make verify-full`
+  now passes end to end: 583 passed, 6 skipped.)
 
 ## Terminal Status
 - **Current state:** IN_PROGRESS — code and tests pass; awaiting gate.
