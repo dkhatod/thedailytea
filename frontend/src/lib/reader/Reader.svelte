@@ -319,8 +319,15 @@
 		void gi;
 		void settings.pace;
 		void settings.pages;
-		const still = settings.motion === 'reduce' || settings.turn === 'none';
-		animating = !still;
+		const still = settings.turn === 'none';
+		// `auto` follows the system setting, because reduced motion is an access
+		// need, not a taste. The anti-goal is motion that cannot be turned off.
+		const reduce =
+			settings.motion === 'reduce' ||
+			(settings.motion === 'auto' &&
+				typeof window !== 'undefined' &&
+				window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+		animating = !still && !reduce;
 		clearTimeout(animationTimer);
 		animationTimer = setTimeout(() => (animating = false), 480);
 	});
