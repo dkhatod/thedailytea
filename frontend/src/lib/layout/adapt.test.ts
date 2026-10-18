@@ -231,3 +231,105 @@ describe('blocksFrom', () => {
 		expect(blocksFrom([])).toBeUndefined();
 	});
 });
+
+describe('the frozen page reaches the reader', () => {
+	const detail = {
+		id: 'e1',
+		profile_id: 'p1',
+		number: 42,
+		composed_at: '2026-10-18T06:00:00Z',
+		status: 'ready',
+		frozen_layout: { schema: 3, name: 'The Daily', sections: [] },
+		frozen_sources: {},
+		cut_window_count: 0,
+		cut_seen_count: 0,
+		page_count: 2,
+		geometry: {
+			page: 'a4',
+			columns: 12,
+			gutter_px: 12,
+			width_px: 794,
+			height_px: 1123,
+			content_width_px: 674,
+			content_height_px: 987
+		},
+		type_spec: { family: 'source-serif-4', weight: 400, size_px: 17, leading_px: 26, column_px: 320 },
+		items: [
+			{
+				section_key: 'front',
+				position: 0,
+				title: 'A lead',
+				url: null,
+				reasons: [],
+				item_version_id: 'v1',
+				page: 'A1',
+				row: 6,
+				col: 0,
+				col_span: 12,
+				row_span: 20,
+				lines: 20,
+				block_key: 'lead',
+				role: 'main',
+				part: 1,
+				parts: 2,
+				block_start: 0,
+				block_end: 1,
+				continues_on_page: 'A2',
+				continued_from_page: null
+			}
+		]
+	} as unknown as Parameters<typeof toEdition>[0];
+
+	it('maps the placement so a page can be drawn, not guessed', () => {
+		const edition = toEdition(detail);
+		expect(edition.items[0].placement).toEqual({
+			page: 'A1',
+			row: 6,
+			col: 0,
+			colSpan: 12,
+			rowSpan: 20,
+			lines: 20,
+			blockKey: 'lead',
+			role: 'main',
+			part: 1,
+			parts: 2,
+			blockStart: 0,
+			blockEnd: 1,
+			continuesOnPage: 'A2',
+			continuedFromPage: null
+		});
+	});
+
+	it('maps the version id a margin mark anchors to', () => {
+		expect(toEdition(detail).items[0].itemVersionId).toBe('v1');
+	});
+
+	it('maps the page count, the box and the type spec', () => {
+		const edition = toEdition(detail);
+		expect(edition.pageCount).toBe(2);
+		expect(edition.geometry?.contentWidthPx).toBe(674);
+		expect(edition.typeSpec?.leadingPx).toBe(26);
+	});
+
+	it('treats a row with no page as unplaced rather than drawing it at page ""', () => {
+		const unplaced = {
+			...detail,
+			items: [{ ...detail.items[0], page: null }]
+		} as unknown as Parameters<typeof toEdition>[0];
+		expect(toEdition(unplaced).items[0].placement).toBeUndefined();
+	});
+
+	it('leaves an older API without a grid on the flow layout', () => {
+		const old = {
+			...detail,
+			page_count: null,
+			geometry: null,
+			type_spec: null,
+			items: [{ section_key: 'front', position: 0, title: 'A lead', url: null, reasons: [] }]
+		} as unknown as Parameters<typeof toEdition>[0];
+		const edition = toEdition(old);
+		expect(edition.geometry).toBeUndefined();
+		expect(edition.pageCount).toBeUndefined();
+		expect(edition.items[0].placement).toBeUndefined();
+	});
+});

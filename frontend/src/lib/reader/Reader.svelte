@@ -8,11 +8,13 @@
 	 * paper never depends on this script.
 	 */
 	import { onMount, untrack } from 'svelte';
-	import type { EditionPageData } from '../layout/types';
+	import type { EditionItem, EditionPageData } from '../layout/types';
 	import { pageBox, placedPages } from '../layout/page';
 	import EditionPage from '../layout/EditionPage.svelte';
+	import ArticleReader from './ArticleReader.svelte';
 	import PlacedSheet from './PlacedSheet.svelte';
 	import ReaderToolbar from './ReaderToolbar.svelte';
+	import type { Mark } from './marks';
 	import { deskLayout } from './desk';
 	import {
 		FIT_PAD,
@@ -163,6 +165,10 @@
 	}
 
 	function escape() {
+		if (openItem) {
+			closeArticle();
+			return;
+		}
 		if (stop === 'group' && zoomed) {
 			settleToFit();
 			return;
@@ -198,6 +204,108 @@
 	}
 
 	let saveState = $state<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+
+	// ---- the article reader (docs/reader-design.md §7) ----
+	let openItem = $state<EditionItem | null>(null);
+	let marks = $state<Mark[]>([]);
+
+	interface MarkDto {
+		id: string;
+		block_index: number;
+		start_offset: number;
+		end_offset: number;
+		quote: string;
+		colour: string;
+		note: string | null;
+	}
+
+	function asMark(dto: MarkDto): Mark {
+		return {
+			id: dto.id,
+			blockIndex: dto.block_index,
+			startOffset: dto.start_offset,
+			endOffset: dto.end_offset,
+			quote: dto.quote,
+			colour: dto.colour,
+			note: dto.note
+		};
+	}
+
+	async function openArticle(item: EditionItem) {
+		openItem = item;
+		marks = [];
+		if (!item.itemVersionId) return;
+		try {
+			const response = await fetch(`/api/highlights/${item.itemVersionId}`);
+			if (!response.ok) return;
+			const body = (await response.json()) as { items?: MarkDto[] };
+			marks = (body.items ?? []).map(asMark);
+		} catch {
+			// Losing the marks must not stop the reading.
+		}
+	}
+
+	function closeArticle() {
+		openItem = null;
+	}
+
+	async function createMark(mark: Omit<Mark, 'id'>) {
+		const item = openItem;
+		if (!item?.itemVersionId) return;
+		try {
+			const response = await fetch(`/api/highlights/${item.itemVersionId}`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					block_index: mark.blockIndex,
+					start_offset: mark.startOffset,
+					end_offset: mark.endOffset,
+					quote: mark.quote,
+					colour: mark.colour,
+					note: mark.note
+				})
+			});
+			if (!response.ok) return;
+			const saved = asMark((await response.json()) as MarkDto);
+			// 200 means the reader already had this range; keep one copy.
+			marks = [...marks.filter((m) => m.id !== saved.id), saved].sort(
+				(a, b) => a.blockIndex - b.blockIndex || a.startOffset - b.startOffset
+			);
+		} catch {
+			// The overlay keeps working; the mark simply did not reach the server.
+		}
+	}
+
+	async function noteMark(id: string, note: string) {
+		const item = openItem;
+		if (!item?.itemVersionId) return;
+		try {
+			const response = await fetch(`/api/highlights/${item.itemVersionId}?id=${id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ note })
+			});
+			if (!response.ok) return;
+			const saved = asMark((await response.json()) as MarkDto);
+			marks = marks.map((mark) => (mark.id === saved.id ? saved : mark));
+		} catch {
+			// Same: the note stays on screen until the page is reloaded.
+		}
+	}
+
+	async function deleteMark(id: string) {
+		const item = openItem;
+		if (!item?.itemVersionId) return;
+		try {
+			const response = await fetch(`/api/highlights/${item.itemVersionId}?id=${id}`, {
+				method: 'DELETE'
+			});
+			if (!response.ok) return;
+			marks = marks.filter((mark) => mark.id !== id);
+		} catch {
+			// Leave the mark; it is still in the database.
+		}
+	}
 
 	async function saveDefault() {
 		saved = { ...settings };
@@ -258,8 +366,19 @@
 		const moved = drag.moved;
 		drag = null;
 		if (!moved) {
-			// A click is a tap on a sheet: enter the group that carries it.
 			const hit = document.elementFromPoint(event.clientX, event.clientY);
+			// A headline is the handle you pull to read (docs/reader-design.md §7);
+			// anywhere else on a sheet enters the group that carries it.
+			const cell = hit?.closest('[data-item]');
+			const headline = hit?.closest('h1, h2, h3');
+			if (cell && headline) {
+				const key = cell.getAttribute('data-item') ?? '';
+				const found = edition.items.find(
+					(candidate) => `${candidate.sectionKey}:${candidate.position}` === key
+				);
+				if (found) void openArticle(found);
+				return;
+			}
 			const sheet = hit?.closest('[data-page]');
 			if (sheet) jumpTo(sheet.getAttribute('data-page') ?? '');
 			return;
@@ -374,7 +493,18 @@
 	});
 </script>
 
-{#if !mounted || pages.length === 0 || grid === null}
+{#if openItem}
+	<ArticleReader
+		item={openItem}
+		{marks}
+		textSize={settings.textSize}
+		onClose={closeArticle}
+		onTextSize={(direction) => (settings = { ...settings, textSize: stepTextSize(settings.textSize, direction) })}
+		onCreate={createMark}
+		onNote={noteMark}
+		onDelete={deleteMark}
+	/>
+{:else if !mounted || pages.length === 0 || grid === null}
 	<!-- No JavaScript, an edition composed before schema 3, or the first frame:
 	     the whole edition, readable, in reading order. -->
 	<EditionPage {...data} />

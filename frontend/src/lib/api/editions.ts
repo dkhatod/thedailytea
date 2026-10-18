@@ -40,6 +40,23 @@ export interface EditionItemEntryDto {
 	author?: string | null;
 	/** `payload.image`: `{url, alt?}`. */
 	image?: Record<string, unknown> | null;
+	/** The version a mark in the margin is anchored to (ADR-0014). */
+	item_version_id?: string | null;
+	/** Where the composer put this row (ADR-0013). Absent before schema 3. */
+	page?: string | null;
+	row?: number | null;
+	col?: number | null;
+	col_span?: number | null;
+	row_span?: number | null;
+	lines?: number | null;
+	block_key?: string | null;
+	role?: string | null;
+	part?: number | null;
+	parts?: number | null;
+	block_start?: number | null;
+	block_end?: number | null;
+	continues_on_page?: string | null;
+	continued_from_page?: string | null;
 }
 
 /** `GET /v1/editions/{id}`. */
@@ -54,4 +71,8 @@ export interface EditionDetailDto {
 	cut_window_count: number;
 	cut_seen_count: number;
 	items: EditionItemEntryDto[];
+	/** The frozen page grid (ADR-0013). Absent on editions before schema 3. */
+	page_count?: number | null;
+	geometry?: Record<string, unknown> | null;
+	type_spec?: Record<string, unknown> | null;
 }

@@ -6,7 +6,11 @@
  * else the Reader draws (platform, byline, summary, body, image, type) is
  * optional on `EditionItem` and simply absent until the API supplies it.
  */
-import type { EditionDetailDto, EditionSummaryDto } from '../api/editions';
+import type {
+	EditionDetailDto,
+	EditionItemEntryDto,
+	EditionSummaryDto
+} from '../api/editions';
 import type {
 	BodyBlock,
 	Edition,
@@ -15,7 +19,10 @@ import type {
 	FrozenLayout,
 	ItemImage,
 	LayoutSection,
-	Reason
+	PageGeometry,
+	Placement,
+	Reason,
+	TypeSpec
 } from './types';
 
 export const DEFAULT_PAPER_NAME = 'The Daily Tea';
@@ -151,7 +158,9 @@ export function toEdition(detail: EditionDetailDto, options: AdaptOptions = {}):
 			summary: text(entry.summary) ?? undefined,
 			body: blocksFrom(entry.body),
 			image: imageFrom(entry.image, entry.title),
-			reasons
+			reasons,
+			itemVersionId: text(entry.item_version_id) ?? undefined,
+			placement: placementFrom(entry)
 		};
 	});
 	return {
@@ -162,7 +171,10 @@ export function toEdition(detail: EditionDetailDto, options: AdaptOptions = {}):
 		timezone,
 		status: detail.status === 'partial' ? 'partial' : 'ready',
 		layout: layoutFrom(detail.frozen_layout),
-		items
+		items,
+		pageCount: detail.page_count ?? undefined,
+		geometry: geometryFrom(detail.geometry),
+		typeSpec: typeSpecFrom(detail.type_spec)
 	};
 }
 
@@ -186,5 +198,69 @@ export function neighbours(
 	return {
 		previous: older[0] ? link(older[0]) : null,
 		next: newer[0] ? link(newer[0]) : null
+	};
+}
+
+/**
+ * The stored placement, or undefined when the API sent none.
+ *
+ * A row without a page is not a placement: `page` is what the reader groups by,
+ * so an older API that omits the block leaves the edition on the flow layout
+ * rather than drawing it at page "".
+ */
+function placementFrom(entry: EditionItemEntryDto): Placement | undefined {
+	const page = text(entry.page);
+	if (!page) return undefined;
+	return {
+		page,
+		row: entry.row ?? 0,
+		col: entry.col ?? 0,
+		colSpan: entry.col_span ?? 1,
+		rowSpan: entry.row_span ?? 1,
+		lines: entry.lines ?? entry.row_span ?? 1,
+		blockKey: entry.block_key ?? null,
+		role: entry.role ?? null,
+		part: entry.part ?? null,
+		parts: entry.parts ?? null,
+		blockStart: entry.block_start ?? null,
+		blockEnd: entry.block_end ?? null,
+		continuesOnPage: entry.continues_on_page ?? null,
+		continuedFromPage: entry.continued_from_page ?? null
+	};
+}
+
+function numberOf(value: unknown): number | undefined {
+	return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function geometryFrom(raw: Record<string, unknown> | null | undefined): PageGeometry | undefined {
+	if (!raw) return undefined;
+	const widthPx = numberOf(raw.width_px);
+	const heightPx = numberOf(raw.height_px);
+	const contentWidthPx = numberOf(raw.content_width_px);
+	const contentHeightPx = numberOf(raw.content_height_px);
+	if (widthPx === undefined || heightPx === undefined) return undefined;
+	return {
+		page: text(raw.page) ?? 'a4',
+		columns: numberOf(raw.columns) ?? 12,
+		gutterPx: numberOf(raw.gutter_px) ?? 12,
+		widthPx,
+		heightPx,
+		contentWidthPx: contentWidthPx ?? widthPx,
+		contentHeightPx: contentHeightPx ?? heightPx
+	};
+}
+
+function typeSpecFrom(raw: Record<string, unknown> | null | undefined): TypeSpec | undefined {
+	if (!raw) return undefined;
+	const sizePx = numberOf(raw.size_px);
+	const leadingPx = numberOf(raw.leading_px);
+	if (sizePx === undefined || leadingPx === undefined) return undefined;
+	return {
+		family: text(raw.family) ?? 'serif',
+		weight: numberOf(raw.weight) ?? 400,
+		sizePx,
+		leadingPx,
+		columnPx: numberOf(raw.column_px) ?? 0
 	};
 }

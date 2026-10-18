@@ -123,6 +123,8 @@ export interface EditionItem {
 	reasons: Reason[];
 	/** Where the composer put this item. Absent before schema 3 (see `Placement`). */
 	placement?: Placement;
+	/** The item version, which is what a margin mark is anchored to (ADR-0014). */
+	itemVersionId?: string;
 }
 
 /** The closed set of body block kinds the RSS plugin emits (ADR-0010 §1). */

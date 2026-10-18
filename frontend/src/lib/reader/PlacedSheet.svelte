@@ -72,7 +72,11 @@
 		{#each page.items as { item, placement } (`${item.sectionKey}:${item.position}`)}
 			{@const part = placement.part ?? 1}
 			{@const jump = jumpLine(item)}
-			<div class="overflow-hidden" style={gridStyle(placement)}>
+			<div
+				class="overflow-hidden"
+				style={gridStyle(placement)}
+				data-item={`${item.sectionKey}:${item.position}`}
+			>
 				{#if part > 1 || placement.blockStart !== null}
 					<!-- A placement that names its own text prints only that range
 					     (ADR-0013 §11). Drawing the whole body would print the story twice. -->
