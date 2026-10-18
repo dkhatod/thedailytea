@@ -68,6 +68,12 @@
 	let cam = $state<Camera>({ x: 0, y: 0, s: 1 });
 	let viewport = $state<Viewport>({ w: 1440, h: 900 });
 	let animating = $state(false);
+	/**
+	 * A magazine spread is turned, everything else is travelled to. The flip is
+	 * its own animation on a wrapper, because a keyframe on the world itself
+	 * would overwrite its inline translate3d/scale and lose the camera.
+	 */
+	let flipping = $state(false);
 	let host = $state<HTMLDivElement | null>(null);
 
 	const desk = $derived(
@@ -512,8 +518,14 @@
 				typeof window !== 'undefined' &&
 				window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 		animating = !still && !reduce;
+		flipping = animating && settings.pace === 'magazine' && settings.pages === 2;
 		clearTimeout(animationTimer);
-		if (animating) animationTimer = setTimeout(() => (animating = false), 480);
+		if (animating) {
+			animationTimer = setTimeout(() => {
+				animating = false;
+				flipping = false;
+			}, 480);
+		}
 		cam = next;
 	}
 </script>
@@ -594,6 +606,7 @@
 				style="opacity: {veil.opacity}; transition: opacity 340ms ease; background: radial-gradient(ellipse {veil.rx}px {veil.ry}px at {veil.x}px {veil.y}px, rgba(0, 0, 0, 0) 66%, rgba(11, 8, 5, 0.84) 132%);"
 			></div>
 
+			<div class="world-flip" class:is-flip={flipping}>
 			<div
 				class="absolute top-0 left-0 origin-top-left"
 				class:transition-transform={animating}
@@ -626,6 +639,7 @@
 					{/if}
 				{/each}
 			</div>
+			</div>
 		</div>
 
 		<p
@@ -637,3 +651,36 @@
 		</p>
 	</div>
 {/if}
+
+<style>
+	/* The wrapper exists only to be flipped. It is the same box as the canvas,
+	   so sheet coordinates are untouched. */
+	.world-flip {
+		position: absolute;
+		inset: 0;
+		transform-origin: left center;
+		transform-style: preserve-3d;
+	}
+
+	.world-flip.is-flip {
+		animation: page-flip 480ms cubic-bezier(0.33, 0, 0.24, 1);
+	}
+
+	@keyframes page-flip {
+		0% {
+			transform: perspective(2400px) rotateY(0deg);
+		}
+		42% {
+			transform: perspective(2400px) rotateY(-11deg) scaleX(0.965);
+		}
+		100% {
+			transform: perspective(2400px) rotateY(0deg);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.world-flip.is-flip {
+			animation: none;
+		}
+	}
+</style>
