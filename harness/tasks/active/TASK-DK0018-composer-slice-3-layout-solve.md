@@ -4,7 +4,7 @@ title: "Composer slice 3: the layout solve places the page"
 owner: "Dhruv Khatod"
 branch: "feat/composer-layout"
 base: "34aabe7"        # stacked on TASK-DK0017
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"
 depends_on: ["TASK-DK0015", "TASK-DK0016", "TASK-DK0017"]
 created: "2026-10-18"
