@@ -4,7 +4,7 @@ title: "Reader slice R3b: the article reader and its marks"
 owner: "Dhruv Khatod"
 branch: "feat/reader-shell"
 base: "e664aca41e476ae9fdf316e4564a35537778001d"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0024"]        # e.g. ["TASK-041"]
 created: "2026-10-18"
