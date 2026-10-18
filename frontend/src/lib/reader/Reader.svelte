@@ -87,7 +87,14 @@
 			// stop it collapsed to a single column — a newspaper again.
 			settings.pace === 'magazine'
 				? { columns: Math.max(1, pages.length), gap: 0, joinPairs: settings.pages === 2 }
-				: { gap: 64 }
+				: {
+						// A two-column desk of five sheets is three rows tall, and the
+						// shelf fit is height-bound: the contact sheet landed at 0.20 and
+						// the paper read as far away. Three columns on a big paper keeps
+						// rows down so the shelf can be big enough to aim at.
+						columns: pages.length > 4 ? 3 : 2,
+						gap: 64
+					}
 		)
 	);
 
