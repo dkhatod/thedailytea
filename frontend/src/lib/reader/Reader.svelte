@@ -152,10 +152,10 @@
 
 	function land(keepScale: boolean) {
 		if (stop === 'shelf') {
-			cam = centreOn(null, keepScale ? Math.max(cam.s, framing(null).s) : framing(null).s);
+			moveTo(centreOn(null, keepScale ? Math.max(cam.s, framing(null).s) : framing(null).s));
 			return;
 		}
-		cam = centreOn(gi, keepScale ? Math.max(cam.s, framing(gi).s) : framing(gi).s);
+		moveTo(centreOn(gi, keepScale ? Math.max(cam.s, framing(gi).s) : framing(gi).s));
 	}
 
 	function goGroup(index: number, keepScale = zoomed) {
@@ -197,13 +197,13 @@
 	}
 
 	function settleToFit() {
-		cam = framing(stop === 'shelf' ? null : gi);
+		moveTo(framing(stop === 'shelf' ? null : gi));
 	}
 
 	function zoomBy(direction: -1 | 1) {
 		const anchor = { x: viewport.w / 2, y: viewport.h / 2 };
 		const zoomedCam = anchorZoom(cam, direction > 0 ? 1.25 : 0.8, anchor);
-		cam = settle(clampZoom(zoomedCam, fitCamera.s), fitCamera);
+		moveTo(settle(clampZoom(zoomedCam, fitCamera.s), fitCamera));
 	}
 
 	function setPages(count: 1 | 2) {
@@ -417,7 +417,7 @@
 			event.preventDefault();
 			const anchor = { x: event.clientX, y: event.clientY };
 			const zoomedCam = anchorZoom(cam, event.deltaY < 0 ? 1.08 : 0.92, anchor);
-			cam = settle(clampZoom(zoomedCam, fitCamera.s), fitCamera);
+			moveTo(settle(clampZoom(zoomedCam, fitCamera.s), fitCamera));
 			return;
 		}
 		if (zoomed) return;
@@ -494,11 +494,15 @@
 
 	// A page turn animates; a pan must not, or the paper would lag the hand.
 	let animationTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => {
-		void stop;
-		void gi;
-		void settings.pace;
-		void settings.pages;
+
+	/**
+	 * Move the camera *and* say a transition is happening, in that order.
+	 *
+	 * The flag has to be set before the transform changes. Doing it in an
+	 * `$effect` ran after the new transform was committed, so the transition
+	 * class arrived a tick late and no turn ever animated.
+	 */
+	function moveTo(next: Camera) {
 		const still = settings.turn === 'none';
 		// `auto` follows the system setting, because reduced motion is an access
 		// need, not a taste. The anti-goal is motion that cannot be turned off.
@@ -509,8 +513,9 @@
 				window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 		animating = !still && !reduce;
 		clearTimeout(animationTimer);
-		animationTimer = setTimeout(() => (animating = false), 480);
-	});
+		if (animating) animationTimer = setTimeout(() => (animating = false), 480);
+		cam = next;
+	}
 </script>
 
 {#if openItem}
