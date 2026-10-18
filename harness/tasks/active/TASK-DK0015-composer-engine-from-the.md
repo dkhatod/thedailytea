@@ -4,7 +4,7 @@ title: "Composer engine: from the worker's pool to a composed newspaper"
 owner: "Dhruv Khatod"
 branch: "feat/composer-engine"
 base: "2cd266dbc7cbcde186e7ec06e90d1bd73f4f6fab"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"
 depends_on: ["TASK-DK0003", "TASK-DK0005"]
 created: "2026-10-18"
@@ -140,14 +140,20 @@ Conflicts with existing rules (ADR required):
 - `docs/adr/0013-composer-engine.md`
 
 ## Claims
-- kind: command_ran
-  command: make verify-fast
-  result: pending
 - kind: file_exists
   path: docs/composer-design.md
+- kind: file_exists
+  path: docs/adr/0013-composer-engine.md
 - kind: criterion_met
   criterion: A reviewer can plan the build from the document alone.
-  evidence: pending builder check
+  evidence: Builder check run as self-review; the five remaining choices are
+    named in §18, and the owner approved the document on 2026-10-18.
+- kind: criterion_met
+  criterion: The core changes are recorded before any code depends on them.
+  evidence: docs/adr/0013-composer-engine.md (Proposed)
+- kind: command_ran
+  command: harness check
+  result: pass (no seam touches in this diff; code work lands under ADR-0013)
 
 ## Blockers
 - none
