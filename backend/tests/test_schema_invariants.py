@@ -431,3 +431,193 @@ async def test_json_columns_are_jsonb(session: AsyncSession) -> None:
         .all()
     )
     assert offenders == [], f"columns must be jsonb, not json: {offenders}"
+
+
+# --- Schema 3: the edition row is the page (ADR-0013) -----------------------
+
+
+async def _insert_placement(
+    session: AsyncSession,
+    *,
+    edition_id: uuid.UUID,
+    user_id: uuid.UUID,
+    version_id: uuid.UUID,
+    position: int = 0,
+    page: str | None = "A1",
+    row: int | None = 0,
+    col: int | None = 0,
+    col_span: int | None = 4,
+    row_span: int | None = 3,
+    block_key: str | None = "lead",
+    role: str | None = "main",
+    part: int | None = None,
+    parts: int | None = None,
+    continues_on_page: str | None = None,
+) -> uuid.UUID | None:
+    return await session.scalar(
+        text(
+            "INSERT INTO edition_items"
+            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
+            "  page, row, col, col_span, row_span, block_key, role, part, parts,"
+            "  continues_on_page, lines)"
+            " VALUES (:e, 'front', :p, :v, CAST(:r AS jsonb), :u,"
+            "  :page, :row, :col, :cs, :rs, :bk, :role, :part, :parts, :cont, 42)"
+            " RETURNING id"
+        ),
+        {
+            "e": edition_id,
+            "p": position,
+            "v": version_id,
+            "r": _REASONS,
+            "u": user_id,
+            "page": page,
+            "row": row,
+            "col": col,
+            "cs": col_span,
+            "rs": row_span,
+            "bk": block_key,
+            "role": role,
+            "part": part,
+            "parts": parts,
+            "cont": continues_on_page,
+        },
+    )
+
+
+async def test_a_complete_placement_is_accepted(session: AsyncSession) -> None:
+    """The normal schema-3 row: a cell, a block, a role."""
+    user_id = await make_user(session)
+    ids = await _seed_paper(session, user_id)
+    inserted = await _insert_placement(
+        session, edition_id=ids["edition_id"], user_id=user_id, version_id=ids["version_id"]
+    )
+    assert inserted is not None
+
+
+async def test_a_schema_2_row_with_no_placement_is_accepted(session: AsyncSession) -> None:
+    """Editions composed before pagination existed must keep working.
+
+    This is why every placement column is nullable: a `NOT NULL` would have
+    forced coordinates onto history that was never composed with any.
+    """
+    user_id = await make_user(session)
+    ids = await _seed_paper(session, user_id)
+    inserted = await _insert_placement(
+        session,
+        edition_id=ids["edition_id"],
+        user_id=user_id,
+        version_id=ids["version_id"],
+        page=None,
+        row=None,
+        col=None,
+        col_span=None,
+        row_span=None,
+        block_key=None,
+        role=None,
+    )
+    assert inserted is not None
+
+
+async def test_a_half_placement_is_rejected(session: AsyncSession) -> None:
+    """A page with no cell would be drawn by guessing. The CHECK forbids it."""
+    user_id = await make_user(session)
+    ids = await _seed_paper(session, user_id)
+    await _expect_violation(
+        session,
+        text(
+            "INSERT INTO edition_items"
+            " (edition_id, section_key, position, item_version_id, reasons, user_id, page)"
+            " VALUES (:e, 'front', 0, :v, CAST(:r AS jsonb), :u, 'A1')"
+        ),
+        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
+    )
+
+
+@pytest.mark.parametrize("bad_page", ["A", "a1", "1A", "AAAA1", "A1234", "A 1"])
+async def test_page_references_have_one_shape(session: AsyncSession, bad_page: str) -> None:
+    """The jump line prints this string, so its shape is a database rule."""
+    user_id = await make_user(session)
+    ids = await _seed_paper(session, user_id)
+    await _expect_violation(
+        session,
+        text(
+            "INSERT INTO edition_items"
+            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
+            "  page, row, col, col_span, row_span, block_key, role)"
+            " VALUES (:e, 'front', 0, :v, CAST(:r AS jsonb), :u, :p, 0, 0, 4, 3,"
+            "  'lead', 'main')"
+        ),
+        {
+            "e": ids["edition_id"],
+            "v": ids["version_id"],
+            "r": _REASONS,
+            "u": user_id,
+            "p": bad_page,
+        },
+    )
+
+
+async def test_a_split_must_be_numbered_within_itself(session: AsyncSession) -> None:
+    """`2 of 3` must not become `4 of 3`: the reader would look for a page."""
+    user_id = await make_user(session)
+    ids = await _seed_paper(session, user_id)
+    await _expect_violation(
+        session,
+        text(
+            "INSERT INTO edition_items"
+            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
+            "  page, row, col, col_span, row_span, block_key, role, part, parts)"
+            " VALUES (:e, 'front', 0, :v, CAST(:r AS jsonb), :u, 'A1', 0, 0, 4, 3,"
+            "  'lead', 'main', 4, 3)"
+        ),
+        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
+    )
+
+
+async def test_the_role_set_is_closed(session: AsyncSession) -> None:
+    """`role` says why a piece is on the page, so new values need a decision."""
+    user_id = await make_user(session)
+    ids = await _seed_paper(session, user_id)
+    await _expect_violation(
+        session,
+        text(
+            "INSERT INTO edition_items"
+            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
+            "  page, row, col, col_span, row_span, block_key, role)"
+            " VALUES (:e, 'front', 0, :v, CAST(:r AS jsonb), :u, 'A1', 0, 0, 4, 3,"
+            "  'lead', 'sidebar')"
+        ),
+        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
+    )
+
+
+async def test_layout_schema_is_derived_from_the_frozen_layout(session: AsyncSession) -> None:
+    """No writer can set it, so it cannot disagree with the JSON it describes."""
+    user_id = await make_user(session)
+    ids = await _seed_paper(session, user_id)  # seeds frozen_layout '{"schema": 1}'
+    derived = await session.scalar(
+        text("SELECT layout_schema FROM editions WHERE id = :e"), {"e": ids["edition_id"]}
+    )
+    assert derived == 1
+
+    profile_id = await session.scalar(
+        text(
+            "INSERT INTO profiles (user_id, name, schedule, layout)"
+            " VALUES (:u, 'P2', '{\"schema\": 1}', '{\"schema\": 3}') RETURNING id"
+        ),
+        {"u": user_id},
+    )
+    edition_id = await session.scalar(
+        text(
+            "INSERT INTO editions"
+            " (profile_id, number, local_date, composed_at, trigger, status,"
+            "  frozen_layout, frozen_sources, composer_version, user_id)"
+            " VALUES (:p, 1, current_date, now(), 'manual', 'ready',"
+            "  '{\"schema\": 3}', '{}', 'v2', :u) RETURNING id"
+        ),
+        {"p": profile_id, "u": user_id},
+    )
+    derived = await session.scalar(
+        text("SELECT layout_schema FROM editions WHERE id = :e"), {"e": edition_id}
+    )
+    assert derived == 3

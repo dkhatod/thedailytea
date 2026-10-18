@@ -372,21 +372,31 @@ so a wrong assumption is explainable rather than invisible.
 ## 14. Data model changes
 
 **`editions`** gains: `page_count`, `geometry` (page size and margins),
-`type_spec`, and `layout_schema` (already generated). `frozen_sources` gains
-each source's media `display` preference, so an old edition draws its
-thumbnails the way it was composed.
+`type_spec`, and `layout_schema`. `layout_schema` is a **generated** column
+derived from `frozen_layout ->> 'schema'`, the same way `profiles.layout_schema`
+is derived from `layout`, so a query can ask "which editions predate this
+format" without parsing JSONB and the value cannot disagree with the JSON it
+describes. `frozen_sources` gains each source's media `display` preference, so
+an old edition draws its thumbnails the way it was composed.
 
 **`edition_items`** gains the placement, so the row is the page:
 
 | Column | Meaning |
 |---|---|
 | `page` | `A1`, `B2` — letter plus number, frozen |
-| `row`, `col_span`, `row_span` | position in the page grid |
+| `row`, `col` | top-left cell in the page grid, both 0-based |
+| `col_span`, `row_span` | how many grid columns and rows it covers |
 | `block_key` | which block placed it |
 | `role` | `main`, `filler`, `pull_quote` |
 | `part`, `parts` | `2 of 3`, for continuations |
 | `continues_on_page`, `continued_from_page` | the jump, both directions |
 | `lines` | measured height, for tests and the reader's "why" |
+
+Every placement column is nullable, because editions composed before schema 3
+have no placement and must keep rendering as they always did. A `CHECK` makes
+them all-or-nothing: either the cell, the block and the role are all present, or
+none of them is. `page` values match `^[A-Z]{1,2}[0-9]{1,3}$`, `part <= parts`,
+spans are at least 1, and the grid coordinates are at least 0.
 
 **`edition_cuts`** keeps its shape. New codes only.
 

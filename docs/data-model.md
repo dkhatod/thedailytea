@@ -68,28 +68,26 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   (`schedule`, `manual`, `catchup`), status (`ready` | `partial`), **frozen
   layout**, **frozen source snapshot** (aliases, plugin, settings without
   secrets, and each source's health and failure reason at compose time),
-  composer version, **edition window** (`window_start`, `window_end`), and the
-  per-edition `ceiling` in force at compose time.
-- `edition_items`: placements in this edition. Each row is one of three
-  placement types:
-  - `full` — the item's primary placement. **At most one per item per
-    edition**, enforced by a partial unique index.
-  - `teaser` — a continuation of a `full` placement onto another page (the
-    front-page jump). Carries `points_to_edition_item_id` pointing to the
-    `full` placement.
-  - `blurb` — a directory or pointer entry. Carries
-    `points_to_edition_item_id` pointing to the `full` placement, which must be
-    on a different page.
+  composer version, the cut counters, and — since schema 3 — the page the
+  edition was composed onto: `page_count`, `geometry` (page size and margins),
+  `type_spec`, and `layout_schema` (2 or 3).
+- `edition_items`: placements in this edition, **one row per placement**. Schema
+  3 made the row the page: `page` (`A1`, `B2`), `row` and `col` in the page
+  grid, `col_span` and `row_span`, `block_key`, `role` (`main`, `filler`,
+  `pull_quote`), `part`/`parts` for a split, the jump pointers
+  (`continues_on_page`, `continued_from_page`) and the measured `lines`.
 
-  Fields: edition, `user_id`, section key, page, module index, slot index, item
-  version, placement type, `points_to_edition_item_id` (nullable, self
-  reference), part (`n/N` for split placements, nullable), resolved display
-  options, structured reasons.
+  A story that runs out of room is one item on several rows, one per page it
+  reaches, each carrying its own `part` and the pointers to its neighbours. A
+  jump target is a *page*, not a row id: the composer chose that page and the
+  printed line says so, so no self-reference can dangle.
+
+  The placement columns are **all-or-nothing** (`CHECK`): either the cell, the
+  block and the role are present, or the row is a schema-2 row that predates
+  pagination. Old editions keep rendering, and no row can be half-placed.
 
   The item-version FK is **`ON DELETE RESTRICT`**, so retention cannot purge
-  anything an edition shows. The self-reference is `ON DELETE CASCADE` — a
-  pointer cannot outlive its target within the same edition. `user_id` is
-  carried for scoped deletion.
+  anything an edition shows. `user_id` is carried for scoped deletion.
 - `edition_cuts`: *cut* decisions: edition, section, item version, source,
   **title and URL snapshots**, structured reasons. The item-version FK is
   `ON DELETE SET NULL`, so a "why was this cut?" record survives pruning
@@ -144,21 +142,20 @@ so a future ranker needs no schema change.
   (`edition_cuts.item_version_id`, `edition_cuts.source_id`,
   `profile_item_seen.first_edition_id`). Those are the only allowed updates to
   an otherwise frozen edition.
-- **Placement types are structural, not editorial.** A placement is `full` if
-  it is the item's primary appearance in the edition, otherwise `teaser` or
-  `blurb` pointing to the `full` placement. "At most one full placement per
-  item per edition" is enforced by a partial unique index on
-  `(edition_id, item_version_id) WHERE placement_type = 'full'`, not by
-  application code.
-- **Page counts are declared, not derived.** A section's page count is a
-  property of its layout, not a function of its content. Only the last section
-  may declare a dynamic page template. The composer rejects a layout where a
-  non-last section declares `pages: { dynamic: true }`. This is a
+- **Roles are editorial, in a closed set.** `role` is `main`, `filler` or
+  `pull_quote`, and the set is enforced by a `CHECK`. A role says why the piece
+  is on the page, not what shape it draws: the engine picks the shape from what
+  arrived (ADR-0013).
+- **Page budgets are minimums.** A section's declared page count is the floor it
+  gets; the composer may append at most one continuation page per section per
+  edition, and only when a jump needs it. Declared pages are never removed or
+  reordered, so a reader's mental map survives. The last section may declare
+  `pages: "dynamic"`, meaning as many pages as its content needs. This is a
   composition-time invariant, not a database one.
-- **Editions store the edition window, not section windows.** Section-level
-  selection windows live in the frozen layout, because they are per-section and
-  may differ. `editions.window_start` and `editions.window_end` describe the
-  schedule-derived window and are what the masthead displays.
+- **Windows live in the frozen layout, not on the edition.** Selection windows
+  are per section and may differ, so they are read from `frozen_layout`. The
+  edition row stores `local_date` and `composed_at` and nothing else about time
+  coverage.
 - Every repository query takes a `user_id` scope. There are no unscoped reads,
   and tests assert this. Every tenant-owned table carries `user_id`, and
   **composite foreign keys** to `(parent_id, user_id)` make a cross-tenant link

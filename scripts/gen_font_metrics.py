@@ -48,9 +48,7 @@ def _tables(data: bytes) -> dict[str, bytes]:
         base = 44 + i * 20
         tag, offset, comp_len, orig_len, _ = struct.unpack(">4sIIII", data[base : base + 20])
         body = data[offset : offset + comp_len]
-        tables[tag.decode("latin-1")] = (
-            zlib.decompress(body) if comp_len < orig_len else body
-        )
+        tables[tag.decode("latin-1")] = zlib.decompress(body) if comp_len < orig_len else body
     return tables
 
 
@@ -114,9 +112,7 @@ def _widths(woff: Path) -> tuple[int, dict[int, int]]:
     units_per_em = struct.unpack(">H", tables["head"][18:20])[0]
     num_hmetrics = struct.unpack(">H", tables["hhea"][34:36])[0]
     hmtx = tables["hmtx"]
-    advances = [
-        struct.unpack(">H", hmtx[i * 4 : i * 4 + 2])[0] for i in range(num_hmetrics)
-    ]
+    advances = [struct.unpack(">H", hmtx[i * 4 : i * 4 + 2])[0] for i in range(num_hmetrics)]
     fmt, sub = _cmap_subtable(tables["cmap"])
     cmap = _map_format_12(sub) if fmt == 12 else _map_format_4(sub)
 

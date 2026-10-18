@@ -85,8 +85,7 @@ def _widths(family: str, weight: int) -> dict[int, int]:
         # Committed data, shipped with the code: if it is missing or corrupt,
         # the build is broken and composing must stop, not guess.
         raise UnknownFaceError(
-            f"metric table {path.name} is unreadable ({exc}); "
-            "run scripts/gen_font_metrics.py"
+            f"metric table {path.name} is unreadable ({exc}); run scripts/gen_font_metrics.py"
         ) from exc
 
 

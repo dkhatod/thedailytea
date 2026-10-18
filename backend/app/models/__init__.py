@@ -52,6 +52,12 @@ editions = Table(
     Column("cut_seen_count", Integer(), nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("user_id", UUID(), nullable=False),
+    # Schema 3 (ADR-0013): the page the edition was composed onto. Nullable
+    # because editions composed before schema 3 have no placement.
+    Column("page_count", Integer()),
+    Column("geometry", JSONB()),
+    Column("type_spec", JSONB()),
+    Column("layout_schema", SmallInteger(), nullable=False),
 )
 
 edition_items = Table(
@@ -65,6 +71,22 @@ edition_items = Table(
     Column("display", JSONB(), nullable=False),
     Column("reasons", JSONB(), nullable=False),
     Column("user_id", UUID(), nullable=False),
+    # Schema 3 placement: the cell in the page grid, the block that placed it,
+    # its role, its part of a split, and the jump pointers in both directions.
+    # All nullable so pre-schema-3 rows stay valid; a CHECK makes them
+    # all-or-nothing.
+    Column("page", Text()),
+    Column("row", SmallInteger()),
+    Column("col", SmallInteger()),
+    Column("col_span", SmallInteger()),
+    Column("row_span", SmallInteger()),
+    Column("block_key", Text()),
+    Column("role", Text()),
+    Column("part", SmallInteger()),
+    Column("parts", SmallInteger()),
+    Column("continues_on_page", Text()),
+    Column("continued_from_page", Text()),
+    Column("lines", Integer()),
 )
 
 edition_cuts = Table(
