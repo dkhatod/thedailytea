@@ -84,6 +84,7 @@ class EditionDetailResponse(BaseModel):
 
 class EditionCutEntry(BaseModel):
     section_key: str
+    item_id: str | None = None
     item_version_id: str | None = None
     source_id: str | None = None
     title: str | None = None

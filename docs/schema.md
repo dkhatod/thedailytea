@@ -675,6 +675,16 @@ CREATE TABLE item_highlights (
 ```
 
 ``` sql
+CREATE TABLE item_reads (
+    user_id UUID NOT NULL,
+    edition_id UUID NOT NULL,
+    item_id UUID NOT NULL,
+    read_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (user_id, edition_id, item_id)
+);
+```
+
+``` sql
 CREATE TABLE reader_prefs (
     user_id UUID NOT NULL,
     pace TEXT DEFAULT 'paper' NOT NULL,

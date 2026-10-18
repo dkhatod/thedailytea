@@ -31,6 +31,7 @@ from app.api.v1.editions import router as editions_router
 from app.api.v1.highlights import router as highlights_router
 from app.api.v1.onboarding import router as onboarding_router
 from app.api.v1.reader import router as reader_router
+from app.api.v1.reads import router as reads_router
 from app.api.v1.sources import router as sources_router
 from app.config import Settings, load_settings
 from app.migrations import alembic_config
@@ -127,6 +128,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(onboarding_router)
     app.include_router(reader_router)
     app.include_router(highlights_router)
+    app.include_router(reads_router)
 
     @app.middleware("http")
     async def request_id_middleware(request: Request, call_next):

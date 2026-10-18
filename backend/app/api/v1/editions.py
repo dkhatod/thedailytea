@@ -190,7 +190,7 @@ async def get_edition(
     items = await session.execute(
         text(
             "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
-            " v.type, v.published_at, v.payload,"
+            " v.type, v.published_at, v.payload, v.item_id,"
             " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
             " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
             " ei.block_start, ei.block_end, ei.lines"
@@ -207,6 +207,7 @@ async def get_edition(
         entries.append(
             EditionItemEntry(
                 section_key=r["section_key"],
+                item_id=str(r["item_id"]) if r["item_id"] else None,
                 position=r["position"],
                 type=r["type"],
                 title=r["title"],
@@ -293,6 +294,7 @@ async def get_edition_cuts(
         items=[
             EditionCutEntry(
                 section_key=r["section_key"],
+                item_id=str(r["item_id"]) if r["item_id"] else None,
                 item_version_id=str(r["item_version_id"]) if r["item_version_id"] else None,
                 source_id=str(r["source_id"]) if r["source_id"] else None,
                 title=r["title_snapshot"],
