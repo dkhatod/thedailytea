@@ -144,8 +144,13 @@ the shelf; `Esc` from the overlay returns to the group.
 The toolbar is one row at the top of the reader. It is the only chrome while
 reading.
 
-- **Inline**: zoom −, zoom +, A−, A+, and the page range label (`B1–C1`) which is
-  also the **contents** control.
+- **Inline**: zoom −, zoom +, and the page range label (`B1–C1`) which is also
+  the **contents** control.
+- **The paper's type is the composer's.** Font and size were fixed when the
+  edition was made; the reader cannot change them, which is why zoom is free and
+  sticky. Text size belongs to the **article view** only (A−/A+ inside the
+  overlay, `--r-size` in the lab mockup), because there the text is being read
+  away from the page rather than on it.
 - **Popover** behind one "more" button: pages `1|2`, magazine page-turn
   animation, reduce motion, **Make this my default**, **Reset**.
 - **Contents** opens today's headlines grouped by section, in reading order,
@@ -166,7 +171,7 @@ database, exportable, and it never leaves the instance.
 
 | State | Where | Lifetime | Why |
 |---|---|---|---|
-| **Settings** (pace, pages, text size, turn, motion) | `reader_prefs`, one row per user | until reset | Sticky by requirement: a reader configures once. Mirrored to `localStorage` for first paint. |
+| **Settings** (pace, pages, article text size, turn, motion) | `reader_prefs`, one row per user | until reset | Sticky by requirement: a reader configures once. Mirrored to `localStorage` for first paint. |
 | **Read / unread** | `item_reads`, per user per edition | dies with the edition (30 days) | Powers the unread marks, the contents list and "resume". |
 | **Highlights and notes** | `item_highlights`, per user per item version | until the reader deletes it | A mark in the margin. It pins the text it is attached to. |
 

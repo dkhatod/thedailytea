@@ -105,8 +105,13 @@
 	const rangeLabel = $derived(stop === 'shelf' ? 'Shelf' : groupLabel(desk.groups[gi]?.keys ?? []));
 	const isDefault = $derived(isDefaultSettings(settings, saved));
 
-	/** Body size on the page: the frozen size, scaled by the reader's choice. */
-	const readerSize = $derived((grid?.size_px ?? 17) * (settings.textSize / 17));
+	/**
+	 * The paper's type is the composer's: fixed when the edition was made, and the
+	 * reader cannot change it (docs/reader-design.md §8). The only way to see it
+	 * bigger is to zoom, which is why zoom is free and sticky.
+	 */
+	const paperSize = $derived(grid?.size_px ?? 17);
+	const paperLeading = $derived(grid ? grid.row_px / grid.size_px : 1.42);
 
 	function boxOf(index: number) {
 		return desk.groupBoxes[index] ?? desk.bounds;
@@ -512,7 +517,7 @@
 	<div
 		class="reader fixed inset-0 z-40 overflow-hidden bg-(--ink) text-(--paper) select-none"
 		bind:this={host}
-		style="--reader-size: {readerSize}px; --reader-leading: 1.42; --page-margin: 60px;"
+		style="--reader-size: {paperSize}px; --reader-leading: {paperLeading}; --page-margin: 60px;"
 	>
 		<div class="absolute inset-x-0 top-0 z-30 flex justify-center bg-(--paper) py-2 shadow-md">
 			<ReaderToolbar
@@ -521,7 +526,6 @@
 				{isDefault}
 				{contents}
 				onZoom={zoomBy}
-				onTextSize={(direction) => (settings = { ...settings, textSize: stepTextSize(settings.textSize, direction) })}
 				onPace={setPace}
 				onPages={setPages}
 				onTurn={setTurn}

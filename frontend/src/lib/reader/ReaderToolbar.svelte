@@ -17,7 +17,6 @@
 		isDefault: boolean;
 		contents: ContentsSection[];
 		onZoom: (direction: -1 | 1) => void;
-		onTextSize: (direction: -1 | 1) => void;
 		onPace: (pace: ReaderSettings['pace']) => void;
 		onPages: (pages: 1 | 2) => void;
 		onTurn: (turn: ReaderSettings['turn']) => void;
@@ -33,7 +32,6 @@
 		isDefault,
 		contents,
 		onZoom,
-		onTextSize,
 		onPace,
 		onPages,
 		onTurn,
@@ -98,9 +96,6 @@
 
 	<button type="button" class={tool} aria-label="Zoom out" onclick={() => onZoom(-1)}>−</button>
 	<button type="button" class={tool} aria-label="Zoom in" onclick={() => onZoom(1)}>+</button>
-	<span class="mx-1 h-4 w-px bg-(--rule)" aria-hidden="true"></span>
-	<button type="button" class={tool} aria-label="Smaller text" onclick={() => onTextSize(-1)}>A−</button>
-	<button type="button" class={tool} aria-label="Larger text" onclick={() => onTextSize(1)}>A+</button>
 
 	<div class="relative ml-auto">
 		<button
