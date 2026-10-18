@@ -49,6 +49,31 @@ nothing (measured: `iiiiiiiiiiii`, editions 1 and 2, `printed 0`, four
 - The placement columns exist and are constraint-checked, so this slice is
   solver-side plus a renderer check that a part prints its own block range.
 
+## Claims
+
+- The solver measures **per body block** (`_rows_per_block`) and fits whole
+  blocks into the rows left on the page (`_fit`), so a split lands on a block
+  boundary and no text is rewritten or duplicated.
+- `Placement` gained `part`, `parts`, `block_start`, `block_end`,
+  `continues_on_page`, `continued_from_page`; `_number_parts` numbers a story's
+  parts and hangs both jump pointers after the whole paper is solved, because the
+  part count is only known then.
+- A **single body block taller than a whole page** is still reported, not
+  clipped: a split can only land on a block boundary, and clipping rewrites the
+  text (ADR-0010). The existing test for that case still passes.
+- `compose.py` passes `blocks=item_blocks(payload)` into `BlockItem` and stores
+  each placement's own `part/parts/block_start/block_end` and jump pointers; the
+  `pending` tuple no longer carries a duplicate range.
+- New `backend/tests/test_layout_split.py` (3 tests): a 60-block story yields
+  multiple placements, parts numbered 1..n with contiguous block ranges and
+  matching jump pointers, and a one-block story stays `1 of 1`.
+- Measured end to end on account `iiiiiiiiiiii` (Supabase): edition 3 is 11
+  pages, four stories printed as parts 1/2, 1/5, 1/3, 1/4 with contiguous block
+  ranges, and `edition_cuts` holds no non-window rows. Before this change the
+  same account printed 0 items and cut all four as `cut_cap`.
+- `make verify-fast` exits 0: 457 passed, 6 skipped, ruff and pyrefly clean,
+  svelte-check 0 errors.
+
 ## Interim fix left undone on purpose
 
 The drop site (`compose.py:376-395`) records an unplaceable story as
@@ -60,5 +85,7 @@ with this slice rather than as a drive-by edit.
 
 ## Terminal Status
 
-NOT_STARTED — blocked on nothing except care: the change is solver-side and
-needs the failing test first.
+READY_FOR_REVIEW. Renderer check outstanding: `PlacedSheet`/`partBlocks` already
+print `continuesOnPage` from `reader.render.test.ts`, but no browser run has
+shown a real split edition yet. The sample fixture's placements are hand-written,
+so it still shows whole stories.
