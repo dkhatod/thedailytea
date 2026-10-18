@@ -91,6 +91,22 @@ and `make verify-fast` passes.
    `make verify-fast`.
 
 ## Progress
+- 2026-10-18: the pure layer landed test-first: `settings.ts` (55 -> see Claims),
+  `groups.ts`, `camera.ts`, `desk.ts`, `contents.ts`, each written red first. Three
+  test failures were real signals and were fixed on the right side: the drag sign
+  convention (the paper follows the hand, so dragging up is the same as dragging
+  left), a fixture scoped inside a sibling test, and `20.5px` snapped to `20` by
+  the ladder. The default text size moved from 17.5 to 17 because 17.5 is off the
+  1.5px ladder from 14 and 17 is the composer's body size; the design doc and
+  ADR-0014 were corrected with it.
+- 2026-10-18: components landed. `ReaderToolbar` needed no `<style>` block: Tailwind
+  4 refuses `@apply font-label` in a component without `@reference`, so the class
+  strings are utilities and the test suite stays free of a Tailwind compile.
+- 2026-10-18: verification so far is unit tests (172 in `lib/reader` + `lib/layout`)
+  and `svelte-check` clean. NOT yet verified in a browser: the sample fixtures
+  carry no `placement`, so a dev-server run exercises the fallback path only. A
+  browser check needs an edition composed by the backend (slice 3b) or a fixture
+  with placement.
 - 2026-10-18: branch `feat/reader-shell` cut from `feat/renderer-placement`
   (1bf21b9), because R1 draws the placement fields that slice contributed.
   Design approved as `docs/reader-design.md`; ADR-0014 drafted for the R2–R4
@@ -103,9 +119,31 @@ and `make verify-fast` passes.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `docs/reader-design.md` — the approved design this implements.
+- `docs/adr/0014-reader-state.md` — the schema ADR for slices R2-R4 (Proposed).
+- `docs/mockups/reader-lab.html` — the interaction reference, committed.
+- `frontend/src/lib/reader/` — settings, groups, camera, desk, contents, Reader,
+  PlacedSheet, ReaderToolbar, and their tests.
+- Branch `feat/reader-shell`, commit 0b53bc9.
+- Carried in this commit because R1 cannot build without them: `lib/layout/page.ts`
+  and the `types.ts` placement fields, which are TASK-DK0021's frontend layer.
+  TASK-DK0021's backend half (read API, schemas, OpenAPI) is still uncommitted in
+  the working tree and belongs to that task.
 
 ## Claims
+- The reader draws the frozen grid: `PlacedSheet` renders `gridStyle(placement)`,
+  prints `partBlocks` only, and draws the nameplate as a grid item spanning
+  `mastheadRows`, so it repeats no constant the composer owns (server-render test).
+- Movement is spatial and cannot strand the reader: `stepTarget` prefers the
+  cost-scored neighbour and falls through to reading order (7 tests).
+- Zoom out cannot leave the page: `clampZoom` floors at the fit and `settle`
+  snaps back under it (4 tests).
+- A spread lights both its letters: `lettersOf(['B1','C1'])` is `['B','C']` (3 tests).
+- The edition still reads with no JavaScript: `Reader` server-renders
+  `EditionPage` and a render test asserts every headline is in the HTML.
+- `npx vitest run`: 245 passed. `npx svelte-check`: 0 errors, 0 warnings.
+- NOT claimed: browser-verified camera behaviour, and slices R2-R4 (sticky
+  settings in the database, the article reader, read state).
 <!-- Structured, verifiable assertions. Fill in at terminal status.
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
 - kind: command_ran
@@ -121,8 +159,9 @@ and `make verify-fast` passes.
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** READY_FOR_REVIEW
+- **Next action:** browser-verify the camera against an edition with placement
+  (slice 3b), then slice R2 (`reader_prefs`, sticky settings across devices).
 - **PR:**
 - **Merge commit:**
 
