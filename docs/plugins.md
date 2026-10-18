@@ -38,12 +38,24 @@ Plugins have **no database access**.
 ## 3. Items
 
 Items use an open envelope:
-`{type, schema_version, external_id, title, url, published_at, payload}`.
+`{type, schema_version, external_id, title, url, published_at, payload,
+length_hint}`.
 
 First-party types (`article`, `release`, `status_event`) are a typed
 discriminated union in the OpenAPI schema. Unknown types, such as a type from a
 dropped-in plugin, render through the generic fallback, so plugin types need no
 frontend rebuild.
+
+**`length_hint`** is `{ kind: "words" | "duration", value: number }`. Plugins
+populate it when the source provides the data — word count for text, duration
+in seconds for audio and video. The composer uses `length_hint` for pagination
+measurement; items without it are measured conservatively (see
+`docs/composition.md` §2 step 8).
+
+**The `longform` type tag** marks items above roughly 1500 words or 20 minutes.
+It is populated by the plugin when the source's metadata supports the estimate,
+and left absent otherwise. Sections may select on `types: ["longform"]`;
+absence is not an error.
 
 ## 4. Sources
 

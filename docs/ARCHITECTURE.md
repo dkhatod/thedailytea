@@ -33,15 +33,19 @@ Principles, in priority order when they conflict:
 2. **Transparent.** Every item can answer "why am I here?" and every omission
    "why was I left out?" The answer is stored data, not a guess made at display
    time.
-3. **User-configured.** Sources, schedule and layout are user-owned. Layout and
+3. **Composed, not streamed.** An edition is laid out as fixed pages before it
+   is read. Page assignment, continuation, and pointer targets are decided by
+   the composer and frozen into the edition. The reader never re-paginates, so
+   an edition composed last month renders exactly as it did.
+4. **User-configured.** Sources, schedule and layout are user-owned. Layout and
    source definitions are shareable JSON.
-4. **Fail small.** A failing source degrades its own slot. It never fails a
+5. **Fail small.** A failing source degrades its own slot. It never fails a
    run, an edition, or another user.
-5. **Self-hostable, no lock-in.** Plain Postgres, our own auth, no required
+6. **Self-hostable, no lock-in.** Plain Postgres, our own auth, no required
    third-party service. Hosted vendors sit behind interfaces.
-6. **Extensible without rewrites.** New source types, rankers and features are
+7. **Extensible without rewrites.** New source types, rankers and features are
    additive. See `docs/extension-seams.md`.
-7. **Lean.** Few dependencies. Reserve only what is cheap now and painful to
+8. **Lean.** Few dependencies. Reserve only what is cheap now and painful to
    retrofit.
 
 ## 2. Glossary (core terms)
@@ -50,15 +54,19 @@ Principles, in priority order when they conflict:
 |---|---|
 | **Paper** | A user-owned configuration: name, schedule, layout, linked sources. Stored as a `profile`. A user can have several. |
 | **Edition** | One immutable, composed issue of a paper: a frozen layout and source snapshot, the included items, and the cut decisions. |
+| **Section** | A lettered group of pages in a layout (A, B, C…). Owns one selection rule and a fixed page count. See `docs/layout-and-rendering.md`. |
+| **Page** | A fixed portrait geometry holding one or more modules. Lettered and numbered (A1, A2…). |
+| **Module** | A presentational block inside a page, with a `style`, a `span` on the 12-column grid, and a `cap`. |
+| **Placement** | One item's appearance in an edition: `full` (the primary appearance), `teaser` (a continuation), or `blurb` (a pointer to another page). |
 | **Source** | A user-owned instance of a plugin plus config, e.g. "RSS plugin, this URL". |
 | **Plugin** | Code that fetches and normalizes data into items. Instance-level; installed by the operator. |
 | **Item / item version** | An item is a stable identity, `(source, external_id)`. Each content change is a new immutable *item version*. |
 | **Pool** | All ingested item versions. Also the archive. Nothing is deleted at compose time. |
-| **Section** | A named block in a layout. Declares a selection rule and presentation. |
 | **Provenance / reasons** | Structured records `{kind, code, params}` for include or cut. Never prose. |
 | **Ranker** | Orders candidates; must return a reason for each. MVP rankers are rule-based and do no I/O. |
 | **Decision model** | A non-generative model returning structured probabilistic answers. Post-MVP. See `docs/composition.md`. |
 | **`DecisionProvider`** | The reserved interface over any decision model (hosted, local, or rules fallback). No MVP implementation. |
+| **`Summarizer`** | The reserved interface over any text summarizer. No MVP implementation; MVP uses first-sentence extraction. |
 | **Operator** | Whoever runs the instance. Has filesystem access and installs plugins. Distinct from the in-app **admin** role. |
 | **Worker** | The background process. Runs the scheduler, ingest jobs, compose jobs, retention, account deletion, and later inference. Has no HTTP surface. The only place plugin code runs. |
 
@@ -73,16 +81,20 @@ Reserved terms (Jev, Clef, `data_class`, `capabilities`) are defined in
 - Choose, aggregate and modify sources through JSON or forms; typed error
   handling in the adapters.
 - Per-paper schedule that runs aggregation and composition.
-- Printable, newspaper-like, distraction-free reading UI; access to prior
-  editions.
+- Printable, newspaper-like, distraction-free reading UI with two presentations
+  over the same edition: **page mode** (composed pages, spread and zoom
+  navigation) and **column mode** (single continuous column, the mobile
+  default). Access to prior editions.
+- Five shipping presets: The Daily, The Skim, The Weekender, The Wire, The
+  Watchlist. See `docs/layout-and-rendering.md`.
 - Multiple papers per user; shareable JSON bundles.
 - Admin role for self-hosted instances.
 
 **Deferred, with seams reserved:** decision-model curation, user context,
 catalogues and moodboards, agent research, discount finder, friend tracker,
 sharing, community sources, expandable panels, drag-and-drop, plugin-supplied
-renderers, image caching, outbound email, public edition links. See
-`docs/extension-seams.md`.
+renderers, image caching, outbound email, public edition links, the Archive
+preset. See `docs/extension-seams.md`.
 
 **Non-goals for v1:** running user-submitted code, PyO3/Rust, cross-instance
 federation, free-form layout.
@@ -153,6 +165,8 @@ different commands.
   only route to the network. See `docs/plugins.md`.
 - The **ranker / `DecisionProvider`** interface sits beside the composer so
   swapping rules for a model touches nothing else. See `docs/composition.md`.
+- The **layout engine** (pagination and pointer resolution) sits inside the
+  composer. It is I/O-free and deterministic. See `docs/composition.md`.
 - `core` never imports `features`; features never import each other. See
   `docs/extension-seams.md`.
 
@@ -164,7 +178,8 @@ repository module per aggregate, split into Read and Write classes.
 
 **Data flow.** The schedule tick enqueues ingest jobs per source. Each job runs
 its plugin and appends item versions to the pool. A compose job applies each
-section's rules to the pool and writes an immutable edition with decision
+section's rules to the pool, then paginates the selected items onto pages and
+resolves pointer modules, and writes an immutable edition with decision
 records. **The reading UI only ever reads editions**, never the pool, so
 retention and pool changes cannot alter history.
 
@@ -175,8 +190,8 @@ retention and pool changes cannot alter history.
 | `docs/ARCHITECTURE.md` (this file) | Purpose, principles, system overview, boundaries, MVP map, open items | The shape of the system |
 | `docs/plugins.md` | Manifest, SDK, fetch layer, trust model, failure handling | How to write and run a plugin |
 | `docs/data-model.md` | Tables, relationships, invariants, retention | The schema and its rules |
-| `docs/composition.md` | Composer pipeline, rankers, reason codes, decision-model seam | How editions are built |
-| `docs/layout-and-rendering.md` | Layout schema, renderers, print, sharing | How editions are displayed |
+| `docs/composition.md` | Composer pipeline, rankers, pagination, reason codes, decision-model seam | How editions are built |
+| `docs/layout-and-rendering.md` | Layout schema, sections/pages/modules, presets, renderers, print, sharing | How editions are displayed |
 | `docs/auth-and-api.md` | Auth flow, roles, API conventions, endpoints | How the API behaves |
 | `docs/onboarding.md` | Guided onboarding, catalog, first-edition flow | How a user gets started |
 | `docs/extension-seams.md` | Every reserved seam and its future consumer | What is reserved and why |
@@ -207,14 +222,20 @@ with its own plan and cycle:
 1. **Foundation:** repo, tooling, CI, database, migrations, auth, roles, config.
 2. **Ingestion and plugins:** plugin host, fetch layer, first-party plugins,
    scheduler.
-3. **Composition:** composer, rankers, reasons, editions, retention.
+3. **Composition:** composer, rankers, reasons, pagination, pointer resolution,
+   editions, retention.
 4. **Layout and rendering:** layout schema, presets, renderers, edition UI,
-   print, history.
+   print, history, column mode.
 5. **Onboarding and admin:** guided onboarding, catalog, admin screens, import
    and export.
 
 If scope must shrink, the cheapest cuts are the section-form editor, the invite
 flow, and the audit log. Nothing else depends on them.
+
+**Cross-sub-project coupling to watch:** sub-projects 3 and 4 are joined at the
+layout schema and the pagination algorithm. Neither can be called done without
+the other, because the composer's output *is* the renderer's input. Plan them
+adjacently.
 
 ## 8. Open items and assumptions
 
@@ -229,11 +250,19 @@ flow, and the audit log. Nothing else depends on them.
 - Database driver (async or sync, psycopg or asyncpg) and its pooler settings,
   decided at plan time.
 - Outbound email (`Mailer` interface) and self-service password reset.
+- The five shipping presets are drafts. Their contents should be validated
+  against real source mixes before release; see `docs/layout-and-rendering.md`.
+- The page-mode → column-mode breakpoint (proposed ~760px) is a guess until the
+  reader exists.
 
 **Assumptions to revisit**
 - Trusted, in-process plugins are acceptable for v1; sandboxing is a future path.
-- The 12-column span model is the right level of control.
+- The 12-column span model, scoped to a page, is the right level of control.
+  (Superseded the viewport-scoped reading; see decisions #20.)
 - Polling, not streaming, is sufficient for "compose now".
 - Cut records are retained 30 days; older editions therefore lose their "Left
   out" list while included items and reasons remain.
 - Sharing is intra-instance only, now and for the foreseeable future.
+- Pagination measurement uses `length_hint` from item metadata. This is
+  approximate; exact measurement is deferred until content layout proves it
+  insufficient.

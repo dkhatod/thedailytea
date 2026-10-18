@@ -1,7 +1,7 @@
 # Composition and provenance
 
-> Source of truth for: composer pipeline, ranker interface, reason codes,
-> decision-model seam.
+> Source of truth for: composer pipeline, ranker interface, pagination, reason
+> codes, decision-model seam.
 
 The **composer is a deterministic function**: frozen layout, source snapshot,
 candidate pool, seen set and an injected clock in; an edition plus decision
@@ -33,22 +33,51 @@ Per section, in layout order:
    `canonical_url` as well, so an item that reappears under a new URL is still
    recognised.
 4. **Duplicate check.** An item whose `canonical_url` was already selected is
-   cut as `duplicate_of`, naming the first source. This is what keeps the same
-   article from being shown twice when a site's own feed and an aggregator both
-   carry it. Items with no URL (`status_event`) are never duplicates, and
-   `repeat: true` sections skip the check because re-reporting is their purpose.
-5. **Claim check.** An item already *included* in an earlier section is cut
-   here. An item that was cut earlier (for example by a cap) stays available.
+   cut as `duplicate_of`, naming the first source. Items with no URL
+   (`status_event`) are never duplicates, and `repeat: true` sections skip the
+   check because re-reporting is their purpose.
+5. **Claim check.** An item already included as a **full placement** in an
+   earlier section is cut here as `cut_claimed_by_section`. An item that was
+   cut earlier (for example by a cap) stays available. **Teasers and pointer
+   entries do not count as claims.** A story may appear as a full placement in
+   one section and as a pointer entry in another section's directory module;
+   the pointer entry is an additional placement that names its target. This
+   preserves the "one full placement per edition" rule while allowing a front
+   page to signpost the interior.
 6. **Rank.** The section's ranker orders the survivors.
 7. **Cap.** Keep the top N. A section without a cap shows everything eligible,
-   subject to a global per-edition ceiling (default 200) so editions always stay
-   finite.
+   subject to a global per-edition ceiling (default 200) so editions always
+   stay finite. See §10.
 
-An item appears at most once per edition; the first section in layout order
-wins.
+**Sections without a selection rule** (`selection.special: "back_page"`) skip
+steps 1–7. Their modules read from edition state — the cut list, the end
+marker — after all other sections have been composed.
 
-**The stage list is closed.** A new stage is a core change with an ADR. See
-`docs/extension-seams.md`.
+Then, edition-wide:
+
+8. **Pagination.** After every section has claimed its items, assign each claim
+   to specific pages and slots. Split items that overflow their module into
+   `part n/N` segments; write `continued_from_page` and `continues_on_page`
+   onto the placement. The front-page jump is expressed here: a claim may be
+   split so its first part occupies the `lead` module on A1 and its remainder
+   occupies a slot in a later section. Pagination is deterministic and
+   I/O-free; measurement uses `length_hint` from item metadata.
+9. **Pointer resolution.** Pointer and directory modules are filled by reading
+   the placement map after pagination. A pointer may target only a **full
+   placement not on the pointer module's own page**. A pointer to a claim that
+   does not exist is not written; the source item is cut as `cut_cap` with
+   `params: { source: "dangling_pointer" }` so the reason is visible. Pointer
+   resolution runs after pagination because targets are not known until pages
+   are assigned.
+
+An item appears as a full placement **at most once per edition**; the first
+section in layout order wins. Additional placements (teasers, blurbs) may
+reference that claim.
+
+**The stage list is closed.** Adding a stage is a core change with an ADR.
+Pagination and pointer resolution were added in the schema-2 design and are
+recorded in `docs/decisions.md` (#21). They run inside the composer, remain
+I/O-free, and are not an extension seam.
 
 ## 3. Ranker interface
 
@@ -116,28 +145,31 @@ sentence from a template.
 
 | Code | Meaning |
 |---|---|
-| `cut_cap` | The section cap removed the item. |
+| `cut_cap` | A cap removed the item. `params.source` names which: `"section"`, `"module"`, `"ceiling"`, or `"dangling_pointer"`. |
 | `cut_window` | The item is outside the section's time window. |
 | `cut_seen` | The paper already showed this item. |
-| `cut_claimed_by_section` | An earlier section already included the item. |
+| `cut_claimed_by_section` | An earlier section already included the item as a full placement. |
 | `duplicate_of` | The same `canonical_url` was selected from another source. |
 
 Cut records are written only for items that matched a section's feed but were
-excluded. **Not every cut is a row.** `cut_window` and `cut_seen` are counted on
-the edition (`cut_window_count` / `cut_seen_count`) rather than itemised, because
-itemising them would re-record the whole pool on every compose — with a 7-day
-window and a daily edition, roughly six times per item. The rows that are written
-(`cut_cap`, `cut_claimed_by_section`, `duplicate_of`) are the decisions a reader
-can act on, which is also what keeps the "Left out" page readable.
+excluded. **Not every cut is a row.** `cut_window` and `cut_seen` are counted
+on the edition (`cut_window_count` / `cut_seen_count`) rather than itemised,
+because itemising them would re-record the whole pool on every compose — with a
+7-day window and a daily edition, roughly six times per item. The rows that are
+written (`cut_cap`, `cut_claimed_by_section`, `duplicate_of`) are the decisions
+a reader can act on, which is also what keeps the "Left out" page readable.
+
+**Pagination and pointer cuts** (`cut_cap` with `params.source` of `"module"`,
+`"ceiling"`, or `"dangling_pointer"`) are itemised, because a reader can act on
+each: a module cap truncation is a story the paper chose not to run, a ceiling
+overage is a story the paper chose not to fit, and a dangling pointer is an
+item the composer could not place. These are the same category as `cut_cap`.
 
 ## 6. Writes
 
 One transaction writes the edition, `edition_items`, `edition_cuts` and new
 `profile_item_seen` rows, then advances `next_compose_at`. Failure rolls back,
 so there are no half-written editions.
-
-If a worker was down, it catches up with **one** edition triggered as
-`catchup` and schedules the next future slot. It does not backfill.
 
 ## 7. Schedules
 
@@ -151,8 +183,30 @@ for DST gaps and overlaps.
 state. Multiple editions per day are allowed (`number` is sequential, latest
 wins).
 
-## 9. Quiet days
+## 9. Quiet days and the masthead window
 
-Empty sections collapse, with an optional per-section message. An edition with
-nothing new says so plainly. A paper that can say "that's all" is the anti-FOMO
-feature.
+Empty sections do not collapse; their pages render an empty state. An edition
+with nothing new says so plainly. A paper that can say "that's all" is the
+anti-FOMO feature.
+
+**The masthead describes the edition's window, not any one section's.** The
+edition's window is derived from the schedule (daily, weekly, and so on).
+Sections may use shorter or longer windows in their own selection rules; when a
+section's window differs from the edition's, the difference is shown on the
+section's header, not the masthead. `editions` stores the edition window
+separately (`window_start`, `window_end`); per-section windows live in the
+frozen layout.
+
+## 10. The global ceiling and The Wire
+
+The global per-edition ceiling (`editions.ceiling`, default 200) applies to
+every paper. A section that declares no cap (such as The Wire's single section)
+fills pages until it reaches the ceiling. Items beyond the ceiling are cut as
+`cut_cap` with `params: { source: "ceiling" }` and surfaced on the last page as
+a compact list — this is the one place cut items render on the page rather than
+in a "Left out" section.
+
+The paper's owner may raise their ceiling in paper settings; the new ceiling
+applies from the next edition. Existing editions keep their frozen cuts. The
+promise of The Wire is not "unlimited"; it is "nothing hidden" (see
+`docs/layout-and-rendering.md` §4).

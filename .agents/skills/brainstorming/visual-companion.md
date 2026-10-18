@@ -56,6 +56,19 @@ lorem ipsum. Put a short question header on the page so the file stands alone
 - **One standalone HTML file.** Inline CSS and JS, no build step, no installs.
 - **Create with the file tool**, not heredocs or `cat`. Edit existing files with the edit
   tool rather than rewriting them.
+- **Write in batches when the file is large.** A full-page mockup with inline CSS and JS
+  routinely exceeds a single write call's output budget, and a truncated write silently
+  loses the tail. Budget ~15–20KB of HTML per tool call, and if the file will be bigger,
+  build it in batches with the placeholder pattern:
+  1. `write` the file with the first chunk (doctype, head, CSS, opening of body) ending in
+     a marker comment: `<!-- BATCH:N -->`.
+  2. Repeat with `edit`: replace `<!-- BATCH:N -->` with the next chunk of HTML plus
+     `<!-- BATCH:N+1 -->`.
+  3. On the final batch, replace the marker with the closing chunks (script, `</body>
+     </html>`) and no marker.
+  Keep each batch a coherent unit (one component, one mode, one script section) so a
+  retry after truncation re-sends a whole unit, not a half one. Verify at the end that no
+  `<!-- BATCH:` marker remains and the JS passes the syntax check.
 - **CDNs:** allowed (e.g. Google Fonts), but name each one and why in the hand-off. Surface,
   never veto.
 - **Iterate in place.** One file per mockup; git is the history. Only in environments with

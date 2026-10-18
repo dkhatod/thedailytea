@@ -24,6 +24,9 @@
 | 17 | PyO3/Rust out of v1 | Add behind the fetch layer only if measured |
 | 18 | Rankers stay pure and do no I/O in the MVP; model calls go through the reserved `DecisionProvider` stage | Keeps the composer a deterministic function and its tests cheap |
 | 19 | Plugin code installation is operator-only; the admin UI only enables or disables a loaded plugin | Avoids a web code-upload surface in v1 |
+| 20 | Pages are the unit of layout; the 12-column grid is scoped to a page, not the viewport | Fixed geometry makes print free, makes the spread and zoom views possible, and freezes page assignment into the edition. Supersedes the viewport-scoped grid reading of decision #4. |
+| 21 | Pagination and pointer resolution are composer stages; they are I/O-free and run after selection | Continuation and pointer targets must be frozen into the edition, not computed at read time. They are core changes, not extension seams, because they change the shape of the composed output. |
+| 22 | The Wire respects the global ceiling and states any overage on the last page | "Finite" is a principle, not a paper size. An edition that hides cuts violates "Transparent" (principle 2). The user can raise their own ceiling in settings; the default stays at 200. |
 
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the

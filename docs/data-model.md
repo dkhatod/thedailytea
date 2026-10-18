@@ -59,8 +59,8 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
 - `source_runs`: one row per ingest (see `docs/plugins.md`).
 - `items`: stable identity, unique on `(source_id, external_id)`.
 - `item_versions`: **append-only**. Type, schema version, title, URL, publish
-  time, payload, content hash, fetch time. A changed hash adds a version and
-  never updates a row.
+  time, payload, `length_hint`, content hash, fetch time. A changed hash adds a
+  version and never updates a row.
 
 ## 5. Editions
 
@@ -68,24 +68,42 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   (`schedule`, `manual`, `catchup`), status (`ready` | `partial`), **frozen
   layout**, **frozen source snapshot** (aliases, plugin, settings without
   secrets, and each source's health and failure reason at compose time),
-  composer version.
-- `edition_items`: *included* entries: edition, section key, position, item
-  version, resolved display options, structured reasons. The item-version FK is
-  **`ON DELETE RESTRICT`**, so retention cannot purge anything an edition shows.
-  The database enforces this.
+  composer version, **edition window** (`window_start`, `window_end`), and the
+  per-edition `ceiling` in force at compose time.
+- `edition_items`: placements in this edition. Each row is one of three
+  placement types:
+  - `full` — the item's primary placement. **At most one per item per
+    edition**, enforced by a partial unique index.
+  - `teaser` — a continuation of a `full` placement onto another page (the
+    front-page jump). Carries `points_to_edition_item_id` pointing to the
+    `full` placement.
+  - `blurb` — a directory or pointer entry. Carries
+    `points_to_edition_item_id` pointing to the `full` placement, which must be
+    on a different page.
+
+  Fields: edition, `user_id`, section key, page, module index, slot index, item
+  version, placement type, `points_to_edition_item_id` (nullable, self
+  reference), part (`n/N` for split placements, nullable), resolved display
+  options, structured reasons.
+
+  The item-version FK is **`ON DELETE RESTRICT`**, so retention cannot purge
+  anything an edition shows. The self-reference is `ON DELETE CASCADE` — a
+  pointer cannot outlive its target within the same edition. `user_id` is
+  carried for scoped deletion.
 - `edition_cuts`: *cut* decisions: edition, section, item version, source,
   **title and URL snapshots**, structured reasons. The item-version FK is
   `ON DELETE SET NULL`, so a "why was this cut?" record survives pruning
   without pinning the pool.
 
   **Cut rows are written sparingly.** Only exclusions a reader can act on are
-  itemised: `cut_cap`, `cut_claimed_by_section`, and `duplicate_of`. Items that
-  were merely out of the section's window (`cut_window`) or already shown
-  (`cut_seen`) are **counted on the edition** instead
-  (`editions.cut_window_count`, `editions.cut_seen_count`). Writing a row for
-  each would re-record the entire pool on every compose: with a 7-day window
-  and a daily edition, an item is out-of-window roughly six times before it
-  ages out. The counters also keep the "Left out" page readable, because it
+  itemised: `cut_cap` (with `params.source` of `"section"`, `"module"`,
+  `"ceiling"`, or `"dangling_pointer"`), `cut_claimed_by_section`, and
+  `duplicate_of`. Items that were merely out of the section's window
+  (`cut_window`) or already shown (`cut_seen`) are **counted on the edition**
+  instead (`editions.cut_window_count`, `editions.cut_seen_count`). Writing a
+  row for each would re-record the entire pool on every compose: with a 7-day
+  window and a daily edition, an item is out-of-window roughly six times before
+  it ages out. The counters also keep the "Left out" page readable, because it
   lists decisions rather than a flood of automatic noise.
 
 **Reasons** are one versioned JSON shape
@@ -126,6 +144,21 @@ so a future ranker needs no schema change.
   (`edition_cuts.item_version_id`, `edition_cuts.source_id`,
   `profile_item_seen.first_edition_id`). Those are the only allowed updates to
   an otherwise frozen edition.
+- **Placement types are structural, not editorial.** A placement is `full` if
+  it is the item's primary appearance in the edition, otherwise `teaser` or
+  `blurb` pointing to the `full` placement. "At most one full placement per
+  item per edition" is enforced by a partial unique index on
+  `(edition_id, item_version_id) WHERE placement_type = 'full'`, not by
+  application code.
+- **Page counts are declared, not derived.** A section's page count is a
+  property of its layout, not a function of its content. Only the last section
+  may declare a dynamic page template. The composer rejects a layout where a
+  non-last section declares `pages: { dynamic: true }`. This is a
+  composition-time invariant, not a database one.
+- **Editions store the edition window, not section windows.** Section-level
+  selection windows live in the frozen layout, because they are per-section and
+  may differ. `editions.window_start` and `editions.window_end` describe the
+  schedule-derived window and are what the masthead displays.
 - Every repository query takes a `user_id` scope. There are no unscoped reads,
   and tests assert this. Every tenant-owned table carries `user_id`, and
   **composite foreign keys** to `(parent_id, user_id)` make a cross-tenant link

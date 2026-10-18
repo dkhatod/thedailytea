@@ -11,6 +11,7 @@ now and painful to retrofit.
 | Idea | Where it lives | What it needs later (additive) |
 |---|---|---|
 | **User context and decision-model categorization** | `DecisionProvider` and the reserved stage in `docs/composition.md` | An `item_annotations` side table (item version, question, provider, model, answer, probability, confidence, optional profile ID when user-context dependent); a `user_context` field; `labels` in layout feeds |
+| **Summarization for blurb and teaser modules** | A `Summarizer` interface, separate from `DecisionProvider` | A per-item cached summary keyed by item version and provider; the module falls back to first-sentence extraction when no summarizer is configured. The blurb and teaser modules are the first consumers |
 | **Catalogues and moodboards** | A feature module | `collections` and `collection_entries` that pin item versions under the same retention rule; free-form positions live in the *entry*, so the paper layout rule is untouched |
 | **Agent research, discount finder, friend tracker** | Plugins (that is, sources) | New item types (`report`, `offer`, `person_update`) need no migration thanks to the open envelope. Price history comes free, since each price change is a new item version. Browser automation arrives as a plugin with the `browser` capability |
 | **Sharing** | A feature module | A `shares` table pinning an item version, with a token and expiry, and a public read-only route |
@@ -41,6 +42,13 @@ now and painful to retrofit.
    `profiles` carries a generated `schedule_schema`. A future change to a
    normalization, hashing or schedule rule is a backfill scoped by version, not
    a silent reinterpretation of every stored row (`docs/adr/0005`).
+8. **`Summarizer` seam.** Named, unimplemented, consumed by the blurb and
+   teaser modules via a declared `summarize(item)` call. The MVP implementation
+   is a rule-based extractor (first sentence, or the source's own summary if the
+   plugin captured one); the seam exists so a future model implementation does
+   not change the module or its schema. Do not fold this into
+   `DecisionProvider`: summarization is content, not a decision, and its
+   caching and provenance rules differ.
 
 ## 3. Deliberately not reserved
 
@@ -49,16 +57,22 @@ interface for it now.
 
 - Tables for collections, shares and annotations.
 - A shared `entities` table.
-- **Composer pipeline stages.** The stage list is closed. A new stage (for
-  example, near-duplicate detection, or topic grouping) is a core change with
-  an ADR. See `docs/composition.md`.
+- **Composer pipeline stages.** The stage list is closed. A new stage is a core
+  change with an ADR. (Pagination and pointer resolution were added as stages
+  in the schema-2 design; see `docs/decisions.md` #21. They are core stages,
+  not seams.)
 - **Ranker I/O.** Rankers stay pure and do no I/O in the MVP. Model calls go
   through the reserved `DecisionProvider` stage.
-- **Layout `style` values.** The enum is closed (`lead`, `list`, `grid`,
-  `compact`). New styles are a core change. Plugin-supplied renderers are the
-  future path, and they are deferred.
+- **Layout `style` values.** The enum is closed — currently `lead`,
+  `secondary`, `feature`, `list`, `brief-list`, `briefs`, `grid`, `rows`,
+  `compact`, `pointer`, `weather`, `left-out`, `end-marker`. New styles are a
+  core change. Plugin-supplied renderers are the future path, and they are
+  deferred.
 - **Plugin upload from the web.** Plugin code installation stays operator-only
   on the filesystem. The admin UI only enables or disables a loaded plugin.
+- **Page-mode geometry.** Page dimensions, the 12-column grid scoped to a page,
+  and the last-section-may-be-dynamic rule are core layout facts, not seams.
+  Changing them is an ADR.
 
 ## 4. Decisions recorded
 
