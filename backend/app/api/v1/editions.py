@@ -16,14 +16,13 @@ import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Cookie, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_session, require_same_origin
+from app.api.deps import get_session, require_same_origin, require_user
 from app.core.auth import service as auth_service
-from app.core.auth.errors import AuthError
 from app.core.errors import AppError
 from app.schemas.editions import (
     EditionCutEntry,
@@ -65,16 +64,6 @@ class NotFoundError(AppError):
     def __init__(self, resource: str = "resource") -> None:
         super().__init__(f"{resource} not found")
         self.resource = resource
-
-
-async def require_user(
-    session: AsyncSession = Depends(get_session),
-    token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
-) -> auth_service.AuthenticatedUser:
-    """The caller behind the session cookie; 401 when absent or invalid."""
-    if token is None:
-        raise AuthError("authentication required")
-    return await auth_service.verify_session(session, token)
 
 
 async def _etag_body(body: Mapping[str, object], cache_control: str) -> JSONResponse:

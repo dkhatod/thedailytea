@@ -209,6 +209,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reader/prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Prefs */
+        get: operations["read_prefs_v1_reader_prefs_get"];
+        /** Save Prefs */
+        put: operations["save_prefs_v1_reader_prefs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -441,6 +459,31 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** ReaderPrefsPayload */
+        ReaderPrefsPayload: {
+            /**
+             * Pace
+             * @enum {string}
+             */
+            pace: "paper" | "magazine";
+            /**
+             * Pages
+             * @enum {integer}
+             */
+            pages: 1 | 2;
+            /** Text Size Px */
+            text_size_px: number;
+            /**
+             * Turn
+             * @enum {string}
+             */
+            turn: "none" | "slide";
+            /**
+             * Motion
+             * @enum {string}
+             */
+            motion: "auto" | "reduce";
         };
         /** SignupRequest */
         SignupRequest: {
@@ -955,6 +998,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OnboardingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_prefs_v1_reader_prefs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderPrefsPayload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_prefs_v1_reader_prefs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReaderPrefsPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderPrefsPayload"];
                 };
             };
             /** @description Validation Error */

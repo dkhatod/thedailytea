@@ -9,7 +9,9 @@ import {
 	isDefaultSettings,
 	parseSettings,
 	serializeSettings,
-	stepTextSize
+	stepTextSize,
+	fromPrefsPayload,
+	toPrefsPayload
 } from './settings';
 
 describe('reader settings', () => {
@@ -82,5 +84,54 @@ describe('reader settings', () => {
 
 	it('uses one storage key so an old lab cannot resurrect its own', () => {
 		expect(STORAGE_KEY).toBe('tdt-reader-settings-v1');
+	});
+});
+
+describe('the record the API stores', () => {
+	it('maps the reader settings to the API shape', () => {
+		const settings = { ...defaultSettings(1440), pace: 'magazine' as const, textSize: 20 };
+		expect(toPrefsPayload(settings)).toEqual({
+			pace: 'magazine',
+			pages: 2,
+			text_size_px: 20,
+			turn: 'slide',
+			motion: 'auto'
+		});
+	});
+
+	it('reads the API shape back into settings', () => {
+		const fallback = defaultSettings(1440);
+		const restored = fromPrefsPayload(
+			{ pace: 'magazine', pages: 1, text_size_px: 20, turn: 'none', motion: 'reduce' },
+			fallback
+		);
+		expect(restored).toEqual({
+			pace: 'magazine',
+			pages: 1,
+			textSize: 20,
+			turn: 'none',
+			motion: 'reduce'
+		});
+	});
+
+	it('round-trips through the API shape', () => {
+		const settings = { ...defaultSettings(1440), pages: 1 as const, textSize: 15.5 };
+		expect(fromPrefsPayload(toPrefsPayload(settings), defaultSettings(1440))).toEqual(settings);
+	});
+
+	it('falls back on a missing record rather than refusing to draw a paper', () => {
+		const fallback = defaultSettings(1440);
+		expect(fromPrefsPayload(null, fallback)).toEqual(fallback);
+	});
+
+	it('keeps the good fields when the server sends a bad one', () => {
+		const fallback = defaultSettings(1440);
+		const restored = fromPrefsPayload(
+			{ pace: 'magazine', pages: 9, text_size_px: 200 },
+			fallback
+		);
+		expect(restored.pace).toBe('magazine');
+		expect(restored.pages).toBe(fallback.pages);
+		expect(restored.textSize).toBe(fallback.textSize);
 	});
 });

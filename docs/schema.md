@@ -653,6 +653,24 @@ CREATE TABLE auth_throttle (
 );
 ```
 
+``` sql
+CREATE TABLE reader_prefs (
+    user_id UUID NOT NULL,
+    pace TEXT DEFAULT 'paper' NOT NULL,
+    pages SMALLINT DEFAULT '2'::smallint NOT NULL,
+    text_size_px NUMERIC DEFAULT 17.0 NOT NULL,
+    turn TEXT DEFAULT 'slide' NOT NULL,
+    motion TEXT DEFAULT 'auto' NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((motion = ANY (ARRAY['auto'::text, 'reduce'::text]))),
+    CHECK ((pace = ANY (ARRAY['paper'::text, 'magazine'::text]))),
+    CHECK ((pages = ANY (ARRAY[1, 2]))),
+    CHECK (((text_size_px >= (14)::numeric) AND (text_size_px <= (26)::numeric))),
+    CHECK ((turn = ANY (ARRAY['none'::text, 'slide'::text])))
+);
+```
+
 <!-- GENERATED-DDL: end -->
 
 ---

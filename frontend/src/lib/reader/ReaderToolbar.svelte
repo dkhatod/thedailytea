@@ -22,6 +22,7 @@
 		onPages: (pages: 1 | 2) => void;
 		onTurn: (turn: ReaderSettings['turn']) => void;
 		onSave: () => void;
+		saveState?: 'idle' | 'saving' | 'saved' | 'failed';
 		onReset: () => void;
 		onJump: (page: string) => void;
 	}
@@ -38,7 +39,8 @@
 		onTurn,
 		onSave,
 		onReset,
-		onJump
+		onJump,
+		saveState = 'idle'
 	}: Props = $props();
 
 	let contentsOpen = $state(false);
@@ -148,6 +150,15 @@
 					/>
 					Turn the page
 				</label>
+				{#if saveState !== 'idle'}
+					<p class="mb-2 text-[11px] text-(--muted)">
+						{saveState === 'saving'
+							? 'Saving…'
+							: saveState === 'saved'
+								? 'Saved. It follows you to your other devices.'
+								: 'Saved on this device. The server did not take it.'}
+					</p>
+				{/if}
 				<div class="flex gap-1 border-t border-(--rule) pt-2">
 					<button type="button" class={pill} disabled={isDefault} onclick={onSave}>
 						{isDefault ? 'This is your default' : 'Make this my default'}

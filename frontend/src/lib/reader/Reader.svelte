@@ -30,18 +30,23 @@
 	import {
 		STORAGE_KEY,
 		defaultSettings,
+		fromPrefsPayload,
 		isDefaultSettings,
 		parseSettings,
 		serializeSettings,
 		stepTextSize,
+		toPrefsPayload,
+		type ReaderPrefsPayload,
 		type ReaderSettings
 	} from './settings';
 
 	interface Props {
 		data: EditionPageData;
+		/** The reader's saved settings from the database, when the read succeeded. */
+		prefs?: ReaderPrefsPayload | null;
 	}
 
-	let { data }: Props = $props();
+	let { data, prefs = null }: Props = $props();
 
 	const edition = $derived(data.edition);
 	const pages = $derived(placedPages(edition));
@@ -192,9 +197,25 @@
 		settings = { ...settings, turn };
 	}
 
-	function saveDefault() {
+	let saveState = $state<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+
+	async function saveDefault() {
 		saved = { ...settings };
 		localStorage.setItem(STORAGE_KEY, serializeSettings(saved));
+		saveState = 'saving';
+		try {
+			// The route action forwards to the API, so the record follows the reader
+			// to their next device. The local copy above already holds either way.
+			const response = await fetch('?/savePrefs', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(toPrefsPayload(settings))
+			});
+			const result = response.ok ? await response.json().catch(() => null) : null;
+			saveState = result?.type === 'success' && result.data?.saved ? 'saved' : 'failed';
+		} catch {
+			saveState = 'failed';
+		}
 	}
 
 	function resetDefault() {
@@ -295,7 +316,11 @@
 
 	onMount(() => {
 		const first = defaultSettings(window.innerWidth);
-		saved = parseSettings(localStorage.getItem(STORAGE_KEY), first);
+		// The database wins: it is the same on every device. The stored copy is a
+		// first-paint cache for the case where the server read failed.
+		saved = prefs
+			? fromPrefsPayload(prefs, first)
+			: parseSettings(localStorage.getItem(STORAGE_KEY), first);
 		settings = { ...saved };
 		if (settings.pace === 'magazine') stop = 'group';
 		mounted = true;
@@ -371,6 +396,7 @@
 				onPages={setPages}
 				onTurn={setTurn}
 				onSave={saveDefault}
+				{saveState}
 				onReset={resetDefault}
 				onJump={jumpTo}
 			/>

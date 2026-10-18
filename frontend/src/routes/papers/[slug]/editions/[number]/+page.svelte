@@ -9,4 +9,4 @@
 	<title>{data.edition.paperName} · No. {data.edition.number}</title>
 </svelte:head>
 
-<Reader {data} />
+<Reader {data} prefs={data.prefs ?? null} />

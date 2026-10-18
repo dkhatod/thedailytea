@@ -61,6 +61,46 @@ function clampSize(size: number): number {
 	return Number(Math.min(MAX_TEXT_SIZE, Math.max(MIN_TEXT_SIZE, size)).toFixed(1));
 }
 
+/**
+ * The settings as `GET /v1/reader/prefs` returns them (ADR-0014). Snake case,
+ * because the API is snake case; the reader keeps camel case.
+ */
+export interface ReaderPrefsPayload {
+	pace: string;
+	pages: number;
+	text_size_px: number;
+	turn: string;
+	motion: string;
+}
+
+export function toPrefsPayload(settings: ReaderSettings): ReaderPrefsPayload {
+	return {
+		pace: settings.pace,
+		pages: settings.pages,
+		text_size_px: settings.textSize,
+		turn: settings.turn,
+		motion: settings.motion
+	};
+}
+
+/** Read the server's record tolerantly, the same way storage is read. */
+export function fromPrefsPayload(
+	payload: Partial<ReaderPrefsPayload> | null,
+	fallback: ReaderSettings
+): ReaderSettings {
+	if (!payload) return fallback;
+	return coerce(
+		{
+			pace: payload.pace,
+			pages: payload.pages,
+			textSize: payload.text_size_px,
+			turn: payload.turn,
+			motion: payload.motion
+		},
+		fallback
+	);
+}
+
 export function serializeSettings(settings: ReaderSettings): string {
 	return JSON.stringify(settings);
 }
@@ -79,7 +119,11 @@ export function parseSettings(raw: string | null, fallback: ReaderSettings): Rea
 		return fallback;
 	}
 	if (typeof parsed !== 'object' || parsed === null) return fallback;
-	const record = parsed as Record<string, unknown>;
+	return coerce(parsed as Record<string, unknown>, fallback);
+}
+
+/** Every field on its own: one bad value never discards the good ones. */
+function coerce(record: Record<string, unknown>, fallback: ReaderSettings): ReaderSettings {
 	const pace = record.pace === 'paper' || record.pace === 'magazine' ? record.pace : fallback.pace;
 	const pages = record.pages === 1 || record.pages === 2 ? record.pages : fallback.pages;
 	const turn = record.turn === 'none' || record.turn === 'slide' ? record.turn : fallback.turn;
