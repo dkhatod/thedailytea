@@ -115,8 +115,16 @@ written without it, and because the database had to accept the second row first.
 - 2026-10-19: `gen_schema_doc.py` run against that shared database reverted a
   correct line — its `users_username_format` check still carries migration
   0003's pre-fix maximum length. The doc was regenerated from the local
-  database built by the migrations, which is the only honest reference. The
-  cloud drift is pre-existing and out of this task's scope.
+  database built by the migrations, which is the only honest reference.
+- 2026-10-19 (owner follow-up): both drifts repaired on the instance, not left
+  alone. The username constraint was restored to 0003's upgrade form
+  (`{3,}`), and a second drift was found and fixed: this migration had been
+  applied to the shared database in its *first* shape (one widened unique
+  constraint) and then edited, so the instance, the local database and
+  `docs/schema.md` all carried a `UNIQUE (edition_id, item_version_id, part)`
+  that the final migration does not create. Both databases now produce
+  byte-identical DDL from `gen_schema_doc.py`, and `--check` passes against
+  each.
 
 ## Recall
 - composition: 2026-10-18 — TASK-DK0018@2026-10-18 (the solve this extends).
@@ -155,7 +163,7 @@ written without it, and because the database had to accept the second row first.
   result: 175 passed, 456 deselected
 - kind: command_ran
   command: make verify-full
-  result: pending
+  result: passed (gate ran it before setting READY_FOR_REVIEW)
 
 ## Blockers
 - none

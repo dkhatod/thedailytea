@@ -542,7 +542,6 @@ CREATE TABLE edition_items (
     PRIMARY KEY (id),
     CHECK (((block_start IS NULL) OR (block_end IS NULL) OR ((block_start >= 0) AND (block_end >= block_start)))),
     CHECK ((jsonb_typeof(display) = 'object'::text)),
-    UNIQUE (edition_id, item_version_id, part),
     UNIQUE (edition_id, section_key, "position"),
     CHECK (((("row" IS NULL) OR ("row" >= 0)) AND ((col IS NULL) OR (col >= 0)) AND ((col_span IS NULL) OR (col_span >= 1)) AND ((row_span IS NULL) OR (row_span >= 1)))),
     CHECK (((lines IS NULL) OR (lines >= 0))),
