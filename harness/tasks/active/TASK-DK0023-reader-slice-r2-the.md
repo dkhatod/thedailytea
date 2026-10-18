@@ -4,7 +4,7 @@ title: "Reader slice R2: the settings follow the reader"
 owner: "Dhruv Khatod"
 branch: "feat/reader-shell"
 base: "25491171b14b835b16c838423373095ff79d57f6"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0022"]        # e.g. ["TASK-041"]
 created: "2026-10-18"
@@ -82,6 +82,15 @@ regenerated.
 - 2026-10-18: migration 0008 applied to the local test database only (the shared
   cloud database drifts from the migrations, which cost a session earlier). The
   route lives at `/v1/reader/prefs`; `require_user` moved to `app/api/deps.py`.
+- 2026-10-18: import-linter refused the first shape (routes importing a
+  repository) and was right. The value type moved to `app/core/reader_prefs.py`,
+  the repository and schema read it from there, and `app/services/reader.py` is
+  the only door the route uses. The rename also fixed a real import-resolution
+  collision: four modules were called `reader.py`.
+- 2026-10-18: pyrefly caught a bug the tests could not — the route handlers were
+  named `read_prefs`/`save_prefs`, shadowing the services they call, so the call
+  would have recursed into the handler. The service module is imported and
+  called by name now.
 - 2026-10-18: the SQL lint rule `no-python-sql-string-concat` flags adjacent
   string literals inside `text(...)`. The statements are module constants now,
   one literal each, still fully parameterised.
@@ -101,6 +110,9 @@ regenerated.
   and CHECK constraints in the database.
 - 12 pytest cases pass against the local database; 66 Vitest cases pass;
   `svelte-check` 0 errors.
+- The layering is enforced, not assumed: import-linter reports 5 kept / 0
+  broken, `pyrefly check .` reports 0 errors, and `make verify-fast` exits 0
+  (454 pytest, svelte-check 0 errors).
 - NOT claimed: a browser round-trip of save-then-reload across devices. That
   needs the API and a real session running; the route is covered by pytest and
   the wiring by `svelte-check` and the mapping tests.
