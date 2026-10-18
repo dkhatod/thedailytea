@@ -11,19 +11,7 @@ import type {
 	EditionItemEntryDto,
 	EditionSummaryDto
 } from '../api/editions';
-import type {
-	BodyBlock,
-	Edition,
-	EditionItem,
-	EditionLink,
-	FrozenLayout,
-	ItemImage,
-	LayoutSection,
-	PageGeometry,
-	Placement,
-	Reason,
-	TypeSpec
-} from './types';
+import type { BodyBlock, CutCounts, Edition, EditionItem, EditionLink, FrozenLayout, ItemImage, LayoutSection, PageGeometry, Placement, Reason, TypeSpec } from './types';
 
 export const DEFAULT_PAPER_NAME = 'The Daily Tea';
 export const DEFAULT_TIMEZONE = 'UTC';
@@ -173,6 +161,7 @@ export function toEdition(detail: EditionDetailDto, options: AdaptOptions = {}):
 		layout: layoutFrom(detail.frozen_layout),
 		items,
 		pageCount: detail.page_count ?? undefined,
+		cuts: cutsFrom(detail),
 		geometry: geometryFrom(detail.geometry),
 		typeSpec: typeSpecFrom(detail.type_spec)
 	};
@@ -263,4 +252,14 @@ function typeSpecFrom(raw: Record<string, unknown> | null | undefined): TypeSpec
 		leadingPx,
 		columnPx: numberOf(raw.column_px) ?? 0
 	};
+}
+
+/** The cut totals, or undefined when the API sent none and nothing was cut. */
+function cutsFrom(detail: EditionDetailDto): CutCounts | undefined {
+	const window = detail.cut_window_count ?? 0;
+	const seen = detail.cut_seen_count ?? 0;
+	// The detail payload sends the two reasons separately and no total.
+	const total = window + seen;
+	if (total === 0) return undefined;
+	return { window, seen, total };
 }

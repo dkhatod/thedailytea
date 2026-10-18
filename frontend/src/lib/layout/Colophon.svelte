@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatClock, formatShortDate } from './format';
-	import type { EditionItem, EditionLink, SourceNotice } from './types';
-	import { summariseSources } from './plan';
+	import type { CutCounts, EditionItem, EditionLink, SourceNotice } from './types';
+	import { describeCuts, summariseSources } from './plan';
 
 	interface Props {
 		items: EditionItem[];
@@ -10,12 +10,15 @@
 		timezone: string;
 		previous: EditionLink | null;
 		base: string;
+		/** Why items did not print, when the API reported cuts. */
+		cuts?: CutCounts;
 	}
 
-	let { items, notices, composedAt, timezone, previous, base }: Props = $props();
+	let { items, notices, composedAt, timezone, previous, base, cuts }: Props = $props();
 
 	const sources = $derived(summariseSources(items));
 	// Say so when the time is UTC: the API has no owner timezone yet.
+	const whyShort = $derived(describeCuts(items.length, cuts));
 	const composed = $derived(
 		`${formatClock(composedAt, timezone)}${timezone === 'UTC' ? ' UTC' : ''}`
 	);
@@ -27,6 +30,9 @@
 			<h2 id="how-made" class="font-label text-[11px] font-bold tracking-[0.25em] uppercase">
 				How this edition was made
 			</h2>
+			{#if whyShort}
+				<p class="mt-2 text-[13px] leading-[1.58] text-justify font-semibold">{whyShort}</p>
+			{/if}
 			<p class="mt-2 text-[13px] leading-[1.58] text-justify">
 				Composed at {composed} from the sources in your paper. Stories
 				appear in the order of your layout settings, not by popularity or engagement, and

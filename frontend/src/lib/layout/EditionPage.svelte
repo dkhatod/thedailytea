@@ -108,6 +108,7 @@
 				/>
 				<Colophon
 					items={edition.items}
+					cuts={edition.cuts}
 					notices={edition.notices ?? []}
 					composedAt={edition.composedAt}
 					timezone={edition.timezone}

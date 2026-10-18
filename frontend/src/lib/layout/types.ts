@@ -150,7 +150,22 @@ export interface SourceNotice {
 	lastSuccessfulAt?: string;
 }
 
+/**
+ * Why items did not print (transparency, ARCHITECTURE §1). The composer stores a
+ * cut row for each one, with a structured reason; these are the totals.
+ */
+export interface CutCounts {
+	/** Fell outside the section's window, e.g. older than 7 days. */
+	window: number;
+	/** Already printed in an earlier edition. */
+	seen: number;
+	/** Every cut, including caps and duplicates. */
+	total: number;
+}
+
 export interface Edition {
+	/** Why items did not print, when the API reported any cuts. */
+	cuts?: CutCounts;
 	/** `profiles.name`, e.g. "flipersome's Daily Tea". */
 	paperName: string;
 	number: number;
