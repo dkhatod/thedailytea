@@ -210,17 +210,19 @@ class LayoutPlan:
 _TEXT_BLOCKS = frozenset({"paragraph", "heading", "quote", "code"})
 
 
-def item_text(title: str | None, payload: Mapping[str, object]) -> str:
-    """The text an item prints, for measurement only (§12: never rewritten).
+def item_blocks(payload: Mapping[str, object]) -> tuple[str, ...]:
+    """The body blocks an item prints, one string per block boundary (§12).
 
     Body blocks arrive as ADR-0010's closed set. Images contribute no text;
     their height needs stored dimensions and comes with the media slice. A
     malformed payload measures what it has and never raises: a broken item must
     not stop the paper.
+
+    These are the blocks a placement's `block_start`/`block_end` index. The
+    title is not one of them: it prints once, with the first part, and a
+    continuation that counted it would show it twice.
     """
     parts: list[str] = []
-    if title:
-        parts.append(title)
     body = payload.get("body")
     if isinstance(body, list):
         for block in body:
@@ -235,6 +237,12 @@ def item_text(title: str | None, payload: Mapping[str, object]) -> str:
                 items = block.get("items")
                 if isinstance(items, list):
                     parts.extend(entry for entry in items if isinstance(entry, str) and entry)
+    return tuple(parts)
+
+
+def item_text(title: str | None, payload: Mapping[str, object]) -> str:
+    """The text an item prints, for measurement only (§12: never rewritten)."""
+    parts = ([title] if title else []) + list(item_blocks(payload))
     return "\n".join(parts)
 
 

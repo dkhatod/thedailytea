@@ -479,7 +479,7 @@ async def test_compose_advances_next_compose_at(session: AsyncSession) -> None:
 
 _PLACEMENT = (
     "SELECT page, row, col, col_span, row_span, block_key, role, part, parts,"
-    " lines, reasons FROM edition_items WHERE edition_id = :id"
+    " block_start, block_end, lines, reasons FROM edition_items WHERE edition_id = :id"
     " ORDER BY section_key, position"
 )
 
@@ -523,6 +523,8 @@ async def test_compose_stores_where_each_item_sits(session: AsyncSession) -> Non
     assert item["block_key"] == "lead"
     assert item["role"] == "main"
     assert (item["part"], item["parts"]) == (1, 1)
+    # A whole story prints every block of its text, and says so.
+    assert (item["block_start"], item["block_end"]) == (0, 0)
     assert "placed_by_block" in {reason["code"] for reason in item["reasons"]}
 
 

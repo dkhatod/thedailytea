@@ -35,6 +35,7 @@ from app.composition.layout import (
     Placement,
     blocks_of,
     geometry_from_layout,
+    item_blocks,
     item_text,
     pages_of,
     solve,
@@ -174,7 +175,16 @@ class ComposeService:
         geometry = geometry_from_layout(layout)
         # An item's row cannot be written until the layout solve knows the
         # page and the cell. Items wait here, keyed by version.
-        pending: dict[uuid.UUID, tuple[ItemRef, str, tuple[dict[str, object], ...]]] = {}
+        pending: dict[
+            uuid.UUID,
+            tuple[
+                ItemRef,
+                str,
+                tuple[dict[str, object], ...],
+                int | None,
+                int | None,
+            ],
+        ] = {}
         layout_sections: list[LayoutSection] = []
         for section in sections:
             key = section["key"]
@@ -290,6 +300,10 @@ class ComposeService:
             for block in blocks:
                 for block_item in block.items:
                     ref = cand_by_version[block_item.item_version_id].ref
+                    # Slice 3 places whole stories, so a row prints every body
+                    # block; the range exists now so a continuation row can
+                    # name its own blocks later instead of re-splitting.
+                    body_blocks = len(item_blocks(cand_by_version[ref.item_version_id].payload))
                     pending[block_item.item_version_id] = (
                         ref,
                         key,
@@ -299,6 +313,8 @@ class ComposeService:
                             _reason("unseen"),
                             *reasons_by_version[ref.item_version_id],
                         ),
+                        0 if body_blocks else None,
+                        body_blocks - 1 if body_blocks else None,
                     )
                     claimed[ref.item_id] = key
                     if ref.canonical_url is not None:
@@ -337,7 +353,7 @@ class ComposeService:
         plan = solve(sections=layout_sections, geometry=geometry, type_spec=type_spec)
         positions: dict[str, int] = {}
         for placement in plan.placements:
-            ref, section_key, reasons = pending[placement.item_version_id]
+            ref, section_key, reasons, block_start, block_end = pending[placement.item_version_id]
             position = positions.get(section_key, 0)
             positions[section_key] = position + 1
             item_rows.append(
@@ -349,13 +365,15 @@ class ComposeService:
                     ref=ref,
                     reasons=(*reasons, _reason("placed_by_block", block=placement.block_key)),
                     placement=placement,
+                    block_start=block_start,
+                    block_end=block_end,
                 )
             )
 
         # Nowhere to put it: the item did not print. It becomes a cut, and it
         # is not marked seen, so a later edition can still print it.
         for version_id in plan.dropped:
-            ref, section_key, _ = pending[version_id]
+            ref, section_key, _, _, _ = pending[version_id]
             claimed.pop(ref.item_id, None)
             cut_rows.append(
                 self._cut_row(
@@ -413,6 +431,8 @@ class ComposeService:
         ref: ItemRef,
         reasons: tuple[dict[str, object], ...],
         placement: Placement | None = None,
+        block_start: int | None = None,
+        block_end: int | None = None,
     ) -> dict[str, object]:
         row: dict[str, object] = {
             "edition_id": edition_id,
@@ -437,6 +457,8 @@ class ComposeService:
                     "role": placement.role,
                     "part": 1,
                     "parts": 1,
+                    "block_start": block_start,
+                    "block_end": block_end,
                     "lines": placement.lines,
                 }
             )

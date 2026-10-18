@@ -453,15 +453,19 @@ async def _insert_placement(
     part: int | None = None,
     parts: int | None = None,
     continues_on_page: str | None = None,
+    continued_from_page: str | None = None,
+    block_start: int | None = None,
+    block_end: int | None = None,
 ) -> uuid.UUID | None:
     return await session.scalar(
         text(
             "INSERT INTO edition_items"
             " (edition_id, section_key, position, item_version_id, reasons, user_id,"
             "  page, row, col, col_span, row_span, block_key, role, part, parts,"
-            "  continues_on_page, lines)"
+            "  continues_on_page, continued_from_page, block_start, block_end, lines)"
             " VALUES (:e, 'front', :p, :v, CAST(:r AS jsonb), :u,"
-            "  :page, :row, :col, :cs, :rs, :bk, :role, :part, :parts, :cont, 42)"
+            "  :page, :row, :col, :cs, :rs, :bk, :role, :part, :parts, :cont,"
+            "  :cfrom, :bs, :be, 42)"
             " RETURNING id"
         ),
         {
@@ -480,6 +484,9 @@ async def _insert_placement(
             "part": part,
             "parts": parts,
             "cont": continues_on_page,
+            "cfrom": continued_from_page,
+            "bs": block_start,
+            "be": block_end,
         },
     )
 
@@ -621,3 +628,96 @@ async def test_layout_schema_is_derived_from_the_frozen_layout(session: AsyncSes
         text("SELECT layout_schema FROM editions WHERE id = :e"), {"e": edition_id}
     )
     assert derived == 3
+
+
+async def test_a_story_split_between_pages_is_two_rows(session: AsyncSession) -> None:
+    """A story that continues is one row per part (ADR-0013, TASK-DK0019).
+
+    The unique key includes `part`, because "one row per item" and "the row is
+    the placement" cannot both be true: the first says a story never continues.
+    """
+    user_id = await make_user(session)
+    ids = await _seed_paper(session, user_id)
+    first = await _insert_placement(
+        session,
+        edition_id=ids["edition_id"],
+        user_id=user_id,
+        version_id=ids["version_id"],
+        position=0,
+        part=1,
+        parts=2,
+        block_start=0,
+        block_end=2,
+    )
+    second = await _insert_placement(
+        session,
+        edition_id=ids["edition_id"],
+        user_id=user_id,
+        version_id=ids["version_id"],
+        position=1,
+        page="A2",
+        continued_from_page="A1",
+        block_start=3,
+        block_end=5,
+        part=2,
+        parts=2,
+    )
+    assert first is not None
+    assert second is not None
+
+
+async def test_the_same_part_twice_is_rejected(session: AsyncSession) -> None:
+    user_id = await make_user(session)
+    ids = await _seed_paper(session, user_id)
+    await _insert_placement(
+        session,
+        edition_id=ids["edition_id"],
+        user_id=user_id,
+        version_id=ids["version_id"],
+        position=0,
+        part=1,
+        parts=2,
+        block_start=0,
+        block_end=2,
+    )
+    await _expect_violation(
+        session,
+        text(
+            "INSERT INTO edition_items"
+            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
+            "  part, parts, block_start, block_end)"
+            " VALUES (:e, 'front', 1, :v, CAST(:r AS jsonb), :u, 1, 2, 0, 2)"
+        ),
+        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
+    )
+
+
+async def test_a_split_part_must_name_its_blocks(session: AsyncSession) -> None:
+    """A part that cannot say which text it prints cannot be drawn."""
+    user_id = await make_user(session)
+    ids = await _seed_paper(session, user_id)
+    await _expect_violation(
+        session,
+        text(
+            "INSERT INTO edition_items"
+            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
+            "  part, parts)"
+            " VALUES (:e, 'front', 0, :v, CAST(:r AS jsonb), :u, 1, 2)"
+        ),
+        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
+    )
+
+
+async def test_a_block_range_cannot_run_backwards(session: AsyncSession) -> None:
+    user_id = await make_user(session)
+    ids = await _seed_paper(session, user_id)
+    await _expect_violation(
+        session,
+        text(
+            "INSERT INTO edition_items"
+            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
+            "  block_start, block_end)"
+            " VALUES (:e, 'front', 0, :v, CAST(:r AS jsonb), :u, 4, 1)"
+        ),
+        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
+    )

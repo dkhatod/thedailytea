@@ -78,9 +78,17 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   (`continues_on_page`, `continued_from_page`) and the measured `lines`.
 
   A story that runs out of room is one item on several rows, one per page it
-  reaches, each carrying its own `part` and the pointers to its neighbours. A
-  jump target is a *page*, not a row id: the composer chose that page and the
-  printed line says so, so no self-reference can dangle.
+  reaches, each carrying its own `part`, its own block range (`block_start` to
+  `block_end`, inclusive, indexing the item's body blocks) and the pointers to
+  its neighbours. A part must name its text: a row that cannot say which blocks
+  it prints would force the renderer to re-split the story, which would unfreeze
+  the edition. A jump target is a *page*, not a row id: the composer chose that
+  page and the printed line says so, so no self-reference can dangle.
+
+  Uniqueness follows from that. A row with no `part` is a whole placement and
+  appears once per edition; a row with a `part` appears once per part. Postgres
+  expresses this as two partial unique indexes, because a single nullable key
+  would let unplaced rows repeat — SQL treats NULLs as distinct.
 
   **A row is one line of type.** The page grid is 12 columns wide and its rows
   are the leading, so `row_span` and `lines` are the same measurement and the

@@ -84,6 +84,11 @@ edition_items = Table(
     Column("role", Text()),
     Column("part", SmallInteger()),
     Column("parts", SmallInteger()),
+    # The body blocks this row prints: a split story is one row per part, and
+    # each row names its own text range (inclusive). Nullable, like the rest of
+    # the placement, for rows composed before splitting existed.
+    Column("block_start", SmallInteger()),
+    Column("block_end", SmallInteger()),
     Column("continues_on_page", Text()),
     Column("continued_from_page", Text()),
     Column("lines", Integer()),

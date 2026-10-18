@@ -71,6 +71,14 @@ We will:
 10. **Age holdovers by content kind.** News lives 7 days or three editions;
     longform, video and audio live 30 days or eight. Ageing removes an item
     from competition, never from the record.
+11. **Store one row per part, not one row per item.** Because the row is the
+    placement, a story that continues is several rows. `edition_items` is
+    therefore unique on `(edition_id, item_version_id)` only for rows with no
+    `part`, and on `(edition_id, item_version_id, part)` for placed rows. Each
+    part carries its own block range (`block_start`, `block_end`, inclusive),
+    because a part that cannot say which text it prints is a row the renderer
+    cannot draw without re-splitting the story at render time — which would
+    un-freeze the edition.
 
 ## Consequences
 

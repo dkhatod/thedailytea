@@ -537,9 +537,12 @@ CREATE TABLE edition_items (
     continues_on_page TEXT,
     continued_from_page TEXT,
     lines INT,
+    block_start SMALLINT,
+    block_end SMALLINT,
     PRIMARY KEY (id),
+    CHECK (((block_start IS NULL) OR (block_end IS NULL) OR ((block_start >= 0) AND (block_end >= block_start)))),
     CHECK ((jsonb_typeof(display) = 'object'::text)),
-    UNIQUE (edition_id, item_version_id),
+    UNIQUE (edition_id, item_version_id, part),
     UNIQUE (edition_id, section_key, "position"),
     CHECK (((("row" IS NULL) OR ("row" >= 0)) AND ((col IS NULL) OR (col >= 0)) AND ((col_span IS NULL) OR (col_span >= 1)) AND ((row_span IS NULL) OR (row_span >= 1)))),
     CHECK (((lines IS NULL) OR (lines >= 0))),
@@ -549,13 +552,16 @@ CREATE TABLE edition_items (
     CHECK (((page IS NULL) OR (("row" IS NOT NULL) AND (col IS NOT NULL) AND (col_span IS NOT NULL) AND (row_span IS NOT NULL) AND (block_key IS NOT NULL) AND (role IS NOT NULL)))),
     CHECK (("position" >= 0)),
     CHECK (((jsonb_typeof(reasons) = 'array'::text) AND (jsonb_array_length(reasons) > 0) AND (NOT jsonb_path_exists(reasons, '$[*]?((((!(exists (@."kind")) || !(exists (@."code"))) || !(exists (@."params"))) || @."kind".type() != "string") || @."code".type() != "string")'::jsonpath)))),
-    CHECK (((role IS NULL) OR (role = ANY (ARRAY['main'::text, 'filler'::text, 'pull_quote'::text]))))
+    CHECK (((role IS NULL) OR (role = ANY (ARRAY['main'::text, 'filler'::text, 'pull_quote'::text])))),
+    CHECK (((parts IS NULL) OR (parts = 1) OR ((block_start IS NOT NULL) AND (block_end IS NOT NULL))))
 );
 ALTER TABLE edition_items ADD CONSTRAINT edition_items_edition_id_user_fkey
   FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE RESTRICT;
 ALTER TABLE edition_items ADD CONSTRAINT edition_items_item_version_id_user_fkey
   FOREIGN KEY (item_version_id, user_id) REFERENCES item_versions(id, user_id) ON DELETE RESTRICT;
 CREATE INDEX edition_items_item_version_idx ON edition_items USING btree (item_version_id);
+CREATE UNIQUE INDEX edition_items_part_once_idx ON edition_items USING btree (edition_id, item_version_id, part) WHERE (part IS NOT NULL);
+CREATE UNIQUE INDEX edition_items_unplaced_once_idx ON edition_items USING btree (edition_id, item_version_id) WHERE (part IS NULL);
 CREATE INDEX edition_items_user_id_idx ON edition_items USING btree (user_id);
 ```
 
