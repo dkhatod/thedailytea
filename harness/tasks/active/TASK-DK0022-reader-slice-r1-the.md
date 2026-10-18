@@ -4,7 +4,7 @@ title: "Reader slice R1: the shell replaces the column"
 owner: "Dhruv Khatod"
 branch: "feat/reader-shell"
 base: "1bf21b9c5bfaf42f70a42a59da2c4710bccd9e3d"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0021"]        # e.g. ["TASK-041"]
 created: "2026-10-18"
@@ -142,8 +142,21 @@ and `make verify-fast` passes.
 - The edition still reads with no JavaScript: `Reader` server-renders
   `EditionPage` and a render test asserts every headline is in the HTML.
 - `npx vitest run`: 245 passed. `npx svelte-check`: 0 errors, 0 warnings.
-- NOT claimed: browser-verified camera behaviour, and slices R2-R4 (sticky
-  settings in the database, the article reader, read state).
+- Browser-verified against a sample paper with placements, headless Chromium at
+  1440x900, zero console errors: the shelf frames all five sheets (0.202), the
+  first group is `A1-A2` at 0.630 and lights `A` only, `B1-C1` lights both `B`
+  and `C` (the reported bug), a click on a sheet enters its group, a tab jumps to
+  its section, stepping past the last group goes to the shelf, an arrow at the
+  end of a row falls through in reading order, zoom reaches 1.231 and floors at
+  0.630 without leaving the page, a page step keeps the zoom (sticky), one-page
+  mode steps `B1` to `D1`, magazine flips `B1-C1` to `D1`, and the contents list
+  lists 14 entries.
+- Known visual gap, not a defect: a two-column desk of five sheets is tall, so
+  the shelf frames the paper in the middle of a wide screen instead of filling
+  it. A shelf-only wider grid is the obvious fix and is left for the next slice
+  so the reading space and the arrows keep the two-column geometry.
+- NOT claimed: slices R2-R4 (sticky settings in the database, the article
+  reader with highlights and notes, read state and resume).
 <!-- Structured, verifiable assertions. Fill in at terminal status.
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
 - kind: command_ran
@@ -160,8 +173,8 @@ and `make verify-fast` passes.
 
 ## Terminal Status
 - **Current state:** READY_FOR_REVIEW
-- **Next action:** browser-verify the camera against an edition with placement
-  (slice 3b), then slice R2 (`reader_prefs`, sticky settings across devices).
+- **Next action:** slice R2 (`reader_prefs`, so settings follow the reader
+  across devices), then R3 (the article reader).
 - **PR:**
 - **Merge commit:**
 
