@@ -26,7 +26,12 @@
 		dim?: boolean;
 		/** The section's own name, for the label a shelf-scale sheet shows. */
 		sectionTitle?: string;
-		/** Show the label: only at the shelf, where a headline is unreadable. */
+		/**
+		 * Show the label. The mockup prints one on every sheet at every zoom
+		 * (`docs/mockups/reader-lab.html`, five `.sheet-label`s), because it is
+		 * how a reader knows which section they are in once a headline is too
+		 * small to read and the toolbar only says "A1–A2".
+		 */
 		labelVisible?: boolean;
 	}
 

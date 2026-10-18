@@ -609,7 +609,7 @@
 								sectionTitle={edition.layout.sections.find(
 									(candidate) => candidate.key === page.sectionKey
 								)?.title ?? page.sectionKey}
-								labelVisible={stop === 'shelf'}
+								labelVisible
 							/>
 						</div>
 					{/if}
