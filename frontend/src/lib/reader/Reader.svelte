@@ -76,6 +76,22 @@
 	const sections = $derived([...new Set(pages.map((page) => letterOf(page.key)))]);
 	// At the shelf nothing is current: the whole paper is in view, so no letter
 	// claims to be where the reader is.
+	/** Sheets outside the open group are dimmed, but only once a group is open. */
+	const currentKeys = $derived(desk.groups[gi]?.keys ?? []);
+	const dimming = $derived(stop === 'group');
+
+	/** The mockup's veil: an ellipse hugging the open group, 66% clear to 132% ink. */
+	const veil = $derived.by(() => {
+		const group = desk.groupBoxes[gi] ?? desk.bounds;
+		return {
+			opacity: dimming ? (settings.pace === 'magazine' ? 0.42 : 0.5) : 0,
+			x: (group.x + group.w / 2) * cam.s + cam.x,
+			y: (group.y + group.h / 2) * cam.s + cam.y,
+			rx: group.w * cam.s * 0.59,
+			ry: group.h * cam.s * 0.59
+		};
+	});
+
 	const activeLetters = $derived(
 		stop === 'shelf' || !desk.groups[gi] ? [] : lettersOf(desk.groups[gi].keys)
 	);
@@ -388,6 +404,11 @@
 			tabindex="-1"
 		>
 			<div
+				class="pointer-events-none absolute inset-0 z-20"
+				style="opacity: {veil.opacity}; transition: opacity 340ms ease; background: radial-gradient(ellipse {veil.rx}px {veil.ry}px at {veil.x}px {veil.y}px, rgba(0, 0, 0, 0) 66%, rgba(11, 8, 5, 0.84) 132%);"
+			></div>
+
+			<div
 				class="absolute top-0 left-0 origin-top-left"
 				class:transition-transform={animating}
 				class:duration-500={animating}
@@ -409,6 +430,7 @@
 								rowPx={grid.row_px}
 								x={0}
 								y={0}
+								dim={dimming && !currentKeys.includes(sheet.key)}
 							/>
 						</div>
 					{/if}

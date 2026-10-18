@@ -22,9 +22,11 @@
 		/** Where this sheet sits in the reader's coordinate space. */
 		x: number;
 		y: number;
+		/** True for a sheet outside the open group while the group is on screen. */
+		dim?: boolean;
 	}
 
-	let { page, edition, width, height, columns, gutter, rows, rowPx, x, y }: Props = $props();
+	let { page, edition, width, height, columns, gutter, rows, rowPx, x, y, dim = false }: Props = $props();
 
 	const stories = $derived(page.items.filter((placed) => showsTitle(placed.item)).length);
 	const sources = $derived(
@@ -34,6 +36,7 @@
 
 <article
 	class="sheet absolute overflow-hidden bg-(--paper) text-(--ink)"
+	class:is-dim={dim}
 	style="left: {x}px; top: {y}px; width: {width}px; height: {height}px;"
 	data-page={page.key}
 	id="page-{page.key}"
@@ -104,3 +107,15 @@
 		{/each}
 	</div>
 </article>
+
+<style>
+	/* Spotlight: everything but the open group steps back, so the eye has one
+	   page at a time (docs/reader-design.md §8). Plain CSS, not @apply, so the
+	   server-render tests need no Tailwind compile. */
+	.sheet {
+		transition: filter 340ms ease;
+	}
+	.sheet.is-dim {
+		filter: brightness(0.5) saturate(0.92);
+	}
+</style>
