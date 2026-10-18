@@ -4,7 +4,7 @@ title: "Composer slice 1: measure text in Python"
 owner: "Dhruv Khatod"
 branch: "feat/composer-measurement"
 base: "e6c90c6"        # stacked on feat/composer-engine (TASK-DK0015)
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"
 depends_on: ["TASK-DK0015"]
 created: "2026-10-18"
