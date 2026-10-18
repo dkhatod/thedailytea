@@ -860,6 +860,243 @@
         }
       }
     },
+    "/v1/items/{item_version_id}/highlights": {
+      "get": {
+        "tags": [
+          "highlights"
+        ],
+        "summary": "List Highlights",
+        "operationId": "list_highlights_v1_items__item_version_id__highlights_get",
+        "parameters": [
+          {
+            "name": "item_version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Version Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/highlights": {
+      "post": {
+        "tags": [
+          "highlights"
+        ],
+        "summary": "Create Highlight",
+        "operationId": "create_highlight_v1_highlights_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/highlights/{highlight_id}": {
+      "patch": {
+        "tags": [
+          "highlights"
+        ],
+        "summary": "Edit Highlight",
+        "operationId": "edit_highlight_v1_highlights__highlight_id__patch",
+        "parameters": [
+          {
+            "name": "highlight_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Highlight Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "highlights"
+        ],
+        "summary": "Delete Highlight",
+        "operationId": "delete_highlight_v1_highlights__highlight_id__delete",
+        "parameters": [
+          {
+            "name": "highlight_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Highlight Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "summary": "Healthz",
@@ -1366,6 +1603,181 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HighlightCreate": {
+        "properties": {
+          "item_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Version Id"
+          },
+          "block_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Block Index"
+          },
+          "start_offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start Offset"
+          },
+          "end_offset": {
+            "type": "integer",
+            "title": "End Offset"
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Quote"
+          },
+          "colour": {
+            "type": "string",
+            "enum": [
+              "amber",
+              "sky",
+              "rose",
+              "sage"
+            ],
+            "title": "Colour",
+            "default": "amber"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_version_id",
+          "block_index",
+          "start_offset",
+          "end_offset",
+          "quote"
+        ],
+        "title": "HighlightCreate"
+      },
+      "HighlightList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HighlightOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "HighlightList"
+      },
+      "HighlightOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "item_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Version Id"
+          },
+          "block_index": {
+            "type": "integer",
+            "title": "Block Index"
+          },
+          "start_offset": {
+            "type": "integer",
+            "title": "Start Offset"
+          },
+          "end_offset": {
+            "type": "integer",
+            "title": "End Offset"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "colour": {
+            "type": "string",
+            "title": "Colour"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "item_version_id",
+          "block_index",
+          "start_offset",
+          "end_offset",
+          "quote",
+          "colour",
+          "note",
+          "created_at"
+        ],
+        "title": "HighlightOut"
+      },
+      "HighlightPatch": {
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "amber",
+                  "sky",
+                  "rose",
+                  "sage"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "HighlightPatch"
       },
       "JobStatusResponse": {
         "properties": {

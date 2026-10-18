@@ -69,9 +69,7 @@ def test_dst_gap_day_does_not_crash() -> None:
     # 2026-03-08: springs forward at 02:00 in New York. A 02:30 slot does not
     # exist; the computation must return a valid UTC instant, not raise.
     now = datetime(2026, 3, 7, 12, 0, tzinfo=UTC)  # a Saturday
-    slot = compute_next_compose_at(
-        schedule(days=[1, 2, 3, 4, 5, 6, 7], time="02:30"), now
-    )
+    slot = compute_next_compose_at(schedule(days=[1, 2, 3, 4, 5, 6, 7], time="02:30"), now)
     assert slot is not None
     assert slot.tzinfo is not None
 

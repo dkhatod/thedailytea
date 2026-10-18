@@ -44,10 +44,15 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
     assert isinstance(result["job_id"], int)
 
     profile = (
-        await session.execute(
-            text("SELECT user_id, layout, schedule FROM profiles WHERE id = :p"), {"p": profile_id}
+        (
+            await session.execute(
+                text("SELECT user_id, layout, schedule FROM profiles WHERE id = :p"),
+                {"p": profile_id},
+            )
         )
-    ).mappings().one()
+        .mappings()
+        .one()
+    )
     assert profile["user_id"] == user_id
     assert profile["layout"]["name"] == "Front page"
     assert profile["schedule"] == {
@@ -71,10 +76,15 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
     assert all("substack" in row["tags"] for row in source_rows)
 
     job = (
-        await session.execute(
-            text("SELECT kind, state, user_id FROM jobs WHERE id = :id"), {"id": result["job_id"]}
+        (
+            await session.execute(
+                text("SELECT kind, state, user_id FROM jobs WHERE id = :id"),
+                {"id": result["job_id"]},
+            )
         )
-    ).mappings().one()
+        .mappings()
+        .one()
+    )
     assert (job["kind"], job["state"], job["user_id"]) == ("compose", "pending", user_id)
     onboarded = await session.scalar(
         text("SELECT onboarded_at IS NOT NULL FROM users WHERE id = :u"), {"u": user_id}
@@ -90,9 +100,7 @@ async def test_skip_onboarding_retries_reuse_first_paper_and_active_job(
     first = await api.post("/v1/onboarding", json={"skip_setup": True})
     profile_id = first.json()["profile_id"]
     await session.execute(
-        text(
-            "UPDATE profiles SET schedule = CAST(:schedule AS jsonb) WHERE id = :p"
-        ),
+        text("UPDATE profiles SET schedule = CAST(:schedule AS jsonb) WHERE id = :p"),
         {
             "schedule": '{"schema":1,"days":[1,2,3,4,5],"time":"09:30","timezone":"UTC"}',
             "p": profile_id,

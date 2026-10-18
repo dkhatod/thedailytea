@@ -654,6 +654,27 @@ CREATE TABLE auth_throttle (
 ```
 
 ``` sql
+CREATE TABLE item_highlights (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    item_version_id UUID NOT NULL,
+    block_index INT NOT NULL,
+    start_offset INT NOT NULL,
+    end_offset INT NOT NULL,
+    quote TEXT NOT NULL,
+    colour TEXT DEFAULT 'amber' NOT NULL,
+    note TEXT,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    CHECK ((block_index >= 0)),
+    CHECK ((colour = ANY (ARRAY['amber'::text, 'sky'::text, 'rose'::text, 'sage'::text]))),
+    CHECK ((end_offset > start_offset)),
+    CHECK ((start_offset >= 0))
+);
+```
+
+``` sql
 CREATE TABLE reader_prefs (
     user_id UUID NOT NULL,
     pace TEXT DEFAULT 'paper' NOT NULL,

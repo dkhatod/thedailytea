@@ -1,0 +1,45 @@
+"""A mark in the margin, as a value (ADR-0014, docs/reader-design.md §7).
+
+A highlight anchors on one body block and a character range inside it, never on a
+document offset: body text is a list of typed blocks (ADR-0010) and a split story
+prints a *range* of blocks (ADR-0013 §11), so a document offset would shift when
+a part boundary moved. The quote travels with the mark so a reader never loses it
+to a re-render.
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+
+from app.core.errors import AppError
+
+
+class HighlightNotFound(AppError):
+    """No such mark, or no mark of this reader's — deliberately the same answer."""
+
+    code = "not_found"
+    http_status = 404
+
+    def __init__(self) -> None:
+        super().__init__("highlight not found")
+
+
+COLOURS = ("amber", "sky", "rose", "sage")
+DEFAULT_COLOUR = "amber"
+
+
+@dataclass(frozen=True)
+class Highlight:
+    """One marked range on one version of one item."""
+
+    id: uuid.UUID
+    item_version_id: uuid.UUID
+    block_index: int
+    start_offset: int
+    end_offset: int
+    quote: str
+    colour: str
+    note: str | None
+    created_at: datetime
