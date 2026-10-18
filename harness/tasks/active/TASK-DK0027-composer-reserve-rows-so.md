@@ -4,7 +4,7 @@ title: "Composer: reserve rows so a section prints its band"
 owner: "Dhruv Khatod"
 branch: ""
 base: "3e655c44fc871f5eea3eb1aebf12adf01159a403"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-18"
