@@ -4,7 +4,7 @@ title: "Reader slice R3a: a mark in the margin is stored"
 owner: "Dhruv Khatod"
 branch: "feat/reader-shell"
 base: "211155d9c181ff0d84bafc1ef2915cee6f1dc272"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0023"]        # e.g. ["TASK-041"]
 created: "2026-10-18"
