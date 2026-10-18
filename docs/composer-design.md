@@ -1,0 +1,452 @@
+# Composer engine: from the pool to the printed page
+
+> Design document. Source of truth for: the authoring model, the layout solve,
+> jumps and continuation pages, holdovers, filler, typography and measurement,
+> schema-3 layouts, and the composer's new reason codes.
+>
+> Supersedes `docs/layout-and-rendering.md` §1–§4 and §9, and
+> `docs/composition.md` §2 steps 5 and 8 plus §5. Those files are amended when
+> ADR-0013 is accepted, not before. The core changes are recorded in
+> `docs/adr/0013-composer-engine.md`.
+
+## 1. Intent
+
+The worker fetches, extracts and stores items. The composer turns a candidate
+pool into a frozen newspaper: pages, blocks, sizes, jumps, and what was left
+out. Today the composer does the first half — it chooses which items go in
+which section — and stops. Placement is computed in the browser at render
+time, so the same edition can lay out two ways on two screens.
+
+This document closes that gap. After it, an edition is fully composed on the
+server: every page, every block, every size and every continuation is a stored
+row. The browser renders what it is given.
+
+## 2. Goals and non-goals
+
+**Goals.**
+
+- A composed edition is a deterministic function of (frozen layout, type spec,
+  candidate pool, seen set, holdover pool, clock). Same inputs, same pages.
+- The reader always knows what is new. Nothing old is presented as new.
+- The masthead carries one plain contents line, derived from placements.
+- The paper stays finite, and everything excluded is explainable.
+- A user who never opens the settings gets a good paper every day.
+- The engine survives content it cannot control: one item or two hundred,
+  text only or all video.
+
+**Non-goals.**
+
+- Rewriting, summarising or trimming source text. The engine places and
+  splits; the words stay the source's.
+- Drag-and-drop, free-form positioning, plugin renderers.
+- Model-based curation. The `DecisionProvider` stage stays reserved.
+- Saved items inside the paper. They are a separate list.
+
+**Anti-goals.** These make the design a failure even if the code runs:
+
+- A page whose content changes between two renders.
+- An old item that reads as today's news.
+- A story that vanishes mid-sentence with no way to find the rest.
+- A settings screen that lets a user make a bad page. If the user cannot
+  express a bad arrangement, the engine cannot produce one.
+
+## 3. What the user authors
+
+The user builds a **paper**, once, not an edition. An edition is what the
+engine makes from it each morning.
+
+### 3.1 Sources
+
+A source has an alias, tags, and a priority (reserved, not used by the MVP
+composer). Tags are the vocabulary the sections select with.
+
+A source also carries its **display preference** for media: `thumbnail` or
+`text`. This is a property of the channel, not of the story, so two blocks
+drawing from one source can never disagree. It is frozen into the edition's
+source snapshot, so an old edition keeps the look it was composed with. The
+block's `media` field says which kinds a block *accepts*; the source says how
+they *draw*.
+
+### 3.2 Sections
+
+A section is a department: a title, a place in the paper, a page budget, and a
+selection rule.
+
+| Field | Meaning |
+|---|---|
+| `key` | stable identifier |
+| `title` | display name |
+| `selection` | `tags`, `types`, `window`, `rank`, `repeat` |
+| `pages` | a fixed count, or `"dynamic"` for the last section only |
+| `blocks` | ordered list; order is priority (§3.3) |
+
+Sections appear in the paper in the user's order. Letters (A, B, C…) are
+assigned at compose time from that order and frozen into the edition.
+
+### 3.3 Blocks
+
+A block says **what content it holds**, never how it looks and never where it
+sits.
+
+| Field | Meaning |
+|---|---|
+| `key` | stable identifier |
+| `selection` | which items it takes: tags, types, window, and `media` (`any`, `text`, `video`, `audio`) — the kinds it accepts, never how they draw |
+| `max` | the most items it will show |
+| `allow_archive` | whether old, never-printed items may fill it |
+
+That is the whole model. No span, no style, no position, no minimum. The
+engine picks the look, the size and the place.
+
+**There is no size knob.** Order is the only priority lever: the first block in
+a section gets the room, the last block gives it up first.
+
+### 3.4 Type and page size
+
+The user picks a typeface from a closed set of bundled faces, a size, and a
+page size (A4 or US Letter). These are frozen into each edition (§11), so an
+edition composed in March still looks like March next year. A change applies
+to the next edition.
+
+## 4. What the engine decides
+
+Per edition, and only per edition:
+
+1. Which items qualify, using the existing pipeline (`docs/composition.md` §2
+   steps 1–6).
+2. Which block each item lands in.
+3. Each block's size: column span, row count, and the look derived from its
+   content.
+4. The arrangement of blocks into rows and pages.
+5. What splits, and where its tail continues.
+6. What fills the gaps.
+7. What is left out, and why.
+
+## 5. The objective
+
+The engine is not filling boxes top-down. It picks the best of a small set of
+arrangements, scored against a fixed objective. The objective is the contract,
+so it is written down, ordered, and testable.
+
+**Hard constraints.** A candidate arrangement is rejected if any fails:
+
+1. Every page reaches the bottom edge, unless it is the last page of the paper.
+2. No block renders taller or wider than the space it declared.
+3. No item is a full placement twice in one edition.
+4. Every split has a destination (§8).
+5. No image is cropped and no text is clipped.
+6. Reading order equals DOM order equals page order.
+
+**Soft goals, in order.** Score = weighted sum, weights fixed in code:
+
+1. **Fill.** Distance from a full page, measured in lines. Lower is better.
+2. **Hierarchy.** The top block on the page should be the largest. Penalty for
+   every block larger than the one above it in the same section.
+3. **Rhythm.** Penalty for adjacent blocks of equal size, and for three or more
+   blocks of the same size on a page.
+4. **Density.** Light preference for more items over fewer, so a page is not
+   filled by one enormous story.
+
+Ties break by arrangement index, so the result is deterministic.
+
+## 6. The three pools
+
+Every item in play belongs to exactly one pool at the moment of composition.
+
+| Pool | What it is | May it carry a full placement? |
+|---|---|---|
+| **Fresh** | in the section's window, unseen | yes |
+| **Holdover** | qualified but not printed in an earlier edition | yes, on a quiet page |
+| **Filler** | short items and pull-quotes available for gaps | no, filler placement only |
+
+**Holdover.** Cut as `cut_cap`, `cut_quality` or `cut_no_jump_home`, and never
+printed since. The age limit depends on what the item is, because a market
+note and a documentary go stale at different speeds:
+
+| Kind | Lives for |
+|---|---|
+| news (`article`, `release`, `status_event`) | 7 days, or 3 editions of that paper after the one that cut it |
+| evergreen (`longform`, `video`, `audio`) | 30 days, or 8 editions |
+
+Whatever the limit, the item stays on its own edition's Left out page forever.
+Ageing out of the holdover pool only removes it from competition; it never
+removes the record. Quality still decides order inside the pool, through the
+section's ranker.
+
+**Filler.** Two sources, in order:
+
+1. Today's paper: short items that did not win a slot, and pull-quotes lifted
+   from stories on the page.
+2. The archive: items never printed, up to **30 days** old, in blocks that set
+   `allow_archive`.
+
+A block may never be filled by an item whose own section already printed it.
+
+## 7. Pipeline
+
+The composer keeps its shape and gains stages. Stages still run in this order,
+in one transaction, with one injected clock.
+
+| # | Stage | New? |
+|---|---|---|
+| 1–7 | per-section selection (`docs/composition.md` §2) | no |
+| 8 | **Quality gate** — rank, then drop the tail of the pool (per section, inside step 6) | new |
+| 9 | **Layout solve** — blocks, sizes, rows, pages | new |
+| 10 | **Pagination and jumps** | documented, not built |
+| 11 | **Filler** | new |
+
+Pointer resolution leaves the stage list. Blocks replaced modules, so a
+"see A3" entry has no object to point at, and the jump line now carries the
+same information from the real placement. What survives of the intent is one
+**contents line in the masthead**, derived from the stored placements at read
+time: it cannot point at a page that does not exist. `docs/composition.md` §2
+step 5 (a pointer entry is not a claim) goes with it.
+
+Stage 8 runs per section, where ranking runs today: it is not a second pass.
+Stages 9–11 are paper-wide. That is the change of shape the ADR records:
+selection stays per-section, arrangement is global.
+
+### 7.1 Quality gate
+
+The ranker scores. The pipeline cuts.
+
+- A ranker returns `(score, reasons)` as it does today and still sorts.
+- The ranker also declares a **`keep_fraction`** — the share of the ranked pool
+  it considers worth printing. The section's ranker supplies the fraction, and
+  the same ranker ranks that section's holdovers and archive filler, so one
+  ordering governs the whole section.
+- The pipeline keeps the top `ceil(len(candidates) * keep_fraction)` and cuts
+  the rest as `cut_quality` with `{ranker, keep_fraction}`.
+
+A fraction, not a score threshold, because scores are not comparable between
+rankers. Swapping the ranker swaps its fraction with it, so nothing dangles.
+No user knob. Later, a stricter or looser setting maps to ranker-declared
+presets, never to a raw number.
+
+## 8. Jumps and continuation pages
+
+A story that does not fit its block splits. Its first part stays; the rest
+continues. Splits fall on block boundaries (a paragraph, a list item), never
+mid-sentence.
+
+**Destination order.**
+
+1. The first later section whose selection rule also accepts the item.
+2. Otherwise, one **appended continuation page** inside the claiming section.
+
+**Rules.**
+
+- A section appends at most one continuation page per edition.
+- Declared pages are never removed or reordered.
+- A tail that lands nowhere means the item is not chosen: `cut_no_jump_home`,
+  visible on the Left out page.
+- The jump line is generated from the placement: `continues_on_page` and
+  `continued_from_page` are written at pagination, so the printed line cannot
+  drift from where the tail actually is.
+- A section with `pages: "dynamic"` (last section only) grows itself, so it
+  never needs a continuation page.
+
+## 9. Overflow: shrink by priority
+
+When a section's blocks do not fit its page budget:
+
+1. The lowest-priority block sheds items, one at a time, until one remains.
+2. Then it vanishes, and the next-lowest block sheds.
+3. Shed items become holdovers, cut as `cut_moved_for_space` with the block key.
+
+The loop measures after each shed and stops when the section's pages are full
+or one block is left. It always terminates: each step removes one item or one
+block.
+
+The top of the section is always safe. The paper never grows to fit content,
+and the paper never silently drops it.
+
+## 10. Filler and the soft bottom
+
+The bottom of a page is soft. The inside is hard.
+
+- Every page reserves a **bottom strip** of 3 to 6 lines for filler.
+- If the measurement ran short, the strip grows and takes more filler.
+- If the measurement ran long, the last block's tail jumps (§8).
+- If nothing true is available, the strip goes white and carries a rule line.
+  The page is honest and slightly short; it never invents.
+
+Shortfall between side-by-side blocks in one row is filled the same way: a
+filler sits under the shorter block, which is how newspapers have always closed
+a row.
+
+**Pull-quotes** are the one place the engine sets type size, because a
+pull-quote is a device, not body text. Source rules:
+
+1. A `quote` block in the item body.
+2. Otherwise the first sentence between 40 and 140 characters.
+3. Otherwise none.
+
+## 11. Typography and measurement
+
+Text height must be known before a browser draws it, so measurement is a
+composer input, not a render-time fact.
+
+**The frozen type spec**, stored on the edition:
+
+```jsonc
+{ "family": "newsreader", "size_px": 17, "leading_px": 26,
+  "column_px": 320, "pull_quote_scale": 2.2, "page": "a4",
+  "margin_mm": { "top": 18, "right": 16, "bottom": 18, "left": 16 } }
+```
+
+**Line breaking** is computed in Python from a bundled metric table (advance
+widths per glyph, no kerning) for a closed set of faces we ship. Same input,
+same line count, on every host.
+
+**Tolerance.** The browser may still disagree by a line. The soft bottom (§10)
+absorbs it. The renderer must never clip and never scroll inside a page.
+
+**Page size changes** never re-flow a published edition: the spec is frozen.
+They change the next one.
+
+**Media height.** A thumbnail's height comes from its stored dimensions. When
+the source gives none, 16:9 is assumed and the item is flagged in its reasons,
+so a wrong assumption is explainable rather than invisible.
+
+## 12. Text is never rewritten
+
+- No summarising, no trimming to fit, no paraphrase.
+- A body that does not fit splits (§8).
+- A body that fits in fewer lines gets less room.
+- A pull-quote is source text (§10).
+- A blurb, where one is shown, is the source's own summary, else its first
+  sentence (the reserved `Summarizer` seam).
+- Test: every rendered string is a substring of a source string, modulo
+  whitespace normalisation.
+
+## 13. Schema-3 layout
+
+```jsonc
+{
+  "schema": 3,
+  "name": "The Daily",
+  "type": { "family": "newsreader", "size_px": 17, "leading_px": 26, "page": "a4" },
+  "sections": [
+    {
+      "key": "front", "title": "The Front", "pages": 1,
+      "selection": { "tags": ["news"], "window": "24h", "rank": "source_priority" },
+      "blocks": [
+        { "key": "lead",  "selection": { "tags": ["news"], "window": "24h" }, "max": 3 },
+        { "key": "watch", "selection": { "types": ["video"], "media": "video", "window": "24h" },
+          "max": 6, "allow_archive": true }
+      ]
+    },
+    { "key": "wire", "title": "The Wire", "pages": "dynamic",
+      "selection": { "window": "24h", "rank": "newest_first" },
+      "blocks": [ { "key": "all", "selection": { "window": "24h" }, "max": 200 } ] }
+  ]
+}
+```
+
+**Rules.**
+
+- `blocks` are ordered; order is priority.
+- `pages` is a positive integer, or `"dynamic"` for the last section only. A
+  dynamic budget is content-driven; a continuation page is jump-driven. They
+  do not mix.
+- A block with no `selection` inherits the section's.
+- Unknown keys: rejected on save, dropped and reported on import (unchanged
+  from schema 2).
+- Schema 2 migrates on read: each schema-2 module becomes a block; a module's
+  `cap` becomes `max`; a module's `style` is dropped, because the engine now
+  chooses the look. A section's page array becomes its `pages` count.
+
+## 14. Data model changes
+
+**`editions`** gains: `page_count`, `geometry` (page size and margins),
+`type_spec`, and `layout_schema` (already generated). `frozen_sources` gains
+each source's media `display` preference, so an old edition draws its
+thumbnails the way it was composed.
+
+**`edition_items`** gains the placement, so the row is the page:
+
+| Column | Meaning |
+|---|---|
+| `page` | `A1`, `B2` — letter plus number, frozen |
+| `row`, `col_span`, `row_span` | position in the page grid |
+| `block_key` | which block placed it |
+| `role` | `main`, `filler`, `pull_quote` |
+| `part`, `parts` | `2 of 3`, for continuations |
+| `continues_on_page`, `continued_from_page` | the jump, both directions |
+| `lines` | measured height, for tests and the reader's "why" |
+
+**`edition_cuts`** keeps its shape. New codes only.
+
+**No `holdovers` table.** A holdover is a query: cut with a holding code in a
+recent edition, and not in `profile_item_seen` since. One index on
+`(edition_id, code)` plus the existing seen lookup. Adding a table would create
+a second source of truth for "what was printed".
+
+## 15. Reason codes added
+
+| Code | Kind | Meaning |
+|---|---|---|
+| `placed_by_block` | included | `params.block` names the block |
+| `rank_quality` | included | `params.ranker`, `params.percentile` |
+| `holdover_promoted` | included | `params.cut_in` names the edition that cut it |
+| `filler_from_archive` | included | `params.first_seen_at` |
+| `cut_quality` | cut | `params.ranker`, `params.keep_fraction` |
+| `cut_moved_for_space` | cut | `params.block` |
+| `cut_no_jump_home` | cut | the tail had nowhere to continue |
+
+`docs/composition.md` §5 gains these rows. Reason codes stay structured; the UI
+still renders the sentence from a template.
+
+## 16. Determinism
+
+- One clock, injected once per compose (unchanged).
+- Arrangement candidates are enumerated in a fixed order; scoring is integer
+  arithmetic so no float drift; ties break by index.
+- Measurement is a pure function of (text, type spec, bundled metrics).
+- The compose service writes one transaction (unchanged).
+- Two runs with the same inputs must produce byte-identical placement rows.
+
+## 17. Acceptance tests
+
+| Test | Asserts |
+|---|---|
+| `test_page_fill_exact` | every non-final page's rows sum to the page height |
+| `test_one_full_placement` | an item is a full placement at most once |
+| `test_jump_has_home` | every split names a destination page |
+| `test_no_jump_home_cuts` | a homeless tail cuts the item, visible on Left out |
+| `test_continuation_page_cap` | a section appends at most one page |
+| `test_shrink_lowest_priority_first` | the last block sheds before the first |
+| `test_holdover_can_lead` | a quiet day promotes a holdover to lead, dated |
+| `test_archive_filler_labeled` | every archive filler carries the block label |
+| `test_no_text_rewritten` | every rendered string is a source substring |
+| `test_deterministic_compose` | golden-file page plan for a fixture pool |
+| `test_schema2_migrates` | a schema-2 layout renders unchanged in meaning |
+| `test_dynamic_last_section` | only the last section may be dynamic |
+| `test_media_snaps` | a thumbnail is never cropped; the row count rounds up |
+| `test_contents_line` | the masthead contents line names only pages that hold a placement |
+| `test_ranker_reason_contract` | every ranker returns a reason (existing) |
+
+## 18. Left to the builder
+
+- The exact arrangement candidate set per section shape, and its ordering.
+- The integer weights of the four soft goals, within the stated priority.
+- The bundled typeface list and the metric-table format.
+- The 3–6 line bottom-strip rule per page size.
+- The threshold that promotes a holdover to lead on a quiet day.
+- Whether pull-quote extraction lives in the composer or the reserved
+  `Summarizer` seam (recommended: the seam, so it is cached per item version).
+
+## 19. Implementation slices
+
+Each slice is its own task and branch, in this order.
+
+1. **Measurement** — bundled metrics, Python line breaker, `lines` per item.
+   No behaviour change yet.
+2. **Schema 3 and migration** — layout JSON, validation, schema-2 upgrade.
+3. **Layout solve** — blocks, sizes, rows, arrangement scoring. Placement rows
+   written; the frontend renders them instead of computing.
+4. **Pagination and jumps** — parts, continuation pages, jump lines.
+5. **Overflow and holdovers** — shrink by priority, holdover query, promotion.
+6. **Filler** — bottom strip, row gaps, pull-quotes, archive filler.
+7. **Quality gate** — ranker `keep_fraction`, `cut_quality`, Left out page.
