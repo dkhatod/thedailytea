@@ -47,6 +47,41 @@ try {
 			return { t: cs.transform.slice(0, 40), prop: cs.transitionProperty, dur: cs.transitionDuration };
 		});
 
+	if (process.env.READER_PACE === 'magazine') {
+		const click = (label) =>
+			page.evaluate((text) => {
+				const el = [...document.querySelectorAll('.reader-toolbar button, .reader-toolbar label')].find(
+					(b) => (b.textContent ?? '').trim().replace(/\s+/g, ' ').includes(text)
+				);
+				if (!el) return false;
+				(el.tagName === 'LABEL' ? el.querySelector('input') ?? el : el).click();
+				return true;
+			}, label);
+		say('open settings:', await click('\u22ef'));
+		await page.waitForTimeout(150);
+		say('magazine:', await click('Magazine'));
+		await page.waitForTimeout(150);
+		say('two pages:', await click('2 pages'));
+		await page.waitForTimeout(250);
+		say(
+			'magazine pose:',
+			JSON.stringify(
+				await page.evaluate(() => {
+					const w = document.querySelector('.world-flip');
+					if (!w) return null;
+					const cs = getComputedStyle(w);
+					const after = getComputedStyle(w, '::after');
+					return {
+						classes: w.className,
+						origin: cs.transformOrigin,
+						fold: after.content !== 'none' && after.width,
+						shadow: cs.filter
+					};
+				})
+			)
+		);
+	}
+
 	say('before:', JSON.stringify(await read()));
 	const tab = state.toolbar.find((label) => /^[A-Z]\d+$/.test(label) && !/@shelf/.test(label));
 	say('turning to:', tab ?? '(no page tab found)');

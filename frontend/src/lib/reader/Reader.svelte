@@ -620,6 +620,7 @@
 			<div
 				class="world-flip"
 				class:is-flip={flipping}
+				class:is-bound={settings.pace === 'magazine' && settings.pages === 2}
 				style="--spine: {spineX}px"
 			>
 			<div
@@ -678,6 +679,28 @@
 		transform-style: preserve-3d;
 	}
 
+
+	/* A bound spread sits on the desk as one object: a fold down the spine and
+	   a shadow under the pair, not two sheets abutted. */
+	.world-flip.is-bound {
+		filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.55));
+	}
+
+	.world-flip.is-bound::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: calc(var(--spine, 50%) - 10px);
+		width: 20px;
+		pointer-events: none;
+		background: linear-gradient(
+			to right,
+			rgba(0, 0, 0, 0) 0%,
+			rgba(0, 0, 0, 0.28) 50%,
+			rgba(0, 0, 0, 0) 100%
+		);
+	}
 
 	.world-flip.is-flip {
 		animation: page-flip 480ms cubic-bezier(0.33, 0, 0.24, 1);
