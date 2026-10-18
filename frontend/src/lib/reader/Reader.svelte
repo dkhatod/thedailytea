@@ -118,8 +118,17 @@
 	}
 
 	/** The camera that shows a box whole. */
+	/**
+	 * A one-page paper fits the viewport at scale 1 and stops looking like a
+	 * shelf: the sheet fills the screen. A cap keeps the contact-sheet read
+	 * (the mockup's letterboxed desk) whatever the page count.
+	 */
+	const SHELF_MAX_SCALE = 0.62;
+
 	function framing(index: number | null): Camera {
-		return index === null ? fit(desk.bounds, viewport, FIT_PAD) : fit(boxOf(index), viewport, FIT_PAD);
+		const box = index === null ? desk.bounds : boxOf(index);
+		const base = fit(box, viewport, FIT_PAD);
+		return index === null ? { ...base, s: Math.min(base.s, SHELF_MAX_SCALE) } : base;
 	}
 
 	const fitCamera = $derived(stop === 'shelf' ? framing(null) : framing(gi));

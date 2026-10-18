@@ -57,7 +57,10 @@
 		'font-label rounded-sm border border-(--rule) px-2 py-1 text-[11px] tracking-[0.1em] uppercase aria-pressed:bg-(--ink) aria-pressed:text-(--paper) disabled:opacity-50';
 </script>
 
-<div class="reader-toolbar pointer-events-auto flex items-center gap-1">
+<div
+	class="reader-toolbar pointer-events-auto flex items-center gap-1"
+	style="--panel: color-mix(in srgb, var(--ink) 92%, white)"
+>
 	<div class="relative">
 		<button
 			type="button"
@@ -69,9 +72,9 @@
 		</button>
 		{#if contentsOpen}
 			<div
-				class="absolute top-full left-0 z-20 mt-1 max-h-[70vh] w-[min(28rem,80vw)] overflow-auto border border-(--rule) bg-(--paper) p-3 shadow-xl"
+				class="absolute top-full left-0 z-20 mt-1 max-h-[70vh] w-[min(28rem,80vw)] overflow-auto border border-white/15 p-3 shadow-xl" style="background: var(--panel)"
 			>
-				<p class="font-label mb-2 text-[10px] tracking-[0.22em] text-(--muted) uppercase">
+				<p class="font-label mb-2 text-[10px] tracking-[0.22em] text-white/55 uppercase">
 					In this paper
 				</p>
 				{#each contents as section (section.sectionKey)}
@@ -132,9 +135,9 @@
 		</button>
 		{#if moreOpen}
 			<div
-				class="absolute top-full right-0 z-20 mt-1 w-64 border border-(--rule) bg-(--paper) p-3 text-[13px] shadow-xl"
+				class="absolute top-full right-0 z-20 mt-1 w-64 border border-white/15 p-3 text-[13px] shadow-xl" style="background: var(--panel)"
 			>
-				<p class="font-label mb-1 text-[10px] tracking-[0.22em] text-(--muted) uppercase">Pace</p>
+				<p class="font-label mb-1 text-[10px] tracking-[0.22em] text-white/55 uppercase">Pace</p>
 				<div class="mb-3 flex gap-1">
 					{#each [['paper', 'Newspaper'], ['magazine', 'Magazine']] as [value, label] (value)}
 						<button
@@ -147,7 +150,7 @@
 						</button>
 					{/each}
 				</div>
-				<p class="font-label mb-1 text-[10px] tracking-[0.22em] text-(--muted) uppercase">Pages</p>
+				<p class="font-label mb-1 text-[10px] tracking-[0.22em] text-white/55 uppercase">Pages</p>
 				<div class="mb-3 flex gap-1">
 					{#each [1, 2] as count (count)}
 						<button
