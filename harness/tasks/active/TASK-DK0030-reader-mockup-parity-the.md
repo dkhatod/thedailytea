@@ -45,6 +45,19 @@ dark instead of sitting as white boxes on white paper.
   still reads as a zoomed-out contact sheet rather than a full-screen sheet.
 - `npx svelte-check`: 0 errors, 0 warnings. 73 reader vitest tests pass.
 
+## Decided semantics (reader's own words)
+
+"Turn the page" means the magazine is **one place and you flip through it**, and
+it only applies to a two-page spread. So the control is now shown only when
+`pace === magazine && pages === 2`; in newspaper pace, or with one page per stop,
+the reader moves across the paper instead and the choice would mean nothing.
+
+Still to build for that promise: the flip itself. Today a turn is the same camera
+transition as a slide, so a magazine spread moves rather than flips. It needs a
+flip animation keyed on the mode, and a browser check — the last two attempts to
+verify motion in Chromium failed on my own selectors, so no motion claim is made
+until one run shows intermediate frames.
+
 ## Blockers
 
 Two asks remain and both need structure the bar does not have yet: the paper name

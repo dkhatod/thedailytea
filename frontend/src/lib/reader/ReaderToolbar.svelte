@@ -163,14 +163,19 @@
 						</button>
 					{/each}
 				</div>
-				<label class="mb-3 flex items-center gap-2">
-					<input
-						type="checkbox"
-						checked={settings.turn === 'slide'}
-						onchange={(event) => onTurn(event.currentTarget.checked ? 'slide' : 'none')}
-					/>
-					Turn the page
-				</label>
+				{#if settings.pace === 'magazine' && settings.pages === 2}
+					<!-- Turning a page means flipping a spread in place. With one
+					     page per stop, or in newspaper pace, the reader moves
+					     across the paper instead, so the choice means nothing. -->
+					<label class="mb-3 flex items-center gap-2">
+						<input
+							type="checkbox"
+							checked={settings.turn === 'slide'}
+							onchange={(event) => onTurn(event.currentTarget.checked ? 'slide' : 'none')}
+						/>
+						Turn the page
+					</label>
+				{/if}
 				{#if saveState !== 'idle'}
 					<p class="mb-2 text-[11px] text-(--muted)">
 						{saveState === 'saving'
