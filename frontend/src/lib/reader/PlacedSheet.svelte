@@ -24,10 +24,29 @@
 		y: number;
 		/** True for a sheet outside the open group while the group is on screen. */
 		dim?: boolean;
+		/** The section's own name, for the label a shelf-scale sheet shows. */
+		sectionTitle?: string;
+		/** Show the label: only at the shelf, where a headline is unreadable. */
+		labelVisible?: boolean;
 	}
 
-	let { page, edition, width, height, columns, gutter, rows, rowPx, x, y, dim = false }: Props = $props();
+	let {
+		page,
+		edition,
+		width,
+		height,
+		columns,
+		gutter,
+		rows,
+		rowPx,
+		x,
+		y,
+		dim = false,
+		sectionTitle = '',
+		labelVisible = false
+	}: Props = $props();
 
+	const letter = $derived(page.key.replace(/\d+$/, ''));
 	const stories = $derived(page.items.filter((placed) => showsTitle(placed.item)).length);
 	const sources = $derived(
 		new Set(page.items.map((placed) => placed.item.source).filter(Boolean)).size
@@ -41,6 +60,9 @@
 	data-page={page.key}
 	id="page-{page.key}"
 >
+	<!-- The mockup's sheet label: how a reader names a sheet at contact-sheet
+	     scale, where the headline is no longer readable. -->
+	<span class="sheet-label" class:is-shown={labelVisible}>{letter}{sectionTitle ? ` · ${sectionTitle}` : ''}</span>
 	<!-- The composer's rows are the paper's rows, so the nameplate is a grid item
 	     spanning the rows it reserved. No arithmetic, no duplicated constants. -->
 	<div
@@ -121,5 +143,32 @@
 	}
 	.sheet.is-dim {
 		filter: brightness(0.5) saturate(0.92);
+	}
+	/* Scaled back up by --inv, because a label drawn at page scale shrinks to
+	   nothing on the shelf. Hidden while a group is open: there the sheet is
+	   large enough to read. */
+	.sheet-label {
+		position: absolute;
+		top: 10px;
+		right: 12px;
+		z-index: 5;
+		padding: 4px 9px;
+		border-radius: 2px;
+		background: rgba(20, 17, 13, 0.62);
+		color: #e9e2d2;
+		font-family: system-ui, sans-serif;
+		font-size: 9px;
+		font-weight: 600;
+		letter-spacing: 1.6px;
+		text-transform: uppercase;
+		opacity: 0;
+		transition: opacity 300ms;
+		transform: scale(var(--inv, 1));
+		transform-origin: top right;
+		pointer-events: none;
+		white-space: nowrap;
+	}
+	.sheet-label.is-shown {
+		opacity: 1;
 	}
 </style>

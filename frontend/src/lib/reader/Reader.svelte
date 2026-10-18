@@ -516,10 +516,14 @@
 {:else}
 	<div
 		class="reader fixed inset-0 z-40 overflow-hidden bg-(--ink) text-(--paper) select-none"
+		data-stop={stop}
 		bind:this={host}
 		style="--reader-size: {paperSize}px; --reader-leading: {paperLeading}; --page-margin: 60px;"
 	>
-		<div class="absolute inset-x-0 top-0 z-30 flex justify-center bg-(--paper) py-2 shadow-md">
+		<div
+			class="absolute inset-x-0 top-0 z-30 flex justify-center border-b border-white/10 py-2 text-(--paper) backdrop-blur"
+			style="background: var(--ink);"
+		>
 			<ReaderToolbar
 				{settings}
 				{rangeLabel}
@@ -573,7 +577,7 @@
 				class:transition-transform={animating}
 				class:duration-500={animating}
 				class:ease-out={animating}
-				style="transform: translate3d({cam.x}px, {cam.y}px, 0) scale({cam.s});"
+				style="transform: translate3d({cam.x}px, {cam.y}px, 0) scale({cam.s}); --inv: {Math.min(2.4, 1 / cam.s)};"
 			>
 				{#each desk.sheets as sheet (sheet.key)}
 					{@const page = pages.find((candidate) => candidate.key === sheet.key)}
@@ -591,6 +595,10 @@
 								x={0}
 								y={0}
 								dim={dimming && !currentKeys.includes(sheet.key)}
+								sectionTitle={edition.layout.sections.find(
+									(candidate) => candidate.key === page.sectionKey
+								)?.title ?? page.sectionKey}
+								labelVisible={stop === 'shelf'}
 							/>
 						</div>
 					{/if}

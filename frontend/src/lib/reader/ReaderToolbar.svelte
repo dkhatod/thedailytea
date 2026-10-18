@@ -44,16 +44,16 @@
 	let contentsOpen = $state(false);
 	let moreOpen = $state(false);
 
-	const tool = 'font-label rounded-sm px-2 py-1 text-[13px] hover:bg-black/5';
+	const tool = 'font-label rounded-sm px-2 py-1 text-[13px] hover:bg-white/10';
 	const pill =
 		'font-label rounded-sm border border-(--rule) px-2 py-1 text-[11px] tracking-[0.1em] uppercase aria-pressed:bg-(--ink) aria-pressed:text-(--paper) disabled:opacity-50';
 </script>
 
-<div class="reader-toolbar pointer-events-auto flex items-center gap-1 text-(--ink)">
+<div class="reader-toolbar pointer-events-auto flex items-center gap-1">
 	<div class="relative">
 		<button
 			type="button"
-			class="font-label flex items-center gap-2 rounded-sm px-2 py-1 text-[11px] tracking-[0.18em] uppercase hover:bg-black/5"
+			class="font-label flex items-center gap-2 rounded-sm px-2 py-1 text-[11px] tracking-[0.18em] uppercase hover:bg-white/10"
 			aria-expanded={contentsOpen}
 			onclick={() => (contentsOpen = !contentsOpen)}
 		>
@@ -92,7 +92,7 @@
 		{/if}
 	</div>
 
-	<span class="mx-1 h-4 w-px bg-(--rule)" aria-hidden="true"></span>
+	<span class="mx-1 h-4 w-px bg-white/25" aria-hidden="true"></span>
 
 	<button type="button" class={tool} aria-label="Zoom out" onclick={() => onZoom(-1)}>−</button>
 	<button type="button" class={tool} aria-label="Zoom in" onclick={() => onZoom(1)}>+</button>
