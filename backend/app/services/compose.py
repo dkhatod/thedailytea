@@ -50,6 +50,7 @@ from app.composition.pipeline import (
     SectionSpec,
     select,
 )
+from app.core.papers import DEFAULT_WINDOW
 from app.rankers import RankContext, get_ranker
 from app.repositories.editions import (
     EditionReadRepo,
@@ -190,7 +191,7 @@ class ComposeService:
             key = section["key"]
             spec = SectionSpec(
                 key=key,
-                window=section.get("window", "24h"),
+                window=section.get("window", DEFAULT_WINDOW),
                 repeat=bool(section.get("repeat", False)),
                 cap=section.get("cap"),
             )

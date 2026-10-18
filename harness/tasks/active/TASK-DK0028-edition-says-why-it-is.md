@@ -34,6 +34,18 @@ depends_on: TASK-DK0026
   the total is their sum and no third counter is invented.
 - 265 vitest tests pass; `npx svelte-check` reports 0 errors, 0 warnings.
 
+## Defaults decided while writing this
+
+- `DEFAULT_WINDOW = "7d"` in `app/core/papers.py` is now the single default, used
+  by the layout preset and by the composer's fallback, which said `24h` and so
+  contradicted the preset. Measured first: no user's edition 1 carries seen cuts
+  and no `profile_item_seen` row belongs to a non-owner, so "seen" is per user
+  and per paper already.
+- No hidden backfill for a first edition. The corpus is older than a week, so a
+  silent 30-day window would print month-old items under today's masthead. Width
+  becomes an explicit compose-time parameter (default 7d, capped by the existing
+  366-day parser) surfaced in the planning step alongside type and placement.
+
 ## Blockers
 
 None. Not yet seen in a browser: the sample fixture carries no cut counters, so

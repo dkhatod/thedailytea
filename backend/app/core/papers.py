@@ -13,6 +13,10 @@ DEFAULT_PAPER_NAME = "My paper"
 
 # Selects by type, never by alias, so it works for a brand-new user
 # (docs/layout-and-rendering.md §3).
+#: Default look-back for a section that names no window. One week: long enough
+#: that a first paper is not empty, short enough that it is still news.
+DEFAULT_WINDOW = "7d"
+
 DEFAULT_LAYOUT: dict[str, Any] = {
     "schema": 1,
     "name": "Front page",
@@ -23,7 +27,7 @@ DEFAULT_LAYOUT: dict[str, Any] = {
             "span": 12,
             "style": "list",
             "feed": {"types": ["article"]},
-            "window": "7d",
+            "window": DEFAULT_WINDOW,
             "rank": "newest_first",
             "cap": 20,
             "empty": "Nothing new since your last edition.",
