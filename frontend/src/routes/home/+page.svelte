@@ -8,12 +8,14 @@
 	let { data, form }: PageProps = $props();
 	let adding = $state(false);
 	let leaving = $state(false);
+	let savingSourceId = $state<string | null>(null);
 
 	const working = $derived(data.job?.status === 'pending' || data.job?.status === 'running');
 	const jobFailed = $derived(data.job?.status === 'failed' || data.job?.status === 'dead');
 	const addError = $derived(form?.action === 'addSubstack' && 'message' in form ? form : null);
 	const added = $derived(form?.action === 'addSubstack' && 'added' in form ? form : null);
 	const generateError = $derived(form?.action === 'generate' && 'message' in form ? form : null);
+	const extractionResult = $derived(form?.action === 'updateExtraction' ? form : null);
 	const latestHref = $derived(
 		data.paper && data.latest ? readerPath(data.paper.id, data.latest.number) : null
 	);
@@ -103,14 +105,54 @@
 			{#if data.sources.length}
 				<ul class="mt-2 flex flex-col gap-1 text-sm">
 					{#each data.sources as source (source.id)}
-						<li>
-							<span class="font-semibold">{source.alias}</span>
-							<span class="text-neutral-500">{source.feed_url}</span>
-							{#if source.last_run_status === 'failed'}
-								<span class="text-red-700">— {sourceErrorText(source.last_run_error)}</span>
-							{:else if !source.last_run_status}
-								<span class="text-neutral-500">— not fetched yet</span>
-							{/if}
+						<li class="py-1">
+							<div>
+								<span class="font-semibold">{source.alias}</span>
+								<span class="text-neutral-500">{source.feed_url}</span>
+								{#if source.last_run_status === 'failed'}
+									<span class="text-red-700">— {sourceErrorText(source.last_run_error)}</span>
+								{:else if !source.last_run_status}
+									<span class="text-neutral-500">— not fetched yet</span>
+								{/if}
+							</div>
+							<form
+								method="POST"
+								action="?/updateExtraction"
+								class="mt-1 flex flex-wrap items-center gap-3 text-xs text-neutral-700"
+								use:enhance={() => {
+									savingSourceId = source.id;
+									return async ({ update }) => {
+										// No reset: a form reset restores each checkbox's *default* (the HTML
+										// attribute, which Svelte's `checked={...}` binding never sets), so both
+										// boxes would read unchecked even though the server saved the real values.
+										await update({ reset: false });
+										savingSourceId = null;
+									};
+								}}
+							>
+								<input type="hidden" name="source_id" value={source.id} />
+								<label class="flex items-center gap-1.5">
+									<input type="checkbox" name="full_text" checked={source.full_text} />
+									Full article text
+								</label>
+								<label class="flex items-center gap-1.5">
+									<input type="checkbox" name="include_images" checked={source.include_images} />
+									Include images
+								</label>
+								<button
+									disabled={savingSourceId === source.id}
+									class="font-semibold underline disabled:opacity-60"
+								>
+									Save
+								</button>
+								{#if extractionResult?.sourceId === source.id}
+									{#if 'message' in extractionResult}
+										<span role="alert" class="text-red-700">{extractionResult.message}</span>
+									{:else}
+										<span role="status" class="text-neutral-500">Saved. Takes effect next generate.</span>
+									{/if}
+								{/if}
+							</form>
 						</li>
 					{/each}
 				</ul>
