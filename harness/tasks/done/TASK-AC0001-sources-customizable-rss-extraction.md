@@ -4,7 +4,7 @@ title: "sources: customizable RSS extraction settings"
 owner: "Andy Chang"
 branch: "feat/rss-extraction-settings"
 base: "2cd266dbc7cbcde186e7ec06e90d1bd73f4f6fab"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-20"
@@ -193,7 +193,7 @@ identity (`config_hash`, dedup) never changes when settings change.
 - **Current state:** implemented, all local checks green, uncommitted on
   branch `feat/rss-extraction-settings`.
 - **Next action:** owner review of the diff, commit, push, open PR.
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/new/feat/rss-extraction-settings
 - **Merge commit:**
 
 ## Verification
