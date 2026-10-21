@@ -23,10 +23,14 @@ METRICS_DIR = Path(__file__).with_name("metrics")
 
 # The closed set of measurable faces. UI faces are included so chrome can be
 # measured later; display faces join when a slice sets body type in them.
-FACE_FILES: dict[tuple[str, int], str] = {
-    ("source-serif-4", 400): "source-serif-4-400.json",
-    ("source-serif-4", 700): "source-serif-4-700.json",
-    ("inter", 400): "inter-400.json",
+# The third key is the italic flag: the brief rail body prints italic, and
+# italic advances differ from roman, so the composer measures each cut from
+# its own table (scripts/gen_font_metrics.py emits the italic cut).
+FACE_FILES: dict[tuple[str, int, bool], str] = {
+    ("source-serif-4", 400, False): "source-serif-4-400.json",
+    ("source-serif-4", 400, True): "source-serif-4-400-italic.json",
+    ("source-serif-4", 700, False): "source-serif-4-700.json",
+    ("inter", 400, False): "inter-400.json",
 }
 
 # Width used for a character the face does not cover. Average lowercase width
@@ -52,11 +56,16 @@ class TypeSpec:
     size_px: int = 17
     leading_px: int = 26
     column_px: int = 320
+    # Italic cut of the same face. The edition's frozen spec is roman; the
+    # rail brief body derives an italic spec at measure time, because the
+    # renderer draws that one unit italic (docs/in-brief-rail-design.md).
+    italic: bool = False
 
     def __post_init__(self) -> None:
-        if (self.family, self.weight) not in FACE_FILES:
+        if (self.family, self.weight, self.italic) not in FACE_FILES:
             raise UnknownFaceError(
-                f"{self.family!r} at weight {self.weight} is not bundled; "
+                f"{self.family!r} at weight {self.weight}"
+                f"{' (italic)' if self.italic else ''} is not bundled; "
                 f"available: {sorted(FACE_FILES)}"
             )
         if self.size_px <= 0 or self.leading_px <= 0 or self.column_px <= 0:
@@ -86,8 +95,8 @@ class Measurement:
 
 
 @cache
-def _widths(family: str, weight: int) -> dict[int, int]:
-    path = METRICS_DIR / FACE_FILES[(family, weight)]
+def _widths(family: str, weight: int, italic: bool = False) -> dict[int, int]:
+    path = METRICS_DIR / FACE_FILES[(family, weight, italic)]
     try:
         payload = json.loads(path.read_text())
         return {int(cp): width for cp, width in payload["widths"].items()}
@@ -99,15 +108,15 @@ def _widths(family: str, weight: int) -> dict[int, int]:
         ) from exc
 
 
-def _width_of(text: str, family: str, weight: int) -> int:
+def _width_of(text: str, family: str, weight: int, italic: bool = False) -> int:
     """Width of a string, in milli-em, with no kerning (see §11)."""
-    table = _widths(family, weight)
+    table = _widths(family, weight, italic)
     return sum(table.get(ord(ch), FALLBACK_MILLI_EM) for ch in text)
 
 
 def uncovered(text: str, spec: TypeSpec) -> set[str]:
     """Characters the face cannot draw, which the fallback width stands in for."""
-    table = _widths(spec.family, spec.weight)
+    table = _widths(spec.family, spec.weight, spec.italic)
     return {ch for ch in text if ord(ch) not in table}
 
 
@@ -129,7 +138,7 @@ def measure_chars(spec: TypeSpec, column_px: int | None = None) -> int:
     page contract's minimum measure is checked against this number. The mean is
     of the lowercase alphabet, so a line of ordinary prose is what it describes.
     """
-    table = _widths(spec.family, spec.weight)
+    table = _widths(spec.family, spec.weight, spec.italic)
     width = column_px if column_px is not None else spec.column_px
     mean_milli = sum(table.get(ord(ch), FALLBACK_MILLI_EM) for ch in _LOWER) / len(_LOWER)
     return int(width * _MILLI // (mean_milli * spec.size_px))
@@ -143,7 +152,7 @@ def _px(milli_px: int) -> int:
 def text_width_px(text: str, spec: TypeSpec) -> int:
     """Width of a string in whole px, rounded up. Used by tests and by the
     layout solve when it has to compare two candidates."""
-    return _px(_width_of(text, spec.family, spec.weight) * spec.size_px)
+    return _px(_width_of(text, spec.family, spec.weight, spec.italic) * spec.size_px)
 
 
 def _wrap_paragraph(paragraph: str, spec: TypeSpec) -> list[str]:
@@ -155,7 +164,7 @@ def _wrap_paragraph(paragraph: str, spec: TypeSpec) -> list[str]:
     is the only place characters are split.
     """
     budget = _char_capacity(spec)
-    space = _width_of(" ", spec.family, spec.weight) * spec.size_px
+    space = _width_of(" ", spec.family, spec.weight, spec.italic) * spec.size_px
     lines: list[str] = []
     line = ""
     used = 0
@@ -164,7 +173,7 @@ def _wrap_paragraph(paragraph: str, spec: TypeSpec) -> list[str]:
         if not word:
             # A run of spaces collapses; it cannot start a line on its own.
             continue
-        width = _width_of(word, spec.family, spec.weight) * spec.size_px
+        width = _width_of(word, spec.family, spec.weight, spec.italic) * spec.size_px
         if width > budget:
             # The word alone overflows: close the current line, fill whole
             # columns with character chunks, keep the remainder open.
@@ -173,7 +182,7 @@ def _wrap_paragraph(paragraph: str, spec: TypeSpec) -> list[str]:
             chunk = ""
             chunk_px = 0
             for ch in word:
-                ch_px = _width_of(ch, spec.family, spec.weight) * spec.size_px
+                ch_px = _width_of(ch, spec.family, spec.weight, spec.italic) * spec.size_px
                 if chunk and chunk_px + ch_px > budget:
                     lines.append(chunk)
                     chunk, chunk_px = ch, ch_px

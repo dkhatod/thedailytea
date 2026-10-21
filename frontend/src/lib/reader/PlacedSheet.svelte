@@ -23,6 +23,7 @@
 		roleOf,
 		ROLES,
 		sectionLabels,
+		blockLabels,
 		type DrawnPage
 	} from '../layout/page';
 	import Media from '../renderers/Media.svelte';
@@ -198,6 +199,18 @@
 			</div>
 		{/each}
 
+		{#each blockLabels(page, contract) as label (label.row + ':' + label.col)}
+			<!-- A brief block opens with its name, in the two rows the composer
+			     charged above its first entry, in the block's own columns
+			     (docs/page-contract.md §7). Older editions charged none. -->
+			<div
+				class="block-label font-label"
+				style="grid-row: {label.row + 1} / span {contract.sharedLabelRows}; grid-column: {label.col + 1} / span {label.colSpan}; font-size: {microPx}px;"
+			>
+				{label.title}
+			</div>
+		{/each}
+
 		{#each page.items as { item, placement } (`${item.sectionKey}:${item.position}`)}
 			{@const part = placement.part ?? 1}
 			{@const jump = jumpLine(item)}
@@ -207,6 +220,7 @@
 				data-item={`${item.sectionKey}:${item.position}`}
 				data-role={placement.role ?? 'main'}
 				class:rail={role === 'rail' || role === 'brief'}
+				class:compact-brief={item.display?.brief?.compact === true}
 			>
 				{#if placement.role === 'tile'}
 					<!-- A panel tile is a picture and its duration, nothing else:
@@ -241,7 +255,7 @@
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex (a headline is the keyboard handle for its article) -->
 						<h3
 							class="story-headline font-headline mt-1 font-bold"
-							style="font-size: {type.titlePx}px; line-height: {type.titleLeading};"
+							style="font-size: {type.titlePx}px; line-height: {item.display?.brief?.compact ? '16px' : type.titleLeading};"
 							tabindex="0"
 						>
 							{headlineOf(item) ?? 'Untitled'}
@@ -341,9 +355,10 @@
 								{/if}
 							{/if}
 						{/each}
-					{:else}
+						{:else}
 						<div
 							class="story-body font-body text-[length:var(--reader-size)] leading-(--reader-leading)"
+							class:brief-body={brief !== null}
 							class:drop={role === 'lead' && part === 1}
 							style="column-count: {columns}; column-gap: {gutter}px; column-rule: 1px solid var(--rule-faint);"
 						>
@@ -354,6 +369,18 @@
 								skipImageUrl={plateAspect ? item.image?.url : plate?.url}
 							/>
 						</div>
+					{/if}
+					{#if brief?.source}
+						<!-- The brief's source line, on the row the composer charged
+						     beneath the body and stored with the placement (docs/
+						     page-contract.md §4). Older editions stored none, so no
+						     line is drawn: an uncharged row is never invented. -->
+						<p
+							class="font-label mt-1 tracking-[0.14em] text-(--muted) uppercase brief-source"
+							style="font-size: {microPx}px;"
+						>
+							{brief.source}
+						</p>
 					{/if}
 				{:else}
 					{@const Renderer = rendererFor(item.type)}
@@ -488,6 +515,53 @@
 		letter-spacing: 0.26em;
 		text-transform: uppercase;
 		color: var(--accent);
+	}
+
+	/* A brief block opens with its name above its first entry (the mockup's
+	   "In Brief" header), in the rows the composer charged there. */
+	.block-label {
+		align-self: end;
+		padding-bottom: 4px;
+		border-bottom: 1px solid var(--rule);
+		font-size: 10px;
+		letter-spacing: 0.28em;
+		text-transform: uppercase;
+		color: var(--ink);
+	}
+
+	/* A rail entry prints at the ladder's 13 px step, in the italic cut of the
+	   body face, at a leading that fits its charged rows (docs/in-brief-rail-
+	design.md): the double class outranks the reader-size utilities above.
+	   The reader setting keeps acting on lead and story, never on the rail. */
+	.story-body.brief-body {
+		font-size: 13px;
+		line-height: 1.42;
+		font-style: italic;
+	}
+
+	/* Only newly composed compact briefs use this pixel contract. These values
+	   match layout.py's BRIEF_*_PX constants; legacy entries keep their spacing.
+	   A source owns one row and the pointer is reserved even when absent. */
+	.compact-brief .story-headline {
+		margin-top: 0;
+	}
+	.compact-brief .story-body.brief-body {
+		margin-top: 4px;
+		line-height: 19px;
+		white-space: pre-line;
+	}
+	.compact-brief .brief-body :global(p) {
+		margin: 0;
+	}
+	.compact-brief .brief-source {
+		margin-top: 4px;
+		line-height: 15px;
+		letter-spacing: 0;
+	}
+	.compact-brief [data-goto] {
+		display: block;
+		margin-top: 4px;
+		line-height: 15px;
 	}
 
 	/* A rail entry is separated from its neighbours by a rule drawn *outside* the

@@ -16,6 +16,7 @@ import pytest
 
 from app.composition.layout import (
     MASTHEAD_ROWS,
+    SECTION_BAND_ROWS,
     SHARED_LABEL_ROWS,
     STRIP_ROWS,
     Block,
@@ -26,7 +27,15 @@ from app.composition.layout import (
     place,
     solve,
 )
-from app.composition.typography import TypeSpec
+from app.composition.page_contract import (
+    BODY_PX,
+    BRIEF_BODY_LINES,
+    BRIEF_HEADLINE_LINES,
+    BRIEF_ROWS_MAX,
+    BRIEF_SOURCE_ROWS,
+    ROLE_TYPE_PX,
+)
+from app.composition.typography import TypeSpec, lines_of
 
 SPEC = TypeSpec()
 
@@ -150,8 +159,12 @@ def test_items_stack_down_their_block() -> None:
 def test_two_blocks_can_share_a_band() -> None:
     plan = _place_one([_block("lead", _item(40)), _block("brief", _item(20))], [8, 4])
     wide, narrow = plan.placements
-    # No band on the paper's first page (no masthead here either): row 0.
-    assert wide.row == narrow.row == 0
+    # No band on the paper's first page (no masthead here either). The brief
+    # block opens with its label, in the two rows above its cell, in its own
+    # columns: the wide block beside it starts at row 0.
+    assert wide.row == 0
+    assert narrow.row == SHARED_LABEL_ROWS
+    assert narrow.display.get("label") == "In Brief"
     assert (wide.col, wide.col_span) == (0, 8)
     assert (narrow.col, narrow.col_span) == (8, 4)
 
@@ -213,6 +226,180 @@ def test_an_item_that_cannot_fit_a_page_is_reported_not_placed() -> None:
 def test_an_empty_block_places_nothing() -> None:
     plan = _place_one([_block("lead"), _block("brief", _item())], [12, 12])
     assert [p.block_key for p in plan.placements] == ["brief"]
+
+
+# --- Brief furniture (docs/page-contract.md §4, §6) -------------------------
+
+
+def test_a_brief_charges_a_row_for_its_source_line() -> None:
+    """A brief prints its source on the row beneath its body, and the renderer
+    stores that line with the placement instead of measuring a second rule."""
+    sourced = BlockItem(item_version_id=uuid.uuid4(), text=_text(20), source="Spy Nation")
+    plain = BlockItem(item_version_id=uuid.uuid4(), text=_text(20))
+    with_source = _place_one([_block("lead", _item(40)), _block("brief", sourced)], [8, 4])
+    without = _place_one([_block("lead", _item(40)), _block("brief", plain)], [8, 4])
+    brief = dict(with_source.placements[1].display).get("brief")
+    assert isinstance(brief, dict)
+    assert brief.get("source") == "Spy Nation"
+    assert with_source.placements[1].row_span == without.placements[1].row_span + 1
+
+
+def test_a_story_does_not_print_a_source_line() -> None:
+    sourced = BlockItem(item_version_id=uuid.uuid4(), text=_text(40), source="Spy Nation")
+    plan = _place_one([_block("lead", sourced)], [12])
+    assert "brief" not in dict(plan.placements[0].display)
+
+
+def test_the_brief_role_prints_at_the_thirteen_pixel_step() -> None:
+    """Rail briefs set at the ladder's 13 px step, visibly smaller than the
+    lead body they tease (docs/in-brief-rail-design.md). The move is the rail
+    only: the lead's body keeps the 17 px step, pinned to BODY_PX."""
+    assert ROLE_TYPE_PX["brief"] == 13
+    assert ROLE_TYPE_PX["rail"] == 13
+    assert BODY_PX == 17
+    assert ROLE_TYPE_PX["lead"] == 38 and ROLE_TYPE_PX["story"] == 22
+
+
+def test_the_brief_body_clips_at_four_lines() -> None:
+    """An entry packs by content: four body lines at 13 px carry the visual
+    mass the mockup's two-three lines of 11.5 px carry, and the bound
+    recomputes from the constants."""
+    assert BRIEF_BODY_LINES == 4
+    assert BRIEF_ROWS_MAX == BRIEF_HEADLINE_LINES + BRIEF_BODY_LINES + BRIEF_SOURCE_ROWS + 1
+
+
+def test_the_brief_body_is_clipped_in_the_italic_face() -> None:
+    """The renderer draws the rail body in Source Serif italic, so the clip
+    the composer charges must be the clip the italic face prints. This copy
+    wraps to three roman lines and two italic lines at the rail's four-column
+    measure; the placement must agree with the italic one."""
+    geometry = PageGeometry()
+    copy = "the states come for openai this is a column about ai my fiance works at"
+    size = ROLE_TYPE_PX["brief"]
+    roman = TypeSpec(size_px=size, column_px=geometry.span_px(4))
+    italic = TypeSpec(size_px=size, column_px=geometry.span_px(4), italic=True)
+    assert lines_of(copy, roman) != lines_of(copy, italic)
+    brief = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text=copy,
+        blocks=({"kind": "paragraph", "text": copy},),
+        source="Spy Nation",
+    )
+    plan = _place_one([_block("lead", _item(40)), _block("brief", brief)], [8, 4])
+    display = dict(plan.placements[1].display).get("brief")
+    assert isinstance(display, dict)
+    assert display.get("body_lines") == lines_of(copy, italic)
+
+
+def test_a_short_brief_charges_fewer_rows_than_a_clipped_brief() -> None:
+    """Entries pack by content: the composer charges the rows a brief prints,
+    not a cell sized to the maximum (docs/in-brief-rail-design.md)."""
+    short_copy = "a very short brief"
+    long_copy = _text(120)
+    short = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text=short_copy,
+        blocks=({"kind": "paragraph", "text": short_copy},),
+    )
+    long = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text=long_copy,
+        blocks=({"kind": "paragraph", "text": long_copy},),
+    )
+    plan = _place_one([_block("lead", _item(40)), _block("brief", short, long)], [8, 4])
+    short_rows, long_rows = (p.row_span for p in plan.placements[1:])
+    assert short_rows < long_rows
+    assert long_rows <= BRIEF_ROWS_MAX
+
+
+def test_the_pull_quote_stays_at_the_body_step() -> None:
+    """The brief role moves to 13 px; a pull-quote must not follow it. The
+    quote prints at the body step, pinned to BODY_PX, not the brief key. This
+    copy is one line at 13 px and two at 17 px across the eight-span measure:
+    if the quote had paid the brief key, the placement would sit one column-
+    line short per column (here, two rows). The block's own furniture (the
+    lead's kicker) rides on top and is measured the same way both arms of the
+    assertion compute it, so it cancels out of the comparison."""
+    quote = "the market moved and the brief ran and the rail packed by content so"
+    geometry = PageGeometry()
+    wide = geometry.span_px(8)
+    at_body = lines_of(quote, TypeSpec(size_px=BODY_PX, column_px=wide))
+    at_brief_key = lines_of(quote, TypeSpec(size_px=13, column_px=wide))
+    assert at_body != at_brief_key
+    item = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text=quote,
+        blocks=({"kind": "quote", "text": quote},),
+    )
+    quote_block = Block(key="story", items=(item,), style="story")
+    plan = _place_one([_block("lead", _item(10)), quote_block], [12, 8])
+    # The quote spans every column, so its lines occupy whole rows plus the
+    # row its rule and margin take: charged at the body step, not the brief
+    # key, which would have saved it a row.
+    assert plan.placements[1].row_span == at_body + 1
+
+
+def test_the_first_brief_of_a_block_prints_the_block_label() -> None:
+    """A brief block opens with its two-row label, in the rows the composer
+    reserved above its first placement, in the block's own columns."""
+    plan = _place_one(
+        [_block("lead", _item(40)), _block("brief", _item(20), _item(20))],
+        [8, 4],
+        masthead=True,
+    )
+    first, second = plan.placements[1], plan.placements[2]
+    assert dict(first.display).get("label") == "In Brief"
+    assert "label" not in dict(second.display)
+    # The label sits above the first cell, and the second cell stacks below
+    # the first one, label included: no cell overlaps the label's rows.
+    assert first.row == MASTHEAD_ROWS + SHARED_LABEL_ROWS
+    assert second.row == first.row + first.row_span
+
+
+def test_the_block_label_yields_to_the_section_band() -> None:
+    """A section's opening page is named by its band; the first brief there
+    does not print a duplicate label."""
+    plan = place(
+        sections=[
+            # 420 words fill A1 below the nameplate, so the brief section
+            # opens its own page, whose band names it.
+            _section("front", [_block("lead", _item(420))], pages=None),
+            _section("briefs", [_block("rail", _item(20), _item(20))]),
+        ],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        spans=[[12], [4]],
+        masthead=True,
+    )
+    rail = [p for p in plan.placements if p.block_key == "rail"]
+    assert rail
+    first = rail[0]
+    assert first.page == "B1"
+    assert first.row == SECTION_BAND_ROWS
+    assert "label" not in dict(first.display)
+
+
+def test_the_block_label_yields_to_the_shared_label() -> None:
+    """A section that starts below another on the same sheet is named by its
+    shared label; its first brief does not print a second one."""
+    plan = place(
+        sections=[
+            _section("front", [_block("lead", _item(10))], pages=1),
+            _section("briefs", [_block("rail", _item(10))], pages=1),
+        ],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        spans=[[12], [4]],
+        masthead=False,
+    )
+    rail = [p for p in plan.placements if p.block_key == "rail"]
+    assert rail
+    first = rail[0]
+    assert first.page == "A1"
+    assert "label" not in dict(first.display)
+    # It still stacks below the shared label the section opens with.
+    lead = next(p for p in plan.placements if p.block_key == "lead")
+    assert first.row == lead.row + lead.row_span + SHARED_LABEL_ROWS
 
 
 # --- Pages -----------------------------------------------------------------

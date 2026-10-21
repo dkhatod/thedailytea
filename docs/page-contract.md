@@ -6,7 +6,9 @@
 > reports it, and the renderer reads the numbers the composer froze rather than
 > its own copies.
 
-A page is **a 12-column grid of rows, one row per line of type**. The page
+A page is **a 12-column grid of fixed-height rows**. A default body line
+occupies one row; compact brief lines are shorter, so their pixel heights are
+summed and rounded up to rows. The page
 contract bounds what may stand in that grid: where a placement may sit, when a
 story may continue and when it must stop, how many pages a section may print,
 how many lines each reading unit may take and what it truncates, the narrowest
@@ -37,10 +39,13 @@ row 34-38    strip: at most 4 rows may be empty at the foot of a finished page
 A **band** is a horizontal slice of the page. Blocks stand side by side in a
 band; the band is as tall as its tallest block. A block closes its band and the
 next block starts a new one. Position is fixed; only the size of a block's
-content varies.
+content varies. A non-empty opening lead followed by an authored brief/rail
+block uses the 8+4 arrangement: the rail sits to the right, not below a
+full-width lead. That arrangement is a role constraint, not a fill-score
+preference.
 
-**How to read the numbers.** `row_span` and `lines` are the same number: one row
-is one line of type. A4 at the default 18/16/10/16 mm margins gives a 674 px
+**How to read the numbers.** `row_span` and `lines` both count reserved grid
+rows, not necessarily printed lines of small type. A4 at the default 18/16/10/16 mm margins gives a 674 px
 measure and 39 rows at a 26 px leading; page 1 gives 6 of those rows to the
 nameplate and none to a band, so it carries 33 rows of content. A section that
 opens its own page *later* in the paper spends 2 of that page's rows on its band.
@@ -105,7 +110,7 @@ composer grows the section until every story it holds has finished.
   the reader sees it (`A1 of 6`).
 
 The brief bound, not the page count, is what stops a one-page section becoming
-thirteen: a rail entry is ten rows, once.
+thirteen: a rail entry is at most eight rows, once.
 
 *Violation codes: `edition_page_ceiling`, `page_count`.*
 
@@ -119,16 +124,31 @@ the rows it reserves are the rows that print.
 |---|---|---|---|
 | **Lead** | one page per part, ≤ 2 pages | body at the last whole block that fits; the tail prints the foot line | the item that opens the paper, or a block authored `style: lead` |
 | **Story** | one page per part, within the section's budget | body at the last whole block that fits; the last part prints the foot line | any other wide story |
-| **Brief** | 2 headline lines + 6 body lines + 1 source line + 1 clearance = 10 rows | headline to 2 lines and body to 6 lines, at a word boundary, with `…`; the source prints on its own row beneath the body; never continues | a block authored `style: brief`, or a block of ≤ 4 columns, or a rail entry |
+| **Brief** | 2 headline lines, 4 body lines, 1 source line; at most 8 grid rows including pointer and clearance | headline to 2 lines and body to 4 lines, at a word boundary, with `…`; the source prints on its own row beneath the body; never continues | a block authored `style: brief`, or a block of ≤ 4 columns, or a rail entry |
 | **Pointer** | 2 headline lines | everything but the headline: no body, no deck, no byline | `style: pointer` / a contents entry |
 
 A **brief is not a short article**. It is a headline of at most two lines and at
-most six lines of the author's own text, printed once, with no continuation,
+most four lines of the author's own text — set at the ladder's 13 px step, in
+the italic cut of the body face, because the rail prints a step smaller than
+the lead body it teases (docs/in-brief-rail-design.md) — printed once, with
+no continuation,
 and the source's name on the row beneath it — the attribution a newspaper
 rail entry carries. The composer clips the text, measures the clipped text,
 and stores the clipped strings on the placement as `display.brief`. The
 renderer prints that value; it does not re-clip and it owns no line constant.
-That is what "charged at exactly what prints" means on this page.
+The composer measures the clip in the italic face it prints, so a line it
+charges is a line the page draws. That is what "charged at exactly what
+prints" means on this page.
+
+New compact entries carry `display.brief.compact = true`. Their headlines
+use 16 px leading, their italic bodies 19 px, and micro source/pointer lines
+15 px. Adjacent pieces have 4 px gaps. The composer sums headline, body,
+reserved pointer and 8 px clearance in pixels, rounds up once to page rows,
+then adds the single source row. The source is clipped to one measured
+uppercase Inter 10 px line; the renderer adds no letter spacing to that line.
+The whole entry is atomic, including its source. Older entries without the
+marker retain their original spacing. `BRIEF_ROWS_MAX = 8` remains the upper
+bound, not a fixed cell size.
 
 A story's truncation is visible, never silent: the foot line is charged as a
 row on the last part, so a cut story cannot hide its own cut.
@@ -143,8 +163,11 @@ row on the last part, so a cut story cannot hide its own cut.
    (`TEXT_COLUMNS_MIN_SPAN = 7`): a six-column story gives 19 characters a line,
    a twelve-column story gives 35.
 2. **The type ladder.** Reading type comes from five sizes and no others:
-   38 px lead headline, 22 px story headline, 17 px body (also the brief,
-   deck and pull-quote), 13 px label, 10 px micro. Nothing prints below 10 px.
+   38 px lead headline, 22 px story headline, 17 px body (also the deck and
+   pull-quote), 13 px label (also the rail brief, which prints a step under
+   the body it teases), 10 px micro. Nothing prints below 10 px. The
+   pull-quote is pinned to the body step by `BODY_PX`, not the brief key, so
+   a move of the brief role does not move the quote.
    The nameplate is furniture, not a reading unit: it may be larger, and it
    prints on page 1 only.
 3. **At most four reading sizes on a page.** A page with five has no hierarchy.
@@ -211,11 +234,12 @@ running head, the foot rule.
    and a panel header and foot are 3. The paper's first
    page has no band: the nameplate already names the paper and the lead's kicker
    names the department, so a band there would spend two rows of the front page
-   on a fact the reader has twice. Likewise a brief block prints its label
-   only where no section furniture already names the sheet's position: a band
-   owns a section's opening page, and a shared label owns a section that starts
-   below another. The label is charged on the placement's `display.label`, in
-   the two rows above the block's first entry, in the block's own columns.
+   on a fact the reader has twice. A brief group names itself above its first
+   entry, including when it follows a lead in a later band; it repeats the
+   label if it spills onto another sheet. A section band or shared label
+   replaces that heading only when the brief itself opens the section.
+   The label is stored on the placement's `display.label`, in the two
+   charged rows above the first entry, in the block's own columns.
 3. **The running head and the foot rule cost no grid row**: they print in the
    top and bottom margins.
 4. **The foot.** A page that is not the paper's last ends within
@@ -244,9 +268,9 @@ running head, the foot rule.
 | EDITION_PAGES_MAX | 24 |
 | STRIP_ROWS | 4 |
 | BRIEF_HEADLINE_LINES | 2 |
-| BRIEF_BODY_LINES | 6 |
+| BRIEF_BODY_LINES | 4 |
 | BRIEF_SOURCE_ROWS | 1 |
-| BRIEF_ROWS_MAX | 10 |
+| BRIEF_ROWS_MAX | 8 |
 | POINTER_MAX_LINES | 2 |
 | MIN_MEASURE_CHARS | 20 |
 | MIN_TYPE_PX | 10 |
@@ -267,7 +291,7 @@ running head, the foot rule.
 | ENTRY_MAX_PER_PAGE | 24 |
 
 The type ladder is `TYPE_LADDER = 38, 22, 17, 13, 10` px, and the role sizes are
-`lead 38, story 22, brief 17, rail 17, panel 17, tile 10`.
+`lead 38, story 22, brief 13, rail 13, panel 17, tile 10`.
 
 ## 9. What enforces it
 

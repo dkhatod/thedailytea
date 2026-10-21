@@ -4,9 +4,10 @@ The composer used to stop once it knew *which* items an edition holds. This
 module answers the next question: which cell on which page does each item
 occupy. It is a pure function — no clock, no database, no browser.
 
-**One grid row is one line of type.** That single decision makes the database,
-the solver and the renderer agree about height: `row_span` and `lines` are the
-same measurement, and a block that measures five lines covers five rows.
+**One grid row is one body-leading step.** `row_span` and `lines` both count
+reserved grid rows. Compact briefs sum their shorter printed lines in pixels
+before rounding to this same grid; five small-type lines need not cost five
+full body rows.
 
 The page is a 12-column grid (the one `docs/layout-and-rendering.md` already
 uses). A block declares a column span; its items stack down inside that span.
@@ -27,8 +28,10 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 
 from app.composition.page_contract import (
+    BODY_PX,
     BRIEF_BODY_LINES,
     BRIEF_HEADLINE_LINES,
+    BRIEF_SOURCE_ROWS,
     EDITION_PAGES_MAX,
     ENTRY_MAX_PER_PAGE,
     FIGURE_MAX_ROWS,
@@ -59,7 +62,7 @@ from app.composition.page_contract import (
     min_reading_span,
     text_columns,
 )
-from app.composition.typography import TypeSpec, lines_of
+from app.composition.typography import TypeSpec, clip_to_lines, lines_of
 
 # mm → px at the CSS reference resolution. Integer arithmetic after this.
 _DPI = 96
@@ -117,6 +120,19 @@ BYLINE_PX = 21
 
 # At or below this span a story is set as a brief: narrow measure, small headline.
 RAIL_SPAN = 4
+
+# What a brief block opens with, above its first entry: the department name in
+# the two rows the composer reserves there (docs/page-contract.md §6).
+BLOCK_LABEL = "In Brief"
+
+# Compact briefs sum their drawn pixels once, then round up to page rows.
+# display.brief.compact selects the matching CSS; older editions keep their
+# original drawing. The last micro line is reserved for an inside-page pointer.
+BRIEF_HEADLINE_LEADING_PX = 16
+BRIEF_BODY_LEADING_PX = 19
+BRIEF_MICRO_LEADING_PX = 15
+BRIEF_GAP_PX = 4
+BRIEF_CLEARANCE_PX = 8
 
 BLOCK_STYLES = frozenset({"lead", "story", "brief", "rail", "panel"})
 
@@ -254,6 +270,7 @@ class PageGeometry:
                 "brief": {
                     "headline_lines": BRIEF_HEADLINE_LINES,
                     "body_lines": BRIEF_BODY_LINES,
+                    "source_rows": BRIEF_SOURCE_ROWS,
                 },
             },
         }
@@ -278,6 +295,9 @@ class BlockItem:
     title: str | None = None
     summary: str | None = None
     byline: str | None = None
+    # The source name that prints under a brief's body, on the charged row
+    # (docs/page-contract.md §4). Stories do not print it.
+    source: str | None = None
     # The item's own picture (`payload.image.url`). It is the story's plate,
     # even when the body repeats it further down: the composer charges the box
     # once, on the first block, so the front page always carries a picture.
@@ -602,14 +622,58 @@ def _rows_per_block(
     (docs/page-contract.md §6).
     """
     block_px = geometry.span_px(span)
+    if role in (ROLES["brief"], ROLES["rail"]):
+        # A brief is one atomic entry, including its source and pointer. Small
+        # type does not consume a 26px grid row for every 19px printed line.
+        head_spec = replace(spec, column_px=block_px, size_px=role.title_px, weight=700)
+        body_spec = replace(spec, column_px=block_px, size_px=role.title_px, italic=True)
+        pixels = BRIEF_CLEARANCE_PX + BRIEF_GAP_PX + BRIEF_MICRO_LEADING_PX
+        if item.title:
+            pixels += lines_of(item.title, head_spec) * BRIEF_HEADLINE_LEADING_PX
+        if item.text:
+            pixels += BRIEF_GAP_PX + lines_of(item.text, body_spec) * BRIEF_BODY_LEADING_PX
+        source_rows = BRIEF_SOURCE_ROWS if item.source else 0
+        return [max(1, -(-pixels // spec.leading_px)) + source_rows]
     column_px = _column_px(block_px, columns, geometry.gutter_px)
-    narrow = replace(spec, column_px=column_px)
-    wide = replace(spec, column_px=block_px)
     leading = spec.leading_px
     blocks = item.blocks or ((item.text,) if item.text else ())
     if not blocks:
-        return [1]
+        rows: list[int] = [1]
+    else:
+        rows = _measure_rows(
+            blocks,
+            item=item,
+            geometry=geometry,
+            spec=spec,
+            block_px=block_px,
+            column_px=column_px,
+            leading=leading,
+            columns=columns,
+            role=role,
+        )
+    return rows
 
+
+def _measure_rows(
+    blocks: tuple[str | Mapping[str, object], ...],
+    *,
+    item: BlockItem,
+    geometry: PageGeometry,
+    spec: TypeSpec,
+    block_px: int,
+    column_px: int,
+    leading: int,
+    columns: int,
+    role: Role,
+) -> list[int]:
+    """The rows of a body that is not empty, from the running column-line total.
+
+    Each block is measured in pixels (lines x leading plus the spacing the
+    renderer draws), then converted to rows on a running total; see
+    `_rows_per_block` for why the conversion runs once, not per block.
+    """
+    narrow = replace(spec, column_px=column_px)
+    wide = replace(spec, column_px=block_px)
     # The item's own picture is the story's plate: charged once, on the first
     # block, so a continuation does not pay for it again and part 1 always
     # carries it, wherever the matching body block falls.
@@ -676,11 +740,13 @@ def _rows_per_block(
                 # own size, so it costs its drawn height in that column.
                 emit(picture.rows)
         elif kind == "quote":
-            # A pull-quote prints at the body size (17px, the ladder's body
-            # step) in the headline face and spans every column, so it is
-            # measured wide at the size it is set, plus the row its rule and
-            # margin take (Blocks.svelte: text-[17px], border-l-[3px] pl-3).
-            quote_spec = replace(wide, size_px=ROLE_TYPE_PX["brief"])
+            # A pull-quote prints at the body size (the ladder's body step,
+            # pinned to BODY_PX so the quote does not follow the brief role
+            # when that role moves) in the headline face and spans every
+            # column, so it is measured wide at the size it is set, plus the
+            # row its rule and margin take (Blocks.svelte: text-[17px],
+            # border-l-[3px] pl-3).
+            quote_spec = replace(wide, size_px=BODY_PX)
             emit(max(1, lines_of(str(text or ""), quote_spec)) * columns + columns)
         elif kind == "list":
             entries = block.get("items")
@@ -858,6 +924,7 @@ def _number_parts(placements: list[Placement]) -> list[Placement]:
     on the front page and the full story it points at are two units of the same
     item, and neither continues the other.
     """
+
     def unit_key(placement: Placement) -> tuple[uuid.UUID, str]:
         return (placement.item_version_id, placement.block_key)
 
@@ -945,9 +1012,10 @@ def _reading_unit(
 ) -> tuple[BlockItem, dict[str, object]]:
     """The item as a reading unit prints, and what the renderer must draw.
 
-    A brief and a rail entry are *bounded*: the contract gives them a headline
-    of two lines and six lines of body, so the composer clips the text to that
-    budget and measures the clipped text. The clipped strings travel with the
+      A brief and a rail entry are *bounded*: the contract gives them a headline
+    of two lines and four lines of body, set at the ladder's 13 px step in the
+    italic cut of the body face, so the composer clips the text to that
+    budget and measures the clipped text in the face it prints. The clipped strings travel with the
     placement (`display.brief`), which is how the renderer prints exactly what
     was charged instead of applying a second, drifting rule of its own.
     """
@@ -964,7 +1032,10 @@ def _reading_unit(
     head = brief_headline(item.title or "", head_spec)
     # The body is the item's *blocks*, not `item.text`: that string starts with
     # the headline (it is the measurement text for a story), and a brief that
-    # printed it would repeat its own headline under itself.
+    # printed it would repeat its own headline under itself. The rail body
+    # prints italic at the rail's 13 px step, so the clip is charged in that
+    # face and size: the renderer draws the same one, and an italic advance
+    # is not a roman advance (docs/in-brief-rail-design.md).
     body_text = "\n".join(
         str(block.get("text"))
         for block in item.blocks
@@ -972,7 +1043,9 @@ def _reading_unit(
         and block.get("kind") in _TEXT_BLOCKS
         and isinstance(block.get("text"), str)
     )
-    body = brief_text(body_text, replace(type_spec, column_px=block_px))
+    body = brief_text(
+        body_text, replace(type_spec, column_px=block_px, size_px=role.title_px, italic=True)
+    )
     measured = replace(
         item,
         title=head.text or None,
@@ -981,16 +1054,24 @@ def _reading_unit(
         text=body.text,
         blocks=(body.text,) if body.text else (),
     )
-    display: dict[str, object] = {
-        "brief": {
-            "headline": head.text,
-            "text": body.text,
-            "headline_lines": head.lines,
-            "body_lines": body.lines,
-            "truncated": head.truncated or body.truncated,
-        }
+    brief: dict[str, object] = {
+        "headline": head.text,
+        "text": body.text,
+        "headline_lines": head.lines,
+        "body_lines": body.lines,
+        "truncated": head.truncated or body.truncated,
+        "compact": True,
     }
-    return measured, display
+    if item.source:
+        # The source line prints in the row the composer charged: the renderer
+        # draws this stored string and nothing else (docs/page-contract.md §4).
+        source, _ = clip_to_lines(
+            item.source.upper(),
+            replace(type_spec, family="inter", size_px=10, column_px=block_px),
+            1,
+        )
+        brief["source"] = item.source if source == item.source.upper() else source
+    return measured, {"brief": brief}
 
 
 def role_name(role: Role) -> str:
@@ -1350,6 +1431,7 @@ def _place_story(
     leading: int,
     max_rows: int,
     masthead: bool,
+    first_block: bool,
 ) -> tuple[_Sheet, list[_Part]]:
     """Print a text block's items, one reading unit at a time.
 
@@ -1368,9 +1450,7 @@ def _place_story(
     for item_index, item in enumerate(block.items):
         # The lead is one item: the one that opens the paper. Its
         # siblings in the same block print as ordinary stories.
-        item_role = (
-            role if not (role is ROLES["lead"] and item_index > 0) else ROLES["story"]
-        )
+        item_role = role if not (role is ROLES["lead"] and item_index > 0) else ROLES["story"]
         measured, display = _reading_unit(item, item_role, span, geometry, type_spec)
         # Everything the item may change, so a retraction gives it all back:
         # the sheet, the page counter, and the parts it already printed.
@@ -1381,9 +1461,7 @@ def _place_story(
             len(state.placements),
             len(state.pages),
         )
-        rows = _rows_per_block(
-            measured, span, geometry, type_spec, columns=columns, role=item_role
-        )
+        rows = _rows_per_block(measured, span, geometry, type_spec, columns=columns, role=item_role)
         # A continuation takes the full page width, from the first
         # column: the page it lands on is the story's alone, and a wider
         # column is the measure a floated cut needs beside it to read.
@@ -1427,7 +1505,20 @@ def _place_story(
             page_ref = sheet.ref
             with_masthead = masthead and page_ref == state.paper_sheet
             capacity = geometry.page_rows(leading, masthead=with_masthead)
-            room = capacity - (sheet.band_top + block_rows)
+            # Name the brief group at its start and on each sheet it spills
+            # onto. Section furniture can replace this label only when the
+            # brief itself opens the section, not when a lead precedes it.
+            label_rows = (
+                SHARED_LABEL_ROWS
+                if (
+                    cursor == 0
+                    and (item_index == 0 or block_rows == 0)
+                    and role in (ROLES["brief"], ROLES["rail"])
+                    and (not first_block or (sheet.band_top == 0 and sheet.label_rows == 0))
+                )
+                else 0
+            )
+            room = capacity - (sheet.band_top + block_rows + label_rows)
             part_span, part_rows = (span, rows) if cursor == 0 else (cont_span, cont_rows)
             # A brief and a pointer are atomic: one block, one part. A
             # story may print one page and one jump; the jump is the
@@ -1443,8 +1534,7 @@ def _place_story(
                     state.placements = [
                         p
                         for p in state.placements
-                        if (p.item_version_id, p.block_key)
-                        != (item.item_version_id, block.key)
+                        if (p.item_version_id, p.block_key) != (item.item_version_id, block.key)
                     ]
                     state.dropped.append(item.item_version_id)
                     sheet, own_pages, block_rows, keep_placements, keep_pages = snapshot
@@ -1464,6 +1554,7 @@ def _place_story(
                     page=page_ref,
                     row=sheet.band_top
                     + block_rows
+                    + label_rows
                     + (MASTHEAD_ROWS if with_masthead else 0),
                     # A continuation starts at column 0 and takes the
                     # full width; the contract refuses anything else.
@@ -1478,10 +1569,9 @@ def _place_story(
                     # (main, filler, pull_quote), not the unit.
                     display={
                         **display,
+                        **({"label": BLOCK_LABEL} if label_rows else {}),
                         "unit": role_name(item_role),
-                        "plate": _cover_plate(
-                            measured, columns=columns, role=item_role
-                        )
+                        "plate": _cover_plate(measured, columns=columns, role=item_role)
                         is not None,
                         "runs": _part_runs(
                             measured,
@@ -1498,7 +1588,7 @@ def _place_story(
             )
             state.pages.add(page_ref)
             cursor += taken
-            block_rows += used + jump
+            block_rows += label_rows + used + jump
             sheet.band_height = max(sheet.band_height, block_rows)
             if cursor < len(rows):
                 # The rest of this story needs pages of its own. It runs
@@ -1609,6 +1699,7 @@ def place(
                     leading=leading,
                     max_rows=max_rows,
                     masthead=masthead,
+                    first_block=not any(b.items for b in section.blocks[:block_index]),
                 )
             sheet.col += span
 
@@ -1658,6 +1749,7 @@ def _candidates(block_count: int) -> tuple[tuple[str, tuple[int, ...]], ...]:
         stack,
         ("lead_side", (8, 4) + (GRID_COLUMNS,) * (block_count - 2)),
         ("lead_side_then_two_up", (8, 4) + (6,) * (block_count - 2)),
+        ("lead_side_then_three_up", (8, 4) + (4,) * (block_count - 2)),
         ("two_up", (GRID_COLUMNS,) + (6,) * (block_count - 1)),
         ("three_up", (GRID_COLUMNS,) + (4,) * (block_count - 1)),
     )
@@ -1665,6 +1757,18 @@ def _candidates(block_count: int) -> tuple[tuple[str, tuple[int, ...]], ...]:
 
 def _honours_roles(section: Section, pattern: Sequence[int]) -> bool:
     """Whether an arrangement gives every block a span its role allows."""
+    if (
+        len(section.blocks) >= 2
+        and section.blocks[0].items
+        and section.blocks[0].style in (None, "lead")
+        and section.blocks[1].items
+        and section.blocks[1].style in ("brief", "rail")
+        and tuple(pattern[:2]) != (GRID_COLUMNS - RAIL_SPAN, RAIL_SPAN)
+    ):
+        # A lead plus an authored rail is a layout promise, not a soft fill
+        # preference. Otherwise (12,4) wins by pushing the rail toward the foot
+        # while leaving two-thirds of the page beside it empty.
+        return False
     for block, span in zip(section.blocks, pattern, strict=False):
         if block.style in ("brief", "rail") and span > RAIL_SPAN:
             return False

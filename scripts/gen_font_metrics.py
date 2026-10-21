@@ -11,7 +11,7 @@ closed typeface set costs no new dependency and no new licence.
 Usage:
     uv run python scripts/gen_font_metrics.py
 
-Output: backend/app/composition/metrics/<family>-<weight>.json
+Output: backend/app/composition/metrics/<family>-<weight>[-<style>].json
 
 Widths are stored in thousandths of an em (integers), so all measurement is
 integer arithmetic and the same on every host.
@@ -30,11 +30,14 @@ FONTS = ROOT / "frontend" / "node_modules" / "@fontsource"
 OUT = ROOT / "backend" / "app" / "composition" / "metrics"
 
 # The closed set we measure. Display faces are added when a slice sets body
-# type in them; today only the body and UI faces carry running text.
+# type in them; today only the body and UI faces carry running text. The
+# brief rail body prints italic, so the body face ships its italic cut too
+# (frontend/src/routes/layout.css already imports the 400-italic webfont).
 FACES = [
-    ("source-serif-4", 400),
-    ("source-serif-4", 700),
-    ("inter", 400),
+    ("source-serif-4", 400, "normal"),
+    ("source-serif-4", 400, "italic"),
+    ("source-serif-4", 700, "normal"),
+    ("inter", 400, "normal"),
 ]
 
 
@@ -129,8 +132,8 @@ def _widths(woff: Path) -> tuple[int, dict[int, int]]:
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     wrote = 0
-    for family, weight in FACES:
-        woff = FONTS / family / "files" / f"{family}-latin-{weight}-normal.woff"
+    for family, weight, style in FACES:
+        woff = FONTS / family / "files" / f"{family}-latin-{weight}-{style}.woff"
         if not woff.exists():
             print(f"missing {woff}", file=sys.stderr)
             return 1
@@ -138,12 +141,14 @@ def main() -> int:
         payload = {
             "family": family,
             "weight": weight,
+            "style": style,
             "units_per_em": units_per_em,
             "source": woff.name,
             "counting": "widths are thousandths of an em",
             "widths": {str(cp): w for cp, w in sorted(widths.items())},
         }
-        target = OUT / f"{family}-{weight}.json"
+        name = f"{family}-{weight}" if style == "normal" else f"{family}-{weight}-{style}"
+        target = OUT / f"{name}.json"
         target.write_text(json.dumps(payload, separators=(",", ":")) + "\n")
         print(f"{target.relative_to(ROOT)}: {len(widths)} codepoints")
         wrote += 1

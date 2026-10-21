@@ -96,9 +96,11 @@ test('the front page prints a lead beside a rail, at the role sizes', async ({ p
 	expect(lead, 'the lead prints a display headline').toBeTruthy();
 	expect(lead!.deck, 'the lead prints its deck').toBe(true);
 	expect(lead!.byline, 'the lead prints its byline').toBe(true);
-	// A rail entry stands beside the lead: a narrow cell to its right, sharing rows.
+	// A rail entry stands beside the lead: a narrow cell to its right, sharing
+	// rows. The rail prints at the ladder's 13 px step, not the lead body's 17
+	// px reader size (docs/in-brief-rail-design.md).
 	const rail = front.cells.find(
-		(cell) => cell.headlinePx === '17px' && cell.left > lead!.left + lead!.width - 2
+		(cell) => cell.headlinePx === '13px' && cell.left > lead!.left + lead!.width - 2
 	);
 	expect(rail, 'a rail entry sits to the right of the lead').toBeTruthy();
 	expect(rail!.width).toBeLessThan(lead!.width);

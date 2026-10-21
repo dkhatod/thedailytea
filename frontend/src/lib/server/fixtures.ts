@@ -11,6 +11,7 @@
  * of stories that fills its rows (see `storySpans`).
  */
 import contractEdition from "./fixtures/page-contract-edition-no1.json";
+import compactBriefEdition from "./fixtures/compact-brief-edition.json";
 import type {
   BodyBlock,
   Edition,
@@ -439,6 +440,8 @@ export const PLACED: Edition = {
  * the real edition's placements and item text by
  * `scripts/check_page_contract.py --recompose`; the JSON is data, not prose.
  */
+// SAFETY: the recomposition fixture has Edition-shaped data; JSON imports
+// widen discriminant literals. Reader and geometry tests exercise this snapshot.
 export const CONTRACT_EDITION = contractEdition as unknown as Edition;
 
 export const FIXTURES: Record<string, Edition> = {
@@ -685,3 +688,6 @@ export const COLUMNS: Edition = {
 };
 
 FIXTURES.columns = COLUMNS;
+// SAFETY: the backend fixture helper produces Edition-shaped JSON and a pytest
+// regeneration check pins it; JSON imports widen body-kind and role literals.
+FIXTURES.compact = compactBriefEdition as unknown as Edition;

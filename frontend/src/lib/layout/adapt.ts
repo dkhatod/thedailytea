@@ -356,6 +356,8 @@ function contractFrom(raw: unknown): PageContract | undefined {
     brief: {
       headlineLines: numberOf(brief.headline_lines) ?? 2,
       bodyLines: numberOf(brief.body_lines) ?? 6,
+      // Absent on editions composed before the source row existed.
+      sourceRows: numberOf(brief.source_rows) ?? 1,
     },
   };
 }
@@ -381,6 +383,7 @@ function displayFrom(
       ? (raw.brief as Record<string, unknown>)
       : null;
   const display: ItemDisplay = {};
+  const source = text(brief?.source);
   if (brief) {
     display.brief = {
       headline: text(brief.headline) ?? "",
@@ -388,8 +391,15 @@ function displayFrom(
       headline_lines: numberOf(brief.headline_lines) ?? 0,
       body_lines: numberOf(brief.body_lines) ?? 0,
       truncated: brief.truncated === true,
+      // The source line the composer charged: absent on older editions,
+      // and then the renderer draws no source line (page-contract §4).
+      ...(source ? { source } : {}),
     };
   }
+  // The block label the composer charged on the first entry of a brief block
+  // (page-contract §7): the renderer draws it in the two rows above.
+  const label = text(raw.label);
+  if (label) display.label = label;
   if (raw.truncated === true) display.truncated = true;
   if (raw.plate === false) display.plate = false;
   const runs = runsFrom(raw.runs);

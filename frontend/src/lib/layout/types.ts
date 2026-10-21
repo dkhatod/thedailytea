@@ -101,7 +101,11 @@ export interface PageContract {
   textColumnsMinSpan: number;
   /** The plate's width:height, frozen by the composer. Null on old editions. */
   plateAspect: [number, number] | null;
-  brief: { headlineLines: number; bodyLines: number };
+  /**
+   * The brief's budget, as the composer measured it. `sourceRows` is absent on
+   * editions composed before the source row existed (page-contract §4).
+   */
+  brief: { headlineLines: number; bodyLines: number; sourceRows?: number };
 }
 
 /** `editions.geometry`: the frozen page box, as the composer measured it. */
@@ -183,6 +187,15 @@ export interface BriefDisplay {
   headline_lines: number;
   body_lines: number;
   truncated: boolean;
+  /** Compact pixel-charged spacing; absent on editions with legacy row charges. */
+  compact?: boolean;
+  /**
+   * The source's name, on the charged row beneath the body
+   * (docs/page-contract.md §4). Absent on editions composed before the
+   * source row existed: the renderer then draws no source line, because the
+   * composer never charged its row.
+   */
+  source?: string;
 }
 
 /**
@@ -203,6 +216,13 @@ export interface ItemDisplay {
   runs?: PageRun[];
   /** False when the item's cover is a banner or divider, not a photograph. */
   plate?: boolean;
+  /**
+   * The block label the composer charged in the two rows above this
+   * placement, in the block's own columns (docs/page-contract.md §7). Absent
+   * on every placement but the first entry of a brief block, and on editions
+   * composed before the label existed.
+   */
+  label?: string;
 }
 
 /** The closed set of body block kinds the RSS plugin emits (ADR-0010 §1). */

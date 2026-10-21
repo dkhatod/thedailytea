@@ -364,18 +364,14 @@ class ComposeService:
             # cannot re-include the same item by id.
             # A teaser is not "seen": the full story still has to print, in this
             # edition or a later one.
-            seen_ids = frozenset(
-                seen_ids | {ref.item_id for ref in final_included} - teaser_ids
-            )
+            seen_ids = frozenset(seen_ids | {ref.item_id for ref in final_included} - teaser_ids)
 
         # The page is solved last: only the paper as a whole knows where a
         # band ends and which page comes next.
         plan = solve(sections=layout_sections, geometry=geometry, type_spec=type_spec)
         positions: dict[str, int] = {}
         for placement in plan.placements:
-            ref, section_key, reasons = pending[
-                (placement.item_version_id, placement.block_key)
-            ]
+            ref, section_key, reasons = pending[(placement.item_version_id, placement.block_key)]
             position = positions.get(section_key, 0)
             positions[section_key] = position + 1
             item_rows.append(
@@ -396,9 +392,7 @@ class ComposeService:
 
         # An item can carry two rows now (a teaser and its full story): any
         # pending entry of a dropped version is enough to name its section.
-        pending_by_version = {
-            version: entry for (version, _block), entry in pending.items()
-        }
+        pending_by_version = {version: entry for (version, _block), entry in pending.items()}
 
         def spurious_claim(row: dict[str, object]) -> bool:
             version_id = row.get("item_version_id")
@@ -553,6 +547,7 @@ class ComposeService:
         """
         assigned: set[uuid.UUID] = set()
         blocks: list[Block] = []
+        source_name = {s.source_id: s.name for s in sources}
         for spec in blocks_of(section, schema):
             taken: list[BlockItem] = []
             for ref in items:
@@ -572,6 +567,9 @@ class ComposeService:
                         summary=_text_or_none(cand.payload.get("summary")),
                         byline=_text_or_none(cand.payload.get("author")),
                         image_url=_image_url(cand.payload.get("image")),
+                        # The brief's source line prints this name, on the row
+                        # the composer charges for it (docs/page-contract.md §4).
+                        source=source_name.get(cand.source_id) or None,
                     )
                 )
                 assigned.add(ref.item_version_id)

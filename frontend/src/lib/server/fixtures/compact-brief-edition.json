@@ -1,0 +1,536 @@
+{
+  "composerVersion": "6",
+  "paperName": "The Daily Tea",
+  "number": 1,
+  "localDate": "2026-10-21",
+  "composedAt": "2026-10-21T07:00:00Z",
+  "timezone": "UTC",
+  "status": "ready",
+  "pageCount": 3,
+  "geometry": {
+    "page": "a4",
+    "columns": 12,
+    "gutterPx": 12,
+    "marginMm": {
+      "top": 18,
+      "right": 16,
+      "bottom": 10,
+      "left": 16
+    },
+    "widthPx": 794,
+    "heightPx": 1123,
+    "contentWidthPx": 674,
+    "contentHeightPx": 1017,
+    "contract": {
+      "mastheadRows": 6,
+      "sectionBandRows": 2,
+      "sharedLabelRows": 2,
+      "panelHeaderRows": 2,
+      "panelFooterRows": 1,
+      "entryMax": 24,
+      "typePx": {
+        "lead": 38,
+        "story": 22,
+        "brief": 13,
+        "rail": 13,
+        "panel": 17,
+        "tile": 10
+      },
+      "typeLadder": [
+        38,
+        22,
+        17,
+        13,
+        10
+      ],
+      "textColumnsMinSpan": 7,
+      "plateAspect": [
+        3,
+        2
+      ],
+      "figure": {
+        "ruleMinAspect": 6.0,
+        "ruleWidthFraction": 0.25,
+        "smallMaxPx": 300,
+        "smallMaxRows": 12,
+        "figureMaxRows": 14
+      },
+      "brief": {
+        "headlineLines": 2,
+        "bodyLines": 4,
+        "sourceRows": 1
+      }
+    }
+  },
+  "typeSpec": {
+    "family": "source-serif-4",
+    "weight": 400,
+    "sizePx": 17,
+    "leadingPx": 26,
+    "columnPx": 320
+  },
+  "layout": {
+    "schema": 3,
+    "name": "Front page",
+    "sections": [
+      {
+        "key": "front",
+        "title": "Front Page",
+        "span": 12,
+        "style": "lead",
+        "blocks": [
+          {
+            "key": "lead",
+            "style": "lead"
+          },
+          {
+            "key": "rail",
+            "style": "brief"
+          }
+        ]
+      },
+      {
+        "key": "latest",
+        "title": "Latest",
+        "span": 12,
+        "style": "story",
+        "blocks": [
+          {
+            "key": "stories",
+            "style": "story"
+          }
+        ]
+      }
+    ]
+  },
+  "items": [
+    {
+      "sectionKey": "front",
+      "position": 0,
+      "type": "article",
+      "title": "A quieter street begins with the morning",
+      "url": "https://example.test/story/1",
+      "publishedAt": "2026-10-21T06:00:00Z",
+      "source": "Local desk",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        },
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        },
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        },
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        }
+      ],
+      "reasons": [],
+      "display": {
+        "unit": "lead",
+        "plate": false,
+        "runs": [
+          {
+            "kind": "text",
+            "from": 0,
+            "to": 2
+          }
+        ]
+      },
+      "placement": {
+        "sectionKey": "front",
+        "blockKey": "lead",
+        "page": "A1",
+        "row": 6,
+        "col": 0,
+        "colSpan": 8,
+        "rowSpan": 30,
+        "role": "main",
+        "lines": 30,
+        "part": 1,
+        "parts": 2,
+        "blockStart": 0,
+        "blockEnd": 2,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "front",
+      "position": 1,
+      "type": "article",
+      "title": "The market opens early",
+      "url": "https://example.test/story/2",
+      "publishedAt": "2026-10-21T06:00:00Z",
+      "source": "Local desk",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        },
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        }
+      ],
+      "reasons": [],
+      "display": {
+        "brief": {
+          "headline": "The market opens early",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and \u2026",
+          "headline_lines": 1,
+          "body_lines": 4,
+          "truncated": true,
+          "compact": true,
+          "source": "Local desk"
+        },
+        "label": "In Brief",
+        "unit": "brief",
+        "plate": false,
+        "runs": [
+          {
+            "kind": "text",
+            "from": 0,
+            "to": 0
+          }
+        ]
+      },
+      "placement": {
+        "sectionKey": "front",
+        "blockKey": "rail",
+        "page": "A1",
+        "row": 8,
+        "col": 8,
+        "colSpan": 4,
+        "rowSpan": 6,
+        "role": "main",
+        "lines": 6,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": "A2",
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "front",
+      "position": 2,
+      "type": "article",
+      "title": "A new path beside the river",
+      "url": "https://example.test/story/3",
+      "publishedAt": "2026-10-21T06:00:00Z",
+      "source": "Local desk",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        },
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        }
+      ],
+      "reasons": [],
+      "display": {
+        "brief": {
+          "headline": "A new path beside the river",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and \u2026",
+          "headline_lines": 1,
+          "body_lines": 4,
+          "truncated": true,
+          "compact": true,
+          "source": "Local desk"
+        },
+        "unit": "brief",
+        "plate": false,
+        "runs": [
+          {
+            "kind": "text",
+            "from": 0,
+            "to": 0
+          }
+        ]
+      },
+      "placement": {
+        "sectionKey": "front",
+        "blockKey": "rail",
+        "page": "A1",
+        "row": 14,
+        "col": 8,
+        "colSpan": 4,
+        "rowSpan": 6,
+        "role": "main",
+        "lines": 6,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": "A2",
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "front",
+      "position": 3,
+      "type": "article",
+      "title": "The last train runs later",
+      "url": "https://example.test/story/4",
+      "publishedAt": "2026-10-21T06:00:00Z",
+      "source": "Local desk",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        },
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        }
+      ],
+      "reasons": [],
+      "display": {
+        "brief": {
+          "headline": "The last train runs later",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and \u2026",
+          "headline_lines": 1,
+          "body_lines": 4,
+          "truncated": true,
+          "compact": true,
+          "source": "Local desk"
+        },
+        "unit": "brief",
+        "plate": false,
+        "runs": [
+          {
+            "kind": "text",
+            "from": 0,
+            "to": 0
+          }
+        ]
+      },
+      "placement": {
+        "sectionKey": "front",
+        "blockKey": "rail",
+        "page": "A1",
+        "row": 20,
+        "col": 8,
+        "colSpan": 4,
+        "rowSpan": 6,
+        "role": "main",
+        "lines": 6,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": "B1",
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "front",
+      "position": 4,
+      "type": "article",
+      "title": "A quieter street begins with the morning",
+      "url": "https://example.test/story/1",
+      "publishedAt": "2026-10-21T06:00:00Z",
+      "source": "Local desk",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        },
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        },
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        },
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        }
+      ],
+      "reasons": [],
+      "display": {
+        "unit": "lead",
+        "plate": false,
+        "runs": [
+          {
+            "kind": "text",
+            "from": 3,
+            "to": 3
+          }
+        ]
+      },
+      "placement": {
+        "sectionKey": "front",
+        "blockKey": "lead",
+        "page": "A2",
+        "row": 0,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 6,
+        "role": "main",
+        "lines": 6,
+        "part": 2,
+        "parts": 2,
+        "blockStart": 3,
+        "blockEnd": 3,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "latest",
+      "position": 0,
+      "type": "article",
+      "title": "The market opens early",
+      "url": "https://example.test/story/2",
+      "publishedAt": "2026-10-21T06:00:00Z",
+      "source": "Local desk",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        },
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        }
+      ],
+      "reasons": [],
+      "display": {
+        "unit": "story",
+        "plate": false,
+        "runs": [
+          {
+            "kind": "text",
+            "from": 0,
+            "to": 1
+          }
+        ]
+      },
+      "placement": {
+        "sectionKey": "latest",
+        "blockKey": "stories",
+        "page": "A2",
+        "row": 8,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 12,
+        "role": "main",
+        "lines": 12,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 1,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "latest",
+      "position": 1,
+      "type": "article",
+      "title": "A new path beside the river",
+      "url": "https://example.test/story/3",
+      "publishedAt": "2026-10-21T06:00:00Z",
+      "source": "Local desk",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        },
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        }
+      ],
+      "reasons": [],
+      "display": {
+        "unit": "story",
+        "plate": false,
+        "runs": [
+          {
+            "kind": "text",
+            "from": 0,
+            "to": 1
+          }
+        ]
+      },
+      "placement": {
+        "sectionKey": "latest",
+        "blockKey": "stories",
+        "page": "A2",
+        "row": 20,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 12,
+        "role": "main",
+        "lines": 12,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 1,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "latest",
+      "position": 2,
+      "type": "article",
+      "title": "The last train runs later",
+      "url": "https://example.test/story/4",
+      "publishedAt": "2026-10-21T06:00:00Z",
+      "source": "Local desk",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        },
+        {
+          "kind": "paragraph",
+          "text": "The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. The morning report follows the changing city, from the first train to the last market stall. Neighbours share plans for the week and explain what they hope to preserve. "
+        }
+      ],
+      "reasons": [],
+      "display": {
+        "unit": "story",
+        "plate": false,
+        "runs": [
+          {
+            "kind": "text",
+            "from": 0,
+            "to": 1
+          }
+        ]
+      },
+      "placement": {
+        "sectionKey": "latest",
+        "blockKey": "stories",
+        "page": "B1",
+        "row": 2,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 12,
+        "role": "main",
+        "lines": 12,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 1,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    }
+  ]
+}

@@ -74,14 +74,22 @@ STRIP_ROWS = 4
 
 # --- 4. Reading units ------------------------------------------------------
 
-# A brief is atomic: one headline of at most two lines and at most six lines of
-# body. Its body is clipped to those six lines, at a word boundary, and the
-# clipped text is stored on the placement so the renderer prints exactly what
-# the composer charged (`display.brief`). It never continues and never jumps.
+# A brief is atomic: one headline of at most two lines and at most four lines
+# of body, set at the ladder's 13 px step (the rail prints smaller than the
+# lead body it teases, docs/in-brief-rail-design.md). Its body is clipped to
+# those four lines, at a word boundary, and the clipped text is stored on the
+# placement so the renderer prints exactly what the composer charged
+# (`display.brief`). It never continues and never jumps.
 BRIEF_HEADLINE_LINES = 2
-BRIEF_BODY_LINES = 6
-# Headline rows + body rows + the one-row clearance between them.
-BRIEF_ROWS_MAX = BRIEF_HEADLINE_LINES + BRIEF_BODY_LINES + 1
+BRIEF_BODY_LINES = 4
+# The source line: each brief prints its source, in micro type, on the row
+# beneath its body (docs/page-contract.md §4). It is charged, not guessed: the
+# renderer prints the line the composer stored, and the checker counts the row
+# against the bound below.
+BRIEF_SOURCE_ROWS = 1
+# Headline rows + body rows + the source row + the one-row clearance beneath
+# them.
+BRIEF_ROWS_MAX = BRIEF_HEADLINE_LINES + BRIEF_BODY_LINES + BRIEF_SOURCE_ROWS + 1
 
 # A pointer prints a headline and nothing else: no body, no deck, no byline.
 POINTER_MAX_LINES = 2
@@ -95,10 +103,15 @@ POINTER_MAX_LINES = 2
 MIN_MEASURE_CHARS = 20
 
 # The reading ladder, in px. A size belongs to a job: the lead's headline, a
-# story's headline, body text (also the brief, deck and pull-quote), a label,
-# and the smallest furniture. Nothing prints below the floor.
+# story's headline, body text (also the deck and pull-quote), a label (also
+# the rail brief, which prints a step under the body it teases), and the
+# smallest furniture. Nothing prints below the floor.
 TYPE_LADDER: tuple[int, ...] = (38, 22, 17, 13, 10)
 MIN_TYPE_PX = 10
+# The body step of the ladder, named because the pull-quote is pinned to it:
+# the quote prints at the size of the text it interrupts, and it must not
+# follow the brief role when that role moves (docs/in-brief-rail-design.md).
+BODY_PX = 17
 # A page draws at most this many reading sizes: a page with five is a page
 # without a hierarchy.
 TYPE_SIZES_PER_PAGE_MAX = 4
@@ -108,8 +121,8 @@ TYPE_SIZES_PER_PAGE_MAX = 4
 ROLE_TYPE_PX: dict[str, int] = {
     "lead": 38,
     "story": 22,
-    "brief": 17,
-    "rail": 17,
+    "brief": 13,
+    "rail": 13,
     "panel": 17,
     "tile": 10,
 }
@@ -184,12 +197,7 @@ def image_size(block: Mapping[str, object]) -> tuple[int, int] | None:
     """The picture's source size in pixels, or None when it is not stated."""
     width = block.get("width")
     height = block.get("height")
-    if (
-        isinstance(width, int)
-        and isinstance(height, int)
-        and width > 0
-        and height > 0
-    ):
+    if isinstance(width, int) and isinstance(height, int) and width > 0 and height > 0:
         return width, height
     url = block.get("url")
     if not isinstance(url, str):
@@ -522,16 +530,13 @@ def _check_grid(
                 )
             )
         if row.rows < 1:
-            out.append(
-                Violation("grid_rows", row.page, f"{row.block} prints {row.rows} rows")
-            )
+            out.append(Violation("grid_rows", row.page, f"{row.block} prints {row.rows} rows"))
         if row.row < 0 or row.bottom > rows_per_page:
             out.append(
                 Violation(
                     "grid_rows",
                     row.page,
-                    f"{row.block} prints rows {row.row} to {row.bottom} "
-                    f"of {rows_per_page}",
+                    f"{row.block} prints rows {row.row} to {row.bottom} of {rows_per_page}",
                 )
             )
 
@@ -574,8 +579,7 @@ def _check_page_budget(
             Violation(
                 "edition_page_ceiling",
                 ", ".join(sorted(by_page)),
-                f"the paper prints {len(by_page)} pages; the ceiling is "
-                f"{EDITION_PAGES_MAX}",
+                f"the paper prints {len(by_page)} pages; the ceiling is {EDITION_PAGES_MAX}",
             )
         )
     if snapshot.page_count != len(by_page):
@@ -615,9 +619,7 @@ def _check_units(rows: Sequence[PlacementRow], out: list[Violation]) -> None:
             )
 
 
-def _check_type(
-    by_page: Mapping[str, Sequence[PlacementRow]], out: list[Violation]
-) -> None:
+def _check_type(by_page: Mapping[str, Sequence[PlacementRow]], out: list[Violation]) -> None:
     """5a. A page holds at most `TYPE_SIZES_PER_PAGE_MAX` reading sizes, all on the ladder."""
     for page, page_rows in by_page.items():
         sizes = {ROLE_TYPE_PX.get(row.role, ROLE_TYPE_PX["story"]) for row in page_rows}
@@ -749,9 +751,11 @@ def check(snapshot: PageSnapshot, *, type_spec: TypeSpec | None = None) -> tuple
 
 
 __all__ = [
+    "BODY_PX",
     "BRIEF_BODY_LINES",
     "BRIEF_HEADLINE_LINES",
     "BRIEF_ROWS_MAX",
+    "BRIEF_SOURCE_ROWS",
     "EDITION_PAGES_MAX",
     "ENTRY_MAX_PER_PAGE",
     "FOOT_ROWS",

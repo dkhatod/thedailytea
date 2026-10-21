@@ -33,7 +33,7 @@ NEWS = (
 
 
 def test_every_bundled_face_loads() -> None:
-    for family, weight in FACE_FILES:
+    for family, weight, _italic in FACE_FILES:
         spec = TypeSpec(family=family, weight=weight)
         assert measure("A short sentence.", spec).lines >= 1
 

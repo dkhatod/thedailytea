@@ -186,8 +186,13 @@ page that cannot be computed twice is not a page.
   | 0 | `stack` | 12, 12, 12, … |
   | 1 | `lead_side` | 8, 4, then 12s |
   | 2 | `lead_side_then_two_up` | 8, 4, then 6s |
-  | 3 | `two_up` | 12, then 6s |
-  | 4 | `three_up` | 12, then 4s |
+| 3 | `lead_side_then_three_up` | 8, 4, then 4s |
+| 4 | `two_up` | 12, then 6s |
+| 5 | `three_up` | 12, then 4s |
+
+  An opening lead plus an authored brief/rail block requires the 8+4 pair
+  before scoring (`docs/page-contract.md` §1, ADR-0024). The three-up tail
+  keeps a valid arrangement available when more authored rails follow.
 
 - **Weights.** `fill × 1 000 000 + hierarchy × 10 000 + rhythm × 100`. Each
   weight is larger than the largest possible value of every lower goal, so the

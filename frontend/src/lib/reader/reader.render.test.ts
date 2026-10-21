@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import { DEMO } from '../server/fixtures';
+import { CONTRACT_EDITION, DEMO } from '../server/fixtures';
 import PlacedSheet from './PlacedSheet.svelte';
 import Reader from './Reader.svelte';
 import SheetGallery from './SheetGallery.svelte';
@@ -235,6 +235,30 @@ describe('the magazine cover', () => {
 		const html = cover(30);
 		expect(html).toContain('data-cover-grid');
 		expect((html.match(/<button/g) ?? []).length).toBe(30);
+	});
+});
+
+describe('the In Brief rail', () => {
+	it('opens with the block label the composer charged, in the rows above the rail', () => {
+		// row 6 is the seventh CSS line: the label sits in the two rows the
+		// composer reserved above the first brief, in the rail's own columns.
+		const html = sheet('A1', CONTRACT_EDITION);
+		expect(html).toContain('In Brief');
+		expect(html).toMatch(
+			/class="block-label[^"]*"[^>]*grid-row: 7 \/ span 2; grid-column: 9 \/ span 4/
+		);
+		// Only the first brief of the block carries the label.
+		expect((html.match(/block-label/g) ?? []).length).toBe(1);
+	});
+
+	it("prints each brief's source on the row the composer charged beneath its body", () => {
+		const html = sheet('A1', CONTRACT_EDITION);
+		// Two briefs on A1, each with its charged source line (the lead's
+		// byline may carry the same name; count the source lines, not names).
+		const sourceLines = html.match(
+			/<p class="font-label mt-1[^"]*"[^>]*>Blackbird Spyplane<\/p>/g
+		);
+		expect(sourceLines?.length).toBe(2);
 	});
 });
 

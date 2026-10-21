@@ -39,6 +39,7 @@ from app.composition.page_contract import (
     BRIEF_ROWS_MAX,
     EDITION_PAGES_MAX,
     MIN_MEASURE_CHARS,
+    ROLE_TYPE_PX,
     TYPE_LADDER,
     PageSnapshot,
     PlacementRow,
@@ -225,7 +226,7 @@ def test_a_brief_prints_exactly_the_lines_it_is_charged_for() -> None:
     body = " ".join(["reading"] * 900)
     geometry = PageGeometry()
     block_px = geometry.span_px(4)
-    spec = TypeSpec(column_px=block_px)
+    spec = TypeSpec(column_px=block_px, size_px=ROLE_TYPE_PX["brief"], italic=True)
     clipped = brief_text(body, spec)
     assert clipped.truncated
     assert clipped.lines == BRIEF_BODY_LINES
@@ -259,10 +260,12 @@ def test_a_brief_is_measured_after_clipping_not_before() -> None:
     stored = brief.display["brief"]
     assert isinstance(stored, dict)
     measure = PageGeometry().span_px(4)
-    # The headline is clipped too: at most two lines.
-    head_spec = TypeSpec(column_px=measure, size_px=17)
+    # The headline is clipped too: at most two lines, at the rail's 13 px step.
+    head_spec = TypeSpec(column_px=measure, size_px=ROLE_TYPE_PX["brief"])
     assert lines_of(str(stored["headline"]), head_spec) <= BRIEF_HEADLINE_LINES
-    body_spec = TypeSpec(column_px=measure)
+    # The body prints italic at the rail's step: the renderer's face, so the
+    # charged lines are the printed lines.
+    body_spec = TypeSpec(column_px=measure, size_px=ROLE_TYPE_PX["brief"], italic=True)
     assert lines_of(str(stored["text"]), body_spec) == stored["body_lines"]
 
 

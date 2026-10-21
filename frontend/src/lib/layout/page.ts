@@ -46,11 +46,11 @@ const CONTRACT: PageContract = {
   panelHeaderRows: 2,
   panelFooterRows: 1,
   entryMax: 24,
-  typePx: {
+	  typePx: {
     lead: 38,
     story: 22,
-    brief: 17,
-    rail: 17,
+    brief: 13,
+    rail: 13,
     panel: 17,
     tile: 10,
     label: 13,
@@ -59,7 +59,7 @@ const CONTRACT: PageContract = {
   typeLadder: [38, 22, 17, 13, 10],
   textColumnsMinSpan: 7,
   plateAspect: null,
-  brief: { headlineLines: 2, bodyLines: 6 },
+  brief: { headlineLines: 2, bodyLines: 4 },
 };
 
 /** The band the composer used before the contract existed (four rows). */
@@ -173,8 +173,8 @@ export const ROLES: Record<
 > = {
   lead: { titlePx: 38, titleLeading: 1.04, plateAspect: "aspect-[21/9]" },
   story: { titlePx: 22, titleLeading: 1.12, plateAspect: "aspect-video" },
-  brief: { titlePx: 17, titleLeading: 1.2, plateAspect: "aspect-video" },
-  rail: { titlePx: 17, titleLeading: 1.2, plateAspect: "aspect-video" },
+  brief: { titlePx: 13, titleLeading: 1.2, plateAspect: "aspect-video" },
+  rail: { titlePx: 13, titleLeading: 1.2, plateAspect: "aspect-video" },
   panel: { titlePx: 17, titleLeading: 1.2, plateAspect: "aspect-video" },
 };
 
@@ -436,6 +436,30 @@ export function sectionLabels(
       col: placement.col,
       colSpan: placement.colSpan,
       title: section?.title ?? item.sectionKey,
+    });
+  }
+  return labels;
+}
+
+/**
+ * The block labels a sheet needs, where the composer charged one: above the
+ * first entry of a brief block, in the block's own columns
+ * (docs/page-contract.md §7). The stored `display.label` is the draw signal —
+ * editions composed before the label has none, and the sheet stays as it was.
+ */
+export function blockLabels(
+  page: DrawnPage,
+  contract: PageContract = CONTRACT,
+): SectionLabel[] {
+  const labels: SectionLabel[] = [];
+  for (const { item, placement } of page.items) {
+    const title = item.display?.label;
+    if (!title) continue;
+    labels.push({
+      row: Math.max(0, placement.row - contract.sharedLabelRows),
+      col: placement.col,
+      colSpan: placement.colSpan,
+      title,
     });
   }
   return labels;
