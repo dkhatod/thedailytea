@@ -10,6 +10,7 @@
 	 */
 	import type { BodyBlock, EditionItem } from '../layout/types';
 	import Media from '../renderers/Media.svelte';
+	import { axisOfDelta, feedRun, TURN_TRAVEL, type GestureRun } from './gestures';
 	import { segmentBlock, type Mark } from './marks';
 	import { readBlockSelection, selectBlockContents } from './selection';
 	import type { ArticleFont, ArticleTheme } from './settings';
@@ -22,6 +23,13 @@
 		font: ArticleFont;
 		timezone: string;
 		onClose: () => void;
+		/**
+		 * The wheel run that leaves the story is the paper's own prior-page run,
+		 * and its momentum tail is still in flight. The host mutes its wheel input
+		 * until that tail is spent, so the same flick cannot turn a page behind
+		 * the closing reader.
+		 */
+		onWheelBack?: () => void;
 		onTextSize: (direction: -1 | 1) => void;
 		onTheme: (theme: ArticleTheme) => void;
 		onFont: (font: ArticleFont) => void;
@@ -38,6 +46,7 @@
 		font,
 		timezone,
 		onClose,
+		onWheelBack,
 		onTextSize,
 		onTheme,
 		onFont,
@@ -247,14 +256,89 @@
 			}
 			return;
 		}
+		if (event.key === 'ArrowLeft') {
+			// Left goes back to the prior page in the paper, so it goes back to
+			// the paper here. A caret in a note keeps its own arrow keys.
+			const target = event.target as HTMLElement | null;
+			if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+			event.preventDefault();
+			backOut();
+			return;
+		}
 		if (event.key !== 'Escape') return;
 		event.preventDefault();
 		if (appearanceOpen) appearanceOpen = false;
 		else if (notesOpen) {
 			notesOpen = false;
 			pendingNote = null;
-		} else onClose();
+		} else closeAndPop();
 	}
+
+	/**
+	 * Backing out of the reader uses the paper's own language for going back:
+	 * the horizontal scroll that takes the newspaper to its prior page (dir -1)
+	 * leaves the story, as do the left arrow, Esc, the back arrow and the
+	 * browser's back button. The story itself never slides — reading view is
+	 * meant to be still — so a vertical wheel scrolls the article as usual and
+	 * only a horizontal run is read as a move.
+	 */
+	const QUIET_MS = 200;
+
+	let wheelRun: GestureRun | null = null;
+	let quietTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function backOut() {
+		closeAndPop();
+	}
+
+	function onWheel(event: WheelEvent) {
+		// A vertical wheel belongs to the story's own scrolling.
+		if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+		const delta = axisOfDelta(event.deltaX, event.deltaY);
+		if (!delta) return;
+		event.preventDefault();
+		const result = feedRun(wheelRun, delta.axis, delta.dir, delta.amount, false, TURN_TRAVEL);
+		wheelRun = result.run;
+		// Every event in the run resets the quiet timer, so a momentum tail
+		// stays part of the same run and cannot fire a second exit.
+		clearTimeout(quietTimer);
+		quietTimer = setTimeout(() => (wheelRun = null), QUIET_MS);
+		// dir -1 is the prior page in the paper, so here it is the prior view.
+		if (result.phase === 'turn' && delta.dir === -1) {
+			onWheelBack?.();
+			backOut();
+		}
+	}
+
+	/**
+	 * The browser's back button exits the reader like the back arrow. Opening
+	 * pushes one history entry (preserving the router's own state); a pop
+	 * consumes it and closes, while an in-app close (arrow, Esc, swipe) pops
+	 * the entry itself, so the next back leaves the page instead of walking a
+	 * no-op step.
+	 */
+	let closed = false;
+
+	function close() {
+		if (closed) return;
+		closed = true;
+		onClose();
+	}
+
+	function closeAndPop() {
+		close();
+		history.back();
+	}
+
+	function onPopstate() {
+		close();
+	}
+
+	$effect(() => {
+		history.pushState({ ...history.state, article: true }, '');
+		window.addEventListener('popstate', onPopstate);
+		return () => window.removeEventListener('popstate', onPopstate);
+	});
 
 	function blockTag(block: BodyBlock): string {
 		if (block.kind === 'heading') return `h${Math.min(4, Math.max(2, block.level ?? 2))}`;
@@ -282,9 +366,10 @@
 	aria-label={item.title ?? 'Full article'}
 	onscroll={() => (pending = null)}
 	onkeydown={keyOnBlock}
+	onwheel={onWheel}
 >
 	<header class="article-bar">
-		<button type="button" class="back" bind:this={backButton} onclick={onClose} aria-label="Return to the paper">
+		<button type="button" class="back" bind:this={backButton} onclick={closeAndPop} aria-label="Return to the paper">
 			<svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
 				<path d="M10.8 3.6 5.4 9l5.4 5.4M5.9 9H16" />
 			</svg>

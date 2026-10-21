@@ -49,6 +49,146 @@ test('a headline opens the full article, and Escape returns to the exact paper v
 	await expect(page.locator('.placed-sheet').first()).toBeVisible();
 });
 
+test('a horizontal scroll goes back to the paper, the way it moves to the prior page', async ({
+	page,
+	baseURL
+}) => {
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await expect(surface).toBeVisible();
+
+	// The newspaper moves to its prior page on a leftward horizontal scroll
+	// (dir -1); the reader backs out on the same run. TURN_TRAVEL is 96 px.
+	await page.mouse.move(600, 400);
+	for (let i = 0; i < 4; i += 1) await page.mouse.wheel(-30, 0);
+
+	await expect(surface).toHaveCount(0);
+	await expect(page.locator('.range')).toHaveText('A1–A2');
+	await expect(page.locator('.placed-sheet').first()).toBeVisible();
+});
+
+test('the momentum that closes the reader does not turn a page behind it', async ({
+	page,
+	baseURL
+}) => {
+	await openReader(page, baseURL);
+	// Read a little way in, so a page turning behind the reader is visible.
+	await page.keyboard.press('ArrowRight');
+	const behind = (await page.locator('.range').textContent())!.trim();
+	expect(behind).not.toBe('A1–A2');
+	await page.mouse.move(600, 400);
+
+	// Open a story from the spread on screen; off-screen sheets stay mounted
+	// but are not clickable.
+	await page.locator('.placed-sheet:not(.is-off) .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await expect(surface).toBeVisible();
+
+	// The run that leaves the article is the paper's own prior-page run.
+	for (let i = 0; i < 4; i += 1) await page.mouse.wheel(-30, 0);
+	await expect(surface).toHaveCount(0);
+
+	// Its momentum tail is still arriving after the reader is gone.
+	for (let i = 0; i < 10; i += 1) await page.mouse.wheel(-60, 0);
+	await expect(page.locator('.range')).toHaveText(behind);
+
+	// Once the tail is quiet the paper answers the wheel again.
+	await page.waitForTimeout(400);
+	for (let i = 0; i < 4; i += 1) await page.mouse.wheel(-30, 0);
+	await expect(page.locator('.range')).not.toHaveText(behind);
+});
+
+test('dragging across the story never slides it out of the reader', async ({ page, baseURL }) => {
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await expect(surface).toBeVisible();
+
+	const box = (await surface.boundingBox())!;
+	const y = box.y + box.height / 2;
+
+	// A drag across the story is a selection gesture, not a way out: reading
+	// view stays still, so the surface never takes a transform.
+	await page.mouse.move(box.x + box.width * 0.5, y);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width * 0.5 + 160, y, { steps: 12 });
+	const transform = await surface.evaluate((el) => getComputedStyle(el).transform);
+	expect(transform).toBe('none');
+	await page.mouse.up();
+
+	await expect(surface).toBeVisible();
+});
+
+test('the browser back button closes the reader, and again leaves the page', async ({
+	page,
+	baseURL
+}) => {
+	await openReader(page, baseURL);
+	const editionUrl = page.url();
+	await page.locator('.placed-sheet .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await expect(surface).toBeVisible();
+
+	await page.goBack();
+	await expect(surface).toHaveCount(0);
+	expect(page.url()).toBe(editionUrl);
+	await expect(page.locator('.placed-sheet').first()).toBeVisible();
+
+	await page.goBack();
+	expect(page.url()).not.toBe(editionUrl);
+});
+
+test('the left arrow backs out to the exact paper view', async ({ page, baseURL }) => {
+	await openReader(page, baseURL);
+	const world = () => page.locator('.world').evaluate((el) => getComputedStyle(el).transform);
+	const before = await world();
+
+	await page.locator('.placed-sheet .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await expect(surface).toBeVisible();
+
+	await page.keyboard.press('ArrowLeft');
+	await expect(surface).toHaveCount(0);
+	await expect(page.locator('.range')).toHaveText('A1–A2');
+	await expect(page.locator('.placed-sheet').first()).toBeVisible();
+	// The camera never moved while the story was open.
+	expect(await world()).toBe(before);
+});
+
+test('a vertical scroll reads the story, and never leaves it', async ({ page, baseURL }) => {
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await expect(surface).toBeVisible();
+
+	await page.mouse.move(600, 400);
+	for (let i = 0; i < 6; i += 1) await page.mouse.wheel(0, 120);
+
+	await expect(surface).toBeVisible();
+	expect(await surface.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
+test('an in-app reader close pops its own history entry', async ({ page, baseURL }) => {
+	await openReader(page, baseURL);
+	const editionUrl = page.url();
+	await page.locator('.placed-sheet .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await expect(surface).toBeVisible();
+	// Opening the reader pushed one history entry, preserving the router's state.
+	await expect
+		.poll(() => page.evaluate(() => window.history.state?.article))
+		.toBe(true);
+
+	await page.keyboard.press('Escape');
+	await expect(surface).toHaveCount(0);
+	await page.waitForFunction(() => window.history.state?.article !== true);
+
+	// The entry is already popped, so the next back leaves the page.
+	await page.goBack();
+	expect(page.url()).not.toBe(editionUrl);
+});
+
 test('article appearance, notes and keyboard marking', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
 	await page.locator('.placed-sheet .story-headline').first().click();

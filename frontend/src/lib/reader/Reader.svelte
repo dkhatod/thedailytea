@@ -861,8 +861,34 @@
 		}, QUIET_MS);
 	}
 
+	/**
+	 * A wheel run that closed the reader is the paper's own prior-page run, and
+	 * its momentum tail is still arriving when the reader unmounts. Left alone,
+	 * that tail turns the page you just came back to. Mute the paper's wheel
+	 * until the tail is actually quiet, then hand control back — the mute is
+	 * renewed by every event, so it can never expire mid-tail.
+	 */
+	let wheelMuted = false;
+	let muteTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function muteWheel() {
+		wheelMuted = true;
+		// Start from a fresh run: a spent run must not count toward a turn.
+		wheelRun = null;
+		pull = { x: 0, y: 0 };
+		clearTimeout(muteTimer);
+		muteTimer = setTimeout(() => (wheelMuted = false), QUIET_MS);
+	}
+
 	function onWheel(event: WheelEvent) {
 		if (openItem) return;
+		if (wheelMuted) {
+			event.preventDefault();
+			interacted = true;
+			clearTimeout(muteTimer);
+			muteTimer = setTimeout(() => (wheelMuted = false), QUIET_MS);
+			return;
+		}
 		event.preventDefault();
 		interacted = true;
 		if (event.ctrlKey || event.metaKey) {
@@ -1419,6 +1445,7 @@
 		font={view.articleFont}
 		timezone={edition.timezone}
 		onClose={closeArticle}
+		onWheelBack={muteWheel}
 		onTextSize={(direction) => {
 			settings = { ...settings, textSize: stepTextSize(settings.textSize, direction) };
 			saveDefaultSoon();
