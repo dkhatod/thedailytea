@@ -41,4 +41,17 @@ describe('placed article media', () => {
 		}).body;
 		expect(html).toContain('span-all');
 	});
+
+	it('caps a measured picture at its column when its own width would exceed it', () => {
+		const html = render(Blocks, {
+			props: {
+				blocks: [{ kind: 'image', url: 'https://example.test/divider.png', alt: 'divider' }],
+				preview: true,
+				inlineRows: new Map([[0, 1]]),
+				rowPx: 26
+			}
+		}).body;
+		expect(html).toContain('height: 26px');
+		expect(html).toContain('max-w-full');
+	});
 });

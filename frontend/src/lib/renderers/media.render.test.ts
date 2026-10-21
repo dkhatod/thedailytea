@@ -13,6 +13,23 @@ describe('newspaper photo previews', () => {
 	});
 });
 
+describe('a picture wider than its box', () => {
+	it('shrinks a natural picture to its container instead of overflowing the sheet', () => {
+		const html = render(Media, {
+			props: { image, ratio: '', fill: true, natural: true }
+		}).body;
+		expect(html).toContain('w-auto');
+		expect(html).toContain('max-w-full');
+	});
+
+	it('keeps the hatched placeholder inside its container too', () => {
+		const html = render(Media, {
+			props: { image: { url: undefined, alt: 'A wide divider' }, ratio: '', fill: true, natural: true }
+		}).body;
+		expect(html).toContain('max-w-full');
+	});
+});
+
 describe('photos on the digital paper', () => {
 	it('prints in colour, with no grayscale or sepia filter', () => {
 		const html = render(Media, { props: { image, ratio: 'aspect-video' } }).body;

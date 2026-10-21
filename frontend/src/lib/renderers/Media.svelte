@@ -38,7 +38,7 @@
 		{src}
 		alt={image.alt}
 		loading="lazy"
-		class="w-full {ratio}"
+		class="w-full max-w-full {ratio}"
 		class:h-full={fill}
 		class:w-auto={natural}
 		class:mx-auto={natural}
@@ -52,7 +52,7 @@
 	<div
 		role="img"
 		aria-label={image.alt}
-		class="flex w-full items-end border border-(--rule-strong) bg-[repeating-linear-gradient(45deg,#d9d0bd,#d9d0bd_8px,#cfc5af_8px,#cfc5af_16px)] {ratio}"
+		class="flex w-full max-w-full items-end border border-(--rule-strong) bg-[repeating-linear-gradient(45deg,#d9d0bd,#d9d0bd_8px,#cfc5af_8px,#cfc5af_16px)] {ratio}"
 		class:h-full={fill}
 		class:w-auto={natural}
 		class:mx-auto={natural}
