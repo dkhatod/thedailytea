@@ -1,4 +1,7 @@
-# ADR-0010: Skipping onboarding creates a default first paper
+# ADR-0023: Skipping onboarding creates a default first paper
+
+> Renumbered 2026-10-24 from 0010, which collided with ADR-0010 (full-text
+> articles). Dates, not numbers, order the decisions.
 
 - **Status:** accepted
 - **Date:** 2026-10-14
@@ -52,7 +55,7 @@ The starter set is a curated genre mix, not a verified leaderboard ranking. Curr
 
 - The starter set is editorially curated and genre-spanning, but not guaranteed to match each user's interests.
 - “Popular” is not represented as an objectively verified ranking; the current list is a best-effort curated selection.
-- The newspaper mockup at `docs/mockups/newspaper-2x2-zoom.html` is a visual reference only, not a runtime dependency.
+- The newspaper mockup at `docs/mockups/reader/newspaper-2x2-zoom.html` is a visual reference only, not a runtime dependency.
 
 ## Alternatives considered
 
@@ -70,7 +73,7 @@ The starter set is a curated genre mix, not a verified leaderboard ranking. Curr
 - `docs/ARCHITECTURE.md` §5
 - `docs/auth-and-api.md`
 - `docs/plugins.md`
-- `docs/mockups/newspaper-2x2-zoom.html`
+- `docs/mockups/reader/newspaper-2x2-zoom.html`
 - `backend/app/core/sources/substack.py`
 - `https://substack.com/@velvetnoise`
 - `https://velvetnoise.substack.com/feed`

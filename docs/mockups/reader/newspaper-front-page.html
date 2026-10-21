@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — newspaper front page study</title>
+<style>
+  /* ------------------------------------------------------------------
+     A layout study, not product code. Geometry is the composer's real
+     frozen box: A4 at 96dpi, 18/16/18/16mm margins, 12 columns, 17px/26px
+     type. Everything on the sheet must fit inside that box.
+     ------------------------------------------------------------------ */
+  :root {
+    --paper: #f5efe3;
+    --paper-2: #ece4d2;
+    --ink: #1f1a14;
+    --ink-soft: #3a342b;
+    --muted: #6f6656;
+    --rule: #1f1a14;
+    --rule-mid: rgba(31, 26, 20, 0.34);
+    --rule-faint: rgba(31, 26, 20, 0.18);
+    --accent: #7a2a18;
+    --desk: #26211a;
+    --page-w: 794px;   /* 210mm at 96dpi */
+    --page-h: 1123px;  /* 297mm at 96dpi */
+    --margin-x: 60px;  /* 16mm */
+    --margin-y: 68px;  /* 18mm */
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--desk);
+    color: var(--ink);
+    font-family: Georgia, 'Times New Roman', serif;
+    overflow: hidden;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .45;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ---------- chrome ---------- */
+  .bar {
+    position: fixed; inset: 0 0 auto 0; z-index: 60;
+    display: flex; align-items: center; gap: 16px;
+    padding: 9px 20px;
+    background: rgba(24, 20, 15, .9);
+    color: #e9e2d2; font-family: system-ui, sans-serif; font-size: 12px;
+  }
+  .bar .name { font-weight: 700; letter-spacing: 2.4px; font-size: 11px; }
+  .bar .tag { color: #a89c85; }
+  .bar .spacer { margin-left: auto; }
+  .bar label { display: flex; align-items: center; gap: 6px; cursor: pointer; color: #cfc5ac; }
+  .bar button {
+    font: inherit; background: none; border: 1px solid #5a5243; color: #cfc5ac;
+    padding: 3px 10px; border-radius: 2px; cursor: pointer;
+  }
+  .bar button:hover { border-color: #cfc5ac; }
+
+  #stage {
+    position: fixed; inset: 0; padding-top: 44px;
+    display: grid; place-items: center;
+  }
+  #spread {
+    position: absolute; left: 50%; top: 50%;
+    display: flex; gap: 26px;
+    transform: translate(-50%, -50%);
+    transform-origin: center center;
+  }
+
+  /* ---------- the sheet ---------- */
+  .page {
+    position: relative;
+    width: var(--page-w); height: var(--page-h);
+    padding: var(--margin-y) var(--margin-x);
+    background-color: var(--paper);
+    background-image:
+      radial-gradient(72% 58% at 24% 12%, rgba(255,255,255,.26), transparent 70%),
+      radial-gradient(64% 72% at 82% 80%, rgba(120,96,60,.05), transparent 72%);
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.4);
+    overflow: hidden;
+  }
+  /* Printed ink sits in the sheet: grain multiplies over the type. */
+  .page::after {
+    content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='.3' intercept='.7'/%3E%3CfeFuncG type='linear' slope='.3' intercept='.7'/%3E%3CfeFuncB type='linear' slope='.3' intercept='.7'/%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 240px 240px;
+    mix-blend-mode: multiply; opacity: .5;
+  }
+  .content { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; }
+
+  /* ---------- masthead ---------- */
+  .masthead { text-align: center; }
+  .masthead h1 {
+    margin: 0; font-size: 46px; line-height: 1; font-weight: 700;
+    letter-spacing: .16em; text-transform: uppercase;
+  }
+  .masthead .tagline {
+    margin: 5px 0 0; font-size: 10px; letter-spacing: .3em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .dateline {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-top: 12px; padding: 5px 0 4px;
+    border-top: 1px solid var(--rule); border-bottom: 3px double var(--rule);
+    font-family: system-ui, sans-serif; font-size: 9px;
+    letter-spacing: .2em; text-transform: uppercase;
+  }
+  .contents {
+    margin: 7px 0 0; font-size: 11px; font-style: italic; color: var(--ink-soft);
+    text-align: center;
+  }
+  .contents b { font-style: normal; letter-spacing: .06em; }
+
+  /* ---------- section band ---------- */
+  .band {
+    display: flex; align-items: baseline; gap: 10px;
+    margin: 14px 0 10px; padding-bottom: 5px;
+    border-bottom: 2px solid var(--rule);
+  }
+  .band .letter { font-size: 30px; font-weight: 700; line-height: .9; }
+  .band .title {
+    font-family: system-ui, sans-serif; font-size: 10px; letter-spacing: .34em;
+    text-transform: uppercase;
+  }
+  .band .say { margin-left: auto; font-size: 10px; font-style: italic; color: var(--muted); }
+
+  /* ---------- front page body ---------- */
+  .front { display: grid; grid-template-columns: 8fr 4fr; gap: 18px; min-height: 0; flex: 0 0 auto; }
+  .rail { border-left: 1px solid var(--rule-mid); padding-left: 16px; display: flex; flex-direction: column; gap: 10px; }
+
+  .kicker {
+    font-family: system-ui, sans-serif; font-size: 8.5px; letter-spacing: .26em;
+    text-transform: uppercase; color: var(--accent); margin: 0 0 5px;
+  }
+  h2.lead {
+    margin: 0; font-size: 38px; line-height: 1.04; letter-spacing: -.012em; font-weight: 700;
+  }
+  .deck {
+    margin: 8px 0 0; font-size: 17px; line-height: 1.34; font-style: italic; color: var(--ink-soft);
+  }
+  .byline {
+    margin: 9px 0 0; padding-top: 6px; border-top: 1px solid var(--rule-faint);
+    font-family: system-ui, sans-serif; font-size: 9px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--muted);
+  }
+
+  /* ---------- photos ---------- */
+  figure { margin: 0; }
+  .photo { position: relative; background: #cfc6b2; overflow: hidden; }
+  .photo::before {
+    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    box-shadow: inset 0 0 46px rgba(30,22,14,.22);
+  }
+  .photo svg { display: block; width: 100%; height: 100%; filter: grayscale(.5) sepia(.3) contrast(1.24) brightness(.97); }
+  /* Halftone screen: what makes a photo read as printed rather than pasted. */
+  .photo::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(circle at 50% 50%, rgba(20,16,12,.95) .5px, transparent 1.05px);
+    background-size: 2.6px 2.6px; mix-blend-mode: multiply; opacity: .22;
+  }
+  .lead-photo { margin-top: 12px; }
+  .lead-photo .photo { aspect-ratio: 21 / 9; }
+  figcaption {
+    margin-top: 5px; font-size: 10.5px; line-height: 1.35; color: var(--ink-soft);
+    padding-bottom: 7px; border-bottom: 1px solid var(--rule-faint);
+  }
+  figcaption b { font-weight: 700; }
+  figcaption .credit {
+    display: block; margin-top: 3px; font-family: system-ui, sans-serif;
+    font-size: 8px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+  }
+
+  /* ---------- newspaper text ---------- */
+  .cols { column-gap: 16px; column-rule: 1px solid var(--rule-faint); }
+  .cols-2 { column-count: 2; }
+  .cols-3 { column-count: 3; }
+  .body {
+    margin-top: 8px; font-size: 17px; line-height: 26px; text-align: justify;
+    hyphens: none; overflow-wrap: anywhere;
+  }
+  .body p { margin: 0 0 13px; }
+  .body p:last-child { margin-bottom: 0; }
+  .body:not(.no-drop) p:first-of-type::first-letter {
+    float: left; font-size: 44px; line-height: 38px; padding: 3px 5px 0 0; font-weight: 700;
+  }
+  /* Text wraps beside a floated cut inside its column. */
+  .float-cut { float: left; width: 106px; margin: 2px 10px 6px 0; }
+  .float-cut .photo { aspect-ratio: 4 / 5; }
+  .float-cut figcaption { line-height: 1.25; }
+  .float-cut figcaption { font-size: 9px; border-bottom: 0; padding-bottom: 0; }
+  /* A block that interrupts every column, then text resumes below it. */
+  .span-all { column-span: all; }
+  .pull {
+    margin: 14px 0 12px; padding: 10px 0;
+    border-top: 2px solid var(--rule); border-bottom: 1px solid var(--rule);
+    text-align: center; font-size: 21px; line-height: 1.28; font-style: italic;
+  }
+  .pull cite { display: block; margin-top: 6px; font: 8.5px/1.4 system-ui, sans-serif; font-style: normal; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+  .jump {
+    margin-top: 8px; font-family: system-ui, sans-serif; font-size: 9px;
+    letter-spacing: .18em; text-transform: uppercase; color: var(--muted);
+  }
+  .jump::before { content: "▸ "; }
+
+  /* ---------- rail ---------- */
+  .rail h3, .card h3 {
+    margin: 0 0 6px; font-family: system-ui, sans-serif; font-size: 9px;
+    letter-spacing: .28em; text-transform: uppercase;
+    padding-bottom: 4px; border-bottom: 1px solid var(--rule);
+  }
+  .brief { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--rule-faint); }
+  .brief:last-child { border-bottom: 0; margin-bottom: 0; }
+  .brief h4 { margin: 0 0 3px; font-size: 14.5px; line-height: 1.2; }
+  .brief p { margin: 0; font-size: 11.5px; line-height: 1.42; color: var(--ink-soft); }
+  .brief .src { display: block; margin-top: 3px; font-family: system-ui, sans-serif; font-size: 8px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+
+  /* ---------- frozen media items ---------- */
+  .card { border-top: 2px solid var(--rule); padding-top: 7px; }
+  .card .media { position: relative; }
+  .card .media .photo { aspect-ratio: 16 / 9; }
+  .badge {
+    position: absolute; right: 6px; bottom: 6px; z-index: 3;
+    font-family: system-ui, sans-serif; font-size: 9px; letter-spacing: .08em;
+    background: rgba(20,16,12,.86); color: #f3ecdc; padding: 2px 5px; border-radius: 1px;
+  }
+  .play {
+    position: absolute; inset: 0; z-index: 3; display: grid; place-items: center;
+  }
+  .play span {
+    display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+    background: rgba(20,16,12,.72); border: 1.5px solid rgba(243,236,220,.9);
+  }
+  .play span::before {
+    content: ""; display: block; margin-left: 3px;
+    border-left: 11px solid #f3ecdc; border-top: 7px solid transparent; border-bottom: 7px solid transparent;
+  }
+  .card h4 { margin: 7px 0 0; font-size: 16px; line-height: 1.18; }
+  .card .meta {
+    margin: 4px 0 0; font-family: system-ui, sans-serif; font-size: 8.5px;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+  }
+  .card.audio { display: grid; grid-template-columns: 64px 1fr; gap: 10px; }
+  .card.audio .art { width: 64px; height: 64px; }
+  .card.audio .art .photo { aspect-ratio: 1 / 1; }
+  .card.audio h4 { margin-top: 0; font-size: 14.5px; }
+  .wave { display: flex; align-items: flex-end; gap: 2px; height: 15px; margin-top: 6px; }
+  .wave i { flex: 1; background: var(--ink-soft); opacity: .62; }
+
+  /* ---------- A2 continuation ---------- */
+  .running {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding-bottom: 5px; border-bottom: 1px solid var(--rule-mid);
+    font-family: system-ui, sans-serif; font-size: 8.5px;
+    letter-spacing: .2em; text-transform: uppercase;
+  }
+  .a2-text { margin-top: 10px; }
+  /* A media panel is one unit: a header, its items, and a footer that says
+     where they play. Items never scatter into a story's text. */
+  .panel { display: flex; flex-direction: column; min-height: 0; }
+  .panel-head {
+    display: flex; align-items: baseline; gap: 8px;
+    padding-bottom: 5px; margin-bottom: 8px; border-bottom: 2px solid var(--rule);
+  }
+  .panel-head .k { font-family: system-ui, sans-serif; font-size: 9px; letter-spacing: .28em; text-transform: uppercase; }
+  .panel-head .n { margin-left: auto; font-family: system-ui, sans-serif; font-size: 8px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile .photo { aspect-ratio: 16 / 9; }
+  .tile h5 { margin: 4px 0 0; font-size: 10px; line-height: 1.24; font-weight: 700; }
+  .tile .d { font-family: system-ui, sans-serif; font-size: 8px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .play.small span { width: 20px; height: 20px; border-width: 1px; }
+  .play.small span::before { border-left-width: 6px; border-top-width: 4px; border-bottom-width: 4px; margin-left: 2px; }
+  .badge.small { font-size: 7.5px; padding: 1px 3px; right: 3px; bottom: 3px; }
+  .tracks { display: flex; flex-direction: column; gap: 7px; }
+  .track { display: grid; grid-template-columns: 42px 1fr; gap: 8px; align-items: center; }
+  .track .art { width: 42px; height: 42px; }
+  .track .art .photo { aspect-ratio: 1 / 1; }
+  .track h5 { margin: 0; font-size: 10.5px; line-height: 1.2; font-weight: 700; }
+  .track .d { font-family: system-ui, sans-serif; font-size: 8px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .also-inside {
+    display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 18px;
+    margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule-mid);
+  }
+  .also-inside h3 {
+    margin: 0 0 6px; font-family: system-ui, sans-serif; font-size: 9px;
+    letter-spacing: .28em; text-transform: uppercase;
+    padding-bottom: 4px; border-bottom: 1px solid var(--rule);
+  }
+  .also-inside p { margin: 0; font-size: 10.5px; line-height: 1.4; color: var(--ink-soft); }
+  .also-inside p b { font-weight: 700; }
+  .panel-foot {
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule-faint);
+    font-family: system-ui, sans-serif; font-size: 7.5px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .a2-media {
+    display: grid; grid-template-columns: 7fr 5fr; gap: 18px;
+    margin-top: 10px; padding-top: 10px; border-top: 2px solid var(--rule);
+  }
+  .a2-foot {
+    margin-top: auto; padding-top: 6px; border-top: 2px solid var(--rule);
+    display: flex; justify-content: space-between;
+    font-family: system-ui, sans-serif; font-size: 8.5px;
+    letter-spacing: .2em; text-transform: uppercase; color: var(--muted);
+  }
+  .section-head {
+    display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px;
+    padding-bottom: 4px; border-bottom: 2px solid var(--rule);
+  }
+  .section-head .t { font-size: 17px; font-weight: 700; }
+  .section-head .n { margin-left: auto; font-family: system-ui, sans-serif; font-size: 8.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+  .watch .photo { aspect-ratio: 16 / 9; }
+  .watch h3 { margin-top: 0; }
+  .stack { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+
+  /* ---------- guides ---------- */
+  #guides { position: absolute; inset: var(--margin-y) var(--margin-x); z-index: 4; display: none; pointer-events: none; }
+  body.show-grid #guides { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; }
+  #guides i { background: rgba(122, 42, 24, .13); outline: 1px solid rgba(122, 42, 24, .22); }
+
+  /* ---------- notes strip ---------- */
+  #notes {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60;
+    width: min(1180px, calc(100vw - 40px));
+    padding: 11px 16px; border-radius: 3px;
+    background: rgba(24, 20, 15, .9); color: #cfc5ac;
+    font-family: system-ui, sans-serif; font-size: 11.5px; line-height: 1.5;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 22px;
+    transition: opacity 200ms;
+  }
+  #notes b { color: #f0e8d6; font-weight: 600; }
+  #notes.hide { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <span class="name">THE DAILY TEA</span>
+  <span class="tag">layout study · front page + A2</span>
+  <span class="spacer"></span>
+  <label><input type="checkbox" id="grid-toggle"> 12-column grid</label>
+  <button id="notes-toggle">Notes</button>
+  <button id="fit-toggle">Fit</button>
+</div>
+
+<div id="stage">
+  <div id="spread">
+
+    <!-- =============================== A1 =============================== -->
+    <section class="page" id="a1">
+      <div id="guides"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="content">
+        <header class="masthead">
+          <h1>The Daily Tea</h1>
+          <p class="tagline">A finite paper, composed once</p>
+          <div class="dateline">
+            <span>A1</span>
+            <span>Tuesday, October 20, 2026</span>
+            <span>No. 1</span>
+          </div>
+          <p class="contents"><b>Inside:</b> the sunrise run · Watch: three minutes of Pessel · Listen: 28 minutes on margins</p>
+        </header>
+
+        <div class="band">
+          <span class="letter">A</span>
+          <span class="title">The Front</span>
+          <span class="say">Four stories, two departments, ends on A2</span>
+        </div>
+
+        <div class="front">
+          <div class="lead-story">
+            <p class="kicker">Dawn Patrol</p>
+            <h2 class="lead">The thinking goes, you need to be up before the sun</h2>
+            <p class="deck">A sunrise is a rare and special thing to witness. Last Friday it arrived over the Oakland hills, and everything under it changed colour for eleven minutes.</p>
+            <p class="byline">By Jonah · Blackbird Spyplane · 6 min read</p>
+
+            <figure class="lead-photo">
+              <div class="photo">
+                <svg viewBox="0 0 800 450" role="img" aria-label="Sunrise over layered hills">
+                  <defs>
+                    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#dccba6"/><stop offset=".52" stop-color="#f0d9a6"/>
+                      <stop offset="1" stop-color="#fbefd2"/>
+                    </linearGradient>
+                    <radialGradient id="sun" cx=".5" cy=".5" r=".5">
+                      <stop offset="0" stop-color="#fffaf0"/><stop offset=".7" stop-color="#f6e2b4"/>
+                      <stop offset="1" stop-color="#f6e2b4" stop-opacity="0"/>
+                    </radialGradient>
+                  </defs>
+                  <rect width="800" height="450" fill="url(#sky)"/>
+                  <circle cx="565" cy="196" r="96" fill="url(#sun)"/>
+                  <circle cx="565" cy="196" r="34" fill="#fffaf0"/>
+                  <path d="M0 268 L120 236 L214 262 L318 224 L420 258 L520 232 L640 262 L742 238 L800 254 V450 H0 Z" fill="#c9bda3"/>
+                  <path d="M0 320 L96 296 L206 322 L300 292 L410 326 L512 300 L640 330 L748 304 L800 318 V450 H0 Z" fill="#a99b7f"/>
+                  <path d="M0 372 L130 348 L250 378 L360 350 L486 384 L606 356 L720 386 L800 366 V450 H0 Z" fill="#7f7159"/>
+                  <path d="M0 418 L150 400 L280 424 L430 404 L580 428 L720 410 L800 422 V450 H0 Z" fill="#4f4636"/>
+                  <g stroke="#4a4132" stroke-width="2" fill="none" opacity=".75">
+                    <path d="M180 208 q9 -7 18 0"/><path d="M212 194 q8 -6 16 0"/><path d="M246 214 q7 -5 14 0"/>
+                  </g>
+                  <g fill="#3d372a" opacity=".8">
+                    <circle cx="96" cy="418" r="16"/><circle cx="126" cy="424" r="11"/><circle cx="700" cy="416" r="13"/>
+                  </g>
+                </svg>
+              </div>
+              <figcaption><b>First light.</b> The glow sat over the ridge for eleven minutes before the sun cleared it, long enough to walk a block and lose it again.
+                <span class="credit">Photograph · Spy Nation</span>
+              </figcaption>
+            </figure>
+
+            <div class="body cols cols-2">
+              <p>Sunrise. Some call it the winner's sunset. In order to behold a sunrise the thinking goes, you need to be up and at them championshippingly early</p>
+              <p>Since I am magnanimous and I love Father Helios, I do not see it in these oppositional terms. I am grateful if I can bask in Father's radiant kisses at any moment. Still, a sunrise is a rare and special thing to witness, and last Friday I caught a glorious one on a Dawn Patrol hike in the Oakland hills.</p>
+            </div>
+            <p class="jump">Continued on A2</p>
+          </div>
+
+          <aside class="rail">
+            <div>
+              <h3>In Brief</h3>
+              <article class="brief">
+                <h4>Self-layering shoes</h4>
+                <p>A shoe that adds its own layers as the morning warms, tested on one long walk and one short one.</p>
+                <span class="src">Cool Shoe Slapper</span>
+              </article>
+              <article class="brief">
+                <h4>Swag-genome mapping</h4>
+                <p>The approach-shoe banger that sold out in a run of under 300 pairs is back, briefly.</p>
+                <span class="src">Spy Nation</span>
+              </article>
+              <article class="brief">
+                <h4>Vintage textile drop</h4>
+                <p>Rugs, quilts and more from a favourite plug, all one-of-a-kind and all gone by noon.</p>
+                <span class="src">Home Beautification</span>
+              </article>
+              <article class="brief">
+                <h4>Weather, briefly</h4>
+                <p>Fog until ten, then clear and warm. Sunset at 6.32pm, which leaves you about an hour.</p>
+                <span class="src">The Paper</span>
+              </article>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <span class="k">Watch &amp; Listen</span>
+                <span class="n">4 items</span>
+              </div>
+              <div class="tiles">
+                <div class="tile">
+                  <div class="photo">
+                    <svg viewBox="0 0 640 360" role="img" aria-label="Stage under a spotlight">
+                      <rect width="640" height="360" fill="#b9ad96"/>
+                      <path d="M296 0 L344 0 L470 300 L170 300 Z" fill="#efe4c6" opacity=".8"/>
+                      <rect y="300" width="640" height="60" fill="#6d6250"/>
+                      <g fill="#2f2a22"><circle cx="322" cy="150" r="19"/><path d="M300 170 q22 -10 44 0 l9 62 q-31 9 -62 0 z"/><path d="M310 232 l-7 34 h12 l7 -32z"/><path d="M336 232 l7 34 h-12 l-7 -32z"/></g>
+                    </svg>
+                    <div class="play small"><span></span></div>
+                    <span class="badge small">3:12</span>
+                  </div>
+                </div>
+                <div class="tile">
+                  <div class="photo">
+                    <svg viewBox="0 0 640 360" role="img" aria-label="Ridge at dawn">
+                      <rect width="640" height="360" fill="#ddd2b8"/>
+                      <circle cx="470" cy="120" r="34" fill="#fffaf0"/>
+                      <path d="M0 230 L140 196 L280 232 L420 198 L560 234 L640 214 V360 H0 Z" fill="#b3a488"/>
+                      <path d="M0 300 L160 282 L320 306 L480 284 L640 308 V360 H0 Z" fill="#7f7159"/>
+                    </svg>
+                    <div class="play small"><span></span></div>
+                    <span class="badge small">0:48</span>
+                  </div>
+                </div>
+                <div class="tile">
+                  <div class="photo">
+                    <svg viewBox="0 0 640 360" role="img" aria-label="City street at dusk">
+                      <rect width="640" height="360" fill="#cfc4ab"/>
+                      <g fill="#8d8168"><rect x="40" y="120" width="90" height="240"/><rect x="180" y="80" width="70" height="280"/><rect x="300" y="150" width="110" height="210"/><rect x="460" y="100" width="80" height="260"/></g>
+                      <rect y="300" width="640" height="60" fill="#6f6450"/>
+                    </svg>
+                    <div class="play small"><span></span></div>
+                    <span class="badge small">6:20</span>
+                  </div>
+                </div>
+                <div class="tile">
+                  <div class="photo" style="aspect-ratio: 1 / 1;">
+                    <svg viewBox="0 0 200 200" role="img" aria-label="Record sleeve">
+                      <rect width="200" height="200" fill="#ddd3bc"/>
+                      <circle cx="100" cy="100" r="66" fill="none" stroke="#7b6f58" stroke-width="1.2"/>
+                      <circle cx="100" cy="100" r="44" fill="none" stroke="#7b6f58" stroke-width="1.2"/>
+                      <circle cx="100" cy="100" r="10" fill="#8d8168"/>
+                    </svg>
+                    <span class="badge small">28:04</span>
+                  </div>
+                </div>
+              </div>
+              <p class="panel-foot">Frozen in this edition</p>
+            </div>
+
+            <article class="brief">
+              <h4>The approach shoe, reissued</h4>
+              <p>Same sole, new upper, wide-foot fit.</p>
+              <span class="src">Spy Nation</span>
+            </article>
+            <article class="brief" style="border-bottom:0; margin-bottom:0;">
+              <h4>Dog-swaddling intel</h4>
+              <p>Two coats, one reversible, both gone before the cold arrives.</p>
+              <span class="src">Cool Shoe Slapper</span>
+            </article>
+
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- =============================== A2 =============================== -->
+    <section class="page" id="a2">
+      <div class="content">
+        <div class="running">
+          <span>A2</span>
+          <span>The Daily Tea · Tuesday, October 20, 2026</span>
+          <span>No. 1</span>
+        </div>
+
+        <div class="section-head">
+          <span class="t">The Front, continued</span>
+          <span class="n">from A1</span>
+        </div>
+
+        <div class="body cols cols-2 a2-text no-drop">
+
+          <p>The occasion was a performance by the musician Michael Pessel, who devises and builds his own instruments and is known, among other things, for performing in lively, ingenious improvisation with birds.</p>
+
+          <figure class="float-cut" style="width:106px;">
+            <div class="photo">
+              <svg viewBox="0 0 240 300" role="img" aria-label="A musician at a keyboard">
+                <rect width="240" height="300" fill="#cfc6b2"/>
+                <rect y="196" width="240" height="104" fill="#8d7f66"/>
+                <ellipse cx="120" cy="196" rx="92" ry="14" fill="#6f6450" opacity=".7"/>
+                <g fill="#39332a">
+                  <circle cx="120" cy="112" r="17"/>
+                  <path d="M101 130 q19 -9 38 0 l7 46 q-26 8 -52 0 z"/>
+                  <path d="M108 176 l-6 26 h10 l6 -24z"/><path d="M132 176 l6 26 h-10 l-6 -24z"/>
+                  <path d="M96 138 l-24 20 l6 7 l26 -18z"/><path d="M144 138 l26 18 l-5 8 l-27 -16z"/>
+                </g>
+                <rect x="60" y="200" width="120" height="12" rx="2" fill="#403a2e"/>
+                <g fill="#e9dfc8"><rect x="70" y="202" width="10" height="6"/><rect x="88" y="202" width="10" height="6"/><rect x="106" y="202" width="10" height="6"/><rect x="124" y="202" width="10" height="6"/><rect x="142" y="202" width="10" height="6"/><rect x="160" y="202" width="10" height="6"/></g>
+              </svg>
+            </div>
+            <figcaption><b>Pessel, mid-set.</b> He builds the instruments he plays.</figcaption>
+          </figure>
+          <p>His music tends toward the hypnotic, droney and jazzy, but shot through with quacks, honks, titters and other rowdy outbursts. At one point, breathing into a modified recorder, he duetted with a cop car wailing down Broadway.</p>
+          <p>Pessel is a spry 76. He had travelled from Wesleyan to play for some twenty of us.</p>
+
+          <aside class="span-all pull">
+            “She had been threatened with eviction for the transgression of feeding birds from her kitchen window.”
+            <cite>On the apartment, and the ivy</cite>
+          </aside>
+
+          <p>The building behind her house had once been overgrown with ivy, which offered shelter to hundreds of sparrows and robins. She liked giving them food, along with pigeons and any other feathered randos who happened by.</p>
+          <p>Then the building changed hands, its façade was painted black, and the ivy was sliced off at the root. The birds kept coming back to a wall that no longer held them. She put out a feeder; the neighbours complained about the noise, of all things, and a lawyer was dispatched with a threatening letter.</p>
+          <p>The feeders came down in stages. First the big one, then the suet, then the small hanging tray that the sparrows had claimed as a roost.</p>
+          <p>She took the feeders down, one at a time, until the window held nothing.</p>
+        </div>
+
+        <div class="a2-media">
+          <section class="panel">
+            <div class="panel-head">
+              <span class="k">Watch</span>
+              <span class="n">3 items</span>
+            </div>
+            <div class="tiles">
+              <div class="tile">
+                <div class="photo">
+                  <svg viewBox="0 0 640 360" role="img" aria-label="Wide stage with a performer">
+                    <rect width="640" height="360" fill="#c2b69e"/>
+                    <path d="M250 0 L390 0 L520 320 L120 320 Z" fill="#f1e6c9" opacity=".75"/>
+                    <rect y="320" width="640" height="40" fill="#7a6f5b"/>
+                    <g fill="#2e2921"><circle cx="320" cy="150" r="18"/><path d="M299 169 q21 -9 42 0 l8 58 q-29 8 -58 0 z"/><path d="M308 227 l-6 32 h11 l6 -30z"/><path d="M332 227 l6 32 h-11 l-6 -30z"/></g>
+                    <g stroke="#332d24" stroke-width="1.8" fill="none" opacity=".7"><path d="M420 120 q7 -6 14 0"/><path d="M446 104 q6 -5 12 0"/></g>
+                  </svg>
+                  <div class="play small"><span></span></div>
+                  <span class="badge small">3:12</span>
+                </div>
+              </div>
+              <div class="tile">
+                <div class="photo">
+                  <svg viewBox="0 0 640 360" role="img" aria-label="Sunrise over the hills">
+                    <rect width="640" height="360" fill="#e6d8b8"/>
+                    <circle cx="470" cy="130" r="40" fill="#fffaf0"/>
+                    <path d="M0 240 L150 204 L300 244 L450 206 L590 246 L640 228 V360 H0 Z" fill="#b3a488"/>
+                    <path d="M0 310 L180 292 L360 316 L540 294 L640 312 V360 H0 Z" fill="#7f7159"/>
+                  </svg>
+                  <div class="play small"><span></span></div>
+                  <span class="badge small">0:48</span>
+                </div>
+              </div>
+              <div class="tile">
+                <div class="photo">
+                  <svg viewBox="0 0 640 360" role="img" aria-label="Street at dusk">
+                    <rect width="640" height="360" fill="#cfc4ab"/>
+                    <g fill="#8d8168"><rect x="40" y="120" width="90" height="240"/><rect x="180" y="80" width="70" height="280"/><rect x="300" y="150" width="110" height="210"/><rect x="460" y="100" width="80" height="260"/></g>
+                    <rect y="300" width="640" height="60" fill="#6f6450"/>
+                  </svg>
+                  <div class="play small"><span></span></div>
+                  <span class="badge small">6:20</span>
+                </div>
+              </div>
+            </div>
+            <p class="panel-foot">Frozen in this edition · plays in the reader</p>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <span class="k">Listen</span>
+              <span class="n">2 items</span>
+            </div>
+            <div class="tiles">
+              <div class="tile">
+                <div class="photo" style="aspect-ratio: 1 / 1;">
+                  <svg viewBox="0 0 200 200" role="img" aria-label="Record sleeve">
+                    <rect width="200" height="200" fill="#d6ccb5"/>
+                    <circle cx="100" cy="100" r="70" fill="none" stroke="#6e6350" stroke-width="1.2"/>
+                    <circle cx="100" cy="100" r="54" fill="none" stroke="#6e6350" stroke-width="1.2"/>
+                    <circle cx="100" cy="100" r="38" fill="none" stroke="#6e6350" stroke-width="1.2"/>
+                    <circle cx="100" cy="100" r="10" fill="#847857"/>
+                  </svg>
+                  <span class="badge small">28:04</span>
+                </div>
+              </div>
+              <div class="tile">
+                <div class="photo" style="aspect-ratio: 1 / 1;">
+                  <svg viewBox="0 0 200 200" role="img" aria-label="Record sleeve">
+                    <rect width="200" height="200" fill="#cfc4ab"/>
+                    <circle cx="100" cy="100" r="62" fill="none" stroke="#6e6350" stroke-width="1.2"/>
+                    <circle cx="100" cy="100" r="42" fill="none" stroke="#6e6350" stroke-width="1.2"/>
+                    <circle cx="100" cy="100" r="9" fill="#847857"/>
+                  </svg>
+                  <span class="badge small">18:12</span>
+                </div>
+              </div>
+            </div>
+            <p class="panel-foot">Frozen in this edition · plays in the reader</p>
+          </section>
+        </div>
+
+        <div class="also-inside">
+          <div>
+            <h3>Also inside</h3>
+            <p><b>B1 · In Brief.</b> Eleven short items, newest first, each with its source.</p>
+          </div>
+          <div>
+            <p><b>C1 · Worth the Time.</b> The long read, and the two pieces it beat for the page.</p>
+          </div>
+          <div>
+            <p><b>D1 · Left Out.</b> Three items this edition cut, and the reason for each one.</p>
+          </div>
+        </div>
+
+        <div class="a2-foot">
+          <span>End of the paper</span>
+          <span>4 stories · 6 sources · 3 left out</span>
+        </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="notes">
+  <div><b>Measure.</b> Body text sets in two or three columns of ~210–330px, never one full-width line. 17px/26px, justified.</div>
+  <div><b>Photos.</b> A lead photo spans the story's columns; a smaller cut floats inside a column and text wraps beside it.</div>
+  <div><b>Hierarchy.</b> One lead, a rail of briefs, a pull-quote. Every page has a top and a bottom, and both are visible.</div>
+  <div><b>Watch &amp; Listen.</b> A video or track is a frozen item with a thumbnail, a duration and a destination — not a live embed.</div>
+  <div><b>Continuations.</b> A story that runs long says <em>Continued on A2</em>, and A2 says where it came from.</div>
+  <div><b>No clipping.</b> Every block here ends above the next one; the page is filled by measurement, not by hiding overflow.</div>
+</div>
+
+<script>
+  const spread = document.getElementById('spread');
+  const stage = document.getElementById('stage');
+  const notes = document.getElementById('notes');
+
+  let fit = true;
+  function layout() {
+    // Reset before measuring so the scale never compounds.
+    spread.style.transform = 'translate(-50%, -50%) scale(1)';
+    // The notes strip is fixed over the stage, so the usable area ends above it.
+    const notesH = notes.classList.contains('hide') ? 0 : notes.offsetHeight + 20;
+    const top = 44;
+    const bottom = window.innerHeight - notesH - 16;
+    const availW = window.innerWidth - 40;
+    const availH = bottom - top;
+    const spreadW = spread.offsetWidth, spreadH = spread.offsetHeight;
+    const s = fit ? Math.min(availW / spreadW, availH / spreadH, 1) : 1;
+    spread.style.top = `${top + availH / 2}px`;
+    spread.style.transform = `translate(-50%, -50%) scale(${s})`;
+  }
+
+  document.getElementById('grid-toggle').addEventListener('change', (e) => {
+    document.body.classList.toggle('show-grid', e.target.checked);
+  });
+  document.getElementById('notes-toggle').addEventListener('click', () => {
+    notes.classList.toggle('hide');
+    layout();
+  });
+  document.getElementById('fit-toggle').addEventListener('click', (e) => {
+    fit = !fit;
+    e.target.textContent = fit ? 'Fit' : '100%';
+    layout();
+  });
+  window.addEventListener('resize', layout);
+  window.addEventListener('load', layout);
+  layout();
+</script>
+</body>
+</html>

@@ -27,6 +27,11 @@ The first four explain the system. The rest are reference.
 |---|---|
 | [`auth-and-api.md`](auth-and-api.md) | Auth flow, roles, API conventions, endpoints, instance config |
 | [`layout-and-rendering.md`](layout-and-rendering.md) | Layout JSON schema, renderer registry, print, sharing |
+| [`paper-page-design.md`](paper-page-design.md) | Page shape: columns, hierarchy, media panels |
+| [`page-contract.md`](page-contract.md) | The page contract the composer must hold: invariants, reason codes |
+| [`composer-design.md`](composer-design.md) | Composer engine internals: stages, pagination, pointer resolution |
+| [`reader-rebuild-design.md`](reader-rebuild-design.md) | Reader rebuild: model, camera, gestures, state machine |
+| [`uncropped-paper-design.md`](uncropped-paper-design.md) | Measured, uncropped paper placements (ADR-0016) |
 | [`user-flows.md`](user-flows.md) | End-to-end interaction sequences |
 | [`onboarding.md`](onboarding.md) | Guided onboarding, catalog, first-edition flow |
 | [`extension-seams.md`](extension-seams.md) | Every reserved seam, the retention registry, the core/features split |

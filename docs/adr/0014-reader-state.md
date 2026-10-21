@@ -5,7 +5,7 @@
 | **Status** | Proposed |
 | **Date** | 2026-10-18 |
 | **Deciders** | Owner (product), agent (draft) |
-| **Related** | `docs/reader-design.md` §9–§11, `docs/data-model.md` §5, `docs/extension-seams.md` §2 item 4 |
+| **Related** | `docs/reader-rebuild-design.md` (Persistence and accessibility boundaries), `docs/data-model.md` §5, `docs/extension-seams.md` §2 item 4 |
 | **Gated** | Reader slices R2 (sticky settings), R3 (article reader), R4 (read state) |
 
 ## Context
@@ -126,7 +126,7 @@ Three tables, one per kind of state, with three different lifetimes.
 
 ## References
 
-- `docs/reader-design.md` — the reader this state serves.
+- `docs/reader-rebuild-design.md` — the reader this state serves.
 - `docs/data-model.md` §5 — editions, `profile_item_seen`, and why it is not read state.
 - `docs/extension-seams.md` §2 item 4 (retention registry), §3 (annotations not reserved).
 - `docs/adr/0010-item-body-blocks.md`, `docs/adr/0013-composer-engine.md` §11 — block lists and parts.

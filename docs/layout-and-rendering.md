@@ -208,21 +208,26 @@ that reads well.
   declares an option schema, and the settings UI is generated from it. MVP
   renderers: `article`, `release`, `status_event`, plus the generic fallback
   (title, link, source, date, summary if present).
-- **Two presentations over the same edition.**
-  - *Page mode* renders the composed pages from the frozen layout and
-    `edition_items`. This is what the composer decided, and it does not change.
-    Page mode is the default on wide viewports.
-  - *Column mode* renders the same `edition_items` as a single continuous
-    column in reading order. Page boundaries appear as a centered rule
-    (`— A1 —`); section transitions as a labeled rule (`— B · In Brief —`).
-    Column mode is the default on narrow viewports and available as an explicit
-    toggle everywhere.
-  - Both presentations read the same rows. Column mode is not a separate
-    layout; it is a second renderer over the same data.
+- **Three presentations over the same edition.** The reader owns this; see
+  `docs/reader-rebuild-design.md`. *Newspaper* shows composed spreads with a
+  compact shelf, *Magazine* turns one leaf at a time, and *Single page* is a
+  continuous vertical stack that is also the narrow-viewport default. There is
+  **no column mode**: a single continuous column is the no-JS, print and
+  screen-reader fallback, not a mode a reader can pick. Column mode used to be
+  promised here as the narrow default and as an explicit toggle; that promise
+  is withdrawn.
 - **Editions render from their frozen layout** and `edition_items`, so a past
   edition looks identical years later.
+- **A placed part draws the composer's runs.** The composer stores the drawing
+  plan on the placement (`display.runs`: a text run, a full-measure figure, an
+  inline picture with the rows it was charged for), and the page renderer
+  follows it instead of deciding which picture breaks the text. A measured
+  figure's height is `rows × rowPx`, in page pixels. An edition composed before
+  this plan existed prints one column flow, as it did then
+  (`docs/page-contract.md` §6).
 - **Server-rendered.** An edition is fully readable without JavaScript. JS
-  serves settings, column-mode toggling, and previews only.
+  serves the reader's camera, its saved preferences, and previews only. The
+  fallback is every page in reading order as a plain vertical stack.
 
 ## 6. Chrome (MVP)
 
@@ -247,11 +252,13 @@ that reads well.
 ## 7. Print
 
 Pages are fixed portrait geometry (default A4 or US Letter, per user setting),
-so print output and page-mode output share dimensions. Print uses the page
-geometry directly; column mode is not available in print. The `@media print`
-stylesheet sets `@page` margins, uses `break-inside: avoid` on items and
+so print output and the composed pages share dimensions. Print uses the page
+geometry directly and offers no reader modes. The `@media print` stylesheet
+sets `@page` margins, uses `break-inside: avoid` on items and
 `break-after: avoid` on section headers, hides app chrome and the "why"
-controls, and prints each link's domain beside the item.
+controls, and prints each link's domain beside the item. Print also drops the
+screen's paper texture and tone, because toner spent reproducing grain is
+wasted and hurts legibility; see `docs/reader-rebuild-design.md` (Printing).
 
 ## 8. Accessibility and feel
 
@@ -260,9 +267,11 @@ Semantic HTML with correct heading order, keyboard access,
 and a serif-led newspaper typographic scale. Theme and typography are
 **per-user settings, not part of shared layout JSON**.
 
-Page mode is not available below the mobile breakpoint (proposed ~760px); the
-reader falls back to column mode. The breakpoint is a display concern, not part
-of the layout.
+Every reading mode works at every width; the narrow-viewport default is
+**Single page**, not a different renderer. The breakpoint chooses a mode, it
+does not change what is rendered. The no-JS fallback is a vertical stack in
+reading order, and it is not a mode a reader can select. See
+`docs/reader-rebuild-design.md` (Layout and opening).
 
 ## 9. Customization (MVP)
 

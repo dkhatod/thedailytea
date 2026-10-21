@@ -1,4 +1,7 @@
-# ADR-0008: Remove the username maximum length
+# ADR-0022: Remove the username maximum length
+
+> Renumbered 2026-10-24 from 0008, which collided with ADR-0008 (persistence).
+> Dates, not numbers, order the decisions.
 
 - **Status:** proposed
 - **Date:** 2026-10-14

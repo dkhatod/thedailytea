@@ -146,6 +146,7 @@ sentence from a template.
 | Code | Meaning |
 |---|---|
 | `cut_cap` | A cap removed the item. `params.source` names which: `"section"`, `"module"`, `"ceiling"`, or `"dangling_pointer"`. |
+| `cut_unplaceable` | The layout could not fit an indivisible body block; `params.section` names the attempted section. The item was not printed or marked seen. |
 | `cut_window` | The item is outside the section's time window. |
 | `cut_seen` | The paper already showed this item. |
 | `cut_claimed_by_section` | An earlier section already included the item as a full placement. |

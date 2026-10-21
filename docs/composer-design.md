@@ -8,6 +8,18 @@
 > `docs/composition.md` §2 steps 5 and 8 plus §5. Those files are amended when
 > ADR-0013 is accepted, not before. The core changes are recorded in
 > `docs/adr/0013-composer-engine.md`.
+>
+> **Amended by the page contract.** `docs/page-contract.md` is the enforced
+> statement of a page, and it overrides this document where they differ:
+> - §5.1 (the grid): no section band on page 1; margins 18/16/10/16 mm.
+> - §5 constraint 1 and §9: the paper *does* grow to fit the content. A
+>   section's declared `pages` is a floor, and the paper's ceiling is
+>   `EDITION_PAGES_MAX = 24` (ADR-0019).
+> - §5 constraint 5 and §11: a picture may crop to its declared box
+>   (`object-cover`); it is never distorted. Pictures print by size class
+>   (ADR-0021).
+> - §8: a story continues onto as many pages as it needs, not one.
+> - §10: a short page is the advisory `page_fill`, not a hard rejection.
 
 ## 1. Intent
 
@@ -134,7 +146,8 @@ so it is written down, ordered, and testable.
 2. No block renders taller or wider than the space it declared.
 3. No item is a full placement twice in one edition.
 4. Every split has a destination (§8).
-5. No image is cropped and no text is clipped.
+5. No picture is distorted: it prints at its own size, or is cropped to a
+   declared box (`object-cover`). No text is clipped.
 6. Reading order equals DOM order equals page order.
 
 **Soft goals, in order.** Score = weighted sum, weights fixed in code:
@@ -159,7 +172,7 @@ page that cannot be computed twice is not a page.
   same measurement, so the database, the solver and the renderer cannot
   disagree about height.
 - **Page sizes.** A4 (210 × 297 mm) and US Letter (216 × 279 mm), converted at
-  96 dpi. Default margins 18 / 16 / 18 / 16 mm. The page, the margins, the
+  96 dpi. Default margins 18 / 16 / 10 / 16 mm (head / right / foot / left). The page, the margins, the
   gutter and the column count are frozen into `editions.geometry`.
 - **The masthead takes 6 rows from the first page of the paper.** That page is
   a real page and holds fewer rows; every later page is full height.
@@ -184,9 +197,18 @@ page that cannot be computed twice is not a page.
   page is reported instead of placed (splitting text is slice 4), and only when
   a section's declared budget is spent does an item leave the paper — as a cut,
   never as silence.
-- **Sections are independent.** Each owns its pages and its budget, so the best
-  arrangement of one section depends on no other section. The masthead is the
-  single cross-section fact.
+- **Fill a band before continuing.** Every block of a section gets its turn on
+  the page being filled; the parts that need another page are placed afterwards,
+  one page each, and at the section's own column offset for their first part and
+  the full width after. A story that continues must never take the band a rail
+  beside it still needs: that is what puts a lead and its rail on the same page.
+- **Sections are independent, sheets are not.** Each section owns its *selection*
+  and its page budget, so the best arrangement of one section depends on no other
+  section's content. But a sheet is a sheet: when a section ends a page short, the
+  next section starts below it rather than opening a fresh page above a hole
+  (ADR-0018). A section that starts mid-sheet keeps the sheet's letter, prints a
+  two-row department label, and does not spend its own page budget on the space it
+  borrows. The masthead is still the single cross-section fact.
 
 ## 6. The three pools
 
@@ -275,7 +297,9 @@ mid-sentence.
 
 **Rules.**
 
-- A section appends at most one continuation page per edition.
+- A section appends as many continuation pages as the story needs; the paper's
+  ceiling is `EDITION_PAGES_MAX = 24`, and only there is a story cut
+  (ADR-0019).
 - Declared pages are never removed or reordered.
 - A tail that lands nowhere means the item is not chosen: `cut_no_jump_home`,
   visible on the Left out page.
@@ -297,8 +321,8 @@ The loop measures after each shed and stops when the section's pages are full
 or one block is left. It always terminates: each step removes one item or one
 block.
 
-The top of the section is always safe. The paper never grows to fit content,
-and the paper never silently drops it.
+The top of the section is always safe. The paper grows to fit its content up to
+`EDITION_PAGES_MAX = 24` (ADR-0019) and never silently drops it.
 
 ## 10. Filler and the soft bottom
 
@@ -356,9 +380,19 @@ every sample; without them it diverges.
 **Page size changes** never re-flow a published edition: the spec is frozen.
 They change the next one.
 
-**Media height.** A thumbnail's height comes from its stored dimensions. When
-the source gives none, 16:9 is assumed and the item is flagged in its reasons,
-so a wrong assumption is explainable rather than invisible.
+**Media height.** A body picture prints by its own size class, and the composer
+measures the class, never the browser (`docs/page-contract.md` §6, ADR-0021):
+
+- a **rule** (aspect ≥ 6:1, or a divider by name) is a thin line of one row;
+- a **small** picture (source ≤ 300 px wide) prints at its own size, never
+  upscaled, at most 12 rows;
+- a **picture** spans the story's measure and is cropped to at most 14 rows.
+
+Dimensions come from the block's `width`/`height`, else from the `WxH` in the
+source URL, else the picture is treated as a span and takes the plate's 3:2 box.
+The plan travels on the placement (`display.runs`) so the renderer draws the box
+that was charged. A cover that is really a banner prints no plate
+(`display.plate` is false).
 
 ## 12. Text is never rewritten
 
@@ -488,7 +522,7 @@ still renders the sentence from a template.
 | `test_deterministic_compose` | golden-file page plan for a fixture pool |
 | `test_schema2_migrates` | a schema-2 layout renders unchanged in meaning |
 | `test_dynamic_last_section` | only the last section may be dynamic |
-| `test_media_snaps` | a thumbnail is never cropped; the row count rounds up |
+| `test_picture_boxes` | a picture prints its declared box (a divider one row); the row count rounds up |
 | `test_contents_line` | the masthead contents line names only pages that hold a placement |
 | `test_ranker_reason_contract` | every ranker returns a reason (existing) |
 

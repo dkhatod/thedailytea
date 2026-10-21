@@ -43,7 +43,7 @@ redirects into onboarding. Abandoning the confirmation creates nothing.
 
 After creation, the user sees a "preparing your first paper" page that polls
 `GET /v1/jobs/{job_id}`. On success, SvelteKit opens the first edition in the
-reader at `/papers/{profile_id}/editions/{number}`, as ADR-0010 requires. A job
+reader at `/papers/{profile_id}/editions/{number}`, as ADR-0023 requires. A job
 failure shows a retry action; it does not silently strand the user. Slow or
 failing sources do not prevent the backend from creating an edition.
 
