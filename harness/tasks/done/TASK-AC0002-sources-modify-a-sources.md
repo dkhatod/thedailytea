@@ -4,7 +4,7 @@ title: "sources: modify a source's settings (schema form, JSON editor, secrets)"
 owner: "Andy Chang"
 branch: "feat/source-settings"
 base: "aed37cedf7a46139886b67feabf08f88e8bc9ea6"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-AC0001"]        # e.g. ["TASK-041"]
 created: "2026-10-21"
@@ -159,7 +159,7 @@ change, so `config_hash` never changes through an edit.
   AC0001's merges, then `task done --pr`. Set READY_FOR_REVIEW with
   `--skip-verify` because this Windows machine has no `make`; every
   command `make verify-fast` runs was run by hand (Claims above).
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/new/feat/source-settings
 - **Merge commit:**
 
 ## Verification
