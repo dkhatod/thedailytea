@@ -58,6 +58,22 @@ def register_plugins(
     return loaded, skipped
 
 
+async def catalog_plugins(session_factory: async_sessionmaker, loaded: list[LoadedPlugin]) -> None:
+    """Record the loaded plugins in `plugins`, so the API can build settings
+    forms from their config schemas without importing plugin code (§7)."""
+    from app.services.plugins import record_loaded_plugins
+
+    async with session_factory() as session:
+        await record_loaded_plugins(session, (p.manifest for p in loaded))
+        await session.commit()
+
+
+def catalog_blocking(session_factory: async_sessionmaker, loaded: list[LoadedPlugin]) -> None:
+    import asyncio
+
+    asyncio.run(catalog_plugins(session_factory, loaded), loop_factory=db.event_loop_factory())
+
+
 async def beat_once(engine: AsyncEngine, wid: str) -> None:
     """Write one heartbeat row. Called on boot and on every interval tick.
 
@@ -114,6 +130,7 @@ async def work_tick(
     *,
     plugins: Mapping[str, LoadedPlugin] | None = None,
     http: httpx.AsyncClient | None = None,
+    secrets_key: str | None = None,
 ) -> None:
     """One claim loop pass: reap stale running jobs, then run every claimable
     compose job for every user that has one.
@@ -126,7 +143,7 @@ async def work_tick(
     edition includes posts published since the last fetch (ADR-0009). A source
     that fails or runs out of time degrades its own slot; the compose still
     runs. `http` is the shared fetch-layer client; one is built for the tick
-    when it is not given.
+    when it is not given. `secrets_key` decrypts source secrets for plugins.
     """
     from app.services.compose import ComposeService
     from app.services.jobs import claim_next, finish_job, reap_stale_running
@@ -178,6 +195,7 @@ async def work_tick(
                         profile_id=profile_id,
                         plugins=plugins,
                         http=client,
+                        secrets_key=secrets_key,
                     )
             try:
                 edition_id = await ComposeService(session).compose(
@@ -223,11 +241,12 @@ def work_tick_blocking(
     now: datetime | None = None,
     *,
     plugins: Mapping[str, LoadedPlugin] | None = None,
+    secrets_key: str | None = None,
 ) -> None:
     import asyncio
 
     asyncio.run(
-        work_tick(session_factory, wid, now=now, plugins=plugins),
+        work_tick(session_factory, wid, now=now, plugins=plugins, secrets_key=secrets_key),
         loop_factory=db.event_loop_factory(),
     )
 
@@ -266,10 +285,12 @@ def worker_main() -> None:
     signal.signal(signal.SIGINT, _handle_signal)
 
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    secrets_key = settings.secrets_key.get_secret_value()
     try:
+        catalog_blocking(session_factory, loaded)
         while not stop["flag"]:
             beat_once_blocking(engine, wid)
-            work_tick_blocking(session_factory, wid, plugins=plugins)
+            work_tick_blocking(session_factory, wid, plugins=plugins, secrets_key=secrets_key)
             for _ in range(HEARTBEAT_INTERVAL_S):
                 if stop["flag"]:
                     break

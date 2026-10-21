@@ -23,12 +23,16 @@ timeout_s = 30                # capped by the instance        (reserved)
 schema = "config.schema.json"  # fields may be marked "secret": true or "personal": true
 ```
 
-`config.schema.json` is UI-hint only today: nothing in the backend loads or
-enforces it against a submitted `config`. Treat it as documentation that can
-drift from what a plugin actually accepts, not a validator — see
-docs/adr/0013 for the convention this implies for `config_hash` once a
-config holds more than identity (settings a user can edit without that
-being "a different source").
+`config.schema.json` (JSON Schema, Draft 2020-12) is the contract for a
+source's settings (docs/adr/0014). It generates the settings form, drives
+the JSON editor's live validation, and the API validates every save against
+it. An invalid schema skips the plugin at load (`bad_config_schema`). Two
+annotations on top-level properties:
+
+- `"secret": true` — a string, write-only (§4).
+- `"readOnly": true` — identity: shown, never changed. Every field that
+  feeds `config_hash` must be read-only (docs/adr/0013), so an edit is never
+  "a different source".
 
 ## 2. Interface
 
@@ -70,7 +74,9 @@ A source is a plugin ID plus config JSON, optional schedule override, tags,
 enabled flag and plugin `state`.
 
 Secrets live in a separate encrypted column (key from `SECRETS_KEY`). Secrets
-are write-only through the API. Export strips them. Declarative sources
+are write-only through the API: it reports only whether each one is set, and
+validation errors never echo a value. Ingest decrypts them into the config
+of the plugin that declared them (docs/adr/0014). Export strips them. Declarative sources
 ("this RSS feed", "this CSS selector on this page") are just config for
 first-party plugins. Users never submit code.
 
@@ -104,9 +110,9 @@ plugin crash never affects other sources or the run.
 At worker start, the worker scans built-in plugins first. It then scans
 `PLUGINS_DIR`, and only when that directory is explicitly enabled. Hosted
 deployments leave it unset. The worker validates each manifest for SDK
-compatibility and writes it to the `plugins` table, so the API can build the
-settings UI. A plugin that fails to load appears in the admin view and is
-skipped.
+compatibility and writes it to the `plugins` table, parsed config schema
+included, so the API can build the settings UI without importing plugin code.
+A plugin that fails to load appears in the admin view and is skipped.
 
 ## 8. Installation and trust
 

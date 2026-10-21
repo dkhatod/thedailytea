@@ -51,6 +51,7 @@ async def refresh_profile_sources(
     http: httpx.AsyncClient,
     deadline_s: float = DEFAULT_DEADLINE_S,
     now: Callable[[], dt.datetime] = _utcnow,
+    secrets_key: str | None = None,
 ) -> list[IngestResult]:
     """Ingest every enabled, unmuted source linked to the paper. See module doc."""
     async with session_factory() as session:
@@ -67,6 +68,7 @@ async def refresh_profile_sources(
                     plugins=plugins,
                     http=http,
                     now=now,
+                    secrets_key=secrets_key,
                 )
                 await session.commit()
                 return result

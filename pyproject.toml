@@ -22,9 +22,14 @@ dependencies = [
   # --- auth (§10) ------------------------------------------------------------
   # Argon2id via a maintained library. We write no cryptography.
   "argon2-cffi>=25.1,<26",
+  # Source secrets at rest (docs/plugins.md §4): Fernet, keyed by SECRETS_KEY.
+  "cryptography>=50.0,<51",
   # --- outbound network (§6, §13) --------------------------------------------
   # The plugin SDK's ctx.http is typed against this. Plugins get nothing else.
   "httpx>=0.28,<0.29",
+  # --- source settings (docs/adr/0014) ---------------------------------------
+  # Validates source config against each plugin's config.schema.json.
+  "jsonschema>=4.26,<5",
 ]
 
 [dependency-groups]

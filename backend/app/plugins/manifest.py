@@ -8,10 +8,14 @@ than `ManifestError`, so the host can record "skipped, reason X" verbatim.
 
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
 
 from app.plugins.sdk import SDK_VERSION, PluginManifest
 
@@ -42,8 +46,9 @@ class ManifestError(Exception):
 
     `kind` is a closed set of machine-readable reasons:
     missing_field, unknown_field, bad_id, bad_produces, bad_data_class,
-    sdk_incompatible, bad_sdk_range, unreadable. `detail` names the offending
-    field. Together they form the "skipped" record the host writes.
+    sdk_incompatible, bad_sdk_range, unreadable, bad_config_schema. `detail`
+    names the offending field. Together they form the "skipped" record the
+    host writes.
     Subclasses Exception so the host can `except ManifestError` at the call
     site and nothing else leaks out of `load_manifest`.
     """
@@ -95,6 +100,32 @@ def check_sdk_range(spec: str, version: str = SDK_VERSION) -> None:
             raise ManifestError("bad_sdk_range", f"unparseable clause {clause!r}")
 
 
+def load_config_schema(path: Path) -> dict[str, object]:
+    """Parse and check a plugin's `config.schema.json` (docs/adr/0014).
+
+    The schema drives the settings form and validates every config a user
+    saves, so a broken one skips the plugin at load rather than failing later
+    in front of a user. Rules beyond "valid JSON Schema": the root is an
+    object schema, and every `"secret": true` property is a top-level string,
+    because secrets are stored apart from the config, one value per name.
+    """
+    try:
+        schema = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ManifestError("bad_config_schema", f"{path.name}: {e}") from e
+    if not isinstance(schema, dict) or schema.get("type") != "object":
+        raise ManifestError("bad_config_schema", "root must be an object schema")
+    try:
+        Draft202012Validator.check_schema(schema)
+    except SchemaError as e:
+        raise ManifestError("bad_config_schema", f"not a valid JSON Schema: {e.message}") from e
+    properties = schema.get("properties", {})
+    for name, prop in properties.items():
+        if isinstance(prop, dict) and prop.get("secret") is True and prop.get("type") != "string":
+            raise ManifestError("bad_config_schema", f"secret field {name!r} must be a string")
+    return schema
+
+
 def load_manifest(path: Path) -> PluginManifest:
     """Parse and validate `plugin.toml`. Raises ManifestError on any failure."""
     try:
@@ -137,7 +168,7 @@ def load_manifest(path: Path) -> PluginManifest:
         config = raw["config"]
         if not isinstance(config, dict) or not isinstance(config.get("schema"), str):
             raise ManifestError("unknown_field", "config must be a table with a 'schema' string")
-        config_schema = config
+        config_schema = load_config_schema(path.parent / config["schema"])
 
     check_sdk_range(raw["sdk"])
 

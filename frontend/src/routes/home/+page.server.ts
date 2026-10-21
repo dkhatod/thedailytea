@@ -85,28 +85,6 @@ export const actions: Actions = {
 		};
 	},
 
-	updateExtraction: async (event) => {
-		const form = await event.request.formData();
-		const sourceId = String(form.get('source_id') ?? '');
-		// A checkbox's value is present only when checked, so absence means false.
-		const result = await apiFetch(event, `/v1/sources/${sourceId}/extraction`, {
-			method: 'PATCH',
-			body: {
-				full_text: form.has('full_text'),
-				include_images: form.has('include_images')
-			}
-		});
-		if (!result.ok) {
-			if (result.status === 401) redirect(303, '/login');
-			return fail(result.status >= 500 ? 502 : result.status, {
-				action: 'updateExtraction' as const,
-				message: messageFor(result.code),
-				sourceId
-			});
-		}
-		return { action: 'updateExtraction' as const, sourceId };
-	},
-
 	generate: async (event) => {
 		const paper = await defaultPaper(event);
 		const result = await apiFetch<GenerateResponse>(

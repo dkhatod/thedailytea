@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Secret demo",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["url", "token"],
+  "properties": {
+    "url": { "type": "string", "readOnly": true, "title": "URL" },
+    "limit": { "type": "integer", "minimum": 1, "default": 10, "title": "Limit" },
+    "token": { "type": "string", "secret": true, "minLength": 1, "title": "API token" }
+  }
+}
