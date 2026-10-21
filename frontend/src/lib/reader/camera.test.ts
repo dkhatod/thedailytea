@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { anchorZoom, clampZoom, fit, panBy, settle, stepFromDrag } from './camera';
+import {
+	anchorZoom,
+	clampCamera,
+	clampZoom,
+	fit,
+	isMagnified,
+	nearestTop,
+	panBy,
+	settle,
+	stepFromDrag,
+	zoomLadder
+} from './camera';
 
 const PAGE = { x: 0, y: 0, w: 700, h: 990 };
 const VIEW = { w: 1440, h: 900 };
@@ -104,5 +115,54 @@ describe('a drag', () => {
 
 	it('picks the dominant axis', () => {
 		expect(stepFromDrag(-60, 58, 52)).toEqual({ dx: 1, dy: 0 });
+	});
+});
+
+describe('clamping and the zoom ladder', () => {
+	it('keeps a box that fits inside the frame, off-centre if that is where it is', () => {
+		const placed = clampCamera(
+			{ x: 120, y: 80, s: 1 },
+			{ x: 0, y: 0, w: 100, h: 100 },
+			{ w: 800, h: 600 },
+			{ x: 20, y: 20 }
+		);
+		expect(placed).toEqual({ x: 120, y: 80, s: 1 });
+
+		const escaped = clampCamera(
+			{ x: -900, y: -900, s: 1 },
+			{ x: 0, y: 0, w: 100, h: 100 },
+			{ w: 800, h: 600 },
+			{ x: 20, y: 20 }
+		);
+		expect(escaped.x).toBe(20);
+		expect(escaped.y).toBe(20);
+	});
+
+	it('stops a larger box at the padding, never in empty space', () => {
+		const box = { x: 0, y: 0, w: 1600, h: 1200 };
+		const viewport = { w: 800, h: 600 };
+		const tooFar = clampCamera({ x: 9999, y: 9999, s: 1 }, box, viewport, { x: 20, y: 20 });
+		expect(tooFar.x).toBe(20 - 0);
+		expect(tooFar.y).toBe(20 - 0);
+		const tooNear = clampCamera({ x: -9999, y: -9999, s: 1 }, box, viewport, { x: 20, y: 20 });
+		expect(tooNear.x).toBe(800 - 20 - 1600);
+		expect(tooNear.y).toBe(600 - 20 - 1200);
+	});
+
+	it('reports the fit and the ceiling as one ladder', () => {
+		const fitCam = { x: 0, y: 0, s: 0.5 };
+		expect(zoomLadder(fitCam, 4)).toEqual({ min: 0.5, max: 2 });
+		expect(isMagnified({ x: 0, y: 0, s: 0.51 }, fitCam)).toBe(false);
+		expect(isMagnified({ x: 0, y: 0, s: 0.7 }, fitCam)).toBe(true);
+	});
+
+	it('finds the page whose top is nearest the reading anchor', () => {
+		const sheets = [
+			{ x: 0, y: 0, w: 100, h: 100 },
+			{ x: 0, y: 140, w: 100, h: 100 },
+			{ x: 0, y: 280, w: 100, h: 100 }
+		];
+		expect(nearestTop(sheets, { x: 0, y: -130, s: 1 }, 40).index).toBe(1);
+		expect(nearestTop(sheets, { x: 0, y: -270, s: 1 }, 40).index).toBe(2);
 	});
 });

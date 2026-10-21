@@ -1,5 +1,5 @@
 /**
- * The reader's own settings (docs/reader-design.md §9, §13 slice R2).
+ * The reader's own settings (docs/reader-rebuild-design.md (Persistence)).
  *
  * Pure: no storage, no DOM, no API. Slice R1 reads these from `localStorage` and
  * falls back to device defaults; slice R2 moves the same record into
@@ -8,6 +8,8 @@
  */
 
 export type ReaderPace = 'paper' | 'magazine';
+/** The three presentations of the same frozen pages (ADR-0015, proposed). */
+export type ReaderMode = 'newspaper' | 'magazine' | 'single';
 export type TurnStyle = 'none' | 'slide';
 export type MotionMode = 'auto' | 'reduce';
 
@@ -25,6 +27,91 @@ export interface ReaderSettings {
 }
 
 export const STORAGE_KEY = 'tdt-reader-settings-v1';
+
+/**
+ * The appearance choices that do not have an API field yet. They are a
+ * browser-local cache until ADR-0015 is accepted; the server record still owns
+ * pace, pages, text size, turn and motion.
+ */
+export type PaperTone = 'newsprint' | 'bright';
+export type ArticleTheme = 'light' | 'sepia' | 'night';
+export type ArticleFont = 'serif' | 'sans';
+
+export interface ReaderView {
+	/** The sheet's paper and ink preset. */
+	paper: PaperTone;
+	/** The article overlay's own background, independent of the paper. */
+	articleTheme: ArticleTheme;
+	articleFont: ArticleFont;
+	/** Opening zoom relative to the fitted page, 1 = fit. */
+	defaultZoom: number;
+}
+
+export const VIEW_STORAGE_KEY = 'tdt-reader-view-v1';
+export const MIN_ZOOM = 1;
+export const MAX_ZOOM = 2;
+export const ZOOM_STEP = 0.25;
+
+export function defaultView(): ReaderView {
+	return { paper: 'newsprint', articleTheme: 'light', articleFont: 'serif', defaultZoom: 1 };
+}
+
+/** The nearest opening zoom on the quarter-step ladder, inside 100–200%. */
+export function onZoomLadder(zoom: number): number {
+	const steps = Math.round((zoom - MIN_ZOOM) / ZOOM_STEP);
+	const value = MIN_ZOOM + steps * ZOOM_STEP;
+	return Number(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value)).toFixed(2));
+}
+
+export function serializeView(view: ReaderView): string {
+	return JSON.stringify(view);
+}
+
+/** Read the browser-local view tolerantly; one bad field keeps the others. */
+export function parseView(raw: string | null, fallback: ReaderView = defaultView()): ReaderView {
+	if (!raw) return fallback;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(raw);
+	} catch {
+		return fallback;
+	}
+	if (typeof parsed !== 'object' || parsed === null) return fallback;
+	const record = parsed as Record<string, unknown>;
+	const paper = record.paper === 'bright' || record.paper === 'newsprint' ? record.paper : fallback.paper;
+	const articleTheme =
+		record.articleTheme === 'light' ||
+		record.articleTheme === 'sepia' ||
+		record.articleTheme === 'night'
+			? record.articleTheme
+			: fallback.articleTheme;
+	const articleFont =
+		record.articleFont === 'serif' || record.articleFont === 'sans'
+			? record.articleFont
+			: fallback.articleFont;
+	const zoom = record.defaultZoom;
+	const defaultZoom =
+		typeof zoom === 'number' && Number.isFinite(zoom) && zoom >= MIN_ZOOM && zoom <= MAX_ZOOM
+			? onZoomLadder(zoom)
+			: fallback.defaultZoom;
+	return { paper, articleTheme, articleFont, defaultZoom };
+}
+
+/**
+ * The mode the stored record represents. The old contract could describe a
+ * one-page paper in either pace; it is Single in both cases.
+ */
+export function modeOf(settings: ReaderSettings): ReaderMode {
+	if (settings.pages === 1) return 'single';
+	return settings.pace === 'magazine' ? 'magazine' : 'newspaper';
+}
+
+/** The stored record for a mode. Newspaper and Magazine both use spreads. */
+export function settingsForMode(settings: ReaderSettings, mode: ReaderMode): ReaderSettings {
+	if (mode === 'single') return { ...settings, pace: 'paper', pages: 1 };
+	if (mode === 'magazine') return { ...settings, pace: 'magazine', pages: 2 };
+	return { ...settings, pace: 'paper', pages: 2 };
+}
 
 /** The composer's body size, and the only value on the ladder a reader starts at. */
 export const DEFAULT_TEXT_SIZE = 17;

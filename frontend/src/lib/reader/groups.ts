@@ -1,11 +1,14 @@
 /**
- * Groups and movement (docs/reader-design.md §4–§6).
+ * Groups and movement (docs/reader-rebuild-design.md (Camera and movement)).
  *
  * A group is the unit the camera frames: one page, or two consecutive pages in
  * reading order. There is no even-count assumption — a 5-page paper is
  * `A1–A2`, `B1–C1`, `D1`, and a lone page is framed alone.
  */
 import type { Box } from './camera';
+import type { Direction } from './gestures';
+import { spreadKeys, type ReaderGeom, type ReaderPos } from './readerModel';
+import type { ReaderMode } from './settings';
 
 export interface Group {
 	/** Position in reading order. */
@@ -107,4 +110,29 @@ export function stepTarget(
 	const forward = dx + dy > 0;
 	const candidate = from + (forward ? 1 : -1);
 	return candidate >= 0 && candidate < count ? candidate : null;
+}
+
+/**
+ * The label the edge hint announces for one more move. The magazine's next
+ * rung can be the cover, which has no group of its own.
+ */
+export function nextLabel(
+	dir: Direction,
+	geom: ReaderGeom,
+	view: ReaderPos,
+	mode: ReaderMode
+): string | null {
+	if (mode === 'magazine') {
+		const raw = (view.cover ? -1 : view.gi) + dir;
+		const to = raw >= geom.desk.groups.length ? -1 : raw < -1 ? geom.desk.groups.length - 1 : raw;
+		if (to === -1) return 'the cover';
+		const keys = spreadKeys(geom, to);
+		return keys.length > 0 ? groupLabel(keys) : null;
+	}
+	if (view.stop === 'shelf') {
+		const group = geom.desk.groups[dir > 0 ? 0 : geom.desk.groups.length - 1];
+		return group ? groupLabel(group.keys) : null;
+	}
+	const group = geom.desk.groups[view.gi + dir];
+	return group ? groupLabel(group.keys) : null;
 }

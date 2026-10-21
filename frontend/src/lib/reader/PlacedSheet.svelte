@@ -1,13 +1,35 @@
 <script lang="ts">
 	/**
-	 * One frozen page, drawn where the composer put it (docs/reader-design.md §3,
+	 * One frozen page, drawn where the composer put it (docs/reader-rebuild-design.md (Layout and opening),
 	 * §10). Every number comes from the edition; this component measures nothing.
 	 */
 	import type { Edition } from '../layout/types';
-	import { gridStyle, partBlocks, showsTitle, jumpLine, type DrawnPage } from '../layout/page';
+	import {
+		briefOf,
+		gridStyle,
+		headlineOf,
+		isCut,
+		pageContract,
+		partBlocks,
+		printedBlocks,
+		showsTitle,
+		jumpLine,
+		textColumnsFor,
+		typePx,
+		plateAndCuts,
+		plateAspectFor,
+		runBlocks,
+		panelGroups,
+		roleOf,
+		ROLES,
+		sectionLabels,
+		type DrawnPage
+	} from '../layout/page';
+	import Media from '../renderers/Media.svelte';
 	import { rendererFor } from '../renderers';
 	import Blocks from '../renderers/Blocks.svelte';
 	import Masthead from '../layout/Masthead.svelte';
+	import { formatLongDate } from '../layout/format';
 
 	interface Props {
 		page: DrawnPage;
@@ -24,15 +46,22 @@
 		y: number;
 		/** True for a sheet outside the open group while the group is on screen. */
 		dim?: boolean;
+		/** True for a sheet hidden altogether, so no sliver of the next row peeks in. */
+		off?: boolean;
 		/** The section's own name, for the label a shelf-scale sheet shows. */
 		sectionTitle?: string;
 		/**
 		 * Show the label. The mockup prints one on every sheet at every zoom
-		 * (`docs/mockups/reader-lab.html`, five `.sheet-label`s), because it is
+		 * (`docs/mockups/reader/reader-lab.html`, five `.sheet-label`s), because it is
 		 * how a reader knows which section they are in once a headline is too
 		 * small to read and the toolbar only says "A1–A2".
 		 */
 		labelVisible?: boolean;
+		/** The reader's continuation-jump handler. */
+		onFollow?: (page: string) => void;
+		/** A brief arrival mark after a continuation jump. */
+		highlight?: boolean;
+		galleryCurrent?: boolean;
 	}
 
 	let {
@@ -47,22 +76,39 @@
 		x,
 		y,
 		dim = false,
+		off = false,
 		sectionTitle = '',
-		labelVisible = false
+		labelVisible = false,
+		onFollow,
+		highlight = false,
+		galleryCurrent = false
 	}: Props = $props();
 
 	const letter = $derived(page.key.replace(/\d+$/, ''));
 	/** Rows above the first block that the composer reserved for the band. */
-	const headRows = $derived(page.sectionStart ? (page.items[0]?.placement.row ?? 0) : 0);
-	const stories = $derived(page.items.filter((placed) => showsTitle(placed.item)).length);
-	const sources = $derived(
-		new Set(page.items.map((placed) => placed.item.source).filter(Boolean)).size
+	const headRows = $derived(page.sectionBandRows ?? 0);
+	// The nameplate describes the edition, so it counts every placed story and
+	// every source in the paper, not just the items on this sheet.
+	// A teaser and the full story it points at are one story, printed twice.
+	const stories = $derived(
+		new Set(
+			edition.items.filter((item) => showsTitle(item)).map((item) => item.url ?? item.title)
+		).size
 	);
+	// The page contract the composer froze (docs/page-contract.md): the band,
+	// the department label, the panel furniture and every reading size.
+	const contract = $derived(pageContract(edition));
+	const labelPx = $derived(typePx(edition, 'label'));
+	const microPx = $derived(typePx(edition, 'micro'));
+	const sources = $derived(new Set(edition.items.map((item) => item.source).filter(Boolean)).size);
 </script>
 
 <article
-	class="sheet absolute overflow-hidden bg-(--paper) text-(--ink)"
+	class="sheet placed-sheet absolute overflow-hidden bg-(--paper) text-(--ink)"
 	class:is-dim={dim}
+	class:is-off={off}
+	class:is-target={highlight}
+	class:is-gallery-current={galleryCurrent}
 	style="left: {x}px; top: {y}px; width: {width}px; height: {height}px;"
 	data-page={page.key}
 	id="page-{page.key}"
@@ -70,10 +116,29 @@
 	<!-- The mockup's sheet label: how a reader names a sheet at contact-sheet
 	     scale, where the headline is no longer readable. -->
 	<span class="sheet-label" class:is-shown={labelVisible}>{letter}{sectionTitle ? ` · ${sectionTitle}` : ''}</span>
+	<!-- A rule at the foot, in the bottom margin. It gives the sheet an edge, so
+	     a page whose type ends a few rows short reads as a newspaper page rather
+	     than as a gap (docs/paper-page-design.md). -->
+	<div class="foot-rule" aria-hidden="true">
+		<span>The Daily Tea · No. {edition.number}</span>
+		<span>{page.key}{edition.pageCount ? ` of ${edition.pageCount}` : ''}</span>
+	</div>
+	<!-- The running head lives in the page's top margin, not in a grid row: a
+	     row is a row the composer may already have placed text on, and the two
+	     printed through each other. -->
+	{#if page.mastheadRows === 0}
+		<p
+			class="running-head font-label justify-between border-b border-(--rule-strong) text-[10px] tracking-[0.22em] uppercase"
+		>
+			<span>{page.key}</span>
+			<span>The Daily Tea · {formatLongDate(edition.localDate)}</span>
+			<span>No. {edition.number}</span>
+		</p>
+	{/if}
 	<!-- The composer's rows are the paper's rows, so the nameplate is a grid item
 	     spanning the rows it reserved. No arithmetic, no duplicated constants. -->
 	<div
-		class="grid h-full w-full px-(--page-margin) py-(--page-margin)"
+		class="grid h-full w-full px-(--page-margin-x) py-(--page-margin-y)"
 		style="grid-template-columns: repeat({columns}, minmax(0, 1fr)); grid-template-rows: repeat({rows}, {rowPx}px); column-gap: {gutter}px;"
 	>
 		{#if page.mastheadRows > 0}
@@ -87,50 +152,207 @@
 					sources={sources}
 				/>
 			</div>
-		{:else}
-			<p
-				class="font-label flex justify-between border-b border-(--rule-strong) pb-1 text-[10px] tracking-[0.22em] uppercase"
-				style="grid-row: 1 / span 1; grid-column: 1 / -1;"
-			>
-				<span>{page.key}</span>
-				<span>The Daily Tea · {edition.localDate}</span>
-				<span>No. {edition.number}</span>
-			</p>
-			{#if page.sectionStart && headRows > 1}
-				<!-- The band the composer reserved: the section prints on the page,
-				     it is not chrome drawn over measured text. -->
-				<div
-					class="flex flex-col items-center justify-end"
-					style="grid-row: 1 / span {headRows}; grid-column: 1 / -1;"
-				>
-					<span class="font-headline text-[64px] leading-[0.85] font-bold">{letter}</span>
-					<span class="font-label mt-1 text-[12px] tracking-[0.4em] uppercase">
-						{sectionTitle || page.sectionKey}
-					</span>
-					<span class="mt-2 h-0 w-full border-t-[3px] border-double border-(--rule-strong)"></span>
-				</div>
-			{/if}
 		{/if}
+		{#if page.sectionStart && headRows > 0}
+			<!-- The band the composer reserved follows the nameplate on A1. It is
+			     label type and a rule, not a display letter: a 64px glyph is four
+			     rows of the page spent on one character (docs/page-contract.md §7). -->
+			<div
+				class="section-band flex items-baseline gap-2"
+				style="grid-row: {page.mastheadRows + 1} / span {headRows}; grid-column: 1 / -1; font-size: {labelPx}px;"
+			>
+				<span class="section-band-letter font-label font-bold">{letter}</span>
+				<span class="tracking-[0.28em] uppercase">{sectionTitle || page.sectionKey}</span>
+				<span class="h-0 flex-1 self-center border-t border-(--rule-strong)"></span>
+			</div>
+		{/if}
+
+		{#each panelGroups(page, contract) as group (group.blockKey)}
+			<!-- One panel is one unit: a header with its count, its picture tiles,
+			     and a footer. The composer reserved these rows (ADR-0017). -->
+			<div
+				class="panel-head flex items-baseline gap-2 border-b-2 border-(--rule-strong) pb-1"
+				style="grid-row: {group.headerRow + 1} / span {contract.panelHeaderRows}; grid-column: {group.col + 1} / span {group.colSpan}; font-size: {microPx}px;"
+			>
+				<span class="font-label tracking-[0.28em] uppercase">{group.label}</span>
+				<span class="font-label ml-auto tracking-[0.16em] text-(--muted) uppercase">
+					{group.items.length} items
+				</span>
+			</div>
+			<div
+				class="panel-foot font-label self-end border-t border-(--rule) pt-1 tracking-[0.14em] text-(--muted) uppercase"
+				style="grid-row: {group.footerRow + 1}; grid-column: {group.col + 1} / span {group.colSpan}; font-size: {microPx}px;"
+			>
+				Frozen in this edition
+			</div>
+		{/each}
+
+		{#each sectionLabels(page, edition.layout, contract) as label (label.title)}
+			<!-- A section that starts below another one on this sheet names itself,
+			     in the rows the composer reserved above its first block. -->
+			<div
+				class="section-label font-label"
+				style="grid-row: {label.row + 1} / span {contract.sharedLabelRows}; grid-column: {label.col + 1} / span {label.colSpan}; font-size: {microPx}px;"
+			>
+				{label.title}
+			</div>
+		{/each}
 
 		{#each page.items as { item, placement } (`${item.sectionKey}:${item.position}`)}
 			{@const part = placement.part ?? 1}
 			{@const jump = jumpLine(item)}
+			{@const role = roleOf(edition, item)}
 			<div
-				class="overflow-hidden"
 				style={gridStyle(placement)}
 				data-item={`${item.sectionKey}:${item.position}`}
+				data-role={placement.role ?? 'main'}
+				class:rail={role === 'rail' || role === 'brief'}
 			>
-				{#if part > 1 || placement.blockStart !== null}
+				{#if placement.role === 'tile'}
+					<!-- A panel tile is a picture and its duration, nothing else:
+					     the title belongs to the item view. -->
+					<div class="relative h-full w-full">
+						<Media image={item.image ?? { url: undefined, alt: item.title ?? '' }} ratio="h-full" />
+						{#if item.durationMinutes}
+							<span
+								class="font-label absolute right-1 bottom-1 bg-(--ink) px-1 tracking-[0.08em] text-(--paper)"
+								style="font-size: {microPx}px;"
+							>
+								{item.durationMinutes}:00
+							</span>
+						{/if}
+					</div>
+				{:else if part > 1 || placement.blockStart !== null}
 					<!-- A placement that names its own text prints only that range
 					     (ADR-0013 §11). Drawing the whole body would print the story twice. -->
+					{@const type = ROLES[role]}
+					{#if role === 'lead' && sectionTitle && showsTitle(item)}
+						<!-- The kicker names the department above the paper's opening
+						     story, once: the composer charges it to the first part only,
+						     so a continuation that printed it would draw an unmeasured row. -->
+						<p
+							class="font-label mt-1 tracking-[0.26em] text-(--accent) uppercase"
+							style="font-size: {microPx}px;"
+						>
+							{sectionTitle}
+						</p>
+					{/if}
 					{#if showsTitle(item)}
-						<h3 class="story-headline font-headline mt-1 text-[22px] leading-[1.12] font-bold">
-							{item.title ?? 'Untitled'}
+						<!-- svelte-ignore a11y_no_noninteractive_tabindex (a headline is the keyboard handle for its article) -->
+						<h3
+							class="story-headline font-headline mt-1 font-bold"
+							style="font-size: {type.titlePx}px; line-height: {type.titleLeading};"
+							tabindex="0"
+						>
+							{headlineOf(item) ?? 'Untitled'}
 						</h3>
 					{/if}
-					<div class="story-body font-body text-[length:var(--reader-size)] leading-(--reader-leading)">
-						<Blocks blocks={partBlocks(item)} />
-					</div>
+					{#if showsTitle(item) && role !== 'brief' && role !== 'rail' && item.summary}
+						<p class="story-deck font-body mt-2 text-[17px] leading-[1.34] text-(--ink-soft) italic">
+							{item.summary}
+						</p>
+					{/if}
+					{#if showsTitle(item) && role !== 'brief' && role !== 'rail' && item.byline}
+						<p
+							class="story-byline font-label mt-2 border-t border-(--rule-faint) pt-1.5 tracking-[0.14em] text-(--muted) uppercase"
+							style="font-size: {microPx}px;"
+						>
+							{item.byline}
+						</p>
+					{/if}
+					{@const columns = textColumnsFor(edition, placement.colSpan)}
+					{@const brief = briefOf(item)}
+					{@const split = brief
+						? { plate: null, rest: printedBlocks(item, []) }
+						: plateAndCuts(partBlocks(item), columns, part === 1)}
+					{@const plateAspect = plateAspectFor(edition)}
+					{@const partBody = brief ? split.rest : partBlocks(item)}
+					<!-- A contract edition prints the item's own picture as the
+					     plate on part 1. A pre-contract edition keeps the old
+					     lifted cut. Body pictures print in their column. -->
+					{@const plate = plateAspect
+						? (part === 1 &&
+								columns > 1 &&
+								item.image?.url &&
+								item.display?.plate !== false
+								? item.image
+								: null)
+						: split.plate}
+					{@const rest = plateAspect ? partBody : split.rest}
+					<!-- The composer's drawing plan: text runs, spanning figures and
+					     the inline pictures it measured (docs/page-contract.md §6).
+					     An older edition has none and prints one column flow. -->
+					{@const runs = brief ? null : (item.display?.runs ?? null)}
+					{#if plate}
+						<!-- The plate spans the story in its reserved box; the
+						     composer charged the same rows (docs/page-contract.md §6). -->
+						<figure class="mt-2 mb-2">
+							<Media
+								image={{ url: plate.url, alt: plate.alt ?? '' }}
+								ratio={type.plateAspect}
+								aspectRatio={plateAspect}
+								fit={plateAspect ? 'cover' : 'contain'}
+							/>
+						</figure>
+					{/if}
+					{#if runs}
+						{@const inline = new Map(
+							runs
+								.filter((run) => run.kind === 'inline')
+								.map((run) => [run.block, run.kind === 'inline' ? run.rows : 0])
+						)}
+						{#each runs as run, runIndex (runIndex)}
+							{#if run.kind === 'text'}
+								<div
+									class="story-body font-body text-[length:var(--reader-size)] leading-(--reader-leading)"
+									class:drop={role === 'lead' && part === 1 && run.from === 0}
+									style="column-count: {columns}; column-gap: {gutter}px; column-rule: 1px solid var(--rule-faint);"
+								>
+									<Blocks
+										blocks={runBlocks(item, run.from, run.to)}
+										offset={run.from}
+										inlineRows={inline}
+										{rowPx}
+										preview
+										imageAspect={plateAspect}
+										skipImageUrl={plateAspect ? item.image?.url : plate?.url}
+									/>
+								</div>
+							{:else if run.kind === 'figure'}
+								{@const picture = (item.body ?? [])[run.block]}
+								{#if picture && picture.kind === 'image'}
+									<!-- The picture breaks the text across the story's measure;
+									     the composer charged exactly these rows. -->
+									<!-- The box is the rows the composer charged, in page pixels:
+									     `--reader-leading` is a line-height multiplier, not a length. -->
+									<figure
+										class="break-inside-avoid"
+										style="height: {run.rows * rowPx}px;"
+									>
+										<Media
+											image={{ url: picture.url, alt: picture.alt ?? '' }}
+											ratio=""
+											fill
+											fit="cover"
+										/>
+									</figure>
+								{/if}
+							{/if}
+						{/each}
+					{:else}
+						<div
+							class="story-body font-body text-[length:var(--reader-size)] leading-(--reader-leading)"
+							class:drop={role === 'lead' && part === 1}
+							style="column-count: {columns}; column-gap: {gutter}px; column-rule: 1px solid var(--rule-faint);"
+						>
+							<Blocks
+								blocks={rest}
+								preview
+								imageAspect={plateAspect}
+								skipImageUrl={plateAspect ? item.image?.url : plate?.url}
+							/>
+						</div>
+					{/if}
 				{:else}
 					{@const Renderer = rendererFor(item.type)}
 					<Renderer
@@ -141,11 +363,26 @@
 						span={placement.colSpan}
 					/>
 				{/if}
+				{#if isCut(item) && !jump}
+					<!-- The page budget cut this story. The composer charged this
+					     line as a row on the last part; the whole text is in the reader. -->
+					<p
+						class="story-foot font-label mt-1 tracking-[0.16em] text-(--muted) uppercase"
+						style="font-size: {microPx}px;"
+					>
+						The rest of this story is in your reader
+					</p>
+				{/if}
 				{#if jump}
+					{@const target = placement.continuesOnPage ?? placement.continuedFromPage}
 					<button
 						type="button"
-						class="font-label mt-1 text-[10px] tracking-[0.16em] text-(--muted) uppercase underline decoration-dotted"
-						data-goto={placement.continuesOnPage ?? placement.continuedFromPage}
+						class="font-label mt-1 text-[10px] tracking-[0.16em] text-(--muted) uppercase underline decoration-dotted decoration-1 underline-offset-2 hover:text-(--ink) focus-visible:text-(--ink)"
+						data-goto={target}
+						onclick={(event) => {
+							event.stopPropagation();
+							if (target) onFollow?.(target);
+						}}
 					>
 						{jump}
 					</button>
@@ -157,13 +394,64 @@
 
 <style>
 	/* Spotlight: everything but the open group steps back, so the eye has one
-	   page at a time (docs/reader-design.md §8). Plain CSS, not @apply, so the
+	   page at a time (docs/reader-rebuild-design.md (Orientation and chrome)). Plain CSS, not @apply, so the
 	   server-render tests need no Tailwind compile. */
 	.sheet {
 		transition: filter 340ms ease;
 	}
+	/* The reader positions and sizes the sheet from the composed box; the
+	   global sheet's own padding would make the frozen grid disagree with the
+	   text. */
+	.placed-sheet {
+		padding: 0;
+	}
 	.sheet.is-dim {
-		filter: brightness(0.5) saturate(0.92);
+		filter: brightness(0.4) saturate(0.9);
+	}
+	/* The focus band: outside the open spread nothing shows, so the next row of
+	   the desk cannot peek in under the reading position. */
+	.sheet.is-off {
+		opacity: 0;
+		pointer-events: none;
+	}
+	/* The running head, in the top margin the composer left blank. */
+	.running-head {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		z-index: 4;
+		display: flex;
+		align-items: center;
+		height: var(--page-margin-y);
+		padding-inline: var(--page-margin-x);
+		padding-bottom: 4px;
+	}
+	.sheet {
+		transition: filter 340ms ease, opacity 240ms ease;
+	}
+	.sheet.is-target {
+		animation: arrival 1500ms ease-out;
+	}
+	.sheet.is-gallery-current {
+		outline: 5px solid #e3b978;
+		outline-offset: 4px;
+		z-index: 2;
+	}
+	@keyframes arrival {
+		0%, 42% {
+			background-color: color-mix(in srgb, var(--paper) 55%, #e7c980);
+		}
+		100% {
+			background-color: var(--paper);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.sheet.is-target {
+			animation: none;
+			outline: 2px solid color-mix(in srgb, var(--ink) 32%, transparent);
+			outline-offset: -4px;
+		}
 	}
 	/* Scaled back up by --inv, because a label drawn at page scale shrinks to
 	   nothing on the shelf. Hidden while a group is open: there the sheet is
@@ -189,6 +477,70 @@
 		pointer-events: none;
 		white-space: nowrap;
 	}
+	/* A department label for a section that starts below another one. */
+	.section-label {
+		align-self: end;
+		border-top: 1px solid var(--rule-strong);
+		padding-top: 2px;
+		font-size: 10px;
+		letter-spacing: 0.26em;
+		text-transform: uppercase;
+		color: var(--accent);
+	}
+
+	/* A rail entry is separated from its neighbours by a rule drawn *outside* the
+	   box: the composer measured the full column width, so a border or padding
+	   would shorten the measure and change the line count. */
+	[data-item].rail {
+		position: relative;
+	}
+	[data-item].rail::before {
+		content: '';
+		position: absolute;
+		left: -7px;
+		top: 0;
+		bottom: 0;
+		width: 1px;
+		background: var(--rule);
+	}
+	[data-item].rail + [data-item].rail::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: -5px;
+		height: 1px;
+		background: var(--rule-faint);
+	}
+
+	/* The foot rule sits in the bottom margin, so it costs the composer no row. */
+	.foot-rule {
+		position: absolute;
+		left: var(--page-margin-x);
+		right: var(--page-margin-x);
+		bottom: calc(var(--page-margin-y) / 3);
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		padding-top: 4px;
+		border-top: 1px solid var(--rule);
+		font-family: var(--font-label);
+		font-size: 7.5px;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--muted);
+	}
+
+	/* A drop cap opens the paper's lead story, as it does in print. */
+	:global(.placed-sheet .drop > p:first-of-type)::first-letter {
+		float: left;
+		margin: 2px 6px 0 0;
+		font-family: var(--font-headline);
+		font-size: 3.1em;
+		line-height: 0.82;
+		font-weight: 700;
+	}
+
 	.sheet-label.is-shown {
 		opacity: 1;
 	}

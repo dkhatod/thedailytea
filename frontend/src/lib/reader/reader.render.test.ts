@@ -84,13 +84,13 @@ const SPLIT: Edition = {
 	]
 };
 
-function sheet(key: string) {
-	const page = placedPages(SPLIT).find((candidate) => candidate.key === key)!;
-	const grid = pageBox(SPLIT)!;
+function sheet(key: string, edition: Edition = SPLIT) {
+	const page = placedPages(edition).find((candidate) => candidate.key === key)!;
+	const grid = pageBox(edition)!;
 	return render(PlacedSheet, {
 		props: {
 			page,
-			edition: SPLIT,
+			edition,
 			width: 794,
 			height: 1123,
 			columns: grid.columns,
@@ -104,6 +104,19 @@ function sheet(key: string) {
 }
 
 describe('a page drawn from the stored grid', () => {
+	it('prints the section band beneath the nameplate on new editions', () => {
+		const edition: Edition = {
+			...SPLIT,
+			composerVersion: '3',
+			items: SPLIT.items.map((entry) => entry.placement?.page === 'A1'
+				? { ...entry, placement: { ...entry.placement, row: 10 } }
+				: entry)
+		};
+		const html = sheet('A1', edition);
+		expect(html).toContain('grid-row: 7 / span 4');
+		expect(html).toContain('front');
+	});
+
 	it('prints the nameplate on the page the paper starts on', () => {
 		expect(sheet('A1')).toContain(SPLIT.paperName);
 	});
@@ -120,6 +133,10 @@ describe('a page drawn from the stored grid', () => {
 		expect(second).toContain('TAIL-BLOCK-THREE');
 		expect(second).not.toContain('HEAD-BLOCK-ONE');
 		expect(second).not.toContain('story-headline');
+	});
+
+	it('never hides an overflowing story inside its cell', () => {
+		expect(sheet('A1')).not.toMatch(/class="[^"]*overflow-hidden[^"]*"[^>]*data-item=/);
 	});
 
 	it('positions the block on the grid the composer measured', () => {

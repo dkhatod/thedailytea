@@ -11,7 +11,14 @@ import {
 	serializeSettings,
 	stepTextSize,
 	fromPrefsPayload,
-	toPrefsPayload
+	toPrefsPayload,
+	VIEW_STORAGE_KEY,
+	defaultView,
+	modeOf,
+	onZoomLadder,
+	parseView,
+	serializeView,
+	settingsForMode
 } from './settings';
 
 describe('reader settings', () => {
@@ -133,5 +140,68 @@ describe('the record the API stores', () => {
 		expect(restored.pace).toBe('magazine');
 		expect(restored.pages).toBe(fallback.pages);
 		expect(restored.textSize).toBe(fallback.textSize);
+	});
+});
+
+describe('the three presentations', () => {
+	it('reads a mode from the stored record', () => {
+		expect(modeOf({ ...defaultSettings(1440), pages: 1 })).toBe('single');
+		expect(modeOf({ ...defaultSettings(1440), pace: 'magazine', pages: 2 })).toBe('magazine');
+		expect(modeOf({ ...defaultSettings(1440), pace: 'paper', pages: 2 })).toBe('newspaper');
+	});
+
+	it('maps a mode back to a record that round-trips', () => {
+		const start = defaultSettings(1440);
+		for (const mode of ['newspaper', 'magazine', 'single'] as const) {
+			expect(modeOf(settingsForMode(start, mode))).toBe(mode);
+		}
+	});
+
+	it('keeps the reader’s text size and motion when the mode changes', () => {
+		const start = { ...defaultSettings(1440), textSize: 20, motion: 'reduce' as const };
+		const next = settingsForMode(start, 'single');
+		expect(next.textSize).toBe(20);
+		expect(next.motion).toBe('reduce');
+		expect(next.pages).toBe(1);
+	});
+});
+
+describe('browser-local reading appearance', () => {
+	it('starts warm and quiet', () => {
+		expect(defaultView()).toEqual({
+			paper: 'newsprint',
+			articleTheme: 'light',
+			articleFont: 'serif',
+			defaultZoom: 1
+		});
+	});
+
+	it('round-trips through storage', () => {
+		const view = {
+			paper: 'bright' as const,
+			articleTheme: 'night' as const,
+			articleFont: 'sans' as const,
+			defaultZoom: 1.5
+		};
+		expect(parseView(serializeView(view))).toEqual(view);
+	});
+
+	it('snaps a stored zoom to the quarter-step ladder', () => {
+		expect(onZoomLadder(1.31)).toBe(1.25);
+		expect(onZoomLadder(1.4)).toBe(1.5);
+		expect(onZoomLadder(0.5)).toBe(1);
+		expect(onZoomLadder(9)).toBe(2);
+	});
+
+	it('falls back one bad field at a time', () => {
+		const parsed = parseView('{"paper":"bright","articleTheme":"violet","defaultZoom":9}');
+		expect(parsed.paper).toBe('bright');
+		expect(parsed.articleTheme).toBe('light');
+		expect(parsed.defaultZoom).toBe(1);
+		expect(parseView('not json').paper).toBe('newsprint');
+	});
+
+	it('uses a view key separate from the server record', () => {
+		expect(VIEW_STORAGE_KEY).toBe('tdt-reader-view-v1');
 	});
 });

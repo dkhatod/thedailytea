@@ -1,5 +1,5 @@
 /**
- * The reader's camera (docs/reader-design.md §6).
+ * The reader's camera (docs/reader-rebuild-design.md (Camera and movement)).
  *
  * A camera is `{x, y, s}` applied to the sheets as a translate and a scale. Pure
  * arithmetic: the component owns the animation, this owns the rules. The one
@@ -98,4 +98,68 @@ export function stepFromDrag(dx: number, dy: number, threshold = 52): { dx: numb
 	if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold) return null;
 	if (Math.abs(dx) >= Math.abs(dy)) return { dx: dx < 0 ? 1 : -1, dy: 0 };
 	return { dx: 0, dy: dy < 0 ? 1 : -1 };
+}
+
+/**
+ * The floor and ceiling of the zoom ladder for one framing. `minus` returns to
+ * this scale and stops; the gallery is a separate, outer rung.
+ */
+export function zoomLadder(fitCamera: Camera, factor = ZOOM_FACTOR): { min: number; max: number } {
+	return { min: fitCamera.s, max: fitCamera.s * factor };
+}
+
+/** True when the camera is materially above the fitted scale. */
+export function isMagnified(camera: Camera, fitCamera: Camera, tolerance = SETTLE_TOLERANCE): boolean {
+	return camera.s > fitCamera.s * (1 + tolerance);
+}
+
+/**
+ * Keep a world box inside the viewport while panning. A box larger than the
+ * viewport stops with `pad` clear at each edge; a smaller one may sit anywhere
+ * inside that frame. It is never silently re-centred: re-centring a box that
+ * fits is what made a pointer zoom walk the page away from the pointer.
+ */
+export function clampCamera(camera: Camera, box: Box, viewport: Viewport, pad: Pad = FIT_PAD): Camera {
+	const axis = (position: number, start: number, size: number, screen: number, edge: number): number => {
+		// `near` puts the box's leading edge at the pad, `far` puts its trailing
+		// edge there. Which one is the floor depends on whether the box is larger
+		// than the frame, so sort them instead of assuming an order.
+		const near = edge - start * camera.s;
+		const far = screen - edge - (start + size) * camera.s;
+		const lo = Math.min(near, far);
+		const hi = Math.max(near, far);
+		return Math.min(hi, Math.max(lo, position));
+	};
+	return {
+		x: axis(camera.x, box.x, box.w, viewport.w, pad.x),
+		y: axis(camera.y, box.y, box.h, viewport.h, pad.y),
+		s: camera.s
+	};
+}
+
+/**
+ * The page nearest a screen anchor on the vertical stack. Single page uses this
+ * to keep its active tab honest while the reader scrolls freely, and to decide
+ * whether a stop is close enough to a page edge to snap.
+ */
+export function nearestTop(
+	sheets: Box[],
+	camera: Camera,
+	anchor: number
+): { index: number; distance: number } {
+	let best = { index: 0, distance: Infinity };
+	sheets.forEach((sheet, index) => {
+		const distance = Math.abs(camera.y + sheet.y * camera.s - anchor);
+		if (distance < best.distance) best = { index, distance };
+	});
+	return best;
+}
+
+/** A camera that puts a page's top edge at the reading anchor, centred across. */
+export function topAligned(sheet: Box, viewport: Viewport, scale: number, pad: Pad = FIT_PAD): Camera {
+	return {
+		x: (viewport.w - sheet.w * scale) / 2 - sheet.x * scale,
+		y: pad.y - sheet.y * scale,
+		s: scale
+	};
 }

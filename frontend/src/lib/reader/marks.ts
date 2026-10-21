@@ -1,5 +1,5 @@
 /**
- * Drawing a mark in the margin (ADR-0014, docs/reader-design.md §7).
+ * Drawing a mark in the margin (ADR-0014, docs/reader-rebuild-design.md (Stories and annotations)).
  *
  * A highlight is stored as an offset range inside one body block, so drawing it
  * is splitting one string into runs. Pure: the overlay renders the runs and

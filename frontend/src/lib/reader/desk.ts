@@ -1,5 +1,5 @@
 /**
- * Where the sheets sit on the desk (docs/reader-design.md §5–§6).
+ * Where the sheets sit on the desk (docs/reader-rebuild-design.md (Camera and movement)).
  *
  * The reader has one coordinate space: sheets are laid in reading order across a
  * two-column desk, and every camera fit is the box of the sheets it frames. Pure,
