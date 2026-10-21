@@ -1,4 +1,4 @@
-"""Marks in the margin (docs/reader-design.md §7, §12; ADR-0014).
+"""Marks in the margin (docs/reader-rebuild-design.md (Stories and annotations); ADR-0014).
 
 A highlight belongs to the reader who made it. There is no user id in any path,
 so no request can name someone else's mark, and another reader's id answers 404

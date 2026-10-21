@@ -1,4 +1,4 @@
-"""Reader settings routes (docs/reader-design.md §12, ADR-0014).
+"""Reader settings routes (docs/auth-and-api.md §4, reader-rebuild-design.md Persistence, ADR-0014).
 
 `GET /v1/reader/prefs` answers with the reader's settings, or the defaults when
 they have never saved any. `PUT` replaces them. The scope is the session: there

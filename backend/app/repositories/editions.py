@@ -22,7 +22,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import RowMapping, func, select, text, tuple_, update
+from sqlalchemy import RowMapping, distinct, func, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -182,7 +182,7 @@ class EditionReadRepo:
     ) -> list[RowMapping]:
         """One page of the editions list, newest first (keyset cursor)."""
         item_count = (
-            select(func.count())
+            select(func.count(distinct(edition_items.c.item_version_id)))
             .where(edition_items.c.edition_id == editions.c.id)
             .correlate(editions)
             .scalar_subquery()

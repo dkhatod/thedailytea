@@ -1,4 +1,4 @@
-"""The reader's saved settings (docs/reader-design.md §9, ADR-0014).
+"""The reader's saved settings (docs/reader-rebuild-design.md (Persistence), ADR-0014).
 
 **Written before the implementation** (TDD). Marked `slow`: the routes read and
 write through a real Postgres.

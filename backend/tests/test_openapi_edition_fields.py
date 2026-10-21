@@ -38,7 +38,7 @@ PLACEMENT_FIELDS = (
     "lines",
 )
 
-EDITION_PLACEMENT_FIELDS = ("page_count", "geometry", "type_spec")
+EDITION_PLACEMENT_FIELDS = ("page_count", "geometry", "type_spec", "composer_version")
 
 
 def test_edition_item_entry_exposes_the_reading_fields() -> None:

@@ -1469,6 +1469,17 @@
               }
             ],
             "title": "Type Spec"
+          },
+          "composer_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composer Version"
           }
         },
         "type": "object",
@@ -1495,6 +1506,17 @@
           "position": {
             "type": "integer",
             "title": "Position"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
           },
           "type": {
             "anyOf": [
@@ -1762,6 +1784,18 @@
               }
             ],
             "title": "Lines"
+          },
+          "display": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display"
           }
         },
         "type": "object",

@@ -179,7 +179,7 @@ async def get_edition(
         text(
             "SELECT e.id, e.profile_id, e.number, e.composed_at, e.status, e.frozen_layout,"
             " e.frozen_sources, e.cut_window_count, e.cut_seen_count, e.page_count,"
-            " e.geometry, e.type_spec"
+            " e.geometry, e.type_spec, e.composer_version"
             " FROM editions e WHERE e.id = :id AND e.user_id = :u"
         ),
         {"id": edition_id, "u": user.id},
@@ -193,7 +193,7 @@ async def get_edition(
             " v.type, v.published_at, v.payload, v.item_id,"
             " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
             " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
-            " ei.block_start, ei.block_end, ei.lines"
+            " ei.block_start, ei.block_end, ei.lines, ei.display"
             " FROM edition_items ei"
             " JOIN item_versions v ON v.id = ei.item_version_id"
             " WHERE ei.edition_id = :id AND ei.user_id = :u"
@@ -204,37 +204,37 @@ async def get_edition(
     entries = []
     for r in items.mappings():
         payload = r["payload"] if isinstance(r["payload"], dict) else {}
-        entries.append(
-            EditionItemEntry(
-                section_key=r["section_key"],
-                item_id=str(r["item_id"]) if r["item_id"] else None,
-                position=r["position"],
-                type=r["type"],
-                title=r["title"],
-                url=r["url"],
-                published_at=r["published_at"],
-                source=_source_name(r["reasons"], edition["frozen_sources"]),
-                summary=payload.get("summary"),
-                body=payload.get("body"),
-                author=payload.get("author"),
-                image=payload.get("image"),
-                reasons=r["reasons"],
-                page=r["page"],
-                row=r["row"],
-                col=r["col"],
-                col_span=r["col_span"],
-                row_span=r["row_span"],
-                block_key=r["block_key"],
-                role=r["role"],
-                part=r["part"],
-                parts=r["parts"],
-                continues_on_page=r["continues_on_page"],
-                continued_from_page=r["continued_from_page"],
-                block_start=r["block_start"],
-                block_end=r["block_end"],
-                lines=r["lines"],
-            )
+        entry = EditionItemEntry(
+            section_key=r["section_key"],
+            position=r["position"],
+            type=r["type"],
+            title=r["title"],
+            url=r["url"],
+            published_at=r["published_at"],
+            source=_source_name(r["reasons"], edition["frozen_sources"]),
+            summary=payload.get("summary"),
+            body=payload.get("body"),
+            author=payload.get("author"),
+            image=payload.get("image"),
+            reasons=r["reasons"],
+            page=r["page"],
+            row=r["row"],
+            col=r["col"],
+            col_span=r["col_span"],
+            row_span=r["row_span"],
+            block_key=r["block_key"],
+            role=r["role"],
+            part=r["part"],
+            parts=r["parts"],
+            continues_on_page=r["continues_on_page"],
+            continued_from_page=r["continued_from_page"],
+            block_start=r["block_start"],
+            block_end=r["block_end"],
+            lines=r["lines"],
+            display=r["display"] if isinstance(r["display"], dict) else None,
         )
+        entry.item_id = str(r["item_id"]) if r["item_id"] else None
+        entries.append(entry)
     body = EditionDetailResponse(
         id=str(edition_id),
         profile_id=str(edition["profile_id"]),
@@ -249,6 +249,7 @@ async def get_edition(
         page_count=edition["page_count"],
         geometry=edition["geometry"],
         type_spec=edition["type_spec"],
+        composer_version=edition["composer_version"],
     )
     return await _etag_body(body.model_dump(mode="json"), _IMMUTABLE_CACHE)
 
@@ -283,10 +284,11 @@ async def get_edition_cuts(
         raise NotFoundError("edition")
     rows = await session.execute(
         text(
-            "SELECT section_key, item_version_id, source_id, title_snapshot,"
-            " url_snapshot, reasons FROM edition_cuts"
-            " WHERE edition_id = :id AND user_id = :u"
-            " ORDER BY section_key, id"
+            "SELECT c.section_key, c.item_version_id, c.source_id, c.title_snapshot,"
+            " c.url_snapshot, c.reasons, v.item_id FROM edition_cuts c"
+            " LEFT JOIN item_versions v ON v.id = c.item_version_id AND v.user_id = :u"
+            " WHERE c.edition_id = :id AND c.user_id = :u"
+            " ORDER BY c.section_key, c.id"
         ),
         {"id": edition_id, "u": user.id},
     )

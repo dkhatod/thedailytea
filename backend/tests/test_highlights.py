@@ -1,4 +1,4 @@
-"""Marks in the margin (docs/reader-design.md §7, ADR-0014).
+"""Marks in the margin (docs/reader-rebuild-design.md (Stories and annotations), ADR-0014).
 
 **Written before the implementation** (TDD). Marked `slow`: real Postgres.
 

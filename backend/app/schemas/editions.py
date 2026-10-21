@@ -35,6 +35,7 @@ class EditionListResponse(BaseModel):
 class EditionItemEntry(BaseModel):
     section_key: str
     position: int
+    item_id: str | None = None
     type: str | None = None
     title: str | None = None
     url: str | None = None
@@ -63,6 +64,9 @@ class EditionItemEntry(BaseModel):
     block_start: int | None = None
     block_end: int | None = None
     lines: int | None = None
+    # What the reading unit prints when the composer bounded it: a brief's
+    # clipped headline and text (`brief`), or a cut story's foot (`truncated`).
+    display: dict[str, object] | None = None
 
 
 class EditionDetailResponse(BaseModel):
@@ -80,6 +84,7 @@ class EditionDetailResponse(BaseModel):
     page_count: int | None = None
     geometry: dict[str, object] | None = None
     type_spec: dict[str, object] | None = None
+    composer_version: str | None = None
 
 
 class EditionCutEntry(BaseModel):

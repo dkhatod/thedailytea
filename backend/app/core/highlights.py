@@ -1,4 +1,4 @@
-"""A mark in the margin, as a value (ADR-0014, docs/reader-design.md §7).
+"""A mark in the margin, as a value (ADR-0014, reader-rebuild-design.md Stories and annotations).
 
 A highlight anchors on one body block and a character range inside it, never on a
 document offset: body text is a list of typed blocks (ADR-0010) and a split story

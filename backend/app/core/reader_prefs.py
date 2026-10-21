@@ -1,4 +1,4 @@
-"""The reader's settings as a value (ADR-0014, docs/reader-design.md §9).
+"""The reader's settings as a value (ADR-0014, docs/reader-rebuild-design.md (Persistence)).
 
 Lives in `core` because three layers need the same five fields and none of them
 may import the others: the repository reads and writes it, the service is the

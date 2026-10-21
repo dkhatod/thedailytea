@@ -1,4 +1,4 @@
-"""Read state routes (docs/reader-design.md §12, ADR-0014).
+"""Read state routes (docs/auth-and-api.md §4, reader-rebuild-design.md Persistence, ADR-0014).
 
 `GET /v1/editions/{id}/reads` lists what the reader has read of that edition;
 `POST` marks one item; `DELETE` marks it unread. Another reader's edition is 404,

@@ -1,4 +1,4 @@
-"""The reader's saved settings (ADR-0014, docs/reader-design.md §9).
+"""The reader's saved settings (ADR-0014, docs/reader-rebuild-design.md (Persistence)).
 
 Scoped by `user_id` like every repository. There is no id in the URL: the row is
 the reader, so `get` cannot return someone else's settings and `save` cannot
