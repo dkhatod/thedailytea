@@ -318,6 +318,75 @@
         }
       }
     },
+    "/v1/sources/{source_id}/extraction": {
+      "patch": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Patch Source Extraction",
+        "operationId": "patch_source_extraction_v1_sources__source_id__extraction_patch",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateExtractionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceExtractionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles/{profile_id}/editions": {
       "post": {
         "tags": [
@@ -1476,6 +1545,30 @@
         ],
         "title": "SignupResponse"
       },
+      "SourceExtractionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_text": {
+            "type": "boolean",
+            "title": "Full Text"
+          },
+          "include_images": {
+            "type": "boolean",
+            "title": "Include Images"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_text",
+          "include_images"
+        ],
+        "title": "SourceExtractionOut"
+      },
       "SourceOut": {
         "properties": {
           "id": {
@@ -1543,6 +1636,14 @@
               }
             ],
             "title": "Last Run At"
+          },
+          "full_text": {
+            "type": "boolean",
+            "title": "Full Text"
+          },
+          "include_images": {
+            "type": "boolean",
+            "title": "Include Images"
           }
         },
         "type": "object",
@@ -1555,7 +1656,9 @@
           "health",
           "last_run_status",
           "last_run_error",
-          "last_run_at"
+          "last_run_at",
+          "full_text",
+          "include_images"
         ],
         "title": "SourceOut"
       },
@@ -1586,6 +1689,36 @@
           "feed_url"
         ],
         "title": "StarterSourceResponse"
+      },
+      "UpdateExtractionRequest": {
+        "properties": {
+          "full_text": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Text"
+          },
+          "include_images": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Include Images"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "UpdateExtractionRequest",
+        "description": "Both fields optional: a partial update leaves the other setting as-is."
       },
       "ValidationError": {
         "properties": {
