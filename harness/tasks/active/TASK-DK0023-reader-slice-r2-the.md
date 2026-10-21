@@ -38,7 +38,7 @@ regenerated.
   two copies is authoritative. Also keep the API's closed sets in one place
   (`Literal` at the edge, CHECK in the database) so no other path can store a
   value the reader cannot render.
-- **Raw material:** `docs/reader-design.md` §9 and §11, `docs/adr/0014-reader-state.md`,
+- **Raw material:** `docs/reader-rebuild-design.md` (Persistence and accessibility boundaries), `docs/adr/0014-reader-state.md`,
   `backend/app/repositories/profiles.py` (the scoping pattern),
   `backend/app/repositories/base.py` (user_id is constructed, not optional),
   `backend/tests/test_edition_api.py` (session-cookie fixture the routes need),

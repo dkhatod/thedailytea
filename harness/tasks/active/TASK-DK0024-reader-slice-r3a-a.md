@@ -39,7 +39,7 @@ edit, delete. `docs/schema.md`, OpenAPI and the generated client are regenerated
   A repeated selection returns the existing mark (200) instead of duplicating or
   failing (201).
 - **Raw material:** `docs/adr/0014-reader-state.md` (the key decision and why not
-  a document offset), `docs/reader-design.md` §7, §11, the block-range reasoning
+  a document offset), `docs/reader-rebuild-design.md` (Stories and annotations), the block-range reasoning
   in ADR-0013 §11, `docs/schema.md` for the real column names
   (`item_versions.fetched_at`, not `created_at`), and
   `backend/app/repositories/profiles.py` for the scoping pattern.

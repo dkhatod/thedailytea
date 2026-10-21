@@ -46,7 +46,7 @@ and `make verify-fast` passes.
   without JavaScript, and untested geometry is the failure class that already
   bit this project twice (browser-side line counting, and a page nested inside
   another page).
-- **Raw material:** `docs/reader-design.md` (the approved design),
+- **Raw material:** `docs/reader-rebuild-design.md` (the approved design),
   `docs/mockups/reader-lab.html` (the interaction tone and the measured numbers:
   A4 700x990 sheets, fit padding, cost score `along + 1.6*across`),
   `frontend/src/lib/layout/page.ts` + `page.test.ts` (the stored-placement layer,
@@ -109,7 +109,7 @@ and `make verify-fast` passes.
   with placement.
 - 2026-10-18: branch `feat/reader-shell` cut from `feat/renderer-placement`
   (1bf21b9), because R1 draws the placement fields that slice contributed.
-  Design approved as `docs/reader-design.md`; ADR-0014 drafted for the R2–R4
+  Design approved as `docs/reader-rebuild-design.md`; ADR-0014 drafted for the R2–R4
   schema. Scope confirmed with the owner in four decisions: hybrid toolbar,
   shelf as paper's home, progress-rail idea dropped in favour of a contents
   list, edge arrow dropped.
@@ -119,7 +119,7 @@ and `make verify-fast` passes.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- `docs/reader-design.md` — the approved design this implements.
+- `docs/reader-rebuild-design.md` — the approved design this implements.
 - `docs/adr/0014-reader-state.md` — the schema ADR for slices R2-R4 (Proposed).
 - `docs/mockups/reader-lab.html` — the interaction reference, committed.
 - `frontend/src/lib/reader/` — settings, groups, camera, desk, contents, Reader,

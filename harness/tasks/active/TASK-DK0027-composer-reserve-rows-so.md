@@ -31,7 +31,7 @@ a section's first page and draws nothing it was not told to.
   renderer already learns the masthead height from `items[0].row`; a section
   band is the same fact for every section's first page, so the frozen row numbers
   stay the single source of truth and no migration is needed.
-- **Raw material:** `docs/reader-design.md` §8, the mockup's `section-head`
+- **Raw material:** `docs/reader-rebuild-design.md` §8, the mockup's `section-head`
   markup and CSS in `docs/mockups/reader-lab.html` (68px letter, 7px-tracked
   name, italic descriptor, double rule), `backend/app/composition/layout.py`
   (`MASTHEAD_ROWS`, the row coordinate decision), and
@@ -75,7 +75,7 @@ a section's first page and draws nothing it was not told to.
 2. `layout.py`: `SECTION_BAND_ROWS`, and band_top accounting next to the masthead.
 3. `placedPages`: derive `bandRows` per page from the first placement's row.
 4. `PlacedSheet`: draw the section head inside those rows.
-5. Docs: `docs/composer-design.md` §5.1 and `docs/reader-design.md` §8.
+5. Docs: `docs/composer-design.md` §5.1 and `docs/reader-rebuild-design.md` §8.
 
 ## Progress
 - 2026-10-18: decision recorded before building. The owner was offered chrome

@@ -35,7 +35,7 @@ runs, never by re-parsing HTML.
   no mark could be anchored to anything. Also draw the article's blocks where the
   offsets were measured, instead of reusing the item renderers, because a mark is
   anchored to a stored block index.
-- **Raw material:** `docs/reader-design.md` §7, ADR-0014 (why a block index),
+- **Raw material:** `docs/reader-rebuild-design.md` §7, ADR-0014 (why a block index),
   `backend/app/schemas/editions.py` for the real field names,
   `frontend/src/lib/api/editions.ts` (the DTO mirror that had to catch up), and
   `docs/mockups/reader-lab.html` for the overlay's tone.
