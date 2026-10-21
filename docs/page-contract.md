@@ -105,7 +105,7 @@ composer grows the section until every story it holds has finished.
   the reader sees it (`A1 of 6`).
 
 The brief bound, not the page count, is what stops a one-page section becoming
-thirteen: a rail entry is nine rows, once.
+thirteen: a rail entry is ten rows, once.
 
 *Violation codes: `edition_page_ceiling`, `page_count`.*
 
@@ -119,15 +119,16 @@ the rows it reserves are the rows that print.
 |---|---|---|---|
 | **Lead** | one page per part, ≤ 2 pages | body at the last whole block that fits; the tail prints the foot line | the item that opens the paper, or a block authored `style: lead` |
 | **Story** | one page per part, within the section's budget | body at the last whole block that fits; the last part prints the foot line | any other wide story |
-| **Brief** | 2 headline lines + 6 body lines + 1 clearance = 9 rows | headline to 2 lines and body to 6 lines, at a word boundary, with `…`; never continues | a block authored `style: brief`, or a block of ≤ 4 columns, or a rail entry |
+| **Brief** | 2 headline lines + 6 body lines + 1 source line + 1 clearance = 10 rows | headline to 2 lines and body to 6 lines, at a word boundary, with `…`; the source prints on its own row beneath the body; never continues | a block authored `style: brief`, or a block of ≤ 4 columns, or a rail entry |
 | **Pointer** | 2 headline lines | everything but the headline: no body, no deck, no byline | `style: pointer` / a contents entry |
 
 A **brief is not a short article**. It is a headline of at most two lines and at
-most six lines of the author's own text, printed once, with no continuation.
-The composer clips the text, measures the clipped text, and stores the clipped
-strings on the placement as `display.brief`. The renderer prints that value; it
-does not re-clip and it owns no line constant. That is what "charged at exactly
-what prints" means on this page.
+most six lines of the author's own text, printed once, with no continuation,
+and the source's name on the row beneath it — the attribution a newspaper
+rail entry carries. The composer clips the text, measures the clipped text,
+and stores the clipped strings on the placement as `display.brief`. The
+renderer prints that value; it does not re-clip and it owns no line constant.
+That is what "charged at exactly what prints" means on this page.
 
 A story's truncation is visible, never silent: the foot line is charged as a
 row on the last part, so a cut story cannot hide its own cut.
@@ -165,7 +166,7 @@ placement (`display.runs`) so the renderer draws exactly the box it charged.
 |---|---|---|
 | **rule** | aspect ≥ `RULE_MIN_ASPECT` (6:1), or a name that says so (`linebreak`, `divider`) | a thin centred line, `RULE_WIDTH_FRACTION` (¼) of the column wide, at most one row |
 | **small** | a source no wider than `SMALL_MAX_PX` (300 px) | at its own size, never upscaled, at most `SMALL_MAX_ROWS` (12) rows |
-| **picture** | everything else | across the story's whole measure, cropping to at most `FIGURE_MAX_ROWS` (14) rows |
+| **picture** | everything else | across the story's whole measure, at most `FIGURE_MAX_ROWS` (14) rows tall |
 
 A **picture** breaks the text. The paragraph above it ends on a row boundary, the
 picture takes whole rows of its own, and the paragraph below starts fresh. That
@@ -180,6 +181,11 @@ grid uses. The reader's `--reader-leading` is a line-height *multiplier*, not a
 length: a `calc()` against it is invalid CSS, the declaration is dropped, and
 the picture falls back to its intrinsic ratio — which is how a 14-row figure
 once drew 588 px and pushed a page four rows past its foot.
+
+The picture draws **inside** the box at its own ratio, shrunk to fit
+(`object-contain`): a wide screenshot is narrowed, never cut at the sides, and
+a picture shorter than the box leaves the spare rows as paper. The plate alone
+crops (`object-cover`), to its frozen aspect below.
 
 The item's own cover is the **plate** above the text, at the frozen
 `plate_aspect` (3:2), cropped with `object-cover` and never letterboxed. A cover
@@ -201,10 +207,15 @@ running head, the foot rule.
 2. **Every other furniture block** on a page comes out of
    `FURNITURE_ROWS_MAX = 3` rows: a section band is 2 rows (a letter and the
    department name in label type, plus a rule — **no 64 px display letter**), a
-   shared-sheet label is 2, a panel header and foot are 3. The paper's first
+   shared-sheet label is 2, a brief block's opening label ("In Brief") is 2,
+   and a panel header and foot are 3. The paper's first
    page has no band: the nameplate already names the paper and the lead's kicker
    names the department, so a band there would spend two rows of the front page
-   on a fact the reader has twice.
+   on a fact the reader has twice. Likewise a brief block prints its label
+   only where no section furniture already names the sheet's position: a band
+   owns a section's opening page, and a shared label owns a section that starts
+   below another. The label is charged on the placement's `display.label`, in
+   the two rows above the block's first entry, in the block's own columns.
 3. **The running head and the foot rule cost no grid row**: they print in the
    top and bottom margins.
 4. **The foot.** A page that is not the paper's last ends within
@@ -234,7 +245,8 @@ running head, the foot rule.
 | STRIP_ROWS | 4 |
 | BRIEF_HEADLINE_LINES | 2 |
 | BRIEF_BODY_LINES | 6 |
-| BRIEF_ROWS_MAX | 9 |
+| BRIEF_SOURCE_ROWS | 1 |
+| BRIEF_ROWS_MAX | 10 |
 | POINTER_MAX_LINES | 2 |
 | MIN_MEASURE_CHARS | 20 |
 | MIN_TYPE_PX | 10 |
@@ -293,7 +305,7 @@ clipped by the page), a four-row section band on page 1, and two articles set as
 | Paper length | one section declares 1 page and prints 13 | content-driven: the lead finishes on A6, and the two front-page teasers print in full on B1–B2 and B3–B10 |
 | Off-grid placements | 7 (A7–A13, col 8 + span 12) | 0 |
 | Continuation width | started at column 8 with a 12-column span, so 4 of 12 columns printed (A7–A13) | 12 columns, from column 0 |
-| Brief rows | 20, 30, 36, 38 | 9, 9 |
+| Brief rows | 20, 30, 36, 38 | 10, 10 |
 | Brief parts | up to 7 | 1, 1, each naming the page its story prints on |
 | Stories printed in full | 1 of 3 | 3 of 3 |
 | Furniture on page 1 | 10 rows (6 nameplate + 4 band) | 6 rows (nameplate; no band) |
@@ -316,8 +328,8 @@ What the paper prints, from the fixture the browser tests use
 (`frontend/src/lib/server/fixtures/page-contract-edition-no1.json`):
 
 - **A1** carries the nameplate and no band: a 38 px lead in eight columns with
-  its 3:2 plate, and two 9-row briefs in the four-column rail, closing with
-  "Full story on page B1" and "… B3".
+  its 3:2 plate, and two 10-row briefs in the four-column rail, each closing
+  with its source line and "Full story on page B1" and "… B3".
 - **A2** is the lead's jump at full width from column 0, closed by "Continued on
   page A3".
 - **B1** is the first teaser's full story on its own page, closed by "Continued

@@ -4,7 +4,7 @@ title: "A picture never prints wider than the paper"
 owner: "Dhruv Khatod"
 branch: ""
 base: "60623217fdabbd927c279afacb5fa974600786f5"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "layout"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-21"
@@ -25,6 +25,8 @@ sheet.
 - No new dimensions in `display.runs`; the rows stay the contract.
 - No re-pagination of stored editions. The fix is in the drawing layer, so
   older editions pick it up, which is the point.
+- The plate keeps `object-cover`: its box is the frozen `plate_aspect`, and a
+  photograph cropped to that frame is the design (docs/page-contract.md §6).
 
 ## Definition
 <!-- The agent fills this at creation, before Plan, and does not start work
@@ -81,6 +83,17 @@ sheet.
   (`max-w-full` on the Media img and placeholder), full vitest 354/354,
   `make verify-fast` green. `harness check` seam warnings are the branch's
   uncommitted backend reformat, not this diff.
+- 2026-10-21: second root cause, same ask. The user's preloaded edition
+  (frozen by the old backend, new frontend) clipped a wide tweet screenshot:
+  the figure run drew the picture `object-cover` in its 14-row box, filling the
+  box by height and cutting the picture's own sides. The box is backend-frozen
+  and already ≤ paper; the clip is a frontend draw. Fix: the PlacedSheet figure
+  run now draws `fit="contain"` — the whole picture fits the reserved rows,
+  wide ones narrowed, spare rows left as paper. RED→GREEN in
+  `reader.render.test.ts` (13→14, the new test asserts no `object-cover` on a
+  body figure), full vitest 370/370, svelte-check 0 errors. Docs: the
+  page-contract picture row no longer says "cropping"; the plate remains the
+  only cover-cropped picture. Lesson captured.
 
 ## Recall
 ### 2026-10-21T12:48:45+00:00 layout: INBOX, INBOX
@@ -100,12 +113,15 @@ sheet.
   result: pass
 - kind: command_ran
   command: npx vitest run (frontend)
-  result: 354 passed (31 files)
+  result: 370 passed (15 files in reader+renderers; full run 370/370)
 - kind: file_exists
   path: frontend/src/lib/renderers/Media.svelte
 - kind: criterion_met
   criterion: no picture the renderer draws can be wider than its containing measure
   evidence: max-w-full on the Media img and its hatched placeholder; render tests in media.render.test.ts and blocks.render.test.ts assert the cap
+- kind: criterion_met
+  criterion: a wide body picture prints whole inside its reserved figure box, never cut at the sides
+  evidence: PlacedSheet figure run draws fit="contain"; reader.render.test.ts asserts the figure img carries object-contain and not object-cover
 
 ## Blockers
 - none

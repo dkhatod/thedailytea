@@ -321,20 +321,22 @@
 							{:else if run.kind === 'figure'}
 								{@const picture = (item.body ?? [])[run.block]}
 								{#if picture && picture.kind === 'image'}
-									<!-- The picture breaks the text across the story's measure;
-									     the composer charged exactly these rows. -->
-									<!-- The box is the rows the composer charged, in page pixels:
-									     `--reader-leading` is a line-height multiplier, not a length. -->
-									<figure
-										class="break-inside-avoid"
-										style="height: {run.rows * rowPx}px;"
-									>
-										<Media
-											image={{ url: picture.url, alt: picture.alt ?? '' }}
-											ratio=""
-											fill
-											fit="cover"
-										/>
+								<!-- The picture breaks the text across the story's measure;
+								     the composer charged exactly these rows. A wide picture
+								     (a screenshot, a banner) shrinks to fit the box, so its
+								     content is never cut at the edges of the box. -->
+								<!-- The box is the rows the composer charged, in page pixels:
+								     `--reader-leading` is a line-height multiplier, not a length. -->
+								<figure
+									class="break-inside-avoid"
+									style="height: {run.rows * rowPx}px;"
+								>
+									<Media
+										image={{ url: picture.url, alt: picture.alt ?? '' }}
+									ratio=""
+									fill
+									fit="contain"
+								/>
 									</figure>
 								{/if}
 							{/if}

@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { DEMO } from '../server/fixtures';
 import PlacedSheet from './PlacedSheet.svelte';
 import Reader from './Reader.svelte';
-import { placedPages, pageBox } from '../layout/page';
-import type { Edition, EditionItem } from '../layout/types';
+import SheetGallery from './SheetGallery.svelte';
+import CoverPage from './CoverPage.svelte';
+import { placedPages, pageBox, type DrawnPage } from '../layout/page';
+import type { Edition, EditionItem, PageBox } from '../layout/types';
 
 function item(over: Partial<EditionItem> & Pick<EditionItem, 'position' | 'title'>): EditionItem {
 	return {
@@ -147,6 +149,118 @@ describe('a page drawn from the stored grid', () => {
 	it('prints the jump line from the stored pointer', () => {
 		expect(sheet('A1')).toContain('Continued on page A2');
 		expect(sheet('A2')).toContain('Continued from page A1');
+	});
+
+	it('shrinks a wide body picture to fit its reserved box, without cropping its sides', () => {
+		// A tweet screenshot: wider, in aspect, than the 14-row box the
+		// composer reserved. Cropping it to the box cuts its text; the whole
+		// picture must fit inside the reserved rows instead.
+		const edition: Edition = {
+			...SPLIT,
+			items: [
+				item({
+					position: 0,
+					title: 'A wide picture',
+					body: [
+						{ kind: 'paragraph', text: 'Lead-in.' },
+						{ kind: 'image', url: 'https://example.com/tweet.png', alt: 'A wide tweet' },
+						{ kind: 'paragraph', text: 'After.' }
+					],
+					placement: {
+						page: 'A1',
+						row: 6,
+						col: 0,
+						colSpan: 12,
+						rowSpan: 20,
+						lines: 20,
+						blockKey: 'lead',
+						role: 'main',
+						part: 1,
+						parts: 1,
+						blockStart: 0,
+						blockEnd: 2,
+						continuesOnPage: null,
+						continuedFromPage: null
+					},
+					display: {
+						runs: [
+							{ kind: 'text', from: 0, to: 0 },
+							{ kind: 'figure', block: 1, rows: 14 },
+							{ kind: 'text', from: 2, to: 2 }
+						]
+					}
+				})
+			]
+		};
+		const html = sheet('A1', edition);
+		const figure = /<img[^>]*tweet\.png[^>]*>/g.exec(html)?.[0] ?? '';
+		expect(figure).toContain('object-contain');
+		expect(figure).not.toContain('object-cover');
+	});
+});
+
+const GRID: PageBox = {
+	columns: 12,
+	gutter_px: 12,
+	content_width_px: 674,
+	content_height_px: 987,
+	size_px: 17,
+	row_px: 26,
+	rows: 37
+};
+
+function blankPage(key: string): DrawnPage {
+	return { key, sectionKey: 'front', items: [], mastheadRows: 0, sectionStart: true };
+}
+
+describe('the magazine cover', () => {
+	const PAGE = { w: 794, h: 1123 };
+
+	function cover(count: number) {
+		const pages = Array.from({ length: count }, (_, index) => blankPage(`A${index + 1}`));
+		return render(CoverPage, {
+			props: { edition: DEMO, pages, pageSize: PAGE, grid: GRID, onOpen: () => {} }
+		}).body;
+	}
+
+	it('prints one thumbnail per page', () => {
+		expect((cover(5).match(/<button/g) ?? []).length).toBe(5);
+	});
+
+	it('keeps the grid still while the paper fits', () => {
+		expect(cover(8)).not.toContain('data-cover-grid');
+	});
+
+	it('makes the grid scrollable when the paper cannot fit', () => {
+		const html = cover(30);
+		expect(html).toContain('data-cover-grid');
+		expect((html.match(/<button/g) ?? []).length).toBe(30);
+	});
+});
+
+describe('the placed sheets', () => {
+	it('sit on the desk by transform, so the glide stays on the compositor', () => {
+		const pages = [blankPage('A1'), blankPage('A2')];
+		const markup = render(SheetGallery, {
+			props: {
+				sheets: [
+					{ key: 'A1', x: 0, y: 0, w: 794, h: 1123 },
+					{ key: 'A2', x: 818, y: 0, w: 794, h: 1123 }
+				],
+				pages,
+				pageIndex: (key: string) => pages.findIndex((page) => page.key === key),
+				edition: DEMO,
+				grid: GRID,
+				focus: false,
+				activeKeys: [],
+				labelVisible: false,
+				targetKey: null,
+				onFollow: () => {},
+				glide: true
+			}
+		}).body;
+		expect(markup).toContain('transform: translate3d(818px, 0px, 0)');
+		expect(markup).not.toContain('left: 818px');
 	});
 });
 
