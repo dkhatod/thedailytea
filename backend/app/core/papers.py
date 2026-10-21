@@ -43,7 +43,7 @@ def layout_preset(preset_id: str) -> dict[str, Any]:
 
 
 # Weekdays at 07:00 in the owner's timezone, the shape
-# `app.services.compose.compute_next_compose_at` reads (ISO weekdays 1-7).
+# `app.core.schedule.compute_next_compose_at` reads (ISO weekdays 1-7).
 DEFAULT_DAYS = [1, 2, 3, 4, 5]
 DEFAULT_TIME = "07:00"
 

@@ -13,3 +13,8 @@ export function readerBase(paperId: string): string {
 export function readerPath(paperId: string, number: number): string {
 	return `${readerBase(paperId)}/${number}`;
 }
+
+/** The paper's settings page (schedule; more sections later). */
+export function settingsPath(paperId: string): string {
+	return `/papers/${encodeURIComponent(paperId)}/settings`;
+}

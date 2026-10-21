@@ -55,11 +55,13 @@ test('stories do not link out', async ({ page }) => {
 	await expect(page.getByText(/^Read (at|on) /)).toHaveCount(0);
 });
 
-test('has no "why" controls, Left out section or next-edition line', async ({ page }) => {
+test('has no "why" controls, Left out section or link to a newer edition', async ({ page }) => {
 	await page.goto('/papers/demo/editions/42');
 	await expect(page.getByText('Why is this here')).toHaveCount(0);
 	await expect(page.getByText('Left out')).toHaveCount(0);
-	await expect(page.getByText('Next edition')).toHaveCount(0);
+	// No. 42 is the newest edition: nothing links forward. The "next scheduled
+	// edition" line (TASK-U0003) is a different thing and may appear.
+	await expect(page.locator('a[href="/papers/demo/editions/43"]')).toHaveCount(0);
 });
 
 test('clicking a story zooms it, and Escape closes it', async ({ page }) => {

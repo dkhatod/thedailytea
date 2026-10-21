@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readerBase, readerPath } from './routes';
+import { readerBase, readerPath, settingsPath } from './routes';
 
 const PAPER = '3c865e07-e43b-4504-a476-47fec4ec9b8a';
 
@@ -12,5 +12,11 @@ describe('readerPath', () => {
 describe('readerBase', () => {
 	it('is the paper reader root that edition numbers hang off', () => {
 		expect(readerBase(PAPER)).toBe(`/papers/${PAPER}/editions`);
+	});
+});
+
+describe('settingsPath', () => {
+	it('is the paper settings page', () => {
+		expect(settingsPath(PAPER)).toBe(`/papers/${PAPER}/settings`);
 	});
 });

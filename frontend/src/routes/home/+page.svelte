@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { buttonClass, inputClass } from '#lib';
-	import { readerPath } from '../../lib/paper/routes';
+	import { readerPath, settingsPath } from '../../lib/paper/routes';
 	import { sourceErrorText } from '../../lib/paper/types';
 	import type { PageProps } from './$types';
 
@@ -34,6 +34,12 @@
 		<p class="text-xs tracking-[0.3em] text-neutral-500 uppercase">The Daily Tea</p>
 		<h1 class="mt-1 text-4xl font-bold tracking-tight">{data.paper?.name ?? 'Your paper'}</h1>
 	</header>
+
+	{#if data.paper}
+		<p class="mt-3 text-right text-sm">
+			<a href={settingsPath(data.paper.id)} class="underline">Schedule and settings</a>
+		</p>
+	{/if}
 
 	{#if data.error}
 		<p role="alert" class="mt-8 rounded border-2 border-red-600 bg-red-50 p-3 text-red-800">

@@ -105,9 +105,10 @@ describe('the normal edition', () => {
 		expect(page).toMatch(/<section[^>]*aria-labelledby="section-front"/);
 	});
 
-	it('shows the previous edition and no next-edition line', () => {
+	it('links the previous edition and no newer one', () => {
 		expect(page).toContain('/papers/demo/editions/41');
-		expect(page).not.toContain('Next edition');
+		// No. 42 is the newest: nothing links forward.
+		expect(page).not.toContain('/papers/demo/editions/43');
 	});
 
 	it('sets one sheet per section, lettered, with the masthead only on the first', () => {
@@ -268,5 +269,31 @@ describe('body blocks', () => {
 			notices: []
 		});
 		expect(page).toContain('Only a summary exists.');
+	});
+});
+
+describe('the next scheduled edition', () => {
+	function withNext(nextEdition: { at: string; timezone: string } | null) {
+		return render(EditionPage, {
+			props: {
+				slug: 'demo',
+				edition: DEMO,
+				previous: null,
+				next: null,
+				editions: [],
+				hasMore: false,
+				nextEdition
+			}
+		}).body;
+	}
+
+	it("says when it comes, in the paper's timezone, and links to the schedule", () => {
+		const page = withNext({ at: '2026-10-13T11:00:00Z', timezone: 'America/New_York' });
+		expect(page).toContain('Your next edition: Tuesday, October 13 at 7:00 AM.');
+		expect(page).toMatch(/<a[^>]*href="\/papers\/demo\/settings"[^>]*>\s*Change schedule\s*<\/a>/);
+	});
+
+	it('says nothing when no edition is scheduled', () => {
+		expect(withNext(null)).not.toContain('Your next edition');
 	});
 });

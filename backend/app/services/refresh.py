@@ -1,10 +1,11 @@
-"""Fetch a paper's sources before a manual compose ("generate now").
+"""Fetch a paper's sources: before a manual compose, and as scheduled ingest.
 
-**Integration point for TASK-DK0003.** The compose job handler calls
-`refresh_profile_sources` before `ComposeService.compose` when the trigger is
-`manual`, so an edition made on demand includes posts published since the last
-fetch. Scheduled editions get their fetches from the scheduler's lead-time
-ingest instead (docs/composition.md §1).
+The compose job handler calls `refresh_profile_sources` before
+`ComposeService.compose` when the trigger is `manual`, so an edition made on
+demand includes posts published since the last fetch. Scheduled editions get
+their fetches from the scheduler's lead-time `ingest` job instead
+(docs/composition.md §1), which passes `fresh_since` to skip sources that
+already fetched successfully inside the lead window.
 
 Rules:
 
@@ -30,7 +31,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.plugins.host import LoadedPlugin
-from app.repositories.sources import SourceRepository
+from app.repositories.sources import LinkedSource, SourceRepository
 from app.services.ingest import IngestResult, run_ingest
 
 logger = logging.getLogger("app.refresh")
@@ -51,11 +52,27 @@ async def refresh_profile_sources(
     http: httpx.AsyncClient,
     deadline_s: float = DEFAULT_DEADLINE_S,
     now: Callable[[], dt.datetime] = _utcnow,
+    fresh_since: dt.datetime | None = None,
 ) -> list[IngestResult]:
-    """Ingest every enabled, unmuted source linked to the paper. See module doc."""
+    """Ingest every enabled, unmuted source linked to the paper. See module doc.
+
+    With `fresh_since`, a source whose latest run succeeded at or after it is
+    already fresh and is skipped.
+    """
     async with session_factory() as session:
         linked = await SourceRepository(session, user_id=user_id).list_for_profile(profile_id)
-    source_ids = [ls.source.id for ls in linked if ls.source.enabled and not ls.muted]
+
+    def fresh(ls: LinkedSource) -> bool:
+        return (
+            fresh_since is not None
+            and ls.last_run_status == "ok"
+            and ls.last_run_at is not None
+            and ls.last_run_at >= fresh_since
+        )
+
+    source_ids = [
+        ls.source.id for ls in linked if ls.source.enabled and not ls.muted and not fresh(ls)
+    ]
 
     async def one(source_id: uuid.UUID) -> IngestResult | None:
         async with session_factory() as session:
