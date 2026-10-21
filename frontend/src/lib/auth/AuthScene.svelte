@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * The login scene, after docs/mockups/login-final.html (locked final):
+	 * The login scene, after docs/mockups/login/login-final.html (locked final):
 	 * blurred newspaper backdrop, WebGL day/night light, coffee ring, a stack
 	 * of paper sheets, and the auth card on top. `/login` renders it in
 	 * "login" mode; `/register` in "register" mode.

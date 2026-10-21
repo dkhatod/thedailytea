@@ -1,6 +1,6 @@
 /**
  * The light engine's GLSL: one fragment shader, two blend passes.
- * Ported from docs/mockups/login-final.html (locked final).
+ * Ported from docs/mockups/login/login-final.html (locked final).
  *
  * shade (multiply): the room darkens toward u_amb; the lamp pool protects the
  * card. glow (screen): sun wash from u_sunPos, window mullions, lamp spill
