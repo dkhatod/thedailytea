@@ -197,6 +197,35 @@ def test_atom_maps_to_article_items(rss) -> None:
     assert code_only["payload"]["summary"] == "A description teaser."
 
 
+def test_full_text_false_emits_summary_only_items(rss) -> None:
+    """ADR-0010 §2's "no body -> drop" rule is conditional on `full_text`
+    (docs/adr/0013): a source explicitly set to summary-only keeps every
+    item that has identity, including the one that used to be dropped for
+    having no `content:encoded` at all."""
+    items = rss.parse_feed(SUBSTACK_RSS, full_text=False)
+    assert isinstance(items, list)
+    assert [i["external_id"] for i in items] == [
+        "https://example.substack.com/p/second-post",
+        "post-1",
+        "https://example.substack.com/p/excerpt",
+    ]
+    for item in items:
+        assert "body" not in item["payload"]  # omitted, not [] -- see _item()
+        assert "image" not in item["payload"]
+    # The description, entities decoded, is the summary when there is no body.
+    assert items[0]["payload"]["summary"] == "A short summary with \u2019entities\u2019."
+    assert items[2]["payload"]["summary"] == "Just a teaser."
+
+
+def test_include_images_false_strips_the_lead_image_and_body_images(rss) -> None:
+    items = rss.parse_feed(SUBSTACK_RSS, include_images=False)
+    first = items[0]
+    assert "image" not in first["payload"]
+    assert all(block["kind"] != "image" for block in first["payload"]["body"])
+    # Full text is still there -- only images are affected.
+    assert first["payload"]["body"][0] == {"kind": "paragraph", "text": "The full post body."}
+
+
 @pytest.mark.parametrize(
     "document",
     [
@@ -221,6 +250,16 @@ async def test_fetch_reads_the_configured_url(rss) -> None:
     items = await rss.fetch(_ctx(handler), {"url": "https://example.substack.com/feed"})
     assert seen == ["https://example.substack.com/feed"]
     assert isinstance(items, list) and len(items) == 2
+
+
+async def test_fetch_threads_extraction_settings_from_config(rss) -> None:
+    items = await rss.fetch(
+        _ctx(lambda r: httpx.Response(200, content=SUBSTACK_RSS)),
+        {"url": "https://example.substack.com/feed", "full_text": False},
+    )
+    assert isinstance(items, list)
+    assert len(items) == 3  # the excerpt-only item is no longer dropped
+    assert all("body" not in i["payload"] for i in items)
 
 
 @pytest.mark.parametrize(

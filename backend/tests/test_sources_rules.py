@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.sources import InvalidSourceError, config_hash
+from app.core.sources import InvalidSourceError, config_hash, identity_config
 from app.core.sources.canonical import canonical_url
+from app.core.sources.extraction import extraction_patch
 from app.core.sources.substack import normalize_substack
 
 
@@ -80,3 +81,29 @@ def test_canonical_url_is_none_for_no_url_or_non_web() -> None:
 def test_config_hash_ignores_key_order() -> None:
     assert config_hash({"a": 1, "url": "x"}) == config_hash({"url": "x", "a": 1})
     assert config_hash({"url": "x"}) != config_hash({"url": "y"})
+
+
+def test_identity_config_keeps_only_the_url() -> None:
+    assert identity_config({"url": "https://a.example/feed", "full_text": False}) == {
+        "url": "https://a.example/feed"
+    }
+
+
+def test_differing_extraction_settings_do_not_change_identity() -> None:
+    """The whole point of docs/adr/0013: editing a setting must never look
+    like a different source to the `(user_id, plugin_id, config_hash)` dedup
+    index."""
+    base = {"url": "https://a.example/feed"}
+    full = {**base, "full_text": True, "include_images": True}
+    summary_only = {**base, "full_text": False, "include_images": False}
+    assert config_hash(identity_config(full)) == config_hash(identity_config(summary_only))
+    assert config_hash(identity_config(full)) == config_hash(identity_config(base))
+
+
+def test_extraction_patch_keeps_only_the_fields_given() -> None:
+    assert extraction_patch(full_text=False, include_images=True) == {
+        "full_text": False,
+        "include_images": True,
+    }
+    assert extraction_patch(full_text=False, include_images=None) == {"full_text": False}
+    assert extraction_patch(full_text=None, include_images=None) == {}

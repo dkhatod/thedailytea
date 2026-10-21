@@ -60,8 +60,10 @@ class FakeWeb:
 
     def __init__(self) -> None:
         self.bodies: dict[str, bytes | str | None] = {}
+        self.requests: list[str] = []  # hosts, in request order
 
     async def handler(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request.url.host)
         body = self.bodies.get(request.url.host)
         if body == "hang":
             await asyncio.sleep(60)

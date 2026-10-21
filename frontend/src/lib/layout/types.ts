@@ -300,4 +300,12 @@ export interface EditionPageData {
   editions: EditionLink[];
   /** True when the sidebar omits older editions. */
   hasMore: boolean;
+  /** When the paper's next scheduled edition is made; null when unknown. */
+  nextEdition?: NextEdition | null;
+}
+
+/** The next scheduled compose: a UTC instant and the paper's timezone. */
+export interface NextEdition {
+  at: string;
+  timezone: string;
 }

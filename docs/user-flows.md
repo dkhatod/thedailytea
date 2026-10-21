@@ -80,7 +80,9 @@ failure behavior. A failed compose must not leave onboarding half-written.
 ## 2. Scheduled compose
 
 The worker polls `profiles.next_compose_at`. When a paper is due, the worker
-enqueues ingest jobs a lead time before compose, then runs the compose job.
+enqueues one ingest job for the paper a lead time before compose, then runs
+the compose job at the slot. A slot missed while the worker was down gives one
+`catchup` edition, run now, and no backfill (docs/composition.md §7).
 
 ``` mermaid
 sequenceDiagram
@@ -90,14 +92,15 @@ sequenceDiagram
     participant P  as plugin
     participant N  as Internet
 
-    Wk->>DB: SELECT profiles WHERE next_compose_at <= now() AND archived_at IS NULL
+    Wk->>DB: SELECT profiles WHERE next_compose_at - lead <= now() (live, FOR UPDATE SKIP LOCKED)
     loop per due profile
-        Wk->>DB: INSERT jobs (ingest_source, dedupe per slot)
-        Wk->>DB: INSERT jobs (compose_profile, dedupe per slot)
+        Wk->>DB: INSERT jobs (ingest, run_at = slot - lead, dedupe per slot)
+        Wk->>DB: INSERT jobs (compose, run_at = slot, dedupe per slot)
+        Wk->>DB: UPDATE profiles.next_compose_at = next slot
     end
 
-    loop ingest jobs
-        Wk->>DB: claim ingest_source
+    loop per source of the ingest job (concurrent, under a deadline)
+        Wk->>DB: claim ingest (skip sources fresh inside the lead window)
         Wk->>P:  fetch(ctx, config)
         P->>N:  HTTP GET (via shared fetch layer)
         N-->>P: response
@@ -105,12 +108,11 @@ sequenceDiagram
         Wk->>DB: INSERT items, item_versions, source_runs
     end
 
-    Wk->>DB: claim compose_profile
+    Wk->>DB: claim compose (at the slot)
     Wk->>DB: SELECT latest version per candidate
     Wk->>Wk: composer (pure)
     Wk->>DB: BEGIN
     Wk->>DB: INSERT edition, edition_items, edition_cuts, profile_item_seen
-    Wk->>DB: UPDATE profiles.next_compose_at
     Wk->>DB: COMMIT
 ```
 

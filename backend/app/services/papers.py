@@ -9,11 +9,13 @@ its body) so there is one creation path.
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.papers import DEFAULT_PAPER_NAME, default_schedule, layout_preset
+from app.core.schedule import compute_next_compose_at
 from app.repositories.profiles import Profile, ProfileRepository
 from app.repositories.sources import LinkedSource, SourceRepository
 
@@ -32,10 +34,12 @@ async def get_or_create_default(session: AsyncSession, *, user_id: uuid.UUID) ->
     existing = await profiles.first()
     if existing is not None:
         return existing
+    schedule = default_schedule(await profiles.owner_timezone())
     return await profiles.create(
         name=DEFAULT_PAPER_NAME,
         layout=layout_preset("front_page"),
-        schedule=default_schedule(await profiles.owner_timezone()),
+        schedule=schedule,
+        next_compose_at=compute_next_compose_at(schedule, datetime.now(UTC)),
     )
 
 

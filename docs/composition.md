@@ -9,9 +9,10 @@ records out. It does no I/O and records its version on every edition.
 
 ## 1. Timing
 
-For a scheduled edition the worker enqueues ingest jobs a configurable **lead
-time** (default 15 minutes) before the compose time, skipping sources that are
-already fresh. The compose job runs on schedule and **does not wait**. It uses
+For a scheduled edition the worker enqueues an ingest job for the paper a
+configurable **lead time** (`ingest_lead_time_minutes`, default 15 minutes)
+before the compose time. It fetches the paper's sources concurrently, under a
+deadline, skipping sources whose last run succeeded inside the lead window. The compose job runs on schedule and **does not wait**. It uses
 what the pool holds, and a failed or stale source is flagged in the source
 snapshot so its slot reads "unavailable" or "last updated yesterday". Compose
 jobs carry a dedupe key per profile and slot.
@@ -169,13 +170,40 @@ item the composer could not place. These are the same category as `cut_cap`.
 ## 6. Writes
 
 One transaction writes the edition, `edition_items`, `edition_cuts` and new
-`profile_item_seen` rows, then advances `next_compose_at`. Failure rolls back,
-so there are no half-written editions.
+`profile_item_seen` rows. Failure rolls back, so there are no half-written
+editions. Compose does not move `next_compose_at`: the scheduler owns it (§7).
 
 ## 7. Schedules
 
-Stored in the owner's timezone ("7am on weekdays" means their 7am), with tests
-for DST gaps and overlaps.
+A schedule is a set of ISO weekdays plus one local time (`HH:MM`), stored in
+the owner's account timezone ("7am on weekdays" means their 7am). There is no
+free interval and no second time per day. `app.core.schedule` owns the slot
+computation; the API, the scheduler and paper creation all call it.
+
+**DST.** A wall time that does not exist (spring forward) fires at the first
+valid instant after the gap, which is the transition instant. A wall time that
+happens twice (fall back) fires once, at its first occurrence. Slots are
+stored and compared in UTC. This rule was unspecified before; it is defined
+under `schedule_schema` 1 because the stored data did not change, only the
+instant a gap slot resolves to.
+
+**The scheduler** runs on every worker tick (`app.services.scheduler`). A
+paper is due when `next_compose_at - lead <= now`. In one transaction, with
+`FOR UPDATE SKIP LOCKED` on the paper row, it enqueues an `ingest` job at
+`slot - lead` (never before now) and a `compose` job at the slot, then moves
+`next_compose_at` to the next slot. Archived papers and disabled users are
+skipped. A paper with no `next_compose_at` is given its next future slot.
+
+**Catch up once.** A slot that passed more than the catch-up grace before the
+scheduler saw it (the worker was down) gives one ingest and one compose with
+`trigger = catchup`, run now; `next_compose_at` becomes the next future slot.
+Missed slots are not backfilled. A scheduled compose that starts more than
+the grace after its slot is also labelled `catchup`. The grace is the lead
+time, with a floor of five minutes.
+
+**"Updated"** means a new edition is waiting when the user next visits. The
+MVP has no push or email notifications. The settings page and the edition
+page show the next compose time in the owner's timezone.
 
 ## 8. Manual runs
 

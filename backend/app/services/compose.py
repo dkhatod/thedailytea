@@ -7,9 +7,11 @@
   (rule E: edition numbers are sequential and never reused),
 - every section runs in layout order: feed match, claim pre-filter, `select()`
   (window, seen, duplicate, cap), rank, claim,
-- the edition, its items, its cuts, the new seen rows and the advanced
-  `next_compose_at` are written together; a failure rolls back everything
-  (no half-written editions).
+- the edition, its items, its cuts and the new seen rows are written
+  together; a failure rolls back everything (no half-written editions).
+
+Compose does not move `next_compose_at`: the scheduler owns it
+(`app.services.scheduler`), so a manual edition leaves the schedule alone.
 
 Persistence lives in `app.repositories.editions` (`EditionReadRepo` /
 `EditionWriteRepo`); this module owns the domain decisions and the row
@@ -146,7 +148,6 @@ class ComposeService:
         profile = await self._reads.lock_profile(profile_id)
         user_id = profile.user_id
         layout = profile.layout
-        schedule = profile.schedule
 
         sources = await self._reads.load_sources(profile_id=profile_id, user_id=user_id)
         pool = await self._reads.load_pool(
@@ -452,11 +453,6 @@ class ComposeService:
             geometry=geometry.to_json(),
             type_spec=type_spec.to_json(),
         )
-        slot = compute_next_compose_at(schedule, now)
-        if slot is not None:
-            await self._writes.set_next_compose_at(profile_id=profile_id, slot=slot)
-        else:
-            logger.warning("next_compose_at: no slot for profile %s; leaving it unset", profile_id)
         return edition_id
 
     # --- Row values (column names; the repos own the statements) --------------

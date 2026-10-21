@@ -47,10 +47,27 @@ function json(body: unknown, status = 200): Response {
 	});
 }
 
-/** A fake API: list pages keyed by cursor, details keyed by edition id. */
-function api(pages: Record<string, EditionListDto>, details: Record<string, EditionDetailDto>) {
+const SCHEDULE = {
+	days: [1, 2, 3, 4, 5],
+	time: '07:00',
+	timezone: 'America/New_York',
+	next_compose_at: '2026-10-13T11:00:00Z'
+};
+
+/**
+ * A fake API: list pages keyed by cursor, details keyed by edition id, and the
+ * paper's schedule (`schedule: null` answers 500).
+ */
+function api(
+	pages: Record<string, EditionListDto>,
+	details: Record<string, EditionDetailDto>,
+	schedule: unknown = SCHEDULE
+) {
 	return vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
 		const url = new URL(String(input));
+		if (url.pathname === `/v1/profiles/${PROFILE}/schedule`) {
+			return schedule ? json(schedule) : json({ code: 'error' }, 500);
+		}
 		if (url.pathname === `/v1/profiles/${PROFILE}/editions`) {
 			const page = pages[url.searchParams.get('cursor') ?? ''];
 			return page ? json(page) : json({ code: 'not_found' }, 404);
@@ -79,7 +96,8 @@ describe('loadEdition against the API', () => {
 	it('forwards the session cookie on every request', async () => {		const fetchFn = api({ '': { items: [summary(1)], next_cursor: null } }, { 'edition-1': detail(1) });
 		await loadEdition(reader(fetchFn), PROFILE, 1);
 
-		expect(fetchFn).toHaveBeenCalledTimes(2);
+		// the list, the detail and the schedule
+		expect(fetchFn).toHaveBeenCalledTimes(3);
 		for (const call of fetchFn.mock.calls) {
 			const init = call[1] as RequestInit;
 			expect(init.headers).toEqual({ cookie: 'tdt_session=session-token' });
@@ -159,8 +177,8 @@ describe('loadEdition against the API', () => {
 			{ 'edition-2': detail(2) }
 		);
 		await loadEdition(reader(fetchFn), PROFILE, 2);
-		// one list page and one detail
-		expect(fetchFn).toHaveBeenCalledTimes(2);
+		// one list page, one detail and the schedule
+		expect(fetchFn).toHaveBeenCalledTimes(3);
 	});
 
 	it('follows the cursor to find an older edition', async () => {
@@ -175,8 +193,8 @@ describe('loadEdition against the API', () => {
 		const data = await loadEdition(reader(fetchFn), PROFILE, 1);
 
 		expect(data.edition.number).toBe(1);
-		// three list pages and one detail
-		expect(fetchFn).toHaveBeenCalledTimes(4);
+		// three list pages, one detail and the schedule
+		expect(fetchFn).toHaveBeenCalledTimes(5);
 	});
 
 	it('stops paging once the list is older than the number asked for', async () => {
@@ -196,6 +214,34 @@ describe('loadEdition against the API', () => {
 		);
 		await expect(loadEdition(reader(endless), PROFILE, 1)).rejects.toMatchObject({ status: 404 });
 		expect(endless.mock.calls.length).toBeLessThanOrEqual(5);
+	});
+
+	it("carries the paper's next scheduled edition", async () => {
+		const fetchFn = api({ '': { items: [summary(1)], next_cursor: null } }, { 'edition-1': detail(1) });
+		const data = await loadEdition(reader(fetchFn), PROFILE, 1);
+
+		expect(data.nextEdition).toEqual({ at: '2026-10-13T11:00:00Z', timezone: 'America/New_York' });
+	});
+
+	it('leaves the next edition out when the schedule cannot be read', async () => {
+		const fetchFn = api(
+			{ '': { items: [summary(1)], next_cursor: null } },
+			{ 'edition-1': detail(1) },
+			null
+		);
+		const data = await loadEdition(reader(fetchFn), PROFILE, 1);
+
+		expect(data.edition.number).toBe(1);
+		expect(data.nextEdition).toBeNull();
+	});
+
+	it('leaves the next edition out when none is scheduled', async () => {
+		const fetchFn = api(
+			{ '': { items: [summary(1)], next_cursor: null } },
+			{ 'edition-1': detail(1) },
+			{ ...SCHEDULE, next_compose_at: null }
+		);
+		expect((await loadEdition(reader(fetchFn), PROFILE, 1)).nextEdition).toBeNull();
 	});
 
 	it('answers 404 for a number that does not exist', async () => {

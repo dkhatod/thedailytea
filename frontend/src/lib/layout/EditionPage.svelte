@@ -7,12 +7,13 @@
 	import { formatShortDate, formatWeekday } from './format';
 	import { assignColumns, buildPagePlan, pageIdFor, sheetLetter } from './plan';
 	import type { PlacedSection } from './plan';
-	import { readerBase, readerPath } from '../paper/routes';
+	import { readerBase, readerPath, settingsPath } from '../paper/routes';
 	import SectionBlock from './SectionBlock.svelte';
 	import Sheet from './Sheet.svelte';
 	import type { EditionPageData } from './types';
 
-	let { slug, edition, previous, editions, hasMore }: EditionPageData = $props();
+	let { slug, edition, previous, editions, hasMore, nextEdition = null }: EditionPageData =
+		$props();
 
 	const plan = $derived(buildPagePlan(edition));
 	const base = $derived(readerBase(slug));
@@ -105,6 +106,8 @@
 					weekday={formatWeekday(edition.localDate)}
 					finishAction="{here}/finish"
 					{canPrint}
+					{nextEdition}
+					settingsHref={settingsPath(slug)}
 				/>
 				<Colophon
 					items={edition.items}

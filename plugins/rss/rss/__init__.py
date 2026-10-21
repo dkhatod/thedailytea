@@ -4,6 +4,11 @@ Reads one feed URL (`config["url"]`) through `ctx.http` and returns one
 `article@1` item per entry. Substack publications are served by this plugin:
 their feed is plain RSS 2.0 at `https://<publication>/feed`.
 
+Two optional config keys customize extraction per source (docs/adr/0013),
+both defaulting to today's behavior: `full_text` (default `true`) — pull the
+full article body, or a summary only; `include_images` (default `true`) —
+keep images found in the body and as the lead image.
+
 This module may import `app.plugins.sdk` and the standard library, nothing
 else (AGENTS.md hard invariant: plugin boundary). It does not import httpx
 either: network errors raised by `ctx.http` propagate, and the ingest service
@@ -43,6 +48,8 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     url = config.get("url")
     if not isinstance(url, str) or not url:
         return TypedFailure("schema_violation", "config.url is missing")
+    full_text = config.get("full_text", True)
+    include_images = config.get("include_images", True)
 
     response = await ctx.http.get(url, headers={"Accept": _ACCEPT})
     status = response.status_code
@@ -55,10 +62,14 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     if status >= 400:
         return TypedFailure("unreachable", f"http {status}")
 
-    return parse_feed(response.content)
+    return parse_feed(
+        response.content, full_text=bool(full_text), include_images=bool(include_images)
+    )
 
 
-def parse_feed(document: bytes) -> FetchResult:
+def parse_feed(
+    document: bytes, *, full_text: bool = True, include_images: bool = True
+) -> FetchResult:
     """Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`."""
     if b"<!ENTITY" in document:
         return TypedFailure("parse_error", "feed declares entities")
@@ -68,13 +79,16 @@ def parse_feed(document: bytes) -> FetchResult:
         return TypedFailure("parse_error", "not well-formed XML")
 
     if root.tag == f"{ATOM}feed":
-        entries = [_atom_entry(e) for e in root.findall(f"{ATOM}entry")]
+        entries = [
+            _atom_entry(e, full_text=full_text, include_images=include_images)
+            for e in root.findall(f"{ATOM}entry")
+        ]
     elif root.tag == "rss" or root.tag.endswith("RDF"):
         channel = root.find("channel")
         nodes = channel.findall("item") if channel is not None else []
         if not nodes:  # RSS 1.0 puts items beside the channel
             nodes = [n for n in root if n.tag.endswith("item")]
-        entries = [_rss_item(n) for n in nodes]
+        entries = [_rss_item(n, full_text=full_text, include_images=include_images) for n in nodes]
     else:
         return TypedFailure("parse_error", "not an RSS or Atom document")
 
@@ -601,8 +615,13 @@ def _item(
         "title": title,
         "url": url,
         "summary": summary,
-        "body": body,
     }
+    # Omitted, not `[]`, when there is no body: the edition API passes this
+    # through as `payload.get("body")` (None when absent), and the reader's
+    # existing fallback (`item.body ?? summary-as-one-paragraph`) only
+    # triggers on that None — an explicit `[]` would render nothing instead.
+    if body:
+        payload["body"] = body
     image = _lead_image(body)
     if image is not None:
         card: dict[str, object] = {"url": image["url"]}
@@ -624,11 +643,16 @@ def _item(
     )
 
 
-def _rss_item(node: ET.Element) -> Item | None:
+def _rss_item(
+    node: ET.Element, *, full_text: bool = True, include_images: bool = True
+) -> Item | None:
     link = _text(node.find("link"))
-    body = article_blocks(_text(node.find(f"{CONTENT}encoded")), url=link or None)
-    if not body:  # full content only: no content:encoded -> not an item
+    encoded = _text(node.find(f"{CONTENT}encoded"))
+    body = article_blocks(encoded, url=link or None) if full_text else []
+    if full_text and not body:  # full content requested, found none: not an item (ADR-0010 §2)
         return None
+    if not include_images:
+        body = [b for b in body if b.get("kind") != "image"]
     guid = _text(node.find("guid"))
     published = _rfc822(_text(node.find("pubDate"))) or _iso8601(_text(node.find(f"{DC}date")))
     return _item(
@@ -651,7 +675,9 @@ def _atom_content(node: ET.Element) -> str:
     return _text(content)
 
 
-def _atom_entry(node: ET.Element) -> Item | None:
+def _atom_entry(
+    node: ET.Element, *, full_text: bool = True, include_images: bool = True
+) -> Item | None:
     url = ""
     for link in node.findall(f"{ATOM}link"):
         if link.get("rel", "alternate") == "alternate" and link.get("href"):
@@ -660,9 +686,11 @@ def _atom_entry(node: ET.Element) -> Item | None:
     published = _iso8601(_text(node.find(f"{ATOM}published"))) or _iso8601(
         _text(node.find(f"{ATOM}updated"))
     )
-    body = article_blocks(_atom_content(node), url=url or None)
-    if not body:  # full content only: a summary-only entry is not an item
+    body = article_blocks(_atom_content(node), url=url or None) if full_text else []
+    if full_text and not body:  # full content requested, found none: not an item (ADR-0010 §2)
         return None
+    if not include_images:
+        body = [b for b in body if b.get("kind") != "image"]
     summary = _text(node.find(f"{ATOM}summary"))
     return _item(
         external_id=_text(node.find(f"{ATOM}id")) or url,

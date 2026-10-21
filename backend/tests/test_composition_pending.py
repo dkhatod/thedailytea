@@ -109,12 +109,12 @@ def test_concurrent_composes_of_one_profile_do_not_reuse_an_edition_number() -> 
 # --- (L) one owner for next_compose_at -------------------------------------
 
 
-@pytest.mark.skip(reason="covered in test_compose_service.py (finding L)")
+@pytest.mark.skip(reason="covered: app.core.schedule is the one owner (finding L)")
 def test_next_compose_at_has_a_single_writer() -> None:
     """The composer and the API must call one function, not each compute it."""
 
 
-@pytest.mark.skip(reason="needs the schedule/worker layer (finding L)")
+@pytest.mark.skip(reason="covered in test_scheduler_db.py (finding L)")
 def test_invalid_timezone_is_skipped_and_recorded_not_raised() -> None:
     """An invalid stored timezone must not crash the scheduler.
 

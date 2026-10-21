@@ -1,12 +1,19 @@
 <script lang="ts">
+	import { formatNextEdition } from '../paper/schedule';
+	import type { NextEdition } from './types';
+
 	interface Props {
 		weekday: string;
 		/** Where "Finish issue" posts. The endpoint does not exist yet. */
 		finishAction: string;
 		canPrint: boolean;
+		nextEdition?: NextEdition | null;
+		/** The paper's settings page, where the schedule is changed. */
+		settingsHref?: string | null;
 	}
 
-	let { weekday, finishAction, canPrint }: Props = $props();
+	let { weekday, finishAction, canPrint, nextEdition = null, settingsHref = null }: Props =
+		$props();
 </script>
 
 <section aria-labelledby="end-of-edition" class="py-6 text-center">
@@ -17,6 +24,14 @@
 	<p class="mx-auto mt-2 max-w-sm text-[15px] text-(--muted)">
 		Nothing else will be added to this edition.
 	</p>
+	{#if nextEdition}
+		<p class="mx-auto mt-1 max-w-sm text-[15px]" data-testid="next-edition">
+			Your next edition: {formatNextEdition(nextEdition.at, nextEdition.timezone)}.
+			{#if settingsHref}
+				<a href={settingsHref} class="underline print:hidden">Change schedule</a>
+			{/if}
+		</p>
+	{/if}
 	<div class="mt-4 flex flex-wrap items-center justify-center gap-2.5 print:hidden">
 		<!-- A plain form, so it works without JavaScript. -->
 		<form method="post" action={finishAction}>
