@@ -1,8 +1,10 @@
 # The In Brief rail: compact, content-sized entries
 
-Status: approved implementation, with a live-usage correction under TASK-DK0048.
-The user confirmed the existing mockup's right-hand rail as the target; no new
-mockup is needed. The original typography change did not fix placement.
+Status: built and verified under TASK-DK0048, including the live-usage
+
+correction. The user confirmed the existing mockup's right-hand rail as the
+target; no new mockup was needed. The original typography change alone did
+not fix placement; the follow-up corrected the solver and the row charging.
 
 ## Intent and why
 
@@ -149,13 +151,15 @@ remain immutable; new compositions receive the correction.
 
 ## Status
 
-Built 2026-10-23 under TASK-DK0048 with the user's approval of (a) and (b)
-and the builder calls: 13 px step, 4-line clip, tight leading, pull-quote
-pinned to `BODY_PX`. Follow-up corrects the placement and row-charging defects
-found in live usage; the original completion claim was premature.
-ADR-0024 records the final calls. The corpus fixture
-keeps its old 6-line / 17 px briefs untouched: editions are immutable
-history, and the renderer prints what the composer stored.
+Built under TASK-DK0048 with the user's approval of (a) and (b) and the
+builder calls: 13 px step, 4-line clip, tight leading, pull-quote pinned to
+`BODY_PX`. Live usage then exposed the placement and row-charging defects
+(see “Where the space actually comes from”); the follow-up shipped the 8+4
+role constraint, the group label rule and the pixel charging, and the
+task's full suite passed (833 backend/harness, 374 Vitest, 80 Playwright).
+ADR-0024 records the final calls; a human merges it with the code.
+The corpus fixture keeps its old 6-line / 17 px briefs untouched: editions
+are immutable history, and the renderer prints what the composer stored.
 
 ## Non-goals and anti-goals
 
