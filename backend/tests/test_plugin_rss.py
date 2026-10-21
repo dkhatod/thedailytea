@@ -22,7 +22,8 @@ SUBSTACK_RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
     <link>https://example.substack.com</link>
     <item>
       <title><![CDATA[Second post]]></title>
-      <description><![CDATA[<p>A <b>short</b> summary.</p>]]></description>
+      <description><![CDATA[<p>A <b>short</b> summary&nbsp;with
+&#8217;entities&#8217;.</p>]]></description>
       <link>https://example.substack.com/p/second-post</link>
       <guid isPermaLink="false">https://example.substack.com/p/second-post</guid>
       <dc:creator><![CDATA[Ada Writer]]></dc:creator>
@@ -51,6 +52,24 @@ SUBSTACK_RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
   </channel>
 </rss>"""
 
+
+SUMMARY_RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
+  <channel>
+    <title>Summary feed</title>
+    <item>
+      <title>Post</title>
+      <description><![CDATA[The publisher's card copy says something else entirely.]]></description>
+      <link>https://summary.test/p/1</link>
+      <guid>summary-1</guid>
+      <content:encoded><![CDATA[
+        <p>The story opens on a quiet wetland morning.</p>
+        <p>More body copy.</p>
+      ]]></content:encoded>
+    </item>
+  </channel>
+</rss>"""
+
 ATOM = b"""<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>Atom example</title>
@@ -59,7 +78,7 @@ ATOM = b"""<?xml version="1.0" encoding="utf-8"?>
     <title>An atom entry</title>
     <link rel="alternate" href="https://atom.test/entry-1"/>
     <published>2026-10-09T08:30:00Z</published>
-    <summary>Summary text</summary>
+    <summary><![CDATA[<i>Summary with &#8217;entities&#8217;</i>]]></summary>
     <content><![CDATA[<p>Full atom body.</p>]]></content>
     <author><name>Grace</name></author>
   </entry>
@@ -78,6 +97,15 @@ ATOM = b"""<?xml version="1.0" encoding="utf-8"?>
     <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">
       <p>Xhtml body.</p>
     </div></content>
+  </entry>
+  <entry>
+    <id>urn:uuid:4</id>
+    <title>Code only</title>
+    <link rel="alternate" href="https://atom.test/entry-4"/>
+    <published>2026-10-06T08:30:00Z</published>
+    <summary>A description teaser.</summary>
+    <content><![CDATA[<pre>def x():
+    return 1</pre>]]></content>
   </entry>
 </feed>"""
 
@@ -113,7 +141,10 @@ def test_substack_rss_maps_to_article_items(rss) -> None:
     assert first["title"] == "Second post"
     assert first["url"] == "https://example.substack.com/p/second-post"
     assert first["published_at"] == dt.datetime(2026, 10, 10, 12, tzinfo=dt.UTC)
-    assert first["payload"]["summary"] == "A short summary."
+    # The card summary comes from the cleaned post body, not from the
+    # publisher's description (the description is their card copy, not ours).
+    assert first["payload"]["summary"] == "The full post body."
+    assert "short summary" not in first["payload"]["summary"]
     assert first["payload"]["body"] == [
         {"kind": "paragraph", "text": "The full post body."},
         {"kind": "heading", "level": 2, "text": "More"},
@@ -135,18 +166,35 @@ def test_substack_rss_maps_to_article_items(rss) -> None:
     assert items[1]["published_at"] is None
 
 
+def test_summary_comes_from_the_cleaned_body_not_the_description(rss) -> None:
+    # The feed's description is the publisher's card copy; the item card shows
+    # the article the reader actually got.
+    items = rss.parse_feed(SUMMARY_RSS)
+    assert [item["payload"]["summary"] for item in items] == [
+        "The story opens on a quiet wetland morning."
+    ]
+
+
 def test_atom_maps_to_article_items(rss) -> None:
     items = rss.parse_feed(ATOM)
     assert isinstance(items, list)
-    first, xhtml = items
+    first, xhtml, code_only = items
     assert first["external_id"] == "urn:uuid:1"
     assert first["url"] == "https://atom.test/entry-1"
     assert first["published_at"] == dt.datetime(2026, 10, 9, 8, 30, tzinfo=dt.UTC)
     assert first["payload"]["author"] == "Grace"
+    # The card summary comes from the cleaned body, not the publisher's
+    # summary element.
+    assert first["payload"]["summary"] == "Full atom body."
     assert first["payload"]["body"] == [{"kind": "paragraph", "text": "Full atom body."}]
     # xhtml content flattens to text, then takes the same block walk.
     assert xhtml["external_id"] == "urn:uuid:3"
     assert xhtml["payload"]["body"] == [{"kind": "paragraph", "text": "Xhtml body."}]
+    assert xhtml["payload"]["summary"] == "Xhtml body."
+    # A body with no readable text falls back to the description.
+    assert code_only["external_id"] == "urn:uuid:4"
+    assert code_only["payload"]["body"] == [{"kind": "code", "text": "def x():\n    return 1"}]
+    assert code_only["payload"]["summary"] == "A description teaser."
 
 
 @pytest.mark.parametrize(
