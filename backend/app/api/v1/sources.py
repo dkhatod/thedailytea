@@ -1,6 +1,8 @@
 """Source and paper routes for the Substack story (docs/auth-and-api.md §4).
 
 - `POST /v1/sources/substack` — follow a Substack in a paper.
+- `PATCH /v1/sources/{id}/extraction` — edit an RSS source's extraction
+  settings, any time after it's added (docs/adr/0013).
 - `GET /v1/profiles/default` — STAND-IN for onboarding: the user's paper,
   created on first call.
 - `GET /v1/profiles/{id}/sources` — the paper's sources with fetch health.
@@ -20,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import current_user, get_session, require_same_origin
 from app.core.auth.service import AuthenticatedUser
 from app.services.papers import get_or_create_default, list_paper_sources
-from app.services.sources import add_substack
+from app.services.sources import add_substack, extraction_fields, update_source_extraction
 
 router = APIRouter(prefix="/v1", tags=["sources"], dependencies=[Depends(require_same_origin)])
 
@@ -41,6 +43,10 @@ class SourceOut(BaseModel):
     last_run_status: str | None
     last_run_error: str | None
     last_run_at: dt.datetime | None
+    # Extraction settings (docs/adr/0013). Always present, defaulted to
+    # today's behavior for a source with no explicit config keys.
+    full_text: bool
+    include_images: bool
 
 
 class AddSubstackRequest(BaseModel):
@@ -59,6 +65,21 @@ class AddSubstackResponse(BaseModel):
     feed_url: str
     # False when the user already followed this publication (it is reused).
     created: bool
+
+
+class UpdateExtractionRequest(BaseModel):
+    """Both fields optional: a partial update leaves the other setting as-is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    full_text: bool | None = None
+    include_images: bool | None = None
+
+
+class SourceExtractionOut(BaseModel):
+    id: uuid.UUID
+    full_text: bool
+    include_images: bool
 
 
 @router.post("/sources/substack", status_code=201, response_model=AddSubstackResponse)
@@ -98,17 +119,41 @@ async def get_paper_sources(
     session: AsyncSession = Depends(get_session),
 ) -> list[SourceOut]:
     linked = await list_paper_sources(session, user_id=user.id, profile_id=profile_id)
-    return [
-        SourceOut(
-            id=ls.source.id,
-            alias=ls.alias,
-            name=ls.source.name,
-            plugin_id=ls.source.plugin_id,
-            feed_url=url if isinstance(url := ls.source.config.get("url"), str) else None,
-            health=ls.source.health,
-            last_run_status=ls.last_run_status,
-            last_run_error=ls.last_run_error,
-            last_run_at=ls.last_run_at,
+    out = []
+    for ls in linked:
+        full_text, include_images = extraction_fields(ls.source)
+        out.append(
+            SourceOut(
+                id=ls.source.id,
+                alias=ls.alias,
+                name=ls.source.name,
+                plugin_id=ls.source.plugin_id,
+                feed_url=url if isinstance(url := ls.source.config.get("url"), str) else None,
+                health=ls.source.health,
+                last_run_status=ls.last_run_status,
+                last_run_error=ls.last_run_error,
+                last_run_at=ls.last_run_at,
+                full_text=full_text,
+                include_images=include_images,
+            )
         )
-        for ls in linked
-    ]
+    return out
+
+
+@router.patch("/sources/{source_id}/extraction", response_model=SourceExtractionOut)
+async def patch_source_extraction(
+    source_id: uuid.UUID,
+    body: UpdateExtractionRequest,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> SourceExtractionOut:
+    source = await update_source_extraction(
+        session,
+        user_id=user.id,
+        source_id=source_id,
+        full_text=body.full_text,
+        include_images=body.include_images,
+    )
+    await session.commit()
+    full_text, include_images = extraction_fields(source)
+    return SourceExtractionOut(id=source.id, full_text=full_text, include_images=include_images)

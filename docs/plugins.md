@@ -23,6 +23,13 @@ timeout_s = 30                # capped by the instance        (reserved)
 schema = "config.schema.json"  # fields may be marked "secret": true or "personal": true
 ```
 
+`config.schema.json` is UI-hint only today: nothing in the backend loads or
+enforces it against a submitted `config`. Treat it as documentation that can
+drift from what a plugin actually accepts, not a validator — see
+docs/adr/0013 for the convention this implies for `config_hash` once a
+config holds more than identity (settings a user can edit without that
+being "a different source").
+
 ## 2. Interface
 
 One function, `async fetch(ctx, config) -> FetchResult`. A result is a list of

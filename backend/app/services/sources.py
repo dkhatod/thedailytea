@@ -7,10 +7,11 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.sources import config_hash
+from app.core.sources import config_hash, identity_config
+from app.core.sources.extraction import extraction_patch
 from app.core.sources.substack import normalize_substack
 from app.repositories.profiles import ProfileRepository
-from app.repositories.sources import SourceRepository
+from app.repositories.sources import Source, SourceRepository
 from app.services.papers import get_or_create_default
 
 RSS_PLUGIN = "rss"
@@ -55,7 +56,7 @@ async def add_substack(
         plugin_id=RSS_PLUGIN,
         name=name or substack.name,
         config=config,
-        config_hash=config_hash(config),
+        config_hash=config_hash(identity_config(config)),
         tags=[SUBSTACK_TAG],
     )
     linked_alias = await sources.link(
@@ -69,4 +70,34 @@ async def add_substack(
         name=display_name,
         feed_url=substack.feed_url,
         created=created,
+    )
+
+
+def extraction_fields(source: Source) -> tuple[bool, bool]:
+    """A source's current extraction settings, defaulted (docs/adr/0013)."""
+    return (
+        bool(source.config.get("full_text", True)),
+        bool(source.config.get("include_images", True)),
+    )
+
+
+async def update_source_extraction(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    source_id: uuid.UUID,
+    full_text: bool | None,
+    include_images: bool | None,
+) -> Source:
+    """Edit an RSS source's extraction settings. Never touches its identity.
+
+    `full_text`/`include_images` only change what the *next* fetch of this
+    source extracts (docs/adr/0013) — nothing already stored is rewritten,
+    and `config_hash` (the `(user_id, plugin_id, config_hash)` dedup key) is
+    never part of this write, so the source stays the same row. 404 (via the
+    repository) when the source is not the caller's, or is not `rss`.
+    """
+    patch = extraction_patch(full_text=full_text, include_images=include_images)
+    return await SourceRepository(session, user_id=user_id).update_config(
+        source_id, plugin_id=RSS_PLUGIN, patch=patch
     )

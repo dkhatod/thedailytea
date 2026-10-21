@@ -196,6 +196,32 @@ class SourceRepository(BaseRepository):
             for record in rows.mappings()
         ]
 
+    async def update_config(
+        self, source_id: uuid.UUID, *, plugin_id: str, patch: dict[str, Any]
+    ) -> Source:
+        """Merge `patch` into a source's config. Never touches `config_hash`.
+
+        `patch` holds only the keys to change (e.g. RSS's `full_text`,
+        `include_images`); every other key already in `config` — `url`
+        included — is kept as-is. `config_hash` identifies *which feed this
+        is* (docs/adr/0013) and is never recomputed here, so an edit never
+        looks like a different source. Scoped by `user_id` and `plugin_id`:
+        another user's source, or a source of a different plugin, is
+        `NotFoundError` (404), the same as `get()`.
+        """
+        current = await self.get(source_id)
+        if current.plugin_id != plugin_id:
+            raise NotFoundError("source")
+        merged = {**current.config, **patch}
+        await self._session.execute(
+            text(
+                "UPDATE sources SET config = CAST(:config AS jsonb), updated_at = now()"
+                " WHERE id = :id AND user_id = :user_id"
+            ),
+            {"id": source_id, "user_id": self.user_id, "config": json.dumps(merged)},
+        )
+        return await self.get(source_id)
+
     async def record_outcome(self, source_id: uuid.UUID, *, ok: bool) -> None:
         """Update fetch health after an ingest (docs/plugins.md §6).
 
