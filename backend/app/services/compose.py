@@ -62,7 +62,7 @@ from app.repositories.editions import (
 
 logger = logging.getLogger("app.services.compose")
 
-COMPOSER_VERSION = "2"
+COMPOSER_VERSION = "6"
 
 # Global per-edition ceiling (docs/composition.md §2 step 7): editions stay
 # finite. Sections without a cap show everything eligible, up to this.
@@ -74,6 +74,21 @@ _FRESH_WINDOW = timedelta(hours=24)
 
 def _reason(code: str, **params: object) -> dict[str, object]:
     return {"kind": "rule", "code": code, "params": params}
+
+
+def _text_or_none(value: object) -> str | None:
+    """A stored text field, or None when it is absent or blank."""
+    if not isinstance(value, str):
+        return None
+    stripped = value.strip()
+    return stripped or None
+
+
+def _image_url(value: object) -> str | None:
+    """The item's own picture, when the extractor stored one."""
+    if not isinstance(value, Mapping):
+        return None
+    return _text_or_none(value.get("url"))
 
 
 def compute_next_compose_at(schedule: dict, now: datetime) -> datetime | None:
@@ -159,8 +174,10 @@ class ComposeService:
         # another source that an earlier section included (and claimed) is a
         # cross-section duplicate and is cut here, itemised.
         included_urls: set[str] = set()
-        window_cuts = 0
-        seen_cuts = 0
+        # Cut counts describe the edition, so two sections over the same pool
+        # count each item once.
+        window_cut_items: set[uuid.UUID] = set()
+        seen_cut_items: set[uuid.UUID] = set()
         included_total = 0
         # INSERTs are collected and flushed with executemany: one round-trip
         # per table, not one per row.
@@ -177,7 +194,7 @@ class ComposeService:
         # An item's row cannot be written until the layout solve knows the
         # page and the cell. Items wait here, keyed by version.
         pending: dict[
-            uuid.UUID,
+            tuple[uuid.UUID, str],
             tuple[ItemRef, str, tuple[dict[str, object], ...]],
         ] = {}
         layout_sections: list[LayoutSection] = []
@@ -242,8 +259,8 @@ class ComposeService:
                     now=now,
                 )
 
-            window_cuts += selection.counters.window
-            seen_cuts += selection.counters.seen
+            window_cut_items |= selection.counters.window_items
+            seen_cut_items |= selection.counters.seen_items
             included_total += len(selection.included)
 
             for cut in selection.cuts:
@@ -292,12 +309,17 @@ class ComposeService:
                 cand_by_version=cand_by_version,
                 sources=sources,
             )
+            # A brief or rail entry is a teaser, not the story: it keeps the
+            # item eligible for the section that prints it in full
+            # (docs/page-contract.md §3). Every other block claims its item.
+            teaser_ids: set[uuid.UUID] = set()
             for block in blocks:
+                teaser = block.style in ("brief", "rail")
                 for block_item in block.items:
                     ref = cand_by_version[block_item.item_version_id].ref
                     # The placement carries which part it is and which blocks it
                     # prints, so nothing here duplicates the solver's split.
-                    pending[block_item.item_version_id] = (
+                    pending[(block_item.item_version_id, block.key)] = (
                         ref,
                         key,
                         (
@@ -307,6 +329,9 @@ class ComposeService:
                             *reasons_by_version[ref.item_version_id],
                         ),
                     )
+                    if teaser:
+                        teaser_ids.add(ref.item_id)
+                        continue
                     claimed[ref.item_id] = key
                     if ref.canonical_url is not None:
                         included_urls.add(ref.canonical_url)
@@ -337,14 +362,20 @@ class ComposeService:
             # of this edition is the duplicate check's job (cut `duplicate_of`),
             # not the seen check's. Item identity is added so later sections
             # cannot re-include the same item by id.
-            seen_ids = frozenset(seen_ids | {ref.item_id for ref in final_included})
+            # A teaser is not "seen": the full story still has to print, in this
+            # edition or a later one.
+            seen_ids = frozenset(
+                seen_ids | {ref.item_id for ref in final_included} - teaser_ids
+            )
 
         # The page is solved last: only the paper as a whole knows where a
         # band ends and which page comes next.
         plan = solve(sections=layout_sections, geometry=geometry, type_spec=type_spec)
         positions: dict[str, int] = {}
         for placement in plan.placements:
-            ref, section_key, reasons = pending[placement.item_version_id]
+            ref, section_key, reasons = pending[
+                (placement.item_version_id, placement.block_key)
+            ]
             position = positions.get(section_key, 0)
             positions[section_key] = position + 1
             item_rows.append(
@@ -359,13 +390,34 @@ class ComposeService:
                 )
             )
 
-        # Nowhere to put it: the item did not print. `cut_cap` is the capacity
-        # code that already exists, but nothing was capped here — the story has
-        # a single body block taller than a whole page, so it cannot be split at
-        # a boundary and is reported rather than clipped. It is not marked seen,
-        # so a later edition can still print it.
+        # A dropped story was never printed. Do not claim it in another section
+        # or say it was already printed there: that decision predates the solve.
+        dropped_ids = {cand_by_version[v].ref.item_id for v in plan.dropped}
+
+        # An item can carry two rows now (a teaser and its full story): any
+        # pending entry of a dropped version is enough to name its section.
+        pending_by_version = {
+            version: entry for (version, _block), entry in pending.items()
+        }
+
+        def spurious_claim(row: dict[str, object]) -> bool:
+            version_id = row.get("item_version_id")
+            reasons = row.get("reasons")
+            return (
+                isinstance(version_id, uuid.UUID)
+                and cand_by_version[version_id].ref.item_id in dropped_ids
+                and isinstance(reasons, list)
+                and any(
+                    isinstance(r, dict) and r.get("code") == CutReason.CLAIMED_BY_SECTION
+                    for r in reasons
+                )
+            )
+
+        cut_rows = [row for row in cut_rows if not spurious_claim(row)]
+        # A geometry failure is not a section cap. The item stays unseen so a
+        # later edition can try again with a different page plan.
         for version_id in plan.dropped:
-            ref, section_key, _ = pending[version_id]
+            ref, section_key, _ = pending_by_version[version_id]
             claimed.pop(ref.item_id, None)
             cut_rows.append(
                 self._cut_row(
@@ -373,7 +425,7 @@ class ComposeService:
                     user_id=user_id,
                     section_key=section_key,
                     cand=cand_by_version[version_id],
-                    reasons=(_reason(CutReason.CAP, section=section_key),),
+                    reasons=(_reason(CutReason.UNPLACEABLE, section=section_key),),
                 )
             )
 
@@ -393,7 +445,9 @@ class ComposeService:
         ]
         await self._writes.mark_seen(seen_rows)
         await self._writes.set_cut_counts(
-            edition_id=edition_id, window_cuts=window_cuts, seen_cuts=seen_cuts
+            edition_id=edition_id,
+            window_cuts=len(window_cut_items),
+            seen_cuts=len(seen_cut_items),
         )
         await self._writes.set_layout(
             edition_id=edition_id,
@@ -429,7 +483,10 @@ class ComposeService:
             "section_key": section_key,
             "position": position,
             "item_version_id": ref.item_version_id,
-            "display": {},
+            # What a bounded reading unit prints (a brief's clipped headline
+            # and text, a cut story's foot). The renderer draws this value; it
+            # does not re-truncate (docs/page-contract.md).
+            "display": dict(placement.display) if placement is not None else {},
             "reasons": list(reasons),
             "user_id": user_id,
         }
@@ -511,10 +568,16 @@ class ComposeService:
                         item_version_id=ref.item_version_id,
                         text=item_text(cand.title, cand.payload),
                         blocks=item_blocks(cand.payload),
+                        title=cand.title,
+                        summary=_text_or_none(cand.payload.get("summary")),
+                        byline=_text_or_none(cand.payload.get("author")),
+                        image_url=_image_url(cand.payload.get("image")),
                     )
                 )
                 assigned.add(ref.item_version_id)
-            blocks.append(Block(key=spec.key, items=tuple(taken)))
+            blocks.append(
+                Block(key=spec.key, items=tuple(taken), media=spec.media, style=spec.style)
+            )
         return blocks
 
     @classmethod

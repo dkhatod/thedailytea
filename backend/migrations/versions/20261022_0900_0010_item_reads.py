@@ -1,4 +1,4 @@
-"""what of today's paper the reader has read (ADR-0014, docs/reader-design.md §9).
+"""what of today's paper the reader has read (ADR-0014, reader-rebuild-design.md Persistence).
 
 Read state is about *this paper*: keyed by (user, edition, item). It references
 items and editions, never `item_versions`, so it is deliberately absent from the

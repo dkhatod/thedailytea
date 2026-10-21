@@ -16,7 +16,7 @@ import pytest
 
 from app.composition.layout import (
     MASTHEAD_ROWS,
-    SECTION_BAND_ROWS,
+    SHARED_LABEL_ROWS,
     STRIP_ROWS,
     Block,
     BlockItem,
@@ -112,13 +112,15 @@ def test_a_row_is_a_page_row_so_the_masthead_owns_the_top() -> None:
     plan = _place_one([_block("lead", _item(80), _item(80))], [12], pages=None, masthead=True)
     first, last = plan.placements[0], plan.placements[-1]
     assert first.page == "A1"
-    assert first.row == MASTHEAD_ROWS + SECTION_BAND_ROWS
+    # The paper's first page carries the nameplate, and no section band: the
+    # nameplate already names the paper (docs/page-contract.md §7).
+    assert first.row == MASTHEAD_ROWS
     assert last.row + last.row_span <= geometry.rows_per_page(SPEC.leading_px)
 
 
 def test_the_masthead_band_follows_the_page_the_paper_starts_on() -> None:
-    # An empty front section puts the paper's first placement on B1, so the
-    # masthead is drawn there and B1 keeps the shorter capacity.
+    # An empty front section prints nothing, so the paper's first placement is
+    # the first page, and the masthead is drawn there.
     plan = place(
         sections=[
             _section("front", [], pages=1),
@@ -130,8 +132,8 @@ def test_the_masthead_band_follows_the_page_the_paper_starts_on() -> None:
         masthead=True,
     )
     only = plan.placements[0]
-    assert only.page == "B1"
-    assert only.row == MASTHEAD_ROWS + SECTION_BAND_ROWS
+    assert only.page == "A1"
+    assert only.row == MASTHEAD_ROWS
 
 
 # --- Blocks and bands ------------------------------------------------------
@@ -148,9 +150,28 @@ def test_items_stack_down_their_block() -> None:
 def test_two_blocks_can_share_a_band() -> None:
     plan = _place_one([_block("lead", _item(40)), _block("brief", _item(20))], [8, 4])
     wide, narrow = plan.placements
-    assert wide.row == narrow.row == SECTION_BAND_ROWS
+    # No band on the paper's first page (no masthead here either): row 0.
+    assert wide.row == narrow.row == 0
     assert (wide.col, wide.col_span) == (0, 8)
     assert (narrow.col, narrow.col_span) == (8, 4)
+
+
+def test_a_section_that_shares_a_sheet_prints_its_label() -> None:
+    plan = place(
+        sections=[
+            _section("front", [_block("lead", _item(10))], pages=1),
+            _section("more", [_block("all", _item(10))], pages=1),
+        ],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        spans=[[12], [12]],
+        masthead=False,
+    )
+    first, second = plan.placements
+    # The second section starts below the first, under its two-row label
+    # (ADR-0018); it does not get a band on a sheet it did not open.
+    assert second.page == first.page
+    assert second.row == first.row + first.row_span + SHARED_LABEL_ROWS
 
 
 def test_a_third_block_wraps_below_the_band() -> None:
@@ -177,9 +198,9 @@ def test_no_placement_leaves_the_page() -> None:
     for placement in plan.placements:
         assert placement.row >= 0
         assert placement.row + placement.row_span <= rows
-        # The masthead band is not a placement, so nothing may sit in it.
+        # The nameplate is not a placement, so nothing may sit in it.
         if placement.page == "A1":
-            assert placement.row >= MASTHEAD_ROWS + SECTION_BAND_ROWS
+            assert placement.row >= MASTHEAD_ROWS
 
 
 def test_an_item_that_cannot_fit_a_page_is_reported_not_placed() -> None:
@@ -197,7 +218,9 @@ def test_an_empty_block_places_nothing() -> None:
 # --- Pages -----------------------------------------------------------------
 
 
-def test_each_section_gets_its_own_letter() -> None:
+def test_a_section_starts_below_the_previous_one_on_the_same_sheet() -> None:
+    # A sheet is a sheet: two short sections share A1 instead of leaving a hole
+    # under the first (ADR-0018). The second keeps the sheet's letter.
     plan = place(
         sections=[
             _section("front", [_block("lead", _item())]),
@@ -207,15 +230,36 @@ def test_each_section_gets_its_own_letter() -> None:
         type_spec=SPEC,
         spans=[[12], [12]],
     )
+    assert [p.page for p in plan.placements] == ["A1", "A1"]
+    assert plan.page_count == 1
+    front, wire = plan.placements
+    assert wire.row > front.row
+
+
+def test_a_section_that_needs_a_new_page_takes_its_own_letter() -> None:
+    plan = place(
+        sections=[
+            # 360 words fills the front page's 29 usable rows, so the next
+            # section has no room and takes a sheet of its own.
+            _section("front", [_block("lead", _item(360))], pages=None),
+            _section("wire", [_block("all", _item(40))]),
+        ],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        spans=[[12], [12]],
+    )
     assert [p.page for p in plan.placements] == ["A1", "B1"]
     assert plan.page_count == 2
 
 
-def test_a_declared_page_budget_is_not_exceeded() -> None:
+def test_a_declared_page_count_is_a_floor_not_a_ceiling() -> None:
+    # A section finishes its stories (ADR-0019): `pages` is a floor, so a
+    # section that declares one page prints as many as its lead needs, and the
+    # lead is not marked as cut.
     blocks = [_block("lead", *[_item(40) for _ in range(30)])]
     plan = _place_one(blocks, [12], pages=1)
-    assert {p.page for p in plan.placements} == {"A1"}
-    assert len(plan.dropped) > 0
+    assert plan.page_count > 2
+    assert all(p.display.get("truncated") is None for p in plan.placements)
 
 
 def test_a_dynamic_section_grows_its_own_pages() -> None:
@@ -263,14 +307,16 @@ def test_the_lead_block_is_the_largest() -> None:
 def test_an_arrangement_that_keeps_more_items_wins() -> None:
     # The 4-column block is narrow enough to run past the page; the full-width
     # stack fits. Losing an item to a prettier arrangement is not allowed.
-    blocks = [_block("lead", _item(60)), _block("brief", *[_item(40) for _ in range(6)])]
+    # Five briefs: with body text set in three columns the same copy needs a
+    # little more height than one wide measure, so six would overflow the page.
+    blocks = [_block("lead", _item(60)), _block("brief", *[_item(40) for _ in range(5)])]
     plan = solve(
         sections=[_section("front", blocks)],
         geometry=PageGeometry(),
         type_spec=SPEC,
     )
     assert plan.dropped == ()
-    assert len(plan.placements) == 7
+    assert len(plan.placements) == 6
 
 
 def test_the_same_input_solves_to_the_same_page() -> None:
@@ -284,7 +330,10 @@ def test_every_block_records_its_lines() -> None:
     plan = _place_one([_block("lead", _item(40))], [12])
     placement = plan.placements[0]
     assert placement.row_span == placement.lines >= 1
-    assert placement.role == "main"
+    # The placement names the reading unit it was measured as, so the checker
+    # and the renderer read the composer's answer instead of re-deriving it.
+    # (`role` stays the drawing role the schema allows; the unit is in display.)
+    assert placement.display["unit"] == "lead"
 
 
 # --- Block assignment (what text one item carries) --------------------------

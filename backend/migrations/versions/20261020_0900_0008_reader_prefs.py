@@ -1,4 +1,4 @@
-"""the reader's settings belong to the user (ADR-0014, docs/reader-design.md §9).
+"""the reader's settings belong to the user (ADR-0014, docs/reader-rebuild-design.md (Persistence)).
 
 The reader keeps its view in `localStorage` today, which means a reader
 configures the paper again on every device. Settings are part of the reader's

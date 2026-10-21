@@ -9,8 +9,22 @@ from __future__ import annotations
 import uuid
 from itertools import pairwise
 
-from app.composition.layout import Block, BlockItem, PageGeometry, Section, solve
-from app.composition.typography import TypeSpec
+from app.composition.layout import (
+    PANEL_HEADER_ROWS,
+    ROLES,
+    Block,
+    BlockItem,
+    PageGeometry,
+    Section,
+    _part_runs,
+    _rows_per_block,
+    item_blocks,
+    place,
+    solve,
+    text_columns,
+)
+from app.composition.page_contract import FIGURE_MAX_ROWS
+from app.composition.typography import TypeSpec, lines_of
 
 _PARAGRAPH = "word " * 120
 
@@ -43,6 +57,21 @@ def _plan(block_count: int):
     )
 
 
+def test_oversized_later_block_does_not_publish_a_partial_story() -> None:
+    item = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=("short", "long " * 5000),
+    )
+    plan = solve(
+        sections=(Section(key="latest", blocks=(Block(key="lead", items=(item,)),), pages=None),),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(),
+    )
+    assert plan.placements == ()
+    assert plan.dropped == (item.item_version_id,)
+
+
 def test_a_story_taller_than_a_page_is_split_across_pages() -> None:
     plan = _plan(60)
 
@@ -67,6 +96,45 @@ def test_every_part_is_numbered_and_the_blocks_are_contiguous() -> None:
     assert parts[-1].block_end == 59
 
 
+def test_mixed_body_part_ranges_keep_images_and_lists_in_source_order() -> None:
+    body = [
+        {"kind": "paragraph", "text": "before"},
+        {"kind": "image", "url": "https://example.test/photo.jpg"},
+        {"kind": "list", "ordered": False, "items": ["first", "second"]},
+        {"kind": "paragraph", "text": "after"},
+    ]
+    blocks = item_blocks({"body": body})
+    assert len(blocks) == len(body)
+    assert blocks[1] == body[1]
+    assert blocks[2] == body[2]
+    item = BlockItem(item_version_id=uuid.uuid4(), text="", blocks=blocks)
+    plan = solve(
+        sections=(Section(key="latest", blocks=(Block(key="lead", items=(item,)),), pages=None),),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(),
+    )
+    parts = plan.placements
+    assert parts[0].block_start == 0
+    assert parts[-1].block_end == 3
+    assert sum(part.block_end - part.block_start + 1 for part in parts) == 4
+    assert sum(part.row_span for part in parts) >= 6, "the image must cost rows"
+
+
+def test_title_measures_with_a_supported_face_when_body_uses_inter() -> None:
+    item = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=({"kind": "paragraph", "text": "body"},),
+        title="A title",
+    )
+    plan = solve(
+        sections=(Section(key="latest", blocks=(Block(key="lead", items=(item,)),), pages=None),),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(family="inter"),
+    )
+    assert plan.placements[0].row_span >= 3
+
+
 def test_a_story_that_fits_is_a_single_part() -> None:
     plan = _plan(1)
 
@@ -75,3 +143,375 @@ def test_a_story_that_fits_is_a_single_part() -> None:
     assert plan.placements[0].parts == 1
     assert plan.placements[0].continues_on_page is None
     assert plan.placements[0].continued_from_page is None
+
+
+# --- The columnar page and media panels (ADR-0017) ---------------------------
+
+
+def test_a_wide_story_sets_its_body_in_two_columns() -> None:
+    item = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=tuple({"kind": "paragraph", "text": "word " * 40} for _ in range(6)),
+    )
+    wide = place(
+        sections=(Section(key="latest", blocks=(Block(key="lead", items=(item,)),), pages=None),),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(),
+        spans=[[12]],
+        masthead=False,
+    )
+    narrow = place(
+        sections=(Section(key="latest", blocks=(Block(key="lead", items=(item,)),), pages=None),),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(),
+        spans=[[6]],
+        masthead=False,
+    )
+    # The same copy in half the width needs more rows, not fewer.
+    # Six columns set one measure, not two: two columns there hold 19
+    # characters, below the contract's minimum measure (docs/page-contract.md).
+    assert text_columns(12) == 2
+    assert text_columns(6) == 1
+    assert text_columns(4) == 1
+    assert wide.placements[0].row_span < narrow.placements[0].row_span
+
+
+def test_a_continuation_takes_the_full_page_width() -> None:
+    # A story that starts in a narrow arrangement continues across the whole
+    # grid: the later page is its alone, and a wider column is what leaves a
+    # readable measure (docs/page-contract.md §3).
+    item = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=tuple({"kind": "paragraph", "text": _PARAGRAPH} for _ in range(40)),
+        title="A headline",
+    )
+    plan = place(
+        sections=(Section(key="latest", blocks=(Block(key="lead", items=(item,)),), pages=None),),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(),
+        spans=[[8]],
+        masthead=False,
+    )
+    first, *later = plan.placements
+    assert len(later) > 0, "the story must continue for this to test anything"
+    assert first.col_span == 8
+    assert {part.col_span for part in later} == {PageGeometry().columns}
+
+
+def test_a_picture_breaks_the_text_and_costs_its_box() -> None:
+    # A photograph prints across the story's whole measure and breaks the text:
+    # the paragraph above ends on a row boundary, the picture takes rows of its
+    # own, and the paragraph below starts fresh (docs/page-contract.md §6).
+    geometry, spec = PageGeometry(), TypeSpec()
+    span, columns = 12, text_columns(12)
+    with_picture = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=(
+            {"kind": "paragraph", "text": _PARAGRAPH},
+            {"kind": "image", "url": "https://example.test/photo-1200x800.jpg"},
+            {"kind": "paragraph", "text": _PARAGRAPH},
+        ),
+    )
+    rows = _rows_per_block(with_picture, span, geometry, spec, columns=columns)
+    measure = geometry.span_px(span)
+    box = min(measure * 800 // 1200, FIGURE_MAX_ROWS * spec.leading_px)
+    picture_rows = -(-box // spec.leading_px)
+    assert rows[1] == picture_rows, "the picture costs its box in page rows"
+    # The text above ends on a row boundary before the picture starts.
+    assert rows[0] == -(-(lines_of(_PARAGRAPH, spec) + 1) // columns)
+
+
+def test_a_divider_prints_as_a_line_not_a_photograph() -> None:
+    # A Substack divider (1503x65) is a decoration: it prints as a thin line,
+    # never inflated to the story's measure.
+    geometry, spec = PageGeometry(), TypeSpec()
+    divider = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=({"kind": "image", "url": "https://cdn.test/x_1503x65.png"},),
+    )
+    rows = _rows_per_block(divider, 12, geometry, spec, columns=text_columns(12))
+    assert rows == [1], "a divider is one row"
+    runs = _part_runs(
+        divider,
+        0,
+        0,
+        span=12,
+        columns=text_columns(12),
+        geometry=geometry,
+        spec=spec,
+        role=ROLES["story"],
+    )
+    assert [run["kind"] for run in runs] == ["inline"]
+
+
+def test_a_small_picture_is_never_inflated() -> None:
+    # A 120px icon prints at its own size, not stretched across the column.
+    geometry, spec = PageGeometry(), TypeSpec()
+    icon = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=({"kind": "image", "url": "https://cdn.test/logo-120x90.png"},),
+    )
+    runs = _part_runs(
+        icon,
+        0,
+        0,
+        span=12,
+        columns=text_columns(12),
+        geometry=geometry,
+        spec=spec,
+        role=ROLES["story"],
+    )
+    assert [run["kind"] for run in runs] == ["inline"]
+    rows = _rows_per_block(icon, 12, geometry, spec, columns=text_columns(12))
+    assert rows[0] <= 4, "an icon costs a few rows, not a box"
+
+
+def test_a_picture_the_renderer_cannot_size_still_spans() -> None:
+    # No dimensions in the payload or the URL: print the plate's box, so the
+    # page cannot be left with a hole where the picture was.
+    geometry, spec = PageGeometry(), TypeSpec()
+    unknown = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=({"kind": "image", "url": "https://example.test/photo.jpg"},),
+    )
+    runs = _part_runs(
+        unknown,
+        0,
+        0,
+        span=12,
+        columns=text_columns(12),
+        geometry=geometry,
+        spec=spec,
+        role=ROLES["story"],
+    )
+    kinds = [run["kind"] for run in runs]
+    assert "figure" in kinds
+    figure = next(run for run in runs if run["kind"] == "figure")
+    figure_rows = figure["rows"]
+    assert isinstance(figure_rows, int) and figure_rows > 1
+
+
+def test_two_stories_in_one_block_finish_one_before_the_next_starts() -> None:
+    # A catch-all block can hold more than one story. Unlike a rail, those
+    # stories cannot share a band: each runs onto pages of its own, and the
+    # first finishes before the second starts (a newspaper never interleaves).
+    def story(title: str) -> BlockItem:
+        return BlockItem(
+            item_version_id=uuid.uuid4(),
+            text="",
+            blocks=tuple({"kind": "paragraph", "text": _PARAGRAPH} for _ in range(24)),
+            title=title,
+        )
+
+    first, second = story("First"), story("Second")
+    plan = place(
+        sections=(
+            Section(
+                key="latest",
+                blocks=(Block(key="latest", items=(first, second)),),
+                pages=None,
+            ),
+        ),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(),
+        spans=[[12]],
+        masthead=False,
+    )
+    order = [placement.item_version_id for placement in plan.placements]
+    first_parts = [index for index, item in enumerate(order) if item == first.item_version_id]
+    second_parts = [index for index, item in enumerate(order) if item == second.item_version_id]
+    assert first_parts and second_parts
+    assert max(first_parts) < min(second_parts), "one story finishes before the next starts"
+
+
+def test_a_brief_points_at_the_page_where_its_story_prints() -> None:
+    # The front page is a shop window: a brief is one part and names the page
+    # where the same item prints in full (docs/page-contract.md §3).
+    version = uuid.uuid4()
+    brief = BlockItem(
+        item_version_id=version,
+        text="",
+        blocks=({"kind": "paragraph", "text": "One line of brief copy."},),
+        title="The story",
+    )
+    full = BlockItem(
+        item_version_id=version,
+        text="",
+        blocks=tuple({"kind": "paragraph", "text": _PARAGRAPH} for _ in range(24)),
+        title="The story",
+    )
+    lead = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=tuple({"kind": "paragraph", "text": _PARAGRAPH} for _ in range(40)),
+        title="The lead",
+    )
+    plan = place(
+        sections=(
+            Section(
+                key="front",
+                pages=1,
+                blocks=(
+                    Block(key="lead", items=(lead,), style="lead"),
+                    Block(key="rail", items=(brief,), style="brief"),
+                ),
+            ),
+            Section(
+                key="latest",
+                blocks=(Block(key="latest", items=(full,)),),
+                pages=None,
+            ),
+        ),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(),
+        spans=[[8, 4], [12]],
+        masthead=False,
+    )
+    teaser = next(p for p in plan.placements if p.block_key == "rail")
+    printed = next(p for p in plan.placements if p.block_key == "latest")
+    assert teaser.parts == 1, "a brief is atomic"
+    assert teaser.continues_on_page == printed.page
+    assert printed.part == 1
+
+
+def test_a_rail_shares_the_band_with_the_lead() -> None:
+    # The front page of the study: a lead story and a rail beside it. A story
+    # that continues must not take the band the rail needs on the same page.
+    story = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=tuple({"kind": "paragraph", "text": _PARAGRAPH} for _ in range(20)),
+        title="The lead",
+        summary="A deck under the headline.",
+        byline="By Someone",
+    )
+    rail = tuple(
+        BlockItem(
+            item_version_id=uuid.uuid4(),
+            text="",
+            blocks=({"kind": "paragraph", "text": "One line of brief copy goes here."},),
+            title=f"Brief {index}",
+        )
+        for index in range(4)
+    )
+    plan = place(
+        sections=(
+            Section(
+                key="front",
+                pages=1,
+                blocks=(
+                    Block(key="lead", items=(story,), style="lead"),
+                    Block(key="rail", items=rail, style="brief"),
+                ),
+            ),
+        ),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(),
+        spans=[[8, 4]],
+        masthead=False,
+    )
+    assert not plan.dropped, "the rail prints beside the lead, not after it"
+    lead_span_one = plan.placements[0]
+    rail_parts = [part for part in plan.placements if part.block_key == "rail"]
+    assert lead_span_one.col_span == 8
+    assert {part.page for part in rail_parts} == {lead_span_one.page}
+    assert all(part.col_span == 4 and part.col == 8 for part in rail_parts)
+    assert all(part.row >= lead_span_one.row for part in rail_parts), "the rail sits in the band"
+    # The story continues at full width, on pages of its own.
+    later = [part for part in plan.placements if part.item_version_id == story.item_version_id]
+    assert len(later) > 1
+    assert {part.col_span for part in later[1:]} == {PageGeometry().columns}
+
+
+def test_a_jump_line_is_charged_only_when_a_story_splits() -> None:
+    def first_part(item: BlockItem) -> tuple[int, list[int], int]:
+        plan = place(
+            sections=(
+                Section(key="latest", blocks=(Block(key="lead", items=(item,)),), pages=None),
+            ),
+            geometry=PageGeometry(),
+            type_spec=TypeSpec(),
+            spans=[[12]],
+            masthead=False,
+        )
+        part = plan.placements[0]
+        # The item opens the paper, so it prints the lead role the solver used.
+        rows = _rows_per_block(
+            item, 12, PageGeometry(), TypeSpec(), columns=text_columns(12), role=ROLES["lead"]
+        )
+        return part.row_span, rows[part.block_start : part.block_end + 1], part.part
+
+    whole = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=tuple({"kind": "paragraph", "text": _PARAGRAPH} for _ in range(2)),
+        title="A headline",
+    )
+    split = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=tuple({"kind": "paragraph", "text": _PARAGRAPH} for _ in range(8)),
+        title="A headline",
+    )
+    # A story that fits on one page prints no jump line, so it pays no row for
+    # one. A story that continues prints "Continued on A2" and pays for it.
+    whole_span, whole_rows, _ = first_part(whole)
+    assert whole_span == sum(whole_rows)
+    split_span, split_rows, _ = first_part(split)
+    assert split_span == sum(split_rows) + 1, "a split part pays for its jump line"
+
+
+def test_a_heading_is_measured_in_the_bold_face_it_prints() -> None:
+    # Blocks.svelte sets a heading in the headline face at bold. This heading
+    # breaks at a line boundary in bold but not in the body weight, so the two
+    # measurements disagree and the test can tell them apart.
+    text = "before hard private preview beside dawn recon beside press motion neighborhood egret"
+    rail = 4  # a rail is one column of the grid: 216px at A4
+    assert text_columns(rail) == 1
+    assert lines_of(text, TypeSpec(column_px=216)) < lines_of(
+        text, TypeSpec(column_px=216, weight=700)
+    )
+
+    heading = BlockItem(
+        item_version_id=uuid.uuid4(), text="", blocks=({"kind": "heading", "text": text},)
+    )
+    body = BlockItem(
+        item_version_id=uuid.uuid4(), text="", blocks=({"kind": "paragraph", "text": text},)
+    )
+    heading_rows = sum(_rows_per_block(heading, rail, PageGeometry(), TypeSpec(), columns=1))
+    body_rows = sum(_rows_per_block(body, rail, PageGeometry(), TypeSpec(), columns=1))
+    assert heading_rows > body_rows, "a heading is measured bold, not as running text"
+
+
+def test_a_media_panel_places_picture_tiles_with_a_header() -> None:
+    tiles = tuple(
+        BlockItem(item_version_id=uuid.uuid4(), text="", title=f"Video {n}") for n in range(3)
+    )
+    plan = place(
+        sections=(
+            Section(
+                key="front",
+                blocks=(Block(key="watch", items=tiles, media="video"),),
+                pages=None,
+            ),
+        ),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(),
+        spans=[[12]],
+        masthead=False,
+    )
+    assert len(plan.placements) == 3
+    assert {p.role for p in plan.placements} == {"tile"}
+    assert {p.block_key for p in plan.placements} == {"watch"}
+    # One row of three tiles, side by side, below the reserved panel header.
+    # (The page starts at row 0: masthead=False and the paper's first page
+    # carries no section band.)
+    assert {p.row for p in plan.placements} == {PANEL_HEADER_ROWS}
+    assert sorted(p.col for p in plan.placements) == [0, 4, 8]
+    assert all(p.col_span == 4 for p in plan.placements)

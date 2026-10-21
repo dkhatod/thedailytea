@@ -685,11 +685,47 @@ async def test_the_same_part_twice_is_rejected(session: AsyncSession) -> None:
         text(
             "INSERT INTO edition_items"
             " (edition_id, section_key, position, item_version_id, reasons, user_id,"
-            "  part, parts, block_start, block_end)"
-            " VALUES (:e, 'front', 1, :v, CAST(:r AS jsonb), :u, 1, 2, 0, 2)"
+            "  part, parts, block_start, block_end, block_key)"
+            " VALUES (:e, 'front', 1, :v, CAST(:r AS jsonb), :u, 1, 2, 0, 2, 'lead')"
         ),
         {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
     )
+
+
+async def test_one_part_in_two_blocks_is_the_teaser_and_its_story(
+    session: AsyncSession,
+) -> None:
+    """A front-page teaser and the full story it points at are two placements of
+    one item, each part 1, in different blocks (docs/page-contract.md §3)."""
+    user_id = await make_user(session)
+    ids = await _seed_paper(session, user_id)
+    first_row = await _insert_placement(
+        session,
+        edition_id=ids["edition_id"],
+        user_id=user_id,
+        version_id=ids["version_id"],
+        position=0,
+        block_key="rail",
+        part=1,
+        parts=1,
+        block_start=0,
+        block_end=0,
+    )
+    second_row = await _insert_placement(
+        session,
+        edition_id=ids["edition_id"],
+        user_id=user_id,
+        version_id=ids["version_id"],
+        position=1,
+        page="B1",
+        block_key="latest",
+        part=1,
+        parts=1,
+        block_start=0,
+        block_end=2,
+    )
+    assert first_row is not None
+    assert second_row is not None
 
 
 async def test_a_split_part_must_name_its_blocks(session: AsyncSession) -> None:

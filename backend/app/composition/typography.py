@@ -111,9 +111,28 @@ def uncovered(text: str, spec: TypeSpec) -> set[str]:
     return {ch for ch in text if ord(ch) not in table}
 
 
+# The letters whose average advance defines "a character" when a page's measure
+# is stated in characters (docs/page-contract.md, minimum measure).
+_LOWER = "abcdefghijklmnopqrstuvwxyz"
+
+
 def _char_capacity(spec: TypeSpec) -> int:
     """Column width in milli-px: the budget one line may spend."""
     return spec.column_px * _MILLI
+
+
+def measure_chars(spec: TypeSpec, column_px: int | None = None) -> int:
+    """Characters one line holds at this face and size, by average lowercase width.
+
+    A measure is a fact of the printed face, not a guess: the metric table the
+    composer already uses for line counts gives the average advance, and the
+    page contract's minimum measure is checked against this number. The mean is
+    of the lowercase alphabet, so a line of ordinary prose is what it describes.
+    """
+    table = _widths(spec.family, spec.weight)
+    width = column_px if column_px is not None else spec.column_px
+    mean_milli = sum(table.get(ord(ch), FALLBACK_MILLI_EM) for ch in _LOWER) / len(_LOWER)
+    return int(width * _MILLI // (mean_milli * spec.size_px))
 
 
 def _px(milli_px: int) -> int:
@@ -193,3 +212,28 @@ def measure(text: str, spec: TypeSpec) -> Measurement:
 def lines_of(text: str, spec: TypeSpec) -> int:
     """Convenience for the layout solve, which mostly needs the count."""
     return measure(text, spec).lines
+
+
+def clip_to_lines(text: str, spec: TypeSpec, max_lines: int) -> tuple[str, int]:
+    """The longest whole-word prefix that fits `max_lines` lines, plus " …".
+
+    The page contract's reading units are defined by a line maximum, so the
+    truncation is a measurement, not a character count. Returns the string and
+    the lines it occupies, so a caller can charge exactly what prints.
+    """
+    if not text or max_lines <= 0:
+        return "", 0
+    if lines_of(text, spec) <= max_lines:
+        return text, lines_of(text, spec)
+    low, high = 0, len(text)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if lines_of(f"{text[:middle].rstrip()} …", spec) <= max_lines:
+            low = middle
+        else:
+            high = middle - 1
+    prefix = text[:low]
+    if " " in prefix:
+        prefix = prefix[: prefix.rfind(" ")]
+    clipped = f"{prefix.rstrip()} …" if prefix.strip() else ""
+    return clipped, lines_of(clipped, spec)

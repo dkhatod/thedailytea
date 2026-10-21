@@ -21,7 +21,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.layout import MASTHEAD_ROWS, SECTION_BAND_ROWS
+from app.composition.layout import MASTHEAD_ROWS
 from app.db import Database
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.support import app_settings, make_user
@@ -480,8 +480,8 @@ async def test_compose_advances_next_compose_at(session: AsyncSession) -> None:
 
 _PLACEMENT = (
     "SELECT page, row, col, col_span, row_span, block_key, role, part, parts,"
-    " block_start, block_end, lines, reasons FROM edition_items WHERE edition_id = :id"
-    " ORDER BY section_key, position"
+    " block_start, block_end, lines, reasons, display FROM edition_items"
+    " WHERE edition_id = :id ORDER BY section_key, position"
 )
 
 
@@ -521,19 +521,50 @@ async def test_compose_stores_where_each_item_sits(session: AsyncSession) -> Non
     assert len(items) == 1
     item = items[0]
     assert item["page"] == "A1"
-    # Rows are page rows: the masthead is drawn above the first block.
-    assert (item["row"], item["col"]) == (MASTHEAD_ROWS + SECTION_BAND_ROWS, 0)
+    # Rows are page rows: the masthead is drawn above the first block, and the
+    # paper's first page carries no section band (docs/page-contract.md §7).
+    assert (item["row"], item["col"]) == (MASTHEAD_ROWS, 0)
     assert item["col_span"] == 12
     assert item["row_span"] == item["lines"] >= 1
     assert item["block_key"] == "lead"
     assert item["role"] == "main"
+    # The reading unit is stored with the placement; `role` is the drawing role
+    # the schema allows (main, filler, pull_quote).
+    assert item["display"]["unit"] == "lead"
     assert (item["part"], item["parts"]) == (1, 1)
     # A whole story prints every block of its text, and says so.
     assert (item["block_start"], item["block_end"]) == (0, 0)
     assert "placed_by_block" in {reason["code"] for reason in item["reasons"]}
 
 
-async def test_each_section_prints_on_its_own_page(session: AsyncSession) -> None:
+async def test_unplaceable_story_is_cut_truthfully_not_as_a_cap(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="huge",
+        title="A short opening and an unsplittable block",
+        url="https://a.example/huge",
+        published_at=NOW - timedelta(hours=1),
+        payload={
+            "body": [
+                {"kind": "paragraph", "text": "short"},
+                {"kind": "paragraph", "text": "unbroken " * 5000},
+            ]
+        },
+    )
+    edition = await _compose(session, profile)
+    assert await _rows(session, _PLACEMENT, id=edition) == []
+    cuts = await _rows(
+        session, "SELECT reasons FROM edition_cuts WHERE edition_id = :id", id=edition
+    )
+    assert len(cuts) == 1
+    assert cuts[0]["reasons"][0]["code"] == "cut_unplaceable"
+
+
+async def test_a_short_section_shares_the_sheet_above_it(session: AsyncSession) -> None:
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha", "beta"])
     await seed_item(
@@ -557,10 +588,12 @@ async def test_each_section_prints_on_its_own_page(session: AsyncSession) -> Non
     edition = await _compose(session, profile)
 
     items = await _rows(session, _PLACEMENT, id=edition)
-    page_of = {item["block_key"]: item["page"] for item in items}
-    # The fixture layout has two sections, so the second starts a new letter.
-    assert page_of == {"lead": "A1", "more": "B1"}
+    placed = {item["block_key"]: (item["page"], item["row"]) for item in items}
+    # Two short sections share one sheet instead of leaving a hole under the
+    # first (ADR-0018): the second prints below it, not on a page of its own.
+    assert {key: page for key, (page, _) in placed.items()} == {"lead": "A1", "more": "A1"}
+    assert placed["more"][1] > placed["lead"][1]
     edition_row = (
         await _rows(session, "SELECT page_count FROM editions WHERE id = :id", id=edition)
     )[0]
-    assert edition_row["page_count"] == 2
+    assert edition_row["page_count"] == 1
