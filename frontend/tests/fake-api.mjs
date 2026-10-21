@@ -6,12 +6,45 @@
  * cookie and 404 for anything it does not know. One list page holds one
  * edition on purpose, so the loader's paging is exercised.
  *
+ * It also answers `GET`/`PUT /v1/profiles/{id}/schedule` (TASK-U0003) from
+ * in-memory state. It does not compute slots (the backend tests own that): a
+ * `PUT` returns a fixed `next_compose_at`. `SETTINGS_PROFILE` is a second
+ * paper the settings test may change, so it cannot disturb the edition tests.
+ *
  *   node tests/fake-api.mjs        # listens on FAKE_API_PORT (default 4180)
  */
 import http from 'node:http';
 
 const PORT = Number(process.env.FAKE_API_PORT ?? 4180);
 export const PROFILE = '00000000-0000-4000-8000-000000000001';
+export const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000002';
+
+const schedules = {
+	[PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[SETTINGS_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	}
+};
+// What a PUT answers with: Saturday 2026-10-17 09:30 in New York.
+const NEXT_AFTER_PUT = '2026-10-17T13:30:00Z';
+
+async function readJson(req) {
+	let raw = '';
+	for await (const chunk of req) raw += chunk;
+	try {
+		return JSON.parse(raw);
+	} catch {
+		return null;
+	}
+}
 
 const reason = (alias) => [
 	{ kind: 'included', code: 'matched_feed', params: { alias } },
@@ -117,7 +150,7 @@ function send(res, status, body) {
 	res.end(JSON.stringify(body));
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
 	if (url.pathname === '/healthz') return send(res, 200, { status: 'ok' });
 	if (!(req.headers.cookie ?? '').includes('tdt_session=')) {
@@ -128,6 +161,27 @@ const server = http.createServer((req, res) => {
 		if (list[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
 		const page = PAGES[url.searchParams.get('cursor') ?? ''];
 		return page ? send(res, 200, page) : send(res, 400, { code: 'invalid_cursor' });
+	}
+	const schedule = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/schedule$/);
+	if (schedule && schedules[schedule[1]]) {
+		const id = schedule[1];
+		if (req.method === 'GET') return send(res, 200, schedules[id]);
+		if (req.method === 'PUT') {
+			const body = await readJson(req);
+			const ok =
+				body &&
+				Array.isArray(body.days) &&
+				body.days.length > 0 &&
+				/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time ?? '');
+			if (!ok) return send(res, 422, { code: 'validation_error' });
+			schedules[id] = {
+				...schedules[id],
+				days: [...new Set(body.days)].sort((a, b) => a - b),
+				time: body.time,
+				next_compose_at: NEXT_AFTER_PUT
+			};
+			return send(res, 200, schedules[id]);
+		}
 	}
 	const detail = url.pathname.match(/^\/v1\/editions\/([^/]+)$/);
 	if (detail && req.method === 'GET') {

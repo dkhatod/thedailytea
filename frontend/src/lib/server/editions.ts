@@ -12,7 +12,8 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { EditionDetailDto, EditionListDto, EditionSummaryDto } from '../api/editions';
 import { editionLink, neighbours, toEdition } from '../layout/adapt';
-import type { EditionPageData } from '../layout/types';
+import type { EditionPageData, NextEdition } from '../layout/types';
+import type { PaperSchedule } from '../paper/schedule';
 import { readerPath } from '../paper/routes';
 import { FIXTURES } from './fixtures';
 
@@ -127,14 +128,42 @@ export async function loadEdition(
 	const found = await findEdition(reader, token, slug, number);
 	if (!found) error(404, 'Edition not found');
 
-	const detail = await getJson<EditionDetailDto>(reader, token, `/v1/editions/${found.match.id}`);
+	const [detail, nextEdition] = await Promise.all([
+		getJson<EditionDetailDto>(reader, token, `/v1/editions/${found.match.id}`),
+		readNextEdition(reader, token, slug)
+	]);
 	return {
 		slug,
 		edition: toEdition(detail),
 		editions: found.newest.map((s) => editionLink(s)),
 		hasMore: found.hasMore,
+		nextEdition,
 		...neighbours(found.seen, number)
 	};
+}
+
+/**
+ * The paper's next scheduled edition. A side line, not the page: any failure
+ * leaves it out instead of failing the edition.
+ */
+async function readNextEdition(
+	reader: Reader,
+	token: string,
+	paperId: string
+): Promise<NextEdition | null> {
+	try {
+		const response = await reader.fetch(
+			`${baseUrl()}/v1/profiles/${encodeURIComponent(paperId)}/schedule`,
+			{ headers: { cookie: `${SESSION_COOKIE}=${token}` } }
+		);
+		if (!response.ok) return null;
+		const schedule = (await response.json()) as PaperSchedule;
+		return schedule.next_compose_at
+			? { at: schedule.next_compose_at, timezone: schedule.timezone }
+			: null;
+	} catch {
+		return null;
+	}
 }
 
 function shiftDay(localDate: string, days: number): string {
