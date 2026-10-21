@@ -10,6 +10,7 @@
 	 */
 	import type { BodyBlock, EditionItem } from '../layout/types';
 	import Media from '../renderers/Media.svelte';
+	import { adBlockIndexes } from './adFilter';
 	import { axisOfDelta, feedRun, TURN_TRAVEL, type GestureRun } from './gestures';
 	import { segmentBlock, type Mark } from './marks';
 	import { readBlockSelection, selectBlockContents } from './selection';
@@ -101,6 +102,18 @@
 
 	function marksFor(index: number): Mark[] {
 		return marks.filter((mark) => mark.blockIndex === index);
+	}
+
+	/**
+	 * Ad and CTA blocks the paper never printed (TASK-DK0042). Hidden, never
+	 * removed: the stored index is what a mark anchors to (ADR-0014), so the
+	 * blocks that print keep their own `data-block-index`.
+	 */
+	const hidden = $derived(adBlockIndexes(item.body ?? []));
+
+	/** A mark outlives the filter: a block the reader marked always prints. */
+	function isHidden(index: number): boolean {
+		return hidden.has(index) && marksFor(index).length === 0;
 	}
 
 	$effect(() => {
@@ -450,7 +463,9 @@
 
 			<div class="body">
 				{#each item.body ?? [] as block, index (index)}
-					{#if isMarkable(block)}
+					{#if isHidden(index)}
+						<!-- An ad or a promo tail: the paper never printed it, and neither does the reader. -->
+					{:else if isMarkable(block)}
 						{@const content = 'text' in block ? block.text : ''}
 						<svelte:element
 							this={blockTag(block)}

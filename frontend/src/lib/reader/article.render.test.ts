@@ -33,6 +33,11 @@ const MARK: Mark = {
 	note: 'Worth remembering.'
 };
 
+/** The rendered text with tags and Svelte's comment markers removed. */
+function plain(html: string): string {
+	return html.replace(/<[^>]*>/g, '');
+}
+
 const props = {
 	item: ITEM,
 	marks: [MARK],
@@ -72,6 +77,70 @@ describe('the article reader', () => {
 		const body = render(ArticleReader, { props }).body;
 		expect(body).toContain('href="https://example.com/story"');
 		expect(body).toContain('Read at source');
+	});
+
+	it('hides the ad and promo blocks the paper never prints', () => {
+		const body = render(ArticleReader, {
+			props: {
+				...props,
+				marks: [],
+				item: {
+					...ITEM,
+					body: [
+						{ kind: 'paragraph', text: 'The opening paragraph of the story.' },
+						{ kind: 'paragraph', text: 'Sponsor a Newsletter' },
+						{ kind: 'paragraph', text: 'Subscribe to The Ankler' },
+						{
+							kind: 'image',
+							url: 'https://x.test/Plaid-Mock--1100x100---21-.png',
+							alt: 'The states come for OpenAI'
+						}
+					]
+				}
+			}
+		}).body;
+		expect(body).toContain('opening paragraph of the story');
+		expect(body).not.toContain('Sponsor a Newsletter');
+		expect(body).not.toContain('Subscribe to The Ankler');
+		expect(body).not.toContain('1100x100');
+	});
+
+	it('keeps story prose that merely mentions a sponsor or a subscription', () => {
+		const body = render(ArticleReader, {
+			props: {
+				...props,
+				item: {
+					...ITEM,
+					body: [
+						{ kind: 'paragraph', text: 'Sponsored content must be labelled, the regulators said.' },
+						{ kind: 'paragraph', text: 'The subscription economy reshapes how we watch television.' },
+						{ kind: 'paragraph', text: 'The plot, the cast, and the quiet ending all land.' }
+					]
+				}
+			}
+		}).body;
+		expect(plain(body)).toContain('Sponsored content must be labelled');
+		expect(plain(body)).toContain('subscription economy');
+	});
+
+	it('keeps a hidden block visible when the reader has marked it', () => {
+		const marked: Mark = { ...MARK, blockIndex: 1, quote: 'Subscribe' };
+		const body = render(ArticleReader, {
+			props: {
+				...props,
+				marks: [marked],
+				item: {
+					...ITEM,
+					body: [
+						{ kind: 'paragraph', text: 'The opening paragraph of the story.' },
+						{ kind: 'paragraph', text: 'Subscribe now' },
+						{ kind: 'paragraph', text: 'The plot, the cast, and the quiet ending all land.' }
+					]
+				}
+			}
+		}).body;
+		expect(body).toContain('data-block-index="1"');
+		expect(plain(body)).toContain('Subscribe now');
 	});
 
 	it('carries the theme and font as state, so the palette moves together', () => {

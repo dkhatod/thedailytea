@@ -73,11 +73,41 @@ const ANCHORS: RegExp[] = [
 /** An image block is an ad when its alt says so (short alts only). */
 const AD_ALT = /\b(sponsored|sponsorship|advertisement|advert|promo|commercial)\b/i;
 
+/**
+ * A picture this wide against its height is a strip, not a photograph: a banner
+ * ad or a section divider. The composer draws one as a thin line, never as a
+ * picture (page_contract.figure_kind: `RULE_MIN_ASPECT`), so the reader must not
+ * inflate it to the column measure either.
+ */
+const BANNER_MIN_ASPECT = 8;
+/** `1503x65` in a file name or a CDN path. Anchored on the last path segment. */
+const DIMENSIONS = /(\d{2,5})x(\d{2,5})(?=[^0-9x]|$)/;
+/** A divider that states no size at all: its name is the only hint there is. */
+const DECORATION = /line-?break|divider|separator|ornament|flourish/i;
+
 function textOf(block: BodyBlock): string | null {
 	if (block.kind === 'paragraph' || block.kind === 'heading' || block.kind === 'quote') {
 		return block.text;
 	}
 	return null;
+}
+
+/** The picture's source size: the stated one, else the size its URL names. */
+function imageSize(block: Extract<BodyBlock, { kind: 'image' }>): [number, number] | null {
+	const { width, height } = block;
+	if (typeof width === 'number' && typeof height === 'number' && width > 0 && height > 0) {
+		return [width, height];
+	}
+	const path = block.url.split('?', 1)[0].split('/').pop() ?? '';
+	const match = DIMENSIONS.exec(path);
+	return match ? [Number(match[1]), Number(match[2])] : null;
+}
+
+/** True for a banner strip or a divider: a decoration, never a photograph. */
+function isStrip(block: Extract<BodyBlock, { kind: 'image' }>): boolean {
+	const size = imageSize(block);
+	if (size) return size[0] / size[1] >= BANNER_MIN_ASPECT;
+	return DECORATION.test(block.url.split('?', 1)[0].split('/').pop() ?? '');
 }
 
 /** True when one of `patterns` matches `text`. */
@@ -98,6 +128,7 @@ export function adBlockIndexes(blocks: readonly BodyBlock[]): Set<number> {
 		if (block.kind === 'image') {
 			const alt = block.alt ?? '';
 			if (alt.length > 0 && alt.length <= 80 && AD_ALT.test(alt)) hidden.add(index);
+			else if (isStrip(block)) hidden.add(index);
 			return;
 		}
 		const text = textOf(block);

@@ -90,6 +90,37 @@ describe('adBlockIndexes', () => {
 		expect(hidden.has(3)).toBe(false);
 	});
 
+	it('hides the banner strips that are not pictures, keeps real photographs', () => {
+		// The stored bodies of this edition's sources carry ad mocks and section
+		// dividers as images: `Plaid-Mock--1100x100---21-.png`, `..._1503x65.png`,
+		// `floating_linebreak_600px-1.png`. A strip is not a photograph.
+		const blocks: BodyBlock[] = [
+			p('The story opens with a walk through the server room.'),
+			{ kind: 'image', url: 'https://x.test/Plaid-Mock--1100x100---21-.png', alt: 'The states come for OpenAI' },
+			{ kind: 'image', url: 'https://x.test/2F1d4aad9d-b03f-4ee2-8218-fa87cd971ab8_1503x65.png' },
+			{ kind: 'image', url: 'https://x.test/floating_linebreak_600px-1.png', alt: 'A divider' },
+			{ kind: 'image', url: 'https://x.test/969c1e39-4535-45ad-a528-f0e6b3a793c6_1500x1987.png' },
+			{ kind: 'image', url: 'https://x.test/river.png', alt: 'A river at dusk' }
+		];
+		const hidden = adBlockIndexes(blocks);
+		expect(hidden.has(1)).toBe(true); // 1100x100 mock ad
+		expect(hidden.has(2)).toBe(true); // 1503x65 divider
+		expect(hidden.has(3)).toBe(true); // a divider that states only its name
+		expect(hidden.has(4)).toBe(false); // a real picture, 1500x1987
+		expect(hidden.has(5)).toBe(false); // a real picture, no stated size
+	});
+
+	it('takes the stated picture size over the size in its name', () => {
+		const blocks: BodyBlock[] = [
+			p('A paragraph of the story.'),
+			{ kind: 'image', url: 'https://x.test/1503x65.png', width: 1200, height: 800, alt: 'A river' },
+			{ kind: 'image', url: 'https://x.test/banner.png', width: 1100, height: 100, alt: 'A river' }
+		];
+		const hidden = adBlockIndexes(blocks);
+		expect(hidden.has(1)).toBe(false);
+		expect(hidden.has(2)).toBe(true);
+	});
+
 	it('treats the tail as the last 40% of the body', () => {
 		// The same CTA in the middle of a long body is not hidden: precision
 		// first, because a mid-article paragraph may quote or discuss one.
