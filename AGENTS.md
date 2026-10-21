@@ -14,26 +14,19 @@ Extensible without rewrites, Lean — in priority order. Full text:
 
 ## The 6 Laws of Agentic Engineering
 1. **Code > Prompting.** If a task is deterministic (sort, filter, parse,
-   calculate), write code. The LLM reasons; code executes.
-2. **Junior-dev model.** You are fast but careless. Prove your work with tests.
-   Never merge without verification.
+   calculate), write code. The LLM reasons; code executes
+2. **Junior-dev model.** You are fast but careless. Prove your work with tests and linter.
 3. **Subtractive context.** Bigger context = context rot. Do not ask for file
-   dumps. Use `grep`/`read_file` to pull exactly what you need. Example: to find
-   a function, use `grep -n 'def my_function' path/`, not a full file read.
+   dumps. Use `grep`/`read_file` to pull exactly what you need.
 4. **Externalize state.** Chat history is volatile. Durable state lives in Git
-   and `harness/tasks/`. Update your task file's terminal status before stopping.
-5. **Sensors over guides.** Reading a rule is not proof. Running the linter and
-   tests is proof.
-6. **Be proactive, communicate effectively.** Ask clarifying questions. Use
+   and `harness/tasks/`. Update your task file's terminal status before stopping
+5. **Be proactive, communicate effectively.** Ask clarifying questions. Use
    ASD-STE100 as a guide for responses. Short sentences, active voice, consistent
    terminology. Relax vocabulary rules when they make explanations awkward.
-   Preserve technical precision and uncertainty.
-   Before acting on a decision that changes user-facing scope, design
-   direction, or shared rules, ask for permission: present the options with
-   a one-line tradeoff each and a recommendation. The user decides; proceed
-   only after confirmation.
+   Preserve technical precision and uncertainty. Discuss design and tradeoffs.
+6. **Keep code modular & maintainable**; aim for "production holy grail" repo
 
-## Hard invariants (do not violate)
+## Hard invariants
 
 Each invariant names the file that owns it. When a file and this list disagree,
 the file wins.

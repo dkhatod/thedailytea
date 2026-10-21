@@ -178,3 +178,11 @@ Always use runes mode for new code, and avoid features that have more modern rep
 - use classes with `$state` fields to share reactivity between components, instead of using stores
 - use `{@attach ...}` instead of `use:action`
 - use clsx-style arrays and objects in `class` attributes, instead of the `class:` directive
+
+**Best Practices**
+
+1) Feature-based project structure: Organize SvelteKit applications by feature domains rather than file types. Group related components, stores, and routes under a common feature directory to improve discoverability and reduce cross-module coupling.
+
+2) Keep stores focused and composable: Write small, single-purpose stores that can be composed together. Use the readable and derived store types for computed values, and prefer the context API (setContext/getContext) over prop drilling in deeply nested component trees.
+
+3) Embrace progressive enhancement: Build core functionality that works without JavaScript, then layer on interactivity with Svelte's client-side features. SvelteKit's use:enhance and form actions make this pattern straightforward.
