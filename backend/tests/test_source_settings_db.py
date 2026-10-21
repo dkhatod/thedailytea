@@ -92,6 +92,8 @@ async def test_get_returns_schema_and_config(
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["plugin_id"] == "rss"
+    assert body["tags"] == ["substack"]
+    assert body["health"] == "unknown"  # not fetched yet
     assert body["config"] == {"url": added["feed_url"]}
     assert body["config_schema"]["properties"]["url"]["readOnly"] is True
     assert body["secrets"] == {}

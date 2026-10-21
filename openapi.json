@@ -1713,6 +1713,17 @@
             "type": "string",
             "title": "Plugin Id"
           },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "health": {
+            "type": "string",
+            "title": "Health"
+          },
           "config_schema": {
             "additionalProperties": true,
             "type": "object",
@@ -1736,6 +1747,8 @@
           "id",
           "name",
           "plugin_id",
+          "tags",
+          "health",
           "config_schema",
           "config",
           "secrets"

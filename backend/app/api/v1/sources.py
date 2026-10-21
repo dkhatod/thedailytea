@@ -84,6 +84,10 @@ class SourceSettingsOut(BaseModel):
     id: uuid.UUID
     name: str
     plugin_id: str
+    # About the source, shown read-only beside its settings.
+    tags: list[str]
+    # unknown | ok | degraded | failed (docs/plugins.md §6)
+    health: str
     # The plugin's config.schema.json: drives the form and the JSON editor.
     config_schema: dict[str, Any]
     # The non-secret config.
@@ -109,6 +113,8 @@ def _settings_out(settings: SourceSettings) -> SourceSettingsOut:
         id=source.id,
         name=source.name,
         plugin_id=source.plugin_id,
+        tags=source.tags,
+        health=source.health,
         config_schema=settings.schema,
         config=source.config,
         secrets={name: SecretStatus(set=is_set) for name, is_set in settings.secrets_set.items()},

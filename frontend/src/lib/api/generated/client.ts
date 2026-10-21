@@ -528,6 +528,10 @@ export interface components {
             name: string;
             /** Plugin Id */
             plugin_id: string;
+            /** Tags */
+            tags: string[];
+            /** Health */
+            health: string;
             /** Config Schema */
             config_schema: {
                 [key: string]: unknown;
