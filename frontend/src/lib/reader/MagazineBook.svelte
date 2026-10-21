@@ -20,7 +20,7 @@
 		pages: DrawnPage[];
 		grid: PageBox;
 		targetKey: string | null;
-		onOpen: (index: number) => void;
+		onOpen: (index: number, el: HTMLElement) => void;
 		onFollow: (page: string) => void;
 	}
 	let { flip, cover, narrow, pageSize, book, spread, edition, pages, grid, targetKey, onOpen, onFollow }: Props =

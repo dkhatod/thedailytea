@@ -29,12 +29,14 @@
 </script>
 
 {#each sheets as sheet (sheet.key)}
-	{@const page = pages[pageIndex(sheet.key)]}
-	{#if page}
-		<div
-			class:glide
-			style="position: absolute; left: {sheet.x}px; top: {sheet.y}px;"
-		>
+		{@const page = pages[pageIndex(sheet.key)]}
+		{#if page}
+			<!-- Positioned by transform, not left/top: animating left/top
+would lay the whole desk out on every frame of the glide.				-->
+			<div
+class:glide
+style="position: absolute; left: 0; top: 0; transform: translate3d({sheet.x}px, {sheet.y}px, 0);"
+			>
 			<PlacedSheet
 				{page}
 				{edition}
@@ -62,9 +64,12 @@
 
 <style>
 	/* The reading-layout reflow must glide at the same speed the camera
-		tweens, or the page under the pointer jumps while the zoom runs. */
+		tweens, or the page under the pointer jumps while the zoom runs.
+		Transform-only: a left/top transition reflows the whole desk every
+		frame, which is what made the gallery zoom-out stutter. */
 	.glide {
-		transition: left 420ms cubic-bezier(0.16, 0.84, 0.3, 1), top 420ms cubic-bezier(0.16, 0.84, 0.3, 1);
+		transition: transform 420ms cubic-bezier(0.16, 0.84, 0.3, 1);
+		will-change: transform;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.glide {

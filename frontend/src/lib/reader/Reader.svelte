@@ -432,6 +432,7 @@
 
 	function onGallery() {
 		interacted = true;
+		cancelCoverOpen();
 		if (inGallery()) returnFromGallery();
 		else goShelf();
 	}
@@ -466,21 +467,46 @@
 		flash(`${MODE_LABEL[next]} mode`);
 	}
 
-	function openFromCover(index: number) {
+	function openFromCover(index: number, el?: HTMLElement | null) {
 		const target = groupFor(index);
-		if (target === 0) {
-			// Choosing page 1 is opening the magazine, so the cover folds onto the
-			// title opening instead of cutting to it.
-			turn(1);
+		cancelCoverOpen();
+		const open = () => {
+			coverOpenTimer = undefined;
+			if (!cover) return;
+			if (target === 0) {
+				// Choosing page 1 is opening the magazine, so the cover folds onto
+				// the title opening instead of cutting to it.
+				turn(1);
+				return;
+			}
+			// Any later page is a jump, and a jump does not pretend to be a turn.
+			cover = false;
+			stop = 'group';
+			gi = target;
+			clearEdge();
+			clearPull();
+			requestAnimationFrame(() => moveTo(frameGroup(gi)));
+		};
+		if (!el || reduced) {
+			open();
 			return;
 		}
-		// Any later page is a jump, and a jump does not pretend to be a turn.
-		cover = false;
-		stop = 'group';
-		gi = target;
-		clearEdge();
-		clearPull();
-		requestAnimationFrame(() => moveTo(frameGroup(target)));
+		// The tap opens in two steps: the camera first zooms into the tapped
+		// thumbnail, so the cover opens out of the page the reader chose
+		// instead of cutting from the whole cover to one spread. The zoom
+		// deliberately ignores the normal ceiling — a thumbnail is far below
+		// the fitted cover, so the ceiling would leave it half opened.
+		const rect = el.getBoundingClientRect();
+		const hostRect = host?.getBoundingClientRect();
+		const cx = rect.left + rect.width / 2 - (hostRect?.left ?? 0);
+		const cy = rect.top + rect.height / 2 - (hostRect?.top ?? 0);
+		const worldW = rect.width / cam.s;
+		if (worldW <= 0) {
+			open();
+			return;
+		}
+		moveTo(anchorZoom(cam, viewport.w * 0.72 / (worldW * cam.s), { x: cx, y: cy }));
+		coverOpenTimer = setTimeout(open, 460);
 	}
 
 	function step(dir: Direction, axis?: Axis) {
@@ -516,21 +542,19 @@
 		const pageIndex = pageIndexOf(key);
 		if (pageIndex < 0) return;
 		const group = groupFor(pageIndex);
-		const fromGallery = stop === 'shelf';
-		if (fromGallery) {
-			clearTimeout(glideTimer);
-			glide = false;
-		} else beginGlide();
 		cover = false;
 		stop = 'group';
-		gi = group;
+			gi = group;
 		clearEdge();
 		clearPull();
 		// The gallery and reading desk use different sheet coordinates. An
 		// anchored zoom from the old desk magnifies the wrong world point and
 		// can fly past empty desk or land on a corner. Frame the whole spread.
-		if (fromGallery) setCamera(frameCurrent());
-		else moveTo(frameCurrent());
+		// The sheets glide between desks on the same tween the camera rides,
+		// so the opening reads as one move; a cut here left the reader blinking
+		// from contact sheet to page.
+		beginGlide();
+		moveTo(frameCurrent());
 	}
 
 	function followPage(pageKey: string) {
@@ -664,6 +688,12 @@
 	let flipStartedAt = 0;
 	let flipFromP = 0;
 	let flipPreview: 'drag' | 'wheel' | null = null;
+	/** A pending cover-to-page open, running after the thumbnail zoom settles. */
+	let coverOpenTimer: ReturnType<typeof setTimeout> | undefined;
+	function cancelCoverOpen() {
+		clearTimeout(coverOpenTimer);
+		coverOpenTimer = undefined;
+	}
 
 	function previewLeaf(dir: Direction, progress: number, input: 'drag' | 'wheel') {
 		if (reduced || (flip && !flipPreview)) return;
@@ -708,6 +738,7 @@
 	 */
 	function turn(dir: Direction) {
 		if (mode !== 'magazine') return;
+		cancelCoverOpen();
 		if (flip) {
 			queuedTurn = dir;
 			return;
@@ -913,6 +944,15 @@
 			if (stop !== before) zoomStop = true;
 			return;
 		}
+		if (mode === 'magazine' && cover) {
+			// A scrollable cover scrolls its page list under the pointer; the
+			// leaf only turns from the cover's own margin.
+			const grid = coverGrid(event.target);
+			if (grid) {
+				grid.scrollTop += event.deltaY;
+				return;
+			}
+		}
 		if (mode === 'single' && stop === 'group') {
 			panBy(event.deltaX, event.deltaY);
 			scheduleSnap();
@@ -963,9 +1003,21 @@
 		id: number;
 		moved: boolean;
 		cam: Camera;
+		/** A scrollable cover contents grid the drag started on. */
+		grid: HTMLElement | null;
 	}
-
 	let drag: DragState | null = null;
+
+	/**
+	 * A scrollable cover contents grid under a target, when the cover is open.
+	 * Null otherwise: only the scroll fallback ever scrolls, and a grid that
+	 * fits its pages has nothing to scroll.
+	 */
+	function coverGrid(target: EventTarget | null): HTMLElement | null {
+		if (mode !== 'magazine' || !cover) return null;
+		const grid = (target as Element | null)?.closest?.('[data-cover-grid]') as HTMLElement | null;
+		return grid && grid.scrollHeight > grid.clientHeight + 1 ? grid : null;
+	}
 
 	// While the desk re-flows between the contact sheet and the reading layout,
 	// the sheet slots glide to their new positions on the same ease as the
@@ -991,7 +1043,14 @@
 	function onPointerDown(event: PointerEvent) {
 		if (event.button !== 0 || flip || interactive(event.target)) return;
 		interacted = true;
-		drag = { x: event.clientX, y: event.clientY, id: event.pointerId, moved: false, cam: { ...cam } };
+		drag = {
+			x: event.clientX,
+			y: event.clientY,
+			id: event.pointerId,
+			moved: false,
+			cam: { ...cam },
+			grid: coverGrid(event.target)
+		};
 		clearEdge();
 	}
 
@@ -1019,6 +1078,13 @@
 			return;
 		}
 		if (mode === 'magazine') {
+			if (drag.grid && Math.abs(dy) >= Math.abs(dx)) {
+				// A vertical drag on a scrollable cover scrolls the page list
+				// instead of turning the leaf.
+				drag.grid.scrollTop += dy;
+				drag.y = event.clientY;
+				return;
+			}
 			if (Math.abs(dx) > Math.abs(dy)) previewLeaf(dx < 0 ? 1 : -1, Math.abs(dx) / (viewport.w * 0.55), 'drag');
 			else if (flipPreview === 'drag') cancelPreview();
 			return;

@@ -10,33 +10,26 @@
 	import type { Edition, PageBox } from '../layout/types';
 	import { formatLongDate } from '../layout/format';
 	import PlacedSheet from './PlacedSheet.svelte';
+	import { coverLayout } from './coverLayout';
 
 	interface Props {
 		edition: Edition;
 		pages: DrawnPage[];
 		pageSize: { w: number; h: number };
 		grid: PageBox;
-		onOpen: (index: number) => void;
+		onOpen: (index: number, el: HTMLElement) => void;
 	}
 
 	let { edition, pages, pageSize, grid, onOpen }: Props = $props();
 
-	const COLUMNS = 3;
-	const GAP = 16;
-	const PAD = 38;
-	const HEAD = 190;
-	const FOOT = 38;
-
-	const rows = $derived(Math.max(1, Math.ceil(pages.length / COLUMNS)));
-	const innerWidth = $derived(pageSize.w - PAD * 2);
-	const innerHeight = $derived(pageSize.h - HEAD - FOOT);
-	// Rows share the card evenly, so the contents fill the cover instead of
-	// clustering at the top of it.
-	const cellWidth = $derived((innerWidth - GAP * (COLUMNS - 1)) / COLUMNS);
-	const cellHeight = $derived((innerHeight - GAP * (rows - 1)) / rows);
-	const thumbWidth = $derived(
-		Math.max(1, Math.min(cellWidth, cellHeight * (pageSize.w / pageSize.h)))
-	);
+	/**
+	 * The cover's columns, margins, and scroll mode are solved, not chosen
+	 * (coverLayout.ts): fit every page first, shrink the margins when the
+	 * paper grows, and only then let the grid scroll.
+	 */
+	const layout = $derived(coverLayout(pageSize.w, pageSize.h, pages.length));
+	const rows = $derived(layout.rows);
+	const thumbWidth = $derived(layout.thumbW);
 	const thumbScale = $derived(thumbWidth / pageSize.w);
 
 	const sectionName = (key: string) =>
@@ -49,8 +42,8 @@
 </script>
 
 <div class="cover sheet" style="width: {pageSize.w}px; height: {pageSize.h}px; padding: 0;">
-	<div class="cover-inner" style="padding: 0 {PAD}px;">
-		<header class="cover-head" style="height: {HEAD}px;">
+	<div class="cover-inner" style="padding: 0 {layout.pad}px;">
+		<header class="cover-head" style="height: {layout.head}px;">
 			<p class="cover-kicker">A finite paper</p>
 			<h1 class="cover-name">{edition.paperName}</h1>
 			<p class="cover-meta">
@@ -62,14 +55,20 @@
 
 		<div
 			class="cover-grid"
-			style="grid-template-columns: repeat({COLUMNS}, 1fr); grid-template-rows: repeat({rows}, minmax(0, 1fr)); gap: {GAP}px;"
+			class:is-scroll={layout.scroll}
+			data-cover-grid={layout.scroll || undefined}
+			style="grid-template-columns: repeat({layout.columns}, 1fr);
+				grid-template-rows: {layout.scroll
+					? `repeat(${rows}, ${layout.rowH}px)`
+					: `repeat(${rows}, minmax(0, 1fr))`};
+				gap: {layout.gap}px;"
 			aria-label="Contents"
 		>
 			{#each pages as page, index (page.key)}
 				<button
 					type="button"
 					class="thumb"
-					onclick={() => onOpen(index)}
+					onclick={(event) => onOpen(index, event.currentTarget)}
 					aria-label="Open {page.key}, {sectionName(page.sectionKey)}"
 				>
 					<span class="thumb-frame" style="width: {thumbWidth}px; height: {thumbWidth * (pageSize.h / pageSize.w)}px;">
@@ -99,7 +98,7 @@
 			{/each}
 		</div>
 
-		<p class="cover-foot" style="height: {FOOT}px;">Turn the cover to begin</p>
+		<p class="cover-foot" style="height: {layout.foot}px;">Turn the cover to begin</p>
 	</div>
 </div>
 
@@ -167,6 +166,14 @@
 		align-items: center;
 		justify-items: center;
 		flex: 1;
+		min-height: 0;
+	}
+	/* The scroll fallback: rows keep the solved height and the grid scrolls
+		instead of shrinking them below the readable minimum. */
+	.cover-grid.is-scroll {
+		overflow-y: auto;
+		align-content: start;
+		scrollbar-width: thin;
 	}
 	.thumb {
 		display: flex;
