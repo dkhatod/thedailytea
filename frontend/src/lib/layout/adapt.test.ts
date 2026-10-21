@@ -46,6 +46,11 @@ const DETAIL: EditionDetailDto = {
 };
 
 describe('toEdition', () => {
+	it('preserves the stored composer version for historical placement semantics', () => {
+		expect(toEdition({ ...DETAIL, composer_version: '3' }).composerVersion).toBe('3');
+		expect(toEdition(DETAIL).composerVersion).toBeUndefined();
+	});
+
 	it('maps the detail response onto the page model', () => {
 		const edition = toEdition(DETAIL);
 		expect(edition.number).toBe(7);
@@ -289,6 +294,7 @@ describe('the frozen page reaches the reader', () => {
 			colSpan: 12,
 			rowSpan: 20,
 			lines: 20,
+			sectionKey: 'front',
 			blockKey: 'lead',
 			role: 'main',
 			part: 1,

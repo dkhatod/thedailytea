@@ -6,20 +6,46 @@
 		image: ItemImage;
 		/** Tailwind aspect class, e.g. `aspect-video`. */
 		ratio: string;
+		/** A frozen CSS aspect-ratio, when the edition carries one. */
+		aspectRatio?: string | null;
+		/** A printed plate crops to its box; the article view contains. */
+		fit?: 'contain' | 'cover';
+		/** Fill a box the caller measured (a figure run's rows). */
+		fill?: boolean;
+		/** Draw at the picture's own size instead of the full column. */
+		natural?: boolean;
 	}
 
-	let { image, ratio }: Props = $props();
+	let {
+		image,
+		ratio,
+		aspectRatio = null,
+		fit = 'contain',
+		fill = false,
+		natural = false
+	}: Props = $props();
 
 	const src = $derived(safeHref(image.url ?? null));
+	// A URL that fails to load keeps the same box and shows the placeholder:
+	// a broken picture must not collapse the measured row it sits in.
+	let failed = $state(false);
 </script>
 
-{#if src}
-	<!-- Period look: photographs are set in warm greyscale. -->
+{#if src && !failed}
+	<!-- Full colour on screen. A contained picture keeps its own edges, so it
+	     carries no border: a box around it would outline empty space. -->
 	<img
 		{src}
 		alt={image.alt}
 		loading="lazy"
-		class="w-full border border-(--rule-strong) object-cover grayscale-[0.9] sepia-[0.25] contrast-[1.05] {ratio}"
+		class="w-full {ratio}"
+		class:h-full={fill}
+		class:w-auto={natural}
+		class:mx-auto={natural}
+		class:object-contain={fit === 'contain'}
+		class:object-cover={fit === 'cover'}
+		style:aspect-ratio={aspectRatio ?? undefined}
+		onerror={() => (failed = true)}
 	/>
 {:else}
 	<!-- No file yet: a hatched, labelled placeholder, as in the mockup. -->
@@ -27,10 +53,14 @@
 		role="img"
 		aria-label={image.alt}
 		class="flex w-full items-end border border-(--rule-strong) bg-[repeating-linear-gradient(45deg,#d9d0bd,#d9d0bd_8px,#cfc5af_8px,#cfc5af_16px)] {ratio}"
+		class:h-full={fill}
+		class:w-auto={natural}
+		class:mx-auto={natural}
+		style:aspect-ratio={aspectRatio ?? undefined}
 	>
 		<span
-			class="font-label w-full bg-(--paper) px-1.5 py-0.5 text-[8px] tracking-[0.12em] text-(--muted) uppercase"
-			>{image.alt}</span
+			class="font-label w-full bg-(--paper) px-1.5 py-0.5 text-[10px] tracking-[0.12em] text-(--muted) uppercase"
+			>{image.alt || 'Picture unavailable'}</span
 		>
 	</div>
 {/if}

@@ -13,14 +13,25 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+	PANEL_HEADER_ROWS,
+	briefOf,
 	columnPx,
 	gridStyle,
+	headlineOf,
+	isCut,
 	jumpLine,
 	pageBox,
+	pageContract,
 	pageOrder,
+	panelGroups,
 	partBlocks,
 	placedPages,
-	showsTitle
+	printedBlocks,
+	plateAndCuts,
+	sectionLabels,
+	showsTitle,
+	textColumns,
+	type DrawnPage
 } from './page';
 import type { BodyBlock, Edition, EditionItem, PageGeometry, Placement, TypeSpec } from './types';
 
@@ -125,6 +136,12 @@ describe('the pages the composer froze', () => {
 		expect(placedPages(paper([{ ...placed(), placement: undefined }]))).toEqual([]);
 	});
 
+	it('separates the first page section band from the masthead', () => {
+		const [first] = placedPages(paper([placed({ row: 10 })], { composerVersion: '3' }));
+		expect(first.mastheadRows).toBe(6);
+		expect(first.sectionBandRows).toBe(4);
+	});
+
 	it('leaves the masthead band free above the first block of the first page', () => {
 		const pages = placedPages(paper([placed({ page: 'A1', row: 6 })]));
 		expect(pages[0].mastheadRows).toBe(6);
@@ -189,6 +206,12 @@ describe('grid placement', () => {
 });
 
 describe('the part a row prints', () => {
+	it('keeps an image between paragraphs in its original position', () => {
+		const body: BodyBlock[] = [PARAGRAPHS[0], { kind: 'image', url: 'https://example.test/x' }, PARAGRAPHS[1]];
+		const item = placed({ blockStart: 1, blockEnd: 2 }, { body });
+		expect(partBlocks(item)).toEqual(body.slice(1));
+	});
+
 	it('prints the stored block range, inclusive', () => {
 		const item = placed({ blockStart: 1, blockEnd: 1 }, { body: PARAGRAPHS });
 		expect(partBlocks(item)).toEqual([{ kind: 'paragraph', text: 'two' }]);
@@ -226,5 +249,187 @@ describe('the jump line', () => {
 
 	it('says nothing when the story ends on this page', () => {
 		expect(jumpLine(placed())).toBeNull();
+	});
+});
+
+describe('the columnar page (ADR-0017)', () => {
+	it('splits the reserved head rows into nameplate and section band on v4', () => {
+		const pages = placedPages(
+			paper([placed({ page: 'A1', row: 10, blockStart: 0 })], { composerVersion: '4' })
+		);
+		expect(pages[0].mastheadRows).toBe(6);
+		expect(pages[0].sectionBandRows).toBe(4);
+	});
+
+	it('leaves a version-3 edition with its own head split', () => {
+		const pages = placedPages(
+			paper([placed({ page: 'A1', row: 10, blockStart: 0 })], { composerVersion: '3' })
+		);
+		expect(pages[0].mastheadRows).toBe(6);
+		expect(pages[0].sectionBandRows).toBe(4);
+	});
+
+	it('sets a wide story in two columns and a narrow block in one', () => {
+		expect(textColumns(12)).toBe(2);
+		expect(textColumns(8)).toBe(2);
+		expect(textColumns(4)).toBe(1);
+	});
+
+	it('lifts the first picture out as a plate and leaves the rest as cuts', () => {
+		const blocks = [
+			{ kind: 'paragraph' as const, text: 'before' },
+			{ kind: 'image' as const, url: 'https://example.test/one.jpg' },
+			{ kind: 'paragraph' as const, text: 'after' }
+		];
+		const { plate, rest } = plateAndCuts(blocks, 2);
+		expect(plate?.url).toBe('https://example.test/one.jpg');
+		expect(rest.map((block) => block.kind)).toEqual(['paragraph', 'paragraph']);
+
+		const single = plateAndCuts(blocks, 1);
+		expect(single.plate).toBeNull();
+		expect(single.rest).toHaveLength(3);
+	});
+
+	it('groups a panel by block and reserves its header and footer', () => {
+		const page: DrawnPage = {
+			key: 'A2',
+			sectionKey: 'front',
+			sectionStart: false,
+			mastheadRows: 0,
+			items: [
+				{
+					item: placed({}, { type: 'video', title: 'One' }),
+					placement: { ...(placed().placement as Placement), row: 10, col: 0, colSpan: 4, rowSpan: 5, role: 'tile' }
+				},
+				{
+					item: placed({}, { type: 'video', title: 'Two', position: 2 }),
+					placement: { ...(placed().placement as Placement), row: 10, col: 4, colSpan: 4, rowSpan: 5, role: 'tile' }
+				}
+			]
+		};
+		const [group] = panelGroups(page);
+		expect(group.label).toBe('Watch');
+		expect(group.items).toHaveLength(2);
+		expect(group.headerRow).toBe(10 - PANEL_HEADER_ROWS);
+		expect(group.footerRow).toBe(15);
+	});
+});
+
+describe('section labels on a shared sheet', () => {
+	const items = [
+		placed({ row: 4, rowSpan: 20 }, { sectionKey: 'front', position: 0 }),
+		placed({ row: 26, rowSpan: 6 }, { sectionKey: 'wire', position: 1 })
+	];
+	const layout = {
+		schema: 3,
+		name: 'Front page',
+		sections: [
+			{ key: 'front', title: 'Front Page', span: 12, style: 'lead' },
+			{ key: 'wire', title: 'The Wire', span: 12, style: 'list' }
+		]
+	};
+
+	it('labels the section that starts below another one', () => {
+		const page = placedPages(paper(items))[0];
+		expect(sectionLabels(page, layout)).toEqual([
+			{ row: 24, col: 0, colSpan: 12, title: 'The Wire' }
+		]);
+	});
+
+	it('labels nothing when a sheet holds one section', () => {
+		const page = placedPages(paper([items[0]]))[0];
+		expect(sectionLabels(page, layout)).toEqual([]);
+	});
+});
+
+// --- The page contract, as the renderer reads it (docs/page-contract.md) ----
+
+describe('the page contract', () => {
+	const CONTRACT = {
+		mastheadRows: 6,
+		sectionBandRows: 2,
+		sharedLabelRows: 2,
+		panelHeaderRows: 2,
+		panelFooterRows: 1,
+		entryMax: 24,
+		typePx: { lead: 38, story: 22, brief: 17, label: 13, micro: 10 },
+		typeLadder: [38, 22, 17, 13, 10],
+		textColumnsMinSpan: 7,
+		plateAspect: [3, 2] as [number, number],
+		brief: { headlineLines: 2, bodyLines: 6 }
+	};
+
+	it('splits the head rows the composer reserved into nameplate and band', () => {
+		const pages = placedPages(
+			paper([placed({ row: 8 })], {
+				composerVersion: '5',
+				geometry: { ...GEOMETRY, contract: CONTRACT }
+			})
+		);
+		expect(pages[0].mastheadRows).toBe(6);
+		expect(pages[0].sectionBandRows).toBe(2);
+	});
+
+	it('keeps the four-row band of an edition composed before the contract', () => {
+		const pages = placedPages(paper([placed({ row: 10 })], { composerVersion: '4' }));
+		expect(pages[0].mastheadRows).toBe(6);
+		expect(pages[0].sectionBandRows).toBe(4);
+	});
+
+	it('prints a brief from the text the composer charged, not the body', () => {
+		const item = placed({}, {
+			title: 'The long headline the composer clipped',
+			body: [{ kind: 'paragraph', text: 'The full article, which a brief must not print.' }],
+			display: {
+				brief: {
+					headline: 'The long headline the composer …',
+					text: 'The first six lines of the brief …',
+					headline_lines: 2,
+					body_lines: 6,
+					truncated: true
+				}
+			}
+		});
+		expect(headlineOf(item)).toBe('The long headline the composer …');
+		expect(printedBlocks(item, item.body ?? [])).toEqual([
+			{ kind: 'paragraph', text: 'The first six lines of the brief …' }
+		]);
+		expect(briefOf(item)?.body_lines).toBe(6);
+	});
+
+	it('draws the foot line only on a cut story, never on a brief', () => {
+		const cut = placed({}, { display: { truncated: true } });
+		expect(isCut(cut)).toBe(true);
+		const brief = placed({}, {
+			display: { truncated: true, brief: { headline: 'h', text: 't', headline_lines: 1, body_lines: 6, truncated: true } }
+		});
+		expect(isCut(brief)).toBe(false);
+	});
+
+	it('reads the department label rows from the edition', () => {
+		const edition = paper([placed({ row: 0 })], {
+			geometry: {
+				...GEOMETRY,
+				contract: { ...CONTRACT, sharedLabelRows: 3, panelHeaderRows: 4 }
+			}
+		});
+		const labels = sectionLabels(
+			{
+				key: 'A1',
+				sectionKey: 'front',
+				items: [
+					{ item: { ...placed({ row: 0 }), sectionKey: 'front' }, placement: { ...(placed({ row: 0 }).placement as Placement) } },
+					{ item: { ...placed({ row: 10 }), sectionKey: 'more' }, placement: { ...(placed({ row: 10 }).placement as Placement), sectionKey: 'more' } }
+				],
+				mastheadRows: 0,
+				sectionBandRows: 0,
+				sectionStart: true
+			},
+			edition.layout,
+			pageContract(edition)
+		);
+		// The label sits in the rows the composer reserved: the placement's row
+		// minus the contract's label height (10 - 3).
+		expect(labels[0]?.row).toBe(7);
 	});
 });

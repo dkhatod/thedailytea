@@ -57,6 +57,8 @@ export interface EditionItemEntryDto {
 	block_end?: number | null;
 	continues_on_page?: string | null;
 	continued_from_page?: string | null;
+	/** What a bounded reading unit prints (docs/page-contract.md). */
+	display?: Record<string, unknown> | null;
 }
 
 /** `GET /v1/editions/{id}`. */
@@ -75,4 +77,5 @@ export interface EditionDetailDto {
 	page_count?: number | null;
 	geometry?: Record<string, unknown> | null;
 	type_spec?: Record<string, unknown> | null;
+	composer_version?: string | null;
 }

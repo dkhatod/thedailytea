@@ -2,9 +2,17 @@
 
 /* Self-hosted: the nameplate is blackletter, as on an old masthead. */
 @import '@fontsource/unifrakturmaguntia/400.css';
+/* The reading serif. The composer measures this face (its metric tables live
+   in backend/app/composition/metrics), so the printed page must set type in it:
+   a system font would draw a different number of lines than the composer
+   reserved. Weights 400 and 700 are the two the metrics cover. */
+@import '@fontsource/source-serif-4/400.css';
+@import '@fontsource/source-serif-4/400-italic.css';
+@import '@fontsource/source-serif-4/600.css';
+@import '@fontsource/source-serif-4/700.css';
 
 /*
- * The edition page, after docs/mockups/newspaper-2x2-zoom.html: fixed-size
+ * The edition page, after docs/mockups/reader/newspaper-2x2-zoom.html: fixed-size
  * sheets of aged paper on a dark desk. Components use these variables
  * (`bg-(--paper)`), so print can swap them in one place and a per-user theme
  * can later do the same (layout-and-rendering.md §7).
@@ -25,8 +33,8 @@
 
 @theme {
 	--font-masthead: 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif;
-	--font-headline: Georgia, 'Times New Roman', serif;
-	--font-body: Georgia, 'Times New Roman', serif;
+	--font-headline: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+	--font-body: 'Source Serif 4', Georgia, 'Times New Roman', serif;
 	--font-label: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
@@ -55,10 +63,77 @@
 	padding: 28px 28px 44px;
 	color: var(--ink);
 	background-color: var(--paper);
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.30 0 0 0 0 0.22 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)'/%3E%3C/svg%3E");
+	background-image:
+		radial-gradient(72% 58% at 24% 12%, rgb(255 255 255 / 0.26), transparent 70%),
+		radial-gradient(64% 72% at 82% 80%, rgb(120 96 60 / 0.05), transparent 72%);
+	text-shadow:
+		0 0.5px 0 rgb(255 255 255 / 0.34),
+		0 0 0.55px color-mix(in srgb, currentColor 24%, transparent);
 	box-shadow:
 		0 18px 50px rgb(0 0 0 / 0.55),
 		0 2px 8px rgb(0 0 0 / 0.4);
+}
+
+/*
+ * Printed ink sits in the sheet rather than on it: a generated fractal-noise
+ * tile is multiplied over the pulp gradients, so the grain crosses every glyph
+ * and the type looks pressed. Asset-free, as the design requires.
+ */
+.sheet::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	pointer-events: none;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='.3' intercept='.7'/%3E%3CfeFuncG type='linear' slope='.3' intercept='.7'/%3E%3CfeFuncB type='linear' slope='.3' intercept='.7'/%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+	background-size: 240px 240px;
+	mix-blend-mode: multiply;
+	opacity: var(--grain, 0.5);
+}
+
+/* The reader's sheet tokens. Newsprint is the product's warm default; Bright
+   is the same page with a cleaner sheet and lighter grain. */
+.reader-surface {
+	--paper: #f2e6c6;
+	--paper-hi: #faf3e0;
+	--ink: #29221b;
+	--ink-soft: #4a3e2e;
+	--muted: #79674b;
+	--rule: #c3ad89;
+	--rule-strong: #54412a;
+	--accent: #a2702a;
+	--grain: 0.5;
+	--desk: #2a251f;
+	--reader-desk: #2a251f;
+}
+
+.reader-surface[data-paper='bright'] {
+	--paper: #faf8f1;
+	--paper-hi: #fffefb;
+	--ink: #201c17;
+	--ink-soft: #3d372f;
+	--muted: #6d6355;
+	--rule: #b9b1a1;
+	--rule-strong: #463d31;
+	--accent: #8a5f1f;
+	--grain: 0.34;
+}
+
+/* Print is white stock and black ink, never the screen's warm sheet. */
+@media print {
+	.sheet,
+	.reader-surface {
+		--paper: #fff;
+		--ink: #000;
+		--rule: #999;
+		--rule-strong: #000;
+		background-image: none !important;
+		box-shadow: none !important;
+		text-shadow: none !important;
+	}
+	.sheet::after {
+		display: none !important;
+	}
 }
 
 /*

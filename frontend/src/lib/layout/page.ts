@@ -9,37 +9,120 @@
  * an empty list for those and the reader falls back to the flow layout in
  * `plan.ts`, which is still the right page for them.
  */
-import type { BodyBlock, Edition, EditionItem, PageBox, Placement } from './types';
+import type {
+  BodyBlock,
+  BriefDisplay,
+  Edition,
+  EditionItem,
+  FrozenLayout,
+  PageBox,
+  PageContract,
+  Placement,
+} from "./types";
 
 /**
- * A4 at 96 dpi with 18/16/18/16 mm margins. Only used when an edition predates
+ * A4 at 96 dpi with 18/16/14/16 mm margins. Only used when an edition predates
  * the frozen box; every edition composed since schema 3 stores its own.
  */
 const FALLBACK_BOX: PageBox = {
-	columns: 12,
-	gutter_px: 12,
-	content_width_px: 674,
-	content_height_px: 987,
-	size_px: 17,
-	row_px: 26,
-	rows: 37
+  columns: 12,
+  gutter_px: 12,
+  content_width_px: 674,
+  content_height_px: 987,
+  size_px: 17,
+  row_px: 26,
+  rows: 37,
 };
 
+/**
+ * The page contract's numbers. The composer freezes them on the edition
+ * (`geometry.contract`); an edition composed before the contract keeps its old
+ * band, so no published page changes under the reader.
+ */
+const CONTRACT: PageContract = {
+  mastheadRows: 6,
+  sectionBandRows: 2,
+  sharedLabelRows: 2,
+  panelHeaderRows: 2,
+  panelFooterRows: 1,
+  entryMax: 24,
+  typePx: {
+    lead: 38,
+    story: 22,
+    brief: 17,
+    rail: 17,
+    panel: 17,
+    tile: 10,
+    label: 13,
+    micro: 10,
+  },
+  typeLadder: [38, 22, 17, 13, 10],
+  textColumnsMinSpan: 7,
+  plateAspect: null,
+  brief: { headlineLines: 2, bodyLines: 6 },
+};
+
+/** The band the composer used before the contract existed (four rows). */
+const LEGACY_BAND_ROWS = 4;
+
+/** The contract frozen on an edition, or the pre-contract defaults. */
+export function pageContract(edition: Edition): PageContract {
+  const frozen = edition.geometry?.contract;
+  if (frozen) return frozen;
+  return { ...CONTRACT, sectionBandRows: LEGACY_BAND_ROWS };
+}
+
+/** A reading size from the frozen contract, with the ladder's default. */
+export function typePx(edition: Edition, role: string): number {
+  return pageContract(edition).typePx[role] ?? CONTRACT.typePx[role] ?? 17;
+}
+
+/**
+ * What a brief prints: the composer's clipped headline and text, or null when
+ * this item is not a brief. The renderer prints these strings as they are; it
+ * does not clip again, so the page cannot disagree with what was charged.
+ */
+export function briefOf(item: EditionItem): BriefDisplay | null {
+  return item.display?.brief ?? null;
+}
+
+/** The headline the page prints for an item (a brief's clipped one wins). */
+export function headlineOf(item: EditionItem): string | null {
+  return briefOf(item)?.headline ?? item.title;
+}
+
+/** The body blocks the page prints for a placed item (a brief prints its text). */
+export function printedBlocks(
+  item: EditionItem,
+  blocks: BodyBlock[],
+): BodyBlock[] {
+  const brief = briefOf(item);
+  if (brief) return brief.text ? [{ kind: "paragraph", text: brief.text }] : [];
+  return blocks;
+}
+
+/** True on the last part of a story the page budget cut. */
+export function isCut(item: EditionItem): boolean {
+  return item.display?.truncated === true && briefOf(item) === null;
+}
+
 export interface PlacedItem {
-	item: EditionItem;
-	placement: Placement;
+  item: EditionItem;
+  placement: Placement;
 }
 
 export interface DrawnPage {
-	/** The page as stored, e.g. "A1". */
-	key: string;
-	/** The section the page belongs to, for the running head. */
-	sectionKey: string;
-	items: PlacedItem[];
-	/** Rows at the top of this page reserved for the nameplate; 0 on inner pages. */
-	mastheadRows: number;
-	/** True when this page is the first page of its section. */
-	sectionStart: boolean;
+  /** The page as stored, e.g. "A1". */
+  key: string;
+  /** The section the page belongs to, for the running head. */
+  sectionKey: string;
+  items: PlacedItem[];
+  /** Rows at the top of this page reserved for the nameplate; 0 on inner pages. */
+  mastheadRows: number;
+  /** Rows following the nameplate reserved for the section title. */
+  sectionBandRows?: number;
+  /** True when this page is the first page of its section. */
+  sectionStart: boolean;
 }
 
 /**
@@ -47,49 +130,246 @@ export interface DrawnPage {
  * A label the composer cannot have written sorts last rather than throwing.
  */
 export function pageOrder(page: string): number {
-	const match = /^([A-Z]+)(\d+)$/.exec(page);
-	if (!match) return Number.MAX_SAFE_INTEGER;
-	let letters = 0;
-	for (const ch of match[1]) letters = letters * 26 + (ch.charCodeAt(0) - 64);
-	return letters * 10000 + Number(match[2]);
+  const match = /^([A-Z]+)(\d+)$/.exec(page);
+  if (!match) return Number.MAX_SAFE_INTEGER;
+  let letters = 0;
+  for (const ch of match[1]) letters = letters * 26 + (ch.charCodeAt(0) - 64);
+  return letters * 10000 + Number(match[2]);
+}
+
+/**
+ * A story sets its body text in columns (docs/paper-page-design.md, ADR-0017).
+ * The composer uses the same rule, so the line count it reserved is the line
+ * count the browser draws: keep these two in step.
+ */
+export function textColumns(span: number, minSpan = 6): number {
+  return span >= minSpan ? 2 : 1;
+}
+
+/**
+ * The columns a story's body is set in on this edition.
+ *
+ * A contract edition freezes the threshold the composer measured with; an
+ * edition composed before the contract keeps its old rule (composer 4 set two
+ * columns from span 6, earlier composers set one), so a stored page does not
+ * change under the reader.
+ */
+export function textColumnsFor(edition: Edition, span: number): number {
+  const frozen = edition.geometry?.contract;
+  if (frozen) return textColumns(span, frozen.textColumnsMinSpan);
+  return edition.composerVersion === "4" ? textColumns(span) : 1;
+}
+
+/**
+ * The type a block prints at (docs/paper-page-design.md, rule 2). The composer
+ * measures the same roles at the same sizes, so a headline's rows are the rows
+ * it costs: keep the two in step.
+ */
+export type Role = "lead" | "story" | "brief" | "rail" | "panel";
+
+export const ROLES: Record<
+  Role,
+  { titlePx: number; titleLeading: number; plateAspect: string }
+> = {
+  lead: { titlePx: 38, titleLeading: 1.04, plateAspect: "aspect-[21/9]" },
+  story: { titlePx: 22, titleLeading: 1.12, plateAspect: "aspect-video" },
+  brief: { titlePx: 17, titleLeading: 1.2, plateAspect: "aspect-video" },
+  rail: { titlePx: 17, titleLeading: 1.2, plateAspect: "aspect-video" },
+  panel: { titlePx: 17, titleLeading: 1.2, plateAspect: "aspect-video" },
+};
+
+/**
+ * The plate's CSS aspect-ratio, frozen on the edition by the composer. Null on
+ * a pre-contract edition, which keeps the old 21:9 / 16:9 rendering.
+ */
+export function plateAspectFor(edition: Edition): string | null {
+  const aspect = edition.geometry?.contract?.plateAspect;
+  if (!aspect) return null;
+  return `${aspect[0]} / ${aspect[1]}`;
+}
+
+const BLOCK_STYLES = new Set<Role>(["lead", "story", "brief", "rail", "panel"]);
+
+/** At or below this span an unauthored block is a brief. Matches `RAIL_SPAN`. */
+const RAIL_SPAN = 4;
+
+/**
+ * The role an item prints at. An authored block style wins; a section authored
+ * as `lead` (schema 1) puts its opening item forward; otherwise the paper's
+ * opening block is the lead and a narrow block is a brief. The composer derives
+ * the same answer (`role_of`), so the two never disagree about a headline's size.
+ */
+export function roleOf(edition: Edition, item: EditionItem): Role {
+  const placement = item.placement;
+  if (!placement) return "story";
+  // A placement stores its section; a sample or an older row may only carry
+  // the item's own `sectionKey`, which is the same fact.
+  const sectionKey = placement.sectionKey ?? item.sectionKey;
+  const authored = blockStyle(edition, sectionKey, placement.blockKey);
+  if (authored) return authored;
+  const section = edition.layout?.sections.find(
+    (entry) => entry.key === sectionKey,
+  );
+  const first = edition.layout?.sections[0];
+  const opensPaper =
+    section?.style === "lead" ||
+    (first !== undefined &&
+      first.key === sectionKey &&
+      (first.blocks?.[0]?.key ?? first.key) === placement.blockKey);
+  if (!opensPaper) return placement.colSpan <= RAIL_SPAN ? "brief" : "story";
+  // Only the item that opens the block is the lead; its siblings are stories.
+  const block = edition.items.filter(
+    (entry) =>
+      (entry.placement?.sectionKey ?? entry.sectionKey) === sectionKey &&
+      entry.placement?.blockKey === placement.blockKey,
+  );
+  return item.position === Math.min(...block.map((entry) => entry.position))
+    ? "lead"
+    : "story";
+}
+
+/** The authored style of the block a placement belongs to, when the page knows it. */
+export function blockStyle(
+  edition: Edition,
+  sectionKey: string | null | undefined,
+  blockKey: string | null | undefined,
+): Role | null {
+  const section = edition.layout?.sections.find(
+    (entry) => entry.key === sectionKey,
+  );
+  const block = section?.blocks?.find((entry) => entry.key === blockKey);
+  const style = block?.style;
+  return style !== undefined && BLOCK_STYLES.has(style) ? style : null;
+}
+
+/** Rows the composer reserves above a panel's first tile for its header. */
+export const PANEL_HEADER_ROWS = CONTRACT.panelHeaderRows;
+/** Rows reserved below a panel's last tile for its footer line. */
+export const PANEL_FOOTER_ROWS = CONTRACT.panelFooterRows;
+
+/** A media panel on a page: one block, drawn as one unit (ADR-0017). */
+export interface PanelGroup {
+  blockKey: string;
+  /** `video` or `audio`, from the items the block holds. */
+  media: string;
+  label: string;
+  items: PlacedItem[];
+  /** The grid cell the header occupies. */
+  headerRow: number;
+  footerRow: number;
+  col: number;
+  colSpan: number;
+}
+
+function mediaOf(item: EditionItem): string | null {
+  if (item.type === "video" || item.type === "audio") return item.type;
+  const body = item.body ?? [];
+  if (body.some((block) => block.kind === "image")) return "video";
+  return null;
+}
+
+const PANEL_LABELS: Record<string, string> = {
+  video: "Watch",
+  audio: "Listen",
+};
+
+/** The panels on a page, each with the rows reserved for its furniture. */
+export function panelGroups(
+  page: DrawnPage,
+  contract: PageContract = CONTRACT,
+): PanelGroup[] {
+  const groups = new Map<string, PlacedItem[]>();
+  for (const placed of page.items) {
+    if (placed.placement.role !== "tile") continue;
+    const key = placed.placement.blockKey ?? "panel";
+    const list = groups.get(key);
+    if (list) list.push(placed);
+    else groups.set(key, [placed]);
+  }
+  return [...groups].map(([blockKey, items]) => {
+    const media = mediaOf(items[0].item) ?? "video";
+    const first = Math.min(...items.map((placed) => placed.placement.row));
+    const last = Math.max(
+      ...items.map((placed) => placed.placement.row + placed.placement.rowSpan),
+    );
+    return {
+      blockKey,
+      media,
+      label: PANEL_LABELS[media] ?? "Watch",
+      items,
+      headerRow: Math.max(0, first - contract.panelHeaderRows),
+      footerRow: last,
+      col: Math.min(...items.map((placed) => placed.placement.col)),
+      colSpan: Math.max(...items.map((placed) => placed.placement.colSpan)),
+    };
+  });
+}
+
+/**
+ * The first picture in a multi-column story is the lead plate: it spans the
+ * story's columns and prints above them. Every later picture is a cut floated
+ * inside one column, where the text wraps beside it.
+ */
+export function plateAndCuts(
+  blocks: BodyBlock[],
+  columns: number,
+  /** Only the story's own opening part owns the plate; later parts print cuts. */
+  lift = true,
+): { plate: (BodyBlock & { kind: "image" }) | null; rest: BodyBlock[] } {
+  if (columns < 2 || !lift) return { plate: null, rest: blocks };
+  const index = blocks.findIndex((block) => block.kind === "image");
+  if (index < 0) return { plate: null, rest: blocks };
+  return {
+    plate: blocks[index] as BodyBlock & { kind: "image" },
+    rest: [...blocks.slice(0, index), ...blocks.slice(index + 1)],
+  };
 }
 
 /** The pages of a placed edition, in reading order. Empty when unplaced. */
 export function placedPages(edition: Edition): DrawnPage[] {
-	const byPage = new Map<string, PlacedItem[]>();
-	for (const item of edition.items) {
-		const placement = item.placement;
-		if (!placement || !placement.page) continue;
-		const list = byPage.get(placement.page);
-		if (list) list.push({ item, placement });
-		else byPage.set(placement.page, [{ item, placement }]);
-	}
-	if (byPage.size === 0) return [];
+  const byPage = new Map<string, PlacedItem[]>();
+  for (const item of edition.items) {
+    const placement = item.placement;
+    if (!placement || !placement.page) continue;
+    const list = byPage.get(placement.page);
+    if (list) list.push({ item, placement });
+    else byPage.set(placement.page, [{ item, placement }]);
+  }
+  if (byPage.size === 0) return [];
 
-	const keys = [...byPage.keys()].sort((a, b) => pageOrder(a) - pageOrder(b));
-	let previousSection = '';
-	return keys.map((key, index) => {
-		// `key` came from this map, so the list exists; ?? [] says so without an
-		// assertion that would break if the lookup ever changed.
-		const items = (byPage.get(key) ?? []).sort(
-			(a, b) => a.placement.row - b.placement.row || a.placement.col - b.placement.col
-		);
-		const sectionKey = items[0]?.item.sectionKey ?? '';
-		const sectionStart = index === 0 || sectionKey !== previousSection;
-		previousSection = sectionKey;
-		// Everything above the first block on a page is furniture the composer
-		// reserved: the nameplate on the paper's first page, the section band on
-		// every section's first page. The renderer reads the height from the
-		// placement, never from a constant, so the two cannot drift.
-		const headRows = sectionStart ? Math.max(0, items[0]?.placement.row ?? 0) : 0;
-		return {
-			key,
-			sectionKey,
-			items,
-			mastheadRows: index === 0 ? headRows : 0,
-			sectionStart
-		};
-	});
+  const keys = [...byPage.keys()].sort((a, b) => pageOrder(a) - pageOrder(b));
+  const contract = pageContract(edition);
+  let previousSection = "";
+  return keys.map((key, index) => {
+    // `key` came from this map, so the list exists; ?? [] says so without an
+    // assertion that would break if the lookup ever changed.
+    const items = (byPage.get(key) ?? []).sort(
+      (a, b) =>
+        a.placement.row - b.placement.row || a.placement.col - b.placement.col,
+    );
+    const sectionKey = items[0]?.item.sectionKey ?? "";
+    const sectionStart = index === 0 || sectionKey !== previousSection;
+    previousSection = sectionKey;
+    // Everything above the first block on a page is furniture the composer
+    // reserved: the nameplate on the paper's first page, the section band on
+    // every section's first page. The renderer reads the height from the
+    // placement and the split from the frozen contract, never from a copy of
+    // the constants, so the two cannot drift.
+    const headRows = sectionStart
+      ? Math.max(0, items[0]?.placement.row ?? 0)
+      : 0;
+    const mastheadRows =
+      index === 0 ? Math.min(contract.mastheadRows, headRows) : 0;
+    const sectionBandRows = sectionStart ? headRows - mastheadRows : 0;
+    return {
+      key,
+      sectionKey,
+      items,
+      mastheadRows,
+      sectionBandRows,
+      sectionStart,
+    };
+  });
 }
 
 /**
@@ -98,20 +378,67 @@ export function placedPages(edition: Edition): DrawnPage[] {
  * the flow layout instead.
  */
 export function pageBox(edition: Edition): PageBox | null {
-	if (!edition.items.some((item) => item.placement)) return null;
-	const geometry = edition.geometry;
-	const spec = edition.typeSpec;
-	const rowPx = spec?.leadingPx && spec.leadingPx > 0 ? spec.leadingPx : FALLBACK_BOX.row_px;
-	const contentHeightPx = geometry?.contentHeightPx ?? FALLBACK_BOX.content_height_px;
-	return {
-		columns: geometry?.columns || FALLBACK_BOX.columns,
-		gutter_px: geometry?.gutterPx ?? FALLBACK_BOX.gutter_px,
-		content_width_px: geometry?.contentWidthPx ?? FALLBACK_BOX.content_width_px,
-		content_height_px: contentHeightPx,
-		size_px: spec?.sizePx ?? FALLBACK_BOX.size_px,
-		row_px: rowPx,
-		rows: Math.floor(contentHeightPx / rowPx)
-	};
+  if (!edition.items.some((item) => item.placement)) return null;
+  const geometry = edition.geometry;
+  const spec = edition.typeSpec;
+  const rowPx =
+    spec?.leadingPx && spec.leadingPx > 0
+      ? spec.leadingPx
+      : FALLBACK_BOX.row_px;
+  const contentHeightPx =
+    geometry?.contentHeightPx ?? FALLBACK_BOX.content_height_px;
+  return {
+    columns: geometry?.columns || FALLBACK_BOX.columns,
+    gutter_px: geometry?.gutterPx ?? FALLBACK_BOX.gutter_px,
+    content_width_px: geometry?.contentWidthPx ?? FALLBACK_BOX.content_width_px,
+    content_height_px: contentHeightPx,
+    size_px: spec?.sizePx ?? FALLBACK_BOX.size_px,
+    row_px: rowPx,
+    rows: Math.floor(contentHeightPx / rowPx),
+  };
+}
+
+/** Rows the composer reserves above a section that starts below another one. */
+export const SHARED_LABEL_ROWS = CONTRACT.sharedLabelRows;
+
+/** A department label on a sheet that holds the end of one section and the start of another. */
+export interface SectionLabel {
+  row: number;
+  col: number;
+  colSpan: number;
+  title: string;
+}
+
+/**
+ * The labels a sheet needs when it carries more than one section (ADR-0018).
+ *
+ * The composer starts a section below the previous one when a page ends short;
+ * the reader has to see the department change, so every section after the first
+ * one on a sheet gets a label in the rows the composer reserved for it.
+ */
+export function sectionLabels(
+  page: DrawnPage,
+  layout?: FrozenLayout,
+  contract: PageContract = CONTRACT,
+): SectionLabel[] {
+  const labels: SectionLabel[] = [];
+  const first = page.items[0]?.item.sectionKey;
+  const seen = new Set<string>();
+  for (const { item, placement } of page.items) {
+    if (seen.has(item.sectionKey)) continue;
+    seen.add(item.sectionKey);
+    if (item.sectionKey === first) continue;
+    const section = layout?.sections.find(
+      (entry) => entry.key === item.sectionKey,
+    );
+    labels.push({
+      row: Math.max(0, placement.row - contract.sharedLabelRows),
+      col: placement.col,
+      colSpan: placement.colSpan,
+      title: section?.title ?? item.sectionKey,
+    });
+  }
+  return labels;
 }
 
 /**
@@ -121,7 +448,9 @@ export function pageBox(edition: Edition): PageBox | null {
  * measured still hold in the browser.
  */
 export function columnPx(box: PageBox): number {
-	return (box.content_width_px - (box.columns - 1) * box.gutter_px) / box.columns;
+  return (
+    (box.content_width_px - (box.columns - 1) * box.gutter_px) / box.columns
+  );
 }
 
 /**
@@ -129,9 +458,9 @@ export function columnPx(box: PageBox): number {
  * coordinates are 0-based.
  */
 export function gridStyle(placement: Placement): string {
-	return `grid-row: ${placement.row + 1} / span ${placement.rowSpan}; grid-column: ${
-		placement.col + 1
-	} / span ${placement.colSpan}`;
+  return `grid-row: ${placement.row + 1} / span ${placement.rowSpan}; grid-column: ${
+    placement.col + 1
+  } / span ${placement.colSpan}`;
 }
 
 /**
@@ -140,25 +469,40 @@ export function gridStyle(placement: Placement): string {
  * body prints nothing rather than the wrong paragraphs.
  */
 export function partBlocks(item: EditionItem): BodyBlock[] {
-	const body = item.body ?? [];
-	const start = item.placement?.blockStart;
-	if (start === null || start === undefined) return body;
-	if (start >= body.length) return [];
-	const end = item.placement?.blockEnd;
-	return body.slice(start, end === null || end === undefined ? undefined : end + 1);
+  const body = item.body ?? [];
+  const start = item.placement?.blockStart;
+  if (start === null || start === undefined) return body;
+  if (start >= body.length) return [];
+  const end = item.placement?.blockEnd;
+  return body.slice(
+    start,
+    end === null || end === undefined ? undefined : end + 1,
+  );
+}
+
+/** The body blocks one measured run covers, by absolute body index. */
+export function runBlocks(
+  item: EditionItem,
+  from: number,
+  to: number,
+): BodyBlock[] {
+  return (item.body ?? []).slice(from, to + 1);
 }
 
 /** The title prints once, with the first part; a continuation does not repeat it. */
 export function showsTitle(item: EditionItem): boolean {
-	const part = item.placement?.part;
-	return part === null || part === undefined || part <= 1;
+  const part = item.placement?.part;
+  return part === null || part === undefined || part <= 1;
 }
 
 /** The jump line, from the stored pointer, so it cannot disagree with the page. */
 export function jumpLine(item: EditionItem): string | null {
-	const continues = item.placement?.continuesOnPage;
-	if (continues) return `Continued on page ${continues}`;
-	const cameFrom = item.placement?.continuedFromPage;
-	if (cameFrom) return `Continued from page ${cameFrom}`;
-	return null;
+  const continues = item.placement?.continuesOnPage;
+  if (continues)
+    return briefOf(item)
+      ? `Full story on page ${continues}`
+      : `Continued on page ${continues}`;
+  const cameFrom = item.placement?.continuedFromPage;
+  if (cameFrom) return `Continued from page ${cameFrom}`;
+  return null;
 }

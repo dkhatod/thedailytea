@@ -1,7 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { loadEdition } from '../../../../../lib/server/editions';
-import { loadReaderPrefs, saveReaderPrefs } from '../../../../../lib/server/reader';
-import type { Actions, PageServerLoad } from './$types';
+import { loadReaderPrefs } from '../../../../../lib/server/reader';
+import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, fetch, cookies }) => {
 	const number = Number(params.number);
@@ -18,12 +18,4 @@ export const load: PageServerLoad = async ({ params, fetch, cookies }) => {
 	]);
 
 	return { ...page, prefs };
-};
-
-export const actions: Actions = {
-	/** Make this my default: the only thing that commits a reader's view. */
-	savePrefs: async ({ request, fetch, cookies }) => {
-		const payload = (await request.json()) as Parameters<typeof saveReaderPrefs>[1];
-		return { saved: await saveReaderPrefs({ fetch, cookies }, payload) };
-	}
 };

@@ -21,7 +21,9 @@
 </script>
 
 <Label {item} />
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (a headline is the keyboard handle for its article) -->
 <h3
+	tabindex="0"
 	class={[
 		'story-headline font-headline mt-1 font-bold',
 		lead

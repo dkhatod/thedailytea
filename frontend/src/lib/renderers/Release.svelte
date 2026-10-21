@@ -12,7 +12,8 @@
 </script>
 
 <Label {item} />
-<h3 class="story-headline font-headline mt-1 text-[24px] leading-[1.12] font-bold">
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (a headline is the keyboard handle for its article) -->
+<h3 class="story-headline font-headline mt-1 text-[24px] leading-[1.12] font-bold" tabindex="0">
 	{item.title ?? 'Untitled'}
 </h3>
 {#if blocks.length > 0}

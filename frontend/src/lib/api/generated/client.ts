@@ -419,6 +419,8 @@ export interface components {
             type_spec?: {
                 [key: string]: unknown;
             } | null;
+            /** Composer Version */
+            composer_version?: string | null;
         };
         /** EditionItemEntry */
         EditionItemEntry: {
@@ -426,6 +428,8 @@ export interface components {
             section_key: string;
             /** Position */
             position: number;
+            /** Item Id */
+            item_id?: string | null;
             /** Type */
             type?: string | null;
             /** Title */
@@ -480,6 +484,10 @@ export interface components {
             block_end?: number | null;
             /** Lines */
             lines?: number | null;
+            /** Display */
+            display?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
