@@ -45,10 +45,16 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
 
     profile = (
         await session.execute(
-            text("SELECT user_id, layout, schedule FROM profiles WHERE id = :p"), {"p": profile_id}
+            text(
+                "SELECT user_id, layout, schedule, next_compose_at FROM profiles WHERE id = :p"
+            ),
+            {"p": profile_id},
         )
     ).mappings().one()
     assert profile["user_id"] == user_id
+    # The scheduler owns the slot from here on (TASK-U0003): the paper starts
+    # with its next one, not NULL.
+    assert profile["next_compose_at"] is not None
     assert profile["layout"]["name"] == "Front page"
     assert profile["schedule"] == {
         "schema": 1,

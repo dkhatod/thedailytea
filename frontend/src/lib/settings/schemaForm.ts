@@ -39,7 +39,8 @@ export interface SettingsUpdate {
 	secrets: Record<string, string | null>;
 }
 
-export function settingsPath(sourceId: string): string {
+/** A source's settings page. (`settingsPath` in lib/paper/routes is the paper's.) */
+export function sourceSettingsPath(sourceId: string): string {
 	return `/sources/${encodeURIComponent(sourceId)}/settings`;
 }
 

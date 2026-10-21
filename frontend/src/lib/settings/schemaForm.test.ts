@@ -5,7 +5,7 @@ import {
 	fieldName,
 	formFields,
 	secretName,
-	settingsPath,
+	sourceSettingsPath,
 	updateFromForm,
 	valueOf,
 	withValue,
@@ -144,8 +144,8 @@ describe('updateFromForm', () => {
 	});
 });
 
-describe('settingsPath', () => {
+describe('sourceSettingsPath', () => {
 	it('escapes the id', () => {
-		expect(settingsPath('a/b')).toBe('/sources/a%2Fb/settings');
+		expect(sourceSettingsPath('a/b')).toBe('/sources/a%2Fb/settings');
 	});
 });

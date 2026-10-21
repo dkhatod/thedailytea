@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import text
@@ -23,13 +24,14 @@ class Profile:
     name: str
     layout: dict[str, Any]
     schedule: dict[str, Any]
+    next_compose_at: datetime | None
 
 
 class ProfileRepository(BaseRepository):
     async def get(self, profile_id: uuid.UUID) -> Profile:
         row = await self._session.execute(
             text(
-                "SELECT id, name, layout, schedule FROM profiles"
+                "SELECT id, name, layout, schedule, next_compose_at FROM profiles"
                 " WHERE id = :id AND user_id = :user_id AND archived_at IS NULL"
             ),
             {"id": profile_id, "user_id": self.user_id},
@@ -43,7 +45,7 @@ class ProfileRepository(BaseRepository):
         """The user's oldest live paper, or None."""
         row = await self._session.execute(
             text(
-                "SELECT id, name, layout, schedule FROM profiles"
+                "SELECT id, name, layout, schedule, next_compose_at FROM profiles"
                 " WHERE user_id = :user_id AND archived_at IS NULL"
                 " ORDER BY created_at, id LIMIT 1"
             ),
@@ -63,22 +65,52 @@ class ProfileRepository(BaseRepository):
         return timezone
 
     async def create(
-        self, *, name: str, layout: dict[str, Any], schedule: dict[str, Any]
+        self,
+        *,
+        name: str,
+        layout: dict[str, Any],
+        schedule: dict[str, Any],
+        next_compose_at: datetime | None,
     ) -> Profile:
         row = await self._session.execute(
             text(
-                "INSERT INTO profiles (user_id, name, layout, schedule)"
-                " VALUES (:user_id, :name, CAST(:layout AS jsonb), CAST(:schedule AS jsonb))"
-                " RETURNING id, name, layout, schedule"
+                "INSERT INTO profiles (user_id, name, layout, schedule, next_compose_at)"
+                " VALUES (:user_id, :name, CAST(:layout AS jsonb), CAST(:schedule AS jsonb),"
+                " :next_compose_at)"
+                " RETURNING id, name, layout, schedule, next_compose_at"
             ),
             {
                 "user_id": self.user_id,
                 "name": name,
                 "layout": json.dumps(layout),
                 "schedule": json.dumps(schedule),
+                "next_compose_at": next_compose_at,
             },
         )
         return _profile(row.mappings().one())
+
+    async def update_schedule(
+        self, profile_id: uuid.UUID, *, schedule: dict[str, Any], next_compose_at: datetime | None
+    ) -> Profile:
+        """Store a schedule and its next slot together (the scheduler reads both)."""
+        row = await self._session.execute(
+            text(
+                "UPDATE profiles SET schedule = CAST(:schedule AS jsonb),"
+                " next_compose_at = :next_compose_at"
+                " WHERE id = :id AND user_id = :user_id AND archived_at IS NULL"
+                " RETURNING id, name, layout, schedule, next_compose_at"
+            ),
+            {
+                "id": profile_id,
+                "user_id": self.user_id,
+                "schedule": json.dumps(schedule),
+                "next_compose_at": next_compose_at,
+            },
+        )
+        record = row.mappings().first()
+        if record is None:
+            raise NotFoundError("paper")
+        return _profile(record)
 
 
 def _profile(record: RowMapping) -> Profile:
@@ -87,4 +119,5 @@ def _profile(record: RowMapping) -> Profile:
         name=record["name"],
         layout=record["layout"],
         schedule=record["schedule"],
+        next_compose_at=record["next_compose_at"],
     )

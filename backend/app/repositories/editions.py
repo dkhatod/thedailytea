@@ -279,11 +279,3 @@ class EditionWriteRepo:
             .where(editions.c.id == edition_id)
             .values(cut_window_count=window_cuts, cut_seen_count=seen_cuts)
         )
-
-    async def set_next_compose_at(self, *, profile_id: uuid.UUID, slot: datetime) -> None:
-        updated = await self._session.scalar(
-            text("UPDATE profiles SET next_compose_at = :t WHERE id = :p RETURNING 1"),
-            {"t": slot, "p": profile_id},
-        )
-        if updated is None:
-            raise KeyError(f"profile not found: {profile_id}")

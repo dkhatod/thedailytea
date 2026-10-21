@@ -2,7 +2,7 @@
 
 Four operations, all scoped by `user_id` (docs/data-model.md invariants):
 
-- `enqueue_compose` — idempotent per dedupe key: the partial unique index
+- `enqueue` (and `enqueue_compose`) — idempotent per dedupe key: the partial unique index
   `jobs_dedupe_active_uq` allows at most one active (pending/running) job per
   key, and the `ON CONFLICT` branch returns the existing job instead of
   failing.
@@ -32,6 +32,43 @@ from sqlalchemy.ext.asyncio import AsyncSession
 STALE_RUNNING_TIMEOUT = timedelta(minutes=15)
 
 
+# Job kinds. `compose` builds an edition; `ingest` fetches a paper's sources a
+# lead time before its scheduled compose (docs/composition.md §1).
+COMPOSE = "compose"
+INGEST = "ingest"
+
+
+async def enqueue(
+    session: AsyncSession,
+    *,
+    kind: str,
+    user_id: uuid.UUID,
+    profile_id: uuid.UUID,
+    slot: str,
+    run_at: datetime,
+    payload: dict[str, str] | None = None,
+) -> int:
+    """Enqueue a `kind` job for a paper's slot, or return the active one for its key."""
+    row = await session.execute(
+        text(
+            "INSERT INTO jobs (kind, payload, state, run_at, user_id, dedupe_key)"
+            " VALUES (:kind, :payload, 'pending', :run_at, :u, :key)"
+            " ON CONFLICT (dedupe_key)"
+            " WHERE (state IN ('pending', 'running') AND dedupe_key IS NOT NULL)"
+            " DO UPDATE SET updated_at = EXCLUDED.updated_at"
+            " RETURNING id"
+        ),
+        {
+            "kind": kind,
+            "payload": json.dumps({"profile_id": str(profile_id), **(payload or {})}),
+            "run_at": run_at,
+            "u": user_id,
+            "key": f"{kind}:{profile_id}:{slot}",
+        },
+    )
+    return int(row.scalar_one())
+
+
 async def enqueue_compose(
     session: AsyncSession,
     *,
@@ -40,24 +77,16 @@ async def enqueue_compose(
     slot: str,
     now: datetime,
 ) -> int:
-    """Enqueue a compose job, or return the active one for this key."""
-    row = await session.execute(
-        text(
-            "INSERT INTO jobs (kind, payload, state, run_at, user_id, dedupe_key)"
-            " VALUES ('compose', :payload, 'pending', :now, :u, :key)"
-            " ON CONFLICT (dedupe_key)"
-            " WHERE (state IN ('pending', 'running') AND dedupe_key IS NOT NULL)"
-            " DO UPDATE SET updated_at = EXCLUDED.updated_at"
-            " RETURNING id"
-        ),
-        {
-            "payload": json.dumps({"profile_id": str(profile_id)}),
-            "now": now,
-            "u": user_id,
-            "key": f"compose:{profile_id}:{slot}",
-        },
+    """Enqueue a manual compose job, or return the active one for this key."""
+    return await enqueue(
+        session,
+        kind=COMPOSE,
+        user_id=user_id,
+        profile_id=profile_id,
+        slot=slot,
+        run_at=now,
+        payload={"trigger": "manual"},
     )
-    return int(row.scalar_one())
 
 
 async def claim_next(

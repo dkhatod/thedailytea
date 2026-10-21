@@ -8,7 +8,8 @@ and L, which `test_composition_pending.py` handed to this task).
 The service is the I/O wrapper around the pure pipeline: it loads the
 profile (locked), layout, linked sources, pool and seen set, runs the
 sections in layout order, and writes the edition, its items, its cuts and
-the new seen rows in ONE transaction, then advances `next_compose_at`.
+the new seen rows in ONE transaction. It does not move `next_compose_at`: the
+scheduler owns it (TASK-U0003).
 """
 
 from __future__ import annotations
@@ -462,14 +463,13 @@ async def test_quiet_day_writes_an_empty_ready_edition(session: AsyncSession) ->
     assert items == []
 
 
-# --- next_compose_at (rule L) ----------------------------------------------------
+# --- next_compose_at (rule L; TASK-U0003) ------------------------------------------
 
 
-async def test_compose_advances_next_compose_at(session: AsyncSession) -> None:
+async def test_compose_leaves_next_compose_at_to_the_scheduler(session: AsyncSession) -> None:
     user = await make_user(session)
     profile, _sources = await _paper(session, user_id=user, aliases=["alpha"])
     await _compose(session, profile)
 
     row = (await _rows(session, "SELECT next_compose_at FROM profiles WHERE id = :p", p=profile))[0]
-    assert row["next_compose_at"] is not None
-    assert row["next_compose_at"] > NOW
+    assert row["next_compose_at"] is None

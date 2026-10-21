@@ -19,19 +19,23 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app import db
 from app.config import Settings, load_settings
 from app.fetch import build_client
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
+from app.services.jobs import COMPOSE, INGEST
 
 RUN_WORKER_ENV = "RUN_WORKER"
+# Matches `Settings.ingest_lead_time_minutes`; `worker_main` passes the setting.
+DEFAULT_LEAD = timedelta(minutes=15)
 HEARTBEAT_INTERVAL_S = 15
 
 logger = logging.getLogger("app.worker")
@@ -111,16 +115,38 @@ def run_once(settings: Settings, builtin_dir: Path, plugins_dir: Path | None) ->
     asyncio.run(_beat_and_close(), loop_factory=db.event_loop_factory())
 
 
-def _job_profile_id(payload: object) -> uuid.UUID:
-    """The paper a compose job is for.
+@dataclass(frozen=True)
+class _Job:
+    id: int
+    kind: str
+    profile_id: uuid.UUID
+    trigger: str
+    slot: datetime | None
+
+
+def _job(job_id: int, kind: str, payload: object) -> _Job:
+    """A claimed job's kind and payload: the paper, the trigger, the slot.
 
     `jobs.payload` is `jsonb`, so psycopg hands it over as a `dict` already; a
-    `str` is accepted too, in case a caller or driver returns raw JSON.
+    `str` is accepted too, in case a caller or driver returns raw JSON. A
+    compose payload without a trigger predates the scheduler: it is manual.
     """
     data = json.loads(payload) if isinstance(payload, (str, bytes)) else payload
     if not isinstance(data, dict):
         raise TypeError("job payload is not an object")
-    return uuid.UUID(data["profile_id"])
+    if kind not in (COMPOSE, INGEST):
+        raise ValueError(f"unknown job kind: {kind}")
+    trigger = str(data.get("trigger", "manual"))
+    if trigger not in ("manual", "schedule", "catchup"):
+        raise ValueError(f"unknown trigger: {trigger}")
+    slot = data.get("slot")
+    return _Job(
+        id=job_id,
+        kind=kind,
+        profile_id=uuid.UUID(data["profile_id"]),
+        trigger=trigger,
+        slot=datetime.fromisoformat(slot) if isinstance(slot, str) else None,
+    )
 
 
 async def work_tick(
@@ -130,24 +156,33 @@ async def work_tick(
     *,
     plugins: Mapping[str, LoadedPlugin] | None = None,
     http: httpx.AsyncClient | None = None,
+    lead: timedelta = DEFAULT_LEAD,
     secrets_key: str | None = None,
 ) -> None:
-    """One claim loop pass: reap stale running jobs, then run every claimable
-    compose job for every user that has one.
+    """One worker pass: reap stale jobs, schedule due papers, then run one
+    claimable job for every user that has one.
 
-    The claim is committed before the job runs: a crash mid-compose then
-    leaves a `running` row the reaper recovers, never a lost job.
+    The scheduler (`schedule_due`) turns due papers into an `ingest` job a
+    `lead` before the slot and a `compose` job at the slot, and advances
+    `next_compose_at` (docs/composition.md §1).
 
-    With `plugins`, each compose first fetches the paper's sources
-    (`refresh_profile_sources`, bounded by its own deadline), so a manual
-    edition includes posts published since the last fetch (ADR-0009). A source
-    that fails or runs out of time degrades its own slot; the compose still
-    runs. `http` is the shared fetch-layer client; one is built for the tick
-    when it is not given. `secrets_key` decrypts source secrets for plugins.
+    The claim is committed before the job runs: a crash mid-job leaves a
+    `running` row the reaper recovers, never a lost job.
+
+    - `ingest` fetches the paper's sources, skipping ones already fresh.
+    - `compose` with `trigger=manual` first fetches the paper's sources
+      (`refresh_profile_sources`, bounded by its own deadline), so a manual
+      edition includes posts published since the last fetch (ADR-0009). A
+      scheduled compose does not fetch and does not wait: its ingest ran a
+      lead time earlier.
+
+    A source that fails or runs out of time degrades its own slot; the
+    compose still runs. Without `plugins` nothing is fetched. `http` is the
+    shared fetch-layer client; one is built for the tick when it is not given.
+    `secrets_key` decrypts source secrets for plugins (docs/adr/0014).
     """
-    from app.services.compose import ComposeService
     from app.services.jobs import claim_next, finish_job, reap_stale_running
-    from app.services.refresh import refresh_profile_sources
+    from app.services.scheduler import schedule_due
 
     now = now or datetime.now(UTC)
     async with session_factory() as session:
@@ -155,6 +190,8 @@ async def work_tick(
         if reaped:
             logger.info("reaped stale running jobs: %s", reaped)
             await session.commit()
+        await schedule_due(session, now=now, lead=lead)
+        await session.commit()
         users = await session.execute(
             text(
                 "SELECT DISTINCT user_id FROM jobs"
@@ -168,11 +205,13 @@ async def work_tick(
             if job_id is None:
                 continue
             await session.commit()  # the claim is durable before the work starts
-            payload = await session.scalar(
-                text("SELECT payload FROM jobs WHERE id = :id"), {"id": job_id}
-            )
+            row = (
+                await session.execute(
+                    text("SELECT kind, payload FROM jobs WHERE id = :id"), {"id": job_id}
+                )
+            ).one()
             try:
-                profile_id = _job_profile_id(payload)
+                job = _job(job_id, row.kind, row.payload)
             except (TypeError, ValueError, KeyError):
                 logger.warning("job %s has an unparseable payload", job_id)
                 await finish_job(
@@ -187,42 +226,121 @@ async def work_tick(
                 continue
             # End the read transaction before the (possibly slow) fetch.
             await session.commit()
-            if plugins is not None:
-                async with _fetch_client(http) as client:
-                    await refresh_profile_sources(
-                        session_factory,
-                        user_id=user_id,
-                        profile_id=profile_id,
-                        plugins=plugins,
-                        http=client,
-                        secrets_key=secrets_key,
-                    )
-            try:
-                edition_id = await ComposeService(session).compose(
-                    profile_id, now=now, trigger="manual"
-                )
-                await session.commit()
-                await finish_job(
+            if job.kind == INGEST:
+                await _run_ingest(
+                    session_factory,
                     session,
-                    job_id,
-                    ok=True,
-                    worker=wid,
-                    now=datetime.now(UTC),
-                    result={"edition_id": str(edition_id)},
+                    job,
+                    user_id,
+                    wid,
+                    now,
+                    plugins,
+                    http,
+                    lead,
+                    secrets_key,
                 )
-            except Exception:
-                # Error code only, never prose (§13: no content logging).
-                logger.exception("compose job %s failed", job_id)
-                await session.rollback()
-                await finish_job(
+            else:
+                await _run_compose(
+                    session_factory,
                     session,
-                    job_id,
-                    ok=False,
-                    worker=wid,
-                    now=datetime.now(UTC),
-                    error="compose_failed",
+                    job,
+                    user_id,
+                    wid,
+                    now,
+                    plugins,
+                    http,
+                    lead,
+                    secrets_key,
                 )
             await session.commit()
+
+
+async def _refresh(
+    session_factory: async_sessionmaker,
+    user_id: uuid.UUID,
+    profile_id: uuid.UUID,
+    plugins: Mapping[str, LoadedPlugin] | None,
+    http: httpx.AsyncClient | None,
+    fresh_since: datetime | None,
+    secrets_key: str | None,
+) -> None:
+    from app.services.refresh import refresh_profile_sources
+
+    if plugins is None:
+        return
+    async with _fetch_client(http) as client:
+        await refresh_profile_sources(
+            session_factory,
+            user_id=user_id,
+            profile_id=profile_id,
+            plugins=plugins,
+            http=client,
+            fresh_since=fresh_since,
+            secrets_key=secrets_key,
+        )
+
+
+async def _run_ingest(
+    session_factory: async_sessionmaker,
+    session: AsyncSession,
+    job: _Job,
+    user_id: uuid.UUID,
+    wid: str,
+    now: datetime,
+    plugins: Mapping[str, LoadedPlugin] | None,
+    http: httpx.AsyncClient | None,
+    lead: timedelta,
+    secrets_key: str | None,
+) -> None:
+    from app.services.jobs import finish_job
+
+    # Never raises for a source failure: each source records its own run.
+    await _refresh(session_factory, user_id, job.profile_id, plugins, http, now - lead, secrets_key)
+    await finish_job(session, job.id, ok=True, worker=wid, now=datetime.now(UTC))
+
+
+async def _run_compose(
+    session_factory: async_sessionmaker,
+    session: AsyncSession,
+    job: _Job,
+    user_id: uuid.UUID,
+    wid: str,
+    now: datetime,
+    plugins: Mapping[str, LoadedPlugin] | None,
+    http: httpx.AsyncClient | None,
+    lead: timedelta,
+    secrets_key: str | None,
+) -> None:
+    from app.services.compose import ComposeService
+    from app.services.jobs import finish_job
+    from app.services.scheduler import effective_trigger
+
+    if job.trigger == "manual":
+        await _refresh(session_factory, user_id, job.profile_id, plugins, http, None, secrets_key)
+    trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
+    try:
+        edition_id = await ComposeService(session).compose(job.profile_id, now=now, trigger=trigger)
+        await session.commit()
+        await finish_job(
+            session,
+            job.id,
+            ok=True,
+            worker=wid,
+            now=datetime.now(UTC),
+            result={"edition_id": str(edition_id)},
+        )
+    except Exception:
+        # Error code only, never prose (§13: no content logging).
+        logger.exception("compose job %s failed", job.id)
+        await session.rollback()
+        await finish_job(
+            session,
+            job.id,
+            ok=False,
+            worker=wid,
+            now=datetime.now(UTC),
+            error="compose_failed",
+        )
 
 
 @asynccontextmanager
@@ -241,12 +359,15 @@ def work_tick_blocking(
     now: datetime | None = None,
     *,
     plugins: Mapping[str, LoadedPlugin] | None = None,
+    lead: timedelta = DEFAULT_LEAD,
     secrets_key: str | None = None,
 ) -> None:
     import asyncio
 
     asyncio.run(
-        work_tick(session_factory, wid, now=now, plugins=plugins, secrets_key=secrets_key),
+        work_tick(
+            session_factory, wid, now=now, plugins=plugins, lead=lead, secrets_key=secrets_key
+        ),
         loop_factory=db.event_loop_factory(),
     )
 
@@ -285,12 +406,15 @@ def worker_main() -> None:
     signal.signal(signal.SIGINT, _handle_signal)
 
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    lead = timedelta(minutes=settings.ingest_lead_time_minutes)
     secrets_key = settings.secrets_key.get_secret_value()
     try:
         catalog_blocking(session_factory, loaded)
         while not stop["flag"]:
             beat_once_blocking(engine, wid)
-            work_tick_blocking(session_factory, wid, plugins=plugins, secrets_key=secrets_key)
+            work_tick_blocking(
+                session_factory, wid, plugins=plugins, lead=lead, secrets_key=secrets_key
+            )
             for _ in range(HEARTBEAT_INTERVAL_S):
                 if stop["flag"]:
                     break
