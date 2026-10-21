@@ -170,7 +170,7 @@
 								stroke-linecap="round"
 								stroke-linejoin="round"
 							>
-								<path d="m5.5 4-4 4 4 4M10.5 4l4 4-4 4" />
+								<path d="m4.5 4.5-3.5 3.5 3.5 3.5M11.5 4.5l3.5 3.5-3.5 3.5M9.5 3l-3 10" />
 							</svg>
 						</button>
 					{/if}
