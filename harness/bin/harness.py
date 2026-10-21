@@ -25,6 +25,8 @@ import re
 import shlex
 import subprocess
 import sys
+import uuid
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -120,6 +122,14 @@ def _now_iso() -> str:
 
 def _today_utc() -> str:
     return datetime.datetime.now(UTC).date().isoformat()
+
+
+def _instant(ts: str) -> float:
+    try:
+        parsed = datetime.datetime.fromisoformat(ts)
+        return parsed.replace(tzinfo=parsed.tzinfo or UTC).timestamp()
+    except ValueError:
+        return float("-inf")
 
 
 # ---------- config ----------
@@ -322,36 +332,113 @@ def _dead_prefixes() -> list[str]:
 # ---------- promoted set ----------
 
 
-def _load_promoted() -> set[tuple[str, str]]:
+class _InboxSnapshot:
+    """One command's inbox, identity index, and derived details; never shared globally."""
+
+    def __init__(self):
+        self.entries = _iter_inbox()
+        self.index: dict[str, list[dict]] = {}
+        self.groups: dict[str, list[dict]] = {}
+        self.warned: set[str] = set()
+        for entry in self.entries:
+            for key in (entry["id"], f"{entry.get('task')}@{entry.get('ts')}"):
+                self.index.setdefault(key, []).append(entry)
+            if entry.get("type") in ("lesson", "failure", "success"):
+                if not _is_candidate(entry):
+                    print(f"[warn] skipping capture {entry['id']}: blank summary", file=sys.stderr)
+                    continue
+                self.groups.setdefault(_issue_key(entry), []).append(entry)
+
+    @cached_property
+    def rules(self) -> dict[str, dict]:
+        rules = {}
+        for path in sorted(_p(CFG["paths"]["rules"]).glob("RULE-*.json")):
+            try:
+                rule = json.loads(path.read_text())
+                rules[rule.get("id", path.stem)] = rule
+            except (ValueError, OSError):
+                continue
+        return rules
+
+    @cached_property
+    def promoted_data(self) -> dict:
+        return _promoted_data()
+
+    @cached_property
+    def promoted(self) -> set[str]:
+        return _load_promoted(self)
+
+    @cached_property
+    def resolved(self) -> set[str]:
+        return _resolved_keys(self)
+
+    @cached_property
+    def stats(self) -> dict[str, dict]:
+        return _occurrence_stats(self.entries)
+
+    @cached_property
+    def usage(self) -> dict[str, dict]:
+        return _usage_stats(self)
+
+    @cached_property
+    def details(self) -> dict[str, dict]:
+        return {
+            key: {"stats": self.stats[key], "usage": _group_usage(group, self.usage)}
+            for key, group in self.groups.items()
+        }
+
+
+def _select_capture(key: str, snapshot: _InboxSnapshot, *, warn: bool = True) -> dict | None:
+    matches = snapshot.index.get(key, [])
+    if len(matches) == 1:
+        return matches[0]
+    if warn and key not in snapshot.warned:
+        snapshot.warned.add(key)
+        reason = (
+            "ambiguous capture alias; use a stable capture ID" if matches else "no inbox capture"
+        )
+        print(f"[warn] {reason}: {key}", file=sys.stderr)
+    return None
+
+
+def _promoted_data() -> dict:
     p = _p(CFG["paths"]["promoted"])
     if not p.exists():
-        return set()
+        return {"promoted": []}
     try:
         data = json.loads(p.read_text())
-    except Exception:
-        return set()
-    return {(e.get("task", ""), e.get("ts", "")) for e in data.get("promoted", [])}
+        if not isinstance(data, dict) or not isinstance(data.get("promoted"), list):
+            raise ValueError("expected promoted list")
+        if not all(isinstance(e, dict) for e in data["promoted"]):
+            raise ValueError("expected marker objects")
+        return data
+    except (ValueError, OSError) as err:
+        raise ValueError(f"cannot read promoted store {p}: {err}") from err
 
 
-def _append_promoted(task: str, ts: str, rule_id: str) -> None:
-    p = _p(CFG["paths"]["promoted"])
-    p.parent.mkdir(parents=True, exist_ok=True)
-    if p.exists():
-        try:
-            data = json.loads(p.read_text())
-        except Exception:
-            data = {"promoted": []}
-    else:
-        data = {"promoted": []}
-    data["promoted"].append(
-        {
-            "task": task,
-            "ts": ts,
-            "rule": rule_id,
-            "promoted_at": _now_iso(),
-        }
-    )
-    p.write_text(json.dumps(data, indent=2))
+def _load_promoted(snapshot: _InboxSnapshot) -> set[str]:
+    ids: set[str] = set()
+    for marker in snapshot.promoted_data["promoted"]:
+        if marker.get("id"):
+            ids.add(marker["id"])
+            continue
+        alias = f"{marker.get('task', '')}@{marker.get('ts', '')}"
+        matches = snapshot.index.get(alias, [])
+        if len(matches) > 1:
+            evidence = snapshot.rules.get(marker.get("rule"), {}).get("evidence", [])
+            matches = [
+                e
+                for e in matches
+                if any(
+                    all(e.get(k) == item.get(k) for k in ("task", "ts", "summary"))
+                    for item in evidence
+                )
+            ]
+        if len(matches) == 1:
+            ids.add(matches[0]["id"])
+        else:
+            print(f"[warn] cannot resolve historical promoted marker: {marker}", file=sys.stderr)
+    return ids
 
 
 # ---------- inbox iteration ----------
@@ -372,7 +459,7 @@ def _iter_inbox(window_days: int | None = None) -> list[dict]:
             continue
         if cutoff and file_date < cutoff:
             continue
-        for line in f.read_text(encoding="utf-8").splitlines():
+        for line_number, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
             line = line.strip()
             if not line:
                 continue
@@ -380,7 +467,18 @@ def _iter_inbox(window_days: int | None = None) -> list[dict]:
                 e = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            e["_file"] = str(f.relative_to(ROOT))
+            relative = str(f.relative_to(ROOT))
+            canonical = json.dumps(e, sort_keys=True, separators=(",", ":"))
+            e.setdefault(
+                "id",
+                str(
+                    uuid.uuid5(
+                        uuid.NAMESPACE_URL,
+                        f"{relative}:{line_number}:{canonical}",
+                    )
+                ),
+            )
+            e["_file"] = relative
             entries.append(e)
     return entries
 
@@ -389,9 +487,13 @@ def _iter_inbox(window_days: int | None = None) -> list[dict]:
 
 
 def cmd_capture(a) -> int:
+    if not a.summary.strip():
+        print("[error] summary must not be blank", file=sys.stderr)
+        return 2
     inbox = _p(CFG["paths"]["inbox"])
     inbox.mkdir(parents=True, exist_ok=True)
     entry = {
+        "id": str(uuid.uuid4()),
         "ts": _now_iso(),
         "task": a.task,
         "type": a.type,
@@ -422,7 +524,7 @@ def cmd_capture(a) -> int:
     except OSError as err:
         print(f"[error] cannot write {path.relative_to(ROOT)}: {err}", file=sys.stderr)
         return 1
-    print(f"captured -> {path.relative_to(ROOT)}")
+    print(f"captured {entry['id']} -> {path.relative_to(ROOT)}")
     _warn_if_seam_touched()
     return 0
 
@@ -451,29 +553,12 @@ def cmd_recall(a) -> int:
         )
         return 2
     tags = [t.strip() for t in a.tags.split(",") if t.strip()] if a.tags else []
-    promoted_keys = _load_promoted()
-    resolved_keys = _resolved_keys()
-
-    rules: list[dict] = []
-    rdir = _p(CFG["paths"]["rules"])
-    if rdir.exists():
-        for f in sorted(rdir.glob("RULE-*.json")):
-            try:
-                r = json.loads(f.read_text())
-            except Exception:
-                continue
-            if r.get("status") == "deprecated":
-                continue
-            rules.append(r)
-
+    snapshot = _InboxSnapshot()
+    rules = [r for r in snapshot.rules.values() if r.get("status") != "deprecated"]
+    lifetime = snapshot.stats
+    usage = snapshot.usage
     window = int(CFG.get("recall_window_days", 30))
-    for e in _iter_inbox(window_days=window):
-        if e.get("type") not in ("lesson", "failure"):
-            continue
-        if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
-            continue
-        if (e.get("task", ""), e.get("ts", "")) in resolved_keys:
-            continue
+    for e in _candidates(snapshot, window):
         rules.append(
             {
                 "id": "INBOX",
@@ -483,6 +568,10 @@ def cmd_recall(a) -> int:
                 "status": "candidate",
                 "task": e.get("task", ""),
                 "_ts": e.get("ts", ""),
+                "capture_id": e["id"],
+                "resolution": e.get("resolution", ""),
+                "lifetime": lifetime.get(_issue_key(e), {}),
+                **usage.get(e["id"], {"uses": 0, "recalls": 0}),
             }
         )
 
@@ -490,7 +579,7 @@ def cmd_recall(a) -> int:
         rules = [r for r in rules if r.get("domain") == domain]
 
     rules.sort(
-        key=lambda r: (_score(r, domain, tags), r.get("_ts", ""), r.get("id", "")),
+        key=lambda r: (_score(r, domain, tags), _instant(r.get("_ts", "")), r.get("id", "")),
         reverse=True,
     )
     rules = rules[: a.limit]
@@ -507,7 +596,14 @@ def cmd_recall(a) -> int:
             suffix = status + (f":{tags_str}" if tags_str else "")
             print(f"- [{r.get('id')}] ({r.get('domain')}, {suffix}) {r.get('rule')}")
             if r.get("id") == "INBOX" and r.get("task") and r.get("_ts"):
-                print(f"    was this handy?  harness use {r['task']}@{r['_ts']}")
+                st = r["lifetime"]
+                print(
+                    f"    {r['capture_id']} | resolution: {r['resolution']} | "
+                    f"{r['uses']} uses / {r['recalls']} recalls | "
+                    f"{st['occurrences']} lifetime occurrences / "
+                    f"{len(st['sessions'])} distinct tasks"
+                )
+                print(f"    was this handy?  harness use {r['capture_id']}")
     else:
         print(f"No rules for domain '{domain}'.")
     if getattr(a, "for_task", None):
@@ -531,135 +627,60 @@ def _date(ts) -> str:
 
 
 def cmd_digest(a) -> int:
-    window = CFG.get("digest", {}).get("window_days", 7)
-    promoted_keys = _load_promoted()
-    resolved_keys = _resolved_keys()
-    stats = _occurrence_stats()
-    by_domain: dict[str, int] = {}
-    candidates: dict[str, dict] = {}
-    total = 0
-    for e in _iter_inbox(window_days=window):
-        if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
-            continue
-        if (e.get("task", ""), e.get("ts", "")) in resolved_keys:
-            continue
-        total += 1
-        d = e.get("domain", "general")
-        by_domain[d] = by_domain.get(d, 0) + 1
-        if e.get("type") not in ("lesson", "failure"):
-            continue
-        k = _issue_key(e)
-        # One line per issue; the most recent capture represents it, and the
-        # total (whole inbox) is the occurrence count.
-        prev = candidates.get(k)
-        if prev is None or (e.get("ts", "") >= prev.get("ts", "")):
-            candidates[k] = e
-
-    recurring = [
-        (s, e) for s, e in candidates.items() if stats.get(s, {}).get("occurrences", 1) > 1
+    window = _view_window(a)
+    snapshot = _InboxSnapshot()
+    candidates = _ranked_candidates(snapshot, window)
+    stats = snapshot.stats
+    unique: dict[str, dict] = {}
+    for e in candidates:
+        unique.setdefault(_issue_key(e), e)
+    by_domain: dict[str, list[dict]] = {}
+    recurring = []
+    for key, e in unique.items():
+        if stats[key]["occurrences"] > 1:
+            recurring.append(e)
+        else:
+            by_domain.setdefault(e.get("domain", "general"), []).append(e)
+    title = "all history" if window is None else f"last {window} days"
+    lines = [
+        f"# Harness digest — {title}",
+        "",
+        f"{len(candidates)} lesson/failure/success captures; {len(unique)} issues",
+        "",
+        "## Volume by domain",
+        "",
+        "| domain | captures |",
+        "|---|---:|",
     ]
-    recurring.sort(key=lambda x: (-stats[x[0]]["occurrences"], x[1].get("ts", "")))
-    recurring_summaries = {s for s, _ in recurring}
-    singles = [e for s, e in candidates.items() if s not in recurring_summaries]
-
-    lines = [f"# Harness digest — last {window} days", ""]
-    lines.append(
-        f"{total} captures across {len(by_domain)} domains; "
-        f"{len(candidates)} unique lesson/failure candidates "
-        f"({len(recurring)} recurring)."
-    )
-    lines.append("")
-
-    lines.append("## Volume by domain")
-    lines.append("")
-    lines.append("| domain | captures |")
-    lines.append("|---|---:|")
-    for d, n in sorted(by_domain.items(), key=lambda x: (-x[1], x[0])):
-        lines.append(f"| {d} | {n} |")
-    lines.append("")
-
-    lines.append("## Recurring (\u00d7N > 1)")
-    lines.append("")
-    if recurring:
-        lines.append("Same issue captured multiple times — the strongest rule candidates.")
-        lines.append("")
-        for _k, e in recurring:
-            lines.append(
-                f"- **\u00d7{stats[_k]['occurrences']}** {e.get('summary')} "
-                f"_({e.get('type')} · {e.get('task')} · {_date(e.get('ts'))})_"
-            )
-    else:
-        lines.append("(none this window)")
-    lines.append("")
-
+    domains = sorted({e.get("domain", "general") for e in candidates})
+    for domain in domains:
+        lines.append(
+            f"| {domain} | {sum(e.get('domain', 'general') == domain for e in candidates)} |"
+        )
+    lines += ["", "## Recurring (\u00d7N > 1)", ""]
+    lines += [_candidate_line(e, snapshot) for e in recurring] or ["(none this window)"]
     recall_window = int(CFG.get("recall_window_days", 30))
-    expiring_cutoff = (
+    cutoff = (
         datetime.datetime.now(UTC).date() - datetime.timedelta(days=recall_window - 7)
     ).isoformat()
-    # Expiring-soon reads the recall window (not the digest window above): it
-    # must see candidates up to recall_window days old to know what is about
-    # to fall off the cliff.
-    recall_candidates: dict[str, dict] = {}
-    for e in _iter_inbox(window_days=recall_window):
-        if e.get("type") not in ("lesson", "failure"):
-            continue
-        if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
-            continue
-        if (e.get("task", ""), e.get("ts", "")) in resolved_keys:
-            continue
-        k = _issue_key(e)
-        prev = recall_candidates.get(k)
-        if prev is None or (e.get("ts", "") >= prev.get("ts", "")):
-            recall_candidates[k] = e
-    expiring = [
-        e
-        for e in recall_candidates.values()
-        if _date(e.get("ts")) and _date(e.get("ts")) <= expiring_cutoff
+    expiring = [e for e in _candidates(snapshot, recall_window) if _date(e.get("ts")) <= cutoff]
+    lines += [
+        "",
+        "## Expiring soon",
+        "",
+        f"Aging out of the {recall_window}-day recall window within 7 days.",
     ]
-    expiring.sort(key=lambda e: e.get("ts", ""))
-    lines.append("## Expiring soon")
-    lines.append("")
-    lines.append(
-        f"Aging out of the {recall_window}-day recall window within 7 days — "
-        "promote or resolve before the cliff."
-    )
-    lines.append("")
-    if expiring:
-        for e in expiring:
-            lines.append(
-                f"- {e.get('summary')} _({e.get('type')} · {e.get('task')} · {_date(e.get('ts'))})_"
-            )
-    else:
-        lines.append("(none this window)")
-    lines.append("")
-
-    lines.append("## Unpromoted candidates by domain")
-    lines.append("")
-    singles = [e for e in singles if e not in expiring]
-    if singles:
-        by_dom: dict[str, list[dict]] = {}
-        for e in singles:
-            by_dom.setdefault(e.get("domain", "general"), []).append(e)
-        for d, n in sorted(by_domain.items(), key=lambda x: (-x[1], x[0])):
-            items = by_dom.get(d)
-            if not items:
-                continue
-            lines.append(f"### {d} ({n} captures)")
-            lines.append("")
-            for e in sorted(items, key=lambda x: x.get("ts", "")):
-                lines.append(
-                    f"- {e.get('summary')} "
-                    f"_({e.get('type')} · {e.get('task')} · {_date(e.get('ts'))})_"
-                )
-            lines.append("")
-    else:
-        lines.append("(none)")
-        lines.append("")
-
+    # Keep the main candidate pool window-exact; expiry is a separate advisory.
+    lines += [_candidate_line(e, snapshot) for e in expiring if _issue_key(e) not in unique] or [
+        "(none this window)"
+    ]
+    lines += ["", "## Unpromoted candidates by domain", ""]
+    for domain, entries in sorted(by_domain.items()):
+        lines += [f"### {domain} ({len(entries)} captures)", ""]
+        lines += [_candidate_line(e, snapshot) for e in entries]
     text = "\n".join(lines) + "\n"
     print(text, end="")
-
-    dest: Path | None = None
+    dest = None
     if a.out:
         dest = _p(a.out)
     elif a.week:
@@ -668,7 +689,6 @@ def cmd_digest(a) -> int:
     if dest:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(text)
-        print(f"\nwrote {dest.relative_to(ROOT)}", file=sys.stderr)
     return 0
 
 
@@ -689,46 +709,47 @@ def _validate_rule(r: dict) -> list[str]:
     return errs
 
 
-def _resolved_keys() -> set[tuple[str, str]]:
-    """(task, ts) pairs marked handled via `harness resolve`.
-
-    Resolved entries stay in the inbox for the record (and the occurrence
-    count), but leave the recall and promotion pools immediately instead of
-    waiting out the window."""
+def _resolved_keys(snapshot: _InboxSnapshot) -> set[str]:
     path = _p(CFG["paths"]["stats"]) / "resolved.jsonl"
-    if not path.exists():
-        return set()
-    keys: set[tuple[str, str]] = set()
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            obj = json.loads(line)
-            task, ts = obj["key"].split("@", 1)
-            keys.add((task, ts))
-        except (ValueError, KeyError):
-            continue
-    return keys
+    ids = set()
+    if path.exists():
+        for line in path.read_text().splitlines():
+            try:
+                match = _select_capture(json.loads(line)["key"], snapshot)
+                if match:
+                    ids.add(match["id"])
+            except (ValueError, KeyError):
+                continue
+    return ids
 
 
-def _candidates() -> list[dict]:
-    promoted_keys = _load_promoted()
-    resolved_keys = _resolved_keys()
-    out = []
-    for e in _iter_inbox():
-        if e.get("type") not in ("lesson", "failure", "success"):
-            continue
-        if (e.get("task", ""), e.get("ts", "")) in promoted_keys:
-            continue
-        if (e.get("task", ""), e.get("ts", "")) in resolved_keys:
-            continue
-        out.append(e)
-    return out
+def _candidates(snapshot: _InboxSnapshot, window_days: int | None = None) -> list[dict]:
+    excluded = snapshot.promoted | snapshot.resolved
+    cutoff = None
+    if window_days is not None:
+        cutoff = (
+            datetime.datetime.now(UTC).date() - datetime.timedelta(days=window_days)
+        ).isoformat()
+    return [
+        e
+        for e in snapshot.entries
+        if _is_candidate(e)
+        and e["id"] not in excluded
+        and (cutoff is None or Path(e["_file"]).stem >= cutoff)
+    ]
+
+
+def _is_candidate(e: dict) -> bool:
+    summary = e.get("summary")
+    return (
+        e.get("type") in ("lesson", "failure", "success")
+        and isinstance(summary, str)
+        and bool(summary.strip())
+    )
 
 
 def _issue_key(e: dict) -> str:
-    """Count key for a capture.
+    """Namespaced count key for a capture.
 
     Convention: known issues carry a stable `issue:<slug>` tag. Captures of the
     same issue then count as one (xN) regardless of wording. Without the tag,
@@ -736,11 +757,11 @@ def _issue_key(e: dict) -> str:
     """
     for t in e.get("tags") or []:
         if t.startswith("issue:"):
-            return t
-    return e.get("summary") or ""
+            return f"tag:{t}"
+    return f"summary:{e.get('summary') or ''}"
 
 
-def _occurrence_stats() -> dict[str, dict]:
+def _occurrence_stats(entries: list[dict]) -> dict[str, dict]:
     """Occurrence stats per issue key over the whole inbox (unpromoted and promoted).
 
     A key that recurred across tasks is a higher-impact promotion candidate;
@@ -748,10 +769,10 @@ def _occurrence_stats() -> dict[str, dict]:
     human and the stored rule evidence cannot disagree.
     """
     stats: dict[str, dict] = {}
-    for e in _iter_inbox():
-        k = _issue_key(e)
-        if not k:
+    for e in entries:
+        if not _is_candidate(e):
             continue
+        k = _issue_key(e)
         st = stats.setdefault(
             k, {"occurrences": 0, "sessions": [], "first_seen": None, "last_seen": None}
         )
@@ -761,9 +782,9 @@ def _occurrence_stats() -> dict[str, dict]:
             st["sessions"].append(task)
         t = e.get("ts")
         if t:
-            if st["first_seen"] is None or t < st["first_seen"]:
+            if st["first_seen"] is None or _instant(t) < _instant(st["first_seen"]):
                 st["first_seen"] = t
-            if st["last_seen"] is None or t > st["last_seen"]:
+            if st["last_seen"] is None or _instant(t) > _instant(st["last_seen"]):
                 st["last_seen"] = t
     return stats
 
@@ -787,7 +808,7 @@ def _record_usage(event: dict) -> None:
         print(f"[warn] cannot write usage log {p}: {err}", file=sys.stderr)
 
 
-def _usage_stats() -> dict[str, dict]:
+def _usage_stats(snapshot: _InboxSnapshot) -> dict[str, dict]:
     """Usage per candidate key (TASK-XXX@ISO-TIMESTAMP): recall impressions
     and explicit uses. Reads the local usage log; a missing file is zero
     usage, not an error."""
@@ -808,7 +829,10 @@ def _usage_stats() -> dict[str, dict]:
         for key in keys or []:
             if not key:
                 continue
-            st = stats.setdefault(key, {"recalls": 0, "uses": 0})
+            match = _select_capture(key, snapshot)
+            if not match:
+                continue
+            st = stats.setdefault(match["id"], {"recalls": 0, "uses": 0})
             st["recalls" if is_recall else "uses"] += 1
     return stats
 
@@ -816,62 +840,40 @@ def _usage_stats() -> dict[str, dict]:
 def _recall_imprint(rules: list[dict]) -> None:
     """Log the inbox candidates this recall returned, so exposure counts."""
     keys = [
-        f"{r['task']}@{r['_ts']}"
-        for r in rules
-        if r.get("id") == "INBOX" and r.get("task") and r.get("_ts")
+        r["capture_id"] for r in rules if r.get("id") == "INBOX" and r.get("task") and r.get("_ts")
     ]
     if keys:
         _record_usage({"ts": _now_iso(), "kind": "recall", "keys": keys})
 
 
 def cmd_use(a) -> int:
-    key = a.key
-    if "@" not in key:
-        print("[error] key must be TASK-XXX@ISO-TIMESTAMP", file=sys.stderr)
-        return 2
-    task, ts = key.split("@", 1)
-    found = any(e.get("task") == task and e.get("ts") == ts for e in _iter_inbox())
-    if not found:
-        print(f"[error] no inbox capture for {key}", file=sys.stderr)
+    snapshot = _InboxSnapshot()
+    match = _select_capture(a.key, snapshot)
+    if not match:
         return 1
+    key = match["id"]
     _record_usage({"ts": _now_iso(), "kind": "use", "key": key})
-    total = _usage_stats().get(key, {}).get("uses", 0)
+    total = snapshot.usage.get(key, {}).get("uses", 0)
     print(f"usage recorded for {key} ({total} uses total)")
     return 0
 
 
 def cmd_resolve(a) -> int:
-    key = a.key
-    if "@" not in key:
-        print("[error] key must be TASK-XXX@ISO-TIMESTAMP", file=sys.stderr)
-        return 2
-    task, ts = key.split("@", 1)
-    match = next(
-        (e for e in _iter_inbox() if e.get("task") == task and e.get("ts") == ts),
-        None,
-    )
+    snapshot = _InboxSnapshot()
+    match = _select_capture(a.key, snapshot)
     if not match:
-        print(f"[error] no inbox entry for {key}", file=sys.stderr)
         return 1
+    key = match["id"]
     path = _p(CFG["paths"]["stats"]) / "resolved.jsonl"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    existing: set[str] = set()
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line:
-                try:
-                    existing.add(json.loads(line)["key"])
-                except (ValueError, KeyError):
-                    continue
-    if key not in existing:
+    if key not in snapshot.resolved:
+        path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            with open(path, "a", encoding="utf-8") as f:
+            with path.open("a") as f:
                 f.write(json.dumps({"ts": _now_iso(), "key": key}) + "\n")
         except OSError as err:
-            print(f"[error] cannot write {path}: {err}", file=sys.stderr)
+            print(f"[error] {err}", file=sys.stderr)
             return 1
-    print(f"resolved {key} \u2014 excluded from recall and promotion")
+    print(f"resolved {key} — excluded from recall and promotion")
     return 0
 
 
@@ -886,107 +888,176 @@ def _next_rule_id() -> str:
     return f"RULE-{max(nums or [0]) + 1:03d}"
 
 
+def _view_window(a) -> int | None:
+    if getattr(a, "all", False):
+        return None
+    days = getattr(a, "days", None)
+    if days is None:
+        days = int(CFG.get("digest", {}).get("window_days", 7))
+    if days < 0:
+        raise ValueError("--days must be nonnegative")
+    return days
+
+
+def _group_usage(entries: list[dict], usage: dict) -> dict:
+    return {
+        kind: sum(usage.get(e["id"], {}).get(kind, 0) for e in entries)
+        for kind in ("uses", "recalls")
+    }
+
+
+def _ranked_candidates(snapshot: _InboxSnapshot, window: int | None) -> list[dict]:
+    details = snapshot.details
+
+    def rank(e):
+        detail = details[_issue_key(e)]
+        st = detail["stats"]
+        return (
+            detail["usage"]["uses"],
+            len(st["sessions"]),
+            st["occurrences"],
+            _instant(e.get("ts", "")),
+        )
+
+    return sorted(_candidates(snapshot, window), key=rank, reverse=True)
+
+
+def _candidate_line(e: dict, snapshot: _InboxSnapshot) -> str:
+    detail = snapshot.details[_issue_key(e)]
+    st, u = detail["stats"], detail["usage"]
+    return (
+        f"- {e['id']}  [{e.get('domain')}]  \u00d7{st['occurrences']} lifetime occurrences / "
+        f"{len(st['sessions'])} distinct tasks  {u['recalls']} recalls  {u['uses']} uses  "
+        f"{e.get('summary')} | resolution: {e.get('resolution', '')}"
+    )
+
+
+def _editorial(rule: dict, a) -> dict:
+    result = dict(rule)
+    if a.by is not None:
+        result["added_by"] = a.by
+    for field in ("rule", "rationale", "domain", "subproject"):
+        value = getattr(a, field, None)
+        if value is not None:
+            result[field] = value
+    if a.tags is not None:
+        result["tags"] = [t.strip() for t in a.tags.split(",") if t.strip()]
+    if a.refs is not None:
+        result["source_refs"] = [r.strip() for r in a.refs.split(",") if r.strip()]
+    domains = CFG.get("domains", {}).get("values", [])
+    if domains and result.get("domain") not in domains:
+        raise ValueError(f"invalid domain: {result.get('domain')}")
+    if not result.get("source_refs"):
+        raise ValueError("nonempty --refs required")
+    for ref in result["source_refs"]:
+        if ref.startswith(("https://", "http://")):
+            continue
+        path = (ROOT / ref.split("#", 1)[0]).resolve()
+        if not path.is_relative_to(ROOT.resolve()) or not path.exists():
+            raise ValueError(f"invalid local source ref: {ref}")
+    if not result.get("rule", "").strip():
+        raise ValueError("nonempty --rule required")
+    return result
+
+
 def cmd_promote(a) -> int:
     if a.promote_cmd == "list":
-        cands = _candidates()
-        if not cands:
-            print("No unpromoted lessons in inbox.")
-            return 0
-        stats = _occurrence_stats()
-        usage = _usage_stats()
-
-        def occurrences(e: dict) -> int:
-            return stats.get(_issue_key(e), {}).get("occurrences", 1)
-
-        def key_of(e: dict) -> str:
-            return f"{e.get('task')}@{e.get('ts')}"
-
-        def uses_of(e: dict) -> int:
-            return usage.get(key_of(e), {}).get("uses", 0)
-
-        # Applied knowledge leads: explicit uses, then recurrences, then newest.
-        for e in sorted(cands, key=lambda x: (-uses_of(x), -occurrences(x), str(x.get("ts")))):
-            u = usage.get(key_of(e), {})
-            print(
-                f"- {key_of(e)}  [{e.get('domain')}]  "
-                f"\u00d7{occurrences(e)}  {u.get('recalls', 0)} recalls  {u.get('uses', 0)} uses  "
-                f"{e.get('summary')}"
-            )
+        snapshot = _InboxSnapshot()
+        for e in _ranked_candidates(snapshot, _view_window(a)):
+            print(_candidate_line(e, snapshot))
         return 0
-
-    if a.promote_cmd == "accept":
-        key = a.key
-        if "@" not in key:
-            print("[error] key must be TASK-XXX@ISO-TIMESTAMP", file=sys.stderr)
-            return 2
-        task, ts = key.split("@", 1)
-        match = next(
-            (e for e in _candidates() if e.get("task") == task and e.get("ts") == ts),
-            None,
+    if a.promote_cmd == "amend":
+        matches = []
+        for path in _p(CFG["paths"]["rules"]).glob("RULE-*.json"):
+            rule = json.loads(path.read_text())
+            if rule.get("id") == a.key:
+                matches.append((path, rule))
+        if len(matches) != 1:
+            raise ValueError(f"expected one existing rule for {a.key}")
+        out, old = matches[0]
+        rule = _editorial(old, a)
+        rule["amended"] = _today_utc()
+        rule["amended_by"] = a.by or _git_identity()[0]
+        if a.dry_run:
+            print(json.dumps(rule, indent=2))
+        else:
+            out.write_text(json.dumps(rule, indent=2))
+            print(f"amended {out.relative_to(ROOT)}")
+        return 0
+    snapshot = _InboxSnapshot()
+    match = _select_capture(a.key, snapshot)
+    if not match:
+        return 1
+    promoted = snapshot.promoted
+    if match["id"] in promoted:
+        print(f"already promoted {match['id']}")
+        return 0
+    if match["id"] not in {e["id"] for e in _candidates(snapshot)}:
+        raise ValueError("no unpromoted candidate")
+    # Lifetime evidence includes resolved captures, but existing promotions belong
+    # to their original rule. Do not manufacture a duplicate sibling rule.
+    group = snapshot.groups[_issue_key(match)]
+    prior = promoted & {e["id"] for e in group}
+    if prior:
+        raise ValueError(
+            "issue group already partly promoted; amend the existing rule instead "
+            f"(promoted captures: {', '.join(sorted(prior))})"
         )
-        if not match:
-            print(f"[error] no unpromoted candidate for {key}", file=sys.stderr)
-            return 1
-
-        summary = match.get("summary", "")
-        st = _occurrence_stats().get(
-            _issue_key(match),
-            {
-                "occurrences": 1,
-                "sessions": [match.get("task")],
-                "first_seen": None,
-                "last_seen": None,
-            },
-        )
-        u = _usage_stats().get(key, {})
-
-        rid = _next_rule_id()
-        slug = re.sub(r"[^a-z0-9-]", "", "-".join(summary.lower().split()[:5])) or "rule"
-        rule = {
+    sessions = sorted({e["task"] for e in group})
+    rid = _next_rule_id()
+    rule = _editorial(
+        {
             "id": rid,
             "domain": match.get("domain"),
-            "subproject": match.get("subproject") or "",
+            "subproject": match.get("subproject", ""),
             "tags": match.get("tags", []),
-            "rule": summary,
-            "rationale": match.get("resolution") or "",
-            "source_refs": [s.strip() for s in a.refs.split(",") if s.strip()],
+            "rule": match.get("summary", ""),
+            "rationale": match.get("resolution", ""),
             "status": "active",
             "supersedes": None,
             "promotion_evidence": {
-                "occurrences": st["occurrences"],
-                "sessions": st["sessions"],
-                "first_seen": st["first_seen"],
-                "last_seen": st["last_seen"],
-                "independent_sources": len(st["sessions"]) >= 2,
-                "recalls": u.get("recalls", 0),
-                "uses": u.get("uses", 0),
+                "occurrences": len(group),
+                "sessions": sessions,
+                "first_seen": min((e["ts"] for e in group), key=_instant),
+                "last_seen": max((e["ts"] for e in group), key=_instant),
+                "independent_sources": len(sessions) >= 2,
+                **snapshot.details[_issue_key(match)]["usage"],
             },
-            "evidence": [
-                {
-                    "ts": match.get("ts"),
-                    "task": match.get("task"),
-                    "summary": summary,
-                    "resolution": match.get("resolution") or "",
-                }
-            ],
+            "evidence": [{k: v for k, v in e.items() if not k.startswith("_")} for e in group],
             "added": _today_utc(),
-            "added_by": a.by,
-        }
-        errs = _validate_rule(rule)
-        if errs:
-            print("[error] rule failed validation:", file=sys.stderr)
-            for e in errs:
-                print(f"  - {e}", file=sys.stderr)
-            return 1
-
-        rdir = _p(CFG["paths"]["rules"])
-        rdir.mkdir(parents=True, exist_ok=True)
-        out = rdir / f"{rid}-{slug}.json"
-        out.write_text(json.dumps(rule, indent=2))
-        _append_promoted(task, ts, rid)
-        print(f"wrote {out.relative_to(ROOT)}")
-        print("next: commit the rule file and a dated digest.")
+            "added_by": a.by or _git_identity()[0],
+        },
+        a,
+    )
+    errors = _validate_rule(rule)
+    if errors:
+        raise ValueError("; ".join(errors))
+    if a.dry_run:
+        print(json.dumps(rule, indent=2))
         return 0
+    data = snapshot.promoted_data
+    data["promoted"].extend(
+        {"id": e["id"], "task": e["task"], "ts": e["ts"], "rule": rid, "promoted_at": _now_iso()}
+        for e in group
+        if e["id"] not in promoted
+    )
+    rdir = _p(CFG["paths"]["rules"])
+    rdir.mkdir(parents=True, exist_ok=True)
+    slug = re.sub(r"[^a-z0-9-]", "", "-".join(rule["rule"].lower().split()[:5])) or "rule"
+    out = rdir / f"{rid}-{slug}.json"
+    out.write_text(json.dumps(rule, indent=2))
+    marker = _p(CFG["paths"]["promoted"])
+    temporary = marker.with_name(f"{marker.name}.{uuid.uuid4()}.tmp")
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        temporary.write_text(json.dumps(data, indent=2))
+        temporary.replace(marker)
+    except OSError:
+        out.unlink()
+        raise
+    finally:
+        temporary.unlink(missing_ok=True)
+    print(f"wrote {out.relative_to(ROOT)}")
     return 0
 
 
@@ -1507,31 +1578,45 @@ def main() -> int:
     u = sub.add_parser("use")
     u.add_argument(
         "key",
-        metavar="TASK-XXX@ISO-TIMESTAMP",
-        help="candidate key from recall output or `promote list`",
+        metavar="CAPTURE_ID",
+        help="stable capture ID; TASK@timestamp is accepted only when unique in the whole inbox",
     )
     u.set_defaults(fn=cmd_use)
     rs = sub.add_parser(
         "resolve",
         help="mark an inbox entry as handled (leaves recall and promotion pools)",
     )
-    rs.add_argument("key", help="TASK-XXX@ISO-TIMESTAMP")
+    rs.add_argument("key", help="stable capture ID, or an unambiguous TASK@timestamp alias")
     rs.set_defaults(fn=cmd_resolve)
 
     d = sub.add_parser("digest")
     d.add_argument("--week", action="store_true")
     d.add_argument("--out")
+    dw = d.add_mutually_exclusive_group()
+    dw.add_argument("--days", type=int)
+    dw.add_argument("--all", action="store_true")
     d.set_defaults(fn=cmd_digest)
 
     pr = sub.add_parser("promote")
     psp = pr.add_subparsers(dest="promote_cmd", required=True)
-    psp.add_parser("list")
+    pl = psp.add_parser("list")
+    window = pl.add_mutually_exclusive_group()
+    window.add_argument("--days", type=int)
+    window.add_argument("--all", action="store_true")
     pa = psp.add_parser("accept")
     pa.add_argument("key")
-    pa.add_argument("--by", default="anon")
+    pa.add_argument("--by", help="author; defaults to git user.name")
     pa.add_argument(
         "--refs", required=True, help="comma-separated source refs (e.g. docs/schema.md)"
     )
+    am = psp.add_parser("amend")
+    am.add_argument("key", help="existing RULE-NNN ID")
+    am.add_argument("--refs")
+    am.add_argument("--by", help="correct added_by; also records amended_by")
+    for editor in (pa, am):
+        for flag in ("rule", "rationale", "domain", "tags", "subproject"):
+            editor.add_argument(f"--{flag}")
+        editor.add_argument("--dry-run", action="store_true")
     pr.set_defaults(fn=cmd_promote)
 
     ru = sub.add_parser("rules")
@@ -1596,7 +1681,11 @@ def main() -> int:
     co.set_defaults(fn=cmd_corpus)
 
     a = ap.parse_args()
-    return a.fn(a) or 0
+    try:
+        return a.fn(a) or 0
+    except (ValueError, OSError) as err:
+        print(f"[error] {err}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

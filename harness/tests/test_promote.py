@@ -47,6 +47,8 @@ def harness_repo(tmp_path: Path) -> Path:
     _git(tmp_path, "init", "-b", "main")
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-m", "base")
+    (tmp_path / "docs").mkdir(exist_ok=True)
+    (tmp_path / "docs/x.md").write_text("test evidence")
     return tmp_path
 
 

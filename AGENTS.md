@@ -59,18 +59,27 @@ age, or grouping from the number.
 Before non-trivial work, `harness recall` the relevant domain. While working,
 `harness capture` every failure, lesson, and success (also required before
 READY_FOR_REVIEW — see Task lifecycle). When a recalled capture actually helped,
-record it with `harness use <TASK-XXX@ISO-TIMESTAMP>` — usage is the promotion
+record it with `harness use <capture-id>` — usage is the promotion
 signal, and the command is printed under each candidate in `recall` output.
 Command contract for all three: `harness/README.md`.
 
-Memory promotion is done weekly by one designated person, using
-`harness promote list` and `harness promote accept <key>`. Do not edit
-`harness/memory/rules/` directly during normal work.
+Memory promotion is done weekly by one designated person. Use the stable IDs
+printed by `harness promote list`. Preview `promote accept <capture-id>` with
+`--dry-run`, explicit rule wording, rationale, scope, and source references;
+accept only the human-approved draft. Use `promote amend <rule-id>` for later
+editorial corrections. Do not edit `harness/memory/rules/` directly.
+
+Write one learning per capture. For a proven lesson, put the condition and
+recommended action in `summary`; put the incident, demonstrated cause, fix,
+and verification evidence in `resolution`. An unresolved failure needs no
+invented cause. Choose the domain where the next agent needs the advice and
+reuse `issue:<slug>` only for the same known issue. Full wording and legacy-ID
+contract: `harness/README.md` (Capture quality and Capture identity).
 
 ## Verification and gates
 
 ``` bash
-make verify-fast   # ruff, Pyrefly, import-linter, pytest (fast), svelte-check
+make verify-fast   # ruff, Pyrefly, import-linter, backend + harness fast tests, svelte-check
 make verify-full   # adds Vitest, Playwright, OpenAPI drift check, Docker boot
 ```
 

@@ -57,6 +57,8 @@ def harness_repo(tmp_path: Path) -> Path:
         (tmp_path / d).mkdir(parents=True)
     _copy(REPO / "harness" / "bin" / "harness.py", tmp_path / "harness" / "bin")
     _copy(REPO / "harness" / "harness.toml", tmp_path / "harness")
+    (tmp_path / "docs").mkdir(exist_ok=True)
+    (tmp_path / "docs/x.md").write_text("test evidence")
     return tmp_path
 
 

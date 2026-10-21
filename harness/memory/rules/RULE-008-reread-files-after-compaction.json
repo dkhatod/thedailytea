@@ -1,0 +1,41 @@
+{
+  "id": "RULE-008",
+  "domain": "tooling",
+  "subproject": "",
+  "tags": [
+    "compaction",
+    "content-drift",
+    "source-of-truth"
+  ],
+  "rule": "After context compaction, re-read the current file before editing; treat prior summaries as orientation, not as a substitute for the source on disk.",
+  "rationale": "The source had changed since the summary, so an edit based on that summary targeted code that no longer existed.",
+  "source_refs": [
+    "AGENTS.md",
+    "harness/README.md"
+  ],
+  "status": "active",
+  "supersedes": null,
+  "promotion_evidence": {
+    "occurrences": 1,
+    "sessions": [
+      "TASK-DK0050"
+    ],
+    "first_seen": "2026-10-21T15:31:42+00:00",
+    "last_seen": "2026-10-21T15:31:42+00:00",
+    "independent_sources": false,
+    "recalls": 0,
+    "uses": 0
+  },
+  "evidence": [
+    {
+      "ts": "2026-10-21T15:31:42+00:00",
+      "task": "TASK-DK0050",
+      "summary": "After compaction, ArticleReader.svelte on disk differed from the summary (summary described feedRun/dominance/setPointerCapture/CLOSE_DISTANCE; the real code used plain dx arithmetic, default dragCommits(dx,dy)===-1, and a CSS spring-back). The first edit attempt failed with 'Edit target not found'. Always re-read the file before editing after a compaction; build against the real code, not the summary.",
+      "resolution": ""
+    }
+  ],
+  "added": "2026-10-21",
+  "added_by": "dkhatod",
+  "amended": "2026-10-21",
+  "amended_by": "Dhruv Khatod"
+}

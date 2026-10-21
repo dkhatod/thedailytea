@@ -1,0 +1,40 @@
+{
+  "id": "RULE-005",
+  "domain": "testing",
+  "subproject": "reader",
+  "tags": [
+    "issue:dead-module",
+    "integration-test",
+    "render-test"
+  ],
+  "rule": "Test feature behavior at the user-visible or integration surface, not only in an isolated helper. A helper and its unit tests can pass while the feature remains unwired.",
+  "rationale": "A render test at the ArticleReader surface caught that adFilter.ts was implemented and unit-tested but never imported; adding the surface test and wiring the helper proved the behavior.",
+  "source_refs": [
+    "docs/testing-and-deployment.md"
+  ],
+  "status": "active",
+  "supersedes": null,
+  "promotion_evidence": {
+    "occurrences": 1,
+    "sessions": [
+      "TASK-DK0042"
+    ],
+    "first_seen": "2026-10-21T12:53:11+00:00",
+    "last_seen": "2026-10-21T12:53:11+00:00",
+    "independent_sources": false,
+    "recalls": 7,
+    "uses": 0
+  },
+  "evidence": [
+    {
+      "ts": "2026-10-21T12:53:11+00:00",
+      "task": "TASK-DK0042",
+      "summary": "A pure module plus its unit tests can pass while the feature is absent: adFilter.ts was written and green, but nothing imported it, so the reader still printed ads. The unit test imported the module directly, which cannot fail on a missing wire-up. Only a render test at the surface (ArticleReader) proves the behaviour.",
+      "resolution": "Added render tests in article.render.test.ts for the hidden blocks, the marked-block exception, and the false-positive prose; then wired adBlockIndexes into ArticleReader."
+    }
+  ],
+  "added": "2026-10-21",
+  "added_by": "dkhatod",
+  "amended": "2026-10-21",
+  "amended_by": "Dhruv Khatod"
+}
