@@ -1,0 +1,433 @@
+<script lang="ts">
+	/**
+	 * The reader (docs/reader-rebuild-design.md).
+	 *
+	 * One camera over the frozen page grid. The server-rendered edition below is
+	 * the base layer: it is what a reader gets with JavaScript off, in print and
+	 * in a screen reader. The camera replaces it only once it can measure, so the
+	 * paper never depends on this script.
+	 *
+	 * This component is the view: it owns the DOM, the lifecycle and the event
+	 * wiring. The state and the commands it calls live in `state.svelte.ts`,
+	 * `commands/` and `input.ts`.
+	 */
+	import { onMount, untrack } from 'svelte';
+	import type { EditionPageData } from '../layout/types';
+	import EditionPage from '../layout/EditionPage.svelte';
+	import ArticleReader from './ArticleReader.svelte';
+	import MagazineBook from './MagazineBook.svelte';
+	import SheetGallery from './SheetGallery.svelte';
+	import ReaderBar from './ReaderBar.svelte';
+	import ReaderSettingsPanel from './ReaderSettings.svelte';
+	import ReaderChrome from './ReaderChrome.svelte';
+	import ReaderHero from './ReaderHero.svelte';
+	import PageSlide from './PageSlide.svelte';
+	import { ReaderState } from './state.svelte';
+	import type { ReaderPrefsPayload } from './settings';
+	import { clampCamera, isMagnified } from './camera';
+	import { land, openAtDefault, setCamera } from './commands/camera';
+	import {
+		chooseMode,
+		followPage,
+		jumpTo,
+		onGallery,
+		openFromCover,
+		returnJump,
+		toggleZoomAt,
+		zoom
+	} from './commands/navigate';
+	import { muteWheel, onKey, onPointerDown, onPointerMove, onPointerUp, onWheel } from './input';
+
+	interface Props {
+		data: EditionPageData;
+		/** The reader's saved settings from the database, when the read succeeded. */
+		prefs?: ReaderPrefsPayload | null;
+	}
+
+	let { data, prefs = null }: Props = $props();
+
+	// The payload is fixed for the life of the reader: one edition, one visit.
+	const reader = untrack(() => new ReaderState(data, prefs));
+
+	// ---- lifecycle ----------------------------------------------------------
+
+	onMount(() => {
+		// The system's stillness preference is live: a reader who turns Reduce
+		// Motion on in the OS should not have to reload the paper.
+		const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+		const onSystemMotion = (event: MediaQueryListEvent) => (reader.systemStill = event.matches);
+		media.addEventListener('change', onSystemMotion);
+		reader.load(media, window.innerWidth);
+		return () => {
+			media.removeEventListener('change', onSystemMotion);
+			reader.stopMotion();
+		};
+	});
+
+	// Remember the page as the reader moves, so the next visit resumes here.
+	$effect(() => {
+		void reader.gi;
+		void reader.cover;
+		void reader.stop;
+		reader.remember();
+	});
+
+	$effect(() => {
+		const element = reader.host;
+		if (!element) return;
+		const measure = () => {
+			reader.viewport = { w: element.clientWidth, h: element.clientHeight };
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
+		return () => observer.disconnect();
+	});
+
+	// Fit on the first measurement and on a resize, never over a reader's zoom.
+	$effect(() => {
+		const width = reader.viewport.w;
+		const height = reader.viewport.h;
+		if (width === 0 || height === 0) return;
+		if (!reader.mounted || reader.pages.length === 0 || reader.grid === null) return;
+		// Read the rest untracked: only a measurement should re-fit, not every
+		// camera or rung change the reader makes while it reads.
+		untrackReader(() => {
+			if (!reader.interacted) {
+				openAtDefault(reader);
+				return;
+			}
+			if (reader.flip) return;
+			if (isMagnified(reader.cam, reader.frameCurrent())) {
+				setCamera(
+					reader,
+					clampCamera(reader.cam, reader.currentBox(), reader.viewport, { x: 24, y: 24 }),
+					false
+				);
+			} else {
+				land(reader, false);
+			}
+		});
+	});
+
+	// Clear a queued turn and any transient input state when the mode changes.
+	$effect(() => {
+		void reader.mode;
+		untrackReader(() => {
+			reader.edgeIntent = null;
+			reader.edgeHint = null;
+			reader.pull = { x: 0, y: 0 };
+			reader.wheelRun = null;
+		});
+	});
+
+	/**
+	 * Run a block without tracking the state it reads. An `$effect` in a
+	 * component tracks every `$state` read inside it, and these two effects
+	 * must fire on their own trigger only.
+	 */
+	function untrackReader(run: () => void) {
+		untrack(run);
+	}
+</script>
+
+<svelte:window onkeydown={(event) => onKey(reader, event)} />
+
+{#if reader.openItem}
+	<ArticleReader
+		item={reader.openItem}
+		marks={reader.marks}
+		textSize={reader.settings.textSize}
+		theme={reader.view.articleTheme}
+		font={reader.view.articleFont}
+		timezone={reader.edition.timezone}
+		onClose={() => void reader.closeArticle()}
+		onWheelBack={() => muteWheel(reader)}
+		onTextSize={(direction) => reader.setTextSize(direction)}
+		onTheme={(theme) => reader.setTheme(theme)}
+		onFont={(font) => reader.setFont(font)}
+		onCreate={(mark) => reader.createMark(mark)}
+		onNote={(id, note) => reader.noteMark(id, note)}
+		onDelete={(id) => reader.deleteMark(id)}
+	/>
+{:else if !reader.mounted || reader.pages.length === 0 || reader.grid === null}
+	<!-- No JavaScript, an edition composed before schema 3, or the first frame:
+	     the whole edition, readable, in reading order. -->
+	<EditionPage {...data} />
+{:else}
+	<div
+		class="reader-surface"
+		data-paper={reader.view.paper}
+		data-mode={reader.mode}
+		data-motion={reader.reduced ? 'reduce' : 'full'}
+		style={reader.style}
+	>
+		<div class="bar-host" bind:clientHeight={reader.barHeight}>
+			<ReaderBar
+				paperName={reader.edition.paperName}
+				mode={reader.mode}
+				rangeLabel={reader.rangeLabel}
+				pageKeys={reader.pages.map((page) => page.key)}
+				activeKeys={reader.activeKeys}
+				scaleLabel={reader.scaleLabel}
+				canZoomOut={reader.canZoomOut()}
+				canZoomIn={reader.canZoomIn()}
+				galleryOpen={reader.gallery}
+				settingsOpen={reader.settingsOpen}
+				returnLabel={reader.returnTo?.label ?? null}
+				onMode={(mode) => void chooseMode(reader, mode)}
+				onJump={(key) => jumpTo(reader, key)}
+				onGallery={() => onGallery(reader)}
+				onZoom={(direction) => zoom(reader, direction)}
+				onSettings={() => (reader.settingsOpen = !reader.settingsOpen)}
+				onReturn={() => returnJump(reader)}
+			/>
+		</div>
+
+		<ReaderSettingsPanel
+			settings={reader.settings}
+			view={reader.view}
+			isDefault={reader.isDefault}
+			open={reader.settingsOpen}
+			saveState={reader.saveState}
+			onPaper={(paper) => reader.setPaper(paper)}
+			onDefaultZoom={(zoomLevel) => reader.setDefaultZoom(zoomLevel)}
+			onMotion={(motion) => reader.setMotion(motion)}
+			onSave={() => void reader.saveDefault()}
+			onReset={() => {
+				reader.settings = { ...reader.saved };
+				reader.stop = 'group';
+				reader.cover = false;
+				reader.gi = Math.min(reader.gi, Math.max(0, reader.desk.groups.length - 1));
+				land(reader, false);
+			}}
+			onClose={() => (reader.settingsOpen = false)}
+		/>
+
+		<div
+			class="stage"
+			bind:this={reader.host}
+			style="top: {reader.barHeight}px;"
+			onpointerdown={(event) => onPointerDown(reader, event)}
+			onpointermove={(event) => onPointerMove(reader, event)}
+			onpointerup={(event) => onPointerUp(reader, event)}
+			onpointercancel={() => {
+				reader.drag = null;
+				if (reader.flipPreview === 'drag') reader.flipPreview = null;
+				reader.clearPull();
+			}}
+			onwheel={(event) => onWheel(reader, event)}
+			ondblclick={(event) => {
+				event.preventDefault();
+				const rect = reader.host?.getBoundingClientRect();
+				toggleZoomAt(
+					reader,
+					event.clientX - (rect?.left ?? 0),
+					event.clientY - (rect?.top ?? 0)
+				);
+			}}
+			role="application"
+			aria-label="The paper"
+			tabindex="-1"
+		>
+			<div
+				class="world"
+				class:is-sliding={reader.slide !== null}
+				class:smooth={reader.animating || reader.pullSettling}
+				class:is-zoom={reader.zoomMove}
+				class:is-veiled={reader.hero !== null}
+				style="transform: translate3d({reader.cam.x + reader.pull.x}px, {reader.cam.y +
+					reader.pull.y}px, 0) scale({reader.cam.s});
+					--motion-zoom: {reader.zoomMs}ms;"
+			>
+				{#if reader.mode === 'magazine'}
+					<MagazineBook
+						flip={reader.flip}
+						cover={reader.cover}
+						narrow={reader.narrow}
+						pageSize={reader.pageSize}
+						book={reader.spreadBox(reader.cover ? 0 : reader.gi)}
+						spread={reader.cover ? [null, null] : reader.spreadPages(reader.gi)}
+						edition={reader.edition}
+						pages={reader.pages}
+						grid={reader.gridBox}
+						targetKey={reader.targetKey}
+						onOpen={(index, el) => openFromCover(reader, index, el)}
+						onFollow={(key) => followPage(reader, key)}
+					/>
+				{:else}
+					<SheetGallery
+						sheets={reader.desk.sheets}
+						pages={reader.pages}
+						pageIndex={(key) => reader.pageIndexOf(key)}
+						edition={reader.edition}
+						grid={reader.gridBox}
+						focus={reader.mode === 'newspaper' && reader.stop === 'group'}
+						activeKeys={reader.activeKeys}
+						gallery={reader.stop === 'shelf'}
+						glide={reader.glide}
+						labelVisible={reader.stop === 'shelf'}
+						labelScale={reader.stop === 'shelf' ? Math.min(2.4, 1 / reader.cam.s) : 1}
+						targetKey={reader.targetKey}
+						sectionTitles={reader.sectionTitles}
+						onFollow={(key) => followPage(reader, key)}
+					/>
+				{/if}
+			</div>
+
+			{#if reader.slide}
+				<PageSlide
+					slide={reader.slide}
+					sheets={reader.desk.sheets}
+					pages={reader.pages}
+					pageIndex={(key) => reader.pageIndexOf(key)}
+					edition={reader.edition}
+					grid={reader.gridBox}
+					sectionTitles={reader.sectionTitles}
+					onFollow={(key) => followPage(reader, key)}
+				/>
+			{/if}
+
+			{#if reader.hero}
+				<ReaderHero
+					flight={reader.hero}
+					pages={reader.pages}
+					edition={reader.edition}
+					pageSize={reader.pageSize}
+					grid={reader.gridBox}
+					narrow={reader.narrow}
+					sectionOf={(page) => reader.sectionOf(page)}
+					onFollow={(key) => followPage(reader, key)}
+				/>
+			{/if}
+		</div>
+	</div>
+
+	<!-- Where you are, what just happened, how to move, and the print output. -->
+	<ReaderChrome
+		edgeHint={reader.edgeHint}
+		edgeSide={reader.edgeIntent?.dir === -1 ? 'left' : 'right'}
+		flash={reader.flashMessage}
+		help={reader.helpText}
+		{data}
+	/>
+{/if}
+
+<style>
+	.reader-surface {
+		position: fixed;
+		inset: 0;
+		z-index: 40;
+		overflow: hidden;
+		background: var(--reader-desk);
+		color: var(--paper);
+		user-select: none;
+		font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+	}
+	.bar-host {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		z-index: 45;
+	}
+	.stage {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		overflow: hidden;
+		touch-action: none;
+		cursor: grab;
+		background:
+			radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / 0.035), transparent 62%),
+			var(--reader-desk);
+	}
+	.stage:active {
+		cursor: grabbing;
+	}
+	.reader-surface[data-mode='magazine'] .stage {
+		view-transition-name: magazine;
+	}
+	/* Animate the named, frozen stage only. Chrome stays live and input may
+	   interrupt the snapshot instead of waiting behind a full-screen veil. */
+	:global(::view-transition) {
+		pointer-events: none;
+	}
+	:global(::view-transition-group(magazine)),
+	:global(::view-transition-old(magazine)),
+	:global(::view-transition-new(magazine)) {
+		animation: none;
+	}
+	/* The magazine scene shows the destination immediately; the gallery must
+	   not, or the finished contact sheet flashes before the pages arrive. */
+	:global(html[data-vt-magazine]::view-transition-old(root)) {
+		display: none;
+	}
+	:global(html[data-vt-magazine]::view-transition-new(root)) {
+		animation: none;
+	}
+	/* The default crossfade blends with plus-lighter, which brightens two
+	   opaque paper sheets into a white flash. Keep the dissolve neutral. */
+	:global(::view-transition-old(*)),
+	:global(::view-transition-new(*)) {
+		mix-blend-mode: normal;
+	}
+	/* Every sheet is named (SheetGallery), so Gecko snapshots each page where
+	   it is and morphs it into its gallery slot: the Chrome move, on images.
+	   The duration and curve come from the command that starts the scene. */
+	:global(::view-transition-group(*)) {
+		animation-duration: var(--vt-duration, var(--motion-zoom));
+		animation-timing-function: var(--vt-ease, var(--motion-zoom-ease));
+	}
+	:global(::view-transition-old(*)),
+	:global(::view-transition-new(*)) {
+		animation-duration: var(--vt-duration, var(--motion-zoom));
+		animation-timing-function: var(--vt-ease, var(--motion-zoom-ease));
+	}
+	/* Reduced motion: the pages arrive, only the dissolve moves. */
+	:global(html[data-vt-reduce]::view-transition-group(*)) {
+		animation: none;
+	}
+	:global(html[data-vt-reduce]::view-transition-old(*)),
+	:global(html[data-vt-reduce]::view-transition-new(*)) {
+		/* These pseudo-elements inherit from the document, where the reader's
+		   --motion-* family does not exist. Read the beat the command sets. */
+		animation-duration: var(--vt-fade, 240ms);
+	}
+	.world {
+		position: absolute;
+		top: 0;
+		left: 0;
+		transform-origin: 0 0;
+		will-change: transform;
+		/* The camera and its sheets consume one timing contract, including
+		   pinch-driven gallery reflows. */
+		--camera-duration: var(--motion-move);
+		--camera-ease: var(--motion-ease);
+	}
+	.world.smooth {
+		transition: transform var(--camera-duration) var(--camera-ease);
+	}
+	/* A pinch answers on its own beat: short for a zoom out, longer for the
+	   long throw that opens a thumbnail into a page, and softer at the start
+	   because the camera is travelling rather than swapping a page. */
+	.world.is-zoom {
+		--camera-duration: var(--motion-zoom);
+		--camera-ease: var(--motion-zoom-ease);
+	}
+	.world.is-sliding {
+		visibility: hidden;
+	}
+	/* The cover flight lands here: the world is hidden while the joined spread
+	   flies to it, then the real sheets take over in the same frame. */
+	.world.is-veiled {
+		visibility: hidden;
+	}
+	@media print {
+		/* The screen reader is chrome; ReaderChrome prints the edition itself. */
+		.reader-surface {
+			display: none !important;
+		}
+	}
+</style>

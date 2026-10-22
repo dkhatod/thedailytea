@@ -93,7 +93,16 @@ def create_async_engine_from_settings(settings: Settings) -> AsyncEngine:
     `prepare_threshold=None` disables prepared statements, which a
     transaction-mode pooler requires (§13).
     """
-    connect_args: dict[str, Any] = {"prepare_threshold": None}
+    # `timezone=UTC` pins what a timestamptz decodes to. Without it the session
+    # inherits the server's TimeZone, so a slot written as 07:00 UTC came back as
+    # 03:00-04:00 on a server set to America/New_York — the same instant, but
+    # every comparison against a UTC datetime and every serialized payload
+    # disagreed with it. app.core.schedule documents that slots are UTC; this is
+    # what makes that true at the connection.
+    connect_args: dict[str, Any] = {
+        "prepare_threshold": None,
+        "options": "-c timezone=UTC",
+    }
     return create_async_engine(
         to_async_url(str(settings.database_url)),
         echo=False,
@@ -110,7 +119,16 @@ def create_sync_engine_from_settings(settings: Settings, *, url: str | None = No
     `alembic.ini`'s `sqlalchemy.url`).
     """
     target = url if url is not None else str(settings.database_direct_url)
-    connect_args: dict[str, Any] = {"prepare_threshold": None}
+    # `timezone=UTC` pins what a timestamptz decodes to. Without it the session
+    # inherits the server's TimeZone, so a slot written as 07:00 UTC came back as
+    # 03:00-04:00 on a server set to America/New_York — the same instant, but
+    # every comparison against a UTC datetime and every serialized payload
+    # disagreed with it. app.core.schedule documents that slots are UTC; this is
+    # what makes that true at the connection.
+    connect_args: dict[str, Any] = {
+        "prepare_threshold": None,
+        "options": "-c timezone=UTC",
+    }
     return create_engine(
         to_sync_url(target),
         echo=False,

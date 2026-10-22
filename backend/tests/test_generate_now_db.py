@@ -73,8 +73,20 @@ async def test_generate_now_fetches_the_substack_and_shows_its_posts(
 
     summary, titles = await _latest(api, paper)
     assert summary["number"] == 1
+    # The item count is items, not placements: a teaser and the full story it
+    # points at are one item printed twice.
     assert summary["item_count"] == 2
-    assert sorted(titles) == ["First post", "Second post"]
+    assert sorted(set(titles)) == ["First post", "Second post"]
+
+    # A front-page teaser names the page where its story prints in full
+    # (docs/page-contract.md §3, ADR-0020).
+    edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
+    first = [item for item in edition["items"] if item["title"] == "First post"]
+    teaser = next(item for item in first if item["display"].get("unit") in ("brief", "rail"))
+    story = next(item for item in first if item["display"].get("unit") == "story")
+    assert story is not teaser
+    if story["page"] != teaser["page"]:
+        assert teaser["continues_on_page"] == story["page"]
 
     # The source is no longer "not fetched yet" on /home.
     sources = (await api.get(f"/v1/profiles/{paper}/sources")).json()
@@ -100,7 +112,7 @@ async def test_a_second_generate_shows_only_new_posts(
 
     summary, titles = await _latest(api, paper)
     assert summary["number"] == 2
-    assert titles == ["Third post"]
+    assert set(titles) == {"Third post"}
     assert summary["cut_seen_count"] == 2
 
 

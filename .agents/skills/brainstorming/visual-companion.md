@@ -150,7 +150,7 @@ Delete only with their go-ahead.
 ## 9. Project config (edit per repo, or move to CLAUDE.md)
 
 - Mockups live in `docs/mockups/` and are committed.
-- Quality and tone reference: `docs/mockups/newspaper-2x2-zoom.html` (real content,
+- Quality and tone reference: `docs/mockups/reader/newspaper-2x2-zoom.html` (real content,
   print-grade typography, no framework dependencies). Read it first.
 
 ## Anti-patterns

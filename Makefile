@@ -29,11 +29,11 @@ verify-fast:
 	uv run ruff check .
 	uv run pyrefly check .
 	uv run lint-imports
-	uv run pytest backend/tests -x -q -m "not slow"
+	uv run pytest backend/tests harness/tests -x -q -m "not slow"
 	cd frontend && npm run check
 
 verify-full: verify-fast
-	uv run pytest backend/tests -q
+	uv run pytest backend/tests harness/tests -q
 	cd frontend && npm run test
 	cd frontend && npm run test:e2e
 	@echo "Docker boot runs in CI; see .github/workflows (OpenAPI drift runs in the backend job)"
@@ -41,10 +41,10 @@ verify-full: verify-fast
 # --- Harness shortcuts ---
 .PHONY: harness-digest harness-promote
 harness-digest:
-	uv run harness/bin/harness digest --week
+	uv run harness/bin/harness.py digest --week $(ARGS)
 
 harness-promote:
-	uv run harness/bin/harness promote
+	uv run harness/bin/harness.py promote list $(ARGS)
 
 .PHONY: docs docs-openapi docs-validate docs-drift
 

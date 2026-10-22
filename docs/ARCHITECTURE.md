@@ -81,10 +81,11 @@ Reserved terms (Jev, Clef, `data_class`, `capabilities`) are defined in
 - Choose, aggregate and modify sources through JSON or forms; typed error
   handling in the adapters.
 - Per-paper schedule that runs aggregation and composition.
-- Printable, newspaper-like, distraction-free reading UI with two presentations
-  over the same edition: **page mode** (composed pages, spread and zoom
-  navigation) and **column mode** (single continuous column, the mobile
-  default). Access to prior editions.
+- Printable, newspaper-like, distraction-free reading UI with three presentations
+  over the same frozen edition: **Newspaper** (two-page spreads with a compact
+  shelf), **Magazine** (a turned leaf, one spread at a time) and **Single page**
+  (a continuous vertical stack, the narrow-screen default). No column mode. See
+  `docs/reader-rebuild-design.md`.
 - Five shipping presets: The Daily, The Skim, The Weekender, The Wire, The
   Watchlist. See `docs/layout-and-rendering.md`.
 - Multiple papers per user; shareable JSON bundles.

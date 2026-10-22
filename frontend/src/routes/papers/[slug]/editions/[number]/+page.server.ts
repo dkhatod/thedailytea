@@ -1,5 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
 import { loadEdition } from '../../../../../lib/server/editions';
+import { loadReaderPrefs } from '../../../../../lib/server/reader';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, fetch, cookies }) => {
@@ -8,5 +9,13 @@ export const load: PageServerLoad = async ({ params, fetch, cookies }) => {
 	// Presence only here; the API validates the session on every read.
 	if (!cookies.get('tdt_session')) redirect(303, '/login');
 
-	return loadEdition({ fetch, cookies }, params.slug, number);
+	const reader = { fetch, cookies };
+	// Settings are not worth blocking a paper for: a failed read is a null and
+	// the reader uses its device defaults.
+	const [page, prefs] = await Promise.all([
+		loadEdition(reader, params.slug, number),
+		loadReaderPrefs(reader)
+	]);
+
+	return { ...page, prefs };
 };

@@ -16,6 +16,7 @@ import {
 	summariseSources
 } from './plan';
 import { orderClass, textColumns } from './columns';
+import { describeCuts } from './plan';
 import { estimateSheetHeight } from './estimate';
 import type { Edition, EditionItem, LayoutSection } from './types';
 
@@ -452,5 +453,25 @@ describe('estimating a sheet with typed blocks', () => {
 		const image = sheet(base([{ kind: 'image', url: 'https://example.com/a.jpg' }]));
 		expect(list).toBeGreaterThan(sheet(base([{ kind: 'paragraph', text: 'short' }])));
 		expect(prose).toBeGreaterThan(image);
+	});
+});
+
+describe('describeCuts', () => {
+	it('says nothing when nothing was cut', () => {
+		expect(describeCuts(3, undefined)).toBe(null);
+		expect(describeCuts(3, { window: 0, seen: 0, total: 0 })).toBe(null);
+	});
+
+	it('counts the pool as what printed plus what was cut', () => {
+		const line = describeCuts(2, { window: 110, seen: 5, total: 117 }) ?? '';
+		expect(line).toContain('printed 2 of 119');
+		expect(line).toContain('110 fell outside the window');
+		expect(line).toContain('5 were already in an earlier edition');
+	});
+
+	it('uses the singular for one cut item', () => {
+		const line = describeCuts(9, { window: 0, seen: 1, total: 2 }) ?? '';
+		expect(line).toContain('1 was already in an earlier edition');
+		expect(line).toContain('1 lost to a cap or a duplicate');
 	});
 });

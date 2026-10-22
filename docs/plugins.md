@@ -68,6 +68,37 @@ It is populated by the plugin when the source's metadata supports the estimate,
 and left absent otherwise. Sections may select on `types: ["longform"]`;
 absence is not an error.
 
+### 3.1 Body extraction
+
+A feed body often carries the whole page: a promotion before the story, a
+gift-subscription box after it, affiliate links between paragraphs. The RSS
+plugin runs the plain conversion first, then asks the extractor which *text*
+belongs to the article, so promotional boilerplate never reaches a stored item
+version.
+
+- **The extractor decides text, not structure.** Its own block output is not
+  stored: it drops pictures (a real Substack body of five images came back with
+  none) and can drop sections. The plugin keeps the plain conversion's blocks —
+  order, pictures, lists, quotes — and prints a text block only when its opening
+  appears in the extracted article. A picture always survives.
+- **An `image` block may carry `width` and `height`.** They are optional and
+  today the RSS plugin does not set them; the page falls back to the `WxH` in
+  the source URL, and prints a picture by its size class (a divider as a line, a
+  small picture at its own size, a photograph across the story's measure) —
+  `docs/page-contract.md` §6, ADR-0021. The six block kinds are unchanged.
+- Extraction is best-effort and never loses text. It is skipped for short bodies
+  (under 200 visible characters), which are article fragments with nothing to
+  strip. It is also rejected when the trim keeps less than 60% of the text the
+  plain converter sees; the plain conversion is then used instead.
+- **A paragraph set entirely in bold is a subhead**, not copy. Newsletters write
+  section titles that way (`<p><strong>1 — Sacred margins</strong></p>`), and the
+  block set has headings, so the page can set them apart instead of printing one
+  wall of type.
+- The extractor is pinned to a major version, because its heuristics change
+  between releases and item versions must stay stable.
+- Extraction runs in the plugin, before the item is stored. It cannot rewrite a
+  version that already exists.
+
 ## 4. Sources
 
 A source is a plugin ID plus config JSON, optional schedule override, tags,

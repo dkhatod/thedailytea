@@ -13,21 +13,46 @@ DEFAULT_PAPER_NAME = "My paper"
 
 # Selects by type, never by alias, so it works for a brand-new user
 # (docs/layout-and-rendering.md §3).
+#: Default look-back for a section that names no window. One week: long enough
+#: that a first paper is not empty, short enough that it is still news.
+DEFAULT_WINDOW = "7d"
+
 DEFAULT_LAYOUT: dict[str, Any] = {
-    "schema": 1,
+    "schema": 3,
     "name": "Front page",
     "sections": [
         {
+            # The front page is two modules: the story that opens the paper, set
+            # wide with a display headline, and a rail of short items beside it
+            # (docs/paper-page-design.md, docs/mockups/reader/newspaper-front-page.html).
+            "key": "front",
+            "title": "Front Page",
+            "span": 12,
+            "style": "lead",
+            "pages": 1,
+            "feed": {"types": ["article"]},
+            "window": DEFAULT_WINDOW,
+            "rank": "newest_first",
+            "cap": 20,
+            "empty": "Nothing new since your last edition.",
+            "blocks": [
+                {"key": "lead", "style": "lead", "max": 1},
+                {"key": "rail", "style": "brief", "max": 4},
+            ],
+        },
+        {
+            # What the front page did not take still prints: no item is lost to
+            # the front page's caps.
             "key": "latest",
             "title": "Latest",
             "span": 12,
             "style": "list",
             "feed": {"types": ["article"]},
-            "window": "7d",
+            "window": DEFAULT_WINDOW,
             "rank": "newest_first",
             "cap": 20,
-            "empty": "Nothing new since your last edition.",
-        }
+            "empty": "Nothing else in this window.",
+        },
     ],
 }
 

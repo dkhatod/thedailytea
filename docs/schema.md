@@ -490,22 +490,29 @@ CREATE TABLE editions (
     cut_seen_count INT DEFAULT 0 NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     user_id UUID NOT NULL,
+    page_count INT,
+    geometry JSONB,
+    type_spec JSONB,
+    layout_schema INT GENERATED ALWAYS AS ... STORED,
     PRIMARY KEY (id),
     CHECK ((cut_seen_count >= 0)),
     CHECK ((cut_window_count >= 0)),
     CHECK ((jsonb_typeof(frozen_layout) = 'object'::text)),
     CHECK ((jsonb_typeof(frozen_sources) = 'object'::text)),
+    CHECK (((geometry IS NULL) OR (jsonb_typeof(geometry) = 'object'::text))),
     UNIQUE (id, user_id),
     CHECK ((number >= 1)),
+    CHECK (((page_count IS NULL) OR (page_count >= 1))),
     UNIQUE (profile_id, number),
     CHECK ((status = ANY (ARRAY['ready'::text, 'partial'::text]))),
-    CHECK ((trigger = ANY (ARRAY['schedule'::text, 'manual'::text, 'catchup'::text])))
+    CHECK ((trigger = ANY (ARRAY['schedule'::text, 'manual'::text, 'catchup'::text]))),
+    CHECK (((type_spec IS NULL) OR (jsonb_typeof(type_spec) = 'object'::text)))
 );
 ALTER TABLE editions ADD CONSTRAINT editions_profile_id_user_fkey
   FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE RESTRICT;
+CREATE INDEX editions_list_idx ON editions USING btree (profile_id, user_id, composed_at DESC, id DESC);
 CREATE INDEX editions_profile_date_idx ON editions USING btree (profile_id, local_date DESC);
 CREATE INDEX editions_user_id_idx ON editions USING btree (user_id);
-CREATE INDEX editions_list_idx ON editions USING btree (profile_id, user_id, composed_at DESC, id DESC);
 ```
 
 ``` sql
@@ -518,18 +525,42 @@ CREATE TABLE edition_items (
     display JSONB DEFAULT '{}' NOT NULL,
     reasons JSONB NOT NULL,
     user_id UUID NOT NULL,
+    page TEXT,
+    row SMALLINT,
+    col SMALLINT,
+    col_span SMALLINT,
+    row_span SMALLINT,
+    block_key TEXT,
+    role TEXT,
+    part SMALLINT,
+    parts SMALLINT,
+    continues_on_page TEXT,
+    continued_from_page TEXT,
+    lines INT,
+    block_start SMALLINT,
+    block_end SMALLINT,
     PRIMARY KEY (id),
+    CHECK (((block_start IS NULL) OR (block_end IS NULL) OR ((block_start >= 0) AND (block_end >= block_start)))),
     CHECK ((jsonb_typeof(display) = 'object'::text)),
-    UNIQUE (edition_id, item_version_id),
     UNIQUE (edition_id, section_key, "position"),
+    CHECK (((("row" IS NULL) OR ("row" >= 0)) AND ((col IS NULL) OR (col >= 0)) AND ((col_span IS NULL) OR (col_span >= 1)) AND ((row_span IS NULL) OR (row_span >= 1)))),
+    CHECK (((lines IS NULL) OR (lines >= 0))),
+    CHECK (((page IS NULL) OR (page ~ '^[A-Z]{1,2}[0-9]{1,3}$'::text))),
+    CHECK ((((continues_on_page IS NULL) OR (continues_on_page ~ '^[A-Z]{1,2}[0-9]{1,3}$'::text)) AND ((continued_from_page IS NULL) OR (continued_from_page ~ '^[A-Z]{1,2}[0-9]{1,3}$'::text)))),
+    CHECK (((part IS NULL) OR (parts IS NULL) OR ((part >= 1) AND (parts >= 1) AND (part <= parts)))),
+    CHECK (((page IS NULL) OR (("row" IS NOT NULL) AND (col IS NOT NULL) AND (col_span IS NOT NULL) AND (row_span IS NOT NULL) AND (block_key IS NOT NULL) AND (role IS NOT NULL)))),
     CHECK (("position" >= 0)),
-    CHECK (((jsonb_typeof(reasons) = 'array'::text) AND (jsonb_array_length(reasons) > 0) AND (NOT jsonb_path_exists(reasons, '$[*]?((((!(exists (@."kind")) || !(exists (@."code"))) || !(exists (@."params"))) || @."kind".type() != "string") || @."code".type() != "string")'::jsonpath))))
+    CHECK (((jsonb_typeof(reasons) = 'array'::text) AND (jsonb_array_length(reasons) > 0) AND (NOT jsonb_path_exists(reasons, '$[*]?((((!(exists (@."kind")) || !(exists (@."code"))) || !(exists (@."params"))) || @."kind".type() != "string") || @."code".type() != "string")'::jsonpath)))),
+    CHECK (((role IS NULL) OR (role = ANY (ARRAY['main'::text, 'filler'::text, 'pull_quote'::text])))),
+    CHECK (((parts IS NULL) OR (parts = 1) OR ((block_start IS NOT NULL) AND (block_end IS NOT NULL))))
 );
 ALTER TABLE edition_items ADD CONSTRAINT edition_items_edition_id_user_fkey
   FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE RESTRICT;
 ALTER TABLE edition_items ADD CONSTRAINT edition_items_item_version_id_user_fkey
   FOREIGN KEY (item_version_id, user_id) REFERENCES item_versions(id, user_id) ON DELETE RESTRICT;
 CREATE INDEX edition_items_item_version_idx ON edition_items USING btree (item_version_id);
+CREATE UNIQUE INDEX edition_items_part_once_idx ON edition_items USING btree (edition_id, item_version_id, part) WHERE (part IS NOT NULL);
+CREATE UNIQUE INDEX edition_items_unplaced_once_idx ON edition_items USING btree (edition_id, item_version_id) WHERE (part IS NULL);
 CREATE INDEX edition_items_user_id_idx ON edition_items USING btree (user_id);
 ```
 
@@ -619,6 +650,55 @@ CREATE TABLE auth_throttle (
     attempts INT DEFAULT 0 NOT NULL,
     PRIMARY KEY (scope, key, window_start),
     CHECK ((attempts >= 0))
+);
+```
+
+``` sql
+CREATE TABLE item_highlights (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    item_version_id UUID NOT NULL,
+    block_index INT NOT NULL,
+    start_offset INT NOT NULL,
+    end_offset INT NOT NULL,
+    quote TEXT NOT NULL,
+    colour TEXT DEFAULT 'amber' NOT NULL,
+    note TEXT,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    CHECK ((block_index >= 0)),
+    CHECK ((colour = ANY (ARRAY['amber'::text, 'sky'::text, 'rose'::text, 'sage'::text]))),
+    CHECK ((end_offset > start_offset)),
+    CHECK ((start_offset >= 0))
+);
+```
+
+``` sql
+CREATE TABLE item_reads (
+    user_id UUID NOT NULL,
+    edition_id UUID NOT NULL,
+    item_id UUID NOT NULL,
+    read_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (user_id, edition_id, item_id)
+);
+```
+
+``` sql
+CREATE TABLE reader_prefs (
+    user_id UUID NOT NULL,
+    pace TEXT DEFAULT 'paper' NOT NULL,
+    pages SMALLINT DEFAULT '2'::smallint NOT NULL,
+    text_size_px NUMERIC DEFAULT 17.0 NOT NULL,
+    turn TEXT DEFAULT 'slide' NOT NULL,
+    motion TEXT DEFAULT 'auto' NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((motion = ANY (ARRAY['auto'::text, 'reduce'::text]))),
+    CHECK ((pace = ANY (ARRAY['paper'::text, 'magazine'::text]))),
+    CHECK ((pages = ANY (ARRAY[1, 2]))),
+    CHECK (((text_size_px >= (14)::numeric) AND (text_size_px <= (26)::numeric))),
+    CHECK ((turn = ANY (ARRAY['none'::text, 'slide'::text])))
 );
 ```
 

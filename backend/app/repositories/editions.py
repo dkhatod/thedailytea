@@ -22,7 +22,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import RowMapping, func, select, text, tuple_, update
+from sqlalchemy import RowMapping, distinct, func, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,6 +57,9 @@ class PoolCandidate:
     source_id: uuid.UUID
     title: str | None
     url: str | None
+    # The item version's payload. The layout solve measures the text it holds;
+    # it is never stored in the edition.
+    payload: dict[str, object]
 
 
 class EditionReadRepo:
@@ -125,7 +128,7 @@ class EditionReadRepo:
             text(
                 "SELECT DISTINCT ON (i.id)"
                 " v.id, i.id AS item_id, v.canonical_url, v.published_at,"
-                " i.created_at, v.type, v.title, v.url, v.fetched_at,"
+                " i.created_at, v.type, v.title, v.url, v.fetched_at, v.payload,"
                 " ps.source_id, ps.alias"
                 " FROM item_versions v"
                 " JOIN items i ON i.id = v.item_id"
@@ -149,6 +152,7 @@ class EditionReadRepo:
                 source_id=r["source_id"],
                 title=r["title"],
                 url=r["url"],
+                payload=r["payload"] if isinstance(r["payload"], dict) else {},
             )
             for r in rows.mappings()
         ]
@@ -178,7 +182,7 @@ class EditionReadRepo:
     ) -> list[RowMapping]:
         """One page of the editions list, newest first (keyset cursor)."""
         item_count = (
-            select(func.count())
+            select(func.count(distinct(edition_items.c.item_version_id)))
             .where(edition_items.c.edition_id == editions.c.id)
             .correlate(editions)
             .scalar_subquery()
@@ -279,3 +283,28 @@ class EditionWriteRepo:
             .where(editions.c.id == edition_id)
             .values(cut_window_count=window_cuts, cut_seen_count=seen_cuts)
         )
+
+    async def set_layout(
+        self,
+        *,
+        edition_id: uuid.UUID,
+        page_count: int,
+        geometry: Mapping[str, object],
+        type_spec: Mapping[str, object],
+    ) -> None:
+        """The page the layout solve produced: how many pages, on what grid,
+        in what type. Frozen with the edition, so a later settings change never
+        re-flows a printed paper."""
+        await self._session.execute(
+            update(editions)
+            .where(editions.c.id == edition_id)
+            .values(page_count=page_count, geometry=geometry, type_spec=type_spec)
+        )
+
+    async def set_next_compose_at(self, *, profile_id: uuid.UUID, slot: datetime) -> None:
+        updated = await self._session.scalar(
+            text("UPDATE profiles SET next_compose_at = :t WHERE id = :p RETURNING 1"),
+            {"t": slot, "p": profile_id},
+        )
+        if updated is None:
+            raise KeyError(f"profile not found: {profile_id}")

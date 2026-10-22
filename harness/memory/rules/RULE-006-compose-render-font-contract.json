@@ -1,0 +1,38 @@
+{
+  "id": "RULE-006",
+  "domain": "composition",
+  "subproject": "composition",
+  "tags": [
+    "measurement",
+    "typography",
+    "line-count"
+  ],
+  "rule": "Use the same fonts and text metrics in composition and rendering; otherwise reserved page capacity will not match the content that is printed.",
+  "rationale": "The page used Georgia while the composer measured source-serif-4, making reserved row counts unreliable. The fix aligned the page fonts with the measured face and added a calibration assertion.",
+  "source_refs": [
+    "docs/layout-and-rendering.md"
+  ],
+  "status": "active",
+  "supersedes": null,
+  "promotion_evidence": {
+    "occurrences": 1,
+    "sessions": [
+      "TASK-DK0035"
+    ],
+    "first_seen": "2026-10-20T21:24:32+00:00",
+    "last_seen": "2026-10-20T21:24:32+00:00",
+    "independent_sources": false,
+    "recalls": 8,
+    "uses": 0
+  },
+  "evidence": [
+    {
+      "ts": "2026-10-20T21:24:32+00:00",
+      "task": "TASK-DK0035",
+      "summary": "the printed page set body type in Georgia while the composer measured source-serif-4, so every reserved row was a guess",
+      "resolution": "layout.css sets --font-body/--font-headline to source-serif-4 at the measured weights; page-calibration.e2e.ts asserts the face loads and bounds filler per part"
+    }
+  ],
+  "added": "2026-10-21",
+  "added_by": "dkhatod"
+}

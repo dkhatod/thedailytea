@@ -24,19 +24,35 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import cast
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.composition.layout import (
+    Block,
+    BlockItem,
+    Placement,
+    blocks_of,
+    geometry_from_layout,
+    item_blocks,
+    item_text,
+    pages_of,
+    solve,
+    type_spec_from_layout,
+)
+from app.composition.layout import (
+    Section as LayoutSection,
+)
 from app.composition.pipeline import (
     CutReason,
     ItemRef,
     SectionSpec,
     select,
 )
+from app.core.papers import DEFAULT_WINDOW
 from app.rankers import RankContext, get_ranker
 from app.repositories.editions import (
     EditionReadRepo,
@@ -48,7 +64,7 @@ from app.repositories.editions import (
 
 logger = logging.getLogger("app.services.compose")
 
-COMPOSER_VERSION = "1"
+COMPOSER_VERSION = "6"
 
 # Global per-edition ceiling (docs/composition.md §2 step 7): editions stay
 # finite. Sections without a cap show everything eligible, up to this.
@@ -60,6 +76,55 @@ _FRESH_WINDOW = timedelta(hours=24)
 
 def _reason(code: str, **params: object) -> dict[str, object]:
     return {"kind": "rule", "code": code, "params": params}
+
+
+def _text_or_none(value: object) -> str | None:
+    """A stored text field, or None when it is absent or blank."""
+    if not isinstance(value, str):
+        return None
+    stripped = value.strip()
+    return stripped or None
+
+
+def _image_url(value: object) -> str | None:
+    """The item's own picture, when the extractor stored one."""
+    if not isinstance(value, Mapping):
+        return None
+    return _text_or_none(value.get("url"))
+
+
+def compute_next_compose_at(schedule: dict, now: datetime) -> datetime | None:
+    """The next slot of a stored schedule, in the owner's timezone.
+
+    One function owns the computation (rule L): the composer and any future
+    scheduler both call it. A bad timezone, a corrupt schedule or a slot that
+    does not exist (DST gap) returns `None` — the caller records why and moves
+    on. One bad paper must not stop every other paper's editions (principle 4:
+    fail small).
+    """
+    try:
+        days = {int(d) for d in schedule["days"]}
+        if not 1 <= len(days) <= 7 or not days <= set(range(1, 8)):
+            raise ValueError(f"bad days: {sorted(days)}")
+        hour, minute = (int(p) for p in str(schedule["time"]).split(":"))
+        if not (0 <= hour <= 23 and 0 <= minute <= 59):
+            raise ValueError(f"bad time: {schedule['time']!r}")
+        tz = ZoneInfo(str(schedule["timezone"]))
+    except Exception:
+        logger.warning("next_compose_at: skipping malformed schedule %r", schedule)
+        return None
+
+    # Seven look-ahead days always contain a slot: `days` has 1-7 entries.
+    for offset in range(7):
+        local_day = (now + timedelta(days=offset)).astimezone(tz).date()
+        if local_day.isoweekday() not in days:
+            continue
+        slot = datetime.combine(local_day, datetime.min.time(), tzinfo=tz).replace(
+            hour=hour, minute=minute
+        )
+        if slot > now:
+            return slot
+    return None
 
 
 def _local_date(now: datetime, schedule: dict) -> date:
@@ -110,8 +175,10 @@ class ComposeService:
         # another source that an earlier section included (and claimed) is a
         # cross-section duplicate and is cut here, itemised.
         included_urls: set[str] = set()
-        window_cuts = 0
-        seen_cuts = 0
+        # Cut counts describe the edition, so two sections over the same pool
+        # count each item once.
+        window_cut_items: set[uuid.UUID] = set()
+        seen_cut_items: set[uuid.UUID] = set()
         included_total = 0
         # INSERTs are collected and flushed with executemany: one round-trip
         # per table, not one per row.
@@ -121,11 +188,22 @@ class ComposeService:
         # Layout sections are heterogeneous JSON; `dict` (not `dict[str,
         # object]`) keeps the per-key values untyped, as the pipeline expects.
         sections = cast("Sequence[dict]", layout.get("sections") or [])
+        schema = layout.get("schema", 1)
+        schema = schema if isinstance(schema, int) else 1
+        type_spec = type_spec_from_layout(layout)
+        geometry = geometry_from_layout(layout)
+        # An item's row cannot be written until the layout solve knows the
+        # page and the cell. Items wait here, keyed by version.
+        pending: dict[
+            tuple[uuid.UUID, str],
+            tuple[ItemRef, str, tuple[dict[str, object], ...]],
+        ] = {}
+        layout_sections: list[LayoutSection] = []
         for section in sections:
             key = section["key"]
             spec = SectionSpec(
                 key=key,
-                window=section.get("window", "24h"),
+                window=section.get("window", DEFAULT_WINDOW),
                 repeat=bool(section.get("repeat", False)),
                 cap=section.get("cap"),
             )
@@ -182,8 +260,8 @@ class ComposeService:
                     now=now,
                 )
 
-            window_cuts += selection.counters.window
-            seen_cuts += selection.counters.seen
+            window_cut_items |= selection.counters.window_items
+            seen_cut_items |= selection.counters.seen_items
             included_total += len(selection.included)
 
             for cut in selection.cuts:
@@ -225,32 +303,126 @@ class ComposeService:
                     continue
                 final_included.append(ref)
 
-            for position, ref in enumerate(final_included):
-                reasons = (
-                    _reason("matched_feed", alias=ref.source_alias),
-                    _reason("within_window", window=spec.window),
-                    _reason("unseen"),
-                    *reasons_by_version[ref.item_version_id],
-                )
-                item_rows.append(
-                    self._item_row(
+            blocks = self._blocks_for_section(
+                section=section,
+                schema=schema,
+                items=final_included,
+                cand_by_version=cand_by_version,
+                sources=sources,
+            )
+            # A brief or rail entry is a teaser, not the story: it keeps the
+            # item eligible for the section that prints it in full
+            # (docs/page-contract.md §3). Every other block claims its item.
+            teaser_ids: set[uuid.UUID] = set()
+            for block in blocks:
+                teaser = block.style in ("brief", "rail")
+                for block_item in block.items:
+                    ref = cand_by_version[block_item.item_version_id].ref
+                    # The placement carries which part it is and which blocks it
+                    # prints, so nothing here duplicates the solver's split.
+                    pending[(block_item.item_version_id, block.key)] = (
+                        ref,
+                        key,
+                        (
+                            _reason("matched_feed", alias=ref.source_alias),
+                            _reason("within_window", window=spec.window),
+                            _reason("unseen"),
+                            *reasons_by_version[ref.item_version_id],
+                        ),
+                    )
+                    if teaser:
+                        teaser_ids.add(ref.item_id)
+                        continue
+                    claimed[ref.item_id] = key
+                    if ref.canonical_url is not None:
+                        included_urls.add(ref.canonical_url)
+
+            # The section selected these, but no block accepted them: a block
+            # declares what it holds, so an item nobody claims cannot print.
+            # `cut_cap` is the capacity code that already exists; it shows on
+            # the Left out page with the block named.
+            assigned = {i.item_version_id for b in blocks for i in b.items}
+            for ref in final_included:
+                if ref.item_version_id in assigned:
+                    continue
+                cut_rows.append(
+                    self._cut_row(
                         edition_id=edition_id,
                         user_id=user_id,
                         section_key=key,
-                        position=position,
-                        ref=ref,
-                        reasons=reasons,
+                        cand=cand_by_version[ref.item_version_id],
+                        reasons=(_reason(CutReason.CAP, section=key, block=None),),
                     )
                 )
-                claimed[ref.item_id] = key
-                if ref.canonical_url is not None:
-                    included_urls.add(ref.canonical_url)
+
+            layout_sections.append(
+                LayoutSection(key=key, blocks=tuple(blocks), pages=pages_of(section, schema))
+            )
 
             # `seen` stays the *historical* set: canonical dedup across sections
             # of this edition is the duplicate check's job (cut `duplicate_of`),
             # not the seen check's. Item identity is added so later sections
             # cannot re-include the same item by id.
-            seen_ids = frozenset(seen_ids | {ref.item_id for ref in final_included})
+            # A teaser is not "seen": the full story still has to print, in this
+            # edition or a later one.
+            seen_ids = frozenset(seen_ids | {ref.item_id for ref in final_included} - teaser_ids)
+
+        # The page is solved last: only the paper as a whole knows where a
+        # band ends and which page comes next.
+        plan = solve(sections=layout_sections, geometry=geometry, type_spec=type_spec)
+        positions: dict[str, int] = {}
+        for placement in plan.placements:
+            ref, section_key, reasons = pending[(placement.item_version_id, placement.block_key)]
+            position = positions.get(section_key, 0)
+            positions[section_key] = position + 1
+            item_rows.append(
+                self._item_row(
+                    edition_id=edition_id,
+                    user_id=user_id,
+                    section_key=section_key,
+                    position=position,
+                    ref=ref,
+                    reasons=(*reasons, _reason("placed_by_block", block=placement.block_key)),
+                    placement=placement,
+                )
+            )
+
+        # A dropped story was never printed. Do not claim it in another section
+        # or say it was already printed there: that decision predates the solve.
+        dropped_ids = {cand_by_version[v].ref.item_id for v in plan.dropped}
+
+        # An item can carry two rows now (a teaser and its full story): any
+        # pending entry of a dropped version is enough to name its section.
+        pending_by_version = {version: entry for (version, _block), entry in pending.items()}
+
+        def spurious_claim(row: dict[str, object]) -> bool:
+            version_id = row.get("item_version_id")
+            reasons = row.get("reasons")
+            return (
+                isinstance(version_id, uuid.UUID)
+                and cand_by_version[version_id].ref.item_id in dropped_ids
+                and isinstance(reasons, list)
+                and any(
+                    isinstance(r, dict) and r.get("code") == CutReason.CLAIMED_BY_SECTION
+                    for r in reasons
+                )
+            )
+
+        cut_rows = [row for row in cut_rows if not spurious_claim(row)]
+        # A geometry failure is not a section cap. The item stays unseen so a
+        # later edition can try again with a different page plan.
+        for version_id in plan.dropped:
+            ref, section_key, _ = pending_by_version[version_id]
+            claimed.pop(ref.item_id, None)
+            cut_rows.append(
+                self._cut_row(
+                    edition_id=edition_id,
+                    user_id=user_id,
+                    section_key=section_key,
+                    cand=cand_by_version[version_id],
+                    reasons=(_reason(CutReason.UNPLACEABLE, section=section_key),),
+                )
+            )
 
         await self._writes.add_items(item_rows)
         await self._writes.add_cuts(cut_rows)
@@ -268,7 +440,18 @@ class ComposeService:
         ]
         await self._writes.mark_seen(seen_rows)
         await self._writes.set_cut_counts(
-            edition_id=edition_id, window_cuts=window_cuts, seen_cuts=seen_cuts
+            edition_id=edition_id,
+            window_cuts=len(window_cut_items),
+            seen_cuts=len(seen_cut_items),
+        )
+        await self._writes.set_layout(
+            edition_id=edition_id,
+            # A paper prints at least one page even when nothing arrived: the
+            # masthead and the honest empty line are still an edition. The
+            # `editions_page_count_positive` CHECK says the same thing.
+            page_count=max(1, plan.page_count),
+            geometry=geometry.to_json(),
+            type_spec=type_spec.to_json(),
         )
         return edition_id
 
@@ -283,16 +466,42 @@ class ComposeService:
         position: int,
         ref: ItemRef,
         reasons: tuple[dict[str, object], ...],
+        placement: Placement | None = None,
     ) -> dict[str, object]:
-        return {
+        row: dict[str, object] = {
             "edition_id": edition_id,
             "section_key": section_key,
             "position": position,
             "item_version_id": ref.item_version_id,
-            "display": {},
+            # What a bounded reading unit prints (a brief's clipped headline
+            # and text, a cut story's foot). The renderer draws this value; it
+            # does not re-truncate (docs/page-contract.md).
+            "display": dict(placement.display) if placement is not None else {},
             "reasons": list(reasons),
             "user_id": user_id,
         }
+        if placement is not None:
+            # The row is the page (docs/composer-design.md §14). A story longer
+            # than a place prints as parts, each naming its own block range.
+            row.update(
+                {
+                    "page": placement.page,
+                    "row": placement.row,
+                    "col": placement.col,
+                    "col_span": placement.col_span,
+                    "row_span": placement.row_span,
+                    "block_key": placement.block_key,
+                    "role": placement.role,
+                    "part": placement.part,
+                    "parts": placement.parts,
+                    "block_start": placement.block_start,
+                    "block_end": placement.block_end,
+                    "continues_on_page": placement.continues_on_page,
+                    "continued_from_page": placement.continued_from_page,
+                    "lines": placement.lines,
+                }
+            )
+        return row
 
     @staticmethod
     def _cut_row(
@@ -315,6 +524,78 @@ class ComposeService:
         }
 
     # --- Per-section helpers --------------------------------------------------
+
+    @classmethod
+    def _blocks_for_section(
+        cls,
+        *,
+        section: dict,
+        schema: int,
+        items: Sequence[ItemRef],
+        cand_by_version: Mapping[uuid.UUID, PoolCandidate],
+        sources: list[Source],
+    ) -> list[Block]:
+        """Assign the section's items to its blocks, in block order.
+
+        Order is the only priority lever (docs/composer-design.md §3.3), so the
+        first block takes the first items its selection accepts, up to `max`,
+        and a later block only sees what is left.
+        """
+        assigned: set[uuid.UUID] = set()
+        blocks: list[Block] = []
+        source_name = {s.source_id: s.name for s in sources}
+        for spec in blocks_of(section, schema):
+            taken: list[BlockItem] = []
+            for ref in items:
+                if ref.item_version_id in assigned:
+                    continue
+                if spec.max_items is not None and len(taken) >= spec.max_items:
+                    break
+                cand = cand_by_version[ref.item_version_id]
+                if spec.selection and not cls._selection_accepts(spec.selection, cand, sources):
+                    continue
+                taken.append(
+                    BlockItem(
+                        item_version_id=ref.item_version_id,
+                        text=item_text(cand.title, cand.payload),
+                        blocks=item_blocks(cand.payload),
+                        title=cand.title,
+                        summary=_text_or_none(cand.payload.get("summary")),
+                        byline=_text_or_none(cand.payload.get("author")),
+                        image_url=_image_url(cand.payload.get("image")),
+                        # The brief's source line prints this name, on the row
+                        # the composer charges for it (docs/page-contract.md §4).
+                        source=source_name.get(cand.source_id) or None,
+                    )
+                )
+                assigned.add(ref.item_version_id)
+            blocks.append(
+                Block(key=spec.key, items=tuple(taken), media=spec.media, style=spec.style)
+            )
+        return blocks
+
+    @classmethod
+    def _selection_accepts(
+        cls, selection: Mapping[str, object], cand: PoolCandidate, sources: list[Source]
+    ) -> bool:
+        return bool(cls._feed_match([cand], cls._selection_as_section(selection), sources))
+
+    @staticmethod
+    def _selection_as_section(selection: Mapping[str, object]) -> dict:
+        """A block's selection uses the same vocabulary as a section's.
+
+        Schema 3 writes `tags` and `types` at the top level; the matcher reads
+        them under `feed`. Normalising here keeps one matcher, not two.
+        """
+        feed = selection.get("feed")
+        if isinstance(feed, Mapping):
+            return {"feed": dict(feed), "types": selection.get("types")}
+        if "aliases" in selection or "tags" in selection:
+            return {
+                "feed": {"aliases": selection.get("aliases"), "tags": selection.get("tags")},
+                "types": selection.get("types"),
+            }
+        return dict(selection)
 
     @staticmethod
     def _feed_match(

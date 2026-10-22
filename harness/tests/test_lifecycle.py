@@ -70,7 +70,12 @@ def test_resolve_excludes_from_recall(harness_repo: Path) -> None:
     recall = _run(root, "recall", "--domain", "frontend")
     assert "a lesson to resolve" not in recall.stdout
     resolved = (root / "stats" / "resolved.jsonl").read_text()
-    assert key in resolved
+    from uuid import UUID
+
+    stable_key = json.loads(resolved)["key"]
+    assert UUID(stable_key)
+    assert _run(root, "resolve", key).returncode == 0
+    assert (root / "stats" / "resolved.jsonl").read_text() == resolved
 
 
 def test_resolve_rejects_unknown_key(harness_repo: Path) -> None:
@@ -80,7 +85,7 @@ def test_resolve_rejects_unknown_key(harness_repo: Path) -> None:
 
     proc = _run(root, "resolve", "TASK-DK0099@1999-01-01T00:00:00+00:00")
     assert proc.returncode != 0
-    assert "no inbox entry" in proc.stderr.lower()
+    assert "no inbox capture" in proc.stderr.lower()
 
 
 def test_window_from_config(harness_repo: Path) -> None:

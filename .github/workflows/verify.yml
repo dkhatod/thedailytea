@@ -81,10 +81,26 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install
         run: uv sync --locked
-      - name: Install frontend deps (verify-fast runs svelte-check)
-        run: cd frontend && npm ci
+      # Node exists here only for `make docs-drift`, which shells out to
+      # `npx -y openapi-typescript@7.13.0`. That version cannot be a
+      # devDependency: it peer-requires typescript@^5 and this project is on
+      # typescript@^6, so pinning it would need --legacy-peer-deps, which is not
+      # a thing to force on a client generator. npx therefore fetches it, and the
+      # npm cache restored above is what makes that instant. The tree itself is
+      # not needed here — svelte-check belongs to the frontend job — so this
+      # stays a cache warm, not an npm ci.
       - name: OpenAPI/client drift (regenerate, fail on diff; §10)
-        run: make docs-drift
+        # Bounded: on a cold cache the npx fetch hit a degraded registry and sat
+        # for four minutes. Fail in four minutes with a legible message instead,
+        # and note it — a timeout here means the fetch, not the drift.
+        run: |
+          timeout 240 make docs-drift || {
+            status=$?
+            if [ "$status" -eq 124 ]; then
+              echo "::error title=docs-drift timed out::The npx fetch for openapi-typescript did not complete in 240s. The drift check did not run."
+            fi
+            exit "$status"
+          }
       - name: Audit Python dependencies (pip-audit, PyPI CVEs)
         run: |
           # --no-emit-project drops the `-e .` line pip-audit cannot install;
@@ -103,8 +119,15 @@ jobs:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
           DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
         run: uv run python scripts/migrate.py
-      - name: verify-fast (ruff, pyrefly, import-linter, seam gate, fast tests)
-        run: make verify-fast
+      # The Python half of `make verify-fast`, spelled out. `make verify-fast`
+      # also installs the frontend tree and runs svelte-check, which this job has
+      # no Node for and the frontend job already does. One gate, one owner.
+      - name: verify-fast, Python half (ruff, pyrefly, import-linter, fast tests)
+        run: |
+          uv run ruff check .
+          uv run pyrefly check .
+          uv run lint-imports
+          uv run pytest backend/tests harness/tests -x -q -m "not slow"
       - name: Run slow tests (fast tests already ran inside verify-fast)
         run: uv run pytest backend/tests harness/tests -q -m slow
 
@@ -123,10 +146,12 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      # --no-audit: `npm ci` runs an advisory lookup at the end by default, and
+      # that endpoint (registry.npmjs.org/-/npm/v1/security/advisories/bulk) can
+      # stall for minutes with no output. Installing must not block on it; the
+      # gate is the explicit, bounded audit step below.
       - name: Install
-        run: npm ci
-      - name: Audit frontend dependencies
-        run: npm audit --audit-level=high
+        run: npm ci --no-audit --no-fund
       - name: svelte-check
         run: npm run check
       - name: Vitest

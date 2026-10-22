@@ -17,4 +17,12 @@ pruning, docs/schema.md §3.4).
 
 from __future__ import annotations
 
-RETENTION_REGISTRY: frozenset[str] = frozenset({"edition_items", "edition_cuts"})
+RETENTION_REGISTRY: frozenset[str] = frozenset(
+    {
+        "edition_items",
+        "edition_cuts",
+        # A mark in the margin (ADR-0014): the reader wrote it, so pruning the
+        # text it points at must not delete their note.
+        "item_highlights",
+    }
+)

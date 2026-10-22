@@ -227,6 +227,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reader/prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Prefs */
+        get: operations["read_prefs_v1_reader_prefs_get"];
+        /** Save Prefs */
+        put: operations["save_prefs_v1_reader_prefs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/items/{item_version_id}/highlights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Highlights */
+        get: operations["list_highlights_v1_items__item_version_id__highlights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/highlights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Highlight */
+        post: operations["create_highlight_v1_highlights_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/highlights/{highlight_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Highlight */
+        delete: operations["delete_highlight_v1_highlights__highlight_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit Highlight */
+        patch: operations["edit_highlight_v1_highlights__highlight_id__patch"];
+        trace?: never;
+    };
+    "/v1/editions/{edition_id}/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reads */
+        get: operations["list_reads_v1_editions__edition_id__reads_get"];
+        put?: never;
+        /** Mark Read */
+        post: operations["mark_read_v1_editions__edition_id__reads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/editions/{edition_id}/reads/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Mark Unread */
+        delete: operations["mark_unread_v1_editions__edition_id__reads__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/schedule": {
         parameters: {
             query?: never;
@@ -340,6 +445,18 @@ export interface components {
             cut_seen_count: number;
             /** Items */
             items: components["schemas"]["EditionItemEntry"][];
+            /** Page Count */
+            page_count?: number | null;
+            /** Geometry */
+            geometry?: {
+                [key: string]: unknown;
+            } | null;
+            /** Type Spec */
+            type_spec?: {
+                [key: string]: unknown;
+            } | null;
+            /** Composer Version */
+            composer_version?: string | null;
         };
         /** EditionItemEntry */
         EditionItemEntry: {
@@ -347,6 +464,8 @@ export interface components {
             section_key: string;
             /** Position */
             position: number;
+            /** Item Id */
+            item_id?: string | null;
             /** Type */
             type?: string | null;
             /** Title */
@@ -373,11 +492,109 @@ export interface components {
             reasons: {
                 [key: string]: unknown;
             }[];
+            /** Page */
+            page?: string | null;
+            /** Row */
+            row?: number | null;
+            /** Col */
+            col?: number | null;
+            /** Col Span */
+            col_span?: number | null;
+            /** Row Span */
+            row_span?: number | null;
+            /** Block Key */
+            block_key?: string | null;
+            /** Role */
+            role?: string | null;
+            /** Part */
+            part?: number | null;
+            /** Parts */
+            parts?: number | null;
+            /** Continues On Page */
+            continues_on_page?: string | null;
+            /** Continued From Page */
+            continued_from_page?: string | null;
+            /** Block Start */
+            block_start?: number | null;
+            /** Block End */
+            block_end?: number | null;
+            /** Lines */
+            lines?: number | null;
+            /** Display */
+            display?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HighlightCreate */
+        HighlightCreate: {
+            /**
+             * Item Version Id
+             * Format: uuid
+             */
+            item_version_id: string;
+            /** Block Index */
+            block_index: number;
+            /** Start Offset */
+            start_offset: number;
+            /** End Offset */
+            end_offset: number;
+            /** Quote */
+            quote: string;
+            /**
+             * Colour
+             * @default amber
+             * @enum {string}
+             */
+            colour: "amber" | "sky" | "rose" | "sage";
+            /** Note */
+            note?: string | null;
+        };
+        /** HighlightList */
+        HighlightList: {
+            /** Items */
+            items: components["schemas"]["HighlightOut"][];
+        };
+        /** HighlightOut */
+        HighlightOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Item Version Id
+             * Format: uuid
+             */
+            item_version_id: string;
+            /** Block Index */
+            block_index: number;
+            /** Start Offset */
+            start_offset: number;
+            /** End Offset */
+            end_offset: number;
+            /** Quote */
+            quote: string;
+            /** Colour */
+            colour: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** HighlightPatch */
+        HighlightPatch: {
+            /** Colour */
+            colour?: ("amber" | "sky" | "rose" | "sage") | null;
+            /** Note */
+            note?: string | null;
         };
         /** JobStatusResponse */
         JobStatusResponse: {
@@ -439,6 +656,44 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** ReadMarkPayload */
+        ReadMarkPayload: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+        };
+        /** ReadSetPayload */
+        ReadSetPayload: {
+            /** Items */
+            items: string[];
+        };
+        /** ReaderPrefsPayload */
+        ReaderPrefsPayload: {
+            /**
+             * Pace
+             * @enum {string}
+             */
+            pace: "paper" | "magazine";
+            /**
+             * Pages
+             * @enum {integer}
+             */
+            pages: 1 | 2;
+            /** Text Size Px */
+            text_size_px: number;
+            /**
+             * Turn
+             * @enum {string}
+             */
+            turn: "none" | "slide";
+            /**
+             * Motion
+             * @enum {string}
+             */
+            motion: "auto" | "reduce";
         };
         /** ScheduleIn */
         ScheduleIn: {
@@ -1090,6 +1345,308 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OnboardingResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_prefs_v1_reader_prefs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderPrefsPayload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_prefs_v1_reader_prefs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReaderPrefsPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderPrefsPayload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_highlights_v1_items__item_version_id__highlights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_version_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HighlightList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_highlight_v1_highlights_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HighlightCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HighlightOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_highlight_v1_highlights__highlight_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                highlight_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_highlight_v1_highlights__highlight_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                highlight_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HighlightPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HighlightOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reads_v1_editions__edition_id__reads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadSetPayload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_read_v1_editions__edition_id__reads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadMarkPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_unread_v1_editions__edition_id__reads__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+                item_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

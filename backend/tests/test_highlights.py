@@ -1,0 +1,221 @@
+"""Marks in the margin (docs/reader-rebuild-design.md (Stories and annotations), ADR-0014).
+
+**Written before the implementation** (TDD). Marked `slow`: real Postgres.
+
+Contract under test:
+
+- A highlight is a body block index plus a character range inside that block,
+  never a document offset, so a split story cannot shift it (ADR-0013 §11).
+- It carries the quoted text, so a reader never loses a mark to a re-render.
+- Scoping: another reader's highlight is invisible in a list and 404 on edit or
+  delete. It never says "exists but forbidden".
+- The range is validated: an empty or inverted range, a negative block index and
+  an unknown colour are all rejected at the edge.
+- `item_highlights` pins what it points at: it is in the retention registry, so
+  a marked version is never pruned.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import tokens
+from app.core.retention import RETENTION_REGISTRY
+from app.db import Database
+from app.main import create_app
+from tests.compose_fixtures import seed_item, seed_source
+from tests.support import app_settings, make_user
+
+pytestmark = pytest.mark.slow
+
+COOKIE = "tdt_session"
+
+
+@pytest.fixture()
+async def database() -> AsyncIterator[Database]:
+    db = Database(app_settings())
+    try:
+        yield db
+    finally:
+        await db.dispose()
+
+
+@pytest.fixture()
+async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
+    app = create_app(app_settings())
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+    await app.state.engine.dispose()
+    await _sweep(session)
+
+
+_CREATED: list[uuid.UUID] = []
+
+# Removed in dependency order: `sources.user_id` has no cascade, so deleting the
+# user first violates it, and a failed delete leaves the session aborted — which
+# is exactly how rows leak into the next run. Every id is a parameter.
+_SWEEP = (
+    "DELETE FROM item_highlights WHERE user_id = ANY(:ids)",
+    "DELETE FROM item_versions WHERE user_id = ANY(:ids)",
+    "DELETE FROM items WHERE user_id = ANY(:ids)",
+    "DELETE FROM sources WHERE user_id = ANY(:ids)",
+    "DELETE FROM sessions WHERE user_id = ANY(:ids)",
+    "DELETE FROM users WHERE id = ANY(:ids)",
+)
+
+
+async def _sweep(session: AsyncSession) -> None:
+    await session.rollback()
+    if _CREATED:
+        for statement in _SWEEP:
+            await session.execute(text(statement), {"ids": _CREATED})
+        _CREATED.clear()
+    await session.commit()
+
+
+async def _reader(client: httpx.AsyncClient, session: AsyncSession) -> uuid.UUID:
+    user_id = await make_user(session, username=f"t{uuid.uuid4().hex[:12]}", password="abcd")
+    raw, digest = tokens.new_session_token()
+    await session.execute(
+        text(
+            "INSERT INTO sessions (user_id, token_hash, expires_at)"
+            " VALUES (:u, CAST(:h AS bytea), :e)"
+        ),
+        {"u": user_id, "h": digest, "e": datetime.now(UTC) + timedelta(days=1)},
+    )
+    await session.commit()
+    client.cookies.set(COOKIE, raw)
+    _CREATED.append(user_id)
+    return user_id
+
+
+async def _version(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
+    """An item version to mark, seeded through the same helpers editions use."""
+    source_id = await seed_source(session, user_id=user_id, alias="alpha")
+    _item_id, version_id = await seed_item(
+        session,
+        user_id=user_id,
+        source_id=source_id,
+        external_id=f"h{uuid.uuid4().hex[:8]}",
+        title="A story worth marking",
+        url=f"https://a.example/{uuid.uuid4().hex[:8]}",
+        published_at=datetime.now(UTC) - timedelta(hours=1),
+    )
+    await session.commit()
+    return version_id
+
+
+def _mark(version_id: uuid.UUID, **over: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "item_version_id": str(version_id),
+        "block_index": 2,
+        "start_offset": 4,
+        "end_offset": 18,
+        "quote": "the sentence that mattered",
+        "colour": "amber",
+    }
+    payload.update(over)
+    return payload
+
+
+async def test_a_highlight_is_stored_and_listed(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await _reader(client, session)
+    version_id = await _version(session, user_id)
+
+    created = await client.post("/v1/highlights", json=_mark(version_id))
+    assert created.status_code == 201
+    body = created.json()
+    assert body["block_index"] == 2
+    assert body["start_offset"] == 4
+    assert body["end_offset"] == 18
+    assert body["quote"] == "the sentence that mattered"
+
+    listed = await client.get(f"/v1/items/{version_id}/highlights")
+    assert listed.status_code == 200
+    assert [h["id"] for h in listed.json()["items"]] == [body["id"]]
+
+
+async def test_a_note_can_be_added_and_the_mark_deleted(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await _reader(client, session)
+    version_id = await _version(session, user_id)
+    mark = (await client.post("/v1/highlights", json=_mark(version_id))).json()
+
+    patched = await client.patch(f"/v1/highlights/{mark['id']}", json={"note": "ask about this"})
+    assert patched.status_code == 200
+    assert patched.json()["note"] == "ask about this"
+
+    assert (await client.delete(f"/v1/highlights/{mark['id']}")).status_code == 204
+    listed = await client.get(f"/v1/items/{version_id}/highlights")
+    assert listed.json()["items"] == []
+
+
+async def test_another_reader_sees_nothing_and_cannot_touch_it(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    first = await _reader(client, session)
+    version_id = await _version(session, first)
+    mark = (await client.post("/v1/highlights", json=_mark(version_id))).json()
+
+    client.cookies.clear()
+    await _reader(client, session)
+
+    assert (await client.get(f"/v1/items/{version_id}/highlights")).json()["items"] == []
+    patched = await client.patch(f"/v1/highlights/{mark['id']}", json={"note": "x"})
+    assert patched.status_code == 404
+    assert (await client.delete(f"/v1/highlights/{mark['id']}")).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"start_offset": 10, "end_offset": 10},
+        {"start_offset": 20, "end_offset": 5},
+        {"block_index": -1},
+        {"colour": "chartreuse"},
+    ],
+)
+async def test_a_range_or_colour_the_reader_cannot_draw_is_rejected(
+    client: httpx.AsyncClient, session: AsyncSession, over: dict[str, object]
+) -> None:
+    user_id = await _reader(client, session)
+    version_id = await _version(session, user_id)
+
+    assert (await client.post("/v1/highlights", json=_mark(version_id, **over))).status_code == 422
+
+
+async def test_the_same_range_twice_is_still_one_mark(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await _reader(client, session)
+    version_id = await _version(session, user_id)
+
+    first = await client.post("/v1/highlights", json=_mark(version_id))
+    second = await client.post("/v1/highlights", json=_mark(version_id))
+
+    assert first.status_code == 201
+    assert second.status_code == 200
+    assert second.json()["id"] == first.json()["id"]
+    listed = await client.get(f"/v1/items/{version_id}/highlights")
+    assert len(listed.json()["items"]) == 1
+
+
+async def test_highlights_require_a_session(client: httpx.AsyncClient) -> None:
+    version_id = uuid.uuid4()
+    assert (await client.get(f"/v1/items/{version_id}/highlights")).status_code == 401
+    assert (await client.post("/v1/highlights", json=_mark(version_id))).status_code == 401
+
+
+def test_a_marked_version_is_never_pruned() -> None:
+    assert "item_highlights" in RETENTION_REGISTRY

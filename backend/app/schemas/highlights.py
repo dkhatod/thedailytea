@@ -1,0 +1,69 @@
+"""Marks in the margin on the wire (ADR-0014).
+
+The range is validated here as well as in the database: an empty or inverted
+range would draw nothing, and a colour outside the set has no stylesheet, so both
+are refused at the edge with a 422 rather than stored and discovered later.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+from app.core.highlights import Highlight
+
+Colour = Literal["amber", "sky", "rose", "sage"]
+
+
+class HighlightCreate(BaseModel):
+    item_version_id: uuid.UUID
+    block_index: int = Field(ge=0)
+    start_offset: int = Field(ge=0)
+    end_offset: int
+    quote: str = Field(min_length=1, max_length=4000)
+    colour: Colour = "amber"
+    note: str | None = Field(default=None, max_length=4000)
+
+    @model_validator(mode="after")
+    def range_must_be_ordered(self) -> HighlightCreate:
+        if self.end_offset <= self.start_offset:
+            raise ValueError("end_offset must be greater than start_offset")
+        return self
+
+
+class HighlightPatch(BaseModel):
+    colour: Colour | None = None
+    note: str | None = Field(default=None, max_length=4000)
+
+
+class HighlightOut(BaseModel):
+    id: uuid.UUID
+    item_version_id: uuid.UUID
+    block_index: int
+    start_offset: int
+    end_offset: int
+    quote: str
+    colour: str
+    note: str | None
+    created_at: datetime
+
+    @classmethod
+    def from_row(cls, row: Highlight) -> HighlightOut:
+        return cls(
+            id=row.id,
+            item_version_id=row.item_version_id,
+            block_index=row.block_index,
+            start_offset=row.start_offset,
+            end_offset=row.end_offset,
+            quote=row.quote,
+            colour=row.colour,
+            note=row.note,
+            created_at=row.created_at,
+        )
+
+
+class HighlightList(BaseModel):
+    items: list[HighlightOut]

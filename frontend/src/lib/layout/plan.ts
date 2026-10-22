@@ -13,7 +13,14 @@
  * or sections collapsed and one or two remain, render a single narrow column
  * so nothing floats in a third of the page.
  */
-import type { Edition, EditionItem, LayoutSection, SectionStyle, SourceNotice } from './types';
+import type {
+	CutCounts,
+	Edition,
+	EditionItem,
+	LayoutSection,
+	SectionStyle,
+	SourceNotice
+} from './types';
 
 export const GRID_COLUMNS = 12;
 
@@ -253,4 +260,25 @@ export function assignColumns(heights: number[]): number[] {
 		used[column] += height;
 		return column;
 	});
+}
+
+
+/**
+ * One honest sentence on why an edition is thin, or null when nothing was cut.
+ *
+ * The composer cuts items with a structured reason (composition.md). Saying so
+ * on the page is the transparency principle: a short paper must explain itself
+ * rather than look broken. Pure, so the wording is tested.
+ */
+export function describeCuts(printed: number, cuts: CutCounts | undefined): string | null {
+	if (!cuts || cuts.total === 0) return null;
+	const pool = printed + cuts.total;
+	const parts: string[] = [];
+	if (cuts.seen > 0) {
+		parts.push(`${cuts.seen} ${cuts.seen === 1 ? 'was' : 'were'} already in an earlier edition`);
+	}
+	if (cuts.window > 0) parts.push(`${cuts.window} fell outside the window`);
+	const other = cuts.total - cuts.seen - cuts.window;
+	if (other > 0) parts.push(`${other} lost to a cap or a duplicate`);
+	return `This edition printed ${printed} of ${pool} items in the pool. ${parts.join('; ')}.`;
 }

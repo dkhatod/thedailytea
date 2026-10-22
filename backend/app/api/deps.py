@@ -9,7 +9,7 @@ from fastapi import Cookie, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
-from app.core.auth.errors import OriginMismatchError, SessionRevokedError
+from app.core.auth.errors import AuthError, OriginMismatchError, SessionRevokedError
 from app.core.auth.service import AuthenticatedUser, verify_session
 
 SESSION_COOKIE = "tdt_session"
@@ -42,6 +42,20 @@ def client_address(request: Request) -> str:
 
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+async def require_user(
+    session: AsyncSession = Depends(get_session),
+    token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> AuthenticatedUser:
+    """The caller behind the session cookie; 401 when absent or invalid.
+
+    Shared by every authenticated router: it is the one place a request becomes
+    a user, so no route can invent its own idea of who is asking.
+    """
+    if token is None:
+        raise AuthError("authentication required")
+    return await verify_session(session, token)
 
 
 def require_same_origin(request: Request) -> None:

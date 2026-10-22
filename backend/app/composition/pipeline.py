@@ -43,6 +43,7 @@ class CutReason(StrEnum):
     WINDOW = "cut_window"
     SEEN = "cut_seen"
     CAP = "cut_cap"
+    UNPLACEABLE = "cut_unplaceable"
     CLAIMED_BY_SECTION = "cut_claimed_by_section"
     DUPLICATE_OF = "duplicate_of"
 
@@ -93,10 +94,17 @@ class CutRecord:
 
 @dataclass(frozen=True, slots=True)
 class CutCounters:
-    """Counted, not itemised (finding 5)."""
+    """Counted, not itemised (finding 5).
+
+    The counts describe one section. Two sections over the same pool would count
+    the same item twice, so the items behind each count are carried too: the
+    paper counts distinct items, not section hits.
+    """
 
     window: int = 0
     seen: int = 0
+    window_items: frozenset[uuid.UUID] = frozenset()
+    seen_items: frozenset[uuid.UUID] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,10 +184,13 @@ def select(
     seen_cut = 0
     seen_urls: set[str] = set()
 
+    window_items: set[uuid.UUID] = set()
+    seen_items: set[uuid.UUID] = set()
     for candidate in pool:
         # --- 2. window -------------------------------------------------
         if candidate.clock < cutoff:
             window_cut += 1
+            window_items.add(candidate.item_id)
             continue
 
         # --- 3. seen ---------------------------------------------------
@@ -193,6 +204,7 @@ def select(
             )
         ):
             seen_cut += 1
+            seen_items.add(candidate.item_id)
             continue
 
         # --- 4. duplicate check (cross-source, by canonical URL) -------
@@ -221,5 +233,10 @@ def select(
     return Selection(
         included=tuple(included),
         cuts=tuple(cuts),
-        counters=CutCounters(window=window_cut, seen=seen_cut),
+        counters=CutCounters(
+            window=window_cut,
+            seen=seen_cut,
+            window_items=frozenset(window_items),
+            seen_items=frozenset(seen_items),
+        ),
     )

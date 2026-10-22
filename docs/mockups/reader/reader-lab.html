@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — reader lab: shelf, page, story</title>
+<style>
+  :root {
+    --paper: #f5efe3;
+    --paper-2: #ece4d2;
+    --ink: #1f1a14;
+    --ink-soft: #3a342b;
+    --muted: #6f6656;
+    --rule: rgb(31 26 20 / 0.3);
+    --rule-strong: #1f1a14;
+    --desk: #221d17;
+    --chrome: #e9e2d2;
+    --chrome-dim: #a89c85;
+    --accent: #8a7d61;
+    --page-w: 700px;
+    --page-h: 990px;
+    --gap: 34px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--desk); color: var(--ink);
+    font-family: Georgia, 'Times New Roman', serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* the desk: fine grain so the paper sits on something */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .5; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ---------- chrome ---------- */
+  .bar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+    display: flex; align-items: center; gap: 16px;
+    padding: 9px 20px;
+    background: rgba(20,17,13,.9); backdrop-filter: blur(8px);
+    font-family: system-ui, -apple-system, sans-serif; color: var(--chrome); font-size: 12.5px;
+    border-bottom: 1px solid rgba(233,226,210,.12);
+  }
+  .bar .name { font-weight: 700; letter-spacing: 2.4px; font-size: 11.5px; }
+  .bar .where {
+    font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--chrome-dim);
+    border-left: 1px solid rgba(233,226,210,.2); padding-left: 16px;
+  }
+  .bar .pages { display: flex; gap: 6px; }
+  .bar .pages button, .bar button.ctl, .pills button {
+    font-family: inherit; font-size: 11px; letter-spacing: 1px;
+    background: none; border: 1px solid #55503f; color: #cfc5ac;
+    padding: 4px 11px; cursor: pointer; border-radius: 2px;
+  }
+  .bar .pages button.on, .bar button.ctl.on, .pills button[aria-pressed="true"] {
+    background: #cfc5ac; color: #221d17; border-color: #cfc5ac;
+  }
+  .bar button.ctl:hover, .pills button:hover { border-color: #cfc5ac; }
+  .bar .spacer { margin-left: auto; }
+  .bar .hint { font-size: 11.5px; color: var(--chrome-dim); white-space: nowrap; }
+
+  /* ---------- camera ---------- */
+  #viewport { position: fixed; inset: 0; overflow: hidden; z-index: 1; }
+  #spread {
+    position: absolute; top: 0; left: 0;
+    display: grid; grid-template-columns: repeat(2, var(--page-w));
+    gap: var(--gap);
+    transform-origin: 0 0; will-change: transform;
+  }
+  #spread.anim { transition: transform 900ms cubic-bezier(.22,.61,.36,1); }
+  body[data-motion="calm"] #spread.anim { transition-duration: 1ms; }
+
+  /* ---------- a sheet ---------- */
+  .page {
+    width: var(--page-w); height: var(--page-h);
+    overflow: hidden;
+    background-color: var(--paper);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.30 0 0 0 0 0.22 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)'/%3E%3C/svg%3E");
+    color: var(--ink); padding: 34px 30px 40px; position: relative; overflow: hidden;
+    box-shadow: 0 20px 55px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.4);
+  }
+  .page .pagenum {
+    position: absolute; bottom: 12px; left: 0; width: 100%; text-align: center;
+    font-family: system-ui, sans-serif; font-size: 9px; letter-spacing: 2.5px; color: var(--muted);
+  }
+  .sheet-label {
+    position: absolute; top: 10px; left: 12px; z-index: 6;
+    font-family: system-ui, sans-serif; font-size: 9px; font-weight: 600;
+    letter-spacing: 1.6px; text-transform: uppercase; color: #cfc5ac;
+    background: rgba(20,17,13,.5); padding: 4px 9px; border-radius: 2px;
+    opacity: 0; transition: opacity 420ms; pointer-events: none;
+    /* zoomed out, a label drawn at page scale is unreadable: scale it back up */
+    transform: scale(var(--inv, 1)); transform-origin: top left;
+  }
+  body[data-stop="shelf"] .sheet-label { opacity: 1; pointer-events: auto; cursor: pointer; }
+
+  /* ---------- page typography ---------- */
+  .masthead { text-align: center; border-bottom: 3px double var(--rule-strong); padding-bottom: 10px; margin-bottom: 16px; }
+  .masthead .name { font-size: 36px; font-weight: 700; letter-spacing: 1.5px; }
+  .masthead .name.sub { font-size: 20px; letter-spacing: 3px; }
+  .masthead .tagline { font-size: 10.5px; font-style: italic; color: var(--muted); margin-top: 3px; }
+  .masthead .dateline {
+    font-family: system-ui, sans-serif; font-size: 9px; text-transform: uppercase; letter-spacing: 2.6px;
+    color: var(--muted); display: flex; justify-content: space-between; margin-top: 7px;
+  }
+  .runhead {
+    display: flex; justify-content: space-between;
+    font-family: system-ui, sans-serif; font-size: 8.5px; letter-spacing: 2.6px;
+    text-transform: uppercase; color: var(--muted);
+    border-bottom: 1px solid var(--rule); padding-bottom: 6px; margin-bottom: 14px;
+  }
+  .section-head { text-align: center; margin-bottom: 14px; }
+  .section-head .letter { font-size: 68px; font-weight: 700; line-height: .92; }
+  .section-head .sname { font-family: system-ui, sans-serif; font-size: 13px; letter-spacing: 7px; text-transform: uppercase; margin-top: 8px; }
+  .section-head .sdesc { font-size: 10.5px; font-style: italic; color: var(--muted); margin-top: 5px; }
+  .section-head .rule { border-top: 3px double var(--rule-strong); margin-top: 11px; }
+
+  .cols { display: grid; gap: 0 20px; }
+  .cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .cols-6 { grid-template-columns: repeat(6, 1fr); }
+  .col-rule { border-left: 1px solid var(--rule); padding-left: 16px; }
+  .col-rule:first-child { border-left: none; padding-left: 0; }
+
+  .kicker {
+    font-family: system-ui, sans-serif; font-size: 8.5px; text-transform: uppercase;
+    letter-spacing: 2.6px; color: var(--muted); margin-bottom: 5px;
+  }
+  .headline { font-size: 17px; line-height: 1.2; font-weight: 700; margin: 0 0 6px; }
+  .headline.big { font-size: 30px; line-height: 1.12; letter-spacing: -.3px; }
+  .headline.mid { font-size: 21px; }
+  .byline { font-family: system-ui, sans-serif; font-size: 9px; color: var(--muted); margin-bottom: 8px; }
+  .body { font-size: 11px; line-height: 1.6; text-align: justify; hyphens: none; }
+  .body.small { font-size: 10px; line-height: 1.5; }
+  .body .lead-cap::first-letter { font-size: 34px; float: left; line-height: .82; padding: 3px 6px 0 0; font-weight: 700; }
+  .story { cursor: pointer; }
+  body[data-stop="page"] .story:hover .headline { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .continue {
+    font-family: system-ui, sans-serif; font-size: 9px; text-transform: uppercase; letter-spacing: 1.6px;
+    margin-top: 9px; padding-top: 6px; border-top: 1px solid var(--rule);
+    display: flex; justify-content: space-between; align-items: center; color: var(--ink-soft);
+  }
+  .teaser-list { font-size: 10px; line-height: 1.45; }
+  .teaser-list div { padding: 5px 0; border-bottom: 1px dotted rgba(31,26,20,.4); }
+  .teaser-list b { font-weight: 700; }
+  .widget { border: 1px solid var(--rule); padding: 9px; font-size: 10px; }
+  .widget .w-head {
+    font-family: system-ui, sans-serif; font-size: 7.5px; text-transform: uppercase; letter-spacing: 2.2px;
+    color: var(--muted); margin-bottom: 6px; border-bottom: 1px solid var(--rule); padding-bottom: 4px;
+  }
+  .widget .w-row { display: flex; justify-content: space-between; padding: 3px 0; }
+  .i-row { display: flex; justify-content: space-between; font-size: 10px; padding: 4px 0; border-bottom: 1px dotted rgba(31,26,20,.4); cursor: pointer; }
+  .i-row:last-child { border-bottom: none; }
+  .i-row:hover span:first-child { text-decoration: underline; }
+  .bench { display: grid; grid-template-columns: 2fr 1fr 1fr; font-size: 10px; }
+  .bench > div { padding: 4px 2px; border-bottom: 1px dotted rgba(31,26,20,.4); }
+  .bench .bh { font-family: system-ui, sans-serif; font-size: 8px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--rule); }
+  .img {
+    background: repeating-linear-gradient(45deg, #d9d0bd, #d9d0bd 8px, #cfc5af 8px, #cfc5af 16px);
+    border: 1px solid var(--rule); display: flex; align-items: flex-end;
+  }
+  .img span {
+    background: var(--paper); font-family: system-ui, sans-serif; font-size: 8px; padding: 2px 5px;
+    color: var(--muted); width: 100%; text-transform: uppercase; letter-spacing: 1px;
+  }
+  .pull {
+    border-top: 2px solid var(--rule-strong); border-bottom: 1px solid var(--rule-strong);
+    padding: 10px 4px; margin: 14px 0;
+    font-size: 19px; line-height: 1.3; font-style: italic; text-align: center;
+  }
+  .margin-note { font-size: 9.5px; color: var(--muted); font-style: italic; }
+
+  /* ---------- shelf variants ---------- */
+  /* grid: a contact sheet, four sheets, readable labels */
+  body[data-shelf="grid"] #spread { grid-template-columns: repeat(2, var(--page-w)); }
+  /* ---------- view modes ---------- */
+  /* magazine: one page at a time, far apart, so a swipe is a page turn */
+  /* a magazine is one object: two pages joined at the spine, and the run of
+     spreads is horizontal so a flip slides sideways instead of jumping a row */
+  body[data-view="magazine"][data-stop="page"] #spread {
+    display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 0;
+  }
+  body[data-view="magazine"] .page { box-shadow: none; }
+  body[data-view="magazine"][data-stop="page"] .page:nth-child(even) {
+    border-left: 1px solid rgba(0,0,0,.12);
+    box-shadow: inset 12px 0 18px -12px rgba(0,0,0,.35);
+  }
+  body[data-view="magazine"][data-stop="page"] .page:nth-child(odd) {
+    box-shadow: inset -12px 0 18px -12px rgba(0,0,0,.28);
+  }
+  body[data-view="magazine"][data-stop="page"] #spread {
+    filter: drop-shadow(0 34px 60px rgba(0,0,0,.62));
+  }
+  body[data-view="magazine"] #spread.anim { transition-duration: 640ms; transition-timing-function: cubic-bezier(.16,.84,.24,1); }
+
+  /* ---------- focus (vignette) ---------- */
+  #veil {
+    position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: 0;
+    transition: opacity 340ms ease;
+    background: radial-gradient(ellipse var(--vrx, 40vw) var(--vry, 40vh) at var(--vx, 50%) var(--vy, 50%),
+      rgba(0,0,0,0) 66%, rgba(11,8,5,.84) 132%);
+  }
+  body[data-focus="spotlight"] .page, body[data-focus="blur"] .page { transition: filter 340ms ease; }
+  body[data-focus="spotlight"][data-stop="page"] .page:not(.is-current) { filter: brightness(.5) saturate(.92); }
+  body[data-focus="blur"][data-stop="page"] .page:not(.is-current) { filter: blur(2.2px) brightness(.6) saturate(.85); }
+
+  /* sheet labels belong to reading scale, not to the shelf */
+  #spread.labels .sheet-label { opacity: 1; }
+
+  /* a headline is the handle you pull to read; nothing else on the page is */
+  .story .headline, .story h3, .story h2, .story h1 { cursor: pointer; }
+  .story .headline:hover, .story h3:hover, .story h2:hover, .story h1:hover {
+    text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px;
+    text-decoration-color: rgba(31,26,20,.45);
+  }
+  .story .headline:focus-visible, .story h3:focus-visible, .story h2:focus-visible, .story h1:focus-visible {
+    outline: 2px solid #1f1a14; outline-offset: 4px;
+  }
+  body[data-stop="page"] .story .headline::after {
+    content: "read"; font-family: system-ui, sans-serif; font-size: 7px; letter-spacing: 1.6px;
+    text-transform: uppercase; vertical-align: super; margin-left: 6px; opacity: 0;
+    transition: opacity 200ms; color: var(--muted);
+  }
+  body[data-stop="page"] .story .headline:hover::after { opacity: 1; }
+
+  /* ---------- orientation ---------- */
+  /* tabs: lettered edge tabs, page dots in the bar */
+  #tabs { position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 55; display: none; flex-direction: column; gap: 6px; }
+  body[data-orient="tabs"] #tabs { display: flex; }
+  #tabs button {
+    writing-mode: vertical-rl; font-family: system-ui, sans-serif; font-size: 10px; letter-spacing: 3px;
+    text-transform: uppercase; background: rgba(20,17,13,.72); color: #cfc5ac;
+    border: 1px solid rgba(233,226,210,.18); border-left: none; border-radius: 0 3px 3px 0;
+    padding: 14px 7px; cursor: pointer;
+  }
+  #tabs button.on { background: #cfc5ac; color: #221d17; }
+  /* minimap: the whole shelf, in miniature, bottom right */
+  #minimap { position: fixed; right: 18px; bottom: 18px; z-index: 55; display: none; gap: 4px; padding: 7px;
+    background: rgba(20,17,13,.78); border: 1px solid rgba(233,226,210,.16); border-radius: 3px; }
+  body[data-orient="minimap"] #minimap { display: grid; grid-template-columns: repeat(2, 1fr); }
+  #minimap button { width: 20px; height: 28px; border: 1px solid #6f6656; background: #3a342b; cursor: pointer; padding: 0; border-radius: 1px; }
+  #minimap button.on { background: #cfc5ac; border-color: #cfc5ac; }
+  /* none: chrome recedes; any interaction brings it back */
+  body[data-orient="none"] .bar .pages { opacity: 0; transition: opacity 240ms; }
+  body[data-orient="none"] .bar:hover .pages, body[data-orient="none"] .bar:focus-within .pages { opacity: 1; }
+
+  /* ---------- story: zoom in place ---------- */
+  /* No dimming of the other sheets: a filter on the page cannot be undone by a
+     child, so the focused story would dim along with its neighbours. The scale
+     change and the ring do the work instead. */
+  body[data-story="zoom"] .story.focused {
+    outline: 1px solid rgba(31,26,20,.22); outline-offset: 10px;
+    background: rgba(255,255,255,.34);
+  }
+
+  /* ---------- story: overlay reader ---------- */
+  #reader { position: fixed; inset: 0; z-index: 120; background: #faf6ec; display: none; overflow: auto; }
+  #reader.open { display: block; }
+  #reader .inner { max-width: 660px; margin: 0 auto; padding: 86px 28px 140px; }
+  #reader .r-kicker { font-family: system-ui, sans-serif; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+  #reader h2 { font-size: 36px; line-height: 1.16; font-weight: 700; margin: 0 0 12px; }
+  #reader .r-meta { font-family: system-ui, sans-serif; font-size: 12px; color: var(--muted); margin-bottom: 34px; }
+  #reader p { font-size: var(--r-size, 17.5px); line-height: 1.85; margin: 0 0 20px; text-align: justify; }
+  #reader .r-tools {
+    position: fixed; top: 16px; right: 22px; display: flex; gap: 8px; align-items: center;
+    font-family: system-ui, sans-serif;
+  }
+  #reader .r-size { display: flex; gap: 2px; }
+  #reader .r-size button {
+    font-family: system-ui, sans-serif; font-size: 12px; background: none; border: 1px solid #b5a98e;
+    color: var(--muted); padding: 6px 10px; cursor: pointer; border-radius: 3px;
+  }
+  #reader .r-size button:hover { border-color: var(--muted); color: var(--ink); }
+  #reader .r-close {
+    font-family: system-ui, sans-serif; font-size: 12px;
+    background: none; border: 1px solid #b5a98e; color: var(--muted); padding: 6px 15px; cursor: pointer; border-radius: 3px;
+  }
+  #reader .r-close:hover { border-color: var(--muted); color: var(--ink); }
+
+  /* ---------- story: one continuous column (docs §5, column mode) ---------- */
+  #column { position: fixed; inset: 0; z-index: 115; background: var(--paper); display: none; overflow: auto; }
+  #column.open { display: block; }
+  #column .inner { max-width: 700px; margin: 0 auto; padding: 84px 28px 140px; }
+  #column .rule {
+    display: flex; align-items: center; gap: 12px; margin: 34px 0;
+    font-family: system-ui, sans-serif; font-size: 9.5px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted);
+  }
+  #column .rule::before, #column .rule::after { content: ""; height: 1px; background: var(--rule); flex: 1; }
+  #column h2 { font-size: 30px; line-height: 1.18; margin: 0 0 8px; }
+  #column .c-kicker { font-family: system-ui, sans-serif; font-size: 9.5px; letter-spacing: 2.6px; text-transform: uppercase; color: var(--muted); margin: 24px 0 8px; border-top: 1px solid var(--rule); padding-top: 16px; }
+  #column .rule + .c-kicker { border-top: none; margin-top: 4px; padding-top: 0; }
+  #column p { font-size: 16px; line-height: 1.8; margin: 0 0 18px; text-align: justify; }
+  #column .r-close {
+    position: fixed; top: 16px; right: 22px; font-family: system-ui, sans-serif; font-size: 12px;
+    background: var(--paper); border: 1px solid #b5a98e; color: var(--muted); padding: 6px 15px; cursor: pointer; border-radius: 3px;
+  }
+
+  .foot .ctl.primary { border-color: #cfc5ac; color: #cfc5ac; }
+  .foot .ctl.primary:hover { background: #cfc5ac; color: #221d17; }
+  .foot .ctl[disabled] { opacity: .45; cursor: default; }
+  #lab .status {
+    padding: 0 14px 12px; font-size: 11px; color: var(--chrome-dim); line-height: 1.5;
+  }
+  #lab .status.on { color: #cfc5ac; }
+
+  /* ---------- narrow screens: the paper still fits, the chrome steps back ---------- */
+  @media (max-width: 720px) {
+    #lab { width: calc(100vw - 24px); left: 12px; bottom: 12px; max-height: 44vh; }
+    #lab .note { display: none; }
+    .hintline { display: none; }
+    .bar .hint { display: none; }
+    .bar .name { font-size: 10px; letter-spacing: 1.4px; white-space: nowrap; }
+    #tabs button { padding: 10px 6px; font-size: 9px; }
+  }
+
+  /* ---------- lab panel ---------- */
+  #lab {
+    position: fixed; left: 16px; bottom: 16px; z-index: 80; width: 366px; max-height: calc(100vh - 32px);
+    background: rgba(20,17,13,.94); border: 1px solid rgba(233,226,210,.18); border-radius: 4px;
+    font-family: system-ui, -apple-system, sans-serif; color: var(--chrome); font-size: 12px;
+    overflow: auto;
+  }
+  #lab summary {
+    cursor: pointer; padding: 10px 14px; font-size: 11.5px; letter-spacing: 1.6px; text-transform: uppercase;
+    color: #cfc5ac; list-style: none;
+  }
+  #lab summary::-webkit-details-marker { display: none; }
+  #lab summary::before { content: "▸ "; }
+  #lab[open] summary::before { content: "▾ "; }
+  #lab .q { padding: 0 14px 10px; font-size: 12px; line-height: 1.45; color: #cfc5ac; }
+  #lab .q b { color: #fff; }
+  #lab .note { padding: 0 14px 12px; font-size: 11.5px; line-height: 1.5; color: var(--chrome-dim); }
+  #lab .note em { color: #cfc5ac; font-style: normal; }
+  .axis { padding: 9px 14px; border-top: 1px solid rgba(233,226,210,.12); }
+  .axis .lbl {
+    display: block; font-size: 9.5px; letter-spacing: 2.2px; text-transform: uppercase;
+    color: var(--chrome-dim); margin-bottom: 7px;
+  }
+  .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pills button { padding: 4px 9px; font-size: 11px; letter-spacing: .4px; }
+  #lab .foot { padding: 11px 14px; border-top: 1px solid rgba(233,226,210,.12); display: flex; gap: 8px; align-items: center; }
+  #lab .foot .picks { font-size: 11px; color: var(--chrome-dim); }
+
+  .hintline {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 50;
+    font-family: system-ui, sans-serif; font-size: 11.5px; color: var(--chrome-dim);
+    background: rgba(20,17,13,.82); padding: 6px 16px; border-radius: 3px; pointer-events: none;
+    transition: opacity 500ms; max-width: 52vw; text-align: center;
+  }
+
+  :focus-visible { outline: 2px solid #cfc5ac; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+  }
+  @media (max-width: 820px) {
+    #lab { width: calc(100vw - 32px); }
+    .hintline { display: none; }
+  }
+</style>
+<style>
+  /* the spine: turn pages by dragging or clicking a tick */
+  #spine {
+    position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 58;
+    display: none; gap: 3px; padding: 6px 8px;
+    background: rgba(20,17,13,.92); border: 1px solid rgba(233,226,210,.16);
+    border-bottom: none; border-radius: 4px 4px 0 0;
+  }
+  body[data-move="spine"] #spine { display: flex; }
+  #spine button {
+    width: 46px; height: 30px; background: #3a342b; border: 1px solid #55503f;
+    color: #cfc5ac; font-family: system-ui, sans-serif; font-size: 10px; letter-spacing: 1.4px;
+    cursor: pointer; border-radius: 1px;
+  }
+  #spine button.on { background: #cfc5ac; color: #221d17; border-color: #cfc5ac; }
+</style>
+</head>
+<body data-stop="shelf" data-view="paper" data-shelf="grid" data-pair="two" data-focus="spotlight" data-zoom="sticky" data-orient="tabs">
+
+<div class="bar">
+  <span class="name">THE DAILY TEA</span>
+  <span class="where" id="where">Shelf</span>
+  <span class="pages" id="dots"></span>
+  <span class="spacer"></span>
+  <span class="hint" id="hint">double-click to go in · Esc to come out</span>
+</div>
+
+<nav id="tabs" aria-label="Sections"></nav>
+<div id="minimap" aria-label="Where you are"></div>
+<div id="spine" aria-label="Pages"></div>
+
+<div id="viewport">
+  <div id="spread">
+
+    <!-- ============ A1 — The Front ============ -->
+    <div class="page" data-idx="0" data-section="A" data-sheet="A1">
+      <div class="sheet-label">A · The Front</div>
+      <div class="masthead">
+        <div class="name">The Daily Tea</div>
+        <div class="tagline">A finite paper for people who follow things</div>
+        <div class="dateline"><span>Monday 12 October 2026</span><span>No. 47</span><span>A1</span></div>
+      </div>
+
+      <div class="cols cols-6">
+        <article class="story" style="grid-column: 1 / 5;" data-kicker="Lead · The Front" data-title="Local model beats frontier on tea-leaf classification, at 1/40th the cost" data-meta="By A. Researcher · The Batch · 9 min">
+          <div class="kicker">Lead · The Front</div>
+          <h2 class="headline big" style="margin-bottom:8px">Local model beats frontier on tea-leaf classification, at 1/40th the cost</h2>
+          <div class="byline">By A. Researcher · The Batch · 9 min</div>
+          <div class="body" style="columns:3; column-gap:16px; column-rule:1px solid rgba(31,26,20,.22); margin-top:10px">
+            <span class="lead-cap">A</span> 700-million-parameter fine-tune released this week classifies
+            tea-leaf disease photos with 94 per cent accuracy on the public benchmark, matching a frontier
+            model at a fraction of the inference cost. The authors, a two-person lab, say the result is
+            less about the model and more about the dataset: 40,000 labelled photos collected over three
+            growing seasons, each one tagged in the field within the hour of being taken.
+            <br><br>
+            We asked what comes next. The answer, briefly, is smaller. The interesting version of this
+            model, the lead author says, is the one that runs on the phone in the field, offline, on
+            battery, in the rain. The training curves and the failures follow on A2.
+          </div>
+          <div class="continue"><span>Continued</span><span>A2 →</span></div>
+        </article>
+
+        <div style="grid-column: 5 / 7;" class="col-rule">
+          <div class="kicker">In this paper</div>
+          <div class="widget" style="margin-bottom:12px">
+            <div class="w-head">Three movements</div>
+            <div class="i-row" data-goto="2"><span><b>B</b>&nbsp;&nbsp;The Wire — 3 min</span><span>B1</span></div>
+            <div class="i-row" data-goto="3"><span><b>C</b>&nbsp;&nbsp;The Long Read — 20 min</span><span>C1</span></div>
+            <div class="i-row" data-goto="4"><span><b>D</b>&nbsp;&nbsp;The Margin &mdash; 2 min</span><span>D1</span></div>
+          </div>
+          <div class="kicker">Brief</div>
+          <div class="headline" style="font-size:14px">Postgres 18's one-line win</div>
+          <div class="body small">A maintenance window, halved. The release notes bury it, but one setting
+            change is worth a rewrite of your cron. We ran it on a 400-database cluster: the window
+            dropped from 40 minutes to 19.</div>
+          <div style="height:12px"></div>
+          <div class="kicker">Weather</div>
+          <div class="widget">
+            <div class="w-row"><span>Now</span><span>14&deg;C, rain</span></div>
+            <div class="w-row"><span>Tomorrow</span><span>16&deg;C, clear</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cols cols-6" style="margin-top:14px">
+        <div class="teaser-list" style="grid-column:1/3">
+          <div class="kicker" style="margin-bottom:6px">The Wire · B1</div>
+          <div><b>Rust rewrite saves 40ms per request</b> — and 200 lines</div>
+          <div><b>Kernel 6.12: what changed for laptops</b></div>
+        </div>
+        <div class="teaser-list col-rule" style="grid-column:3/5">
+          <div class="kicker" style="margin-bottom:6px">The Long Read · C1</div>
+          <div><b>What your RSS reader knows about you</b> — a week of instrumenting our own papers</div>
+        </div>
+        <div class="teaser-list col-rule" style="grid-column:5/7">
+          <div class="kicker" style="margin-bottom:6px">The Margin</div>
+          <div><b>14 items did not make the cut</b> — see why</div>
+          <div class="margin-note">The record is kept, and off by default.</div>
+        </div>
+      </div>
+      <div class="runhead" style="margin-top:18px"><span>Also today</span><span>Three things in three lines</span></div>
+      <div class="cols cols-3">
+        <article class="story" data-kicker="The Wire" data-title="The patch that un-broke the pager" data-meta="One line">
+          <div class="headline" style="font-size:13px">The patch that un-broke the pager</div>
+          <div class="body small">Ninety days of silence, one config line, a team that can sleep again.</div>
+        </article>
+        <article class="story col-rule" data-kicker="The Wire" data-title="A database for your desk plant" data-meta="One line">
+          <div class="headline" style="font-size:13px">A database for your desk plant</div>
+          <div class="body small">Eleven users, one of whom is the cat. The cat has not lost data.</div>
+        </article>
+        <article class="story col-rule" data-kicker="The Wire" data-title="The last dial-up modem, archived" data-meta="One line">
+          <div class="headline" style="font-size:13px">The last dial-up modem, archived</div>
+          <div class="body small">It sounded like a fax having a bad day. The archive keeps the noise.</div>
+        </article>
+      </div>
+
+      <blockquote class="pull">“Smaller is not a compromise.<br>It is the product.”</blockquote>
+
+      <div class="cols cols-4">
+        <div style="grid-column:1/3">
+          <div class="kicker">One number</div>
+          <div class="body small">40,000 photographs, three growing seasons, one 11-line gate. The dataset
+            took longer than the model, and the paper says so in the second paragraph.</div>
+        </div>
+        <div class="col-rule" style="grid-column:3/5">
+          <div class="kicker">The margin</div>
+          <div class="body small">14 items were cut from this edition. The record is kept on
+            <b>D · The Margin</b>, off by default, and it names every one.</div>
+        </div>
+      </div>
+      <div class="pagenum">A1</div>
+    </div>
+
+    <!-- ============ A2 — The Front, continued ============ -->
+    <div class="page" data-idx="1" data-section="A" data-sheet="A2">
+      <div class="sheet-label">A · The Front</div>
+      <div class="masthead" style="border-bottom-width:1px">
+        <div class="name sub">The Daily Tea</div>
+      </div>
+      <div class="runhead"><span>The Front</span><span>A2</span></div>
+
+      <div class="cols cols-4">
+        <article class="story" style="grid-column: 1 / 3;" data-kicker="Lead — continued from A1" data-title="Local model beats frontier on tea-leaf classification, at 1/40th the cost" data-meta="By A. Researcher · The Batch">
+          <div class="kicker">Lead — continued from A1</div>
+          <div class="body">
+            …the field notes from the second season that almost killed the project. When the rain came
+            early, half the labelled set was unusable, and the lab's first improved model got measurably
+            dumber. The fix was not more data but better rejection: a small gate that discards photos
+            taken through wet glass. The gate is eleven lines of code. It is, the authors admit, the
+            whole paper.
+          </div>
+          <div style="height:10px"></div>
+          <div class="body">
+            What is striking in the write-up is the honesty of the failure section: three models, each
+            one built to fix the last one's mistake, each one failing in a new direction. The fourth
+            model works because the team stopped improving the model and started improving the
+            question. Smaller, they conclude, is not a compromise. It is the product.
+          </div>
+        </article>
+        <div class="col-rule" style="grid-column: 3 / 5;">
+          <div class="kicker">What changed today</div>
+          <div class="headline" style="font-size:14px">The quiet end of the build step</div>
+          <div class="body small">Tooling keeps eating the compile. Source runs, tests run, and the
+            "build" is a formality. What dies first is the CI cache, and with it an entire category
+            of build-server jobs.</div>
+          <div style="height:12px"></div>
+          <div class="kicker">One line</div>
+          <div class="body small">A pager went quiet for ninety days. One config line and a team
+            that can sleep again.</div>
+        </div>
+      </div>
+
+      <div class="runhead" style="margin-top:18px"><span>Briefs</span><span>Three things worth a minute</span></div>
+      <div class="cols cols-3">
+        <article class="story" data-kicker="Brief" data-title="A database for your desk plant" data-meta="The Wire">
+          <div class="headline" style="font-size:13px">A database for your desk plant</div>
+          <div class="body small">Eleven users, one of whom is the cat. The cat has not lost data.</div>
+        </article>
+        <article class="story col-rule" data-kicker="Brief" data-title="The last dial-up modem, archived" data-meta="The Wire">
+          <div class="headline" style="font-size:13px">The last dial-up modem, archived</div>
+          <div class="body small">It sounded like a fax having a bad day. The archive keeps the noise.</div>
+        </article>
+        <article class="story col-rule" data-kicker="Brief" data-title="TypeScript 6.0 ships, quietly" data-meta="The Wire">
+          <div class="headline" style="font-size:13px">TypeScript 6.0 ships, quietly</div>
+          <div class="body small">No keynotes, no memes. The changelog is the announcement.</div>
+        </article>
+      </div>
+      <div class="runhead" style="margin-top:18px"><span>Numbers</span><span>The week, in one table</span></div>
+      <div class="bench" style="margin-top:8px">
+        <div class="bh">Model</div><div class="bh">Cost / 1k</div><div class="bh">Δ week</div>
+        <div>Frontier-700B</div><div>€0.42</div><div>−3%</div>
+        <div>TeaLeaf-700M</div><div>€0.01</div><div>0%</div>
+        <div>Local-8B</div><div>€0.06</div><div>−8%</div>
+        <div>Edge-1B</div><div>€0.02</div><div>−11%</div>
+      </div>
+
+      <div class="cols cols-3" style="margin-top:16px">
+        <article class="story" data-kicker="Tools" data-title="The quiet end of the build step" data-meta="3 min">
+          <div class="headline" style="font-size:13.5px">The quiet end of the build step</div>
+          <div class="body small">Source runs, tests run, and the "build" is a formality. What dies first
+            is the CI cache, and with it a whole category of build-server jobs.</div>
+        </article>
+        <article class="story col-rule" data-kicker="Systems" data-title="Your laptop's fan, explained" data-meta="2 min">
+          <div class="headline" style="font-size:13.5px">Your laptop's fan, explained</div>
+          <div class="body small">It is not angry. It is doing its job, loudly, and the kernel
+            changes this month make it quieter about it.</div>
+        </article>
+        <article class="story col-rule" data-kicker="Culture" data-title="The return of the morning paper" data-meta="4 min">
+          <div class="headline" style="font-size:13.5px">The return of the morning paper</div>
+          <div class="body small">Bounded sets in fixed order, with an end. The oldest interface in
+            the west is winning on the phone again, for the least fashionable reason.</div>
+        </article>
+      </div>
+      <div class="runhead" style="margin-top:14px"><span>The window, counted</span><span>24 hours</span></div>
+      <div class="bench" style="margin-top:8px; grid-template-columns:2fr 1fr 1fr 1fr;">
+        <div class="bh">Source</div><div class="bh">Seen</div><div class="bh">Kept</div><div class="bh">Cut</div>
+        <div>Local news desk</div><div>11</div><div>3</div><div>8</div>
+        <div>The practical engineer</div><div>9</div><div>2</div><div>7</div>
+        <div>Quiet systems notes</div><div>7</div><div>2</div><div>5</div>
+        <div>Personal feeds</div><div>15</div><div>1</div><div>14</div>
+        <div style="border:0">Nine other sources, under two items each</div><div style="border:0">—</div>
+        <div style="border:0">—</div><div style="border:0">—</div>
+      </div>
+
+      <div class="cols cols-3" style="margin-top:2px">
+        <div class="col-rule">
+          <div class="kicker">What the day did not carry</div>
+          <div class="body small">Two feeds were silent before the window closed. D1 says so.</div>
+        </div>
+        <div class="col-rule">
+          <div class="kicker">One line each</div>
+          <div class="body small">A brief is short at the source, or it is a story.</div>
+        </div>
+        <div class="col-rule">
+          <div class="kicker">Tomorrow</div>
+          <div class="body small">The next edition composes at 06:00.</div>
+        </div>
+      </div>
+
+      <div class="pagenum">A2</div>
+    </div>
+    <!-- ============ B1 — The Wire ============ -->
+    <div class="page" data-idx="2" data-section="B" data-sheet="B1">
+      <div class="sheet-label">B · The Wire</div>
+      <div class="section-head">
+        <div class="letter">B</div>
+        <div class="sname">The Wire</div>
+        <div class="sdesc">Everything else that happened · three minutes</div>
+        <div class="rule"></div>
+      </div>
+      <div class="runhead"><span>The Daily Tea · Monday 12 October 2026</span><span>B1</span></div>
+
+      <div class="cols cols-4">
+        <article class="story" style="grid-column:1/3" data-kicker="Systems" data-title="Rust rewrite saves 40ms per request — and 200 lines" data-meta="B. Writer · 3 min">
+          <div class="kicker">Systems</div>
+          <div class="headline mid">Rust rewrite saves 40ms per request — and 200 lines</div>
+          <div class="byline">B. Writer · 3 min</div>
+          <div class="body">The hot path moved to Rust last month. The latency win is real; the
+            line-count win is the surprise. The garbage collector was doing a lot of invisible work,
+            and the new code simply does not ask it to. p99 dropped from 118ms to 79ms on the same
+            hardware, and the on-call rotation has been quiet for eleven days, which the team
+            describes as "suspicious."</div>
+        </article>
+        <article class="story col-rule" style="grid-column:3/5" data-kicker="Hardware" data-title="Kernel 6.12: what changed for laptops" data-meta="C. Writer · 2 min">
+          <div class="kicker">Hardware</div>
+          <div class="headline mid">Kernel 6.12: what changed for laptops</div>
+          <div class="byline">C. Writer · 2 min</div>
+          <div class="body">Battery scheduling got quieter, suspend got faster, and the fingerprint
+            readers finally stopped pretending to be keyboards. The update is uneventful by design,
+            which is the point: the interesting work is the work you no longer notice.</div>
+        </article>
+      </div>
+
+      <div class="runhead" style="margin-top:16px"><span>In brief</span><span>From the wire</span></div>
+      <div class="cols cols-3" style="margin-top:10px">
+        <article class="story" data-kicker="Release" data-title="The 11-line gate, published" data-meta="30 sec">
+          <div class="headline" style="font-size:13.5px">The 11-line gate, published</div>
+          <div class="body small">The whole paper, as code. It discards wet-glass photos, and it is
+            the reason the fourth model works.</div>
+        </article>
+        <article class="story col-rule" data-kicker="Tools" data-title="Your laptop's fan, explained" data-meta="30 sec">
+          <div class="headline" style="font-size:13.5px">Your laptop's fan, explained</div>
+          <div class="body small">It is not angry. It is doing its job, loudly.</div>
+        </article>
+        <article class="story col-rule" data-kicker="Numbers" data-title="Inference cost keeps falling" data-meta="30 sec">
+          <div class="headline" style="font-size:13.5px">Inference cost keeps falling</div>
+          <div class="body small">The line bent again in Q3. The 2027 forecasts assume it does not.</div>
+        </article>
+      </div>
+
+      <div class="runhead" style="margin-top:18px"><span>Numbers</span><span>The week's benchmarks</span></div>
+      <div class="bench" style="margin-top:8px">
+        <div class="bh">Model</div><div class="bh">Cost / 1k</div><div class="bh">Δ week</div>
+        <div>Frontier-700B</div><div>€0.42</div><div>−3%</div>
+        <div>TeaLeaf-700M</div><div>€0.01</div><div>0%</div>
+        <div>Local-8B</div><div>€0.06</div><div>−8%</div>
+      </div>
+
+      <div class="cols cols-3" style="margin-top:16px">
+        <div style="grid-column:1/2">
+          <div class="kicker">Left out</div>
+          <div class="body small">14 items were cut today. The record is kept on the
+            <b>D · The Margin</b> page, which is off unless you turn it on.</div>
+        </div>
+        <div class="col-rule" style="grid-column:2/3">
+          <div class="kicker">Window</div>
+          <div class="body small">Today, 24 hours. 62 items seen, 11 printed, 51 passed over.</div>
+        </div>
+        <div class="col-rule" style="grid-column:3/4">
+          <div class="kicker">Next</div>
+          <div class="body small">The Long Read waits on C1.<br>20 minutes, one piece.</div>
+        </div>
+      </div>
+      <div class="cols cols-4" style="margin-top:16px">
+        <article class="story" data-kicker="Security" data-title="One key, eleven years, no rotation" data-meta="40 sec">
+          <div class="headline" style="font-size:13px">One key, eleven years, no rotation</div>
+          <div class="body small">The audit found it on day two. The fix took an afternoon. The
+            meeting about the fix took three.</div>
+        </article>
+        <article class="story col-rule" data-kicker="Open source" data-title="The maintainer who said no" data-meta="40 sec">
+          <div class="headline" style="font-size:13px">The maintainer who said no</div>
+          <div class="body small">A big sponsor, a small project, and a polite refusal that six
+            other maintainers are now copying.</div>
+        </article>
+        <article class="story col-rule" data-kicker="Hardware" data-title="A laptop that admits it is warm" data-meta="40 sec">
+          <div class="headline" style="font-size:13px">A laptop that admits it is warm</div>
+          <div class="body small">The thermal telemetry is finally readable, which turns out to
+            be the entire feature.</div>
+        </article>
+        <article class="story col-rule" data-kicker="Release" data-title="TypeScript 6.0 ships, quietly" data-meta="40 sec">
+          <div class="headline" style="font-size:13px">TypeScript 6.0 ships, quietly</div>
+          <div class="body small">No keynotes, no memes. The changelog is the announcement.</div>
+        </article>
+      </div>
+      <div class="pagenum">B1</div>
+    </div>
+
+    <!-- ============ C1 — The Long Read ============ -->
+    <div class="page" data-idx="3" data-section="C" data-sheet="C1">
+      <div class="sheet-label">C · The Long Read</div>
+      <div class="section-head">
+        <div class="letter">C</div>
+        <div class="sname">The Long Read</div>
+        <div class="sdesc">One piece worth sitting down for</div>
+        <div class="rule"></div>
+      </div>
+
+      <article class="story" data-kicker="Essay · The Long Read" data-title="What your RSS reader knows about you" data-meta="By D. Writer · 20 min">
+        <div class="kicker">Essay · The Long Read</div>
+        <h2 class="headline big" style="margin-bottom:8px">What your RSS reader knows about you</h2>
+        <div class="byline">By D. Writer · 20 min · reading time measured, not guessed</div>
+        <div class="body" style="columns:3; column-gap:18px; column-rule:1px solid rgba(31,26,20,.22); margin-top:10px">
+          <span class="lead-cap">E</span>very feed you follow is a confession. Your section weights
+          are your politics; your muted sources are your grudges; the one feed you check first is
+          your anxiety. We spent a week instrumenting our own papers and counting the tells.
+          <br><br>
+          The results are flattering in the way horoscopes are. You are, the data says, a person who
+          follows exactly one feed about lighthouses and pretends it is a hobby. It is not a hobby.
+          It is a diet. The full inventory follows, with the methodology.
+          <br><br>
+          There is a version of this essay that scolds you for reading the way you read. This is not
+          that version. A paper you finish is better than a feed you abandon, and the shape of your
+          attention is the only honest input the editor has. The question is not whether the paper
+          knows. It is whether the paper tells you what it did with what it knows.
+          <br><br>
+          That is the whole argument for a finite edition. The feed hides its judgement in a rank; a
+          paper prints it, page after page, in a fixed order you can argue with. You can disagree
+          with an edition. You cannot disagree with a timeline.
+        </div>
+      </article>
+
+      <div class="cols cols-3" style="margin-top:16px">
+        <div style="grid-column:1/3">
+          <div class="kicker">Also on this page</div>
+          <div class="body small">The methodology, the one feed we were not brave enough to
+            instrument, and the seven days of counts that produced every number above.</div>
+        </div>
+        <div class="col-rule" style="grid-column:3/4">
+          <div class="kicker">Margin</div>
+          <div class="body small margin-note">This piece ran long and the page held it. Nothing was
+            cut to fit.</div>
+        </div>
+      </div>
+
+      <blockquote class="pull">“You can disagree with an edition.<br>You cannot disagree with a timeline.”</blockquote>
+
+      <div class="cols cols-4">
+        <div class="body small" style="grid-column:1/3">
+          The full inventory follows in the print supplement, with the counts table and the notes
+          from each of the seven days. Sources are named, windows are stated, and the items that
+          lost are listed on the margin page.
+        </div>
+        <div class="col-rule" style="grid-column:3/5">
+          <div class="kicker">End of the paper</div>
+          <div class="body small">Three movements, one edition, and an honest tail. The next paper
+            arrives tomorrow at 06:00.</div>
+        </div>
+      </div>
+      <div class="pagenum">C1</div>
+    </div>
+
+    <div class="page" data-idx="4" data-section="D" data-sheet="D1">
+      <div class="sheet-label">D · The Margin</div>
+      <div class="section-head">
+        <div class="letter">D</div>
+        <div class="sname">The Margin</div>
+        <div class="sdesc">What did not make it, and why · off by default</div>
+        <div class="rule"></div>
+      </div>
+      <div class="runhead"><span>The Daily Tea · Monday 12 October 2026</span><span>D1</span></div>
+
+      <div class="kicker">Left out today</div>
+      <div class="body small" style="columns:2; column-gap:24px; column-rule:1px solid var(--rule);">
+        14 items did not make the cut. Each one is listed with the reason it lost, in the
+        order the composer considered it, so the paper can be argued with.<br><br>
+        <b>Outside the window</b> — 6 items older than 20 hours, kept by the source for
+        a week. The window is the paper's, not the feed's.<br><br>
+        <b>Seen before</b> — 3 items already printed in an earlier edition. A paper that
+        repeats itself is a feed.<br><br>
+        <b>Section cap</b> — 4 items from The Front that did not fit its two pages. They
+        are ranked below the four that did, and they are not worse.<br><br>
+        <b>Duplicate of a canonical URL</b> — 1 item syndicated under three titles.
+        The first copy printed.<br><br>
+        The record is kept for 30 days, then it expires with the edition. Nothing here was
+        rewritten, shortened or merged: what printed is what the source said.
+      </div>
+
+      <div class="cols cols-3" style="margin-top:18px;">
+        <div class="col-rule">
+          <div class="kicker">The window</div>
+          <div class="body small">Today, 24 hours. 62 items seen, 11 printed, 1 passed over
+            by hand.</div>
+        </div>
+        <div class="col-rule">
+          <div class="kicker">How to change it</div>
+          <div class="body small">Sections, caps and windows are yours. The composer does not
+            learn from you silently; every weight it applies is listed on this page.</div>
+        </div>
+        <div class="col-rule">
+          <div class="kicker">Next</div>
+          <div class="body small">The Long Read waits on C1 for twenty minutes of your
+            attention. Tomorrow's paper arrives at 06:00.</div>
+        </div>
+      </div>
+
+      <div class="runhead" style="margin-top:20px"><span>Every cut, by name</span><span>14</span></div>
+      <div class="bench" style="margin-top:8px; grid-template-columns:3fr 1fr 1.6fr;">
+        <div class="bh">Item</div><div class="bh">Section</div><div class="bh">Why it lost</div>
+        <div>The council vote on the ferry timetable</div><div>The Front</div><div>above the cap</div>
+        <div>An interview with the harbour master</div><div>The Front</div><div>above the cap</div>
+        <div>Three charts on the water level</div><div>The Front</div><div>above the cap</div>
+        <div>A reply from the ferry operator</div><div>The Front</div><div>above the cap</div>
+        <div>Last week's decision on the same line</div><div>The Wire</div><div>seen before</div>
+        <div>The bridge reopening, again</div><div>The Wire</div><div>seen before</div>
+        <div>A correction to Tuesday's number</div><div>The Wire</div><div>seen before</div>
+        <div>Syndicated copy of the lead story</div><div>The Front</div><div>duplicate URL</div>
+        <div>A long essay on slow software</div><div>The Long Read</div><div>outside the window</div>
+        <div>Notes from a conference, day one</div><div>The Wire</div><div>outside the window</div>
+        <div>A guide to pricing your own hosting</div><div>The Long Read</div><div>outside the window</div>
+        <div>Two photographs from the harbour</div><div>The Front</div><div>outside the window</div>
+        <div>A tool release from last Thursday</div><div>The Wire</div><div>outside the window</div>
+        <div>An essay on reading machines</div><div>The Long Read</div><div>outside the window</div>
+      </div>
+
+      <div class="pagenum">D1</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- story: overlay reader and column mode both read the same DOM -->
+<div id="veil"></div>
+
+<!-- story: the reader overlay is the only place a story opens, and only from its headline -->
+<div id="reader" role="dialog" aria-modal="true" aria-label="Story">
+  <div class="r-tools">
+    <button class="r-close" id="r-back">Back to the paper</button>
+    <span class="r-size">
+      <button id="r-minus" aria-label="Smaller text">A−</button>
+      <button id="r-plus" aria-label="Larger text">A+</button>
+    </span>
+  </div>
+  <div class="inner" id="r-inner">
+    <div class="r-kicker" id="r-kicker"></div>
+    <h2 id="r-title"></h2>
+    <div class="r-meta" id="r-meta"></div>
+    <div id="r-body"></div>
+  </div>
+</div>
+
+<div id="column" role="dialog" aria-modal="true" aria-label="Column mode">
+  <button class="r-close" id="c-close">Back to the paper</button>
+  <div class="inner" id="c-inner"></div>
+</div>
+<details id="lab">
+  <summary>Reader lab · 4 axes</summary>
+  <div class="note">Sections are <em>attention</em>, not topic: <em>A · The Front</em> (what changed, 10 min),
+    <em>B · The Wire</em> (3 min), <em>C · The Long Read</em> (20 min), <em>D · The Margin</em> off by default.
+    The letter is where it sits; you rename it.</div>
+
+  <div class="axis">
+    <span class="lbl">Pace</span>
+    <div class="pills">
+      <button data-axis="view" data-value="paper" aria-pressed="true">Newspaper</button>
+      <button data-axis="view" data-value="magazine" aria-pressed="false">Magazine</button>
+      <button data-axis="view" data-value="column" aria-pressed="false">One column</button>
+    </div>
+  </div>
+
+  <div class="axis">
+    <span class="lbl">Zoom</span>
+    <div class="pills">
+      <button data-axis="zoom" data-value="sticky" aria-pressed="true">Stay where I zoom</button>
+      <button data-axis="zoom" data-value="fit" aria-pressed="false">Snap back to the page</button>
+    </div>
+  </div>
+
+  <div class="axis">
+    <span class="lbl">Focus</span>
+    <div class="pills">
+      <button data-axis="focus" data-value="spotlight" aria-pressed="true">Spotlight</button>
+      <button data-axis="focus" data-value="blur" aria-pressed="false">Blur the rest</button>
+      <button data-axis="focus" data-value="none" aria-pressed="false">Nothing</button>
+    </div>
+  </div>
+
+  <div class="axis">
+    <span class="lbl">Where you are</span>
+    <div class="pills">
+      <button data-axis="orient" data-value="tabs" aria-pressed="true">Edge tabs</button>
+      <button data-axis="orient" data-value="minimap" aria-pressed="false">Mini-map</button>
+      <button data-axis="orient" data-value="none" aria-pressed="false">Nothing</button>
+    </div>
+  </div>
+
+  <div class="foot">
+    <button class="ctl primary" id="save-default">Make this my default</button>
+    <button class="ctl" id="reset-preview">Reset</button>
+    <button class="ctl" id="copy">Copy my picks</button>
+    <span class="picks" id="picks"></span>
+  </div>
+  <div class="status" id="status">Preview only. Nothing is saved until you set a default.</div>
+</details>
+
+<div class="hintline" id="hintline">Contact sheet → the spread. Every sheet you see is the grid the composer froze. The lab is bottom left.</div>
+
+<script>
+(function () {
+  'use strict';
+  var vp = document.getElementById('viewport');
+  var spread = document.getElementById('spread');
+  var pages = Array.prototype.slice.call(document.querySelectorAll('.page'));
+  var veil = document.getElementById('veil');
+  var dots = document.getElementById('dots');
+  var tabs = document.getElementById('tabs');
+  var minimap = document.getElementById('minimap');
+  var spine = document.getElementById('spine');
+  var where = document.getElementById('where');
+  var hint = document.getElementById('hint');
+  var reader = document.getElementById('reader');
+  var column = document.getElementById('column');
+  var picksEl = document.getElementById('picks');
+  var STORE = 'tdt-reader-defaults-v2';
+
+  var wide = window.matchMedia('(min-width: 900px)').matches;
+  var FIRST = { view: 'paper', zoom: 'sticky', orient: 'tabs', focus: 'spotlight' };
+  // Two pages are the reading unit on a wide screen; a phone reads one.
+  var pair = wide ? 'two' : 'one';
+  var st = {};
+  var defaults = null;
+  var AXES = ['view', 'zoom', 'orient', 'focus'];
+  Object.keys(FIRST).forEach(function (k) { st[k] = FIRST[k]; });
+  function readDefaults() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(STORE) || 'null');
+      if (!raw) return null;
+      var out = {};
+      AXES.forEach(function (k) { if (typeof raw[k] === 'string') out[k] = raw[k]; });
+      if (typeof raw.textSize === 'number') out.textSize = raw.textSize;
+      return out;
+    } catch (err) { return null; }
+  }
+  function same(a, b) {
+    if (!b) return false;
+    var ka = AXES.filter(function (k) { return a[k] !== b[k]; });
+    return ka.length === 0 && (a.textSize || 17.5) === (b.textSize || 17.5);
+  }
+  var stop = 'shelf';            // shelf | page  (reading is an overlay, not a stop)
+  var gi = 0;                    // current group: one page, or two pages of a spread
+  var groups = [];
+  var cam = { x: 0, y: 0, s: 1 };
+  var overlay = null;
+  var rSize = 17.5;
+  st.textSize = rSize;
+
+  var HINT = 'swipe, drag, scroll or press an arrow \u00b7 a headline opens the reader \u00b7 Esc steps out';
+
+  /* ---------- groups: one page, or a two-page spread ---------- */
+  function buildGroups() {
+    var out = [];
+    if (pair === 'two' && st.view !== 'column') {
+      for (var i = 0; i < pages.length; i += 2) {
+        out.push(i + 1 < pages.length ? [i, i + 1] : [i]);
+      }
+      return out;
+    }
+    for (var j = 0; j < pages.length; j += 1) out.push([j]);
+    return out;
+  }
+  function boxOf(idxs) {
+    var l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    idxs.forEach(function (i) {
+      var p = pages[i];
+      l = Math.min(l, p.offsetLeft); t = Math.min(t, p.offsetTop);
+      r = Math.max(r, p.offsetLeft + p.offsetWidth);
+      b = Math.max(b, p.offsetTop + p.offsetHeight);
+    });
+    return { l: l, t: t, w: r - l, h: b - t };
+  }
+  function fitBox(B, padH, padV) {
+    var vw = vp.clientWidth, vh = vp.clientHeight;
+    var s = Math.min((vw - padH) / B.w, (vh - padV) / B.h);
+    return { s: s, x: vw / 2 - (B.l + B.w / 2) * s, y: (vh + 26) / 2 - (B.t + B.h / 2) * s };
+  }
+  function fitGroup(i) {
+    var two = pair === 'two' && st.view !== 'column';
+    return fitBox(boxOf(groups[i]), two ? 48 : 60, two ? 108 : 96);
+  }
+  function fitShelf() {
+    return fitBox(boxOf(pages.map(function (_, i) { return i; })), 120, 160);
+  }
+  function groupOfPage(i) {
+    for (var g = 0; g < groups.length; g += 1) {
+      if (groups[g].indexOf(i) >= 0) return g;
+    }
+    return 0;
+  }
+
+  /* ---------- camera ---------- */
+  function apply(animate) {
+    spread.classList.toggle('anim', animate !== false);
+    spread.style.transform = 'translate(' + cam.x + 'px,' + cam.y + 'px) scale(' + cam.s + ')';
+    // A label drawn at page scale is unreadable once the sheet shrinks.
+    spread.style.setProperty('--inv', String(Math.min(2.4, 1 / cam.s)));
+    updateVeil();
+  }
+  function updateVeil() {
+    var o = 0;
+    if (st.focus !== 'none' && stop === 'page' && groups[gi]) {
+      var B = boxOf(groups[gi]);
+      var cx = (B.l + B.w / 2) * cam.s + cam.x;
+      var cy = (B.t + B.h / 2) * cam.s + cam.y;
+      veil.style.setProperty('--vx', cx + 'px');
+      veil.style.setProperty('--vy', cy + 'px');
+      veil.style.setProperty('--vrx', (B.w * cam.s * 0.59) + 'px');
+      veil.style.setProperty('--vry', (B.h * cam.s * 0.59) + 'px');
+      o = st.focus === 'blur' ? 0.3 : (st.view === 'magazine' ? 0.42 : 0.5);
+    }
+    veil.style.opacity = String(o);
+  }
+
+  function paint() {
+    document.body.dataset.stop = stop;
+    var on = stop === 'page';
+    var g = groups[gi] || [0];
+    where.textContent = stop === 'shelf' ? 'Shelf'
+      : (g.length > 1 ? pages[g[0]].dataset.sheet + '\u2013' + pages[g[g.length - 1]].dataset.sheet
+        : pages[g[0]].dataset.sheet);
+    hint.textContent = HINT;
+    spread.classList.toggle('labels', on);
+    Array.prototype.forEach.call(dots.children, function (b, i) {
+      b.classList.toggle('on', on && g.indexOf(i) >= 0);
+    });
+    Array.prototype.forEach.call(minimap.children, function (b, i) {
+      b.classList.toggle('on', on && g.indexOf(i) >= 0);
+    });
+    Array.prototype.forEach.call(spine.children, function (b, i) {
+      b.classList.toggle('on', on && g.indexOf(i) >= 0);
+    });
+    Array.prototype.forEach.call(tabs.children, function (b) {
+      b.classList.toggle('on', on && pages[g[0]].dataset.section === b.dataset.section);
+    });
+    pages.forEach(function (p, i) {
+      p.classList.toggle('is-current', on && g.indexOf(i) >= 0);
+    });
+  }
+
+  function goShelf(animate) {
+    stop = 'shelf';
+    document.body.dataset.stop = stop;
+    cam = fitShelf();
+    apply(animate !== false);
+    paint();
+  }
+  function atScale(B, s) {
+    var vw = vp.clientWidth, vh = vp.clientHeight;
+    return { s: s, x: vw / 2 - (B.l + B.w / 2) * s, y: (vh + 26) / 2 - (B.t + B.h / 2) * s };
+  }
+  function zoomed() {
+    return Math.abs(cam.s / fitGroup(gi).s - 1) > 0.15;
+  }
+  // A reader who zoomed in stays at their own size: moving keeps the scale.
+  function freePan() {
+    return st.zoom === 'sticky' && stop === 'page' && zoomed();
+  }
+  function goGroup(i, animate, keepScale) {
+    gi = Math.max(0, Math.min(groups.length - 1, i));
+    stop = 'page';
+    document.body.dataset.stop = stop;
+    cam = keepScale ? atScale(boxOf(groups[gi]), cam.s) : fitGroup(gi);
+    apply(animate !== false);
+    paint();
+  }
+  function nearestGroup() {
+    var best = null, bestD = Infinity;
+    for (var i = 0; i < groups.length; i += 1) {
+      var f = fitGroup(i);
+      var d = Math.abs(f.x - cam.x) + Math.abs(f.y - cam.y);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
+  function settle() {
+    if (freePan()) return;   // a zoomed-in reader is left where they put the camera
+    if (stop === 'shelf') { goShelf(true); return; }
+    var n = nearestGroup();
+    if (n === null) { goShelf(true); return; }
+    goGroup(n, true);
+  }
+
+  /* ---------- direction ---------- */
+  function neighbour(dx, dy) {
+    if (st.view === 'column') return null;
+    var base = boxOf(groups[gi]);
+    var bcx = base.l + base.w / 2, bcy = base.t + base.h / 2;
+    // Cost, not reward: the nearest page in the direction wins, and a page
+    // off to the side is charged for it. Ranking by distance alone made a
+    // far diagonal page beat the one directly below.
+    var best = null, bestCost = Infinity;
+    for (var i = 0; i < groups.length; i += 1) {
+      if (i === gi) continue;
+      var b = boxOf(groups[i]);
+      var vx = b.l + b.w / 2 - bcx, vy = b.t + b.h / 2 - bcy;
+      var along = vx * dx + vy * dy;
+      if (along <= 40) continue;
+      var across = Math.abs(vx * -dy + vy * dx);
+      if (across > along * 1.6) continue;
+      var cost = along + across * 1.6;
+      if (cost < bestCost) { bestCost = cost; best = i; }
+    }
+    return best;
+  }
+  function axisOf(dx, dy) {
+    if (Math.abs(dx) >= Math.abs(dy)) return { x: dx < 0 ? 1 : -1, y: 0 };
+    return { x: 0, y: dy < 0 ? 1 : -1 };
+  }
+  function step(dx, dy) {
+    if (st.view === 'column') return;
+    var keep = freePan();
+    // Enter from the shelf first: in magazine the index still points at the
+    // last spread read, so testing the view first kept the reader on the shelf.
+    if (stop === 'shelf') { goGroup(dx + dy >= 0 ? 0 : groups.length - 1); return; }
+    if (st.view === 'magazine') {
+      var seq = gi + (dx + dy >= 0 ? 1 : -1);
+      if (seq < 0 || seq >= groups.length) { goShelf(); return; }
+      goGroup(seq, true, keep);
+      return;
+    }
+    var n = neighbour(dx, dy);
+    if (n === null) {
+      // The section ends in that direction: follow the paper's own reading
+      // order, so a 5- or 7-page paper stays walkable with one arrow.
+      n = gi + (dx + dy > 0 ? 1 : -1);
+    }
+    if (n < 0 || n >= groups.length) { goShelf(); return; }
+    goGroup(n, true, keep);
+  }
+
+  /* ---------- story text, once ---------- */
+  // Paragraphs are read node by node: a <br> ends one, any other element
+  // contributes its text. No innerHTML, so nothing is re-parsed.
+  function paras(el) {
+    var out = [];
+    function flush(buf) {
+      var t = buf.replace(/\s+/g, ' ').trim().replace(/^\u2026\s*/, '');
+      if (t) out.push(t);
+      return '';
+    }
+    Array.prototype.forEach.call(el.querySelectorAll('.body'), function (b) {
+      var buf = '';
+      Array.prototype.forEach.call(b.childNodes, function (node) {
+        if (node.nodeType === 3) { buf += node.nodeValue; return; }
+        if (node.nodeName === 'BR') { buf = flush(buf); return; }
+        buf += node.textContent || '';
+      });
+      flush(buf);
+    });
+    return out;
+  }
+  function openReader(el) {
+    document.getElementById('r-kicker').textContent = el.dataset.kicker || '';
+    document.getElementById('r-title').textContent = el.dataset.title || '';
+    document.getElementById('r-meta').textContent = el.dataset.meta || '';
+    var body = document.getElementById('r-body');
+    body.replaceChildren();
+    paras(el).forEach(function (t) {
+      var p = document.createElement('p');
+      p.textContent = t;
+      body.appendChild(p);
+    });
+    reader.classList.add('open');
+    reader.scrollTop = 0;
+    overlay = 'reader';
+    document.getElementById('r-back').focus();
+  }
+  function openColumn() {
+    var inner = document.getElementById('c-inner');
+    inner.replaceChildren();
+    var last = '';
+    pages.forEach(function (p) {
+      if (p.dataset.sheet !== last) {
+        var rule = document.createElement('div');
+        rule.className = 'rule';
+        var parts = (p.querySelector('.sheet-label').textContent || '').split('\u00b7');
+        rule.textContent = p.dataset.sheet + ' \u00b7 ' + (parts[1] || '').trim();
+        inner.appendChild(rule);
+        last = p.dataset.sheet;
+      }
+      Array.prototype.forEach.call(p.querySelectorAll('.story'), function (s) {
+        var k = document.createElement('div');
+        k.className = 'c-kicker';
+        k.textContent = s.dataset.kicker || '';
+        inner.appendChild(k);
+        var h = document.createElement('h2');
+        h.textContent = s.dataset.title || '';
+        inner.appendChild(h);
+        paras(s).forEach(function (t) {
+          var q = document.createElement('p');
+          q.textContent = t;
+          inner.appendChild(q);
+        });
+      });
+    });
+    column.classList.add('open');
+    column.scrollTop = 0;
+    overlay = 'column';
+    document.getElementById('c-close').focus();
+  }
+  function closeOverlay() {
+    reader.classList.remove('open');
+    column.classList.remove('open');
+    overlay = null;
+  }
+
+  /* ---------- controls built from the pages ---------- */
+  pages.forEach(function (p, i) {
+    var d = document.createElement('button');
+    d.type = 'button';
+    d.textContent = p.dataset.sheet;
+    d.addEventListener('click', function () { closeOverlay(); goGroup(groupOfPage(i)); });
+    dots.appendChild(d);
+
+    var m = document.createElement('button');
+    m.type = 'button';
+    m.title = p.dataset.sheet + ' \u00b7 ' + p.dataset.section;
+    m.setAttribute('aria-label', p.dataset.sheet);
+    m.addEventListener('click', function () { closeOverlay(); goGroup(groupOfPage(i)); });
+    minimap.appendChild(m);
+
+    var s = document.createElement('button');
+    s.type = 'button';
+    s.textContent = p.dataset.sheet;
+    s.addEventListener('click', function () { closeOverlay(); goGroup(groupOfPage(i)); });
+    spine.appendChild(s);
+  });
+  var seen = {};
+  pages.forEach(function (p, i) {
+    var sec = p.dataset.section;
+    if (seen[sec]) return;
+    seen[sec] = true;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.section = sec;
+    var label = (p.querySelector('.sheet-label').textContent || '').split('\u00b7')[1] || sec;
+    b.textContent = sec + ' \u00b7 ' + label.trim();
+    b.addEventListener('click', function () { closeOverlay(); goGroup(groupOfPage(i)); });
+    tabs.appendChild(b);
+  });
+
+  /* ---------- a headline is the handle ---------- */
+  pages.forEach(function (p) {
+    var pi = pages.indexOf(p);
+    Array.prototype.forEach.call(p.querySelectorAll('.story'), function (s) {
+      var t = s.querySelector('.headline, h1, h2, h3');
+      if (!t) return;
+      t.setAttribute('role', 'button');
+      t.setAttribute('tabindex', '0');
+      t.addEventListener('click', function (e) {
+        if (overlay || Date.now() < swallowUntil) return;
+        if (stop !== 'page' || (groups[gi] || []).indexOf(pi) < 0) return;
+        e.stopPropagation();
+        openReader(s);
+      });
+      t.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        if (stop === 'page') openReader(s);
+      });
+    });
+  });
+
+  /* ---------- pointing ---------- */
+  function pageAt(cx, cy) {
+    var wx = (cx - cam.x) / cam.s, wy = (cy - cam.y) / cam.s;
+    for (var i = 0; i < pages.length; i += 1) {
+      var p = pages[i];
+      if (wx >= p.offsetLeft && wx <= p.offsetLeft + p.offsetWidth &&
+          wy >= p.offsetTop && wy <= p.offsetTop + p.offsetHeight) return i;
+    }
+    return null;
+  }
+  function tap(e) {
+    var pg = pageAt(e.clientX, e.clientY);
+    if (pg === null) { if (stop === 'page') goShelf(); return; }
+    var g = groupOfPage(pg);
+    if (g !== gi || stop === 'shelf') goGroup(g);
+  }
+
+  /* ---------- gestures ---------- */
+  var drag = null;
+  var swallowUntil = 0;
+  function fly(vx, vy) {
+    function tick() {
+      vx *= 0.9; vy *= 0.9;
+      cam.x += vx; cam.y += vy;
+      apply(false);
+      if (Math.abs(vx) > 0.4 || Math.abs(vy) > 0.4) requestAnimationFrame(tick);
+      else settle();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  vp.addEventListener('pointerdown', function (e) {
+    if (overlay) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, t: Date.now(), moved: false,
+      lx: e.clientX, ly: e.clientY, vx: 0, vy: 0, id: e.pointerId };
+  });
+  vp.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 5) {
+      drag.moved = true;
+      spread.classList.remove('anim');
+      try { vp.setPointerCapture(drag.id); } catch (err) { /* no capture */ }
+    }
+    if (!drag.moved) return;
+    drag.vx = e.clientX - drag.lx;
+    drag.vy = e.clientY - drag.ly;
+    drag.lx = e.clientX; drag.ly = e.clientY;
+    cam.x = drag.cx + dx;
+    cam.y = drag.cy + dy;
+    apply(false);
+  });
+  vp.addEventListener('pointerup', function (e) {
+    if (!drag) return;
+    var d = drag;
+    drag = null;
+    var dx = e.clientX - d.x, dy = e.clientY - d.y;
+    var dist = Math.max(Math.abs(dx), Math.abs(dy));
+    var dt = Math.max(1, Date.now() - d.t);
+    if (!d.moved) { tap(e); return; }
+    swallowUntil = Date.now() + 360;
+    if (dist > 52) { var a = axisOf(dx, dy); step(a.x, a.y); return; }
+    if (dist < 8) { settle(); return; }
+    fly((d.vx / dt) * 260, (d.vy / dt) * 260);
+  });
+  vp.addEventListener('pointercancel', function () { drag = null; });
+
+  vp.addEventListener('click', function (e) {
+    if (overlay || Date.now() < swallowUntil) return;
+    if (e.target.closest('.headline, .story h1, .story h2, .story h3')) return;
+    if (stop === 'page' && !e.target.closest('.page')) { goShelf(); return; }
+  });
+
+  vp.addEventListener('dblclick', function (e) {
+    if (overlay) return;
+    if (stop === 'shelf') { var i = pageAt(e.clientX, e.clientY); if (i !== null) goGroup(groupOfPage(i)); return; }
+    goShelf();
+  });
+
+  var zoomTimer = null;
+  vp.addEventListener('wheel', function (e) {
+    if (overlay) return;
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      spread.classList.remove('anim');
+      var ns = Math.min(4, Math.max(0.06, cam.s * Math.exp(-e.deltaY * 0.008)));
+      var wx = (e.clientX - cam.x) / cam.s, wy = (e.clientY - cam.y) / cam.s;
+      cam = { s: ns, x: e.clientX - wx * ns, y: e.clientY - wy * ns };
+      apply(false);
+      if (st.zoom !== 'sticky') {
+        clearTimeout(zoomTimer);
+        zoomTimer = setTimeout(function () {
+          var el = pageAt(e.clientX, e.clientY);
+          if (el !== null && ns > fitShelf().s * 1.25) goGroup(groupOfPage(el));
+          else goShelf();
+        }, 190);
+      }
+      return;
+    }
+    // trackpad: the paper follows two fingers, then snaps unless zoomed in
+    e.preventDefault();
+    spread.classList.remove('anim');
+    cam.x -= e.deltaX; cam.y -= e.deltaY;
+    apply(false);
+    clearTimeout(zoomTimer);
+    zoomTimer = setTimeout(settle, 180);
+  }, { passive: false });
+
+  document.getElementById('r-back').addEventListener('click', function () { closeOverlay(); paint(); });
+  document.getElementById('c-close').addEventListener('click', function () { closeOverlay(); paint(); });
+  document.getElementById('r-minus').addEventListener('click', function () { resizeReader(-1.5); });
+  document.getElementById('r-plus').addEventListener('click', function () { resizeReader(1.5); });
+
+  window.addEventListener('keydown', function (e) {
+    if (overlay) {
+      if (e.key === 'Escape') { closeOverlay(); paint(); }
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (stop === 'page' && zoomed()) { goGroup(gi); return; }   // back to the fit first
+      if (stop === 'page') goShelf();
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var dirs = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+    var d = dirs[e.key];
+    if (!d) return;
+    e.preventDefault();
+    step(d[0], d[1]);
+  });
+
+  /* ---------- axes ---------- */
+  function applyAxes(animate) {
+    var anchor = groups[gi] ? groups[gi][0] : 0;
+    document.body.dataset.view = st.view;
+    document.body.dataset.pair = pair;
+    document.body.dataset.zoom = st.zoom;
+    document.body.dataset.orient = st.orient;
+    document.body.dataset.focus = st.focus;
+    groups = buildGroups();
+    gi = groupOfPage(anchor);
+    if (!groups[gi]) gi = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('.pills button'), function (b) {
+      b.setAttribute('aria-pressed', String(st[b.dataset.axis] === b.dataset.value));
+    });
+    markDefault();
+    requestAnimationFrame(function () {
+      if (st.view === 'column') { openColumn(); return; }
+      if (overlay === 'column') closeOverlay();
+      if (st.view === 'magazine' && stop === 'shelf') { goGroup(gi, animate !== false); return; }
+      if (stop === 'shelf') goShelf(animate !== false); else goGroup(gi, animate !== false);
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.pills button'), function (b) {
+    b.addEventListener('click', function () {
+      closeOverlay();
+      st[b.dataset.axis] = b.dataset.value;
+      applyAxes(true);
+    });
+  });
+
+  // The lab never commits on its own. Exploring is a preview; one button makes
+  // it the reader's default, and the same button is always allowed to change it.
+  var statusEl = document.getElementById('status');
+  var saveBtn = document.getElementById('save-default');
+  function markDefault() {
+    var isDefault = same(st, defaults);
+    saveBtn.disabled = isDefault;
+    saveBtn.textContent = isDefault ? 'This is your default' : 'Make this my default';
+    var label = pair === 'two' ? 'two pages' : 'one page';
+    var viewName = st.view === 'paper' ? 'newspaper' : st.view === 'magazine' ? 'magazine' : 'one column';
+    statusEl.textContent = isDefault
+      ? 'Your default: ' + viewName + ' · ' + label + ' · ' + st.zoom + ' zoom · ' + st.focus + ' · ' + Math.round(st.textSize) + 'px text.'
+      : 'Preview only \u2014 ' + viewName + ' \u00b7 ' + label + ' \u00b7 ' + st.focus + '. Not saved yet.';
+    statusEl.classList.toggle('on', isDefault);
+  }
+  saveBtn.addEventListener('click', function () {
+    defaults = {};
+    AXES.forEach(function (k) { defaults[k] = st[k]; });
+    defaults.textSize = st.textSize;
+    try { localStorage.setItem(STORE, JSON.stringify(defaults)); } catch (err) { /* private mode */ }
+    markDefault();
+  });
+  document.getElementById('reset-preview').addEventListener('click', function () {
+    var back = defaults || FIRST;
+    AXES.forEach(function (k) { st[k] = back[k]; });
+    st.textSize = back.textSize || 17.5;
+    rSize = st.textSize;
+    reader.style.setProperty('--r-size', rSize + 'px');
+    applyAxes(true);
+  });
+
+  function resizeReader(by) {
+    rSize = Math.min(26, Math.max(14, rSize + by));
+    st.textSize = rSize;
+    reader.style.setProperty('--r-size', rSize + 'px');
+    markDefault();
+  }
+
+  document.getElementById('copy').addEventListener('click', function () {
+    var text = JSON.stringify(st);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        picksEl.textContent = 'copied';
+        setTimeout(function () { picksEl.textContent = ''; }, 1400);
+      }, function () { picksEl.textContent = text; });
+    } else {
+      picksEl.textContent = text;
+    }
+  });
+
+  window.addEventListener('resize', function () {
+    if (stop === 'shelf') goShelf(false); else goGroup(gi, false);
+  });
+
+  // A saved default is a preference, not a session: it survives a reload, and
+  // the lab can preview away from it without losing it.
+  defaults = readDefaults();
+  if (defaults) {
+    AXES.forEach(function (k) { if (defaults[k]) st[k] = defaults[k]; });
+    rSize = defaults.textSize || rSize;
+  }
+  st.textSize = rSize;
+  reader.style.setProperty('--r-size', rSize + 'px');
+
+  // Respect the OS preference for reduced motion on first run.
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.body.dataset.motion = 'calm';
+  }
+
+  applyAxes(false);
+  goShelf(false);
+  setTimeout(function () {
+    var h = document.getElementById('hintline');
+    if (h) h.style.opacity = '0';
+  }, 9000);
+})();
+</script>
+</body>
+</html>
+
+

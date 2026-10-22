@@ -35,6 +35,7 @@ class EditionListResponse(BaseModel):
 class EditionItemEntry(BaseModel):
     section_key: str
     position: int
+    item_id: str | None = None
     type: str | None = None
     title: str | None = None
     url: str | None = None
@@ -45,6 +46,27 @@ class EditionItemEntry(BaseModel):
     author: str | None = None
     image: dict[str, object] | None = None
     reasons: list[dict[str, object]]
+    # Where the composer placed this item (docs/composer-design.md §5.1). Null
+    # on editions composed before schema 3, which the reader still flows.
+    page: str | None = None
+    # A page row: 0 is the paper's top edge, so the masthead band is included.
+    row: int | None = None
+    col: int | None = None
+    col_span: int | None = None
+    row_span: int | None = None
+    block_key: str | None = None
+    role: str | None = None
+    part: int | None = None
+    parts: int | None = None
+    continues_on_page: str | None = None
+    continued_from_page: str | None = None
+    # The body blocks this row prints; the title is not a block (ADR-0013 §11).
+    block_start: int | None = None
+    block_end: int | None = None
+    lines: int | None = None
+    # What the reading unit prints when the composer bounded it: a brief's
+    # clipped headline and text (`brief`), or a cut story's foot (`truncated`).
+    display: dict[str, object] | None = None
 
 
 class EditionDetailResponse(BaseModel):
@@ -58,10 +80,16 @@ class EditionDetailResponse(BaseModel):
     cut_window_count: int
     cut_seen_count: int
     items: list[EditionItemEntry]
+    # The page the edition was composed for, frozen with it.
+    page_count: int | None = None
+    geometry: dict[str, object] | None = None
+    type_spec: dict[str, object] | None = None
+    composer_version: str | None = None
 
 
 class EditionCutEntry(BaseModel):
     section_key: str
+    item_id: str | None = None
     item_version_id: str | None = None
     source_id: str | None = None
     title: str | None = None

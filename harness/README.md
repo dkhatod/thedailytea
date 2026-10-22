@@ -16,8 +16,8 @@ of what you will run is read-only.
 
 | Question | Command | What it shows |
 |---|---|---|
-| What keeps breaking? | `uv run harness/bin/harness.py digest` | Unpromoted lessons and failures from the recent inbox: recurring items (×N = captured N times) at the top, the rest grouped by domain. High-`×` items are the candidates worth turning into rules. |
-| What should become a rule? | `... harness.py promote list` | Same candidates ranked by occurrence count, with `TASK-XXX@<ts>` keys ready to accept. |
+| What keeps breaking? | `uv run harness/bin/harness.py digest` | Recent unpromoted lessons, failures, and successes, grouped by issue/domain with stable IDs and evidence. Counts are lifetime occurrences, not necessarily repeated failures. |
+| What should become a rule? | `... harness.py promote list` | The same candidate pool, ranked by actual uses, distinct tasks, occurrences, then newest. |
 | What rules exist? | `... harness.py rules` | The committed rules; `--show RULE-NNN` for the full record with evidence. |
 | What is being worked on? | `... harness.py task list` | Active tasks; `task show <id>` for claims, artifacts, blockers. |
 | What do I know about this area? | `... harness.py recall --domain plugins` | Promoted rules plus recent unpromoted lessons for the domain, most relevant first. Run it before starting work in an unfamiliar area. |
@@ -27,22 +27,44 @@ of what you will run is read-only.
 **The weekly loop (10 minutes, one designated person)**
 
 ```bash
-uv run harness/bin/harness.py digest --week      # writes harness/digests/YYYY-WW.md
-uv run harness/bin/harness.py promote list       # rank the candidates
-uv run harness/bin/harness.py promote accept TASK-XXX@<ts>   # accept the good ones
+uv run harness/bin/harness.py digest --week
+uv run harness/bin/harness.py promote list
 ```
 
-Review each accepted rule (fill in `source_refs`), then commit the rule and
-the digest together. Rejecting candidates costs nothing; they stay in the
-inbox and reappear next week if they recur. Do not edit
-`harness/memory/rules/` directly — `promote accept` is the only writer.
+Copy a capture UUID from the output. Prepare a concise rule and preview it
+with the exact arguments you intend to accept (replace `CAPTURE_ID`):
+
+```bash
+uv run harness/bin/harness.py promote accept CAPTURE_ID \
+  --rule 'For helper-backed features, test behavior at the consuming surface.' \
+  --rationale 'Helper unit tests cannot detect missing integration.' \
+  --domain testing --tags issue:feature-wiring,render-test \
+  --refs docs/testing-and-deployment.md --dry-run
+```
+
+The preview prints the complete rule, original evidence, scope, and lifetime
+statistics without writes. Human approval covers that exact draft. Repeat the
+command without `--dry-run` only after approval. Record accepted rule IDs and
+hold/resolve decisions alongside the dated digest; keep the review snapshot
+rather than silently replacing it after each acceptance. Commit only when asked.
+
+`make harness-digest` writes the weekly snapshot; `make harness-promote` lists
+candidates. Both accept filters via `ARGS`, for example
+`make harness-promote ARGS=--all`. Normal views use the same seven-day default;
+use `--days 30` or `--all` on either command to review older history.
+
+Use `promote amend RULE-NNN --dry-run ...` for later editorial corrections;
+amendment preserves original evidence and promotion statistics. Do not edit
+`harness/memory/rules/` directly. Human judgment decides what becomes policy;
+the CLI validates and persists it, without a model dependency.
 
 **What stays local**
 
 `harness-local/` (the inbox, scratch, cache) is gitignored and personal.
-Your captures never reach the repository; only the promoted rules do. You
-can inspect the raw inbox with `cat harness-local/inbox/$(date +%F).jsonl` if
-you want the unfiltered view.
+Raw inbox files stay local. Promotion commits copies of the supporting captures
+inside a rule; digest snapshots also include summaries and resolutions. Never
+capture secrets, item content, or personal identifiers. Inspect a dated inbox
+file directly if you need the unfiltered history.
 
 ## Layout
 
@@ -51,7 +73,7 @@ you want the unfiltered view.
 | `harness/harness.toml` | Configuration: domains, seam paths, verify gate, doc triggers |
 | `harness/bin/harness.py` | The CLI (executable, and lintable) |
 | `harness/memory/rules/RULE-NNN-*.json` | Promoted rules |
-| `harness/memory/promoted.json` | Set of `(task, ts)` inbox entries already promoted |
+| `harness/memory/promoted.json` | Capture-ID-to-rule markers; historical task/timestamp markers remain readable |
 | `harness-local/inbox/YYYY-MM-DD.jsonl` | Raw captures, one file per UTC day (primary) |
 | `harness-local/scratch/`, `harness-local/cache/` | Optional local scratch and memoization, deletable |
 | `harness/tasks/active/TASK-<initials><NNNN>-*.md` | Current tasks |
@@ -67,38 +89,70 @@ the **daily inbox** — one JSONL file per day, one line per capture, written by
 
 ### Primary example: `harness-local/inbox/2026-10-12.jsonl`
 
-Each line is one capture. These are grounded in real Daily Tea work
-(sub-projects from §14, invariants from §7–§8).
+Each line contains one learning, not a whole session:
 
 ```jsonl
-{"ts":"2026-10-12T09:14:00Z","task":"TASK-012","type":"failure","domain":"plugins","subproject":"ingestion","tags":["import-linter","sdk","boundary"],"summary":"rss plugin imported app.services.source_service directly","resolution":"Moved logic behind ctx; plugin now imports only plugin_sdk","promoted":false}
-{"ts":"2026-10-12T10:02:00Z","task":"TASK-015","type":"failure","domain":"sources","subproject":"foundation","tags":["scoping","user_id","repositories"],"summary":"sources_repo.list_sources() omitted the user_id filter in one branch","resolution":"Added user_id predicate; added invariant test","promoted":false}
-{"ts":"2026-10-12T11:30:00Z","task":"TASK-021","type":"lesson","domain":"rankers","subproject":"composition","tags":["reasons","contract-test"],"summary":"newest_first returned an item with an empty reasons list; composer rejected it","resolution":"Every Ranked must carry >=1 reason; enforced in ranker contract test","promoted":false}
-{"ts":"2026-10-12T13:45:00Z","task":"TASK-021","type":"note","domain":"editions","subproject":"composition","tags":["immutability"],"summary":"Considered updating edition.status after compose; rejected. Editions are never updated.","resolution":"","promoted":false}
-{"ts":"2026-10-12T15:20:00Z","task":"TASK-018","type":"success","domain":"composition","subproject":"composition","tags":["golden-files"],"summary":"Composer golden test caught a silent reason-order change before merge","resolution":"","promoted":true}
+{"id":"b9893e28-8e5f-4970-8563-7e4c8f740af0","ts":"2026-10-12T09:14:00+00:00","task":"TASK-DK0001","type":"lesson","domain":"testing","subproject":"reader","tags":["issue:feature-wiring","render-test"],"summary":"When adding behavior through a helper, test it at the consuming surface; helper tests cannot detect missing integration.","resolution":"adFilter.ts passed unit tests but ArticleReader did not import it. Added consuming-surface coverage in article.render.test.ts and wired adBlockIndexes."}
 ```
 
 ### Field legend
 
 | Field | Meaning |
 |---|---|
-| `ts` | UTC timestamp of the capture |
+| `id` | UUID assigned by capture; use it for promotion, usage, and resolution |
+| `ts` | UTC timestamp; metadata, not identity |
 | `task` | The task file ID this belongs to |
 | `type` | `failure` / `success` / `lesson` / `note` |
 | `domain` | One of the `[domains]` values in `harness.toml` |
 | `subproject` | One of the §14 sub-projects |
 | `tags` | Free tags for recall filtering. Known issues get a stable `issue:<slug>` tag so recurrences count as one (×N) regardless of wording |
-| `summary` | What happened, one line |
-| `resolution` | The fix (empty for pure observations) |
-| `promoted` | `false` until the weekly promoter turns it into a rule |
+| `summary` | One condition/action lesson, or an unresolved observed failure; nonblank |
+| `resolution` | Incident, demonstrated cause, fix, and verification evidence; empty when unknown |
 
 ### How it feeds the loop
 
-- The third line (`type: "lesson"`, `promoted: false`) is exactly what
-  `make harness-digest` surfaces and what `make harness-promote` offers to
-  turn into a committed `RULE-*.json`.
-- After promotion, the CLI inlines that capture into the rule's `evidence`
-  (committed) and flips `promoted: true` here so it is not suggested again.
+Lessons, failures, and successes can enter review; notes are not candidates.
+Promotion copies the complete same-issue candidate history into `evidence` and
+records each contributing capture ID in `promoted.json`. It never rewrites inbox
+lines. Lifetime counts exclude notes and include resolved history as evidence.
+An already-promoted sibling blocks a second rule for the same issue; amend the
+existing rule instead of duplicating policy.
+
+### Capture quality
+
+For a proven lesson, write: **When [condition], [action], because [mechanism].**
+The summary should stand alone in recall. Keep the incident chronology, exact
+fix, relevant file/test paths, and actual verification results in `resolution`.
+One learning per capture; do not bundle unrelated failures. Record only measured
+results, and do not invent a cause or a successful test.
+
+An unresolved failure can simply describe the observed behavior with an empty
+resolution. It is not rule-ready until there is an actionable, supported lesson.
+Successes should explain the reusable method, not just say that work shipped.
+
+A promoted rule normally needs one or two sentences: its trigger, required
+action, and a useful verification or scope boundary. Keep historical detail in
+evidence. Avoid vague directions, unsupported absolutes, and needless file-name
+specificity. Choose the domain where the next agent needs the advice (for
+example, `tooling` for general agent workflow, not the component where it arose).
+Use `issue:<slug>` only for the same known problem; thematic similarity is not
+proof of independent recurrence.
+
+### Capture identity
+
+New entries store random UUIDs. Old entries receive deterministic UUIDs at read
+time from their relative file path, line number, and original record; no migration
+rewrites the inbox. Keep historical inbox lines and locations unchanged so these
+IDs stay stable. Distinct records in the same second remain independently usable.
+
+Legacy `TASK-XXX@ISO-TIMESTAMP` aliases work only if they identify exactly one
+capture across the whole inbox, including promoted/resolved records. Ambiguous
+aliases fail without mutation; use the UUID shown by list/digest/recall instead.
+Historical promotion markers are matched to their referenced rule's exact raw
+evidence where necessary. Ambiguous legacy usage and resolution events are
+warned about and not assigned by guesswork; their original records remain intact.
+The command reads one snapshot and warns once per ambiguous alias. Corrupt
+promotion state blocks the command rather than silently resetting history.
 
 ### The other `harness-local/` folders
 
@@ -129,7 +183,9 @@ into the committed `harness/memory/rules/`.
 
 Appends a JSONL entry to today's inbox file. Fields: `--task`, `--type`
 (`failure|success|lesson|note`), `--domain`, `--subproject`, `--tags`,
-`--summary`, `--resolution`. Prints the destination path. Writes a warning to
+`--summary`, `--resolution`. Prints the new UUID and destination path. Blank
+summaries exit 2 without writing. Legacy blank summaries are warned about and
+excluded from candidate views, not allowed to hide healthy captures. Writes a warning to
 stderr if the diff touches a `seam_warn.warn_paths` prefix. `--domain` must be
 in `harness.toml [domains].values`; unknown domains exit 2 with the valid list,
 so a vocabulary change cannot silently strand captures. A `--task` that looks
@@ -139,7 +195,7 @@ but is recorded. Exits 0.
 ### `recall`
 
 Prints the relevant rules. Sources: the promoted rules in `memory/rules/`, plus
-the unpromoted, unresolved `lesson` and `failure` entries from the last
+the unpromoted, unresolved `lesson`, `failure`, and `success` entries from the last
 `recall_window_days` days (default 30). Filter with
 `--domain` (validated against `[domains].values`) and `--tags`. Ranks by domain
 match, then tag overlap, then recency. `--format json` returns the full rule
@@ -147,19 +203,21 @@ objects. `--for <task>` records the
 recall in the task file's `## Recall` section (idempotent per domain); the
 gate in `check` reads that record. Exits 0.
 
-Every returned inbox candidate is imprinted to `harness-local/stats/usage.jsonl`
-(exposure), and the text output prints the `use` command under each one.
+Every returned inbox candidate is imprinted by capture ID to
+`harness-local/stats/usage.jsonl` (exposure). Text output includes its UUID,
+resolution, lifetime occurrence/task counts, usage, and a `use` command. A recall
+impression is not evidence of actual application; record `use` only when helpful.
 
-### `use <TASK-XXX@ISO-TIMESTAMP>`
+### `use <capture-id>`
 
-Records that a recalled capture was actually applied. The key is validated
-against the inbox; unknown keys exit 1. Counts feed `promote list` (uses sort
-first) and are stored in `promotion_evidence` at `promote accept`. Exits 0.
+Records that a recalled capture was actually applied. Unknown IDs or ambiguous
+legacy aliases exit 1. Counts feed promotion ranking and grouped
+`promotion_evidence`; unrelated captures never share usage attribution. Exits 0.
 
-### `resolve <TASK-XXX@ISO-TIMESTAMP>`
+### `resolve <capture-id>`
 
 Marks an inbox entry as handled — fixed, superseded, no longer applicable.
-The key is validated against the inbox; unknown keys exit 1. Resolved entries
+The ID is validated against the inbox; unknown IDs and ambiguous legacy aliases exit 1. Resolved entries
 stay in the inbox for the record (and the occurrence count) but leave the
 recall and promotion pools immediately, instead of waiting out
 `recall_window_days`. Use it when a harness update makes a lesson stale; do
@@ -167,29 +225,61 @@ not delete inbox lines. Exits 0.
 
 ### `digest`
 
-Prints a summary of the inbox for `digest.window_days`. Sections: a volume
-by domain table, a **Recurring** section (summaries with ×N > 1, the
-strongest rule candidates, highest count first), an **Expiring soon** section
-(candidates aging out of the `recall_window_days` recall window within 7 days
-— promote or resolve before the cliff; reads the recall window, not the digest
-window), and the remaining lesson/failure candidates grouped by domain. One
-line per unique summary:
-a recurring summary is listed once, represented by its most recent capture,
-with metadata _(type · task · date)_. `--week` writes to
-`harness/digests/YYYY-WW.md`. `--out PATH` writes to a specific path. Exits 0.
+Reviews the same lessons/failures/successes as `promote list`, using
+`digest.window_days` (default 7). Override with `--days N` or `--all`; those
+options are mutually exclusive. Notes, promoted records, and resolved records
+are excluded. Each issue is represented once, with a stable capture ID,
+resolution, lifetime counts, distinct tasks, and actual-use/recall signals.
+Grouping uses an explicit issue tag or an exact summary, not semantic similarity.
+
+Sections: volume by domain, recurring issues, expiring-soon advisory, and the
+remaining issues by domain. Counts explicitly cover lifetime history, even when
+the candidate window is short. Expiry is separately computed from the recall
+window; it does not extend the main candidate pool. `--week` writes
+`harness/digests/YYYY-WW.md`; `--out PATH` chooses a destination. Snapshot before
+acceptance; append review decisions rather than refreshing away the evidence.
+Exits 0.
 
 ### `promote list`
 
-Lists the unpromoted `lesson`, `failure`, and `success` candidates as
-`TASK-XXX@<iso-ts>` keys, each with its occurrence count (×N). Candidates with
-the most occurrences sort first, so high-impact rules lead the list.
+Lists the same window and candidate types as `digest`. Supports `--days N` or
+`--all`. Stable IDs, resolution, lifetime occurrence counts, distinct tasks, and
+usage are printed. Sort order: actual uses, distinct tasks, occurrences, then
+newest. Neither raw volume nor recall exposure alone justifies a rule.
 
-### `promote accept <key>`
+### `promote accept <capture-id>`
 
-Promotes one candidate. Builds `promotion_evidence` by aggregating all inbox
-entries with the same `summary`. Validates the rule against the schema. Writes
-`memory/rules/RULE-NNN-<slug>.json` and appends to `promoted.json`. Exits 0 on
-success, 1 on validation failure.
+Requires nonempty `--refs REF[,REF...]`. Local references must exist inside the
+repository; `#anchors` and HTTP(S) URLs are supported (anchor contents and remote
+availability are not checked). Choose references that support the actual rule,
+not merely a convenient existing document.
+
+Editorial overrides: `--rule`, `--rationale`, `--domain`, `--subproject`, `--tags`,
+and `--by`. Use `--subproject ''` to clear incident-specific scope.
+Domain must be configured; rule text must be nonblank. Author defaults to Git
+`user.name`. With no overrides, summary/resolution remain the default rule and
+rationale; use explicit wording for incidents that are not already concise policy.
+
+`--dry-run` prints the complete proposed JSON without creating directories,
+writing state, or marking captures. Preview and accept the same approved draft.
+Raw same-issue lessons/failures/successes, including resolved history, are kept in
+`evidence`; counts and usage cover that exact history. Notes do not contribute.
+Every contributing capture is marked by its own ID. Reaccepting a promoted ID
+is a successful no-op. A different sibling of an already-promoted issue is
+rejected; amend the existing rule rather than minting duplicate policy.
+
+Writes `memory/rules/RULE-NNN-<slug>.json` and atomically replaces the marker
+store. If marker persistence fails, the new rule is removed. This is a local,
+single-promoter workflow, not a concurrent multi-writer transaction service.
+Exits 0 on success, 1 on validation/persistence failure.
+
+### `promote amend <rule-id>`
+
+Uses the same editorial flags and reference/domain validation as acceptance.
+Preview with `--dry-run`, get approval, then repeat without it. Preserves
+`evidence` and `promotion_evidence`, and records amendment date/author. Explicit
+`--by` corrects `added_by` too. Amendment does not rename the existing file or
+infer new evidence, and does not rewrite capture history.
 
 ### `rules [--show RULE-NNN]`
 
@@ -309,9 +399,11 @@ Exits 0 if all scenarios pass.
     "sessions": ["TASK-042", "TASK-057"],
     "first_seen": "2026-08-15T...",
     "last_seen": "2026-10-01T...",
-    "independent_sources": true
+    "independent_sources": true,
+    "recalls": 4,
+    "uses": 2
   },
-  "evidence": [{"ts": "...", "task": "...", "summary": "...", "resolution": "..."}],
+  "evidence": [{"id": "capture-uuid", "ts": "...", "task": "...", "summary": "...", "resolution": "..."}],
   "added": "YYYY-MM-DD",
   "added_by": "..."
 }
@@ -331,10 +423,14 @@ to `active`. `promote accept` populates `promotion_evidence`.
 1. The agent runs `capture` on a failure or an insight. The entry lands in
    `inbox/`.
 2. `recall` surfaces the unpromoted entries for the relevant domain.
-3. Each week, a designated person runs `digest --week`, reviews `promote list`,
-   and accepts the promising candidates with `promote accept <key>`.
-4. `promote accept` aggregates the evidence and writes a new rule.
-5. A human fills in `source_refs`, then commits the rule and the digest.
+3. Each week, a designated person snapshots `digest --week`, reviews
+   `promote list`, and previews a concise draft with `promote accept <capture-id>
+   --dry-run`, including scope, rationale, and source references.
+4. Human approval covers the draft; the CLI aggregates original evidence and
+   writes the rule only when the approved command is run without `--dry-run`.
+5. Record decisions alongside the snapshot. Commit rule, marker, and digest
+   together when asked. Use `promote amend` for later editorial corrections.
 
-The harness records promotions in `promoted.json`. Re-promotion is idempotent,
-because the promoted set is keyed by `(task, ts)`.
+Promotion markers use stable capture IDs. Historical task/timestamp markers are
+read through evidence-based compatibility matching, never first-match selection.
+No promotion rewrites the local inbox. See Capture identity for ambiguity limits.

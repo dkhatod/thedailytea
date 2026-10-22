@@ -14,26 +14,19 @@ Extensible without rewrites, Lean — in priority order. Full text:
 
 ## The 6 Laws of Agentic Engineering
 1. **Code > Prompting.** If a task is deterministic (sort, filter, parse,
-   calculate), write code. The LLM reasons; code executes.
-2. **Junior-dev model.** You are fast but careless. Prove your work with tests.
-   Never merge without verification.
+   calculate), write code. The LLM reasons; code executes
+2. **Junior-dev model.** You are fast but careless. Prove your work with tests and linter.
 3. **Subtractive context.** Bigger context = context rot. Do not ask for file
-   dumps. Use `grep`/`read_file` to pull exactly what you need. Example: to find
-   a function, use `grep -n 'def my_function' path/`, not a full file read.
+   dumps. Use `grep`/`read_file` to pull exactly what you need.
 4. **Externalize state.** Chat history is volatile. Durable state lives in Git
-   and `harness/tasks/`. Update your task file's terminal status before stopping.
-5. **Sensors over guides.** Reading a rule is not proof. Running the linter and
-   tests is proof.
-6. **Be proactive, communicate effectively.** Ask clarifying questions. Use
+   and `harness/tasks/`. Update your task file's terminal status before stopping
+5. **Be proactive, communicate effectively.** Ask clarifying questions. Use
    ASD-STE100 as a guide for responses. Short sentences, active voice, consistent
    terminology. Relax vocabulary rules when they make explanations awkward.
-   Preserve technical precision and uncertainty.
-   Before acting on a decision that changes user-facing scope, design
-   direction, or shared rules, ask for permission: present the options with
-   a one-line tradeoff each and a recommendation. The user decides; proceed
-   only after confirmation.
+   Preserve technical precision and uncertainty. Discuss design and tradeoffs.
+6. **Keep code modular & maintainable**; aim for "production holy grail" repo
 
-## Hard invariants (do not violate)
+## Hard invariants
 
 Each invariant names the file that owns it. When a file and this list disagree,
 the file wins.
@@ -66,18 +59,27 @@ age, or grouping from the number.
 Before non-trivial work, `harness recall` the relevant domain. While working,
 `harness capture` every failure, lesson, and success (also required before
 READY_FOR_REVIEW — see Task lifecycle). When a recalled capture actually helped,
-record it with `harness use <TASK-XXX@ISO-TIMESTAMP>` — usage is the promotion
+record it with `harness use <capture-id>` — usage is the promotion
 signal, and the command is printed under each candidate in `recall` output.
 Command contract for all three: `harness/README.md`.
 
-Memory promotion is done weekly by one designated person, using
-`harness promote list` and `harness promote accept <key>`. Do not edit
-`harness/memory/rules/` directly during normal work.
+Memory promotion is done weekly by one designated person. Use the stable IDs
+printed by `harness promote list`. Preview `promote accept <capture-id>` with
+`--dry-run`, explicit rule wording, rationale, scope, and source references;
+accept only the human-approved draft. Use `promote amend <rule-id>` for later
+editorial corrections. Do not edit `harness/memory/rules/` directly.
+
+Write one learning per capture. For a proven lesson, put the condition and
+recommended action in `summary`; put the incident, demonstrated cause, fix,
+and verification evidence in `resolution`. An unresolved failure needs no
+invented cause. Choose the domain where the next agent needs the advice and
+reuse `issue:<slug>` only for the same known issue. Full wording and legacy-ID
+contract: `harness/README.md` (Capture quality and Capture identity).
 
 ## Verification and gates
 
 ``` bash
-make verify-fast   # ruff, Pyrefly, import-linter, pytest (fast), svelte-check
+make verify-fast   # ruff, Pyrefly, import-linter, backend + harness fast tests, svelte-check
 make verify-full   # adds Vitest, Playwright, OpenAPI drift check, Docker boot
 ```
 
@@ -92,6 +94,35 @@ so the gate runs it for you. `fast` is the hard floor; `full` is the proof.
 `harness check` scans your diff for changes to critical seams and prints
 `recall` commands for the affected domains. It is advisory; it never blocks.
 Wire it into your pre-commit hook. CI is the hard gate.
+
+## Browser support: build for Firefox too
+
+Chromium is not the only renderer. Firefox re-rasterises scaled text on every
+frame, so an animation that looks free in Chrome can jitter there.
+
+- **A rung change on Gecko runs as per-sheet snapshots, not a live zoom.**
+  Firefox re-rasterises scaled page content every frame, so the paper zooms
+  choppily there. Every sheet carries `view-transition-name: sheet-<key>`
+  (SheetGallery), so `changeGalleryScene` (commands/magazineScene.ts) captures
+  each page where it is and Gecko morphs it into its gallery slot — the Chrome
+  move, on images (420 ms out, 600 ms in). Chromium and WebKit keep the live
+  camera transition. Under reduced motion every engine keeps the dissolve
+  (240 ms) and drops the geometry. Do not tune the curve, do not add a gesture
+  library, and do not chase per-sheet `will-change` — measured, it changes
+  nothing. Two traps: View Transition pseudo-elements inherit from the document
+  root, so set the beat there (`--vt-*` on `documentElement`), and only the
+  scene that is still current may clear it — a stale cleanup otherwise strips
+  the next fade's duration and it reads as no motion.
+- Continuous gesture input updates the camera per frame in JS. It must not
+  start a CSS transition under the finger.
+- Prefer compositor-only properties (opacity, translate) over re-scaling live
+  text. If a rung change must animate in Gecko, animate a cheap
+  representation, not the whole desk.
+- A green Chromium or WebKit run is **not** Firefox evidence. Playwright
+  Firefox cannot launch in this environment (Firefox 157 exits with
+  `Could not find profile folder`). Ask for a manual Firefox check and say so.
+- State the engine coverage in every motion claim (`harness recall --domain
+  frontend`).
 
 ## Harness tooling map
 - `harness/harness.toml` — config. Defines `seam_warn.warn_paths`,

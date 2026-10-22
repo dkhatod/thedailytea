@@ -1,0 +1,619 @@
+/**
+ * The reader's model: what the paper is showing, and where the camera is.
+ *
+ * Every piece of state the reader owns lives here, with the derived values and
+ * the geometry that read it. The layers above are a DAG: `commands/*` mutate
+ * this, `input.ts` calls the commands, and `Reader.svelte` renders it. Nothing
+ * here imports a command or an input handler, so the model can be built and
+ * tested on its own (docs/reader-rebuild-design.md).
+ */
+import type { EditionItem, EditionPageData, PageBox } from '../layout/types';
+import { pageBox, placedPages, type DrawnPage } from '../layout/page';
+import type { Mark } from './marks';
+import { deskLayout, type Desk } from './desk';
+import { isMagnified, nearestTop, type Box, type Camera, type Viewport } from './camera';
+import * as readerModel from './readerModel';
+import type { PageRef, ReaderGeom, ReaderPos } from './readerModel';
+import type { Flip } from './flip';
+import { groupLabel } from './groups';
+import type { EdgeIntent, GestureRun } from './gestures';
+import {
+	defaultSettings,
+	defaultView,
+	fromPrefsPayload,
+	isDefaultSettings,
+	modeOf,
+	settingsForMode,
+	stepTextSize,
+	type ArticleFont,
+	type ArticleTheme,
+	type MotionMode,
+	type PaperTone,
+	type ReaderMode,
+	type ReaderPrefsPayload,
+	type ReaderSettings,
+	type ReaderView
+} from './settings';
+import {
+	loadLocalSettings,
+	loadLocalView,
+	persistView,
+	readPosition,
+	saveLocalSettings,
+	savePosition
+} from './persistence';
+import { savePrefs } from '../api/prefs';
+import { tick } from 'svelte';
+import {
+	createMark as createMarkRequest,
+	deleteMark as deleteMarkRequest,
+	loadMarks,
+	noteMark as noteMarkRequest
+} from '../api/highlights';
+import { MOVE_END_MS, motionCss, prefersStill } from './motion';
+import type { CoverFlight, Slide } from './overlays';
+
+const ZOOM_MAX = 2.4;
+
+/** Frames only exist in a browser; the model must build where they do not. */
+function cancelFrame(id: number) {
+	if (id) globalThis.cancelAnimationFrame?.(id);
+}
+
+export class ReaderState {
+	/**
+	 * The server payload. Assigned in the constructor, before any derived value
+	 * is read, so the getter below is what the rest of the class talks to.
+	 */
+	declare source: EditionPageData;
+	prefs: ReaderPrefsPayload | null = null;
+
+	// ---- the edition -------------------------------------------------------
+
+	get edition() {
+		return this.source.edition;
+	}
+
+	readonly pages = $derived(placedPages(this.edition));
+	readonly grid = $derived(pageBox(this.edition));
+	readonly pageSize = $derived({
+		w: this.edition.geometry?.widthPx ?? 794,
+		h: this.edition.geometry?.heightPx ?? 1123
+	});
+	readonly gridBox = $derived<PageBox>(
+		this.grid ?? {
+			columns: 12,
+			gutter_px: 12,
+			content_width_px: 674,
+			content_height_px: 987,
+			size_px: 17,
+			row_px: 26,
+			rows: 37
+		}
+	);
+	readonly marginX = $derived(
+		Math.max(24, (this.pageSize.w - (this.grid?.content_width_px ?? 674)) / 2)
+	);
+	readonly marginY = $derived(
+		Math.max(24, (this.pageSize.h - (this.grid?.content_height_px ?? 987)) / 2)
+	);
+	/** Where this reader stopped, per edition; the storage key lives in persistence. */
+	readonly editionKey = $derived(`${this.edition.paperName}|${this.edition.localDate}`);
+
+	// ---- the surface -------------------------------------------------------
+
+	/**
+	 * The stage element. Reactive, not merely a field: the component's measure
+	 * effect depends on it, and a plain field would never re-run that effect when
+	 * the binding lands.
+	 */
+	host = $state<HTMLDivElement | null>(null);
+	barHeight = $state(58);
+	viewport = $state<Viewport>({ w: 1440, h: 900 });
+	mounted = $state(false);
+	/** True once the reader has touched the paper: fit no longer overrides a zoom. */
+	interacted = false;
+
+	// ---- settings ----------------------------------------------------------
+
+	settings = $state<ReaderSettings>(defaultSettings(1024));
+	saved = $state<ReaderSettings>(defaultSettings(1024));
+	view = $state<ReaderView>(defaultView());
+	settingsOpen = $state(false);
+	saveState = $state<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+	/** The system's own stillness request, live: the saved setting defers to it. */
+	systemStill = $state(false);
+
+	readonly mode = $derived(modeOf(this.settings));
+	readonly isDefault = $derived(isDefaultSettings(this.settings, this.saved));
+	readonly reduced = $derived(prefersStill(this.settings.motion, { matches: this.systemStill }));
+	readonly paperSize = $derived(this.grid?.size_px ?? 17);
+	readonly paperLeading = $derived(this.grid ? this.gridBox.row_px / this.grid.size_px : 1.42);
+	/** A phone has no room for two columns of A4, so the book is one page wide. */
+	readonly narrow = $derived(this.viewport.w < 700);
+	readonly style = $derived(
+		`--reader-size: ${this.paperSize}px; --reader-leading: ${this.paperLeading};` +
+			` --page-margin-x: ${this.marginX}px; --page-margin-y: ${this.marginY}px;` +
+			` --bar-h: ${this.barHeight}px; ${motionCss()}`
+	);
+
+	// ---- the rung ----------------------------------------------------------
+
+	/** The outer rung: the contact sheet, or the magazine's cover. */
+	stop = $state<'shelf' | 'group'>('group');
+	gi = $state(0);
+	cover = $state(false);
+
+	/** In the magazine the gallery is the cover; in the other modes it is the contact sheet. */
+	readonly gallery = $derived(this.mode === 'magazine' ? this.cover : this.stop === 'shelf');
+	lastFocusIndex = $state(0);
+
+	/** The desk's shape follows the presentation. Magazine is one bound run. */
+	readonly desk = $derived.by<Desk>(() => {
+		const keys = this.pages.map((page) => page.key);
+		if (this.mode === 'magazine') {
+			if (this.narrow) {
+				// One page per turn. A spread at phone width lands near 0.18 scale,
+				// which nobody can read, so the leaf turns a whole page instead.
+				return deskLayout(keys, this.pageSize, 1, { columns: Math.max(1, keys.length), gap: 0 });
+			}
+			// A closed book opens on the inside cover, so slot 0 is the cover leaf
+			// and page 1. Every later spread carries two pages, so the cover folds
+			// onto the title opening instead of onto the first story.
+			const slots = ['', ...keys];
+			return deskLayout(slots, this.pageSize, 2, {
+				columns: Math.max(1, slots.length),
+				gap: 0,
+				joinPairs: true
+			});
+		}
+		if (this.mode === 'single') {
+			return this.stop === 'shelf'
+				? deskLayout(keys, this.pageSize, 1, { columns: keys.length > 6 ? 3 : 2, gap: 56 })
+				: deskLayout(keys, this.pageSize, 1, { columns: 1, gap: 56 });
+		}
+		// Reading keeps two pages side by side, so a spread is never a pair that
+		// straddles a row. The gallery re-flows the same sheets into a contact
+		// sheet, which is the only place the paper is seen whole.
+		if (this.stop === 'shelf') {
+			return deskLayout(keys, this.pageSize, 2, { columns: keys.length > 4 ? 3 : 2, gap: 56 });
+		}
+		return deskLayout(keys, this.pageSize, 2, { columns: 2, gap: 56 });
+	});
+
+	/** Everything the geometry needs, gathered once so the model stays pure. */
+	readonly geom = $derived<ReaderGeom>({
+		pages: this.pages,
+		desk: this.desk,
+		viewport: this.viewport,
+		mode: this.mode,
+		narrow: this.narrow,
+		pageSize: this.pageSize
+	});
+
+	/** Lookups by key, built once. A linear scan per sheet was quadratic. */
+	readonly pageIndexByKey = $derived(
+		new Map(this.pages.map((page, index) => [page.key, index]))
+	);
+	readonly sectionTitles = $derived(
+		new Map(this.edition.layout.sections.map((section) => [section.key, section.title]))
+	);
+
+	readonly activeKeys = $derived(
+		this.cover ? [] : this.spreadKeys(this.stop === 'shelf' ? this.lastFocusIndex : this.gi)
+	);
+	readonly rangeLabel = $derived(
+		this.cover
+			? 'Cover'
+			: this.stop === 'shelf'
+				? 'All pages'
+				: groupLabel(this.spreadKeys(this.gi))
+	);
+	/** The one line of instruction the chrome prints for the current rung. */
+	readonly helpText = $derived(
+		this.mode === 'magazine'
+			? this.cover
+				? 'Turn the cover, or tap a page.'
+				: 'Arrow keys turn. Esc steps out.'
+			: this.stop === 'shelf'
+				? 'Pick a page, or use the arrows.'
+				: this.mode === 'single'
+					? 'Scroll the stack. ← → jump pages. Esc opens all pages.'
+					: 'Arrow keys move the way they point. Esc opens all pages.'
+	);
+
+	// ---- the camera --------------------------------------------------------
+
+	cam = $state<Camera>({ x: 0, y: 0, s: 1 });
+	/** True while a pinch is settling: it rides a shorter beat than a turn. */
+	zoomMove = $state(false);
+	/** How long the pinch beat runs this time: longer for a zoom in. */
+	zoomMs = $state(260);
+	animating = $state(false);
+	/** The desk glide that rides with the camera on a rung change. */
+	glide = $state(false);
+	readonly fitCam = $derived(this.frameCurrent());
+	readonly zoomed = $derived(isMagnified(this.cam, this.fitCam));
+	readonly scaleLabel = $derived(
+		this.cover
+			? 'Fit'
+			: this.stop === 'shelf'
+				? 'All'
+				: this.zoomed
+					? `${Math.round((this.cam.s / this.fitCam.s) * 100)}%`
+					: 'Fit'
+	);
+
+	// ---- transient motion --------------------------------------------------
+
+	flip = $state<Flip | null>(null);
+	flipPreview: 'drag' | 'wheel' | null = null;
+	flipStartedAt = 0;
+	flipFromP = 0;
+	queuedTurn: -1 | 1 | null = null;
+	slide = $state<Slide | null>(null);
+	hero = $state<CoverFlight | null>(null);
+	heroRaf = 0;
+	/** A pending/visible native gallery snapshot; not render state. */
+	scene: { transition: ViewTransition; commit: () => void; cleanup: () => void } | null = null;
+	zoomTarget: Camera | null = null;
+	zoomRaf = 0;
+	zoomLastT = 0;
+
+	// ---- gesture and input state ------------------------------------------
+
+	edgeIntent = $state<EdgeIntent | null>(null);
+	edgeHint = $state<string | null>(null);
+	/** The follow offset a drag or a wheel run holds the paper at. */
+	pull = $state({ x: 0, y: 0 });
+	pullSettling = $state(false);
+	wheelRun: GestureRun | null = null;
+	wheelMuted = false;
+	zoomStop = false;
+	drag: {
+		x: number;
+		y: number;
+		id: number;
+		moved: boolean;
+		cam: Camera;
+		/** A scrollable cover contents grid the drag started on. */
+		grid: HTMLElement | null;
+	} | null = null;
+	/** The previous tap, for a touch double-tap that toggles the zoom. */
+	lastTap: { at: number; x: number; y: number } | null = null;
+	/** Guards one toggle per gesture: a touch double tap also fires dblclick. */
+	lastToggleAt = Number.NEGATIVE_INFINITY;
+
+	flashMessage = $state<string | null>(null);
+	/** A brief arrival mark after a continuation jump. */
+	targetKey = $state<string | null>(null);
+	/** The rung a continuation jump came from, so the bar can offer the way back. */
+	returnTo = $state<{
+		settings: ReaderSettings;
+		stop: 'shelf' | 'group';
+		gi: number;
+		cover: boolean;
+		cam: Camera;
+		/** The page the reader was on before following the cue. */
+		label: string;
+	} | null>(null);
+
+	// ---- the article overlay ----------------------------------------------
+
+	openItem = $state<EditionItem | null>(null);
+	marks = $state<Mark[]>([]);
+	lastFocused: HTMLElement | null = null;
+
+	// ---- timers -----------------------------------------------------------
+
+	timers: Record<string, ReturnType<typeof setTimeout> | undefined> = {};
+
+	constructor(data: EditionPageData, prefs: ReaderPrefsPayload | null) {
+		this.source = data;
+		this.prefs = prefs;
+	}
+
+	// ---- geometry ---------------------------------------------------------
+
+	/** The reader's position, read at the call site so each caller tracks it. */
+	pos(): ReaderPos {
+		return { gi: this.gi, cover: this.cover, stop: this.stop };
+	}
+
+	spreadBox(index: number): Box {
+		return readerModel.spreadBox(this.geom, index);
+	}
+
+	currentBox(): Box {
+		return readerModel.currentBox(this.geom, this.pos());
+	}
+
+	centreOn(box: Box, scale: number): Camera {
+		return readerModel.centreOn(box, this.viewport, scale);
+	}
+
+	frameGroup(index: number): Camera {
+		return readerModel.frameGroup(this.geom, index);
+	}
+
+	frameCover(): Camera {
+		return readerModel.frameCover(this.geom);
+	}
+
+	singleScale(): number {
+		return readerModel.singleScale(this.geom);
+	}
+
+	frameCurrent(): Camera {
+		return readerModel.frameCurrent(this.geom, this.pos());
+	}
+
+	pageIndexOf(key: string): number {
+		return this.pageIndexByKey.get(key) ?? -1;
+	}
+
+	/** The section's printed name, for a sheet label or a running head. */
+	sectionOf(page: DrawnPage): string {
+		return this.sectionTitles.get(page.sectionKey) ?? page.sectionKey;
+	}
+
+	groupFor(pageIndex: number): number {
+		return readerModel.groupFor(this.geom, pageIndex);
+	}
+
+	currentPageIndex(): number {
+		return readerModel.currentPageIndex(this.geom, this.pos());
+	}
+
+	/** The page under a point, in stage coordinates. */
+	pageAt(x: number, y: number): string | null {
+		const rect = this.host?.getBoundingClientRect();
+		const hit = document.elementFromPoint(x + (rect?.left ?? 0), y + (rect?.top ?? 0));
+		return hit?.closest('[data-page]')?.getAttribute('data-page') ?? null;
+	}
+
+	/** True for a point on chrome the reader is allowed to press. */
+	interactive(target: EventTarget | null): boolean {
+		return !!(target as Element | null)?.closest(
+			'button, a, input, textarea, select, [role="button"], [contenteditable="true"]'
+		);
+	}
+
+	/**
+	 * A scrollable cover contents grid under a target, when the cover is open.
+	 * Null otherwise: only the scroll fallback ever scrolls, and a grid that
+	 * fits its pages has nothing to scroll.
+	 */
+	coverGrid(target: EventTarget | null): HTMLElement | null {
+		if (this.mode !== 'magazine' || !this.cover) return null;
+		const grid = (target as Element | null)?.closest?.('[data-cover-grid]') as HTMLElement | null;
+		return grid && grid.scrollHeight > grid.clientHeight + 1 ? grid : null;
+	}
+
+	/**
+	 * The two faces of a magazine spread, in book order. Slot 0 is
+	 * [inside cover | page 1], so the cover leaf folds onto the title opening and
+	 * every later spread carries the next two pages, right page odd.
+	 */
+	spreadPages(index: number): [PageRef, PageRef] {
+		return readerModel.spreadPages(this.geom, index);
+	}
+
+	spreadKeys(index: number): string[] {
+		return readerModel.spreadKeys(this.geom, index);
+	}
+
+	canZoomOut(): boolean {
+		return this.zoomed || !this.gallery;
+	}
+
+	canZoomIn(): boolean {
+		return this.cam.s < this.fitCam.s * ZOOM_MAX - 0.002;
+	}
+
+	/** The box a pan may travel in. Single page scrolls the whole stack. */
+	panBox(): Box {
+		if (this.mode === 'single' && this.stop === 'group') return this.desk.bounds;
+		return this.currentBox();
+	}
+
+	/** The single-page sheet nearest a top-aligned landing. */
+	nearestSheet() {
+		return nearestTop(this.desk.sheets, this.cam, 44);
+	}
+
+	// ---- transient state ---------------------------------------------------
+
+	clearEdge() {
+		this.edgeIntent = null;
+		this.edgeHint = null;
+	}
+
+	clearPull() {
+		this.pull = { x: 0, y: 0 };
+		this.pullSettling = false;
+	}
+
+	/** Kill the pinch easing: a discrete move owns the camera from here. */
+	endZoomSession() {
+		cancelFrame(this.zoomRaf);
+		this.zoomRaf = 0;
+		this.zoomTarget = null;
+	}
+
+	/** New input owns the live scene, even before a snapshot callback runs. */
+	settleScene() {
+		const scene = this.scene;
+		if (!scene) return;
+		// Release this scene's contract now; its delayed completion must not
+		// clear a newer scene, and unmount may not start a replacement at all.
+		scene.cleanup();
+		scene.transition.skipTransition();
+		scene.commit();
+	}
+
+	/** End a cover flight without a landing pose: input took the reader back. */
+	settleHero() {
+		this.settleScene();
+		if (!this.hero) return;
+		cancelFrame(this.heroRaf);
+		clearTimeout(this.timers.hero);
+		this.timers.hero = undefined;
+		this.hero = null;
+	}
+
+	/** Run something after a delay, owning the timer so teardown can cancel it. */
+	after(slot: string, ms: number, run: () => void) {
+		clearTimeout(this.timers[slot]);
+		this.timers[slot] = setTimeout(run, ms);
+	}
+
+	cancel(slot: string) {
+		clearTimeout(this.timers[slot]);
+		this.timers[slot] = undefined;
+	}
+
+	/** Every timer the reader owns, cancelled at once. */
+	stopMotion() {
+		this.settleScene();
+		for (const slot of Object.keys(this.timers)) this.cancel(slot);
+		cancelFrame(this.heroRaf);
+		this.endZoomSession();
+	}
+
+	/**
+	 * Start the desk glide that rides with a camera move. Both read their beat
+	 * from reader/motion.ts, so the sheets and the camera cannot drift apart.
+	 */
+	beginGlide() {
+		this.glide = true;
+		this.after('glide', MOVE_END_MS, () => (this.glide = false));
+	}
+
+	flash(message: string) {
+		this.flashMessage = message;
+		this.after('flash', 1900, () => (this.flashMessage = null));
+	}
+
+	// ---- settings ----------------------------------------------------------
+
+	setPaper(paper: PaperTone) {
+		this.view = { ...this.view, paper };
+		persistView(this.view);
+	}
+
+	setTheme(theme: ArticleTheme) {
+		this.view = { ...this.view, articleTheme: theme };
+		persistView(this.view);
+	}
+
+	setFont(font: ArticleFont) {
+		this.view = { ...this.view, articleFont: font };
+		persistView(this.view);
+	}
+
+	setDefaultZoom(zoom: number) {
+		this.view = { ...this.view, defaultZoom: zoom };
+		persistView(this.view);
+	}
+
+	/** The settings a mode implies: a phone pairs one page, never two. */
+	settingsForMode(next: ReaderMode): ReaderSettings {
+		return settingsForMode(this.settings, next);
+	}
+
+	setTextSize(direction: -1 | 1) {
+		this.settings = { ...this.settings, textSize: stepTextSize(this.settings.textSize, direction) };
+		this.saveDefaultSoon();
+	}
+
+	setMotion(motion: MotionMode) {
+		this.settings = { ...this.settings, motion };
+	}
+
+	saveDefaultSoon() {
+		saveLocalSettings(this.settings);
+		this.after('save', 600, () => void this.saveDefault());
+	}
+
+	async saveDefault() {
+		this.saveState = 'saving';
+		saveLocalSettings(this.settings);
+		this.saved = { ...this.settings };
+		this.saveState = (await savePrefs(this.settings)) ? 'saved' : 'failed';
+	}
+
+	// ---- the article overlay -----------------------------------------------
+
+	async openArticle(item: EditionItem) {
+		this.lastFocused = document.activeElement as HTMLElement | null;
+		this.openItem = item;
+		if (!item.itemVersionId) return;
+		this.marks = await loadMarks(item.itemVersionId);
+	}
+
+	async closeArticle() {
+		this.openItem = null;
+		await tick();
+		this.lastFocused?.focus?.();
+	}
+
+	async createMark(mark: Omit<Mark, 'id'>): Promise<Mark | null> {
+		const item = this.openItem;
+		if (!item?.itemVersionId) return null;
+		const stored = await createMarkRequest(item.itemVersionId, mark);
+		if (!stored) return null;
+		// 200 means the reader already had this range; keep one copy.
+		this.marks = [...this.marks.filter((entry) => entry.id !== stored.id), stored].sort(
+			(a, b) => a.blockIndex - b.blockIndex || a.startOffset - b.startOffset
+		);
+		return stored;
+	}
+
+	async noteMark(id: string, note: string) {
+		const item = this.openItem;
+		if (!item?.itemVersionId) return;
+		const stored = await noteMarkRequest(item.itemVersionId, id, note);
+		// A failed call leaves the note on screen until the page is reloaded.
+		if (stored) this.marks = this.marks.map((mark) => (mark.id === stored.id ? stored : mark));
+	}
+
+	async deleteMark(id: string) {
+		const item = this.openItem;
+		if (!item?.itemVersionId) return;
+		// A failed call leaves the mark; it is still in the database.
+		if (await deleteMarkRequest(item.itemVersionId, id)) {
+			this.marks = this.marks.filter((mark) => mark.id !== id);
+		}
+	}
+
+	// ---- lifecycle ---------------------------------------------------------
+
+	/**
+	 * Read the saved settings, the remembered page, and the system's motion wish.
+	 * The viewport width comes from the caller so the model stays free of `window`.
+	 */
+	load(media: { matches: boolean }, viewportWidth: number) {
+		this.systemStill = media.matches;
+		const first = defaultSettings(viewportWidth);
+		this.saved = this.prefs ? fromPrefsPayload(this.prefs, first) : loadLocalSettings(first);
+		this.settings = { ...this.saved };
+		this.view = loadLocalView(defaultView());
+		this.stop = 'group';
+		this.cover = false;
+		this.gi = 0;
+		const remembered = readPosition(this.editionKey, this.pages.length);
+		if (remembered !== null) this.gi = this.groupFor(remembered);
+		this.mounted = true;
+	}
+
+	/** Remember the page as the reader moves, so the next visit resumes here. */
+	remember() {
+		if (this.mounted && this.pages.length > 0) {
+			savePosition(this.editionKey, this.cover ? 0 : this.currentPageIndex());
+		}
+	}
+}
+
+export type { ReaderMode, ReaderSettings, ReaderView, Mark };
+export { ZOOM_MAX, MOVE_END_MS };
