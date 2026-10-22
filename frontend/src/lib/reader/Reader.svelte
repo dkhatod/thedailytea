@@ -395,6 +395,15 @@
 	:global(::view-transition-group(magazine-under)) { z-index: 2; }
 	:global(::view-transition-group(magazine-leaf)) { z-index: 3; }
 	:global(::view-transition-group(magazine-finished)) { z-index: 4; }
+	/* Boundary paper is a fixed-size image. Native group geometry animates
+	   width/height through layout; the owned scene uses transforms only. */
+	:global(html[data-vt-magazine]::view-transition-group(magazine-leaf)),
+	:global(html[data-vt-magazine]::view-transition-group(magazine-under)) {
+		width: var(--vt-paper-width);
+		height: var(--vt-paper-height);
+		transform-origin: 0 0;
+		animation: none;
+	}
 	:global(::view-transition-old(magazine-finished)),
 	:global(::view-transition-new(magazine-finished)) {
 		animation: none;
