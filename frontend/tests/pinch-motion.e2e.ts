@@ -1,0 +1,138 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function openReader(page: Page, baseURL: string | undefined, mode: string) {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/papers/placed/editions/45', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: mode, exact: true }).click();
+	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+	await expect(page.locator('.world')).not.toHaveClass(/smooth/);
+}
+
+/** Every running transform transition, flagging the camera and desk wrappers. */
+async function motionTransitions(page: Page) {
+	return page.evaluate(() => document.getAnimations().filter(animation =>
+		animation instanceof CSSTransition && animation.transitionProperty === 'transform'
+	).map(animation => {
+		const effect = animation.effect as KeyframeEffect;
+		const target = effect.target as HTMLElement;
+		return { motion: target.classList.contains('world') || target.classList.contains('glide'), ...effect.getTiming() };
+	}));
+}
+
+async function pinchTransitions(page: Page, deltaY: number) {
+	await pinchTransition(page, deltaY);
+	return motionTransitions(page);
+}
+
+/** Inspect the actual running transitions, not duplicated timing constants. */
+async function pinchTransition(page: Page, deltaY: number) {
+	return page.evaluate(async deltaY => {
+		const stage = document.querySelector<HTMLElement>('.stage')!;
+		const rect = stage.getBoundingClientRect();
+		stage.dispatchEvent(new WheelEvent('wheel', {
+			bubbles: true, cancelable: true, ctrlKey: true, deltaY,
+			clientX: rect.x + rect.width / 2, clientY: rect.y + rect.height / 2
+		}));
+		await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		return document.getAnimations().filter(animation =>
+			animation instanceof CSSTransition && animation.transitionProperty === 'transform'
+		).map(animation => {
+			const effect = animation.effect as KeyframeEffect;
+			return {
+				camera: (effect.target as HTMLElement).classList.contains('world'),
+				...effect.getTiming()
+			};
+		});
+	}, deltaY);
+}
+
+for (const mode of ['Newspaper', 'Single page']) {
+	test(`${mode}: a pinch across the gallery rung cuts, while the toolbar button glides`, async ({ page, baseURL }) => {
+		await openReader(page, baseURL, mode);
+		// Firefox re-rasterises the scaled desk on every frame of this move, so
+		// the pinch path must not start a camera or desk transform transition.
+		const pinch = await pinchTransitions(page, 8);
+		await expect(page.locator('.range')).toHaveText('All pages');
+		expect(pinch.filter((transition) => transition.motion)).toEqual([]);
+
+		// The discrete control keeps its animation.
+		await page.reload({ waitUntil: 'networkidle' });
+		await page.getByRole('button', { name: 'See all pages', exact: true }).click();
+		await page.waitForTimeout(50);
+		expect(await motionTransitions(page)).not.toEqual([]);
+	});
+
+	test(`${mode}: a pinch out of the gallery cuts too`, async ({ page, baseURL }) => {
+		await openReader(page, baseURL, mode);
+		await page.getByRole('button', { name: 'See all pages', exact: true }).click();
+		await expect(page.locator('.range')).toHaveText('All pages');
+		await page.waitForTimeout(700);
+		const pinch = await pinchTransitions(page, -8);
+		expect(pinch.filter((transition) => transition.motion)).toEqual([]);
+		await expect(page.locator('.range')).not.toHaveText('All pages');
+	});
+
+	test(`${mode}: continuous pinch leaves inherited styles, body type and page nodes alone`, async ({ page, baseURL }) => {
+		await openReader(page, baseURL, mode);
+		const result = await page.evaluate(async () => {
+			const world = document.querySelector<HTMLElement>('.world')!;
+			const stage = document.querySelector<HTMLElement>('.stage')!;
+			const rect = stage.getBoundingClientRect();
+			const sheets = [...world.querySelectorAll('.placed-sheet')];
+			const text = world.querySelector<HTMLElement>('.story-body')!;
+			const font = getComputedStyle(text).fontSize;
+			const customProperties = () => Object.fromEntries([...world.style]
+				.filter(name => name.startsWith('--')).map(name => [name, world.style.getPropertyValue(name)]));
+			const before = customProperties();
+			let changedInheritedStyle = false;
+			let rebuiltContent = false;
+			const observer = new MutationObserver(records => {
+				if (JSON.stringify(customProperties()) !== JSON.stringify(before)) changedInheritedStyle = true;
+				if (records.some(record => record.type === 'childList')) rebuiltContent = true;
+			});
+			observer.observe(world, { attributes: true, childList: true, subtree: true });
+			for (let i = 0; i < 12; i++) {
+				stage.dispatchEvent(new WheelEvent('wheel', {
+					bubbles: true, cancelable: true, ctrlKey: true, deltaY: -8,
+					clientX: rect.x + rect.width / 2, clientY: rect.y + rect.height / 2
+				}));
+				await new Promise(resolve => requestAnimationFrame(resolve));
+			}
+			observer.disconnect();
+			return {
+				changedInheritedStyle, rebuiltContent,
+				fontUnchanged: getComputedStyle(text).fontSize === font,
+				sameNodes: sheets.every((sheet, index) => world.querySelectorAll('.placed-sheet')[index] === sheet)
+			};
+		});
+		expect(result).toEqual({ changedInheritedStyle: false, rebuiltContent: false, fontUnchanged: true, sameNodes: true });
+	});
+
+	test(`${mode}: gallery labels retain their readable inverse scale`, async ({ page, baseURL }) => {
+		await openReader(page, baseURL, mode);
+		await page.getByRole('button', { name: 'See all pages', exact: true }).click();
+		await expect(page.locator('.world')).not.toHaveClass(/smooth/);
+		await expect(page.locator('.sheet-label.is-shown')).toHaveCount(5);
+		const scales = await page.evaluate(() => {
+			const camera = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.world')!).transform).a;
+			return {
+				expected: Math.min(2.4, 1 / camera),
+				labels: [...document.querySelectorAll('.sheet-label.is-shown')].map(label =>
+					new DOMMatrixReadOnly(getComputedStyle(label).transform).a)
+			};
+		});
+		for (const scale of scales.labels) expect(scale).toBeCloseTo(scales.expected, 4);
+	});
+
+	test(`${mode}: reduced-motion pinch changes gallery without transform animations`, async ({ page, baseURL }) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await openReader(page, baseURL, mode);
+		for (const delta of [8, -8]) {
+			expect(await pinchTransition(page, delta)).toEqual([]);
+			await expect(page.locator('.range')).toHaveText(delta > 0 ? 'All pages' : mode === 'Newspaper' ? 'A1–A2' : 'A1');
+			// Rung changes consume the rest of one pinch, including under stillness.
+			// These are two gestures, separated by the wheel run's 220 ms quiet time.
+			await page.waitForTimeout(250);
+		}
+	});
+}
