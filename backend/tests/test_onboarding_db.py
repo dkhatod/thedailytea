@@ -50,9 +50,7 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
             ),
             {"p": profile_id},
         )
-        .mappings()
-        .one()
-    )
+    ).mappings().one()
     assert profile["user_id"] == user_id
     # The scheduler owns the slot from here on (TASK-U0003): the paper starts
     # with its next one, not NULL.
