@@ -22,7 +22,11 @@ async function motionTransitions(page: Page) {
 
 async function pinchTransitions(page: Page, deltaY: number) {
 	await pinchTransition(page, deltaY);
-	return motionTransitions(page);
+	const live = await motionTransitions(page);
+	const snapshots = await page.evaluate(() => document.getAnimations()
+		.filter(animation => (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition-group(sheet-'))
+		.map(animation => ({ motion: true, ...animation.effect!.getTiming() })));
+	return [...live, ...snapshots];
 }
 
 /** Inspect the actual running transitions, not duplicated timing constants. */
@@ -50,8 +54,7 @@ async function pinchTransition(page: Page, deltaY: number) {
 for (const mode of ['Newspaper', 'Single page']) {
 	test(`${mode}: a pinch across the gallery rung rides the slower zoom beat`, async ({ page, baseURL }) => {
 		await openReader(page, baseURL, mode);
-		// Every engine animates this now, including Gecko. If Firefox jitter
-		// returns, the instant fallback in zoomAround is the switch.
+		// Chromium/WebKit use CSS transforms; Gecko uses named snapshot groups.
 		const pinch = await pinchTransitions(page, 8);
 		await expect(page.locator('.range')).toHaveText('All pages');
 		const world = pinch.find((transition) => transition.motion);
@@ -128,9 +131,9 @@ for (const mode of ['Newspaper', 'Single page']) {
 			// The dissolve is the one thing left, so it must actually run:
 			// a missing duration here reads as no motion at all.
 			const fade = await page.evaluate(() => document.getAnimations()
-				.filter((animation) => animation.effect?.pseudoElement?.includes('::view-transition-'))
+				.filter((animation) => (animation.effect as KeyframeEffect | null)?.pseudoElement?.includes('::view-transition-'))
 				.map((animation) => ({
-					pseudo: animation.effect!.pseudoElement,
+					pseudo: (animation.effect as KeyframeEffect).pseudoElement,
 					duration: animation.effect!.getTiming().duration,
 					opacityOnly: (animation.effect as KeyframeEffect).getKeyframes()
 						.every((frame) => frame.transform === undefined)

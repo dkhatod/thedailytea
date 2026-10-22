@@ -47,7 +47,11 @@ for (const width of [1440, 390]) {
 		expect(open.leaves).toBe(0);
 		expect(open.animatedFrames).toBeGreaterThan(0);
 		await expect(page.locator('.range')).toHaveText('A1');
-		await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+		// WebKit can retain finished zero-duration root snapshot effects.
+		// No unfinished animation or owned scene contract may remain.
+		await expect.poll(() => page.evaluate(() => document.getAnimations()
+			.filter(animation => animation.playState !== 'finished').length)).toBe(0);
+		await expect(page.locator('html')).not.toHaveAttribute('data-vt-magazine');
 	});
 }
 
@@ -59,7 +63,9 @@ test('magazine gallery can be interrupted before its snapshot update commits', a
 		}
 	});
 	await expect(page.locator('.range')).toHaveText('A1');
-	await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+	await expect.poll(() => page.evaluate(() => document.getAnimations()
+		.filter(animation => animation.playState !== 'finished').length)).toBe(0);
+	await expect(page.locator('html')).not.toHaveAttribute('data-vt-magazine');
 	await expect(page.locator('.leaf, .cover')).toHaveCount(0);
 	// A toolbar return uses the same path, and input remains available under snapshots.
 	await page.getByRole('button', { name: 'Open the cover' }).click();

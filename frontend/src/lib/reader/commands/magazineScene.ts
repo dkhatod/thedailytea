@@ -30,7 +30,9 @@ export function changeGalleryScene(r: ReaderState, update: () => void, duration:
 	r.settleScene();
 	r.endZoomSession();
 	r.cancel('animation');
+	r.cancel('glide');
 	r.animating = false;
+	r.glide = false;
 	r.clearPull();
 	if (!canScene()) {
 		update();
@@ -53,17 +55,18 @@ export function changeGalleryScene(r: ReaderState, update: () => void, duration:
 		commit();
 		await tick();
 	});
-	r.scene = { transition, commit };
-	void transition.finished.finally(() => {
-		// A newer scene may already own the stage. Only the scene that is still
-		// current may clear its contract, or the next fade loses its duration.
+	const cleanup = () => {
+		// Both cancellation and natural completion release the owned contract.
+		// A stale completion must never clear a newer scene's settings.
 		if (r.scene?.transition !== transition) return;
 		r.scene = null;
 		root.style.removeProperty('--vt-duration');
 		root.style.removeProperty('--vt-ease');
 		root.style.removeProperty('--vt-fade');
 		delete root.dataset.vtReduce;
-	}).catch(() => {});
+	};
+	r.scene = { transition, commit, cleanup };
+	void transition.finished.finally(cleanup).catch(() => {});
 }
 
 export function changeMagazineScene(r: ReaderState, update: () => void) {
@@ -72,7 +75,7 @@ export function changeMagazineScene(r: ReaderState, update: () => void) {
 	r.cancel('animation');
 	r.animating = false;
 	r.clearPull();
-	if (r.reduced || typeof document.startViewTransition !== 'function') {
+	if (r.reduced || !canScene()) {
 		update();
 		return;
 	}
@@ -92,7 +95,12 @@ export function changeMagazineScene(r: ReaderState, update: () => void) {
 		commit();
 		await tick();
 	});
-	r.scene = { transition, commit };
+	const cleanup = () => {
+		if (r.scene?.transition !== transition) return;
+		r.scene = null;
+		delete document.documentElement.dataset.vtMagazine;
+	};
+	r.scene = { transition, commit, cleanup };
 	void transition.ready.then(() => {
 		if (r.scene?.transition !== transition || r.reduced) {
 			transition.skipTransition();
@@ -114,9 +122,5 @@ export function changeMagazineScene(r: ReaderState, update: () => void) {
 		// A background tab or an interrupted capture can skip the animation;
 		// its update still runs, so navigation does not depend on a snapshot.
 	});
-	void transition.finished.finally(() => {
-		if (r.scene?.transition !== transition) return;
-		r.scene = null;
-		delete document.documentElement.dataset.vtMagazine;
-	}).catch(() => {});
+	void transition.finished.finally(cleanup).catch(() => {});
 }

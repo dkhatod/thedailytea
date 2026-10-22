@@ -10,7 +10,7 @@
 import { tick } from 'svelte';
 import { anchorZoom, clampCamera, nearestTop, topAligned } from '../camera';
 import { zoomBeat } from './camera';
-import { changeMagazineScene } from './magazineScene';
+import { changeGalleryScene, changeMagazineScene, cutScaledMotion } from './magazineScene';
 import {
 	FLIP_DURATION_MS,
 	flipEased,
@@ -22,7 +22,6 @@ import {
 import type { Axis, Direction, GestureRun } from '../gestures';
 import { DRAG_TRAVEL, TURN_TRAVEL } from '../gestures';
 import { MOTION, MOVE_END_MS } from '../motion';
-import { changeGalleryScene, cutScaledMotion } from './magazineScene';
 import * as readerModel from '../readerModel';
 import type { ReaderMode } from '../settings';
 import { ZOOM_MAX, type ReaderState } from '../state.svelte';
@@ -106,11 +105,8 @@ export function goShelf(r: ReaderState, instant = false) {
 		});
 		return;
 	}
-	// A pinch is still on the pages. Animating the whole scaled desk for its
-	// rung change re-rasterises every sheet on every frame in Gecko, which the
-	// reader reported as jitter. It is the shipped behaviour anyway: the reader
-	// chose the animated move. `instant` stays as the one-frame fallback for an
-	// engine that cannot afford it (see RULE-009).
+	// Snapshot callbacks commit both the camera and desk in one frame;
+	// the native snapshots supply the motion instead of the live paper.
 	if (!instant) r.beginGlide();
 	r.stop = 'shelf';
 	r.cover = false;
@@ -189,8 +185,9 @@ export function step(r: ReaderState, dir: Direction, axis?: Axis, startPull?: { 
 		return;
 	}
 	if (r.stop === 'shelf') {
-		if (r.mode === 'single') goPage(r, dir > 0 ? 0 : r.pages.length - 1, false);
-		else goGroup(r, dir > 0 ? 0 : r.desk.groups.length - 1, false);
+		const index = dir > 0 ? 0 : r.pages.length - 1;
+		const key = r.pages[index]?.key;
+		if (key) jumpTo(r, key);
 		return;
 	}
 	if (r.mode === 'single') {
@@ -210,6 +207,15 @@ export function step(r: ReaderState, dir: Direction, axis?: Axis, startPull?: { 
 export function jumpTo(r: ReaderState, key: string, instant = false) {
 	r.settleHero();
 	cancelCoverOpen(r);
+	if (r.gallery && r.mode !== 'magazine' && !instant) {
+		galleryRung(r, () => landOnPage(r, key), () => landOnPage(r, key, true), MOTION.zoomIn);
+		return;
+	}
+	landOnPage(r, key, instant);
+}
+
+/** State mutation inside a scene must not cancel the scene that owns it. */
+function landOnPage(r: ReaderState, key: string, instant = false) {
 	const pageIndex = r.pageIndexOf(key);
 	if (pageIndex < 0) return;
 	const group = r.groupFor(pageIndex);
@@ -402,13 +408,13 @@ export function zoom(r: ReaderState, direction: Direction) {
 	r.clearEdge();
 	r.clearPull();
 	if (direction > 0 && r.stop === 'shelf') {
-		returnFromGallery(r);
+		galleryRung(r, () => returnFromGallery(r), () => returnFromGallery(r, true), MOTION.zoomIn);
 		return;
 	}
 	if (direction < 0 && !r.zoomed) {
 		// Zooming out past a whole page is how the whole paper is reached, so
 		// the ladder's last rung is the contact sheet, not a wall.
-		if (!r.gallery) goShelf(r);
+		if (!r.gallery) galleryRung(r, () => goShelf(r), () => goShelf(r, true), MOTION.zoom);
 		return;
 	}
 	zoomTo(r, r.cam, direction > 0 ? 1.22 : 0.82, r.viewport.w / 2, r.viewport.h / 2);
@@ -419,6 +425,12 @@ export function zoom(r: ReaderState, direction: Direction) {
  * runs as frozen snapshots (Gecko), which never re-rasterises a scaled page.
  */
 function galleryRung(r: ReaderState, animated: () => void, instant: () => void, beat: number) {
+	// Magazine owns a stage-wide scene already; do not nest it inside a
+	// per-sheet gallery transition (its DOM has no named gallery sheets).
+	if (r.mode === 'magazine') {
+		animated();
+		return;
+	}
 	if (!cutScaledMotion() && !r.reduced) {
 		zoomBeat(r, beat);
 		animated();
@@ -442,7 +454,7 @@ export function zoomAround(r: ReaderState, factor: number, x: number, y: number)
 		// not whichever page was open before the gallery.
 		const key = r.pageAt(x, y);
 		const change = (instant: boolean) =>
-			key ? jumpTo(r, key, instant) : returnFromGallery(r, instant);
+			key ? landOnPage(r, key, instant) : returnFromGallery(r, instant);
 		galleryRung(r, () => change(false), () => change(true), beat);
 		return;
 	}

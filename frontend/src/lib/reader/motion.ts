@@ -32,8 +32,8 @@ export const MOTION = {
 	fade: 240,
 	/**
 	 * A pinch settling onto its fit, and the rung change it starts. Kept slower
-	 * than a turn: the camera is travelling, not swapping a page. Firefox never
-	 * runs this beat — it cuts (see renderer.ts).
+	 * than a turn: the camera is travelling, not swapping a page. Gecko uses
+	 * the same beat on per-sheet snapshots instead of the live camera.
 	 */
 	zoom: 420,
 	/**

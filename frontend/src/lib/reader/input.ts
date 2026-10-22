@@ -24,9 +24,8 @@ import * as readerModel from './readerModel';
 import { ZOOM_MAX, type ReaderState } from './state.svelte';
 import { beginZoomSession, panBy, setCamera, settleToFit } from './commands/camera';
 import {
-	goGroup,
 	goPage,
-	goShelf,
+	onGallery,
 	jumpTo,
 	previewLeaf,
 	finishPreview,
@@ -155,9 +154,6 @@ function wheelEdge(r: ReaderState, event: WheelEvent) {
 }
 
 export function onWheel(r: ReaderState, event: WheelEvent) {
-	// The wheel is the reader driving again: end any pending cover move.
-	r.settleHero();
-	cancelCoverOpen(r);
 	if (r.openItem) return;
 	if (r.wheelMuted) {
 		event.preventDefault();
@@ -168,7 +164,17 @@ export function onWheel(r: ReaderState, event: WheelEvent) {
 	}
 	event.preventDefault();
 	r.interacted = true;
-	if (event.ctrlKey || event.metaKey) {
+	const pinching = event.ctrlKey || event.metaKey;
+	if (pinching) {
+		r.after('zoom', QUIET_MS, () => (r.zoomStop = false));
+		// The remainder of a consumed pinch is not new input. In particular,
+		// it must not skip the snapshot started by the first event.
+		if (r.zoomStop) return;
+	}
+	// Fresh input may interrupt a scene; a spent pinch must not.
+	r.settleHero();
+	cancelCoverOpen(r);
+	if (pinching) {
 		// Measure against the stage itself: the bar may be one row or two, and
 		// the pointer must zoom the paper under it, not the paper plus the bar.
 		const rect = r.host?.getBoundingClientRect();
@@ -178,32 +184,20 @@ export function onWheel(r: ReaderState, event: WheelEvent) {
 		// tuned so a normal pinch lands near 2x in one gesture, Apple-style;
 		// the 0.2 clamp still caps fast flicks and mouse notches at 1.22x.
 		const stepSize = Math.max(-0.2, Math.min(0.2, -event.deltaY * 0.004));
-		r.after('zoom', QUIET_MS, () => (r.zoomStop = false));
-		if (r.zoomStop) return;
 		const x = event.clientX - (rect?.left ?? 0);
 		const y = event.clientY - (rect?.top ?? 0);
-		const before = r.stop;
+		const crossing = (stepSize > 0 && r.stop === 'shelf') ||
+			(stepSize < 0 && !r.zoomed && !r.gallery);
+		if (crossing) {
+			// Consume at initiation: a snapshot commits its new rung later.
+			// One pinch cannot also magnify the destination before it arrives.
+			r.zoomStop = true;
+			r.endZoomSession();
+			zoomAround(r, Math.exp(stepSize), x, y);
+			return;
+		}
 		if (r.reduced) {
-			// No easing under a reduced-motion preference: each event lands
-			// where it does on its own.
 			zoomAround(r, Math.exp(stepSize), x, y);
-			if (r.stop !== before) r.zoomStop = true;
-			return;
-		}
-		// A rung crossing is a discrete jump (the shelf opens or closes
-		// whole), so it ends the easing and takes the camera from here.
-		// A single pinch cannot cross the overview/reading stop and then
-		// magnify a page corner before the reader has seen the fitted spread.
-		if (stepSize > 0 && r.stop === 'shelf') {
-			r.endZoomSession();
-			zoomAround(r, Math.exp(stepSize), x, y);
-			if (r.stop !== before) r.zoomStop = true;
-			return;
-		}
-		if (stepSize < 0 && !r.zoomed && !r.gallery) {
-			r.endZoomSession();
-			zoomAround(r, Math.exp(stepSize), x, y);
-			if (r.stop !== before) r.zoomStop = true;
 			return;
 		}
 		// The smooth pinch: grow the target around the pointer and ease the
@@ -462,7 +456,7 @@ export function onKey(r: ReaderState, event: KeyboardEvent) {
 			return;
 		}
 		if (r.mode !== 'magazine' && r.stop === 'group') {
-			goShelf(r);
+			onGallery(r);
 			return;
 		}
 		if (r.mode === 'magazine' && r.cover) turn(r, 1);
@@ -529,7 +523,7 @@ export function onKey(r: ReaderState, event: KeyboardEvent) {
 			r.flash(dir[0] > 0 ? 'End of this edition' : 'Beginning of this edition');
 			return;
 		}
-		goGroup(r, next, false);
+		jumpTo(r, r.spreadKeys(next)[0]);
 		return;
 	}
 	step(r, dir[0] > 0 ? 1 : -1, 'x');

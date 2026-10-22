@@ -255,7 +255,7 @@ export class ReaderState {
 	hero = $state<CoverFlight | null>(null);
 	heroRaf = 0;
 	/** A pending/visible native gallery snapshot; not render state. */
-	scene: { transition: ViewTransition; commit: () => void } | null = null;
+	scene: { transition: ViewTransition; commit: () => void; cleanup: () => void } | null = null;
 	zoomTarget: Camera | null = null;
 	zoomRaf = 0;
 	zoomLastT = 0;
@@ -445,7 +445,9 @@ export class ReaderState {
 	settleScene() {
 		const scene = this.scene;
 		if (!scene) return;
-		this.scene = null;
+		// Release this scene's contract now; its delayed completion must not
+		// clear a newer scene, and unmount may not start a replacement at all.
+		scene.cleanup();
 		scene.transition.skipTransition();
 		scene.commit();
 	}
