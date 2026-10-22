@@ -71,7 +71,7 @@
 					onclick={(event) => onOpen(index, event.currentTarget)}
 					aria-label="Open {page.key}, {sectionName(page.sectionKey)}"
 				>
-					<span class="thumb-frame" style="width: {thumbWidth}px; height: {thumbWidth * (pageSize.h / pageSize.w)}px;">
+					<span class="thumb-frame" style="--cover-sheet: sheet-{page.key}; width: {thumbWidth}px; height: {thumbWidth * (pageSize.h / pageSize.w)}px;">
 						<span
 							class="mini"
 							aria-hidden="true"
@@ -103,6 +103,9 @@
 </div>
 
 <style>
+	:global(html[data-vt-cover-zoom]) .thumb-frame {
+		view-transition-name: var(--cover-sheet);
+	}
 	.cover {
 		overflow: hidden;
 		border-radius: 2px;

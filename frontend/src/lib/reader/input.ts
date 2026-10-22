@@ -186,7 +186,7 @@ export function onWheel(r: ReaderState, event: WheelEvent) {
 		const stepSize = Math.max(-0.2, Math.min(0.2, -event.deltaY * 0.004));
 		const x = event.clientX - (rect?.left ?? 0);
 		const y = event.clientY - (rect?.top ?? 0);
-		const crossing = (stepSize > 0 && r.stop === 'shelf') ||
+		const crossing = (stepSize > 0 && r.gallery) ||
 			(stepSize < 0 && !r.zoomed && !r.gallery);
 		if (crossing) {
 			// Consume at initiation: a snapshot commits its new rung later.

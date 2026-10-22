@@ -1,6 +1,8 @@
 /** Gallery navigation is a scene change, not a leaf full of live miniatures. */
 import { tick } from 'svelte';
 import { MOTION, MOVE_EASE, ZOOM_EASE } from '../motion';
+import { FLIP_DURATION_MS } from '../flip';
+import type { Direction } from '../gestures';
 import type { ReaderState } from '../state.svelte';
 
 /**
@@ -40,6 +42,8 @@ export function changeGalleryScene(r: ReaderState, update: () => void, duration:
 	}
 
 	const root = document.documentElement;
+	// Name miniature pages only for this scene, never inside a hinged cover.
+	if (r.mode === 'magazine' && r.cover) root.dataset.vtCoverZoom = '';
 	root.style.setProperty('--vt-duration', `${duration}ms`);
 	root.style.setProperty('--vt-ease', ZOOM_EASE);
 	root.style.setProperty('--vt-fade', `${MOTION.fade}ms`);
@@ -64,24 +68,31 @@ export function changeGalleryScene(r: ReaderState, update: () => void, duration:
 		root.style.removeProperty('--vt-ease');
 		root.style.removeProperty('--vt-fade');
 		delete root.dataset.vtReduce;
+		delete root.dataset.vtCoverZoom;
 	};
 	r.scene = { transition, commit, cleanup };
 	void transition.finished.finally(cleanup).catch(() => {});
 }
 
-export function changeMagazineScene(r: ReaderState, update: () => void) {
+export function changeMagazineScene(r: ReaderState, update: () => void, dir: Direction = -1) {
 	r.settleScene();
 	r.endZoomSession();
 	r.cancel('animation');
+	r.cancel('glide');
 	r.animating = false;
+	r.glide = false;
 	r.clearPull();
 	if (r.reduced || !canScene()) {
 		update();
 		return;
 	}
-	// The magazine scene reveals its destination at once (the stage snapshot
-	// covers it); the CSS keys that on this attribute so the gallery does not.
-	document.documentElement.dataset.vtMagazine = '';
+	const root = document.documentElement;
+	// Name the turning face before capture. The same name moves from the
+	// inside leaf to the cover (or back), so only frozen paper hinges and
+	// travels to its centered landing. The desk and toolbar never rotate.
+	root.dataset.vtMagazine = `${r.cover ? 'open' : 'close'}-${dir > 0 ? 'forward' : 'back'}`;
+	root.style.setProperty('--vt-duration', `${FLIP_DURATION_MS}ms`);
+	root.style.setProperty('--vt-ease', MOVE_EASE);
 
 	// skipTransition still runs its update callback. Commit once, including
 	// when new input arrives before the browser has captured the old scene.
@@ -98,7 +109,9 @@ export function changeMagazineScene(r: ReaderState, update: () => void) {
 	const cleanup = () => {
 		if (r.scene?.transition !== transition) return;
 		r.scene = null;
-		delete document.documentElement.dataset.vtMagazine;
+		delete root.dataset.vtMagazine;
+		root.style.removeProperty('--vt-duration');
+		root.style.removeProperty('--vt-ease');
 	};
 	r.scene = { transition, commit, cleanup };
 	void transition.ready.then(() => {
@@ -106,18 +119,31 @@ export function changeMagazineScene(r: ReaderState, update: () => void) {
 			transition.skipTransition();
 			return;
 		}
-		const root = document.documentElement;
-		const timing = { duration: MOTION.slide, easing: MOVE_EASE };
-		// Only frozen, flat snapshots move. The toolbar is outside this named
-		// snapshot and the actual gallery is rendered once, at its final size.
+		const timing = { duration: FLIP_DURATION_MS, easing: MOVE_EASE, fill: 'both' as const };
+		const angle = dir > 0 ? -90 : 90;
+		// Two sides of one hinge. At the edge-on midpoint the frozen old
+		// face hands over to the new one; neither back face can flash through.
 		root.animate([
-			{ opacity: 1, transform: 'scale(1)' },
-			{ opacity: 0, transform: 'scale(0.97)' }
-		], { ...timing, pseudoElement: '::view-transition-old(magazine)' });
+			{ offset: 0, opacity: 1, transform: 'perspective(1800px) rotateY(0deg)', filter: 'brightness(1)' },
+			{ offset: 0.5, opacity: 0, transform: `perspective(1800px) rotateY(${angle}deg)`, filter: 'brightness(0.72)' },
+			{ offset: 1, opacity: 0, transform: `perspective(1800px) rotateY(${angle}deg)`, filter: 'brightness(0.72)' }
+		].map(frame => ({ ...frame, transformOrigin: dir > 0 ? 'left center' : 'right center' })),
+		{ ...timing, pseudoElement: '::view-transition-old(magazine-leaf)' });
 		root.animate([
-			{ opacity: 0, transform: 'scale(1.025)' },
-			{ opacity: 1, transform: 'scale(1)' }
-		], { ...timing, pseudoElement: '::view-transition-new(magazine)' });
+			{ offset: 0, opacity: 0, transform: `perspective(1800px) rotateY(${-angle}deg)`, filter: 'brightness(0.72)' },
+			{ offset: 0.5, opacity: 0, transform: `perspective(1800px) rotateY(${-angle}deg)`, filter: 'brightness(0.72)' },
+			{ offset: 0.501, opacity: 1, transform: `perspective(1800px) rotateY(${-angle}deg)`, filter: 'brightness(0.72)' },
+			{ offset: 1, opacity: 1, transform: 'perspective(1800px) rotateY(0deg)', filter: 'brightness(1)' }
+		].map(frame => ({ ...frame, transformOrigin: dir > 0 ? 'right center' : 'left center' })),
+		{ ...timing, pseudoElement: '::view-transition-new(magazine-leaf)' });
+		for (const name of ['magazine', 'magazine-under']) {
+			root.animate([{ opacity: 1 }, { opacity: 0 }], {
+				...timing, pseudoElement: `::view-transition-old(${name})`
+			});
+			root.animate([{ opacity: 0 }, { opacity: 1 }], {
+				...timing, pseudoElement: `::view-transition-new(${name})`
+			});
+		}
 	}).catch(() => {
 		// A background tab or an interrupted capture can skip the animation;
 		// its update still runs, so navigation does not depend on a snapshot.

@@ -169,7 +169,7 @@ it('releases the magazine contract on teardown too', () => {
 	const { root } = nativeScenes();
 	const r = reader();
 	changeMagazineScene(r, () => { r.cover = true; });
-	expect(root.dataset.vtMagazine).toBe('');
+	expect(root.dataset.vtMagazine).toBe('close-back');
 	r.stopMotion();
 	expect(r.cover).toBe(true);
 	expect(root.dataset.vtMagazine).toBeUndefined();

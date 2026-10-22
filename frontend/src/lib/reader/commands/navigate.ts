@@ -122,7 +122,7 @@ export function returnFromGallery(r: ReaderState, instant = false) {
 			r.stop = 'group';
 			r.clearEdge();
 			setCamera(r, r.frameGroup(r.gi));
-		});
+		}, 1);
 		return;
 	}
 	if (!instant) r.beginGlide();
@@ -296,6 +296,11 @@ export function openFromCover(r: ReaderState, index: number, el?: HTMLElement | 
 	const target = r.groupFor(index);
 	cancelCoverOpen(r);
 	r.settleHero();
+	if (r.cover && (cutScaledMotion() || r.reduced)) {
+		const key = r.pages[index]?.key;
+		if (key) changeGalleryScene(r, () => landOnPage(r, key, true), MOTION.zoomIn);
+		return;
+	}
 	const open = () => {
 		r.cancel('coverOpen');
 		if (!r.cover) return;
@@ -407,7 +412,7 @@ export function zoom(r: ReaderState, direction: Direction) {
 	r.endZoomSession();
 	r.clearEdge();
 	r.clearPull();
-	if (direction > 0 && r.stop === 'shelf') {
+	if (direction > 0 && r.gallery) {
 		galleryRung(r, () => returnFromGallery(r), () => returnFromGallery(r, true), MOTION.zoomIn);
 		return;
 	}
@@ -441,6 +446,17 @@ function galleryRung(r: ReaderState, animated: () => void, instant: () => void, 
 	changeGalleryScene(r, instant, beat);
 }
 
+/** Cover miniatures are DOM content, not sheets in the reading desk geometry. */
+function openCoverAt(r: ReaderState, x: number, y: number) {
+	const rect = r.host?.getBoundingClientRect();
+	const thumb = typeof document === 'undefined' ? null :
+		document.elementFromPoint(x + (rect?.left ?? 0), y + (rect?.top ?? 0))
+			?.closest<HTMLElement>('.cover .thumb');
+	const index = thumb ? Array.from(r.host?.querySelectorAll('.cover .thumb') ?? []).indexOf(thumb) : -1;
+	if (index >= 0) openFromCover(r, index, thumb);
+	else returnFromGallery(r);
+}
+
 export function zoomAround(r: ReaderState, factor: number, x: number, y: number) {
 	// Whatever this pinch ends up doing — a jump, opening the gallery, closing
 	// it — rides the pinch's own beat, not the page-turn one. Opening a page is
@@ -449,6 +465,12 @@ export function zoomAround(r: ReaderState, factor: number, x: number, y: number)
 	r.interacted = true;
 	r.clearEdge();
 	r.clearPull();
+	if (factor > 1 && r.mode === 'magazine' && r.cover) {
+		r.zoomStop = true;
+		r.endZoomSession();
+		openCoverAt(r, x, y);
+		return;
+	}
 	if (factor > 1 && r.stop === 'shelf') {
 		// Zooming in from the contact sheet opens the page under the pointer,
 		// not whichever page was open before the gallery.
@@ -478,6 +500,10 @@ export function toggleZoomAt(r: ReaderState, x: number, y: number) {
 	r.endZoomSession();
 	r.clearEdge();
 	r.clearPull();
+	if (r.mode === 'magazine' && r.cover) {
+		openCoverAt(r, x, y);
+		return;
+	}
 	if (r.zoomed) {
 		r.clearEdge();
 		moveTo(r, r.frameCurrent());
@@ -550,7 +576,7 @@ export function turn(r: ReaderState, dir: Direction) {
 	const target = flipTarget(r.geom, r.pos(), r.cam, dir);
 	r.lastFocusIndex = Math.max(0, target.to);
 	if (target.from === -1 || target.to === -1) {
-		changeMagazineScene(r, () => applyFlipLanding(r, target.to));
+		changeMagazineScene(r, () => applyFlipLanding(r, target.to), dir);
 		return;
 	}
 	if (r.reduced) {

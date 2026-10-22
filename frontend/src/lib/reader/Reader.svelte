@@ -349,8 +349,35 @@
 	.reader-surface[data-mode='magazine'] .stage {
 		view-transition-name: magazine;
 	}
-	/* Animate the named, frozen stage only. Chrome stays live and input may
-	   interrupt the snapshot instead of waiting behind a full-screen veil. */
+	/* A turning cover is a frozen leaf, not a stage full of live thumbnails.
+	   Naming the two faces separately lets the book close around its spine
+	   while the native geometry transition centers the finished cover. */
+	:global(html[data-vt-magazine] .magazine-book > .book-page.left) {
+		view-transition-name: magazine-under;
+	}
+	:global(html[data-vt-magazine] .magazine-book > .book-page.right) {
+		view-transition-name: magazine-leaf;
+	}
+	:global(html:is([data-vt-magazine='close-back'], [data-vt-magazine='open-forward']) .magazine-book:not(.is-cover):not(.is-single) > .book-page.left) {
+		view-transition-name: magazine-leaf;
+	}
+	:global(html:is([data-vt-magazine='close-back'], [data-vt-magazine='open-forward']) .magazine-book:not(.is-cover):not(.is-single) > .book-page.right) {
+		view-transition-name: magazine-under;
+	}
+	:global(html[data-vt-magazine] .book-spine) {
+		visibility: hidden;
+	}
+	/* Snapshot groups are siblings, not the book's original stacking tree.
+	   Keep the hinged cover above the page beneath it throughout the turn. */
+	:global(::view-transition-group(magazine)) { z-index: 1; }
+	:global(::view-transition-group(magazine-under)) { z-index: 2; }
+	:global(::view-transition-group(magazine-leaf)) { z-index: 3; }
+	:global(::view-transition-old(magazine-leaf)),
+	:global(::view-transition-new(magazine-leaf)) {
+		backface-visibility: hidden;
+		animation: none;
+	}
+	/* The toolbar stays live; input can interrupt the snapshots. */
 	:global(::view-transition) {
 		pointer-events: none;
 	}

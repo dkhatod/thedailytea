@@ -119,11 +119,11 @@
 			</div>
 		{:else}
 			{#if !narrow}
-				<div class="book-page left">
+				<div class="book-page left" style:--cover-sheet={typeof spread[0] === 'number' ? `sheet-${pages[spread[0]]?.key}` : 'none'}>
 					{@render pageFace(spread[0])}
 				</div>
 			{/if}
-			<div class="book-page right">
+			<div class="book-page right" style:--cover-sheet={typeof spread[1] === 'number' ? `sheet-${pages[spread[1]]?.key}` : 'none'}>
 				{@render pageFace(spread[1])}
 			</div>
 		{/if}
@@ -132,6 +132,9 @@
 {/if}
 
 <style>
+	:global(html[data-vt-cover-zoom]) .book-page {
+		view-transition-name: var(--cover-sheet, none);
+	}
 	.magazine-book {
 		position: absolute;
 		/* Perspective belongs here, on the book. The leaf keeps its own 3D faces;
