@@ -15,7 +15,7 @@ import { isMagnified, nearestTop, type Box, type Camera, type Viewport } from '.
 import * as readerModel from './readerModel';
 import type { PageRef, ReaderGeom, ReaderPos } from './readerModel';
 import type { Flip } from './flip';
-import { groupLabel, letterOf } from './groups';
+import { groupLabel } from './groups';
 import type { EdgeIntent, GestureRun } from './gestures';
 import {
 	defaultSettings,
@@ -202,7 +202,6 @@ export class ReaderState {
 	readonly activeKeys = $derived(
 		this.cover ? [] : this.spreadKeys(this.stop === 'shelf' ? this.lastFocusIndex : this.gi)
 	);
-	readonly sections = $derived([...new Set(this.pages.map((page) => letterOf(page.key)))]);
 	readonly rangeLabel = $derived(
 		this.cover
 			? 'Cover'

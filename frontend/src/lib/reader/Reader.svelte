@@ -28,7 +28,6 @@
 	import { land, openAtDefault, setCamera } from './commands/camera';
 	import {
 		chooseMode,
-		firstGroupOfLetter,
 		followPage,
 		jumpTo,
 		onGallery,
@@ -306,15 +305,11 @@
 
 	<!-- Where you are, what just happened, how to move, and the print output. -->
 	<ReaderChrome
-		sections={reader.sections}
-		activeKeys={reader.activeKeys}
-		railVisible={!reader.cover && reader.stop === 'group'}
 		edgeHint={reader.edgeHint}
 		edgeSide={reader.edgeIntent?.dir === -1 ? 'left' : 'right'}
 		flash={reader.flashMessage}
 		help={reader.helpText}
 		{data}
-		onLetter={(letter) => firstGroupOfLetter(reader, letter)}
 	/>
 {/if}
 

@@ -19,7 +19,6 @@ import {
 	stepFlip,
 	travelCameras
 } from '../flip';
-import { lettersOf, nextLabel, stepTarget } from '../groups';
 import type { Axis, Direction, GestureRun } from '../gestures';
 import { DRAG_TRAVEL, TURN_TRAVEL } from '../gestures';
 import { MOTION, MOVE_END_MS } from '../motion';
@@ -201,11 +200,6 @@ export function step(r: ReaderState, dir: Direction, axis?: Axis, startPull?: { 
 		return;
 	}
 	goGroup(r, r.gi + dir, r.zoomed, axis, dir, startPull);
-}
-
-export function firstGroupOfLetter(r: ReaderState, letter: string) {
-	const index = r.desk.groups.findIndex((_, i) => lettersOf(r.spreadKeys(i)).includes(letter));
-	goGroup(r, index < 0 ? 0 : index, false);
 }
 
 export function jumpTo(r: ReaderState, key: string, instant = false) {

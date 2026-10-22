@@ -24,8 +24,6 @@ import * as readerModel from './readerModel';
 import { ZOOM_MAX, type ReaderState } from './state.svelte';
 import { beginZoomSession, panBy, setCamera, settleToFit } from './commands/camera';
 import {
-	firstGroupOfLetter,
-	followPage,
 	goGroup,
 	goPage,
 	goShelf,
@@ -33,17 +31,14 @@ import {
 	previewLeaf,
 	finishPreview,
 	cancelPreview,
-	returnFromGallery,
 	returnJump,
 	scheduleSnap,
 	step,
 	toggleZoomAt,
 	turn,
 	updateActiveFromScroll,
-	zoom,
 	zoomAround,
-	cancelCoverOpen,
-	openFromCover
+	cancelCoverOpen
 } from './commands/navigate';
 
 /** The stage's short side: the unit a follow offset is measured against. */
