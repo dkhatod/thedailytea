@@ -74,8 +74,19 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Install
         run: uv sync --locked
+      # Node exists here only for `make docs-drift`, which shells out to
+      # `npx -y openapi-typescript@7.13.0`. That version is not a devDependency,
+      # so npx fetches it: without the npm cache restored above it downloads from
+      # the registry on every run, and took four minutes while that registry was
+      # degraded. The tree itself is not needed here — svelte-check belongs to
+      # the frontend job — so this stays a cache warm, not an npm ci.
       - name: OpenAPI/client drift (regenerate, fail on diff; §10)
         run: make docs-drift
       - name: Audit Python dependencies (pip-audit, PyPI CVEs)
