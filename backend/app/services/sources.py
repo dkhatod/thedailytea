@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.source_secrets import decrypt_secrets, encrypt_secrets
 from app.core.sources import config_hash, identity_config
-from app.core.sources.extraction import extraction_patch
+from app.core.sources.settings import apply_update, secret_status
 from app.core.sources.substack import normalize_substack
 from app.repositories.profiles import ProfileRepository
 from app.repositories.sources import Source, SourceRepository
 from app.services.papers import get_or_create_default
+from app.services.plugins import config_schema_for
 
 RSS_PLUGIN = "rss"
 SUBSTACK_TAG = "substack"
@@ -73,31 +76,56 @@ async def add_substack(
     )
 
 
-def extraction_fields(source: Source) -> tuple[bool, bool]:
-    """A source's current extraction settings, defaulted (docs/adr/0013)."""
-    return (
-        bool(source.config.get("full_text", True)),
-        bool(source.config.get("include_images", True)),
-    )
+@dataclass(frozen=True)
+class SourceSettings:
+    """A source's settings as the API shows them. Secrets appear only as
+    "stored or not", never as values (docs/adr/0014)."""
+
+    source: Source
+    schema: dict[str, Any]
+    secrets_set: dict[str, bool]
 
 
-async def update_source_extraction(
+async def get_source_settings(
+    session: AsyncSession, *, user_id: uuid.UUID, source_id: uuid.UUID, secrets_key: str
+) -> SourceSettings:
+    """The source, its plugin's config schema, and which secrets are stored."""
+    sources = SourceRepository(session, user_id=user_id)
+    source = await sources.get(source_id)  # 404 before anything else
+    schema = await config_schema_for(session, source.plugin_id)
+    stored = decrypt_secrets(await sources.get_secrets(source_id), key=secrets_key)
+    return SourceSettings(source, schema, secret_status(schema, stored))
+
+
+async def update_source_settings(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
     source_id: uuid.UUID,
-    full_text: bool | None,
-    include_images: bool | None,
-) -> Source:
-    """Edit an RSS source's extraction settings. Never touches its identity.
+    config: dict[str, Any],
+    secrets: dict[str, str | None],
+    secrets_key: str,
+) -> SourceSettings:
+    """Validate and save a settings edit. Takes effect on the next fetch.
 
-    `full_text`/`include_images` only change what the *next* fetch of this
-    source extracts (docs/adr/0013) — nothing already stored is rewritten,
-    and `config_hash` (the `(user_id, plugin_id, config_hash)` dedup key) is
-    never part of this write, so the source stays the same row. 404 (via the
-    repository) when the source is not the caller's, or is not `rss`.
+    Nothing already fetched is rewritten, and `config_hash` is never part of
+    the write, so the source stays the same row (docs/adr/0013, 0014). The
+    caller commits.
     """
-    patch = extraction_patch(full_text=full_text, include_images=include_images)
-    return await SourceRepository(session, user_id=user_id).update_config(
-        source_id, plugin_id=RSS_PLUGIN, patch=patch
+    sources = SourceRepository(session, user_id=user_id)
+    source = await sources.get(source_id)
+    schema = await config_schema_for(session, source.plugin_id)
+    stored = decrypt_secrets(await sources.get_secrets(source_id), key=secrets_key)
+    new_config, new_secrets = apply_update(
+        schema,
+        stored_config=source.config,
+        stored_secrets=stored,
+        config=config,
+        secrets=secrets,
     )
+    updated = await sources.update_settings(
+        source_id,
+        config=new_config,
+        secrets_encrypted=encrypt_secrets(new_secrets, key=secrets_key),
+    )
+    return SourceSettings(updated, schema, secret_status(schema, new_secrets))

@@ -72,6 +72,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sources/{source_id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings Route */
+        get: operations["get_settings_route_v1_sources__source_id__settings_get"];
+        /** Put Settings Route */
+        put: operations["put_settings_route_v1_sources__source_id__settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/default": {
         parameters: {
             query?: never;
@@ -104,23 +122,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/v1/sources/{source_id}/extraction": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Patch Source Extraction */
-        patch: operations["patch_source_extraction_v1_sources__source_id__extraction_patch"];
         trace?: never;
     };
     "/v1/profiles/{profile_id}/editions": {
@@ -712,6 +713,11 @@ export interface components {
             /** Next Compose At */
             next_compose_at: string | null;
         };
+        /** SecretStatus */
+        SecretStatus: {
+            /** Set */
+            set: boolean;
+        };
         /** SignupRequest */
         SignupRequest: {
             /** Username */
@@ -742,18 +748,6 @@ export interface components {
             /** Onboarded */
             onboarded: boolean;
         };
-        /** SourceExtractionOut */
-        SourceExtractionOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Full Text */
-            full_text: boolean;
-            /** Include Images */
-            include_images: boolean;
-        };
         /** SourceOut */
         SourceOut: {
             /**
@@ -777,10 +771,34 @@ export interface components {
             last_run_error: string | null;
             /** Last Run At */
             last_run_at: string | null;
-            /** Full Text */
-            full_text: boolean;
-            /** Include Images */
-            include_images: boolean;
+        };
+        /** SourceSettingsOut */
+        SourceSettingsOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Tags */
+            tags: string[];
+            /** Health */
+            health: string;
+            /** Config Schema */
+            config_schema: {
+                [key: string]: unknown;
+            };
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Secrets */
+            secrets: {
+                [key: string]: components["schemas"]["SecretStatus"];
+            };
         };
         /** StarterSourceResponse */
         StarterSourceResponse: {
@@ -794,14 +812,19 @@ export interface components {
             feed_url: string;
         };
         /**
-         * UpdateExtractionRequest
-         * @description Both fields optional: a partial update leaves the other setting as-is.
+         * UpdateSettingsRequest
+         * @description `config` replaces the whole non-secret config. In `secrets`, a string
+         *     sets a value, `null` clears it, and a name left out keeps what is stored.
          */
-        UpdateExtractionRequest: {
-            /** Full Text */
-            full_text?: boolean | null;
-            /** Include Images */
-            include_images?: boolean | null;
+        UpdateSettingsRequest: {
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Secrets */
+            secrets?: {
+                [key: string]: string | null;
+            };
         };
         /** ValidationError */
         ValidationError: {
@@ -957,6 +980,76 @@ export interface operations {
             };
         };
     };
+    get_settings_route_v1_sources__source_id__settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_settings_route_v1_sources__source_id__settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_default_paper_v1_profiles_default_get: {
         parameters: {
             query?: never;
@@ -1008,43 +1101,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    patch_source_extraction_v1_sources__source_id__extraction_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateExtractionRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SourceExtractionOut"];
                 };
             };
             /** @description Validation Error */

@@ -1,0 +1,10 @@
+# Test-only plugin with a secret config field (docs/adr/0014). No real plugin
+# declares a secret yet, so this one proves the write-only path end to end.
+id = "secretdemo"
+name = "Secret demo (tests only)"
+version = "1.0.0"
+sdk = ">=1.0,<2.0"
+produces = ["article@1"]
+
+[config]
+schema = "config.schema.json"

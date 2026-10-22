@@ -1,6 +1,9 @@
 # ADR-0013: Per-source RSS extraction settings, and config identity vs. settings
 
-- **Status:** accepted
+- **Status:** accepted; the API and UI parts are superseded by ADR-0014
+  (`PATCH /v1/sources/{id}/extraction` and the `/home` checkboxes are
+  replaced by the schema-driven settings page). The extraction semantics and
+  the identity-vs-settings rule stand.
 - **Date:** 2026-10-20
 - **Deciders:** Andy Chang
 - **Related:** TASK-AC0001, docs/adr/0010-full-text-articles-body-blocks.md,

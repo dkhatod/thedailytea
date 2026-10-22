@@ -45,7 +45,10 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:
         retry_after = getattr(exc, "retry_after", None)
         headers = {"Retry-After": str(retry_after)} if retry_after is not None else None
-        return problem(exc.http_status, exc.code, str(exc), headers=headers)
+        # Per-field `{field, code}` errors, when the error carries them
+        # (e.g. `InvalidSettingsError`). Never the offending value.
+        errors = getattr(exc, "errors", None)
+        return problem(exc.http_status, exc.code, str(exc), errors=errors, headers=headers)
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:

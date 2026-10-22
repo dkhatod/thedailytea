@@ -62,6 +62,22 @@ def register_plugins(
     return loaded, skipped
 
 
+async def catalog_plugins(session_factory: async_sessionmaker, loaded: list[LoadedPlugin]) -> None:
+    """Record the loaded plugins in `plugins`, so the API can build settings
+    forms from their config schemas without importing plugin code (§7)."""
+    from app.services.plugins import record_loaded_plugins
+
+    async with session_factory() as session:
+        await record_loaded_plugins(session, (p.manifest for p in loaded))
+        await session.commit()
+
+
+def catalog_blocking(session_factory: async_sessionmaker, loaded: list[LoadedPlugin]) -> None:
+    import asyncio
+
+    asyncio.run(catalog_plugins(session_factory, loaded), loop_factory=db.event_loop_factory())
+
+
 async def beat_once(engine: AsyncEngine, wid: str) -> None:
     """Write one heartbeat row. Called on boot and on every interval tick.
 
@@ -141,6 +157,7 @@ async def work_tick(
     plugins: Mapping[str, LoadedPlugin] | None = None,
     http: httpx.AsyncClient | None = None,
     lead: timedelta = DEFAULT_LEAD,
+    secrets_key: str | None = None,
 ) -> None:
     """One worker pass: reap stale jobs, schedule due papers, then run one
     claimable job for every user that has one.
@@ -162,6 +179,7 @@ async def work_tick(
     A source that fails or runs out of time degrades its own slot; the
     compose still runs. Without `plugins` nothing is fetched. `http` is the
     shared fetch-layer client; one is built for the tick when it is not given.
+    `secrets_key` decrypts source secrets for plugins (docs/adr/0014).
     """
     from app.services.jobs import claim_next, finish_job, reap_stale_running
     from app.services.scheduler import schedule_due
@@ -210,11 +228,29 @@ async def work_tick(
             await session.commit()
             if job.kind == INGEST:
                 await _run_ingest(
-                    session_factory, session, job, user_id, wid, now, plugins, http, lead
+                    session_factory,
+                    session,
+                    job,
+                    user_id,
+                    wid,
+                    now,
+                    plugins,
+                    http,
+                    lead,
+                    secrets_key,
                 )
             else:
                 await _run_compose(
-                    session_factory, session, job, user_id, wid, now, plugins, http, lead
+                    session_factory,
+                    session,
+                    job,
+                    user_id,
+                    wid,
+                    now,
+                    plugins,
+                    http,
+                    lead,
+                    secrets_key,
                 )
             await session.commit()
 
@@ -226,6 +262,7 @@ async def _refresh(
     plugins: Mapping[str, LoadedPlugin] | None,
     http: httpx.AsyncClient | None,
     fresh_since: datetime | None,
+    secrets_key: str | None,
 ) -> None:
     from app.services.refresh import refresh_profile_sources
 
@@ -239,6 +276,7 @@ async def _refresh(
             plugins=plugins,
             http=client,
             fresh_since=fresh_since,
+            secrets_key=secrets_key,
         )
 
 
@@ -252,11 +290,12 @@ async def _run_ingest(
     plugins: Mapping[str, LoadedPlugin] | None,
     http: httpx.AsyncClient | None,
     lead: timedelta,
+    secrets_key: str | None,
 ) -> None:
     from app.services.jobs import finish_job
 
     # Never raises for a source failure: each source records its own run.
-    await _refresh(session_factory, user_id, job.profile_id, plugins, http, now - lead)
+    await _refresh(session_factory, user_id, job.profile_id, plugins, http, now - lead, secrets_key)
     await finish_job(session, job.id, ok=True, worker=wid, now=datetime.now(UTC))
 
 
@@ -270,13 +309,14 @@ async def _run_compose(
     plugins: Mapping[str, LoadedPlugin] | None,
     http: httpx.AsyncClient | None,
     lead: timedelta,
+    secrets_key: str | None,
 ) -> None:
     from app.services.compose import ComposeService
     from app.services.jobs import finish_job
     from app.services.scheduler import effective_trigger
 
     if job.trigger == "manual":
-        await _refresh(session_factory, user_id, job.profile_id, plugins, http, None)
+        await _refresh(session_factory, user_id, job.profile_id, plugins, http, None, secrets_key)
     trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
     try:
         edition_id = await ComposeService(session).compose(job.profile_id, now=now, trigger=trigger)
@@ -320,11 +360,14 @@ def work_tick_blocking(
     *,
     plugins: Mapping[str, LoadedPlugin] | None = None,
     lead: timedelta = DEFAULT_LEAD,
+    secrets_key: str | None = None,
 ) -> None:
     import asyncio
 
     asyncio.run(
-        work_tick(session_factory, wid, now=now, plugins=plugins, lead=lead),
+        work_tick(
+            session_factory, wid, now=now, plugins=plugins, lead=lead, secrets_key=secrets_key
+        ),
         loop_factory=db.event_loop_factory(),
     )
 
@@ -364,10 +407,14 @@ def worker_main() -> None:
 
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     lead = timedelta(minutes=settings.ingest_lead_time_minutes)
+    secrets_key = settings.secrets_key.get_secret_value()
     try:
+        catalog_blocking(session_factory, loaded)
         while not stop["flag"]:
             beat_once_blocking(engine, wid)
-            work_tick_blocking(session_factory, wid, plugins=plugins, lead=lead)
+            work_tick_blocking(
+                session_factory, wid, plugins=plugins, lead=lead, secrets_key=secrets_key
+            )
             for _ in range(HEARTBEAT_INTERVAL_S):
                 if stop["flag"]:
                     break

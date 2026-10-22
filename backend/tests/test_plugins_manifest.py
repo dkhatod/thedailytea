@@ -120,3 +120,56 @@ def test_invalid_toml_is_a_structured_error(p: Path) -> None:
     with pytest.raises(ManifestError) as e:
         load_manifest(write(p, "id = "))
     assert e.value.kind == "unreadable"
+
+
+# --- Config schema (docs/adr/0014) ---------------------------------------------
+
+SCHEMA = """
+{
+  "type": "object",
+  "properties": {
+    "url": {"type": "string", "readOnly": true},
+    "token": {"type": "string", "secret": true}
+  }
+}
+"""
+
+
+def with_schema(p: Path, schema: str) -> Path:
+    (p / "config.schema.json").write_text(schema, encoding="utf-8")
+    return write(p, VALID + '[config]\nschema = "config.schema.json"\n')
+
+
+def test_config_schema_is_parsed_from_its_file(p: Path) -> None:
+    m = load_manifest(with_schema(p, SCHEMA))
+    assert m.config_schema is not None
+    assert m.config_schema["properties"] == {
+        "url": {"type": "string", "readOnly": True},
+        "token": {"type": "string", "secret": True},
+    }
+
+
+def test_no_config_table_means_no_schema(p: Path) -> None:
+    assert load_manifest(write(p, VALID)).config_schema is None
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        "{not json",
+        '["an", "array"]',
+        '{"type": "string"}',  # the root must be an object schema
+        '{"type": "object", "properties": {"n": {"type": 5}}}',  # not valid JSON Schema
+        '{"type": "object", "properties": {"pin": {"type": "integer", "secret": true}}}',
+    ],
+)
+def test_a_bad_config_schema_is_a_structured_error(p: Path, schema: str) -> None:
+    with pytest.raises(ManifestError) as e:
+        load_manifest(with_schema(p, schema))
+    assert e.value.kind == "bad_config_schema"
+
+
+def test_a_missing_config_schema_file_is_a_structured_error(p: Path) -> None:
+    with pytest.raises(ManifestError) as e:
+        load_manifest(write(p, VALID + '[config]\nschema = "nope.json"\n'))
+    assert e.value.kind == "bad_config_schema"

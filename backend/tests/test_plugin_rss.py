@@ -124,8 +124,14 @@ def _ctx(handler) -> HostContext:
 def test_manifest_declares_a_config_schema() -> None:
     loaded, _ = PluginHost(REPO_ROOT / "plugins").discover()
     manifest = next(p for p in loaded if p.manifest.id == "rss").manifest
-    assert manifest.config_schema == {"schema": "config.schema.json"}
-    assert (REPO_ROOT / "plugins" / "rss" / "config.schema.json").is_file()
+    schema = manifest.config_schema
+    assert schema is not None
+    assert schema["required"] == ["url"]
+    properties = schema["properties"]
+    assert isinstance(properties, dict)
+    # The feed URL is the source's identity: shown, never edited (docs/adr/0014).
+    assert properties["url"]["readOnly"] is True
+    assert {"full_text", "include_images"} <= properties.keys()
 
 
 def test_substack_rss_maps_to_article_items(rss) -> None:
