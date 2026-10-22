@@ -4,7 +4,7 @@ title: "Reader gallery transitions: one motion contract, no raster churn, file b
 owner: "Dhruv Khatod"
 branch: ""
 base: "68df7f03106dc2b4a10767cfa17902fdc28859c2"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-21"
@@ -241,10 +241,11 @@ reader render + e2e suites green.
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** DONE (closed locally on the branch below; no PR was opened)
+- **Next action:** none
+- **PR:** none
+- **Merge commit:** 0c3005d
+- **Note:** Done. The gallery, page and mode transitions ride one motion contract; measured at dpr 1, 2 and 3 with no filter transitions and one promoted element.
 
 ## Verification
 

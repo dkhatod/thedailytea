@@ -1,7 +1,7 @@
 ---
 id: TASK-DK0056
 title: The pinch rides its own beat, and the sample paper stops overprinting
-status: READY_FOR_REVIEW
+status: DONE
 branch: TASK-DK0053-reader-motion-contract
 author: DK
 created: 2026-10-21
@@ -61,3 +61,10 @@ turn, slide or flight beats.
 - kind: criterion_met
   criterion: the sample paper does not overprint
   evidence: painted-over-neighbour probe returns []
+
+## Terminal Status
+- **Current state:** DONE (closed locally on the branch below; no PR was opened)
+- **Next action:** none
+- **PR:** none
+- **Merge commit:** 0c3005d
+- **Note:** Done. The pinch rides its own beat (250 ms out, 420 ms in) and the sample paper no longer overprints.
