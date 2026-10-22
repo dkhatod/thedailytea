@@ -4,7 +4,7 @@ title: "Restore auth scene layout after component extraction"
 owner: "Dhruv Khatod"
 branch: "fix/auth-scene-layout"
 base: "f9f6973459e1f202c9e2733050f90f1cd4a65040"
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "layout"
 depends_on: []
 created: "2026-10-22"
@@ -65,9 +65,9 @@ No redesign, auth behavior changes, light tuning, or reversal of the component e
 - Manual Firefox check outstanding (known local Playwright Firefox launch limitation).
 
 ## Terminal Status
-- **Current state:** READY_FOR_REVIEW; automatic make verify-fast gate passed.
-- **Next action:** User approved the visual fix and requested a PR. Publish branch, open PR, and archive this task with its PR link. Manual Firefox check remains outstanding.
-- **PR:**
+- **Current state:** DONE; user approved the visual fix, automatic fast gate passed, and task archived with PR #61.
+- **Next action:** PR review and CI; manual Firefox check remains outstanding.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/61
 - **Merge commit:**
 
 ## Verification
