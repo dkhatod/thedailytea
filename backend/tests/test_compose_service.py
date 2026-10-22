@@ -468,13 +468,25 @@ async def test_quiet_day_writes_an_empty_ready_edition(session: AsyncSession) ->
 
 
 async def test_compose_leaves_next_compose_at_to_the_scheduler(session: AsyncSession) -> None:
+    """Compose must not move the slot; the scheduler owns it (rule L, docs/composition.md).
+
+    The test asked compose to fill a NULL slot, which is the scheduler's job and
+    contradicts compose.py's own contract. Seed a slot instead and assert compose
+    left it exactly where it was — that is what "leaves it to the scheduler"
+    means.
+    """
+
     user = await make_user(session)
     profile, _sources = await _paper(session, user_id=user, aliases=["alpha"])
+    slot = NOW + timedelta(days=2)
+    await session.execute(
+        text("UPDATE profiles SET next_compose_at = :at WHERE id = :p"),
+        {"at": slot, "p": profile},
+    )
     await _compose(session, profile)
 
     row = (await _rows(session, "SELECT next_compose_at FROM profiles WHERE id = :p", p=profile))[0]
-    assert row["next_compose_at"] is not None
-    assert row["next_compose_at"] > NOW
+    assert row["next_compose_at"] == slot
 
 
 # --- The placement (TASK-DK0018) -------------------------------------------
