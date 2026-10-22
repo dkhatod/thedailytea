@@ -4,7 +4,7 @@ title: "Magazine cover zoom and hinged close"
 owner: "Dhruv Khatod"
 branch: "feat/magazine-cover-close"
 base: "a5f37285e1d5f422bf69c3134abfb17063f03b28"
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "layout"
 depends_on: []
 created: "2026-10-22"
@@ -54,6 +54,9 @@ No new dependencies, backend changes, or redesign of ordinary magazine leaf turn
 - Captures: ab4c3e45-f5c7-473e-8908-d2aaada87d46 (input gate), 59d74f44-88a0-4dc6-b3f6-8493a6fffceb (snapshot stacking), 336e105b-1f32-4c8c-a3cc-76eaef7c4931 (occupied preview port).
 
 ## Claims
+- kind: gate_passed
+  command: uv run harness/bin/harness.py task update TASK-DK0060 --status READY_FOR_REVIEW
+  result: Automatic make verify-fast gate passed after rebasing the isolated PR onto origin/main.
 - kind: command_ran
   command: cd frontend && npx vitest run
   result: 43 files, 458 passed.
@@ -78,8 +81,8 @@ No new dependencies, backend changes, or redesign of ordinary magazine leaf turn
 - Manual Firefox check remains required: Playwright Firefox launch is unavailable in this environment. No Firefox frame-pacing claim.
 
 ## Terminal Status
-- **Current state:** Implementation verified; awaiting final fast gate and requested PR creation.
-- **Next action:** Gate READY_FOR_REVIEW, open PR, close task with PR URL, commit/push task closure.
+- **Current state:** READY_FOR_REVIEW; automatic fast gate passed. User requests PR.
+- **Next action:** Open PR, close task with PR URL, commit/push task closure.
 - **PR:** Requested by user; pending creation.
 - **Merge commit:** None.
 
