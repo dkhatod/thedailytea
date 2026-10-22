@@ -91,7 +91,9 @@ def test_accept_requires_refs(harness_repo: Path) -> None:
     key = next(ln for ln in out.splitlines() if ln.startswith("- "))[2:].split()[0]
     r = _run(harness_repo, "promote", "accept", key)
     assert r.returncode != 0  # --refs required
-    r = _run(harness_repo, "promote", "accept", key, "--refs", "docs/x.md")
+    # --by is explicit: the accept is attributed to a person, and a machine with
+    # no git identity (a CI runner) must not record an empty author.
+    r = _run(harness_repo, "promote", "accept", key, "--refs", "docs/x.md", "--by", "Test Agent")
     assert r.returncode == 0, r.stderr
     rule = next((harness_repo / "harness/memory/rules").glob("RULE-*.json"))
     assert json.loads(rule.read_text())["source_refs"] == ["docs/x.md"]
@@ -125,7 +127,9 @@ def test_list_shows_occurrence_counts_and_sorts(harness_repo: Path) -> None:
     assert out.index("repeated failure") < out.index("one-off failure")
     # accept keeps recording the count in the rule's promotion evidence
     key = repeated[2:].split()[0]
-    r = _run(harness_repo, "promote", "accept", key, "--refs", "docs/x.md")
+    # --by is explicit: the accept is attributed to a person, and a machine with
+    # no git identity (a CI runner) must not record an empty author.
+    r = _run(harness_repo, "promote", "accept", key, "--refs", "docs/x.md", "--by", "Test Agent")
     assert r.returncode == 0, r.stderr
     rule = next((harness_repo / "harness/memory/rules").glob("RULE-*.json"))
     assert json.loads(rule.read_text())["promotion_evidence"]["occurrences"] == 2
@@ -269,7 +273,9 @@ def test_issue_tag_counts_across_wordings(harness_repo) -> None:
     assert len(lines) == 1 and "\u00d72" in lines[0]
     # accept records the merged count in the rule evidence
     key = next(ln for ln in out.splitlines() if "psql refuses" in ln)[2:].split()[0]
-    r = _run(harness_repo, "promote", "accept", key, "--refs", "docs/x.md")
+    # --by is explicit: the accept is attributed to a person, and a machine with
+    # no git identity (a CI runner) must not record an empty author.
+    r = _run(harness_repo, "promote", "accept", key, "--refs", "docs/x.md", "--by", "Test Agent")
     assert r.returncode == 0, r.stderr
     rule = next((harness_repo / "harness" / "memory" / "rules").glob("RULE-*.json"))
     assert json.loads(rule.read_text())["promotion_evidence"]["occurrences"] == 2

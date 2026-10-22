@@ -977,7 +977,7 @@ def cmd_promote(a) -> int:
         out, old = matches[0]
         rule = _editorial(old, a)
         rule["amended"] = _today_utc()
-        rule["amended_by"] = a.by or _git_identity()[0]
+        rule["amended_by"] = _promoter(a, "promote amend")
         if a.dry_run:
             print(json.dumps(rule, indent=2))
         else:
@@ -1025,7 +1025,7 @@ def cmd_promote(a) -> int:
             },
             "evidence": [{k: v for k, v in e.items() if not k.startswith("_")} for e in group],
             "added": _today_utc(),
-            "added_by": a.by or _git_identity()[0],
+            "added_by": _promoter(a, "promote accept"),
         },
         a,
     )
@@ -1282,6 +1282,23 @@ def _git_identity() -> tuple[str, str]:
             return ""
 
     return cfg("user.name"), cfg("user.email")
+
+
+def _promoter(a, action: str) -> str:
+    """The person a promotion is attributed to, or a legible error.
+
+    CI runners have no git identity, so falling back to it silently wrote an
+    empty `added_by` and left validation to complain about a missing field. Say
+    what to do instead.
+    """
+
+    who = a.by or _git_identity()[0]
+    if not who:
+        raise ValueError(
+            f"{action} needs an author: pass --by NAME, or set git config user.name. "
+            "Promotion records who accepted the rule."
+        )
+    return who
 
 
 def _author_prefix() -> str:
