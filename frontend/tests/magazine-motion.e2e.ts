@@ -14,9 +14,9 @@ async function openMagazine(page: Page, baseURL: string | undefined) {
 /** Observe the transition, not just its endpoint; frame budgets belong in a performance probe. */
 async function observeTurn(page: Page, key: string) {
 	return page.evaluate((key) => new Promise<{
-		leaves: number; covers: number; animatedFrames: number; hingedFrames: number; leafAbovePage: boolean; cameraTweens: number;
+		leaves: number; covers: number; animatedFrames: number; hingedFrames: number; slideFrames: number; leafAbovePage: boolean; cameraTweens: number;
 	}>(resolve => {
-		const result = { leaves: 0, covers: 0, animatedFrames: 0, hingedFrames: 0, leafAbovePage: false, cameraTweens: 0 };
+		const result = { leaves: 0, covers: 0, animatedFrames: 0, hingedFrames: 0, slideFrames: 0, leafAbovePage: false, cameraTweens: 0 };
 		const start = performance.now();
 		document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
 		function sample(now: number) {
@@ -37,6 +37,10 @@ async function observeTurn(page: Page, key: string) {
 					`::view-transition-group(${name})`).zIndex);
 				result.leafAbovePage ||= layer('magazine-leaf') > layer('magazine-under');
 			}
+			if (document.getAnimations().some(animation => {
+				const effect = animation.effect as KeyframeEffect | null;
+				return effect?.pseudoElement === '::view-transition-old(magazine-finished)' && animation.playState === 'running';
+			})) result.slideFrames++;
 			if (now - start < 800) requestAnimationFrame(sample);
 			else resolve(result);
 		}
@@ -76,8 +80,8 @@ for (const width of [1440, 390]) {
 		await page.locator('.strip .tab').last().click();
 		await expect(page.locator('.world')).not.toHaveClass(/smooth/);
 		const close = await observeTurn(page, 'ArrowRight');
-		expect(close.hingedFrames).toBeGreaterThan(0);
-		expect(close.leafAbovePage).toBe(true);
+		expect(close.slideFrames).toBeGreaterThan(0);
+		expect(close.hingedFrames).toBe(0);
 		expect(close.cameraTweens).toBe(0);
 		await expect(page.locator('.range')).toHaveText('Cover');
 		const cover = await page.locator('.cover').boundingBox();

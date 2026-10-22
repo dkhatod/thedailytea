@@ -165,6 +165,31 @@ it('cleans an interrupted reduced scene and protects the next scene from stale c
 	expect(r.scene).toBeNull();
 });
 
+it.each([-1, 1] as const)('a spent ordinary wheel tail preserves the magazine boundary scene (%s)', async (dir) => {
+	const { scenes } = nativeScenes();
+	const r = reader();
+	r.settings = r.settingsForMode('magazine');
+	r.gi = dir < 0 ? 0 : r.desk.groups.length - 1;
+	r.cam = r.frameGroup(r.gi);
+	const wheel = (amount: number) => onWheel(r, {
+		ctrlKey: false, metaKey: false, deltaX: dir * amount, deltaY: 0,
+		preventDefault: vi.fn()
+	} as unknown as WheelEvent);
+	wheel(120);
+	expect(scenes).toHaveLength(1);
+	wheel(15);
+	expect(scenes[0].skip).not.toHaveBeenCalled();
+	await scenes[0].update();
+	wheel(15);
+	expect(scenes[0].skip).not.toHaveBeenCalled();
+	expect(scenes).toHaveLength(1);
+	expect(r.cover).toBe(true);
+	vi.advanceTimersByTime(QUIET_MS + 1);
+	wheel(120);
+	expect(scenes[0].skip).toHaveBeenCalledTimes(1);
+	expect(scenes).toHaveLength(2);
+});
+
 it('releases the magazine contract on teardown too', () => {
 	const { root } = nativeScenes();
 	const r = reader();

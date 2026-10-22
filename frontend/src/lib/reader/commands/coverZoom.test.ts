@@ -78,25 +78,37 @@ describe('magazine cover zoom', () => {
 		if (input === 'pinch') expect(r.zoomStop).toBe(true);
 	});
 
-	it('uses the same thumbnail zoom and delayed open as clicking in ordinary motion', () => {
-		const clicked = reader(false);
-		const pinched = reader(false);
+	it.each(['click', 'pinch', 'toolbar'] as const)('%s starts one snapshot zoom immediately in Chromium/WebKit too', async (input) => {
+		const r = reader(false);
+		r.lastFocusIndex = r.groupFor(2);
 		const thumb = { getBoundingClientRect: () => ({ left: 100, top: 200, width: 80, height: 100 }) };
-		const host = {
+		r.host = {
 			getBoundingClientRect: () => ({ left: 30, top: 40 }),
 			querySelectorAll: () => [{}, {}, thumb]
 		} as unknown as HTMLDivElement;
-		clicked.host = host;
-		pinched.host = host;
-		vi.stubGlobal('document', { elementFromPoint: () => ({ closest: () => thumb }) });
-		const clickAfter = vi.spyOn(clicked, 'after').mockImplementation(() => {});
-		const pinchAfter = vi.spyOn(pinched, 'after').mockImplementation(() => {});
-		openFromCover(clicked, 2, thumb as unknown as HTMLElement);
-		zoomAround(pinched, 1.2, 100, 200);
-		expect(pinched.cover).toBe(true);
-		expect(pinched.cam).toEqual(clicked.cam);
-		expect(pinchAfter.mock.calls.find(([key]) => key === 'coverOpen')?.slice(0, 2))
-			.toEqual(clickAfter.mock.calls.find(([key]) => key === 'coverOpen')?.slice(0, 2));
+		const dataset: Record<string, string> = {};
+		let update!: () => Promise<void>;
+		const start = vi.fn((callback: () => Promise<void>) => {
+			update = callback;
+			return { ready: new Promise<void>(() => {}), finished: new Promise<void>(() => {}), skipTransition: vi.fn() };
+		});
+		vi.stubGlobal('CSS', { supports: () => false });
+		vi.stubGlobal('document', {
+			documentElement: { dataset, style: { setProperty: vi.fn(), removeProperty: vi.fn() } },
+			elementFromPoint: () => ({ closest: () => thumb }), startViewTransition: start
+		});
+		const after = vi.spyOn(r, 'after').mockImplementation(() => {});
+		if (input === 'click') openFromCover(r, 2, thumb as unknown as HTMLElement);
+		else if (input === 'pinch') zoomAround(r, 1.2, 100, 200);
+		else zoom(r, 1);
+		expect(start).toHaveBeenCalledTimes(1);
+		expect(dataset.vtCoverZoom).toBe('');
+		expect(after.mock.calls.some(([key]) => key === 'coverOpen')).toBe(false);
+		await update();
+		expect(r.cover).toBe(false);
+		expect(r.gi).toBe(r.groupFor(2));
+		expect(r.animating || r.glide).toBe(false);
+		expect(r.hero).toBeNull();
 	});
 
 	it('pinching cover whitespace returns to the last focus instead of magnifying blank paper', () => {

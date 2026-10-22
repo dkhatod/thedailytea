@@ -350,8 +350,8 @@
 		view-transition-name: magazine;
 	}
 	/* A turning cover is a frozen leaf, not a stage full of live thumbnails.
-	   Naming the two faces separately lets the book close around its spine
-	   while the native geometry transition centers the finished cover. */
+	   Its explicit geometry holds at the spine until the cover is fully shut;
+	   only the second beat moves it into the middle. */
 	:global(html[data-vt-magazine] .magazine-book > .book-page.left) {
 		view-transition-name: magazine-under;
 	}
@@ -364,14 +364,41 @@
 	:global(html:is([data-vt-magazine='close-back'], [data-vt-magazine='open-forward']) .magazine-book:not(.is-cover):not(.is-single) > .book-page.right) {
 		view-transition-name: magazine-under;
 	}
+	/* The final spread leaves as one object, uncovering a separate cover.
+	   Its pages must stay inside the book snapshot, not become sibling images. */
+	:global(html[data-vt-magazine='close-forward'] .magazine-book:not(.is-cover)) {
+		view-transition-name: magazine-finished;
+	}
+	:global(html[data-vt-magazine='close-forward'] .magazine-book:not(.is-cover) > .book-page) {
+		view-transition-name: none;
+	}
 	:global(html[data-vt-magazine] .book-spine) {
 		visibility: hidden;
 	}
 	/* Snapshot groups are siblings, not the book's original stacking tree.
 	   Keep the hinged cover above the page beneath it throughout the turn. */
+	/* Cover zoom's sheet images are siblings of the desk snapshot too. A
+	   default auto layer puts every moving page behind the opaque desk. */
+	:global(html[data-vt-cover-zoom]::view-transition-group(*)) { z-index: 2; }
+	:global(html[data-vt-cover-zoom]::view-transition-group(root)) { z-index: 0; }
 	:global(::view-transition-group(magazine)) { z-index: 1; }
+	:global(html[data-vt-cover-zoom]::view-transition-group(magazine)) { z-index: 1; }
+	/* Hand the low-resolution miniature to its crisp reading image early;
+	   a full-flight crossfade doubles the type while the page grows. Geometry
+	   still takes 600 ms. Reduced motion keeps its existing 240 ms dissolve. */
+	:global(html[data-vt-cover-zoom]:not([data-vt-reduce])::view-transition-old(*)) {
+		animation-duration: calc(var(--vt-fade, 240ms) / 2);
+	}
+	:global(html[data-vt-cover-zoom]:not([data-vt-reduce])::view-transition-new(*)) {
+		animation: none;
+	}
 	:global(::view-transition-group(magazine-under)) { z-index: 2; }
 	:global(::view-transition-group(magazine-leaf)) { z-index: 3; }
+	:global(::view-transition-group(magazine-finished)) { z-index: 4; }
+	:global(::view-transition-old(magazine-finished)),
+	:global(::view-transition-new(magazine-finished)) {
+		animation: none;
+	}
 	:global(::view-transition-old(magazine-leaf)),
 	:global(::view-transition-new(magazine-leaf)) {
 		backface-visibility: hidden;

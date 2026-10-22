@@ -170,8 +170,16 @@ export function onWheel(r: ReaderState, event: WheelEvent) {
 		// The remainder of a consumed pinch is not new input. In particular,
 		// it must not skip the snapshot started by the first event.
 		if (r.zoomStop) return;
+	} else if (r.wheelRun?.spent) {
+		const delta = axisOfDelta(event.deltaX, event.deltaY);
+		if (!delta || (delta.axis === r.wheelRun.axis && delta.dir === r.wheelRun.dir)) {
+			// The tail of a page-turn run is not a new interruption either.
+			// Renew quiet before returning, so a long tail stays consumed.
+			quietWheel(r);
+			return;
+		}
 	}
-	// Fresh input may interrupt a scene; a spent pinch must not.
+	// Fresh input may interrupt a scene; the tail of a spent run must not.
 	r.settleHero();
 	cancelCoverOpen(r);
 	if (pinching) {
