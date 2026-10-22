@@ -4,7 +4,7 @@ title: "Magazine cover zoom and hinged close"
 owner: "Dhruv Khatod"
 branch: "feat/magazine-cover-close"
 base: "a5f37285e1d5f422bf69c3134abfb17063f03b28"
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "layout"
 depends_on: []
 created: "2026-10-22"
@@ -81,9 +81,9 @@ No new dependencies, backend changes, or redesign of ordinary magazine leaf turn
 - Manual Firefox check remains required: Playwright Firefox launch is unavailable in this environment. No Firefox frame-pacing claim.
 
 ## Terminal Status
-- **Current state:** READY_FOR_REVIEW; automatic fast gate passed. User requests PR.
-- **Next action:** Open PR, close task with PR URL, commit/push task closure.
-- **PR:** Requested by user; pending creation.
+- **Current state:** DONE at user-requested PR creation; automatic fast gate passed and verification limitations are recorded above.
+- **Next action:** Review PR #59 and manually check Firefox. No merge requested.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/59
 - **Merge commit:** None.
 
 ## Verification
