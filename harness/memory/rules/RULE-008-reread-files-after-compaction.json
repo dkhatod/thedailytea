@@ -30,7 +30,7 @@
     {
       "ts": "2026-10-21T15:31:42+00:00",
       "task": "TASK-DK0050",
-      "summary": "After compaction, ArticleReader.svelte on disk differed from the summary (summary described feedRun/dominance/setPointerCapture/CLOSE_DISTANCE; the real code used plain dx arithmetic, default dragCommits(dx,dy)===-1, and a CSS spring-back). The first edit attempt failed with 'Edit target not found'. Always re-read the file before editing after a compaction; build against the real code, not the summary.",
+      "summary": "Always re-read the file before editing after a compaction; build against the real code, not the summary.",
       "resolution": ""
     }
   ],
