@@ -141,6 +141,54 @@ export function frameCover(geom: ReaderGeom): Camera {
 	return fit(coverBox(geom), geom.viewport, { x: 48, y: 48 }, 1);
 }
 
+/** The cover-open hero: where the joined spread flies to, and how it starts. */
+export interface CoverHero {
+	/** The joined spread's rect in stage pixels, at the landing camera. */
+	rect: Box;
+	/** Which half of the spread the tapped page occupies; 'solo' on a one-page book. */
+	tapped: 'left' | 'right' | 'solo';
+	/** Initial `translate3d(dx, dy, 0) scale(k)`, transform-origin 0 0. */
+	dx: number;
+	dy: number;
+	k: number;
+}
+
+/**
+ * The cover-open flight, as pure arithmetic. The spread is rendered at `rect`
+ * and animated from `translate3d(dx, dy, 0) scale(k)` to the identity, which
+ * maps the tapped page's thumbnail rect (`from`, stage pixels) onto its half
+ * of the spread. The partner page rides along in the same transform, so the
+ * two pages that go together open as one object.
+ */
+export function coverHero(geom: ReaderGeom, pageIndex: number, from: Box, landing: Camera): CoverHero {
+	const gi = groupFor(geom, pageIndex);
+	const world = spreadBox(geom, gi);
+	const rect: Box = {
+		x: landing.x + world.x * landing.s,
+		y: landing.y + world.y * landing.s,
+		w: world.w * landing.s,
+		h: world.h * landing.s
+	};
+	const k = from.h / rect.h;
+	let tapped: 'left' | 'right' | 'solo' = 'solo';
+	let half = 0;
+	if (!geom.narrow) {
+		const [left] = spreadPages(geom, gi);
+		if (left === pageIndex) tapped = 'left';
+		else {
+			tapped = 'right';
+			half = rect.w / 2;
+		}
+	}
+	return {
+		rect,
+		tapped,
+		dx: from.x - rect.x - k * half,
+		dy: from.y - rect.y,
+		k
+	};
+}
+
 /**
  * The single-page reading scale. One whole page, never a column of one: fit
  * both directions and stop at 100%, so no page is ever cropped and nothing has
@@ -185,4 +233,28 @@ export function edgeAt(
 	if (size * cam.s <= screen - pad * 2) return true;
 	const camera = axis === 'x' ? cam.x : cam.y;
 	return dir > 0 ? camera + (start + size) * cam.s <= screen + pad : camera + start * cam.s >= -pad;
+}
+
+/**
+ * Whether the paper can still move in the gesture direction: the content
+ * overflows the axis, and the edge the gesture reveals is not yet at rest
+ * against the frame. The wheel pans while this holds, and only then falls to
+ * the guarded edge rule — pan first, arm at the resting edge.
+ */
+export function panRoom(
+	box: Box,
+	cam: Camera,
+	viewport: Viewport,
+	axis: Axis,
+	dir: Direction,
+	pad = 24
+): boolean {
+	const start = axis === 'x' ? box.x : box.y;
+	const size = axis === 'x' ? box.w : box.h;
+	const screen = axis === 'x' ? viewport.w : viewport.h;
+	if (size * cam.s <= screen - pad * 2) return false;
+	const camera = axis === 'x' ? cam.x : cam.y;
+	return dir > 0
+		? camera + (start + size) * cam.s > screen - pad + 0.5
+		: camera + start * cam.s < pad - 0.5;
 }
