@@ -1,0 +1,87 @@
+{
+  "id": "RULE-009",
+  "domain": "frontend",
+  "subproject": "layout",
+  "tags": [
+    "firefox",
+    "motion",
+    "reader"
+  ],
+  "rule": "A gallery rung change on Gecko runs as per-sheet View Transition snapshots, not a live zoom: give every sheet a unique view-transition-name and let the browser morph each page from its reading rect to its gallery slot (420 ms out, 600 ms in). Chromium and WebKit keep the live camera transition. Reduced motion keeps a 240 ms opacity-only dissolve and drops the geometry. Set the --vt-* beat on documentElement (VT pseudo-elements inherit from the root), and only the scene that is still current may clear it, or a stale cleanup strips the next fade and it reads as no motion. Per-sheet will-change/contain does not help Gecko (measured).",
+  "rationale": "Firefox choppiness came from Gecko re-rasterising scaled page content every frame. Layerisation measured identical to baseline. Per-sheet snapshots reproduce the Chrome motion on images. Two bugs found and fixed: the magazine instant-destination rule also hid the gallery destination (flash), and scene cleanup cleared a newer scene CSS vars, collapsing the reduced fade to 0 ms. Verified in LibreWolf 152 via WebDriver: normal 6 geometry groups at 420 ms; reduced (saved setting) 24 opacity fades at 240 ms with no groups.",
+  "status": "active",
+  "supersedes": null,
+  "promotion_evidence": {
+    "occurrences": 3,
+    "sessions": [
+      "TASK-DK0058"
+    ],
+    "first_seen": "2026-10-22T01:18:13+00:00",
+    "last_seen": "2026-10-22T01:46:30+00:00",
+    "independent_sources": false,
+    "uses": 0,
+    "recalls": 6
+  },
+  "evidence": [
+    {
+      "id": "4f9cd0b8-bc78-41fa-9941-ee19f0c7c396",
+      "ts": "2026-10-22T01:18:13+00:00",
+      "task": "TASK-DK0058",
+      "type": "failure",
+      "domain": "frontend",
+      "subproject": "layout",
+      "tags": [
+        "reader",
+        "firefox",
+        "motion",
+        "issue:firefox-pinch-jitter"
+      ],
+      "summary": "Passing Chromium/WebKit synthetic pinch tests does not establish physical-trackpad smoothness in Firefox; reproduce in the reported browser before further easing changes or library integration.",
+      "resolution": "User reports the latest pinch change feels more jittery, then confirms Chrome looks fine and Firefox is affected. Earlier production metrics were Chromium-only and did not establish Firefox behavior. Attempted eight Firefox regressions, but Playwright Firefox exited before loading the app with Could not find profile folder. Retried with TMPDIR=/tmp and max-failures=1; same launch failure. This is test infrastructure evidence, not eight reader failures. Firefox cause remains unconfirmed: gesture delivery, painting/compositing and graphics/privacy settings need isolation. No new production changes or dependency added."
+    },
+    {
+      "id": "3ae334ca-f469-4376-9c01-4e7597da9585",
+      "ts": "2026-10-22T01:33:55+00:00",
+      "task": "TASK-DK0058",
+      "type": "lesson",
+      "domain": "frontend",
+      "subproject": "layout",
+      "tags": [
+        "reader",
+        "motion",
+        "firefox",
+        "debugging",
+        "issue:firefox-pinch-jitter"
+      ],
+      "summary": "When one browser stutters on a gesture that another renders smoothly, test whether a CSS transition is restarting under live per-frame input before changing easing curves or adding a gesture library.",
+      "resolution": "The shipped reader writes .world transform every pinch frame while .world.is-zoom also owns a CSS transform transition. Chrome remains smooth; Firefox jitters and worsens during the deceleration tail. Built a throwaway loopback lab (harness-local/scratch/pinch-lab) with Shipped (eased), Direct per event, and Panzoom wheel arms over the real sample edition. Chromium smoke passes in reading and gallery layouts. Panzoom 4.6.2 source shows zoomWithWheel uses only the sign of deltaY (exp(step/3) per event, animate false), discarding trackpad delta magnitude, so it may be a coarser model. Firefox cannot be launched here (Firefox 157 exits Could not find profile folder even with an explicit fresh profile; delegated investigation returned an empty transcript at its 180 s deadline). User comparison in Firefox is the next evidence step; no production change or dependency added."
+    },
+    {
+      "id": "5d54d40e-05ca-4e4c-9edb-7ce63e8031e4",
+      "ts": "2026-10-22T01:46:30+00:00",
+      "task": "TASK-DK0058",
+      "type": "success",
+      "domain": "frontend",
+      "subproject": "layout",
+      "tags": [
+        "reader",
+        "motion",
+        "firefox",
+        "issue:firefox-pinch-jitter"
+      ],
+      "summary": "When a pinch changes rung in Firefox, cut the camera and desk instead of transitioning them; keep the glide for discrete moves.",
+      "resolution": "User compared four arms in Firefox on the loopback lab and chose Shipped, no CSS transitions. Root cause is the scaled desk being re-rasterised on every frame of the CSS transform transition, not input delivery or picking a library. Implemented instant=true through goShelf, returnFromGallery, jumpTo and land, passed only from zoomAround; both beginGlide and moveTo are skipped so the camera and sheet wrappers change in one frame. Toolbar/keyboard/tap moves still glide. Bugs found on the way: returnFromGallery and jumpTo each kept an unconditional beginGlide, which cut the camera while gliding the sheets and pushed the fitted page offscreen; the existing gallery pointer-zoom test caught it. Regression tests: navigate.test.ts asserts animating/glide false for pinch in both directions and true for the toolbar; pinch-motion.e2e.ts asserts no world/glide transform transitions after a pinch and transitions after the button. Verified 420 unit tests, 106 Chromium browser tests, svelte-check clean. Firefox itself could not be re-run here."
+    }
+  ],
+  "added": "2026-10-22",
+  "added_by": "Dhruv Khatod",
+  "source_refs": [
+    "frontend/src/lib/reader/commands/magazineScene.ts",
+    "frontend/src/lib/reader/Reader.svelte",
+    "frontend/src/lib/reader/SheetGallery.svelte",
+    "frontend/tests/pinch-motion.e2e.ts",
+    "AGENTS.md"
+  ],
+  "amended": "2026-10-22",
+  "amended_by": "Dhruv Khatod"
+}

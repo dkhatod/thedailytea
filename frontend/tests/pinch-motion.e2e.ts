@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { MOTION } from '../src/lib/reader/motion';
 
 async function openReader(page: Page, baseURL: string | undefined, mode: string) {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
@@ -47,28 +48,23 @@ async function pinchTransition(page: Page, deltaY: number) {
 }
 
 for (const mode of ['Newspaper', 'Single page']) {
-	test(`${mode}: a pinch across the gallery rung cuts, while the toolbar button glides`, async ({ page, baseURL }) => {
+	test(`${mode}: a pinch across the gallery rung rides the slower zoom beat`, async ({ page, baseURL }) => {
 		await openReader(page, baseURL, mode);
-		// Firefox re-rasterises the scaled desk on every frame of this move, so
-		// the pinch path must not start a camera or desk transform transition.
+		// Every engine animates this now, including Gecko. If Firefox jitter
+		// returns, the instant fallback in zoomAround is the switch.
 		const pinch = await pinchTransitions(page, 8);
 		await expect(page.locator('.range')).toHaveText('All pages');
-		expect(pinch.filter((transition) => transition.motion)).toEqual([]);
-
-		// The discrete control keeps its animation.
-		await page.reload({ waitUntil: 'networkidle' });
-		await page.getByRole('button', { name: 'See all pages', exact: true }).click();
-		await page.waitForTimeout(50);
-		expect(await motionTransitions(page)).not.toEqual([]);
+		const world = pinch.find((transition) => transition.motion);
+		expect(world?.duration).toBe(MOTION.zoom);
 	});
 
-	test(`${mode}: a pinch out of the gallery cuts too`, async ({ page, baseURL }) => {
+	test(`${mode}: a pinch out of the gallery takes the longer opening beat`, async ({ page, baseURL }) => {
 		await openReader(page, baseURL, mode);
 		await page.getByRole('button', { name: 'See all pages', exact: true }).click();
 		await expect(page.locator('.range')).toHaveText('All pages');
 		await page.waitForTimeout(700);
 		const pinch = await pinchTransitions(page, -8);
-		expect(pinch.filter((transition) => transition.motion)).toEqual([]);
+		expect(pinch.find((transition) => transition.motion)?.duration).toBe(MOTION.zoomIn);
 		await expect(page.locator('.range')).not.toHaveText('All pages');
 	});
 
@@ -124,11 +120,24 @@ for (const mode of ['Newspaper', 'Single page']) {
 		for (const scale of scales.labels) expect(scale).toBeCloseTo(scales.expected, 4);
 	});
 
-	test(`${mode}: reduced-motion pinch changes gallery without transform animations`, async ({ page, baseURL }) => {
+	test(`${mode}: reduced-motion pinch dissolves the gallery, with no geometry`, async ({ page, baseURL }) => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await openReader(page, baseURL, mode);
 		for (const delta of [8, -8]) {
 			expect(await pinchTransition(page, delta)).toEqual([]);
+			// The dissolve is the one thing left, so it must actually run:
+			// a missing duration here reads as no motion at all.
+			const fade = await page.evaluate(() => document.getAnimations()
+				.filter((animation) => animation.effect?.pseudoElement?.includes('::view-transition-'))
+				.map((animation) => ({
+					pseudo: animation.effect!.pseudoElement,
+					duration: animation.effect!.getTiming().duration,
+					opacityOnly: (animation.effect as KeyframeEffect).getKeyframes()
+						.every((frame) => frame.transform === undefined)
+				})));
+			expect(fade.length).toBeGreaterThan(0);
+			expect(fade.every((animation) => animation.opacityOnly)).toBe(true);
+			expect(fade.every((animation) => animation.duration === 240)).toBe(true);
 			await expect(page.locator('.range')).toHaveText(delta > 0 ? 'All pages' : mode === 'Newspaper' ? 'A1–A2' : 'A1');
 			// Rung changes consume the rest of one pinch, including under stillness.
 			// These are two gestures, separated by the wheel run's 220 ms quiet time.

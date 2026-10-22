@@ -95,6 +95,35 @@ so the gate runs it for you. `fast` is the hard floor; `full` is the proof.
 `recall` commands for the affected domains. It is advisory; it never blocks.
 Wire it into your pre-commit hook. CI is the hard gate.
 
+## Browser support: build for Firefox too
+
+Chromium is not the only renderer. Firefox re-rasterises scaled text on every
+frame, so an animation that looks free in Chrome can jitter there.
+
+- **A rung change on Gecko runs as per-sheet snapshots, not a live zoom.**
+  Firefox re-rasterises scaled page content every frame, so the paper zooms
+  choppily there. Every sheet carries `view-transition-name: sheet-<key>`
+  (SheetGallery), so `changeGalleryScene` (commands/magazineScene.ts) captures
+  each page where it is and Gecko morphs it into its gallery slot — the Chrome
+  move, on images (420 ms out, 600 ms in). Chromium and WebKit keep the live
+  camera transition. Under reduced motion every engine keeps the dissolve
+  (240 ms) and drops the geometry. Do not tune the curve, do not add a gesture
+  library, and do not chase per-sheet `will-change` — measured, it changes
+  nothing. Two traps: View Transition pseudo-elements inherit from the document
+  root, so set the beat there (`--vt-*` on `documentElement`), and only the
+  scene that is still current may clear it — a stale cleanup otherwise strips
+  the next fade's duration and it reads as no motion.
+- Continuous gesture input updates the camera per frame in JS. It must not
+  start a CSS transition under the finger.
+- Prefer compositor-only properties (opacity, translate) over re-scaling live
+  text. If a rung change must animate in Gecko, animate a cheap
+  representation, not the whole desk.
+- A green Chromium or WebKit run is **not** Firefox evidence. Playwright
+  Firefox cannot launch in this environment (Firefox 157 exits with
+  `Could not find profile folder`). Ask for a manual Firefox check and say so.
+- State the engine coverage in every motion claim (`harness recall --domain
+  frontend`).
+
 ## Harness tooling map
 - `harness/harness.toml` — config. Defines `seam_warn.warn_paths`,
   `doc_triggers`, and the `verify` gate commands.

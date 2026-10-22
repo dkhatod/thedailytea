@@ -58,6 +58,7 @@
 		<div
 			class:glide
 			style="position: absolute; left: 0; top: 0; transform: translate3d({sheet.x}px, {sheet.y}px, 0);"
+			style:view-transition-name="sheet-{sheet.key}"
 		>
 			<PlacedSheet
 				{page}

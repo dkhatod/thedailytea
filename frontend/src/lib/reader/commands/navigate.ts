@@ -22,6 +22,7 @@ import {
 import type { Axis, Direction, GestureRun } from '../gestures';
 import { DRAG_TRAVEL, TURN_TRAVEL } from '../gestures';
 import { MOTION, MOVE_END_MS } from '../motion';
+import { changeGalleryScene, cutScaledMotion } from './magazineScene';
 import * as readerModel from '../readerModel';
 import type { ReaderMode } from '../settings';
 import { ZOOM_MAX, type ReaderState } from '../state.svelte';
@@ -106,8 +107,10 @@ export function goShelf(r: ReaderState, instant = false) {
 		return;
 	}
 	// A pinch is still on the pages. Animating the whole scaled desk for its
-	// rung change re-rasterises every sheet on every frame, which Firefox turns
-	// into visible jitter. The pinch path cuts; a discrete move still glides.
+	// rung change re-rasterises every sheet on every frame in Gecko, which the
+	// reader reported as jitter. It is the shipped behaviour anyway: the reader
+	// chose the animated move. `instant` stays as the one-frame fallback for an
+	// engine that cannot afford it (see RULE-009).
 	if (!instant) r.beginGlide();
 	r.stop = 'shelf';
 	r.cover = false;
@@ -138,8 +141,10 @@ export function onGallery(r: ReaderState) {
 	r.interacted = true;
 	cancelCoverOpen(r);
 	r.settleHero();
-	if (r.gallery) returnFromGallery(r);
-	else goShelf(r);
+	// The toolbar is a rung change too, so Gecko gets the same snapshot scene
+	// instead of the choppy live zoom. Chromium and WebKit keep the glide.
+	if (r.gallery) galleryRung(r, () => returnFromGallery(r), () => returnFromGallery(r, true), MOTION.zoom);
+	else galleryRung(r, () => goShelf(r), () => goShelf(r, true), MOTION.zoom);
 }
 
 export async function chooseMode(r: ReaderState, next: ReaderMode) {
@@ -409,11 +414,26 @@ export function zoom(r: ReaderState, direction: Direction) {
 	zoomTo(r, r.cam, direction > 0 ? 1.22 : 0.82, r.viewport.w / 2, r.viewport.h / 2);
 }
 
+/**
+ * A pinch across a rung either animates the live camera (Chromium, WebKit) or
+ * runs as frozen snapshots (Gecko), which never re-rasterises a scaled page.
+ */
+function galleryRung(r: ReaderState, animated: () => void, instant: () => void, beat: number) {
+	if (!cutScaledMotion() && !r.reduced) {
+		zoomBeat(r, beat);
+		animated();
+		return;
+	}
+	// Gecko (and a reduced-motion reader, as a fade) uses frozen snapshots; a
+	// renderer without the View Transition API falls back to the one-frame cut.
+	changeGalleryScene(r, instant, beat);
+}
+
 export function zoomAround(r: ReaderState, factor: number, x: number, y: number) {
 	// Whatever this pinch ends up doing — a jump, opening the gallery, closing
 	// it — rides the pinch's own beat, not the page-turn one. Opening a page is
 	// the long throw, so it gets the longer beat.
-	zoomBeat(r, factor > 1 ? MOTION.zoomIn : MOTION.zoom);
+	const beat = factor > 1 ? MOTION.zoomIn : MOTION.zoom;
 	r.interacted = true;
 	r.clearEdge();
 	r.clearPull();
@@ -421,16 +441,18 @@ export function zoomAround(r: ReaderState, factor: number, x: number, y: number)
 		// Zooming in from the contact sheet opens the page under the pointer,
 		// not whichever page was open before the gallery.
 		const key = r.pageAt(x, y);
-		if (key) jumpTo(r, key, true);
-		else returnFromGallery(r, true);
+		const change = (instant: boolean) =>
+			key ? jumpTo(r, key, instant) : returnFromGallery(r, instant);
+		galleryRung(r, () => change(false), () => change(true), beat);
 		return;
 	}
 	// Zooming out from a page that is already whole is how the contact sheet
 	// is reached, on the wheel as well as on the button.
 	if (factor < 1 && !r.zoomed && !r.gallery) {
-		goShelf(r, true);
+		galleryRung(r, () => goShelf(r), () => goShelf(r, true), beat);
 		return;
 	}
+	zoomBeat(r, beat);
 	zoomTo(r, r.cam, factor, x, y, false);
 }
 

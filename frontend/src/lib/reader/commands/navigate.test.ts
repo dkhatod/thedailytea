@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PLACED } from '../../server/fixtures';
 import { ReaderState } from '../state.svelte';
-import { onGallery, zoomAround } from './navigate';
+import { goShelf, onGallery, returnFromGallery, zoomAround } from './navigate';
+import { cutScaledMotion } from './magazineScene';
 import { openAtDefault } from './camera';
 import type { EditionPageData } from '../../layout/types';
 
@@ -21,27 +22,26 @@ function reader() {
 }
 
 /**
- * The Firefox finding: a pinch that changes rung must not animate the camera
- * or the desk. The scaled pages re-rasterise every frame there, which reads as
- * jitter. A discrete move (the toolbar button) keeps its glide.
+ * A pinch across the gallery rung rides the zoom beat on every engine; the
+ * reader chose the animated move, including on Gecko. `instant` remains the
+ * one-frame fallback for an engine that cannot afford it (RULE-009).
  */
 describe('a pinch across the gallery rung', () => {
-	it('opens the gallery without a camera or desk animation', () => {
+	it('opens the gallery with the camera and desk animation', () => {
 		const r = reader();
 		openAtDefault(r);
 		expect(r.zoomed).toBe(false);
 		expect(r.gallery).toBe(false);
 		zoomAround(r, 0.8, r.viewport.w / 2, r.viewport.h / 2);
 		expect(r.gallery).toBe(true);
-		expect(r.animating).toBe(false);
-		expect(r.glide).toBe(false);
+		expect(r.animating).toBe(true);
+		expect(r.glide).toBe(true);
 	});
 
-	it('returns from the gallery without one too', () => {
+	it('returns from the gallery with the same animation', () => {
 		const r = reader();
 		onGallery(r);
 		expect(r.gallery).toBe(true);
-		// The button's own glide has had its moment; a pinch starts clean.
 		r.stopMotion();
 		r.animating = false;
 		r.glide = false;
@@ -50,15 +50,55 @@ describe('a pinch across the gallery rung', () => {
 		r.pageAt = () => null;
 		zoomAround(r, 1.2, 0, 0);
 		expect(r.gallery).toBe(false);
+		expect(r.animating).toBe(true);
+		expect(r.glide).toBe(true);
+	});
+
+	it('can still change rung in one frame when asked', () => {
+		const r = reader();
+		goShelf(r, true);
+		expect(r.gallery).toBe(true);
+		expect(r.animating).toBe(false);
+		expect(r.glide).toBe(false);
+
+		r.stopMotion();
+		returnFromGallery(r, true);
+		expect(r.gallery).toBe(false);
 		expect(r.animating).toBe(false);
 		expect(r.glide).toBe(false);
 	});
+});
 
-	it('leaves the toolbar button its glide', () => {
-		const r = reader();
-		onGallery(r);
-		expect(r.gallery).toBe(true);
-		expect(r.animating).toBe(true);
-		expect(r.glide).toBe(true);
+describe('the Gecko path', () => {
+	it('detects Gecko by capability, not user-agent', () => {
+		const original = Object.getOwnPropertyDescriptor(globalThis, 'CSS');
+		const stub = (supports: (p: string) => boolean) =>
+			Object.defineProperty(globalThis, 'CSS', { value: { supports }, configurable: true });
+		try {
+			// Chromium and WebKit reject the property.
+			stub(() => false);
+			expect(cutScaledMotion()).toBe(false);
+			stub((property) => property === '-moz-appearance');
+			expect(cutScaledMotion()).toBe(true);
+		} finally {
+			if (original) Object.defineProperty(globalThis, 'CSS', original);
+			else Reflect.deleteProperty(globalThis, 'CSS');
+		}
+	});
+
+	it('cuts in one frame where the View Transition API is missing', () => {
+		const original = Object.getOwnPropertyDescriptor(globalThis, 'CSS');
+		try {
+			Object.defineProperty(globalThis, 'CSS', { value: { supports: () => true }, configurable: true });
+			const r = reader();
+			openAtDefault(r);
+			zoomAround(r, 0.8, r.viewport.w / 2, r.viewport.h / 2);
+			expect(r.gallery).toBe(true);
+			expect(r.animating).toBe(false);
+			expect(r.glide).toBe(false);
+		} finally {
+			if (original) Object.defineProperty(globalThis, 'CSS', original);
+			else Reflect.deleteProperty(globalThis, 'CSS');
+		}
 	});
 });

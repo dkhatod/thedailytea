@@ -31,18 +31,17 @@ export const MOTION = {
 	/** A sheet stepping back or arriving at a focus change. */
 	fade: 240,
 	/**
-	 * A pinch settling onto its fit. Shorter than a turn on purpose: a gesture
-	 * the fingers are still touching should answer quickly, and the 480 ms turn
-	 * beat left the zoom drifting a third of a pixel a frame for its last
-	 * 300 ms, which reads as a stall rather than a landing.
+	 * A pinch settling onto its fit, and the rung change it starts. Kept slower
+	 * than a turn: the camera is travelling, not swapping a page. Firefox never
+	 * runs this beat — it cuts (see renderer.ts).
 	 */
-	zoom: 260,
+	zoom: 420,
 	/**
 	 * Zooming *in* off the contact sheet is a much longer throw than zooming
 	 * out of a fitted page — it opens one thumbnail to a whole page — so it gets
 	 * a longer beat. One duration for both made the opening feel like a cut.
 	 */
-	zoomIn: 420
+	zoomIn: 600
 } as const;
 
 /**

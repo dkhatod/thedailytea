@@ -356,12 +356,44 @@
 	}
 	:global(::view-transition-group(magazine)),
 	:global(::view-transition-old(magazine)),
-	:global(::view-transition-new(magazine)),
-	:global(::view-transition-new(root)) {
+	:global(::view-transition-new(magazine)) {
 		animation: none;
 	}
-	:global(::view-transition-old(root)) {
+	/* The magazine scene shows the destination immediately; the gallery must
+	   not, or the finished contact sheet flashes before the pages arrive. */
+	:global(html[data-vt-magazine]::view-transition-old(root)) {
 		display: none;
+	}
+	:global(html[data-vt-magazine]::view-transition-new(root)) {
+		animation: none;
+	}
+	/* The default crossfade blends with plus-lighter, which brightens two
+	   opaque paper sheets into a white flash. Keep the dissolve neutral. */
+	:global(::view-transition-old(*)),
+	:global(::view-transition-new(*)) {
+		mix-blend-mode: normal;
+	}
+	/* Every sheet is named (SheetGallery), so Gecko snapshots each page where
+	   it is and morphs it into its gallery slot: the Chrome move, on images.
+	   The duration and curve come from the command that starts the scene. */
+	:global(::view-transition-group(*)) {
+		animation-duration: var(--vt-duration, var(--motion-zoom));
+		animation-timing-function: var(--vt-ease, var(--motion-zoom-ease));
+	}
+	:global(::view-transition-old(*)),
+	:global(::view-transition-new(*)) {
+		animation-duration: var(--vt-duration, var(--motion-zoom));
+		animation-timing-function: var(--vt-ease, var(--motion-zoom-ease));
+	}
+	/* Reduced motion: the pages arrive, only the dissolve moves. */
+	:global(html[data-vt-reduce]::view-transition-group(*)) {
+		animation: none;
+	}
+	:global(html[data-vt-reduce]::view-transition-old(*)),
+	:global(html[data-vt-reduce]::view-transition-new(*)) {
+		/* These pseudo-elements inherit from the document, where the reader's
+		   --motion-* family does not exist. Read the beat the command sets. */
+		animation-duration: var(--vt-fade, 240ms);
 	}
 	.world {
 		position: absolute;
