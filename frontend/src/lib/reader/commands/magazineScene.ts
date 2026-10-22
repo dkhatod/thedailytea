@@ -76,26 +76,33 @@ export function changeGalleryScene(r: ReaderState, update: () => void, duration:
 
 type PaperRect = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
 
-const position = (rect: PaperRect, offset: number, easing = 'linear') => ({
-	offset, easing, width: `${rect.width}px`, height: `${rect.height}px`,
-	transform: `translate(${rect.left}px, ${rect.top}px)`
-});
+type PaperAnimation = {
+	animate: HTMLElement['animate'];
+	position: (rect: PaperRect, offset: number, easing?: string) => Keyframe;
+};
+
+// Two halves of the ordinary leaf's quadratic turn (flipEased), split at
+// its fastest point. Restarting a full ease on each face stalls at the spine.
+const TURN_IN = 'cubic-bezier(.333333,0,.666667,.333333)';
+const TURN_OUT = 'cubic-bezier(.333333,.666667,.666667,1)';
 
 /** Two explicit beats on captured images, not a live book or a camera tween. */
 function closeCover(
-	animate: HTMLElement['animate'], source: PaperRect, destination: PaperRect, duration: number,
+	{ animate, position }: PaperAnimation, source: PaperRect, destination: PaperRect, duration: number,
 	finished: boolean, narrow: boolean, viewportWidth: number
 ) {
 	const timing = { duration, easing: 'linear', fill: 'both' as const };
 	const settle = 'cubic-bezier(.22,.8,.24,1)';
-	const fold = 'cubic-bezier(.32,0,.22,1)';
 
 	// DOMRect stores its dimensions in prototype getters, so spreading it
 	// drops top/width/height and makes the middle geometry frames invalid.
 	const closed = { top: source.top, width: source.width, height: source.height,
 		left: source.left + (finished || narrow ? 0 : source.width) };
 	const geometry = finished
-		? [position(closed, 0), position(closed, 0.60, settle), position(destination, 1)]
+		// The finished book exits over its first 55% (594 ms of 1080) while
+		// the cover starts centering at 45% (565 ms of 1080), instead of the
+		// book exiting over 61% and the cover holding to 60%.
+		? [position(closed, 0), position(closed, 0.45), position(destination, 1)]
 		: [position(source, 0), position(source, 0.32), position(closed, 0.321),
 			position(closed, 0.64), position(closed, 0.72, settle), position(destination, 1)];
 	animate(geometry, { ...timing, pseudoElement: '::view-transition-group(magazine-leaf)' });
@@ -105,15 +112,17 @@ function closeCover(
 		const away = Math.max(viewportWidth, source.width * 3);
 		animate([
 			{ offset: 0, opacity: 1, transform: 'translate(0, 0) rotate(0deg)', easing: 'cubic-bezier(.38,0,.55,1)' },
-			{ offset: 0.61, opacity: 1, transform: `translate(${away}px, 32px) rotate(7deg)` },
+			{ offset: 0.55, opacity: 1, transform: `translate(${away}px, 32px) rotate(7deg)` },
 			{ offset: 1, opacity: 0, transform: `translate(${away}px, 32px) rotate(7deg)` }
 		], { ...timing, pseudoElement: '::view-transition-old(magazine-finished)' });
 		animate([{ opacity: 1 }, { opacity: 1 }], { ...timing, pseudoElement: '::view-transition-new(magazine-leaf)' });
 	} else {
+		animate([position(closed, 0), position(closed, 1)],
+			{ ...timing, pseudoElement: '::view-transition-group(magazine-under)' });
 		// Both opaque faces meet at one spine. Only the invisible edge-on
 		// handoff changes the group's side; the under-page never drifts.
 		animate([
-			{ offset: 0, opacity: 1, transform: 'perspective(9000px) rotateY(0deg)', easing: fold },
+			{ offset: 0, opacity: 1, transform: 'perspective(9000px) rotateY(0deg)', easing: TURN_IN },
 			{ offset: 0.319, opacity: 1, transform: 'perspective(9000px) rotateY(90deg)' },
 			{ offset: 0.32, opacity: 0, transform: 'perspective(9000px) rotateY(90deg)' },
 			{ offset: 1, opacity: 0, transform: 'perspective(9000px) rotateY(90deg)' }
@@ -122,7 +131,7 @@ function closeCover(
 		animate([
 			{ offset: 0, opacity: 0, transform: 'perspective(9000px) rotateY(-90deg)' },
 			{ offset: 0.32, opacity: 0, transform: 'perspective(9000px) rotateY(-90deg)' },
-			{ offset: 0.321, opacity: 1, transform: 'perspective(9000px) rotateY(-90deg)', easing: fold },
+			{ offset: 0.321, opacity: 1, transform: 'perspective(9000px) rotateY(-90deg)', easing: TURN_OUT },
 			{ offset: 0.64, opacity: 1, transform: 'perspective(9000px) rotateY(0deg)' },
 			{ offset: 1, opacity: 1, transform: 'perspective(9000px) rotateY(0deg)' }
 		].map(frame => ({ ...frame, transformOrigin: 'left center' })),
@@ -130,7 +139,7 @@ function closeCover(
 	}
 	for (const name of ['magazine', 'magazine-under']) {
 		animate(finished
-			? [{ opacity: 1 }, { offset: 0.64, opacity: 0 }, { opacity: 0 }]
+			? [{ opacity: 1 }, { offset: 0.55, opacity: 1 }, { opacity: 0 }]
 			: [{ opacity: 1 }, { offset: 0.64, opacity: 1 }, { offset: 0.641, opacity: 0 }, { opacity: 0 }],
 			{ ...timing, pseudoElement: `::view-transition-old(${name})` });
 		animate([{ opacity: 1 }, { opacity: 1 }],
@@ -140,7 +149,7 @@ function closeCover(
 
 /** Align the closed book first, then open around a stationary spine. */
 function openCover(
-	animate: HTMLElement['animate'], source: PaperRect, destination: PaperRect,
+	{ animate, position }: PaperAnimation, source: PaperRect, destination: PaperRect,
 	duration: number, dir: Direction, narrow: boolean
 ) {
 	const timing = { duration, easing: 'linear', fill: 'both' as const };
@@ -158,7 +167,7 @@ function openCover(
 	const rotate = (degrees: number) => `perspective(9000px) rotateY(${degrees}deg)`;
 	animate([
 		{ offset: 0, opacity: 1, transform: rotate(0) },
-		{ offset: 0.24, opacity: 1, transform: rotate(0), easing: MOVE_EASE },
+		{ offset: 0.24, opacity: 1, transform: rotate(0), easing: TURN_IN },
 		{ offset: 0.619, opacity: 1, transform: rotate(angle) },
 		{ offset: 0.62, opacity: 0, transform: rotate(angle) },
 		{ offset: 1, opacity: 0, transform: rotate(angle) }
@@ -167,7 +176,7 @@ function openCover(
 	animate([
 		{ offset: 0, opacity: 0, transform: rotate(-angle) },
 		{ offset: 0.62, opacity: 0, transform: rotate(-angle) },
-		{ offset: 0.621, opacity: 1, transform: rotate(-angle), easing: MOVE_EASE },
+		{ offset: 0.621, opacity: 1, transform: rotate(-angle), easing: TURN_OUT },
 		{ offset: 1, opacity: 1, transform: rotate(0) }
 	].map(frame => ({ ...frame, transformOrigin: narrow || dir < 0 ? 'left center' : 'right center' })),
 	{ ...timing, pseudoElement: '::view-transition-new(magazine-leaf)' });
@@ -198,6 +207,17 @@ export function changeMagazineScene(r: ReaderState, update: () => void, dir: Dir
 		animations.push(animation);
 		return animation;
 	};
+	const paper: PaperAnimation = {
+		animate,
+		position: (rect, offset, easing = 'linear') => ({
+			offset, easing,
+			transform: `translate(${rect.left}px, ${rect.top}px) scale(${rect.width / r.pageSize.w}, ${rect.height / r.pageSize.h})`
+		})
+	};
+	// Fixed-size images move only through compositor transforms. Animating
+	// the group dimensions puts every centering frame back through layout.
+	root.style.setProperty('--vt-paper-width', `${r.pageSize.w}px`);
+	root.style.setProperty('--vt-paper-height', `${r.pageSize.h}px`);
 	const closing = !r.cover;
 	const finished = closing && dir > 0;
 	const duration = closing ? (finished ? MOTION.coverFinish : MOTION.coverClose) : FLIP_DURATION_MS;
@@ -229,6 +249,8 @@ export function changeMagazineScene(r: ReaderState, update: () => void, dir: Dir
 		if (r.scene?.transition !== transition) return;
 		r.scene = null;
 		delete root.dataset.vtMagazine;
+		root.style.removeProperty('--vt-paper-width');
+		root.style.removeProperty('--vt-paper-height');
 		root.style.removeProperty('--vt-duration');
 		root.style.removeProperty('--vt-ease');
 	};
@@ -242,10 +264,10 @@ export function changeMagazineScene(r: ReaderState, update: () => void, dir: Dir
 			`.magazine-book > .book-page.${!closing && !r.narrow && dir > 0 ? 'left' : 'right'}`
 		)?.getBoundingClientRect();
 		if (closing && source && destination) {
-			closeCover(animate, source, destination, duration, finished, r.narrow, r.viewport.w);
+			closeCover(paper, source, destination, duration, finished, r.narrow, r.viewport.w);
 			return;
 		}
-		if (source && destination) openCover(animate, source, destination, duration, dir, r.narrow);
+		if (source && destination) openCover(paper, source, destination, duration, dir, r.narrow);
 	}).catch(() => {
 		// A background tab or an interrupted capture can skip the animation;
 		// its update still runs, so navigation does not depend on a snapshot.
