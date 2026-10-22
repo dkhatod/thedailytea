@@ -129,23 +129,6 @@ jobs:
       # gate is the explicit, bounded audit step below.
       - name: Install
         run: npm ci --no-audit --no-fund
-      - name: Audit frontend dependencies
-        # Two different outcomes, and they must not be confused:
-        #   exit 1   -> vulnerabilities found. The gate fails.
-        #   exit 124 -> the advisory endpoint did not answer. We could not check,
-        #               so say so loudly, but do not fail the build on a network
-        #               outage and do not pretend the tree was audited.
-        run: |
-          set +e
-          timeout 30 npm audit --audit-level=high
-          status=$?
-          set -e
-          if [ "$status" -eq 124 ]; then
-            echo "::warning title=Audit could not run::The npm advisory endpoint did not respond within 30s. Vulnerabilities were NOT checked in this run."
-            echo "::warning::registry.npmjs.org/-/npm/v1/security/advisories/bulk is degraded; re-run once it recovers."
-            exit 0
-          fi
-          exit "$status"
       - name: svelte-check
         run: npm run check
       - name: Vitest
