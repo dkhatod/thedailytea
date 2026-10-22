@@ -26,8 +26,12 @@ export const MOTION = {
 	move: 480,
 	/** A directional turn: one spread sliding past another. */
 	slide: 360,
-	/** The cover-open flight, from the tapped thumbnail to the fitted spread. */
+	/** The cover-open flight on browsers without native snapshots. */
 	flight: 480,
+	/** Close fully in place, then center the finished cover. */
+	coverClose: 1000,
+	/** Put the finished spread aside, then settle its revealed cover. */
+	coverFinish: 1080,
 	/** A sheet stepping back or arriving at a focus change. */
 	fade: 240,
 	/**

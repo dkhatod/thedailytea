@@ -33,7 +33,7 @@ const MODE_LABEL: Record<ReaderMode, string> = {
 	single: 'Single page'
 };
 
-/** A pending cover-to-page open, running after the thumbnail zoom settles. */
+/** Finish an owned cover scene before a new reader command takes over. */
 export function cancelCoverOpen(r: ReaderState) {
 	r.settleScene();
 	r.cancel('coverOpen');
@@ -116,13 +116,9 @@ export function goShelf(r: ReaderState, instant = false) {
 
 export function returnFromGallery(r: ReaderState, instant = false) {
 	if (r.mode === 'magazine') {
-		changeMagazineScene(r, () => {
-			r.gi = Math.min(r.lastFocusIndex, Math.max(0, r.desk.groups.length - 1));
-			r.cover = false;
-			r.stop = 'group';
-			r.clearEdge();
-			setCamera(r, r.frameGroup(r.gi));
-		});
+		const group = Math.min(r.lastFocusIndex, Math.max(0, r.desk.groups.length - 1));
+		const page = r.spreadPages(group).find((ref): ref is number => typeof ref === 'number');
+		if (page !== undefined) openFromCover(r, page);
 		return;
 	}
 	if (!instant) r.beginGlide();
@@ -293,57 +289,26 @@ export function returnJump(r: ReaderState) {
 // ---- the cover ------------------------------------------------------------
 
 export function openFromCover(r: ReaderState, index: number, el?: HTMLElement | null) {
-	const target = r.groupFor(index);
+	const key = r.pages[index]?.key;
+	if (!key) return;
 	cancelCoverOpen(r);
 	r.settleHero();
-	const open = () => {
-		r.cancel('coverOpen');
-		if (!r.cover) return;
-		if (target === 0) {
-			// Choosing page 1 is opening the magazine, so the cover folds onto
-			// the title opening instead of cutting to it.
-			turn(r, 1);
-			return;
-		}
-		if (!el || r.reduced) {
-			// Any later page is a jump, and a jump does not pretend to be a turn.
-			r.cover = false;
-			r.stop = 'group';
-			r.gi = target;
-			r.clearEdge();
-			r.clearPull();
-			requestAnimationFrame(() => moveTo(r, r.frameGroup(r.gi)));
-			return;
-		}
-		// The joined spread flies from the zoomed thumbnail to its fitted
-		// spread; the real sheets take over where it lands.
-		flyOpen(r, index, target, el);
-	};
-	if (!el || r.reduced) {
-		open();
+	if (typeof document !== 'undefined' && typeof document.startViewTransition === 'function') {
+		// One flight from the real thumbnail to the real reading page in every
+		// engine. The previous path spent 480 ms enlarging the entire cover,
+		// then mounted a second copy of the spread for another 480 ms flight.
+		changeGalleryScene(r, () => landOnPage(r, key, true), MOTION.zoomIn);
 		return;
 	}
-	// The tap opens in two steps: the camera first zooms into the tapped
-	// thumbnail, so the cover opens out of the page the reader chose
-	// instead of cutting from the whole cover to one spread. The zoom
-	// deliberately ignores the normal ceiling — a thumbnail is far below
-	// the fitted cover, so the ceiling would leave it half opened.
-	const rect = el.getBoundingClientRect();
-	const hostRect = r.host?.getBoundingClientRect();
-	const cx = rect.left + rect.width / 2 - (hostRect?.left ?? 0);
-	const cy = rect.top + rect.height / 2 - (hostRect?.top ?? 0);
-	const worldW = rect.width / r.cam.s;
-	if (worldW <= 0) {
-		open();
-		return;
-	}
-	moveTo(r, anchorZoom(r.cam, r.viewport.w * 0.72 / (worldW * r.cam.s), { x: cx, y: cy }));
-	r.after('coverOpen', MOTION.move, open);
+	// Older Chromium/WebKit retain one immediate overlay flight; Gecko never
+	// scales live text, and reduced motion has no forced geometry animation.
+	if (el && !r.reduced && !cutScaledMotion()) flyOpen(r, index, r.groupFor(index), el);
+	else landOnPage(r, key, true);
 }
 
 /**
- * The second step of a cover tap: the joined spread — the tapped page and
- * its partner — flies from the zoomed thumbnail to the fitted spread. The
+ * A cover opening without the native snapshot API: the joined spread — the
+ * tapped page and its partner — flies directly from its thumbnail. The
  * world is veiled for the flight (the hero covers exactly where the spread
  * lands), so the cover-to-spread swap happens out of sight and the real
  * sheets take over in the same frame the flight ends.
@@ -407,7 +372,7 @@ export function zoom(r: ReaderState, direction: Direction) {
 	r.endZoomSession();
 	r.clearEdge();
 	r.clearPull();
-	if (direction > 0 && r.stop === 'shelf') {
+	if (direction > 0 && r.gallery) {
 		galleryRung(r, () => returnFromGallery(r), () => returnFromGallery(r, true), MOTION.zoomIn);
 		return;
 	}
@@ -425,8 +390,8 @@ export function zoom(r: ReaderState, direction: Direction) {
  * runs as frozen snapshots (Gecko), which never re-rasterises a scaled page.
  */
 function galleryRung(r: ReaderState, animated: () => void, instant: () => void, beat: number) {
-	// Magazine owns a stage-wide scene already; do not nest it inside a
-	// per-sheet gallery transition (its DOM has no named gallery sheets).
+	// Magazine chooses its own boundary scene or named-thumbnail opening;
+	// do not wrap either in a second native transition.
 	if (r.mode === 'magazine') {
 		animated();
 		return;
@@ -441,6 +406,17 @@ function galleryRung(r: ReaderState, animated: () => void, instant: () => void, 
 	changeGalleryScene(r, instant, beat);
 }
 
+/** Cover miniatures are DOM content, not sheets in the reading desk geometry. */
+function openCoverAt(r: ReaderState, x: number, y: number) {
+	const rect = r.host?.getBoundingClientRect();
+	const thumb = typeof document === 'undefined' ? null :
+		document.elementFromPoint(x + (rect?.left ?? 0), y + (rect?.top ?? 0))
+			?.closest<HTMLElement>('.cover .thumb');
+	const index = thumb ? Array.from(r.host?.querySelectorAll('.cover .thumb') ?? []).indexOf(thumb) : -1;
+	if (index >= 0) openFromCover(r, index, thumb);
+	else returnFromGallery(r);
+}
+
 export function zoomAround(r: ReaderState, factor: number, x: number, y: number) {
 	// Whatever this pinch ends up doing — a jump, opening the gallery, closing
 	// it — rides the pinch's own beat, not the page-turn one. Opening a page is
@@ -449,6 +425,12 @@ export function zoomAround(r: ReaderState, factor: number, x: number, y: number)
 	r.interacted = true;
 	r.clearEdge();
 	r.clearPull();
+	if (factor > 1 && r.mode === 'magazine' && r.cover) {
+		r.zoomStop = true;
+		r.endZoomSession();
+		openCoverAt(r, x, y);
+		return;
+	}
 	if (factor > 1 && r.stop === 'shelf') {
 		// Zooming in from the contact sheet opens the page under the pointer,
 		// not whichever page was open before the gallery.
@@ -478,6 +460,10 @@ export function toggleZoomAt(r: ReaderState, x: number, y: number) {
 	r.endZoomSession();
 	r.clearEdge();
 	r.clearPull();
+	if (r.mode === 'magazine' && r.cover) {
+		openCoverAt(r, x, y);
+		return;
+	}
 	if (r.zoomed) {
 		r.clearEdge();
 		moveTo(r, r.frameCurrent());
@@ -550,7 +536,7 @@ export function turn(r: ReaderState, dir: Direction) {
 	const target = flipTarget(r.geom, r.pos(), r.cam, dir);
 	r.lastFocusIndex = Math.max(0, target.to);
 	if (target.from === -1 || target.to === -1) {
-		changeMagazineScene(r, () => applyFlipLanding(r, target.to));
+		changeMagazineScene(r, () => applyFlipLanding(r, target.to), dir);
 		return;
 	}
 	if (r.reduced) {

@@ -549,7 +549,7 @@ test('magazine: the gallery is the cover, and it opens onto a page', async ({ pa
 	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
 });
 
-test('magazine: a cover tap flies the joined spread open onto its page', async ({
+test('magazine: a cover tap opens its real spread in one snapshot flight', async ({
 	page,
 	baseURL
 }) => {
@@ -561,18 +561,13 @@ test('magazine: a cover tap flies the joined spread open onto its page', async (
 	await expect(page.locator('.range')).toHaveText('Cover', { timeout: 2500 });
 	await expect(page.locator('.thumb')).toHaveCount(5);
 
-	// The tap zooms into the thumbnail, then the joined spread flies from it
-	// to the fitted spread. The world is veiled for the flight, so the
-	// cover-to-spread swap happens out of sight.
+	// Native images travel directly from the thumbnails to the actual spread;
+	// there is no preliminary cover enlargement or duplicate rendering overlay.
 	await page.locator('.thumb', { hasText: 'B1' }).click();
-	await expect(page.locator('.cover-zoom')).toBeVisible({ timeout: 2500 });
-	await expect(page.locator('.world')).toHaveClass(/is-veiled/);
-	// The hero carries both pages: the tapped page and its partner.
-	await expect(page.locator('.cover-zoom .placed-sheet')).toHaveCount(2);
-
-	// The flight lands on the paired spread; the world takes over un-veiled.
-	await expect(page.locator('.cover-zoom')).toHaveCount(0, { timeout: 2500 });
-	await expect(page.locator('.world')).not.toHaveClass(/is-veiled/);
+	await expect(page.locator('html')).toHaveAttribute('data-vt-cover-zoom');
+	await expect(page.locator('.cover-zoom')).toHaveCount(0);
+	await expect(page.locator('.world')).not.toHaveClass(/is-veiled|smooth/);
+	await expect(page.locator('html')).not.toHaveAttribute('data-vt-cover-zoom');
 	await expect(page.locator('.range')).toHaveText('A2–B1');
 	await expect(page.locator('.magazine-book .book-page')).toHaveCount(2);
 });
