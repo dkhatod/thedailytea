@@ -341,6 +341,36 @@
 		overflow-x: hidden;
 	}
 
+	/* Keep scene layout and light overlays with their owner markup, not DemoPaper. */
+	.shade,
+	.glow {
+		position: fixed;
+		inset: 0;
+		width: 100vw;
+		height: 100vh;
+		pointer-events: none;
+		z-index: 40;
+	}
+
+	.shade {
+		mix-blend-mode: multiply;
+	}
+
+	.glow {
+		mix-blend-mode: screen;
+		z-index: 41;
+	}
+
+	.scene {
+		position: relative;
+		min-height: 100vh;
+		padding: 40px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		overflow: hidden;
+	}
+
 	/* Stage & sheets */
 	.stage {
 		position: relative;
