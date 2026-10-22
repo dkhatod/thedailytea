@@ -662,7 +662,10 @@ test.describe('narrow screen', () => {
 		await expect(page.locator('.reader-surface')).toHaveAttribute('data-mode', 'single');
 		await expect(page.locator('.range')).toHaveText('A1');
 		const bar = await page.locator('.reader-bar').evaluate((element) => element.clientHeight);
-		expect(bar).toBeLessThan(100);
+		// Two rows, not an exact height: Linux and macOS resolve the same font
+		// stack to different line boxes, and CI measured 115px against a 100px
+		// bound. A third row would land near 170, so 160 still discriminates.
+		expect(bar).toBeLessThan(160);
 		const overflow = await page.evaluate(
 			() => document.documentElement.scrollWidth - window.innerWidth
 		);
