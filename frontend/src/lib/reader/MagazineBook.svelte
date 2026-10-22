@@ -54,9 +54,10 @@
 {/snippet}
 
 {#if flip}
-	{@const angle = narrow
-		? -180 * (flip.dir > 0 ? flip.p : 1 - flip.p)
-		: -180 * flip.p * (flip.dir > 0 ? 1 : -1)}
+	<!-- Both directions use the same spine and two-sided leaf. Backward starts
+	     folded left (back/current page visible), then reveals the front. -->
+	{@const progress = flip.dir > 0 ? flip.p : 1 - flip.p}
+	{@const angle = -180 * progress}
 	{@const lift = Math.sin(Math.PI * flip.p) * 6}
 	{@const frontSide = Math.abs(angle) <= 90}
 	<div
@@ -75,29 +76,29 @@
 		{#if !narrow}
 			<div
 				class="page-shade left"
-				style="opacity: {flip.p > 0.5 ? Math.sin(Math.PI * ((flip.p - 0.5) / 0.5)) * 0.6 : 0};"
+				style="opacity: {progress > 0.5 ? Math.sin(Math.PI * ((progress - 0.5) / 0.5)) * 0.6 : 0};"
 			></div>
 		{/if}
 		<div
 			class="page-shade right"
-			style="opacity: {flip.p < 0.5 ? Math.sin(Math.PI * (flip.p / 0.5)) * 0.6 : 0};"
+			style="opacity: {progress < 0.5 ? Math.sin(Math.PI * (progress / 0.5)) * 0.6 : 0};"
 		></div>
 		<div
 			class="leaf"
-			style="left: {narrow ? 0 : flip.dir > 0 ? pageSize.w : 0}px; width: {pageSize.w}px; height: {pageSize.h}px; transform-origin: {narrow ? 'left' : flip.dir > 0 ? 'left' : 'right'} center; transform: translateZ({lift}px) rotateY({angle}deg);"
+			style="left: {narrow ? 0 : pageSize.w}px; width: {pageSize.w}px; height: {pageSize.h}px; transform-origin: left center; transform: translateZ({lift}px) rotateY({angle}deg);"
 		>
 			<div class="face front" style="visibility: {frontSide ? 'visible' : 'hidden'};">
 				{@render pageFace(flip.front)}
 				<span
 					class="face-shade"
-					style="opacity: {Math.min(1, flip.p / 0.5) * 0.5};"
+					style="opacity: {Math.min(1, progress / 0.5) * 0.5};"
 				></span>
 			</div>
 			<div class="face back" style="visibility: {frontSide ? 'hidden' : 'visible'};">
 				{@render pageFace(flip.back)}
 				<span
 					class="face-shade"
-					style="opacity: {(1 - Math.min(1, flip.p / 0.5)) * 0.55};"
+					style="opacity: {Math.min(1, (1 - progress) / 0.5) * 0.55};"
 				></span>
 			</div>
 		</div>

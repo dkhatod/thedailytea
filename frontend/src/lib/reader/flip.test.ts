@@ -118,6 +118,15 @@ describe('stepFlip', () => {
 		expect(step.underLeft).toBe(9);
 	});
 
+	it('keeps the resting pages unchanged until the leaf is fully flat', () => {
+		for (const dir of [1, -1] as const) {
+			const step = stepFlip(leaf({ dir, front: 2, back: 3, underLeft: 0, underRight: 1 }), 0, 0.9);
+			expect(step.underLeft).toBe(0);
+			expect(step.underRight).toBe(1);
+			expect(step.landed).toBe(false);
+		}
+	});
+
 	it('swaps the under pages only once', () => {
 		const first = stepFlip(leaf({ dir: 1, back: 1, underLeft: 0, landed: true }), 0, 1);
 		expect(first.underLeft).toBe(1);

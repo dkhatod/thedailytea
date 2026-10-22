@@ -96,9 +96,8 @@ export function flipEased(v: number): number {
 
 /**
  * Advance a leaf that is already partway through its turn. The swap happens
- * once the leaf is on its way home: it lies exactly on the page it landed on,
- * and that page takes over underneath so the two planes stop fighting at
- * 180deg.
+ * only when the leaf is flat. Swapping at .88 exposed a second copy around
+ * the still-angled leaf; the settled spread takes over at the final frame.
  */
 export function stepFlip(flip: Flip, fromP: number, eased: number): {
 	p: number;
@@ -107,7 +106,7 @@ export function stepFlip(flip: Flip, fromP: number, eased: number): {
 	underRight: PageRef;
 } {
 	const p = fromP + (1 - fromP) * eased;
-	const landed = flip.landed || p > 0.88;
+	const landed = flip.landed || p >= 1;
 	return {
 		p,
 		landed,
