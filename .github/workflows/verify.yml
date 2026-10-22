@@ -82,13 +82,25 @@ jobs:
       - name: Install
         run: uv sync --locked
       # Node exists here only for `make docs-drift`, which shells out to
-      # `npx -y openapi-typescript@7.13.0`. That version is not a devDependency,
-      # so npx fetches it: without the npm cache restored above it downloads from
-      # the registry on every run, and took four minutes while that registry was
-      # degraded. The tree itself is not needed here — svelte-check belongs to
-      # the frontend job — so this stays a cache warm, not an npm ci.
+      # `npx -y openapi-typescript@7.13.0`. That version cannot be a
+      # devDependency: it peer-requires typescript@^5 and this project is on
+      # typescript@^6, so pinning it would need --legacy-peer-deps, which is not
+      # a thing to force on a client generator. npx therefore fetches it, and the
+      # npm cache restored above is what makes that instant. The tree itself is
+      # not needed here — svelte-check belongs to the frontend job — so this
+      # stays a cache warm, not an npm ci.
       - name: OpenAPI/client drift (regenerate, fail on diff; §10)
-        run: make docs-drift
+        # Bounded: on a cold cache the npx fetch hit a degraded registry and sat
+        # for four minutes. Fail in four minutes with a legible message instead,
+        # and note it — a timeout here means the fetch, not the drift.
+        run: |
+          timeout 240 make docs-drift || {
+            status=$?
+            if [ "$status" -eq 124 ]; then
+              echo "::error title=docs-drift timed out::The npx fetch for openapi-typescript did not complete in 240s. The drift check did not run."
+            fi
+            exit "$status"
+          }
       - name: Audit Python dependencies (pip-audit, PyPI CVEs)
         run: |
           # --no-emit-project drops the `-e .` line pip-audit cannot install;
