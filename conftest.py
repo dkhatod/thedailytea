@@ -1,4 +1,12 @@
-"""Shared setup for the harness test suite."""
+"""Repository-wide test setup.
+
+Lives at the root, not in harness/tests/, because pytest imports a conftest as
+part of its directory's module. `backend/tests/conftest.py` and
+`harness/tests/conftest.py` both resolved to `tests.conftest`, so running the
+two trees together raised "Plugin already registered under a different name"
+even though each passed alone. A root module is named `conftest` and cannot
+collide with either.
+"""
 
 import pytest
 
@@ -13,8 +21,7 @@ def _deterministic_git_identity(tmp_path_factory: pytest.TempPathFactory):
     machine has one; a CI runner does not, so `added_by` came out empty and
     validation reported a missing field instead of the real cause. Point git at
     a throwaway config so promotion, amend and usage tests see the same identity
-    everywhere. Autouse: any test that promotes is affected, and an opt-in would
-    rot the moment someone adds one more.
+    everywhere. Autouse: any test that promotes is affected.
     """
 
     base = tmp_path_factory.mktemp("gitconfig")
