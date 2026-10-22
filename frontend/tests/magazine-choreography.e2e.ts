@@ -46,6 +46,14 @@ for (const width of [1440, 390]) {
 		}));
 		const geometry = frames.find(animation => animation.pseudo === '::view-transition-group(magazine-leaf)' && animation.frames.length > 3);
 		expect(geometry, 'a separate centering beat must replace the simultaneous native geometry tween').toBeDefined();
+		// DOMRect dimensions are prototype getters, not enumerable own fields.
+		// A spread copy silently produced invalid middle keyframes.
+		for (const frame of geometry!.frames) {
+			expect(frame.width).toBeDefined();
+			expect(frame.height).toBeDefined();
+			expect(frame.transform).toBeDefined();
+			expect(`${frame.width} ${frame.height} ${frame.transform}`).not.toMatch(/undefined|NaN/);
+		}
 		const hold = geometry!.frames.find(frame => frame.offset === 0.72)!;
 		const closed = geometry!.frames.find(frame => frame.offset === 0.64)!;
 		expect(hold.transform).toBe(closed.transform);
@@ -82,6 +90,70 @@ for (const width of [1440, 390]) {
 		await page.evaluate(() => document.getAnimations().forEach(animation => animation.finish()));
 		await expect(page.locator('html')).not.toHaveAttribute('data-vt-magazine');
 		await expect(page.locator('.range')).toHaveText('Cover');
+	});
+}
+
+for (const width of [1440, 390]) for (const dir of [-1, 1] as const) {
+	test(`gallery opening keeps both faces on the same stationary spine (${width}px, ${dir})`, async ({ page, baseURL }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await magazine(page, baseURL);
+		await page.keyboard.press('ArrowLeft');
+		await expect(page.locator('html')).not.toHaveAttribute('data-vt-magazine');
+		await pauseNextScene(page);
+		await page.keyboard.press(dir > 0 ? 'ArrowRight' : 'ArrowLeft');
+		await expect(page.locator('html')).toHaveAttribute('data-scene-paused');
+		const poses = await page.evaluate(({ dir, width }) => {
+			const root = document.documentElement;
+			const under = document.querySelector(`.book-page.${width === 390 || dir > 0 ? 'right' : 'left'}`)!.getBoundingClientRect();
+			return [0.4, 0.8].map(progress => {
+				for (const animation of document.getAnimations()) {
+					if ((animation.effect as KeyframeEffect | null)?.pseudoElement) {
+						animation.currentTime = Number(animation.effect!.getTiming().duration) * progress;
+					}
+				}
+				const group = getComputedStyle(root, '::view-transition-group(magazine-leaf)');
+				const matrix = new DOMMatrixReadOnly(group.transform);
+				const w = parseFloat(group.width) * matrix.a;
+				// A screen-space group has no scale or moving transform origin.
+				const hinge = matrix.e + (width !== 390 && (dir > 0) === (progress > 0.62) ? w : 0);
+				const expected = width === 390 ? under.left : dir > 0 ? under.left : under.right;
+				const face = progress < 0.62 ? 'old' : 'new';
+				return { hinge, expected, scale: matrix.a,
+					opacity: Number(getComputedStyle(root, `::view-transition-${face}(magazine-leaf)`).opacity) };
+			});
+		}, { dir, width });
+		for (const pose of poses) {
+			expect(pose.scale).toBe(1);
+			expect(pose.hinge).toBeCloseTo(pose.expected, 0);
+			expect(pose.opacity, 'a paper face must remain opaque until the edge-on handoff').toBe(1);
+		}
+		await page.evaluate(() => document.getAnimations().forEach(animation => animation.finish()));
+		await expect(page.locator('html')).not.toHaveAttribute('data-vt-magazine');
+	});
+}
+
+for (const dir of [-1, 1] as const) {
+	test(`a completed close leaves no filled animations to corrupt reopening (${dir})`, async ({ page, baseURL }) => {
+		await magazine(page, baseURL);
+		if (dir > 0) {
+			await page.locator('.strip .tab').last().click();
+			await expect(page.locator('.world')).not.toHaveClass(/smooth/);
+		}
+		await pauseNextScene(page);
+		await page.keyboard.press(dir < 0 ? 'ArrowLeft' : 'ArrowRight');
+		await expect(page.locator('html')).toHaveAttribute('data-scene-paused');
+		await page.evaluate(() => document.getAnimations().forEach(animation => animation.finish()));
+		await expect(page.locator('html')).not.toHaveAttribute('data-vt-magazine');
+		const retained = () => page.evaluate(() => document.getAnimations().filter(animation =>
+			(animation.effect as KeyframeEffect | null)?.pseudoElement?.includes('magazine')).length);
+		expect(await retained(), 'filled WAAPI effects must not survive their snapshot scene').toBe(0);
+		await page.keyboard.press(dir < 0 ? 'ArrowRight' : 'ArrowLeft');
+		await expect(page.locator('html')).toHaveAttribute('data-scene-paused');
+		// Fresh input cancels this scene; cancellation must release its effects too.
+		await page.keyboard.press('Escape');
+		await page.evaluate(() => document.getAnimations().forEach(animation => animation.finish()));
+		await expect(page.locator('html')).not.toHaveAttribute('data-vt-magazine');
+		expect(await retained()).toBe(0);
 	});
 }
 

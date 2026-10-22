@@ -52,6 +52,13 @@ No new dependencies, backend changes, or redesign of ordinary magazine leaf turn
 - **Independent proof:** Browser rendering and animation probes validate the study; measured trace identifies whether the live reader stalls before or during the transition. User approval of the movement is required before keeping it in the reader.
 - **Exact request:** Implement the approved close-then-center, finished slide-away-to-cover, and continuous thumbnail-to-page opening. Investigate the reported lag without masking it with decorative motion; verify native animation progression and landing in Chromium/WebKit, and retain explicit Firefox coverage limits.
 
+## Rework Definition — boundary alignment
+- **Beyond the ask:** Scrub real native scenes and repeated close/open cycles, including interruption; endpoint-only tests cannot prove physical continuity. Preserve the approved finished-magazine slide.
+- **Raw material:** User reports disconnected first-back close and half-covered pages on both arrow reopen paths. Paused production Chromium captures reproduce a missing middle group position, retained filled WAAPI effects, and a spine that translates during the fold.
+- **Methods/tools:** Strengthen Playwright assertions before each fix; verify valid intermediate geometry, owned-effect cleanup, and shared stationary spine during opening. Inspect paused frames in Chromium/WebKit desktop and phone. Reuse snapshots and existing motion; no dependencies.
+- **Independent proof:** Native computed keyframes must contain valid dimensions at every beat, group/face matrices must share a hinge, and completed/cancelled effects must not survive to the next scene. Full unit/browser suites and repository gates, with explicit Firefox limits.
+- **Exact request:** Repair the existing first-page close and gallery-to-first/last opening so paper stays connected and no stale effect or moving hinge covers half the destination. Keep last-page-to-gallery choreography unchanged.
+
 ## Artifacts
 - `frontend/src/lib/reader/commands/navigate.ts`, `input.ts`: shared gallery gates, pointed thumbnail opening, direction forwarding.
 - `commands/magazineScene.ts`, `Reader.svelte`, `motion.ts`: owned two-beat close/center, frozen finished-book slide, explicit snapshot layers and short miniature handoff.
@@ -62,7 +69,7 @@ No new dependencies, backend changes, or redesign of ordinary magazine leaf turn
 - Local evidence: `harness-local/scratch/DK0060-{motion-red,pinch-red,motion-green,vitest,playwright-chromium,playwright-webkit,verify-full}.log`, paused closing/cover PNGs.
 - Captures: ab4c3e45-f5c7-473e-8908-d2aaada87d46 (input gate), 59d74f44-88a0-4dc6-b3f6-8493a6fffceb (snapshot stacking), 336e105b-1f32-4c8c-a3cc-76eaef7c4931 (occupied preview port).
 
-## Claims
+## Claims — earlier approved revision
 - kind: gate_passed
   command: uv run harness/bin/harness.py task update TASK-DK0060 --status READY_FOR_REVIEW
   result: Automatic make verify-fast passed on the final rework; no skip-verify used.
@@ -91,13 +98,34 @@ No new dependencies, backend changes, or redesign of ordinary magazine leaf turn
   command: cd frontend && npm run check && npm run build
   result: Final build passed; svelte-check 0 errors/0 warnings. Reader autofixer has no issues; existing lifecycle suggestions retained. Active LSP probe reported no errors (six confirmed clean; four unconfirmed), supplemented by svelte-check.
 
+## Claims — boundary alignment rework
+- kind: gate_passed
+  command: uv run harness/bin/harness.py task update TASK-DK0060 --status READY_FOR_REVIEW
+  result: Automatic make verify-fast passed on the final alignment fix; no skip-verify used. Log: harness-local/scratch/DK0060-alignment-gate.log.
+- kind: command_ran
+  command: cd frontend && npx playwright test --config harness-local/magazine.playwright.config.ts --workers=4
+  result: 88 complete Chromium browser cases passed on the final implementation; six new cases plus stronger intermediate close assertions.
+- kind: command_ran
+  command: cd frontend && BROWSER=webkit npx playwright test --config harness-local/magazine.playwright.config.ts tests/magazine-choreography.e2e.ts tests/magazine-motion.e2e.ts tests/gallery-scene.e2e.ts tests/pinch-motion.e2e.ts --workers=3
+  result: 41 focused WebKit behavioral cases passed. Not incoming-image visual evidence; see blockers.
+- kind: command_ran
+  command: make verify-full
+  result: Initial 180-second command exceeded its deadline in browser tests. A 360-second retry passed fast phases, full backend/harness (932 passed, six skipped), units (462 passed), then failed at occupied port 4173. No full-command pass. Isolated browser suites above passed separately.
+- kind: criterion_met
+  criterion: First close and both arrow openings preserve one connected spine, without stale close effects controlling a new opening.
+  evidence: Four initial geometry/lifecycle failures and four stationary-spine failures reproduced before fixes. All now pass. Paused Chromium desktop/phone frames inspected; first close keeps the under-page opaque until the cover is flat. Finished slide choreography is retained. Static review found no issues; not runtime evidence.
+- kind: command_ran
+  command: Active LSP probe of magazineScene.ts and magazine-choreography.e2e.ts; Reader Svelte autofixer
+  result: Both TypeScript files actively checked with no LSP errors. Existing auxiliary style warnings/hints remain; compiler check is clean. Reader autofixer has no issues, existing lifecycle suggestions retained; no Svelte component edited.
+
 ## Blockers
 - Literal full-command startup requires port 4173 to be free. Equivalent full Chromium suite passed on isolated port 4176; no user-owned process stopped.
 - Manual Firefox check remains required: Playwright Firefox launch is unavailable in this environment. No Firefox frame-pacing claim.
+- Manual Safari visual check also required: automated WebKit screenshots omit incoming View Transition images despite correct computed styles. A minimal standalone green OLD → red NEW named-box crossfade has the same missing-new-image result. Root stacking, named-stage and perspective probes did not resolve this; no speculative product workaround shipped.
 
 ## Terminal Status
-- **Current state:** DONE — approved rework implemented and added to PR #59; automatic fast gate and final browser/unit verification passed.
-- **Next action:** Review PR #59 and manually check Firefox on target hardware. No merge requested.
+- **Current state:** DONE — boundary alignment followup added to PR #59; automatic fast gate, complete Chromium and focused WebKit behavioral suites passed.
+- **Next action:** Review PR #59 and manually check Safari/Firefox on target hardware. No merge requested.
 - **PR:** https://github.com/dkhatod/thedailytea/pull/59
 - **Merge commit:** None.
 
@@ -106,6 +134,13 @@ No new dependencies, backend changes, or redesign of ordinary magazine leaf turn
 - 2026-10-22: User: “I like them all implement.” All three study motions approved. Timing investigation subagent exceeded its 240-second deadline without returning findings; direct Chromium probes then measured the old two-stage ~1 s opening and the new one-flight path.
 - 2026-10-22: Rework regressions first failed: six choreography cases, two Chrome/WebKit input commands, desk-over-sheet stacking, long miniature ghosting, and both ordinary wheel-tail scenes. Fixed the source paths rather than just their endpoints. Snapshot frame width assertions include captured ancestor scale; visual scrubbing uses one shared scene clock, not independent progress for animations of different duration.
 - 2026-10-22: Final evidence: 462 units, 82 complete Chromium browser tests, 35 focused WebKit browser tests, production build/check and paused-frame review. Read-only review’s spent-wheel finding is fixed and guarded. Captures: fc0b7233-1ded-4df9-8630-601a0654f6dc (one-flight opening), a244128d-99e7-4048-9ba5-0d5c89dc1716 (snapshot visibility), e20330ae-f1ee-47e7-ab29-91895ae11c6f (ordinary wheel tail), 6ce2ff17-f591-419b-b7e0-243dc7bd23cf (investigation deadline).
+
+## Boundary alignment progress
+- 2026-10-22: User rejects first-page close and gallery-to-first/last arrow flips while retaining the last-page slide-away. Reopened existing task and PR branch.
+- 2026-10-22: Paused real scenes exposed inherited DOMRect fields lost by object spread, seven filled animations surviving into the next scene, and a native group tween moving the spine during the fold. Added failing geometry/lifecycle and stationary-spine tests before implementation. Explicit rect geometry, owned Animation cancellation, and align-before-fold opening fix the three causes; softer perspective and opaque face handoff keep paper connected. No new dependency or backend/Svelte change.
+- 2026-10-22: Final evidence: 462 units, 932 backend/harness (six skipped), 88 complete Chromium and 41 focused WebKit behavioral tests. Chromium paused frames inspected at desktop/phone; incoming WebKit images need manual Safari evidence because even a minimal native transition loses new-image screenshot pixels. Full-command retry remains blocked by port 4173. Broad read-only investigation timed out at 180 seconds; smaller static review completed with no findings.
+- Artifacts: `commands/magazineScene.ts`, `tests/magazine-choreography.e2e.ts`; local `DK0060-alignment-*.log`, `DK0060-spine-red.log`, `DK0060-align-{before,after}.json`, engine/width-named paused PNGs, and minimal WebKit probe under `frontend/harness-local/`.
+- Captures: e0a70956-1b92-442a-9d01-5e48e7d94f26 (DOMRect getters), cb57063e-ee00-4baa-a231-e21d5085ccf0 (effect ownership), 1907b60c-21b1-4bf1-9b80-80914e4c9ca6 (stationary spine), 2eb8e008-bded-43a3-be0a-eb59ba073513 (WebKit visual limit), ad11ecdf-ac6e-43e0-9413-a3ae89752ee5 (delegation deadline), b9ccce1c-1f11-451f-887f-11ef5c1293c0 (full-gate environment).
 
 ## Verification
 

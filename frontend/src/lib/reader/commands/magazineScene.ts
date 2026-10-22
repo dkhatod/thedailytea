@@ -76,56 +76,105 @@ export function changeGalleryScene(r: ReaderState, update: () => void, duration:
 
 type PaperRect = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
 
+const position = (rect: PaperRect, offset: number, easing = 'linear') => ({
+	offset, easing, width: `${rect.width}px`, height: `${rect.height}px`,
+	transform: `translate(${rect.left}px, ${rect.top}px)`
+});
+
 /** Two explicit beats on captured images, not a live book or a camera tween. */
 function closeCover(
-	root: HTMLElement, source: PaperRect, destination: PaperRect, duration: number,
+	animate: HTMLElement['animate'], source: PaperRect, destination: PaperRect, duration: number,
 	finished: boolean, narrow: boolean, viewportWidth: number
 ) {
 	const timing = { duration, easing: 'linear', fill: 'both' as const };
 	const settle = 'cubic-bezier(.22,.8,.24,1)';
 	const fold = 'cubic-bezier(.32,0,.22,1)';
-	const position = (rect: PaperRect, offset: number, easing = 'linear') => ({
-		offset, easing, width: `${rect.width}px`, height: `${rect.height}px`,
-		transform: `translate(${rect.left}px, ${rect.top}px)`
-	});
-	const closed = { ...source, left: source.left + (finished || narrow ? 0 : source.width) };
+
+	// DOMRect stores its dimensions in prototype getters, so spreading it
+	// drops top/width/height and makes the middle geometry frames invalid.
+	const closed = { top: source.top, width: source.width, height: source.height,
+		left: source.left + (finished || narrow ? 0 : source.width) };
 	const geometry = finished
 		? [position(closed, 0), position(closed, 0.60, settle), position(destination, 1)]
 		: [position(source, 0), position(source, 0.32), position(closed, 0.321),
 			position(closed, 0.64), position(closed, 0.72, settle), position(destination, 1)];
-	root.animate(geometry, { ...timing, pseudoElement: '::view-transition-group(magazine-leaf)' });
+	animate(geometry, { ...timing, pseudoElement: '::view-transition-group(magazine-leaf)' });
 	if (finished) {
 		// One frozen spread slides aside above the cover it uncovers. Moving
 		// the stage instead would drag a rectangle of desk along with the book.
 		const away = Math.max(viewportWidth, source.width * 3);
-		root.animate([
+		animate([
 			{ offset: 0, opacity: 1, transform: 'translate(0, 0) rotate(0deg)', easing: 'cubic-bezier(.38,0,.55,1)' },
 			{ offset: 0.61, opacity: 1, transform: `translate(${away}px, 32px) rotate(7deg)` },
 			{ offset: 1, opacity: 0, transform: `translate(${away}px, 32px) rotate(7deg)` }
 		], { ...timing, pseudoElement: '::view-transition-old(magazine-finished)' });
-		root.animate([{ opacity: 1 }, { opacity: 1 }], { ...timing, pseudoElement: '::view-transition-new(magazine-leaf)' });
+		animate([{ opacity: 1 }, { opacity: 1 }], { ...timing, pseudoElement: '::view-transition-new(magazine-leaf)' });
 	} else {
-		// At the invisible edge-on instant, the group changes sides of the
-		// spine. It stays there until the cover is fully flat before centering.
-		root.animate([
-			{ offset: 0, opacity: 1, transform: 'perspective(1800px) rotateY(0deg)', easing: fold },
-			{ offset: 0.32, opacity: 0, transform: 'perspective(1800px) rotateY(90deg)' },
-			{ offset: 1, opacity: 0, transform: 'perspective(1800px) rotateY(90deg)' }
-		].map(frame => ({ ...frame, transformOrigin: 'right center' })),
+		// Both opaque faces meet at one spine. Only the invisible edge-on
+		// handoff changes the group's side; the under-page never drifts.
+		animate([
+			{ offset: 0, opacity: 1, transform: 'perspective(9000px) rotateY(0deg)', easing: fold },
+			{ offset: 0.319, opacity: 1, transform: 'perspective(9000px) rotateY(90deg)' },
+			{ offset: 0.32, opacity: 0, transform: 'perspective(9000px) rotateY(90deg)' },
+			{ offset: 1, opacity: 0, transform: 'perspective(9000px) rotateY(90deg)' }
+		].map(frame => ({ ...frame, transformOrigin: narrow ? 'left center' : 'right center' })),
 		{ ...timing, pseudoElement: '::view-transition-old(magazine-leaf)' });
-		root.animate([
-			{ offset: 0, opacity: 0, transform: 'perspective(1800px) rotateY(-90deg)' },
-			{ offset: 0.32, opacity: 0, transform: 'perspective(1800px) rotateY(-90deg)' },
-			{ offset: 0.321, opacity: 1, transform: 'perspective(1800px) rotateY(-90deg)', easing: fold },
-			{ offset: 0.64, opacity: 1, transform: 'perspective(1800px) rotateY(0deg)' },
-			{ offset: 1, opacity: 1, transform: 'perspective(1800px) rotateY(0deg)' }
+		animate([
+			{ offset: 0, opacity: 0, transform: 'perspective(9000px) rotateY(-90deg)' },
+			{ offset: 0.32, opacity: 0, transform: 'perspective(9000px) rotateY(-90deg)' },
+			{ offset: 0.321, opacity: 1, transform: 'perspective(9000px) rotateY(-90deg)', easing: fold },
+			{ offset: 0.64, opacity: 1, transform: 'perspective(9000px) rotateY(0deg)' },
+			{ offset: 1, opacity: 1, transform: 'perspective(9000px) rotateY(0deg)' }
 		].map(frame => ({ ...frame, transformOrigin: 'left center' })),
 		{ ...timing, pseudoElement: '::view-transition-new(magazine-leaf)' });
 	}
 	for (const name of ['magazine', 'magazine-under']) {
-		root.animate([{ opacity: 1 }, { offset: 0.64, opacity: 0 }, { opacity: 0 }],
+		animate(finished
+			? [{ opacity: 1 }, { offset: 0.64, opacity: 0 }, { opacity: 0 }]
+			: [{ opacity: 1 }, { offset: 0.64, opacity: 1 }, { offset: 0.641, opacity: 0 }, { opacity: 0 }],
 			{ ...timing, pseudoElement: `::view-transition-old(${name})` });
-		root.animate([{ opacity: 1 }, { opacity: 1 }],
+		animate([{ opacity: 1 }, { opacity: 1 }],
+			{ ...timing, pseudoElement: `::view-transition-new(${name})` });
+	}
+}
+
+/** Align the closed book first, then open around a stationary spine. */
+function openCover(
+	animate: HTMLElement['animate'], source: PaperRect, destination: PaperRect,
+	duration: number, dir: Direction, narrow: boolean
+) {
+	const timing = { duration, easing: 'linear', fill: 'both' as const };
+	const closed = { top: destination.top, width: destination.width, height: destination.height,
+		left: destination.left + (narrow ? 0 : dir * destination.width) };
+	animate([
+		position(source, 0, ZOOM_EASE), position(closed, 0.24),
+		position(closed, 0.62), position(destination, 0.621), position(destination, 1)
+	], { ...timing, pseudoElement: '::view-transition-group(magazine-leaf)' });
+	// The under-page rides beneath the cover until the fold starts. From
+	// then on, its edge and both turning faces share exactly the same hinge.
+	animate([position(source, 0, ZOOM_EASE), position(closed, 0.24), position(closed, 1)],
+		{ ...timing, pseudoElement: '::view-transition-group(magazine-under)' });
+	const angle = dir > 0 ? -90 : 90;
+	const rotate = (degrees: number) => `perspective(9000px) rotateY(${degrees}deg)`;
+	animate([
+		{ offset: 0, opacity: 1, transform: rotate(0) },
+		{ offset: 0.24, opacity: 1, transform: rotate(0), easing: MOVE_EASE },
+		{ offset: 0.619, opacity: 1, transform: rotate(angle) },
+		{ offset: 0.62, opacity: 0, transform: rotate(angle) },
+		{ offset: 1, opacity: 0, transform: rotate(angle) }
+	].map(frame => ({ ...frame, transformOrigin: narrow || dir > 0 ? 'left center' : 'right center' })),
+	{ ...timing, pseudoElement: '::view-transition-old(magazine-leaf)' });
+	animate([
+		{ offset: 0, opacity: 0, transform: rotate(-angle) },
+		{ offset: 0.62, opacity: 0, transform: rotate(-angle) },
+		{ offset: 0.621, opacity: 1, transform: rotate(-angle), easing: MOVE_EASE },
+		{ offset: 1, opacity: 1, transform: rotate(0) }
+	].map(frame => ({ ...frame, transformOrigin: narrow || dir < 0 ? 'left center' : 'right center' })),
+	{ ...timing, pseudoElement: '::view-transition-new(magazine-leaf)' });
+	for (const name of ['magazine', 'magazine-under']) {
+		animate([{ opacity: 0 }, { opacity: 0 }],
+			{ ...timing, pseudoElement: `::view-transition-old(${name})` });
+		animate([{ opacity: 1 }, { opacity: 1 }],
 			{ ...timing, pseudoElement: `::view-transition-new(${name})` });
 	}
 }
@@ -143,11 +192,17 @@ export function changeMagazineScene(r: ReaderState, update: () => void, dir: Dir
 		return;
 	}
 	const root = document.documentElement;
+	const animations: Animation[] = [];
+	const animate: HTMLElement['animate'] = (frames, options) => {
+		const animation = root.animate(frames, options);
+		animations.push(animation);
+		return animation;
+	};
 	const closing = !r.cover;
 	const finished = closing && dir > 0;
 	const duration = closing ? (finished ? MOTION.coverFinish : MOTION.coverClose) : FLIP_DURATION_MS;
 	const source = r.host?.querySelector<HTMLElement>(
-		`.magazine-book > .book-page.${!r.narrow && dir < 0 ? 'left' : 'right'}`
+		`.magazine-book > .book-page.${closing && !r.narrow && dir < 0 ? 'left' : 'right'}`
 	)?.getBoundingClientRect();
 	// Only paper gets a snapshot name; neither the desk nor the toolbar moves.
 	root.dataset.vtMagazine = `${closing ? 'close' : 'open'}-${dir > 0 ? 'forward' : 'back'}`;
@@ -167,6 +222,10 @@ export function changeMagazineScene(r: ReaderState, update: () => void, dir: Dir
 		await tick();
 	});
 	const cleanup = () => {
+		// Filled WAAPI effects outlive their pseudo-elements. Release only
+		// this scene's effects, or they reattach and corrupt the next turn.
+		for (const animation of animations) animation.cancel();
+		animations.length = 0;
 		if (r.scene?.transition !== transition) return;
 		r.scene = null;
 		delete root.dataset.vtMagazine;
@@ -179,36 +238,14 @@ export function changeMagazineScene(r: ReaderState, update: () => void, dir: Dir
 			transition.skipTransition();
 			return;
 		}
-		const destination = r.host?.querySelector<HTMLElement>('.magazine-book > .book-page.right')?.getBoundingClientRect();
+		const destination = r.host?.querySelector<HTMLElement>(
+			`.magazine-book > .book-page.${!closing && !r.narrow && dir > 0 ? 'left' : 'right'}`
+		)?.getBoundingClientRect();
 		if (closing && source && destination) {
-			closeCover(root, source, destination, duration, finished, r.narrow, r.viewport.w);
+			closeCover(animate, source, destination, duration, finished, r.narrow, r.viewport.w);
 			return;
 		}
-		const timing = { duration, easing: MOVE_EASE, fill: 'both' as const };
-		const angle = dir > 0 ? -90 : 90;
-		// Two sides of one hinge. At the edge-on midpoint the frozen old
-		// face hands over to the new one; neither back face can flash through.
-		root.animate([
-			{ offset: 0, opacity: 1, transform: 'perspective(1800px) rotateY(0deg)', filter: 'brightness(1)' },
-			{ offset: 0.5, opacity: 0, transform: `perspective(1800px) rotateY(${angle}deg)`, filter: 'brightness(0.72)' },
-			{ offset: 1, opacity: 0, transform: `perspective(1800px) rotateY(${angle}deg)`, filter: 'brightness(0.72)' }
-		].map(frame => ({ ...frame, transformOrigin: dir > 0 ? 'left center' : 'right center' })),
-		{ ...timing, pseudoElement: '::view-transition-old(magazine-leaf)' });
-		root.animate([
-			{ offset: 0, opacity: 0, transform: `perspective(1800px) rotateY(${-angle}deg)`, filter: 'brightness(0.72)' },
-			{ offset: 0.5, opacity: 0, transform: `perspective(1800px) rotateY(${-angle}deg)`, filter: 'brightness(0.72)' },
-			{ offset: 0.501, opacity: 1, transform: `perspective(1800px) rotateY(${-angle}deg)`, filter: 'brightness(0.72)' },
-			{ offset: 1, opacity: 1, transform: 'perspective(1800px) rotateY(0deg)', filter: 'brightness(1)' }
-		].map(frame => ({ ...frame, transformOrigin: dir > 0 ? 'right center' : 'left center' })),
-		{ ...timing, pseudoElement: '::view-transition-new(magazine-leaf)' });
-		for (const name of ['magazine', 'magazine-under']) {
-			root.animate([{ opacity: 1 }, { opacity: 0 }], {
-				...timing, pseudoElement: `::view-transition-old(${name})`
-			});
-			root.animate([{ opacity: 0 }, { opacity: 1 }], {
-				...timing, pseudoElement: `::view-transition-new(${name})`
-			});
-		}
+		if (source && destination) openCover(animate, source, destination, duration, dir, r.narrow);
 	}).catch(() => {
 		// A background tab or an interrupted capture can skip the animation;
 		// its update still runs, so navigation does not depend on a snapshot.
