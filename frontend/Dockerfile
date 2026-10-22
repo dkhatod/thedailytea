@@ -21,7 +21,7 @@ WORKDIR /app
 # Dependency manifests first: npm ci is the slow layer, and it only re-runs
 # when a manifest changes, not on every component edit.
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --no-audit --no-fund
 
 COPY . .
 

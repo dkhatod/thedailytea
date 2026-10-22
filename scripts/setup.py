@@ -751,7 +751,9 @@ def install_node(report: Report) -> bool:
     # `npm ci` rather than `npm install`: it installs exactly what
     # package-lock.json pins. `npm install` may resolve newer versions, which
     # makes one developer's tree differ from CI.
-    result = run(["npm", "ci"], cwd=frontend, check=False)
+    # --no-audit: setup must not block on the advisory endpoint, which stalls for
+    # minutes when it is degraded. Auditing is a CI gate, not an install step.
+    result = run(["npm", "ci", "--no-audit", "--no-fund"], cwd=frontend, check=False)
     if result.returncode != 0:
         report.fail("npm ci failed (see output above)")
         return False

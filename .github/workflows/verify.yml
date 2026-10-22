@@ -82,7 +82,7 @@ jobs:
       - name: Install
         run: uv sync --locked
       - name: Install frontend deps (verify-fast runs svelte-check)
-        run: cd frontend && npm ci
+        run: cd frontend && npm ci --no-audit --no-fund
       - name: OpenAPI/client drift (regenerate, fail on diff; §10)
         run: make docs-drift
       - name: Audit Python dependencies (pip-audit, PyPI CVEs)
@@ -123,10 +123,16 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      # --no-audit: `npm ci` runs an advisory lookup at the end by default, and
+      # that endpoint (registry.npmjs.org/-/npm/v1/security/advisories/bulk) can
+      # stall for minutes with no output. Installing must not block on it; the
+      # gate is the explicit, bounded audit step below.
       - name: Install
-        run: npm ci
+        run: npm ci --no-audit --no-fund
       - name: Audit frontend dependencies
-        run: npm audit --audit-level=high
+        # Bounded on purpose: if the advisory endpoint is degraded we want a
+        # fast, legible failure rather than a job that eats its whole timeout.
+        run: timeout 120 npm audit --audit-level=high
       - name: svelte-check
         run: npm run check
       - name: Vitest
