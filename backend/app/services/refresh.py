@@ -53,6 +53,7 @@ async def refresh_profile_sources(
     deadline_s: float = DEFAULT_DEADLINE_S,
     now: Callable[[], dt.datetime] = _utcnow,
     fresh_since: dt.datetime | None = None,
+    secrets_key: str | None = None,
 ) -> list[IngestResult]:
     """Ingest every enabled, unmuted source linked to the paper. See module doc.
 
@@ -84,6 +85,7 @@ async def refresh_profile_sources(
                     plugins=plugins,
                     http=http,
                     now=now,
+                    secrets_key=secrets_key,
                 )
                 await session.commit()
                 return result

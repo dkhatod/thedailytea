@@ -26,6 +26,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.composition.versions import content_hash, should_insert_version
+from app.core.source_secrets import SecretsUnreadableError, decrypt_secrets
 from app.core.sources.canonical import CANONICAL_URL_VERSION, canonical_url
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import TypedFailure
@@ -109,6 +110,27 @@ async def _call_plugin(
     return result
 
 
+async def _plugin_config(
+    sources: SourceRepository,
+    source_id: uuid.UUID,
+    config: dict[str, Any],
+    secrets_key: str | None,
+) -> dict[str, Any] | TypedFailure:
+    """The config the plugin gets: the stored config plus its decrypted secrets.
+
+    Secrets reach the plugin that declared them, and nothing else.
+    """
+    token = await sources.get_secrets(source_id)
+    if token is None:
+        return config
+    if secrets_key is None:
+        return TypedFailure("auth_required", "source secrets unavailable")
+    try:
+        return {**config, **decrypt_secrets(token, key=secrets_key)}
+    except SecretsUnreadableError:
+        return TypedFailure("auth_required", "source secrets unreadable")
+
+
 async def run_ingest(
     session: AsyncSession,
     *,
@@ -117,8 +139,14 @@ async def run_ingest(
     plugins: Mapping[str, LoadedPlugin],
     http: httpx.AsyncClient,
     now: Callable[[], dt.datetime] = _utcnow,
+    secrets_key: str | None = None,
 ) -> IngestResult:
-    """Fetch one source and write what changed. The caller commits."""
+    """Fetch one source and write what changed. The caller commits.
+
+    `secrets_key` decrypts the source's secrets for the plugin (docs/adr/0014).
+    A source with secrets and no key, or a key that does not fit, fails as
+    `auth_required` without calling the plugin.
+    """
     sources = SourceRepository(session, user_id=user_id)
     pool = PoolRepository(session, user_id=user_id)
     source = await sources.get(source_id)
@@ -132,12 +160,15 @@ async def run_ingest(
     run_id = await pool.start_run(source_id, started_at=now())
 
     plugin = plugins.get(source.plugin_id)
+    config = await _plugin_config(sources, source_id, dict(source.config), secrets_key)
     if plugin is None:
         outcome: list[Any] | TypedFailure = TypedFailure(
             "plugin_crash", f"plugin not loaded: {source.plugin_id}"
         )
+    elif isinstance(config, TypedFailure):
+        outcome = config
     else:
-        outcome = await _call_plugin(plugin, HostContext(http=http, now=now), dict(source.config))
+        outcome = await _call_plugin(plugin, HostContext(http=http, now=now), config)
 
     seen = new = invalid = 0
     error_code: str | None = None

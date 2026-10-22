@@ -16,7 +16,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.engine import RowMapping
 
-from app.repositories.base import BaseRepository
+from app.repositories.base import BaseRepository, rowcount
 from app.repositories.errors import NotFoundError
 
 ALIAS_MAX = 32
@@ -196,30 +196,45 @@ class SourceRepository(BaseRepository):
             for record in rows.mappings()
         ]
 
-    async def update_config(
-        self, source_id: uuid.UUID, *, plugin_id: str, patch: dict[str, Any]
-    ) -> Source:
-        """Merge `patch` into a source's config. Never touches `config_hash`.
+    async def get_secrets(self, source_id: uuid.UUID) -> bytes | None:
+        """The source's encrypted secrets (docs/adr/0014); `None` when it has none.
 
-        `patch` holds only the keys to change (e.g. RSS's `full_text`,
-        `include_images`); every other key already in `config` — `url`
-        included — is kept as-is. `config_hash` identifies *which feed this
-        is* (docs/adr/0013) and is never recomputed here, so an edit never
-        looks like a different source. Scoped by `user_id` and `plugin_id`:
-        another user's source, or a source of a different plugin, is
-        `NotFoundError` (404), the same as `get()`.
+        Kept out of `Source` on purpose: secrets never ride along with an
+        ordinary read, so they cannot reach a response by accident.
         """
-        current = await self.get(source_id)
-        if current.plugin_id != plugin_id:
+        row = await self._session.execute(
+            text("SELECT secrets_encrypted FROM sources WHERE id = :id AND user_id = :user_id"),
+            {"id": source_id, "user_id": self.user_id},
+        )
+        record = row.first()
+        if record is None:
             raise NotFoundError("source")
-        merged = {**current.config, **patch}
-        await self._session.execute(
+        return record[0]
+
+    async def update_settings(
+        self, source_id: uuid.UUID, *, config: dict[str, Any], secrets_encrypted: bytes | None
+    ) -> Source:
+        """Replace a source's config and encrypted secrets. Never touches `config_hash`.
+
+        `config_hash` identifies *which feed this is* (docs/adr/0013); the
+        identity fields are read-only (docs/adr/0014), so an edit never looks
+        like a different source. Another user's source is `NotFoundError`.
+        """
+        result = await self._session.execute(
             text(
-                "UPDATE sources SET config = CAST(:config AS jsonb), updated_at = now()"
+                "UPDATE sources SET config = CAST(:config AS jsonb),"
+                " secrets_encrypted = :secrets, updated_at = now()"
                 " WHERE id = :id AND user_id = :user_id"
             ),
-            {"id": source_id, "user_id": self.user_id, "config": json.dumps(merged)},
+            {
+                "id": source_id,
+                "user_id": self.user_id,
+                "config": json.dumps(config),
+                "secrets": secrets_encrypted,
+            },
         )
+        if rowcount(result) == 0:
+            raise NotFoundError("source")
         return await self.get(source_id)
 
     async def record_outcome(self, source_id: uuid.UUID, *, ok: bool) -> None:

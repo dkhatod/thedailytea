@@ -3,6 +3,7 @@
  * talks to FastAPI: these run on the server, on the internal network.
  */
 import type { RequestEvent } from '@sveltejs/kit';
+import type { FieldError } from '../settings/validate';
 import { parseSetCookie } from './cookies';
 
 export interface AuthResult {
@@ -30,6 +31,11 @@ const MESSAGES: Record<string, string> = {
 	invalid_source:
 		'Enter a Substack handle like "astralcodexten" or a URL like https://name.substack.com.',
 	not_found: 'That was not found.',
+	invalid_settings: 'Some settings are not valid. Fix the fields marked below.',
+	invalid_json: 'The JSON is not valid. It must be one object, like {"name": "value"}.',
+	settings_unavailable:
+		'Settings for this source are not available yet. Start the worker, then try again.',
+	secrets_unreadable: 'Stored secrets for this source cannot be read. Ask the instance admin.',
 	session_expired: 'Your session expired. Sign in again.',
 	session_revoked: 'You are signed out. Sign in again.'
 };
@@ -119,7 +125,7 @@ export async function postAuth(
 
 export type ApiResult<T> =
 	| { ok: true; status: number; data: T }
-	| { ok: false; status: number; code?: string };
+	| { ok: false; status: number; code?: string; errors?: FieldError[] };
 
 /**
  * Call the API as the signed-in user. Forwards the session cookie and, for the
@@ -129,7 +135,7 @@ export type ApiResult<T> =
 export async function apiFetch<T>(
 	event: Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>,
 	path: string,
-	init: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH'; body?: Record<string, unknown> } = {}
+	init: { method?: 'GET' | 'POST' | 'PUT'; body?: Record<string, unknown> } = {}
 ): Promise<ApiResult<T>> {
 	const base = process.env.INTERNAL_API_URL ?? 'http://localhost:8000';
 	const session = event.cookies.get('tdt_session');
@@ -159,11 +165,25 @@ export async function apiFetch<T>(
 		return { ok: true, status: response.status, data: data as T };
 	}
 	let code: string | undefined;
+	let errors: FieldError[] | undefined;
 	try {
-		code = ((await response.json()) as { code?: string }).code;
+		const problem = (await response.json()) as { code?: string; errors?: unknown };
+		code = problem.code;
+		errors = fieldErrors(problem.errors);
 	} catch {
 		// Not problem+json.
 	}
 	if (!code && (response.status === 404 || response.status === 405)) code = 'not_available';
-	return { ok: false, status: response.status, code };
+	return { ok: false, status: response.status, code, errors };
+}
+
+/** The problem+json `errors` list, kept only when it has the `{field, code}` shape. */
+function fieldErrors(raw: unknown): FieldError[] | undefined {
+	if (!Array.isArray(raw)) return undefined;
+	return raw
+		.filter(
+			(e): e is FieldError =>
+				!!e && typeof e === 'object' && typeof e.field === 'string' && typeof e.code === 'string'
+		)
+		.map((e) => ({ field: e.field, code: e.code }));
 }

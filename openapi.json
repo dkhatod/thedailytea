@@ -206,6 +206,132 @@
         }
       }
     },
+    "/v1/sources/{source_id}/settings": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Get Settings Route",
+        "operationId": "get_settings_route_v1_sources__source_id__settings_get",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceSettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Put Settings Route",
+        "operationId": "put_settings_route_v1_sources__source_id__settings_put",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceSettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles/default": {
       "get": {
         "tags": [
@@ -301,75 +427,6 @@
                     "$ref": "#/components/schemas/SourceOut"
                   },
                   "title": "Response Get Paper Sources V1 Profiles  Profile Id  Sources Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/sources/{source_id}/extraction": {
-      "patch": {
-        "tags": [
-          "sources"
-        ],
-        "summary": "Patch Source Extraction",
-        "operationId": "patch_source_extraction_v1_sources__source_id__extraction_patch",
-        "parameters": [
-          {
-            "name": "source_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Source Id"
-            }
-          },
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateExtractionRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SourceExtractionOut"
                 }
               }
             }
@@ -1466,6 +1523,19 @@
         ],
         "title": "ScheduleOut"
       },
+      "SecretStatus": {
+        "properties": {
+          "set": {
+            "type": "boolean",
+            "title": "Set"
+          }
+        },
+        "type": "object",
+        "required": [
+          "set"
+        ],
+        "title": "SecretStatus"
+      },
       "SignupRequest": {
         "properties": {
           "username": {
@@ -1545,30 +1615,6 @@
         ],
         "title": "SignupResponse"
       },
-      "SourceExtractionOut": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "full_text": {
-            "type": "boolean",
-            "title": "Full Text"
-          },
-          "include_images": {
-            "type": "boolean",
-            "title": "Include Images"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "full_text",
-          "include_images"
-        ],
-        "title": "SourceExtractionOut"
-      },
       "SourceOut": {
         "properties": {
           "id": {
@@ -1636,14 +1682,6 @@
               }
             ],
             "title": "Last Run At"
-          },
-          "full_text": {
-            "type": "boolean",
-            "title": "Full Text"
-          },
-          "include_images": {
-            "type": "boolean",
-            "title": "Include Images"
           }
         },
         "type": "object",
@@ -1656,11 +1694,66 @@
           "health",
           "last_run_status",
           "last_run_error",
-          "last_run_at",
-          "full_text",
-          "include_images"
+          "last_run_at"
         ],
         "title": "SourceOut"
+      },
+      "SourceSettingsOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "plugin_id": {
+            "type": "string",
+            "title": "Plugin Id"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "health": {
+            "type": "string",
+            "title": "Health"
+          },
+          "config_schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config Schema"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "secrets": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SecretStatus"
+            },
+            "type": "object",
+            "title": "Secrets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "plugin_id",
+          "tags",
+          "health",
+          "config_schema",
+          "config",
+          "secrets"
+        ],
+        "title": "SourceSettingsOut"
       },
       "StarterSourceResponse": {
         "properties": {
@@ -1690,35 +1783,36 @@
         ],
         "title": "StarterSourceResponse"
       },
-      "UpdateExtractionRequest": {
+      "UpdateSettingsRequest": {
         "properties": {
-          "full_text": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Full Text"
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
           },
-          "include_images": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Include Images"
+          "secrets": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 4096
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Secrets"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "UpdateExtractionRequest",
-        "description": "Both fields optional: a partial update leaves the other setting as-is."
+        "required": [
+          "config"
+        ],
+        "title": "UpdateSettingsRequest",
+        "description": "`config` replaces the whole non-secret config. In `secrets`, a string\nsets a value, `null` clears it, and a name left out keeps what is stored."
       },
       "ValidationError": {
         "properties": {
