@@ -11,10 +11,67 @@ import {
 	stepFromDrag,
 	zoomLadder
 } from './camera';
+import { zoomStep } from './commands/camera';
 
 const PAGE = { x: 0, y: 0, w: 700, h: 990 };
 const VIEW = { w: 1440, h: 900 };
 const PAD = { x: 60, y: 96 };
+
+describe('the pinch landing', () => {
+	const target = { x: 100, y: 40, s: 0.62 };
+
+	it('arrives exactly, and stops on its own', () => {
+		let cam = { x: 0, y: 0, s: 1 };
+		let steps = 0;
+		for (; steps < 120; steps += 1) {
+			const step = zoomStep(cam, target, 1 / 60);
+			cam = step.cam;
+			if (step.done) break;
+		}
+		expect(steps).toBeLessThan(60);
+		expect(cam).toEqual(target);
+	});
+
+	it('never oversteps the target, and never moves backwards', () => {
+		let cam = { x: 0, y: 0, s: 1 };
+		let previous = Infinity;
+		for (let i = 0; i < 120; i += 1) {
+			const left = Math.abs(target.s - cam.s) + Math.abs(target.x - cam.x) / 794;
+			expect(left).toBeLessThanOrEqual(previous);
+			previous = left;
+			const step = zoomStep(cam, target, 1 / 60);
+			cam = step.cam;
+			if (step.done) break;
+		}
+	});
+
+	it('does not spend frames on movement too small to see', () => {
+		const cam = { x: 99.98, y: 40, s: 0.62 + 0.00006 };
+		// One ten-thousandth of scale is 0.05 px of page width: land now.
+		expect(zoomStep(cam, target, 1 / 60).done).toBe(true);
+	});
+
+	it.each([60, 120])('settles a released pinch within 240 ms at %i Hz', (hz) => {
+		let cam = { x: 0, y: 0, s: 1 };
+		let elapsed = 0;
+		let done = false;
+		while (!done && elapsed < 1) {
+			const step = zoomStep(cam, target, 1 / hz);
+			cam = step.cam;
+			done = step.done;
+			elapsed += 1 / hz;
+		}
+		expect(done).toBe(true);
+		expect(elapsed).toBeLessThanOrEqual(0.24);
+		expect(cam).toEqual(target);
+	});
+
+	it('clamps a long frame, so a resumed tab never jumps', () => {
+		const step = zoomStep({ x: 0, y: 0, s: 1 }, target, 5);
+		expect(step.cam).not.toEqual(target);
+		expect(step.done).toBe(false);
+	});
+});
 
 describe('fit', () => {
 	it('shows the whole box inside the viewport with padding', () => {

@@ -239,6 +239,36 @@
 	margin: 14mm;
 }
 
+/*
+ * Still means still. The reader puts `data-motion="reduce"` on its surface when
+ * the reader chose reduced motion *or* the system did, so one attribute covers a
+ * preference the per-component `prefers-reduced-motion` queries could only half
+ * see: they missed the saved setting, which let the desk glide while the camera
+ * cut. Blunt on purpose — a component inside the surface cannot forget to opt in.
+ */
+/*
+ * A pinch scales the whole desk. While it runs, let the compositor scale the
+ * sheets it has already rasterised instead of re-rendering dense type at every
+ * intermediate size: that re-raster is what makes a slow zoom stutter, and it
+ * is the one cost a gesture cannot pay per frame. The hint is scoped to the
+ * pinch and removed with it, so no sheet stays promoted after the reader stops
+ * moving.
+ */
+.world.is-zoom .placed-sheet,
+.world.is-zoom .book-page {
+	will-change: transform;
+}
+
+[data-motion='reduce'] *,
+[data-motion='reduce'] *::before,
+[data-motion='reduce'] *::after {
+	transition-duration: 0s !important;
+	animation-duration: 0s !important;
+	animation-delay: 0s !important;
+	animation-iteration-count: 1 !important;
+	scroll-behavior: auto !important;
+}
+
 @media print {
 	:root {
 		--desk: #fff;

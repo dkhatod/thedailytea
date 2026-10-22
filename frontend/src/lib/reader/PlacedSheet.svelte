@@ -45,8 +45,6 @@
 		/** Where this sheet sits in the reader's coordinate space. */
 		x: number;
 		y: number;
-		/** True for a sheet outside the open group while the group is on screen. */
-		dim?: boolean;
 		/** True for a sheet hidden altogether, so no sliver of the next row peeks in. */
 		off?: boolean;
 		/** The section's own name, for the label a shelf-scale sheet shows. */
@@ -58,6 +56,8 @@
 		 * small to read and the toolbar only says "A1–A2".
 		 */
 		labelVisible?: boolean;
+		/** Keep gallery labels readable without invalidating the page's inherited styles. */
+		labelScale?: number;
 		/** The reader's continuation-jump handler. */
 		onFollow?: (page: string) => void;
 		/** A brief arrival mark after a continuation jump. */
@@ -76,10 +76,10 @@
 		rowPx,
 		x,
 		y,
-		dim = false,
 		off = false,
 		sectionTitle = '',
 		labelVisible = false,
+		labelScale = 1,
 		onFollow,
 		highlight = false,
 		galleryCurrent = false
@@ -106,7 +106,6 @@
 
 <article
 	class="sheet placed-sheet absolute overflow-hidden bg-(--paper) text-(--ink)"
-	class:is-dim={dim}
 	class:is-off={off}
 	class:is-target={highlight}
 	class:is-gallery-current={galleryCurrent}
@@ -116,7 +115,7 @@
 >
 	<!-- The mockup's sheet label: how a reader names a sheet at contact-sheet
 	     scale, where the headline is no longer readable. -->
-	<span class="sheet-label" class:is-shown={labelVisible}>{letter}{sectionTitle ? ` · ${sectionTitle}` : ''}</span>
+	<span class="sheet-label" class:is-shown={labelVisible} style:transform="scale({labelScale})">{letter}{sectionTitle ? ` · ${sectionTitle}` : ''}</span>
 	<!-- A rule at the foot, in the bottom margin. It gives the sheet an edge, so
 	     a page whose type ends a few rows short reads as a newspaper page rather
 	     than as a gap (docs/paper-page-design.md). -->
@@ -422,23 +421,31 @@
 </article>
 
 <style>
-	/* Spotlight: everything but the open group steps back, so the eye has one
-	   page at a time (docs/reader-rebuild-design.md (Orientation and chrome)). Plain CSS, not @apply, so the
-	   server-render tests need no Tailwind compile. */
-	.sheet {
-		transition: filter 340ms ease;
-	}
 	/* The reader positions and sizes the sheet from the composed box; the
 	   global sheet's own padding would make the frozen grid disagree with the
 	   text. */
 	.placed-sheet {
 		padding: 0;
+		/* Every page of the edition stays mounted in every rung — a rung change is
+		   a re-flow, not a rebuild — so a sheet outside the viewport would still
+		   cost style, layout and raster forever. `content-visibility: auto` skips
+		   all three until the camera brings it back. Width and height are set
+		   inline from the composed box, so a skipped sheet still occupies exactly
+		   its printed size: nothing shifts when it wakes up. */
+		content-visibility: auto;
 	}
-	.sheet.is-dim {
-		filter: brightness(0.4) saturate(0.9);
+	/* Printing walks the whole edition through the renderer; what a printed page
+	   contains must never depend on where the viewport was. */
+	@media print {
+		.placed-sheet {
+			content-visibility: visible;
+		}
 	}
 	/* The focus band: outside the open spread nothing shows, so the next row of
-	   the desk cannot peek in under the reading position. */
+	   the desk cannot peek in under the reading position. Opacity, not
+	   `filter: brightness()`: a filter transition is not compositor-only, so it
+	   gives every stepping-back sheet its own render surface and repaints it
+	   each frame — for a sheet that is already fully transparent. */
 	.sheet.is-off {
 		opacity: 0;
 		pointer-events: none;
@@ -457,7 +464,7 @@
 		padding-bottom: 4px;
 	}
 	.sheet {
-		transition: filter 340ms ease, opacity 240ms ease;
+		transition: opacity var(--motion-fade) var(--motion-ease);
 	}
 	.sheet.is-target {
 		animation: arrival 1500ms ease-out;
@@ -475,14 +482,9 @@
 			background-color: var(--paper);
 		}
 	}
-	@media (prefers-reduced-motion: reduce) {
-		.sheet.is-target {
-			animation: none;
-			outline: 2px solid color-mix(in srgb, var(--ink) 32%, transparent);
-			outline-offset: -4px;
-		}
-	}
-	/* Scaled back up by --inv, because a label drawn at page scale shrinks to
+	/* Under stillness the arrival animation is killed globally (layout.css).
+	   layout.css keeps a static outline in its place, so the mark still reads. */
+	/* Scaled back up on the label itself, because page-scale text shrinks to
 	   nothing on the shelf. Hidden while a group is open: there the sheet is
 	   large enough to read. */
 	.sheet-label {
@@ -501,7 +503,6 @@
 		text-transform: uppercase;
 		opacity: 0;
 		transition: opacity 300ms;
-		transform: scale(var(--inv, 1));
 		transform-origin: top right;
 		pointer-events: none;
 		white-space: nowrap;

@@ -409,8 +409,13 @@ export const PLACED: Edition = {
     const wide = slot === 0;
     // Leave the running-head row clear on inner pages, and the masthead band
     // clear on A1, so the sample sheet reads like a composed page.
-    const starts = pageIndex === 0 ? [6, 17, 27] : [1, 12, 22];
-    const spans = pageIndex === 0 ? [11, 10, 8] : [11, 10, 10];
+    // Rows are a budget, not a suggestion: the sheet does not clip, so a story
+    // that prints past its span paints over the next one. Measured at the
+    // fixture's own type sizes, a lead needs ~300 px (headline plus one
+    // paragraph) and a brief ~120 px (headline), so the spans below are the
+    // smallest that hold what each slot prints.
+    const starts = pageIndex === 0 ? [6, 18, 28] : [1, 13, 23];
+    const spans = [12, 10, 9];
     const rows = spans[slot];
     return {
       ...entry,
@@ -426,7 +431,9 @@ export const PLACED: Edition = {
         part: 1,
         parts: 1,
         blockStart: 0,
-        blockEnd: Math.max(0, (entry.body?.length ?? 1) - 1),
+        // The lead prints one paragraph, a brief prints its headline alone:
+        // that is what the row budget above pays for.
+        blockEnd: wide ? 0 : -1,
         continuesOnPage: null,
         continuedFromPage: null,
       },

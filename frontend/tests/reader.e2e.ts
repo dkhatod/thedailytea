@@ -142,6 +142,10 @@ test('the browser back button closes the reader, and again leaves the page', asy
 test('the left arrow backs out to the exact paper view', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
 	const world = () => page.locator('.world').evaluate((el) => getComputedStyle(el).transform);
+	// Read after the opening fit has settled: a computed transform is the
+	// interpolated value while the transition runs, so reading mid-flight would
+	// compare two fractions of the same curve.
+	await expect(page.locator('.world')).not.toHaveClass(/smooth/);
 	const before = await world();
 
 	await page.locator('.placed-sheet .story-headline').first().click();
@@ -440,6 +444,48 @@ test('newspaper: arrow keys turn pages even while zoomed', async ({ page, baseUR
 	await expect(page.locator('.readout')).toHaveText('122%');
 });
 
+test('zoomed, the wheel pans to the resting edge before it can turn', async ({ page, baseURL }) => {
+	await openReader(page, baseURL);
+	// A fit newspaper spread here fits the stage even at 122%, so pinch in
+	// until it overflows and there is paper to pan.
+	await page.getByRole('button', { name: 'Zoom in' }).click();
+	await expect(page.locator('.world')).toHaveClass(/smooth/);
+	await expect(page.locator('.world')).not.toHaveClass(/smooth/);
+	await page.mouse.move(600, 400);
+	await page.keyboard.down('Control');
+	await page.mouse.wheel(0, -2000);
+	await page.keyboard.up('Control');
+	// The pinch eases in without the CSS transition, so wait on the readout.
+	await expect(page.locator('.readout')).toHaveText('149%');
+	await page.waitForTimeout(350);
+	await page.keyboard.down('Control');
+	await page.mouse.wheel(0, -2000);
+	await page.keyboard.up('Control');
+	await expect(page.locator('.readout')).toHaveText('182%');
+	await page.waitForTimeout(350);
+
+	// The spread overflows the stage: the wheel moves the paper, and keeps
+	// moving it until the right edge rests 24 px from the stage edge.
+	// No turn, no arming, from mid-spread.
+	const before = await page.locator('.world').evaluate((el) => getComputedStyle(el).transform);
+	await page.mouse.wheel(600, 0);
+	await expect(page.locator('.range')).toHaveText('A1–A2');
+	await expect(page.locator('.edge-hint')).toHaveCount(0);
+	const after = await page.locator('.world').evaluate((el) => getComputedStyle(el).transform);
+	expect(after).not.toBe(before);
+
+	// A fresh run at the resting edge arms the turn: a visible hint, no turn.
+	await page.waitForTimeout(400);
+	await page.mouse.wheel(120, 0);
+	await expect(page.locator('.edge-hint')).toBeVisible();
+	await expect(page.locator('.range')).toHaveText('A1–A2');
+
+	// And the next fresh run turns exactly one spread.
+	await page.waitForTimeout(400);
+	await page.mouse.wheel(120, 0);
+	await expect(page.locator('.range')).toHaveText('B1–C1', { timeout: 2500 });
+});
+
 test('article appearance: font and text size reach the reading surface', async ({
 	page,
 	baseURL
@@ -503,6 +549,50 @@ test('magazine: the gallery is the cover, and it opens onto a page', async ({ pa
 	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
 });
 
+test('magazine: a cover tap flies the joined spread open onto its page', async ({
+	page,
+	baseURL
+}) => {
+	await openReader(page, baseURL);
+	await page.getByRole('button', { name: 'Magazine' }).click();
+	await expect(page.locator('.range')).toHaveText('A1');
+
+	await page.getByRole('button', { name: 'Open the cover' }).click();
+	await expect(page.locator('.range')).toHaveText('Cover', { timeout: 2500 });
+	await expect(page.locator('.thumb')).toHaveCount(5);
+
+	// The tap zooms into the thumbnail, then the joined spread flies from it
+	// to the fitted spread. The world is veiled for the flight, so the
+	// cover-to-spread swap happens out of sight.
+	await page.locator('.thumb', { hasText: 'B1' }).click();
+	await expect(page.locator('.cover-zoom')).toBeVisible({ timeout: 2500 });
+	await expect(page.locator('.world')).toHaveClass(/is-veiled/);
+	// The hero carries both pages: the tapped page and its partner.
+	await expect(page.locator('.cover-zoom .placed-sheet')).toHaveCount(2);
+
+	// The flight lands on the paired spread; the world takes over un-veiled.
+	await expect(page.locator('.cover-zoom')).toHaveCount(0, { timeout: 2500 });
+	await expect(page.locator('.world')).not.toHaveClass(/is-veiled/);
+	await expect(page.locator('.range')).toHaveText('A2–B1');
+	await expect(page.locator('.magazine-book .book-page')).toHaveCount(2);
+});
+
+test('magazine: a cover tap opens directly, with no flight, under reduced motion', async ({
+	page,
+	baseURL
+}) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await openReader(page, baseURL);
+	await page.getByRole('button', { name: 'Magazine' }).click();
+	await expect(page.locator('.range')).toHaveText('A1');
+
+	await page.getByRole('button', { name: 'Open the cover' }).click();
+	await expect(page.locator('.range')).toHaveText('Cover', { timeout: 2500 });
+	await page.locator('.thumb', { hasText: 'B1' }).click();
+	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
+	await expect(page.locator('.cover-zoom')).toHaveCount(0);
+});
+
 test('the paper remembers the page you were reading', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
 	await page.keyboard.press('ArrowRight');
@@ -511,6 +601,32 @@ test('the paper remembers the page you were reading', async ({ page, baseURL }) 
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(page.locator('.reader-bar')).toBeVisible();
 	await expect(page.locator('.range')).toHaveText('B1–C1');
+});
+
+test('an off-screen sheet keeps its printed size, so it can be skipped safely', async ({
+	page,
+	baseURL
+}) => {
+	await openReader(page, baseURL);
+	// Every page is mounted in every rung, and only the open spread is on screen.
+	// `content-visibility: auto` may then skip style, layout and raster for the
+	// rest — but only because the composed box fixes each sheet's own size. If a
+	// sheet ever grew from its content, it would shift the desk as it woke up.
+	const sizes = await page.evaluate(() => {
+		const box = (key: string) => {
+			const element = document.querySelector(`[data-page="${key}"]`) as HTMLElement;
+			return { w: element.offsetWidth, h: element.offsetHeight };
+		};
+		const off = document.querySelector('[data-page="D1"]') as HTMLElement;
+		return {
+			onScreen: box('A1'),
+			offScreen: box('D1'),
+			skippable: getComputedStyle(off).contentVisibility
+		};
+	});
+	expect(sizes.skippable).toBe('auto');
+	expect(sizes.offScreen).toEqual(sizes.onScreen);
+	expect(sizes.offScreen).toEqual({ w: 794, h: 1123 });
 });
 
 test('settings change paper, and a mode change reports a real save', async ({ page, baseURL }) => {
@@ -623,6 +739,35 @@ test.describe('reduced motion', () => {
 		await page.keyboard.press('ArrowLeft');
 		await expect(page.locator('.range')).toHaveText('Cover', { timeout: 500 });
 		await expect(page.locator('.leaf')).toHaveCount(0);
+	});
+});
+
+test.describe('the saved motion setting', () => {
+	// Not the system query: a reader who chose "reduce" in the reader's own
+	// settings. The camera honored it, and the desk used to glide anyway.
+	test.beforeEach(async ({ page }) => {
+		await page.addInitScript(() => {
+			window.localStorage.setItem(
+				'tdt-reader-settings-v1',
+				JSON.stringify({ pace: 'paper', pages: 2, textSize: 17, turn: 'none', motion: 'reduce' })
+			);
+		});
+	});
+
+	test('is honored by the desk, not just the camera', async ({ page, baseURL }) => {
+		await openReader(page, baseURL);
+		await expect(page.locator('.reader-surface')).toHaveAttribute('data-motion', 'reduce');
+
+		await page.getByRole('button', { name: 'See all pages' }).click();
+		// The rung change still happens, but nothing rides a transition: the
+		// camera cuts to the contact sheet and the sheets are already there.
+		await expect(page.locator('.range')).toHaveText('All pages');
+		const running = await page.evaluate(() =>
+			[...document.querySelectorAll('.world > div')].filter((element) =>
+				element.getAnimations().some((animation) => animation.playState === 'running')
+			).length
+		);
+		expect(running).toBe(0);
 	});
 });
 

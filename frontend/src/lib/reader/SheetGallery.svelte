@@ -18,25 +18,47 @@
 		activeKeys: string[];
 		gallery?: boolean;
 		labelVisible: boolean;
+		/** Inverse camera scale, applied only to labels rather than inherited by page content. */
+		labelScale?: number;
 		targetKey: string | null;
+		/** The section's printed name, by section key; resolved once by the reader. */
+		sectionTitles?: Map<string, string>;
 		/** While true, sheets glide to a new desk position as the layout reflows. */
 		glide?: boolean;
 		onFollow: (page: string) => void;
 	}
-	let { sheets, pages, pageIndex, edition, grid, focus, activeKeys, gallery = false, labelVisible, targetKey, glide = false, onFollow }:
-		Props =
-		$props();
+
+	let {
+		sheets,
+		pages,
+		pageIndex,
+		edition,
+		grid,
+		focus,
+		activeKeys,
+		gallery = false,
+		labelVisible,
+		labelScale = 1,
+		targetKey,
+		sectionTitles,
+		glide = false,
+		onFollow
+	}: Props = $props();
+
+	// A default, not a required prop: the reader resolves these once and passes
+	// them down, and a bare sheet still has to render without them.
+	const titles = $derived(sectionTitles ?? new Map<string, string>());
 </script>
 
 {#each sheets as sheet (sheet.key)}
-		{@const page = pages[pageIndex(sheet.key)]}
-		{#if page}
-			<!-- Positioned by transform, not left/top: animating left/top
-would lay the whole desk out on every frame of the glide.				-->
-			<div
-class:glide
-style="position: absolute; left: 0; top: 0; transform: translate3d({sheet.x}px, {sheet.y}px, 0);"
-			>
+	{@const page = pages[pageIndex(sheet.key)]}
+	{#if page}
+		<!-- Positioned by transform, not left/top: animating left/top would lay
+			 the whole desk out on every frame of the glide. -->
+		<div
+			class:glide
+			style="position: absolute; left: 0; top: 0; transform: translate3d({sheet.x}px, {sheet.y}px, 0);"
+		>
 			<PlacedSheet
 				{page}
 				{edition}
@@ -48,12 +70,10 @@ style="position: absolute; left: 0; top: 0; transform: translate3d({sheet.x}px, 
 				rowPx={grid.row_px}
 				x={0}
 				y={0}
-				dim={focus && !activeKeys.includes(sheet.key)}
 				off={focus && !activeKeys.includes(sheet.key)}
-				sectionTitle={edition.layout.sections.find(
-					(candidate) => candidate.key === page.sectionKey
-				)?.title ?? page.sectionKey}
+				sectionTitle={titles.get(page.sectionKey) ?? page.sectionKey}
 				labelVisible={labelVisible}
+				{labelScale}
 				onFollow={onFollow}
 				highlight={targetKey === sheet.key}
 				galleryCurrent={gallery && activeKeys.includes(sheet.key)}
@@ -63,17 +83,15 @@ style="position: absolute; left: 0; top: 0; transform: translate3d({sheet.x}px, 
 {/each}
 
 <style>
-	/* The reading-layout reflow must glide at the same speed the camera
-		tweens, or the page under the pointer jumps while the zoom runs.
-		Transform-only: a left/top transition reflows the whole desk every
-		frame, which is what made the gallery zoom-out stutter. */
+	/* The reading-layout reflow rides the camera's own beat (reader/motion.ts):
+		same curve, same duration. If they disagree, the page under the pointer
+		slides against the zoom instead of with it.
+
+		Transform-only, and deliberately no `will-change`: a running transform
+		transition is composited already, while the hint would promote every slot
+		— a full A4 sheet each — in the frame the animation starts and tear them
+		all down 100 ms after it ends. */
 	.glide {
-		transition: transform 420ms cubic-bezier(0.16, 0.84, 0.3, 1);
-		will-change: transform;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.glide {
-			transition: none;
-		}
+		transition: transform var(--camera-duration, var(--motion-move)) var(--camera-ease, var(--motion-ease));
 	}
 </style>
