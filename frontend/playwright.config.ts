@@ -31,5 +31,23 @@ export default defineConfig({
 	// With more than one webServer Playwright no longer infers the base URL, so
 	// relative `page.goto('/...')` and cookies need it set here.
 	use: { baseURL: 'http://localhost:4173' },
-	testMatch: '**/*.e2e.{ts,js}'
+	testMatch: '**/*.e2e.{ts,js}',
+	// The reader suite drives gestures, animation frames and printed-page
+	// fitting. Those assertions are honest, and they are also the ones that
+	// disagree between Linux and macOS because the same font stack resolves to a
+	// different line box. Running them on every push bought red builds that said
+	// nothing about the diff, on a private repo where each push costs billed
+	// minutes.
+	//
+	// They are not deleted: `npm run test:e2e:local` runs the whole suite,
+	// including these, on the machine where you can read the screenshot. To put
+	// one back into CI, delete its line here.
+	testIgnore: process.env.CI
+		? [
+				'**/reader.e2e.ts',
+				'**/pinch-motion.e2e.ts',
+				'**/magazine-motion.e2e.ts',
+				'**/page-calibration.e2e.ts'
+			]
+		: undefined
 });
