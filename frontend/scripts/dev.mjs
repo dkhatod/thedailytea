@@ -41,7 +41,9 @@ const strip = (flag) => {
 
 const backendPort = strip('--backend-port') ?? pick('API_PORT', '8000');
 if (!process.env.INTERNAL_API_URL) process.env.INTERNAL_API_URL = `http://localhost:${backendPort}`;
-if (strip('--port') === undefined) args.push('--port', pick('WEB_PORT', '5173'));
+// `strip` removes the flag, so re-add the resolved port: dropping the value made
+// `npm run dev -- --port 5188` silent and vite fell back to its own default.
+args.push('--port', strip('--port') ?? pick('WEB_PORT', '5173'));
 
 const child = spawn(process.execPath, [vite, ...args], { stdio: 'inherit', env: process.env });
 child.on('exit', (code, signal) => {
