@@ -48,6 +48,13 @@
 
 	// The payload is fixed for the life of the reader: one edition, one visit.
 	const reader = untrack(() => new ReaderState(data, prefs));
+	const readyKeys = $derived(
+		reader.mode === 'newspaper' && reader.stop === 'group'
+			? reader.desk.groups
+					.slice(Math.max(0, reader.gi - 1), reader.gi + 2)
+					.flatMap((group) => group.keys)
+			: []
+	);
 
 	// ---- lifecycle ----------------------------------------------------------
 
@@ -264,6 +271,7 @@
 						grid={reader.gridBox}
 						focus={reader.mode === 'newspaper' && reader.stop === 'group'}
 						activeKeys={reader.activeKeys}
+						{readyKeys}
 						gallery={reader.stop === 'shelf'}
 						glide={reader.glide}
 						labelVisible={reader.stop === 'shelf'}

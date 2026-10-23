@@ -171,11 +171,15 @@ it.each([-1, 1] as const)('a spent ordinary wheel tail preserves the magazine bo
 	r.settings = r.settingsForMode('magazine');
 	r.gi = dir < 0 ? 0 : r.desk.groups.length - 1;
 	r.cam = r.frameGroup(r.gi);
+	vi.stubGlobal('requestAnimationFrame', vi.fn());
 	const wheel = (amount: number) => onWheel(r, {
-		ctrlKey: false, metaKey: false, deltaX: dir * amount, deltaY: 0,
+		ctrlKey: false, metaKey: false, deltaX: 0, deltaY: dir * amount,
 		preventDefault: vi.fn()
 	} as unknown as WheelEvent);
 	wheel(120);
+	expect(scenes).toHaveLength(1);
+	wheel(-15);
+	expect(scenes[0].skip).not.toHaveBeenCalled();
 	expect(scenes).toHaveLength(1);
 	wheel(15);
 	expect(scenes[0].skip).not.toHaveBeenCalled();
@@ -184,7 +188,7 @@ it.each([-1, 1] as const)('a spent ordinary wheel tail preserves the magazine bo
 	expect(scenes[0].skip).not.toHaveBeenCalled();
 	expect(scenes).toHaveLength(1);
 	expect(r.cover).toBe(true);
-	vi.advanceTimersByTime(QUIET_MS + 1);
+	// A new strong push after the tail fades must work without 220 ms silence.
 	wheel(120);
 	expect(scenes[0].skip).toHaveBeenCalledTimes(1);
 	expect(scenes).toHaveLength(2);

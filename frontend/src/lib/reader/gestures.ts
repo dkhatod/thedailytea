@@ -1,8 +1,8 @@
 /**
  * Input runs (docs/reader-rebuild-design.md (Camera and movement)).
  *
- * A gesture is a run of events that ends only when the input has been quiet.
- * The run is the unit that may turn one page, and the rule that matters most is
+ * A gesture is a run of events that ends when the input quiets, or a distinct
+ * new wheel push follows a fading tail. A run may turn one page; the rule is
  * negative: a spent run must never turn a second page, however long its
  * momentum tail keeps arriving. Pure, so the two defects that shipped while
  * this was inline state — a tail split into a fresh run, and a run that armed
@@ -29,6 +29,10 @@ export interface GestureRun {
 	spent: boolean;
 	/** True when the run began with the content already against that edge. */
 	startedAtEdge: boolean;
+	/** Largest single wheel event in this run, for detecting a later push. */
+	peak: number;
+	/** Smallest event after the turn faded; Infinity until it has faded. */
+	tailLow: number;
 }
 
 export type RunPhase = 'pull' | 'turn' | 'spent';
@@ -40,7 +44,7 @@ export interface RunStep {
 
 /** A fresh run, ready for its first event. */
 export function startRun(axis: Axis, dir: Direction, startedAtEdge = false): GestureRun {
-	return { axis, dir, travel: 0, spent: false, startedAtEdge };
+	return { axis, dir, travel: 0, spent: false, startedAtEdge, peak: 0, tailLow: Infinity };
 }
 
 /**
@@ -60,9 +64,30 @@ export function feedRun(
 			? startRun(axis, dir, startedAtEdge)
 			: previous;
 	if (run.spent) return { run, phase: 'spent' };
-	const next: GestureRun = { ...run, travel: run.travel + Math.abs(travel) };
+	const next: GestureRun = {
+		...run,
+		travel: run.travel + Math.abs(travel),
+		peak: Math.max(run.peak, Math.abs(travel))
+	};
 	if (next.travel >= threshold) return { run: { ...next, spent: true }, phase: 'turn' };
 	return { run: next, phase: 'pull' };
+}
+
+/**
+ * WheelEvent has no portable momentum phase. A spent run stays spent until
+ * quiet, or until its event size has faded and a distinct new push arrives.
+ * A large, uninterrupted tail (or a small wobble) cannot rearm the turn.
+ */
+export function spentWheelPulse(run: GestureRun, amount: number): { run: GestureRun; fresh: boolean } {
+	const size = Math.abs(amount);
+	if (!size) return { run, fresh: false };
+	if (run.tailLow < Infinity && size >= Math.max(24, run.tailLow * 2.5, run.peak * 0.65)) {
+		return { run, fresh: true };
+	}
+	return {
+		run: { ...run, tailLow: size <= run.peak * 0.5 ? Math.min(run.tailLow, size) : run.tailLow },
+		fresh: false
+	};
 }
 
 /** The displacement that follows the finger, capped at a share of the stage. */

@@ -16,6 +16,8 @@
 		/** The focus band: dim every sheet that is not on the current spread. */
 		focus: boolean;
 		activeKeys: string[];
+		/** Sheets that must not be skipped by content-visibility. */
+		readyKeys?: string[];
 		gallery?: boolean;
 		labelVisible: boolean;
 		/** Inverse camera scale, applied only to labels rather than inherited by page content. */
@@ -36,6 +38,7 @@
 		grid,
 		focus,
 		activeKeys,
+		readyKeys = [],
 		gallery = false,
 		labelVisible,
 		labelScale = 1,
@@ -72,6 +75,7 @@
 				x={0}
 				y={0}
 				off={focus && !activeKeys.includes(sheet.key)}
+				ready={readyKeys.includes(sheet.key)}
 				sectionTitle={titles.get(page.sectionKey) ?? page.sectionKey}
 				labelVisible={labelVisible}
 				{labelScale}

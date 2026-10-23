@@ -7,6 +7,7 @@ import {
 	feedRun,
 	pullFor,
 	startRun,
+	spentWheelPulse,
 	type GestureRun
 } from './gestures';
 
@@ -44,6 +45,32 @@ describe('one gesture is one move', () => {
 		const reverse = feedRun(turned.run, 'x', -1, TURN_TRAVEL);
 		expect(reverse.phase).toBe('turn');
 		expect(reverse.run.spent).toBe(true);
+	});
+
+	it('recognizes a new wheel push only after a spent run has faded', () => {
+		let run = feedRun(null, 'y', 1, 120).run;
+		for (const amount of [70, 40, 15, 24]) {
+			const result = spentWheelPulse(run, amount);
+			expect(result.fresh).toBe(false);
+			run = result.run;
+		}
+		expect(spentWheelPulse(run, 120).fresh).toBe(true);
+	});
+
+	it('does not use zero-delta wheel events to rearm a spent run', () => {
+		const run = feedRun(null, 'y', 1, 120).run;
+		const zero = spentWheelPulse(run, 0);
+		expect(zero.fresh).toBe(false);
+		expect(spentWheelPulse(zero.run, 80).fresh).toBe(false);
+	});
+
+	it('does not mistake a high uninterrupted wheel tail for a second turn', () => {
+		let run = feedRun(null, 'x', 1, 120).run;
+		for (const amount of [100, 90, 85, 95, 80, 110]) {
+			const result = spentWheelPulse(run, amount);
+			expect(result.fresh).toBe(false);
+			run = result.run;
+		}
 	});
 
 	it('keeps the pull inside a third of the stage', () => {
