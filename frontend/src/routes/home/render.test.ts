@@ -13,7 +13,9 @@ function html(latest: { id: string; number: number; item_count: number } | null)
 				sources: [],
 				job: null,
 				latest,
-				error: null
+				error: null,
+				openSettings: null,
+				settingsError: null
 			},
 			form: null,
 			params: {}

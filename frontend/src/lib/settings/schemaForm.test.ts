@@ -172,6 +172,6 @@ describe('updateFromForm', () => {
 
 describe('sourceSettingsPath', () => {
 	it('escapes the id', () => {
-		expect(sourceSettingsPath('a/b')).toBe('/sources/a%2Fb/settings');
+		expect(sourceSettingsPath('a/b')).toBe('/home?settings=a%2Fb');
 	});
 });

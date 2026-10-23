@@ -1,0 +1,28 @@
+/* Locally adopted shadcn-svelte structure; paper tokens never alter the reader theme. */
+.paper-control {
+ box-sizing: border-box;
+ background: var(--control-field-bg, #f6f4eb);
+ border: 1px solid var(--control-border, #c9c2b0);
+ border-radius: var(--control-radius, 4px);
+ color: var(--control-ink, #302c25);
+ font: inherit;
+ font-size: var(--control-font-size, 12px);
+ line-height: 1.4;
+ min-height: var(--control-min-height, 29px);
+ padding: 4px 8px;
+}
+.paper-field { width: 100%; min-width: 0; }
+.paper-control::placeholder { color: var(--control-muted, #6c6558); opacity: 1; }
+.paper-control:hover:not(:disabled):not([data-disabled]) { border-color: var(--control-accent, #665332); }
+.paper-control:focus-visible { outline: 2px solid var(--control-accent, #665332); outline-offset: 2px; }
+.paper-control:disabled, .paper-control[data-disabled] { opacity: .55; cursor: not-allowed; }
+.paper-control[aria-invalid='true'] { border-color: var(--control-error, #a03228); }
+.paper-control[aria-invalid='true']:focus-visible { outline-color: var(--control-error, #a03228); }
+.paper-textarea { min-height: 72px; resize: vertical; }
+.paper-check, .paper-radio { display: inline-grid; place-content: center; vertical-align: middle; width: 16px; height: 16px; min-height: 16px; padding: 0; flex: none; accent-color: var(--control-accent, #665332); cursor: pointer; }
+button.paper-check[data-state='checked'], button.paper-radio[data-state='checked'] { background: var(--control-accent, #665332); border-color: var(--control-accent, #665332); color: var(--control-field-bg, #f6f4eb); }
+.paper-check-mark { width: 12px; height: 12px; }
+.paper-radio { border-radius: 50%; }
+.paper-radio-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.paper-radio-group { display: grid; gap: 8px; }
+.paper-button { cursor: pointer; font-weight: 600; }

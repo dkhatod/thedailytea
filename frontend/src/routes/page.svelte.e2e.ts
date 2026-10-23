@@ -9,7 +9,7 @@ test('redirects to /login without a session cookie', async ({ page }) => {
 	await expect(page).toHaveURL(/\/login$/);
 });
 
-test('redirects to /home with a session cookie', async ({ page, context, baseURL }) => {
+test('redirects to /home with a session cookie @smoke', async ({ page, context, baseURL }) => {
 	await context.addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.goto('/');
 	await expect(page).toHaveURL(/\/home$/);

@@ -31,7 +31,7 @@ for (const route of ['/login', '/register']) {
  * The DOM must survive the toggle (no navigation, no remount) and the URL
  * stays in sync for refresh and deep links.
  */
-test('sign-up tab swaps the form in place on /login', async ({ page }) => {
+test('sign-up tab swaps the form in place on /login @smoke', async ({ page }) => {
 	await page.goto('/login');
 	await expect(page.getByText('Log In')).toBeVisible();
 

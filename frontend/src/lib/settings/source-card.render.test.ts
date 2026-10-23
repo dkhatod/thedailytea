@@ -1,6 +1,7 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import SourceSettingsPage from '../../routes/sources/[id]/settings/+page.svelte';
+import HomePage from '../../routes/home/+page.svelte';
+import type { PaperOverview } from '../server/paperOverview';
 import type { SourceSettings } from './schemaForm';
 
 const settings: SourceSettings = {
@@ -26,9 +27,18 @@ const settings: SourceSettings = {
 	}
 };
 
-const html = () => render(SourceSettingsPage, { props: { params: { id: settings.id }, data: { settings, error: null }, form: null } }).body;
+const overview: PaperOverview = { paper: null, sources: [], job: null, latest: null, error: null };
+/** The card is a home-route feature: `?settings=<id>` renders it server-side. */
+const html = () =>
+	render(HomePage, {
+		props: {
+			params: {},
+			data: { ...overview, openSettings: settings, settingsError: null },
+			form: null
+		}
+	}).body;
 
-describe('compact source settings route', () => {
+describe('the source settings card over home', () => {
 	it('hosts the reusable card in a popup with a separate identity band', () => {
 		const page = html();
 		expect(page).toMatch(/<dialog[^>]*aria-label="Source settings"/);
@@ -42,8 +52,13 @@ describe('compact source settings route', () => {
 		const page = html();
 		expect(page).toMatch(/type="checkbox"[^>]*name="cfg.full_text"/);
 		expect(page).toMatch(/name="cfg.display_label"/);
+		expect(page).toContain('data-slot="input"');
+		expect(page).toContain('data-slot="checkbox"');
+		expect(page).toContain('data-slot="textarea"');
 		expect(page).toMatch(/type="password"[^>]*name="secret.api_key"/);
-		expect(page).toContain('Click a value to edit');
+		expect(page).toContain('No unsaved changes');
+		expect(page).toContain('Save changes');
+		expect(page).not.toContain('class="pencil"');
 		expect(page).not.toContain('never-display-this');
 	});
 
@@ -52,7 +67,7 @@ describe('compact source settings route', () => {
 		expect(page).toContain('"full_text": true');
 		expect(page).toContain('"max_items": 20');
 		expect(page).toContain('"include_images": false');
-		expect(page).toContain('Defaults included');
+		expect(page).toContain('Default');
 		expect(page).not.toContain('"api_key":');
 	});
 });

@@ -6,63 +6,89 @@
  *   queues a compose and answers with a job id. The page then reloads itself
  *   (meta refresh, so it works without JavaScript) until `GET /v1/jobs/{id}`
  *   is finished, and shows the newest edition from the edition list.
+ * - Source settings (`?settings=<id>`): the card is rendered over this page and
+ *   saved by the `save` action, so there is no separate settings route.
  *
  * Rendering the edition itself belongs to the reading story.
  */
-import { fail, isRedirect, redirect, type RequestEvent } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { apiFetch, messageFor, postAuth } from '../../lib/server/api';
-import {
-	editionRows,
-	type AddSubstackResponse,
-	type GenerateResponse,
-	type JobStatus,
-	type Paper,
-	type Source
-} from '../../lib/paper/types';
+import type { AddSubstackResponse, GenerateResponse } from '../../lib/paper/types';
+import { formFields, updateFromForm, type SourceSettings } from '../../lib/settings/schemaForm';
+import type { FieldError } from '../../lib/settings/validate';
+import { defaultPaper, loadPaperOverview } from '../../lib/server/paperOverview';
 import type { Actions, PageServerLoad } from './$types';
 
-type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
-
-async function defaultPaper(event: ApiEvent): Promise<Paper> {
-	const paper = await apiFetch<Paper>(event, '/v1/profiles/default');
-	if (!paper.ok) {
-		if (paper.status === 401) redirect(303, '/login');
-		throw new Error(`default paper: ${paper.code ?? paper.status}`);
-	}
-	return paper.data;
-}
-
 export const load: PageServerLoad = async (event) => {
-	if (!event.cookies.get('tdt_session')) redirect(303, '/login');
+	const overview = await loadPaperOverview(event);
+	// `?settings=<id>` opens the settings card over the paper, so that URL is a
+	// real page: a reload or a link renders the card server-side, and without
+	// JavaScript the form below still posts and validates.
+	const requested = event.url.searchParams.get('settings');
+	if (!requested) return { ...overview, openSettings: null, settingsError: null };
 
-	let paper: Paper;
-	try {
-		paper = await defaultPaper(event);
-	} catch (e) {
-		// defaultPaper redirects to /login on 401; that redirect must win.
-		if (isRedirect(e)) throw e;
-		return { paper: null, sources: [], job: null, latest: null, error: messageFor('unavailable') };
+	const result = await apiFetch<SourceSettings>(
+		event,
+		`/v1/sources/${encodeURIComponent(requested)}/settings`
+	);
+	if (!result.ok) {
+		if (result.status === 401) redirect(303, '/login');
+		return { ...overview, openSettings: null, settingsError: messageFor(result.code) };
 	}
-
-	const jobId = event.url.searchParams.get('job');
-	const [sources, job, editions] = await Promise.all([
-		apiFetch<Source[]>(event, `/v1/profiles/${paper.id}/sources`),
-		jobId && /^[\w-]{1,64}$/.test(jobId)
-			? apiFetch<JobStatus>(event, `/v1/jobs/${jobId}`)
-			: Promise.resolve(null),
-		apiFetch<unknown>(event, `/v1/profiles/${paper.id}/editions`)
-	]);
-
-	return {
-		paper,
-		sources: sources.ok ? sources.data : [],
-		job: job?.ok ? job.data : null,
-		latest: editions.ok ? (editionRows(editions.data)[0] ?? null) : null,
-		error: null
-	};
+	return { ...overview, openSettings: result.data, settingsError: null };
 };
 
 export const actions: Actions = {
+	/** Saves one source's settings from the card. The card carries its own id in
+	 * a hidden field, so the action does not depend on the query string. */
+	save: async (event) => {
+		const form = await event.request.formData();
+		const sourceId = String(form.get('source_id') ?? '');
+		if (!sourceId) {
+			return fail(400, {
+				action: 'save' as const,
+				message: 'No source was selected.',
+				errors: [] as FieldError[]
+			});
+		}
+		const path = `/v1/sources/${encodeURIComponent(sourceId)}/settings`;
+		const current = await apiFetch<SourceSettings>(event, path);
+		if (!current.ok) {
+			if (current.status === 401) redirect(303, '/login');
+			return fail(current.status >= 500 ? 502 : current.status, {
+				action: 'save' as const,
+				message: messageFor(current.code),
+				errors: [] as FieldError[]
+			});
+		}
+		const update = updateFromForm(
+			formFields(current.data.config_schema),
+			current.data.config,
+			form
+		);
+		if ('error' in update) {
+			return fail(400, {
+				action: 'save' as const,
+				message: messageFor(update.error),
+				errors: [] as FieldError[]
+			});
+		}
+
+		const result = await apiFetch<SourceSettings>(event, path, {
+			method: 'PUT',
+			body: { config: update.config, secrets: update.secrets }
+		});
+		if (!result.ok) {
+			if (result.status === 401) redirect(303, '/login');
+			return fail(result.status >= 500 ? 502 : result.status, {
+				action: 'save' as const,
+				message: messageFor(result.code),
+				errors: result.errors ?? []
+			});
+		}
+		return { action: 'save' as const, saved: true as const, settings: result.data };
+	},
+
 	addSubstack: async (event) => {
 		const form = await event.request.formData();
 		const handle = String(form.get('handle') ?? '').trim();

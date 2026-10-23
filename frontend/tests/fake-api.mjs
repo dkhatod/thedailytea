@@ -185,6 +185,10 @@ const server = http.createServer(async (req, res) => {
 	if (!(req.headers.cookie ?? '').includes('tdt_session=')) {
 		return send(res, 401, { code: 'authentication_required' });
 	}
+	if (url.pathname === '/v1/profiles/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
+	if (url.pathname === `/v1/profiles/${PROFILE}/sources`) return send(res, 200,
+		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags })));
+	if (url.pathname === '/v1/jobs/popup-working') return send(res, 200, { id: 'popup-working', status: 'running' });
 	const settings = url.pathname.match(/^\/v1\/sources\/([^/]+)\/settings$/);
 	if (settings && sourceSettings[settings[1]]) {
 		const current = sourceSettings[settings[1]];
@@ -195,6 +199,9 @@ const server = http.createServer(async (req, res) => {
 				body.config.url !== current.config.url || 'api_key' in body.config ||
 				(body.config.max_items !== undefined && (!Number.isInteger(body.config.max_items) || body.config.max_items < 1 || body.config.max_items > 500))) {
 				return send(res, 422, { code: 'validation_error' });
+			}
+			if (body.config.display_label === 'server-rejected-label') {
+				return send(res, 422, { code: 'validation_error', errors: [{ field: 'display_label', code: 'invalid', params: {} }] });
 			}
 			current.config = body.config;
 			// Retain only presence, never the submitted secret value.
