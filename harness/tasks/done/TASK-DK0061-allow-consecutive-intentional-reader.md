@@ -4,11 +4,11 @@ title: "Allow consecutive intentional reader scrolls without momentum page skips
 owner: "Dhruv Khatod"
 branch: "feat/reader-wheel-rearm-spread-prepaint"
 base: "8d8832a03a218e6b33f93415e05600b939c72947"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "reader"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-22"
-updated: "2026-10-22"
+updated: "2026-10-23"
 ---
 
 ## Goal
@@ -78,7 +78,7 @@ Do not change touch/drag navigation, page rendering or loading, keyboard navigat
 ## Terminal Status
 - **Current state:** Implementation and full verification complete; awaiting review.
 - **Next action:** Human review of proposed ADR and manual trackpad check; tune only with captured wheel timing if needed.
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/62
 - **Merge commit:**
 
 ## Verification

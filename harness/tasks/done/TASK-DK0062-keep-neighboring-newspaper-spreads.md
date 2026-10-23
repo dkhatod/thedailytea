@@ -4,7 +4,7 @@ title: "Keep neighboring newspaper spreads paint-ready"
 owner: "Dhruv Khatod"
 branch: "feat/reader-wheel-rearm-spread-prepaint"
 base: "8d8832a03a218e6b33f93415e05600b939c72947"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "reader"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-22"
@@ -80,7 +80,7 @@ No magazine or single-page rendering change; no image cache, blanket all-pages l
 ## Terminal Status
 - **Current state:** Bounded readiness is now on main, but the newly created-paper symptom has not been reproduced or resolved.
 - **Next action:** User checks the same paper at localhost:5173. If still blank, trace that paper's first-load DOM and Firefox paint, including the server fallback transition; do not tune the readiness window without evidence.
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/62
 - **Merge commit:**
 
 ## Verification
