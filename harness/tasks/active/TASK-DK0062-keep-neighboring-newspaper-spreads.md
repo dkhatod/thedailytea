@@ -4,11 +4,11 @@ title: "Keep neighboring newspaper spreads paint-ready"
 owner: "Dhruv Khatod"
 branch: "feat/reader-wheel-rearm-spread-prepaint"
 base: "8d8832a03a218e6b33f93415e05600b939c72947"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "reader"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-22"
-updated: "2026-10-22"
+updated: "2026-10-23"
 ---
 
 ## Goal
