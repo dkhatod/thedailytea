@@ -47,6 +47,8 @@
 		y: number;
 		/** True for a sheet hidden altogether, so no sliver of the next row peeks in. */
 		off?: boolean;
+		/** Keep this sheet laid out and paint-ready while reading nearby. */
+		ready?: boolean;
 		/** The section's own name, for the label a shelf-scale sheet shows. */
 		sectionTitle?: string;
 		/**
@@ -77,6 +79,7 @@
 		x,
 		y,
 		off = false,
+		ready = false,
 		sectionTitle = '',
 		labelVisible = false,
 		labelScale = 1,
@@ -107,6 +110,7 @@
 <article
 	class="sheet placed-sheet absolute overflow-hidden bg-(--paper) text-(--ink)"
 	class:is-off={off}
+	class:is-ready={ready}
 	class:is-target={highlight}
 	class:is-gallery-current={galleryCurrent}
 	style="left: {x}px; top: {y}px; width: {width}px; height: {height}px;"
@@ -433,6 +437,11 @@
 		   inline from the composed box, so a skipped sheet still occupies exactly
 		   its printed size: nothing shifts when it wakes up. */
 		content-visibility: auto;
+	}
+	/* Only the current/neighboring reading sheets (and slide faces) stay ready.
+	   Distant pages retain the browser's skip optimization. */
+	.placed-sheet.is-ready {
+		content-visibility: visible;
 	}
 	/* Printing walks the whole edition through the renderer; what a printed page
 	   contains must never depend on where the viewport was. */

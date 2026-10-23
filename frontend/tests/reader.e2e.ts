@@ -598,6 +598,66 @@ test('the paper remembers the page you were reading', async ({ page, baseURL }) 
 	await expect(page.locator('.range')).toHaveText('B1–C1');
 });
 
+test('newspaper keeps only the open and adjacent spreads ready for fast turns', async ({ page, baseURL }) => {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/papers/contract/editions/1', { waitUntil: 'networkidle' });
+	await expect(page.locator('.range')).toHaveText('A1–A2');
+	const visibility = () => page.locator('.placed-sheet').evaluateAll((sheets) =>
+		Object.fromEntries(sheets.map((sheet) => [
+			sheet.getAttribute('data-page'), getComputedStyle(sheet).contentVisibility
+		]))
+	);
+	expect(await visibility()).toMatchObject({ A1: 'visible', A2: 'visible', A3: 'visible', A4: 'visible', A5: 'auto' });
+	await page.locator('.stage').hover();
+	await page.mouse.wheel(120, 0);
+	await expect(page.locator('.page-slide.enter .placed-sheet').first()).toHaveCSS('content-visibility', 'visible');
+	await expect(page.locator('.range')).toHaveText('A3–A4');
+	await page.waitForTimeout(350);
+	await page.keyboard.press('ArrowLeft');
+	await expect(page.locator('.range')).toHaveText('A1–A2');
+
+	// Rapidly cross two spreads, then reverse. Each next destination is already
+	// ready before movement, while pages more than one spread away can be skipped.
+	for (const [direction, destination, distant] of [
+		['ArrowRight', 'A3', 'B3'],
+		['ArrowRight', 'A5', 'B5'],
+		['ArrowLeft', 'A3', 'B5']
+	] as const) {
+		await page.evaluate(() => {
+			(window as Window & { __wakes?: string[] }).__wakes = [];
+			document.querySelectorAll('.placed-sheet').forEach((sheet) => sheet.addEventListener(
+				'contentvisibilityautostatechange', (event) => {
+					if (!(event as Event & { skipped: boolean }).skipped)
+						(window as Window & { __wakes?: string[] }).__wakes?.push(sheet.getAttribute('data-page') ?? '');
+				}, { once: true }
+			));
+		});
+		await page.keyboard.press(direction);
+		await page.waitForTimeout(80);
+		expect(await page.evaluate(() => (window as Window & { __wakes?: string[] }).__wakes)).not.toContain(destination);
+		expect(await visibility()).toMatchObject({ [destination]: 'visible', [distant]: 'auto' });
+	}
+});
+
+test('newspaper keeps down and up wheel turns paint-ready too', async ({ page, baseURL }) => {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/papers/contract/editions/1', { waitUntil: 'networkidle' });
+	await expect(page.locator('.range')).toHaveText('A1–A2');
+	await page.locator('.stage').hover();
+
+	for (const [deltaY, range, incoming] of [
+		[120, 'A3–A4', 'A3'],
+		[-120, 'A1–A2', 'A1']
+	] as const) {
+		await expect(page.locator(`.world .placed-sheet[data-page="${incoming}"]`)).toHaveCSS('content-visibility', 'visible');
+		await page.mouse.wheel(0, deltaY);
+		await expect(page.locator('.page-slide.enter[data-axis="y"] .placed-sheet').first()).toHaveCSS('content-visibility', 'visible');
+		await expect(page.locator('.range')).toHaveText(range);
+		await page.waitForTimeout(350);
+	}
+	await expect(page.locator('.world .placed-sheet[data-page="B9"]')).toHaveCSS('content-visibility', 'auto');
+});
+
 test('an off-screen sheet keeps its printed size, so it can be skipped safely', async ({
 	page,
 	baseURL

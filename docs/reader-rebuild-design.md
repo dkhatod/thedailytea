@@ -188,14 +188,16 @@ At fit, one deliberate swipe advances exactly one
 reading unit. **One gesture is one move, hard limit.** However violent the flick,
 however long its momentum tail keeps arriving, and however the gesture is made
 (sweep, drag, held key, wheel), the reader advances at most one spread and must
-perform a new gesture for the next one. A gesture is a run of events that ends
-when the input has been quiet for about a fifth of a second; the run carries a
-spent flag, and every event in the run — including the spent ones and the
-momentum tail — resets that quiet timer, because a tail that is allowed to
-lapse mid-momentum becomes a fresh gesture and turns a second, unintended
-spread. Every path that opens a run must also close it: a run that is armed but
-never ended silently swallows every later swipe, which is why the same bug
-appeared twice in one session.
+perform a new gesture for the next one. Wheel runs carry a spent flag. After
+turning, a run consumes its tail in any direction until about a fifth of a
+second of quiet, or until event magnitude has clearly faded and risen again
+in a new push. A weak wobble in the tail must not count as a new push. Each
+event in a spent run renews the quiet timer; a tail must never be allowed to
+lapse mid-momentum and turn a second page. Wheel events have no portable
+finger-versus-momentum marker, so a clearly distinct push is a conservative
+signal, not a guarantee for every device. Every path that opens a run must
+also close it: a run that is armed but never ended silently swallows every
+later swipe, which is why the same bug appeared twice in one session.
 
 **The sheet follows the gesture in Newspaper; the leaf follows it in Magazine.**
 The fitted Magazine book and spine stay still during a swipe: only the turning
