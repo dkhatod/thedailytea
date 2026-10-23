@@ -4,7 +4,7 @@ title: "Explore editorial source settings card"
 owner: "Dhruv Khatod"
 branch: "feat/compact-source-settings-card"
 base: "8d8832a03a218e6b33f93415e05600b939c72947"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-23"
