@@ -45,7 +45,7 @@
 			const loaded = await fetch(`/api/sources/${encodeURIComponent(sourceId)}/settings`, { cache: 'no-store', signal: controller.signal });
 			if (loaded.ok) {
 				const settings = await loaded.json() as SourceSettings;
-				await goto(href, { shallow: true, state: { sourceSettings: settings } });
+				await goto(href, { shallow: true, state: { sourceSettings: settings, inPlace: true } });
 			} else await goto(href);
 		} catch { if (!controller.signal.aborted) await goto(href); }
 		finally {
@@ -55,10 +55,12 @@
 
 	function closeSettings(event?: MouseEvent) {
 		event?.preventDefault();
-		// Opened in place: step back to the bare paper. Opened from a link: same
-		// route, so replace the URL instead of leaving the site.
-		if (page.state.sourceSettings) history.back();
-		else void goto('/home', { shallow: true });
+		// Opened in place: step back to the bare paper. Opened from a link or a
+		// reload — and after a save, which carries state over — replace the entry
+		// and refetch. A shallow goto skips that fetch, so the data that
+		// server-rendered the card survives and the card never closes.
+		if (page.state.sourceSettings && page.state.inPlace) history.back();
+		else void goto('/home', { replace: true });
 	}
 
 	function savedSettings(settings: SourceSettings) {
@@ -66,7 +68,7 @@
 		void goto(window.location.href, {
 			shallow: true,
 			replace: true,
-			state: { sourceSettings: settings }
+			state: { sourceSettings: settings, inPlace: page.state.inPlace }
 		});
 	}
 </script>
