@@ -4,7 +4,7 @@ title: "Explore editorial source settings card"
 owner: "Dhruv Khatod"
 branch: "feat/compact-source-settings-card"
 base: "8d8832a03a218e6b33f93415e05600b939c72947"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-23"
@@ -132,9 +132,9 @@ Keep one schema-driven SourceSettingsCard component that owns the existing form 
 - Earlier literal make verify-full port conflicts are understood: a stale fake-api held port 4180 and the app had a hydration crash; both are fixed. Docker boot and OpenAPI drift remain CI-owned per Makefile.
 
 ## Terminal Status
-- **Current state:** READY_FOR_REVIEW — unified-controls follow-up complete and verified (see claims); awaiting review.
-- **Next action:** Review the source settings popup and manually check Firefox. Do not treat Chromium evidence as Firefox coverage.
-- **PR:** Not requested.
+- **Current state:** DONE — closed with PR #66; the branch is pushed and the gate passed. Awaiting review and merge.
+- **Next action:** Review PR #66 and merge it. A manual Firefox check of the settings card is still outstanding; do not treat the Chromium evidence as Firefox coverage.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/66
 - **Merge commit:**
 
 ## Verification
