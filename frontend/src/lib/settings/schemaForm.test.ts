@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	clearName,
+	configWithDefaults,
 	editorSchema,
 	fieldName,
 	formFields,
@@ -83,6 +84,31 @@ describe('values', () => {
 	it('turns a number field into a number, and keeps garbage for validation to name', () => {
 		expect(withValue({}, limit, '5')).toEqual({ limit: 5 });
 		expect(withValue({}, limit, 'five')).toEqual({ limit: 'five' });
+	});
+});
+
+describe('configWithDefaults', () => {
+	it('shows missing non-secret defaults without replacing explicit false, zero, or empty values', () => {
+		const fields = formFields({
+			type: 'object',
+			properties: {
+				full_text: { type: 'boolean', default: true },
+				limit: { type: 'integer', default: 20 },
+				note: { type: 'string', default: 'daily' },
+				refresh: { type: 'string', default: 'auto' },
+				token: { type: 'string', secret: true, default: 'must-not-appear' }
+			}
+		});
+		const stored = { full_text: false, limit: 0, note: '' };
+		expect(configWithDefaults(fields, stored)).toEqual({ ...stored, refresh: 'auto' });
+		expect(stored).toEqual({ full_text: false, limit: 0, note: '' });
+	});
+
+	it('does not share mutable object defaults with the schema', () => {
+		const schema = { type: 'object', properties: { filters: { type: 'object', default: { tag: 'tech' } } } };
+		const result = configWithDefaults(formFields(schema), {});
+		(result.filters as { tag: string }).tag = 'science';
+		expect(schema.properties.filters.default.tag).toBe('tech');
 	});
 });
 
