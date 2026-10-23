@@ -6,7 +6,6 @@ import {
 	fieldName,
 	formFields,
 	secretName,
-	sourceSettingsPath,
 	updateFromForm,
 	valueOf,
 	withValue,
@@ -167,11 +166,5 @@ describe('updateFromForm', () => {
 			])
 		);
 		expect(update).toMatchObject({ secrets: { token: 'new-token', password: null } });
-	});
-});
-
-describe('sourceSettingsPath', () => {
-	it('escapes the id', () => {
-		expect(sourceSettingsPath('a/b')).toBe('/home?settings=a%2Fb');
 	});
 });

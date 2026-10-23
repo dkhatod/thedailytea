@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import HomePage from '../../routes/home/+page.svelte';
-import type { PaperOverview } from '../server/paperOverview';
+import type { PaperOverview } from '../paper/types';
 import type { SourceSettings } from './schemaForm';
 
 const settings: SourceSettings = {
@@ -21,6 +21,7 @@ const settings: SourceSettings = {
 			full_text: { type: 'boolean', default: true, title: 'Full article text' },
 			include_images: { type: 'boolean', default: true, title: 'Include images' },
 			max_items: { type: 'integer', default: 20, title: 'Max items' },
+			refresh: { type: 'string', enum: ['auto', 'hourly'], default: 'auto', title: 'Refresh' },
 			display_label: { type: 'string', title: 'Display label' },
 			api_key: { type: 'string', secret: true, default: 'never-display-this', title: 'API key' }
 		}
@@ -52,9 +53,10 @@ describe('the source settings card over home', () => {
 		const page = html();
 		expect(page).toMatch(/type="checkbox"[^>]*name="cfg.full_text"/);
 		expect(page).toMatch(/name="cfg.display_label"/);
-		expect(page).toContain('data-slot="input"');
-		expect(page).toContain('data-slot="checkbox"');
-		expect(page).toContain('data-slot="textarea"');
+		// Real native controls, not ARIA widgets: this is the no-JS form.
+		expect(page).toMatch(/<input[^>]*name="cfg\.max_items"/);
+		expect(page).toMatch(/<select[^>]*name="cfg\.refresh"/);
+		expect(page).toMatch(/<textarea[^>]*name="config_json"/);
 		expect(page).toMatch(/type="password"[^>]*name="secret.api_key"/);
 		expect(page).toContain('No unsaved changes');
 		expect(page).toContain('Save changes');

@@ -10,9 +10,17 @@ const showJson = (page: Page) => page.getByRole('button', { name: '{ } JSON' }).
 const showForm = (page: Page) => page.getByRole('button', { name: 'Form', exact: true }).click();
 const readConfig = async (page: Page) => JSON.parse(await jsonEditor(page).inputValue());
 
-async function openSettings(page: Page, id = JS_SOURCE) {
+async function openSettings(page: Page, id = JS_SOURCE, { hydrated = true } = {}) {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
 	await page.goto(path(id));
+	// The server sends <dialog open>, which is visible before any JavaScript runs.
+	// Typing into it then loses the value when hydration resets inputs to state, so
+	// wait for the attachment's showModal() as the signal that the page is live.
+	if (hydrated) {
+		await expect
+			.poll(() => page.locator('dialog.popup').evaluate((node) => node.matches(':modal')))
+			.toBe(true);
+	}
 }
 
 async function submit(page: Page) {
@@ -309,7 +317,7 @@ test('dims the paper with one veil, refreshed or opened in place', async ({ page
 test.describe('native form fallback', () => {
 	test.use({ javaScriptEnabled: false });
 	test('paints the veil and centres the card with JavaScript disabled', async ({ page }) => {
-		await openSettings(page);
+		await openSettings(page, JS_SOURCE, { hydrated: false });
 		const dialog = page.getByRole('dialog', { name: 'Source settings' });
 		await expect(dialog).toBeVisible();
 		// This is the pre-hydration state. The dim has to come from CSS: a
@@ -331,7 +339,7 @@ test.describe('native form fallback', () => {
 		await expect(page.getByRole('heading', { name: 'Sources', exact: true })).toBeVisible();
 	});
 	test('saves settings without JavaScript', async ({ page }) => {
-		await openSettings(page, NATIVE_SOURCE);
+		await openSettings(page, NATIVE_SOURCE, { hydrated: false });
 		await page.getByRole('textbox', { name: 'Display label' }).fill('Native form label');
 		await page.getByRole('spinbutton', { name: 'Max items' }).fill('19');
 		await page.getByRole('checkbox', { name: 'Include images' }).check();

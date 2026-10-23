@@ -1,15 +1,12 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { buttonClass, inputClass } from '#lib';
-	import { readerPath, settingsPath } from '../paper/routes';
-	import { sourceErrorText } from '../paper/types';
-	import { sourceSettingsPath } from '../settings/schemaForm';
-	import type { PaperOverview } from '../server/paperOverview';
+	import { readerPath, settingsPath, sourceSettingsPath } from '../../lib/paper/routes';
+	import { sourceErrorText, type PaperOverview } from '../../lib/paper/types';
 
 	/**
-	 * The paper overview. Rendered twice: as the home page, and behind the
-	 * settings card so that reloading an open card still shows the paper. The
-	 * route owns the head and the popup; this owns only the content.
+	 * The paper overview: the content of the home page. The route owns the head,
+	 * the popup and the actions; this owns only what the reader sees.
 	 */
 	/** Every action on the home route shares one `form`; this view only reads the
 	 * add/generate ones, so it accepts the union structurally and narrows by field. */
@@ -33,11 +30,17 @@
 	} = $props();
 
 	let adding = $state(false);
+	// The draft is component state, not a re-applied value attribute: closing the
+	// settings popup navigates, which re-runs the load and re-renders this page.
+	// A user's unsaved text has to survive that, so the input owns its value.
+	let handleDraft = $state('');
 	let leaving = $state(false);
 
 	const working = $derived(data.job?.status === 'pending' || data.job?.status === 'running');
 	const jobFailed = $derived(data.job?.status === 'failed' || data.job?.status === 'dead');
 	const addError = $derived(form?.action === 'addSubstack' && 'message' in form ? form : null);
+	// A rejected handle comes back from the server; restore it to the field once.
+	$effect(() => { if (addError?.handle) handleDraft = addError.handle; });
 	const added = $derived(form?.action === 'addSubstack' && 'added' in form ? form : null);
 	const generateError = $derived(form?.action === 'generate' && 'message' in form ? form : null);
 	const latestHref = $derived(
@@ -88,7 +91,7 @@
 						placeholder="astralcodexten or https://name.substack.com"
 						autocapitalize="none"
 						aria-invalid={addError !== null}
-						value={addError?.handle ?? ''}
+						bind:value={handleDraft}
 						class={inputClass}
 					/>
 				</label>

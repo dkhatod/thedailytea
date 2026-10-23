@@ -1,9 +1,5 @@
 <script lang="ts">
 	import { applyAction, enhance } from '$app/forms';
-	import { Checkbox } from '../components/ui/checkbox';
-	import { Input } from '../components/ui/input';
-	import { NativeSelect } from '../components/ui/native-select';
-	import { Textarea } from '../components/ui/textarea';
 	import SettingsPanels from './SettingsPanels.svelte';
 	import { intrinsicSize } from './settingsMotion';
 	import { onDestroy, onMount, tick } from 'svelte';
@@ -209,22 +205,22 @@
 					{#if field.kind === 'json' || (field.kind === 'secret' && stored && !replacing[field.name] && hydrated)}<span class="field-label">{field.label}</span>{:else}<label class="field-label" for={id}>{field.label}</label>{/if}
 					<div class="value-cell">
 						{#if field.kind === 'checkbox'}
-							<label class="check-value"><Checkbox {id} name={fieldName(field.name)} aria-label={field.label} checked={valueOf(field, config) === true} aria-describedby={field.description || fieldErrors.length ? `${id}-help` : undefined} onCheckedChange={(next) => setField(field, next)} /><span>{valueOf(field, config) === true ? 'On' : 'Off'}</span></label>
+							<label class="check-value"><input {id} type="checkbox" name={fieldName(field.name)} aria-label={field.label} checked={valueOf(field, config) === true} aria-describedby={field.description || fieldErrors.length ? `${id}-help` : undefined} onchange={(event) => setField(field, event.currentTarget.checked)} /><span>{valueOf(field, config) === true ? 'On' : 'Off'}</span></label>
 						{:else if field.kind === 'secret'}
 							{#if stored && !replacing[field.name] && hydrated}
 								<div class="secret-rest"><span class="secret-dots" aria-label="Stored secret">••••••</span><span class="default-note">set</span><button type="button" class="text-button" aria-label={`Replace ${field.label}`} onclick={() => replaceSecret(field)}>Replace</button></div>
 							{:else}
-								<Input {id} type="password" name={secretName(field.name)} aria-label={field.label} autocomplete="new-password" placeholder={stored ? 'Leave blank to keep it' : 'Not set'} required={field.required && !stored} bind:value={secretInputs[field.name]} />
+								<input {id} class="secret-input" type="password" name={secretName(field.name)} aria-label={field.label} autocomplete="new-password" placeholder={stored ? 'Leave blank to keep it' : 'Not set'} required={field.required && !stored} bind:value={secretInputs[field.name]} />
 							{/if}
-							{#if stored && !field.required}<label class="remove-secret"><Checkbox name={clearName(field.name)} checked={clearFlags[field.name] ?? false} onCheckedChange={(next) => (clearFlags[field.name] = next)} />Remove the stored value</label>{/if}
+							{#if stored && !field.required}<label class="remove-secret"><input type="checkbox" name={clearName(field.name)} checked={clearFlags[field.name] ?? false} onchange={(event) => (clearFlags[field.name] = event.currentTarget.checked)} />Remove the stored value</label>{/if}
 						{:else if field.kind === 'json'}
 							{#if hydrated}<button class="json-value" type="button" aria-label={`Edit ${field.label} in JSON`} onclick={showJson}><code>{display(field) || '—'}</code><span aria-hidden="true">&lt;/&gt;</span></button>{:else}<span class="default-note">Edit in the JSON below.</span>{/if}
 						{:else}
 							<div class="control-field" class:number-field={field.kind === 'number'} class:select-field={field.kind === 'select'}>
 								{#if field.kind === 'select'}
-									<NativeSelect {id} name={fieldName(field.name)} value={display(field)} aria-invalid={fieldErrors.length > 0} aria-describedby={field.description || fieldErrors.length ? `${id}-help` : undefined} onchange={(event) => setField(field, event.currentTarget.value)}>{#if !field.required}<option value="">Default</option>{/if}{#each field.options as option (option)}<option value={option}>{option}</option>{/each}</NativeSelect>
+									<select {id} name={fieldName(field.name)} value={display(field)} aria-invalid={fieldErrors.length > 0} aria-describedby={field.description || fieldErrors.length ? `${id}-help` : undefined} onchange={(event) => setField(field, event.currentTarget.value)}>{#if !field.required}<option value="">Default</option>{/if}{#each field.options as option (option)}<option value={option}>{option}</option>{/each}</select>
 								{:else}
-									<Input {id} type={field.kind === 'url' ? 'url' : field.kind === 'number' ? 'number' : 'text'} step={field.integer ? 1 : 'any'} name={fieldName(field.name)} value={display(field)} required={field.required} aria-invalid={fieldErrors.length > 0} aria-describedby={field.description || fieldErrors.length ? `${id}-help` : undefined} placeholder={field.default === undefined ? 'Click to set…' : `Default: ${field.default}`} oninput={(event) => setField(field, event.currentTarget.value)} />
+									<input {id} type={field.kind === 'url' ? 'url' : field.kind === 'number' ? 'number' : 'text'} step={field.integer ? 1 : 'any'} name={fieldName(field.name)} value={display(field)} required={field.required} aria-invalid={fieldErrors.length > 0} aria-describedby={field.description || fieldErrors.length ? `${id}-help` : undefined} placeholder={field.default === undefined ? 'Click to set…' : `Default: ${field.default}`} oninput={(event) => setField(field, event.currentTarget.value)} />
 								{/if}
 							</div>
 						{/if}
@@ -244,7 +240,7 @@
 		{#snippet jsonPanel()}
 		<div id={`${uid}-json`} class="json-panel">
 			<div class="json-caption"><label for={`${uid}-editor`}>Configuration · secrets excluded</label></div>
-			<Textarea id={`${uid}-editor`} name="config_json" rows={10} spellcheck="false" aria-invalid={jsonInvalid || liveErrors.length > 0} aria-describedby={`${uid}-json-status`} value={jsonText} oninput={(event) => setJson(event.currentTarget.value)} />
+			<textarea id={`${uid}-editor`} name="config_json" rows={10} spellcheck="false" aria-invalid={jsonInvalid || liveErrors.length > 0} aria-describedby={`${uid}-json-status`} value={jsonText} oninput={(event) => setJson(event.currentTarget.value)}></textarea>
 			<input type="hidden" name="original_json" value={originalJson} />
 			<div class="json-bottom">
 			<div id={`${uid}-json-status`} class="json-status" aria-live="polite">{#if jsonInvalid}<p class="error">Not valid JSON. It must be one object.</p>{:else if liveErrors.length}{#each liveErrors as error (error.field + error.code)}<p class="error">{errorText(error, labels)}</p>{/each}{:else}<p>Valid configuration</p>{/if}</div>
@@ -291,6 +287,17 @@
 	.property-list { padding:7px 8px; } .property-list .property-row:hover { background:#eeeadb55; border-radius:4px; }
 	.value-cell { min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px; }
 	.control-field { position:relative; min-width:0; flex:1; }
+	/* The card owns its control look; there is no second styling layer to defer to. */
+	.control-field :global(:is(input,select)), .secret-input { box-sizing:border-box; width:100%; min-width:0; min-height:29px; padding:4px 8px; border:1px solid #c9c2b0; border-radius:4px; background:#f6f4eb; color:var(--card-ink); font:inherit; font-size:var(--control-font-size); line-height:1.4; }
+	.control-field :global(:is(input,select))::placeholder { color:var(--card-muted); opacity:1; }
+	.control-field :global(:is(input,select)):hover:not(:disabled) { border-color:var(--card-accent); }
+	.control-field :global(:is(input,select)):focus-visible { outline:2px solid var(--card-accent); outline-offset:2px; }
+	.control-field :global(:is(input,select)):disabled { opacity:.55; cursor:not-allowed; }
+	.control-field :global(:is(input,select)[aria-invalid='true']) { border-color:#a03228; }
+	.control-field :global(:is(input,select)[aria-invalid='true']):focus-visible { outline-color:#a03228; }
+	.number-field :global(input[type='number']) { appearance:textfield; }
+	.number-field :global(input[type='number'])::-webkit-inner-spin-button { appearance:none; margin:0; }
+	.secret-input { background:#f5f2e8; }
 	.number-field { flex:0 1 66px; } .select-field { flex:0 1 115px; }
 	.reset { border:0; border-bottom:1px solid var(--card-edge); background:transparent; color:var(--card-accent); padding:0; font-size:10px; cursor:pointer; }
 	.default-note { font-size:10px; color:var(--card-muted); }

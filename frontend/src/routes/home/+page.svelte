@@ -2,7 +2,7 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { onDestroy } from 'svelte';
 	import { page } from '$app/state';
-	import HomeOverview from '../../lib/home/HomeOverview.svelte';
+	import HomeOverview from './HomeOverview.svelte';
 	import SettingsPopup from '../../lib/settings/SettingsPopup.svelte';
 	import SourceSettingsCard from '../../lib/settings/SourceSettingsCard.svelte';
 	import { type SourceSettings } from '../../lib/settings/schemaForm';

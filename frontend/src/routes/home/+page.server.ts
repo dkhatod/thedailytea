@@ -11,13 +11,63 @@
  *
  * Rendering the edition itself belongs to the reading story.
  */
-import { fail, redirect } from '@sveltejs/kit';
+import { fail, isRedirect, redirect, type RequestEvent } from '@sveltejs/kit';
 import { apiFetch, messageFor, postAuth } from '../../lib/server/api';
-import type { AddSubstackResponse, GenerateResponse } from '../../lib/paper/types';
+import {
+	editionRows,
+	type AddSubstackResponse,
+	type GenerateResponse,
+	type JobStatus,
+	type Paper,
+	type PaperOverview,
+	type Source
+} from '../../lib/paper/types';
 import { formFields, updateFromForm, type SourceSettings } from '../../lib/settings/schemaForm';
 import type { FieldError } from '../../lib/settings/validate';
-import { defaultPaper, loadPaperOverview } from '../../lib/server/paperOverview';
 import type { Actions, PageServerLoad } from './$types';
+
+type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
+
+/** The user's default paper, or a redirect to /login when the session is gone. */
+async function defaultPaper(event: ApiEvent): Promise<Paper> {
+	const paper = await apiFetch<Paper>(event, '/v1/profiles/default');
+	if (!paper.ok) {
+		if (paper.status === 401) redirect(303, '/login');
+		throw new Error(`default paper: ${paper.code ?? paper.status}`);
+	}
+	return paper.data;
+}
+
+/** The paper, its sources, the compose job and the newest edition. */
+async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
+	if (!event.cookies.get('tdt_session')) redirect(303, '/login');
+
+	let paper: Paper;
+	try {
+		paper = await defaultPaper(event);
+	} catch (e) {
+		// defaultPaper redirects to /login on 401; that redirect must win.
+		if (isRedirect(e)) throw e;
+		return { paper: null, sources: [], job: null, latest: null, error: messageFor('unavailable') };
+	}
+
+	const jobId = event.url.searchParams.get('job');
+	const [sources, job, editions] = await Promise.all([
+		apiFetch<Source[]>(event, `/v1/profiles/${paper.id}/sources`),
+		jobId && /^[\w-]{1,64}$/.test(jobId)
+			? apiFetch<JobStatus>(event, `/v1/jobs/${jobId}`)
+			: Promise.resolve(null),
+		apiFetch<unknown>(event, `/v1/profiles/${paper.id}/editions`)
+	]);
+
+	return {
+		paper,
+		sources: sources.ok ? sources.data : [],
+		job: job?.ok ? job.data : null,
+		latest: editions.ok ? (editionRows(editions.data)[0] ?? null) : null,
+		error: null
+	};
+}
 
 export const load: PageServerLoad = async (event) => {
 	const overview = await loadPaperOverview(event);

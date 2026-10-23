@@ -39,14 +39,6 @@ export interface SettingsUpdate {
 	secrets: Record<string, string | null>;
 }
 
-/** A source's settings, as a card over the home page. (`settingsPath` in
- * lib/paper/routes is the paper's.) The home route renders the paper and, when
- * this parameter is present, the settings card on top of it; saving is the
- * home route's `save` action. */
-export function sourceSettingsPath(sourceId: string): string {
-	return `/home?settings=${encodeURIComponent(sourceId)}`;
-}
-
 function properties(schema: JsonSchema): Record<string, JsonSchema> {
 	const props = schema.properties;
 	return props && typeof props === 'object' ? (props as Record<string, JsonSchema>) : {};
