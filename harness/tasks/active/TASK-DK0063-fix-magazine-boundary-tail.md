@@ -4,7 +4,7 @@ title: "fix magazine boundary tail e2e flake"
 owner: "Dhruv Khatod"
 branch: "fix/magazine-tail-e2e-flake"
 base: "6e0144283ad9421fd85096ec280608627c842cfe"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-23"
