@@ -1,13 +1,17 @@
 # The Daily Tea — CI gates (§13 testing-and-deployment.md).
 #
-# Three jobs:
+# Four jobs:
 #   backend      ruff, pyrefly, import-linter, seam gate, pytest against
 #                Postgres 17 (never SQLite — queue/lock/retention are
 #                Postgres-only). Slow tests run here, against a service
 #                container, and can block a merge.
-#   frontend     svelte-check, Vitest, Playwright.
+#   frontend     svelte-check, Vitest, and a Playwright *smoke* subset.
+#                The full end-to-end suite is `make verify-full`, which the
+#                task gate requires before READY_FOR_REVIEW, and it also runs
+#                nightly on main (e2e.yml). PRs only need early signal.
 #   docker-boot  build the images, `compose up --profile app`, assert
 #                /readyz on the api container.
+#   security     workflow lint (zizmor) and a secret scan of full history.
 name: verify
 
 on:
@@ -156,11 +160,14 @@ jobs:
         run: npm run check
       - name: Vitest
         run: npm run test:unit -- --run
-      - name: Playwright
+      - name: Playwright (smoke subset)
         run: |
-          # chromium is the only browser our e2e suite drives.
+          # chromium is the only browser our e2e suite drives. The full suite is
+          # `make verify-full` locally (the task gate requires it) and the
+          # scheduled e2e.yml run on main; this only has to catch a broken build
+          # early. Tests tagged @smoke cover one flow per surface.
           npx playwright install --with-deps chromium
-          npm run test:e2e
+          npm run test:e2e:smoke
 
   # Lints this workflow file and scans full git history for tokens.
   # Complements `harness scrub` (PII: home paths, emails, hostnames).

@@ -9,13 +9,20 @@
   a service container. Locally, use the compose Postgres with a separate test
   database, or testcontainers.
 - **CI gates:** `pytest`, `ruff`, `Pyrefly`, `import-linter`, `svelte-check`,
-  Vitest, Playwright, OpenAPI and client drift check, and a **Docker
-  build-and-boot check**. The build check builds the images, starts the stack,
-  and asserts `/readyz`. Additional gates: `harness check --fail-on-seam`
+  Vitest, a Playwright **smoke subset**, OpenAPI and client drift check, and a
+  **Docker build-and-boot check**. The build check builds the images, starts the
+  stack, and asserts `/readyz`. Additional gates: `harness check --fail-on-seam`
   (seam recall enforcement) and `harness scrub` (personal-identifier scan) in
   `verify-fast`; in CI only: `pip-audit` and `npm audit` (dependency
   vulnerabilities), `zizmor` (workflow lint), and `gitleaks` (secret scan of
   full history, complementing `scrub`).
+- **Where the full Playwright suite runs.** `make verify-full` is the proof, and
+  `harness task update --status READY_FOR_REVIEW` refuses without it, so the
+  suite runs on the machine making the change. PRs therefore run only the cases
+  tagged `@smoke` (one flow per surface) for early signal; the whole
+  CI-eligible suite runs nightly on `main`. The reader, gesture and geometry
+  suites stay local-only: they measure printed-page geometry, which differs
+  between Linux and macOS.
 - **Contract tests for every plugin and ranker.** Plugins must return valid
   items or a typed failure, and must touch the network only via `ctx.http`.
   Rankers must give a reason for every item.
@@ -29,7 +36,7 @@
 - **Schedule tests.** Cover timezones, DST gaps and overlaps, missed runs, and
   double ticks.
 - **Playwright flows.** Cover onboarding, login, reading an edition, history,
-  and print rendering.
+  and print rendering. One flow per surface carries `@smoke` for the PR gate.
 - **Plugin fixtures** are recorded responses. A live-network smoke test runs
   separately and cannot block a merge.
 
