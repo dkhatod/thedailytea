@@ -39,11 +39,6 @@ export interface SettingsUpdate {
 	secrets: Record<string, string | null>;
 }
 
-/** A source's settings page. (`settingsPath` in lib/paper/routes is the paper's.) */
-export function sourceSettingsPath(sourceId: string): string {
-	return `/sources/${encodeURIComponent(sourceId)}/settings`;
-}
-
 function properties(schema: JsonSchema): Record<string, JsonSchema> {
 	const props = schema.properties;
 	return props && typeof props === 'object' ? (props as Record<string, JsonSchema>) : {};
@@ -106,6 +101,16 @@ export function editorSchema(schema: JsonSchema): JsonSchema {
 /** A field's current value, falling back on the schema default. */
 export function valueOf(field: FormField, config: Config): unknown {
 	return field.name in config ? config[field.name] : field.default;
+}
+
+/** Merge non-secret defaults for display without mutating the saved config or schema. */
+export function configWithDefaults(fields: FormField[], config: Config): Config {
+	const defaults = Object.fromEntries(
+		fields
+			.filter((field) => field.kind !== 'secret' && field.default !== undefined)
+			.map((field) => [field.name, structuredClone(field.default)])
+	);
+	return { ...defaults, ...config };
 }
 
 /** Set one field in a config. An empty optional value removes the key, so

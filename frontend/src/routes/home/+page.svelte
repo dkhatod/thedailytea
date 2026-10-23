@@ -1,176 +1,109 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
-	import { buttonClass, inputClass } from '#lib';
-	import { readerPath, settingsPath } from '../../lib/paper/routes';
-	import { sourceSettingsPath } from '../../lib/settings/schemaForm';
-	import { sourceErrorText } from '../../lib/paper/types';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { onDestroy } from 'svelte';
+	import { page } from '$app/state';
+	import HomeOverview from './HomeOverview.svelte';
+	import SettingsPopup from '../../lib/settings/SettingsPopup.svelte';
+	import SourceSettingsCard from '../../lib/settings/SourceSettingsCard.svelte';
+	import { type SourceSettings } from '../../lib/settings/schemaForm';
+	import type { FieldError } from '../../lib/settings/validate';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	let adding = $state(false);
-	let leaving = $state(false);
-
+	let loadingSettings = $state(false);
+	let pendingSettings: AbortController | undefined;
+	beforeNavigate((navigation) => { if (!navigation.shallow) pendingSettings?.abort(); });
+	onDestroy(() => pendingSettings?.abort());
+	// The card opens from `?settings=<id>`: server-rendered on a reload or a shared
+	// link, and held in navigation state when it is opened in place.
+	const popupSettings = $derived(
+		(typeof window !== 'undefined' ? page.state.sourceSettings : undefined) ?? data.openSettings ?? undefined
+	);
+	const settingsOpen = $derived(Boolean(popupSettings) || data.settingsError !== null);
 	const working = $derived(data.job?.status === 'pending' || data.job?.status === 'running');
-	const jobFailed = $derived(data.job?.status === 'failed' || data.job?.status === 'dead');
-	const addError = $derived(form?.action === 'addSubstack' && 'message' in form ? form : null);
-	const added = $derived(form?.action === 'addSubstack' && 'added' in form ? form : null);
-	const generateError = $derived(form?.action === 'generate' && 'message' in form ? form : null);
-	const latestHref = $derived(
-		data.paper && data.latest ? readerPath(data.paper.id, data.latest.number) : null
+	// `form` carries every action on this route. Save results are the only ones
+	// with `saved` or `errors`, so detect them by field rather than by action name.
+	const saveResult = $derived(
+		form && ('saved' in form || 'errors' in form)
+			? (form as { message?: string; errors?: FieldError[]; saved?: boolean })
+			: null
 	);
 
-	const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' });
+	async function openSettings(event: MouseEvent) {
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		event.preventDefault();
+		if (loadingSettings) return;
+		const trigger = event.currentTarget as HTMLAnchorElement;
+		trigger.focus({ preventScroll: true }); // WebKit does not focus clicked links.
+		const href = trigger.href;
+		loadingSettings = true;
+		const controller = new AbortController();
+		pendingSettings = controller;
+		try {
+			// The BFF read is explicitly private/no-store, unlike a reusable route preload.
+			const sourceId = new URL(href).searchParams.get('settings') ?? '';
+			const loaded = await fetch(`/api/sources/${encodeURIComponent(sourceId)}/settings`, { cache: 'no-store', signal: controller.signal });
+			if (loaded.ok) {
+				const settings = await loaded.json() as SourceSettings;
+				await goto(href, { shallow: true, state: { sourceSettings: settings } });
+			} else await goto(href);
+		} catch { if (!controller.signal.aborted) await goto(href); }
+		finally {
+			if (pendingSettings === controller) { pendingSettings = undefined; loadingSettings = false; }
+		}
+	}
+
+	function closeSettings(event?: MouseEvent) {
+		event?.preventDefault();
+		// Opened in place: step back to the bare paper. Opened from a link: same
+		// route, so replace the URL instead of leaving the site.
+		if (page.state.sourceSettings) history.back();
+		else void goto('/home', { shallow: true });
+	}
+
+	function savedSettings(settings: SourceSettings) {
+		if (page.state.sourceSettings?.id !== settings.id) return;
+		void goto(window.location.href, {
+			shallow: true,
+			replace: true,
+			state: { sourceSettings: settings }
+		});
+	}
 </script>
 
 <svelte:head>
 	<title>Your paper · The Daily Tea</title>
-	{#if working}
+	{#if working && !loadingSettings && !settingsOpen}
 		<!-- Poll the generate job without JavaScript: reload until it finishes. -->
 		<meta http-equiv="refresh" content="2" />
 	{/if}
 </svelte:head>
 
-<main class="mx-auto max-w-3xl px-4 py-10 font-serif text-neutral-900">
-	<header class="border-b-4 border-double border-neutral-800 pb-4 text-center">
-		<p class="text-xs tracking-[0.3em] text-neutral-500 uppercase">The Daily Tea</p>
-		<h1 class="mt-1 text-4xl font-bold tracking-tight">{data.paper?.name ?? 'Your paper'}</h1>
-	</header>
+<HomeOverview {data} {form} onsettings={openSettings} />
 
-	{#if data.paper}
-		<p class="mt-3 text-right text-sm">
-			<a href={settingsPath(data.paper.id)} class="underline">Schedule and settings</a>
-		</p>
-	{/if}
+{#if settingsOpen}
+	<SettingsPopup onclose={closeSettings}>
+		{#if popupSettings}
+			{#key popupSettings.id}
+				<SourceSettingsCard
+					settings={popupSettings}
+					action={`?settings=${encodeURIComponent(popupSettings.id)}&/save`}
+					result={saveResult}
+					closeHref="/home"
+					onclose={closeSettings}
+					onsaved={savedSettings}
+				/>
+			{/key}
+		{:else}
+			<div class="settings-error">
+				<p role="alert">{data.settingsError}</p>
+				<a href="/home" class="text-sm font-semibold underline">Close</a>
+			</div>
+		{/if}
+	</SettingsPopup>
+{/if}
 
-	{#if data.error}
-		<p role="alert" class="mt-8 rounded border-2 border-red-600 bg-red-50 p-3 text-red-800">
-			{data.error}
-		</p>
-	{:else}
-		<section aria-labelledby="controls" class="mt-6 grid gap-6 sm:grid-cols-2">
-			<h2 id="controls" class="sr-only">Paper controls</h2>
-
-			<form
-				method="POST"
-				action="?/addSubstack"
-				class="flex flex-col gap-2"
-				use:enhance={() => {
-					adding = true;
-					return async ({ update }) => {
-						await update();
-						adding = false;
-					};
-				}}
-			>
-				<label class="flex flex-col gap-1.5 text-sm font-semibold">
-					Add a Substack
-					<input
-						name="handle"
-						required
-						maxlength="512"
-						placeholder="astralcodexten or https://name.substack.com"
-						autocapitalize="none"
-						aria-invalid={addError !== null}
-						value={addError?.handle ?? ''}
-						class={inputClass}
-					/>
-				</label>
-				<button disabled={adding} class={buttonClass}>Follow</button>
-				{#if addError}
-					<p role="alert" class="text-sm text-red-700">{addError.message}</p>
-				{:else if added}
-					<p role="status" class="text-sm text-neutral-700">
-						{added.created ? 'Following' : 'Already following'}
-						<strong>{added.added}</strong>. Their posts appear in your next edition.
-					</p>
-				{/if}
-			</form>
-
-			<form method="POST" action="?/generate" class="flex flex-col justify-end gap-2">
-				<p class="text-sm font-semibold">Generate now</p>
-				<button disabled={working} class={buttonClass}>
-					{working ? 'Composing your paper…' : 'Generate my paper'}
-				</button>
-				{#if working}
-					<p role="status" class="text-sm text-neutral-700">
-						Fetching your sources and composing. This page updates by itself.
-					</p>
-				{:else if jobFailed}
-					<p role="alert" class="text-sm text-red-700">
-						Your paper could not be composed. Try again.
-					</p>
-				{:else if generateError}
-					<p role="alert" class="text-sm text-red-700">{generateError.message}</p>
-				{/if}
-			</form>
-		</section>
-
-		<section aria-labelledby="sources" class="mt-8">
-			<h2 id="sources" class="border-b border-neutral-400 pb-1 text-xl font-bold">Sources</h2>
-			{#if data.sources.length}
-				<ul class="mt-2 flex flex-col gap-1 text-sm">
-					{#each data.sources as source (source.id)}
-						<li>
-							<span class="font-semibold">{source.alias}</span>
-							<span class="text-neutral-500">{source.feed_url}</span>
-							{#if source.last_run_status === 'failed'}
-								<span class="text-red-700">— {sourceErrorText(source.last_run_error)}</span>
-							{:else if !source.last_run_status}
-								<span class="text-neutral-500">— not fetched yet</span>
-							{/if}
-							<a class="ml-1 text-xs font-semibold underline" href={sourceSettingsPath(source.id)}>
-								Settings
-							</a>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="mt-2 text-sm text-neutral-600">No sources yet. Add a Substack above.</p>
-			{/if}
-		</section>
-
-		<section aria-labelledby="latest" class="mt-8">
-			<h2 id="latest" class="border-b border-neutral-400 pb-1 text-xl font-bold">
-				Latest edition
-			</h2>
-			{#if data.latest}
-				<p class="mt-2 text-sm">
-					{#if latestHref}
-						<a class="font-semibold underline" href={latestHref}>No. {data.latest.number}</a>
-					{:else}
-						No. {data.latest.number}
-					{/if}
-					{#if data.latest.composed_at}
-						· composed {timeFormat.format(new Date(data.latest.composed_at))}
-					{/if}
-					{#if data.latest.item_count !== undefined}
-						· {data.latest.item_count} item{data.latest.item_count === 1 ? '' : 's'}
-					{/if}
-				</p>
-				{#if latestHref}
-					<a class="mt-1 inline-block text-sm font-semibold underline" href={latestHref}>
-						Read it
-					</a>
-				{/if}
-
-			{:else if !working}
-				<p class="mt-2 text-sm text-neutral-600">No editions yet. Generate your paper.</p>
-			{/if}
-		</section>
-	{/if}
-
-	<form
-		method="POST"
-		action="?/logout"
-		class="mt-12 border-t border-neutral-300 pt-4 text-center"
-		use:enhance={() => {
-			leaving = true;
-			return async ({ update }) => {
-				await update();
-				leaving = false;
-			};
-		}}
-	>
-		<button disabled={leaving} class="text-sm font-semibold underline">Log out</button>
-	</form>
-</main>
+<style>
+	.settings-error { padding: 18px; font: 13px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #302c25; }
+	.settings-error p { margin: 0 0 14px; }
+</style>

@@ -19,6 +19,35 @@ const PORT = Number(process.env.FAKE_API_PORT ?? 4180);
 export const PROFILE = '00000000-0000-4000-8000-000000000001';
 export const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000002';
 
+// Separate mutable settings for enhanced and native form submissions.
+const sourceSettings = Object.fromEntries(
+	['30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002'].map((id) => [id, {
+		id,
+		name: 'Settings test source',
+		plugin_id: 'test.feed',
+		tags: ['test'],
+		health: 'ok',
+		config_schema: {
+			type: 'object',
+			title: 'Feed settings',
+			additionalProperties: false,
+			required: ['url'],
+			properties: {
+				url: { type: 'string', format: 'uri', title: 'Feed URL', readOnly: true },
+				full_text: { type: 'boolean', title: 'Full article text', default: true },
+				include_images: { type: 'boolean', title: 'Include images', default: true },
+				display_label: { type: 'string', title: 'Display label' },
+				max_items: { type: 'integer', title: 'Max items', default: 20, minimum: 1, maximum: 500 },
+				refresh: { type: 'string', title: 'Refresh', default: 'auto', enum: ['auto', 'hourly', 'daily'] },
+				api_key: { type: 'string', title: 'API key', secret: true, writeOnly: true },
+				filters: { type: 'object', title: 'Filters' }
+			}
+		},
+		config: { url: 'https://example.com/feed.xml', include_images: false },
+		secrets: { api_key: { set: true } }
+	}])
+);
+
 const schedules = {
 	[PROFILE]: {
 		days: [1, 2, 3, 4, 5],
@@ -155,6 +184,32 @@ const server = http.createServer(async (req, res) => {
 	if (url.pathname === '/healthz') return send(res, 200, { status: 'ok' });
 	if (!(req.headers.cookie ?? '').includes('tdt_session=')) {
 		return send(res, 401, { code: 'authentication_required' });
+	}
+	if (url.pathname === '/v1/profiles/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
+	if (url.pathname === `/v1/profiles/${PROFILE}/sources`) return send(res, 200,
+		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags })));
+	if (url.pathname === '/v1/jobs/popup-working') return send(res, 200, { id: 'popup-working', status: 'running' });
+	const settings = url.pathname.match(/^\/v1\/sources\/([^/]+)\/settings$/);
+	if (settings && sourceSettings[settings[1]]) {
+		const current = sourceSettings[settings[1]];
+		if (req.method === 'GET') return send(res, 200, current);
+		if (req.method === 'PUT') {
+			const body = await readJson(req);
+			if (!body || !body.config || typeof body.config !== 'object' || Array.isArray(body.config) ||
+				body.config.url !== current.config.url || 'api_key' in body.config ||
+				(body.config.max_items !== undefined && (!Number.isInteger(body.config.max_items) || body.config.max_items < 1 || body.config.max_items > 500))) {
+				return send(res, 422, { code: 'validation_error' });
+			}
+			if (body.config.display_label === 'server-rejected-label') {
+				return send(res, 422, { code: 'validation_error', errors: [{ field: 'display_label', code: 'invalid', params: {} }] });
+			}
+			current.config = body.config;
+			// Retain only presence, never the submitted secret value.
+			if (Object.hasOwn(body.secrets ?? {}, 'api_key')) {
+				current.secrets.api_key = { set: typeof body.secrets.api_key === 'string' && body.secrets.api_key.length > 0 };
+			}
+			return send(res, 200, current);
+		}
 	}
 	const list = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions$/);
 	if (list && req.method === 'GET') {

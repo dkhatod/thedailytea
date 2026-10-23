@@ -93,7 +93,12 @@ so the gate runs it for you. `fast` is the hard floor; `full` is the proof.
 
 `harness check` scans your diff for changes to critical seams and prints
 `recall` commands for the affected domains. It is advisory; it never blocks.
-Wire it into your pre-commit hook. CI is the hard gate.
+Wire it into your pre-commit hook.
+
+CI runs the fast gates plus a Playwright **smoke** subset on every PR, and the
+full CI-eligible e2e suite nightly and on `main`. It is a backstop, not the
+proof: the local `make verify-full` above is what shows a change is right, and
+the e2e suite you should trust is the one you just ran.
 
 ## Browser support: build for Firefox too
 

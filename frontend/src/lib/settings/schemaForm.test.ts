@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
 	clearName,
+	configWithDefaults,
 	editorSchema,
 	fieldName,
 	formFields,
 	secretName,
-	sourceSettingsPath,
 	updateFromForm,
 	valueOf,
 	withValue,
@@ -86,6 +86,31 @@ describe('values', () => {
 	});
 });
 
+describe('configWithDefaults', () => {
+	it('shows missing non-secret defaults without replacing explicit false, zero, or empty values', () => {
+		const fields = formFields({
+			type: 'object',
+			properties: {
+				full_text: { type: 'boolean', default: true },
+				limit: { type: 'integer', default: 20 },
+				note: { type: 'string', default: 'daily' },
+				refresh: { type: 'string', default: 'auto' },
+				token: { type: 'string', secret: true, default: 'must-not-appear' }
+			}
+		});
+		const stored = { full_text: false, limit: 0, note: '' };
+		expect(configWithDefaults(fields, stored)).toEqual({ ...stored, refresh: 'auto' });
+		expect(stored).toEqual({ full_text: false, limit: 0, note: '' });
+	});
+
+	it('does not share mutable object defaults with the schema', () => {
+		const schema = { type: 'object', properties: { filters: { type: 'object', default: { tag: 'tech' } } } };
+		const result = configWithDefaults(formFields(schema), {});
+		(result.filters as { tag: string }).tag = 'science';
+		expect(schema.properties.filters.default.tag).toBe('tech');
+	});
+});
+
 describe('updateFromForm', () => {
 	const fields = formFields(SCHEMA);
 	const original = JSON.stringify(STORED, null, 2);
@@ -141,11 +166,5 @@ describe('updateFromForm', () => {
 			])
 		);
 		expect(update).toMatchObject({ secrets: { token: 'new-token', password: null } });
-	});
-});
-
-describe('sourceSettingsPath', () => {
-	it('escapes the id', () => {
-		expect(sourceSettingsPath('a/b')).toBe('/sources/a%2Fb/settings');
 	});
 });

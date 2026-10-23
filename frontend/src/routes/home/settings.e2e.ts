@@ -1,0 +1,354 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const JS_SOURCE = '30000000-0000-4000-8000-000000000001';
+const NATIVE_SOURCE = '30000000-0000-4000-8000-000000000002';
+const path = (id: string) => `/home?settings=${encodeURIComponent(id)}`;
+const feedUrl = 'https://example.com/feed.xml';
+const jsonEditor = (page: Page) => page.getByRole('textbox', { name: 'Configuration · secrets excluded' });
+const save = (page: Page) => page.getByRole('button', { name: 'Save changes', exact: true });
+const showJson = (page: Page) => page.getByRole('button', { name: '{ } JSON' }).click();
+const showForm = (page: Page) => page.getByRole('button', { name: 'Form', exact: true }).click();
+const readConfig = async (page: Page) => JSON.parse(await jsonEditor(page).inputValue());
+
+async function openSettings(page: Page, id = JS_SOURCE, { hydrated = true } = {}) {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.goto(path(id));
+	// The server sends <dialog open>, which is visible before any JavaScript runs.
+	// Typing into it then loses the value when hydration resets inputs to state, so
+	// wait for the attachment's showModal() as the signal that the page is live.
+	if (hydrated) {
+		await expect
+			.poll(() => page.locator('dialog.popup').evaluate((node) => node.matches(':modal')))
+			.toBe(true);
+	}
+}
+
+async function submit(page: Page) {
+	await Promise.all([
+		// The card is a home-route action now: POST /home?settings=<id>&/save.
+		page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/save')),
+		save(page).click()
+	]);
+}
+
+test('opens a native modal with identity, compact controls, defaults and keyboard dismissal @smoke', async ({ page }) => {
+	await openSettings(page);
+	const dialog = page.getByRole('dialog', { name: 'Source settings' });
+	await expect(dialog).toBeVisible();
+	// toBeVisible passes on the server-rendered <dialog open>, which is non-modal;
+	// the attachment promotes it a frame or so later, so poll rather than race.
+	await expect.poll(() => dialog.evaluate((node) => node.matches(':modal'))).toBe(true);
+	await expect(dialog.getByText(feedUrl, { exact: true })).toBeVisible();
+	await expect(dialog.getByRole('textbox', { name: 'Feed URL' })).toHaveCount(0);
+	await expect(dialog.getByRole('checkbox', { name: 'Full article text' })).toBeChecked();
+	await expect(dialog.getByRole('checkbox', { name: 'Include images' })).not.toBeChecked();
+	await expect(dialog.getByRole('spinbutton', { name: 'Max items' })).toHaveValue('20');
+	await expect(save(page)).toBeDisabled();
+	await page.screenshot({ path: '../harness-local/scratch/source-settings-controls.png', fullPage: true });
+	await showJson(page);
+	expect(await readConfig(page)).toMatchObject({ url: feedUrl, full_text: true, include_images: false, max_items: 20, refresh: 'auto' });
+	await expect(save(page)).toBeDisabled();
+	await page.keyboard.press('Escape');
+	await expect(page).toHaveURL('/home');
+});
+
+test('syncs JSON and controls, validates, and supports JSON undo', async ({ page }) => {
+	await openSettings(page);
+	await page.getByRole('textbox', { name: 'Display label' }).fill('Morning feed');
+	await page.getByRole('spinbutton', { name: 'Max items' }).fill('37');
+	await showJson(page);
+	const config = await readConfig(page);
+	expect(config).toMatchObject({ display_label: 'Morning feed', max_items: 37 });
+	await jsonEditor(page).fill(JSON.stringify({ ...config, max_items: 501 }));
+	await expect(save(page)).toBeDisabled();
+	await jsonEditor(page).fill('{');
+	await expect(save(page)).toBeDisabled();
+	await expect(page.getByRole('button', { name: 'Form', exact: true })).toBeDisabled();
+	await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	expect(await readConfig(page)).toEqual(config);
+	await jsonEditor(page).fill(JSON.stringify({ ...config, display_label: 'Evening feed', max_items: 42, filters: { category: 'science' } }));
+	// No apply step: the editor writes through as you type, so one Save covers both views.
+	await showForm(page);
+	await expect(page.getByRole('textbox', { name: 'Display label' })).toHaveValue('Evening feed');
+	await expect(page.getByRole('spinbutton', { name: 'Max items' })).toHaveValue('42');
+});
+
+test('native checkbox controls work by label and keyboard', async ({ page }) => {
+	await openSettings(page);
+	const checkbox = page.getByRole('checkbox', { name: 'Full article text' });
+	const before = await checkbox.isChecked();
+	await page.getByText('Full article text', { exact: true }).click();
+	await expect(checkbox).toBeChecked({ checked: !before });
+	await checkbox.focus();
+	await page.keyboard.press('Space');
+	await expect(checkbox).toBeChecked({ checked: before });
+});
+
+test('saves sparse resets and JSON-only fields without materializing defaults or exposing secrets', async ({ page }) => {
+	await openSettings(page);
+	await showJson(page);
+	const config = await readConfig(page);
+	await jsonEditor(page).fill(JSON.stringify({ ...config, filters: { category: 'science' }, max_items: 73 }));
+	await showForm(page);
+	await expect(page.getByRole('button', { name: 'Reset Max items', exact: true })).toBeVisible();
+	await page.getByRole('textbox', { name: 'Display label' }).fill('Saved sparse label');
+	await page.getByRole('button', { name: 'Reset Max items', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Reset Max items', exact: true })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Replace API key' }).click();
+	await page.getByLabel('API key', { exact: true }).fill('synthetic-test-replacement');
+	await showJson(page);
+	// The reset removed the override; the JSON view shows the schema default again.
+	expect((await readConfig(page)).max_items).toBe(20);
+	await expect(jsonEditor(page)).not.toHaveValue(/synthetic-test-replacement/);
+	await submit(page);
+	await expect(page.getByText('Saved. Takes effect on the next generate.', { exact: true })).toBeVisible();
+	await page.reload();
+	await expect(page.getByLabel('Stored secret')).toBeVisible();
+	await page.getByRole('button', { name: 'Replace API key' }).click();
+	await expect(page.getByLabel('API key', { exact: true })).toHaveValue('');
+	// Saved sparse: max_items and full_text were not materialized, so no Reset
+	// buttons render for them (Reset only exists for fields that hold a
+	// default). The real override did persist.
+	await expect(page.getByRole('button', { name: 'Reset Max items', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Reset Full article text', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('textbox', { name: 'Display label' })).toHaveValue('Saved sparse label');
+	await showJson(page);
+	const saved = await readConfig(page);
+	expect(saved.filters).toEqual({ category: 'science' });
+	await expect(save(page)).toBeDisabled();
+});
+
+test('fits a narrow viewport without horizontal overflow', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 640 });
+	await openSettings(page);
+	const dialog = page.getByRole('dialog', { name: 'Source settings' });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+	expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+	await showJson(page);
+	expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+	await expect(save(page)).toBeVisible();
+});
+
+test('saving JSON establishes a new Undo baseline', async ({ page }) => {
+	await openSettings(page);
+	await showJson(page);
+	const config = await readConfig(page);
+	await jsonEditor(page).fill(JSON.stringify({ ...config, display_label: 'Saved JSON baseline' }));
+	await submit(page);
+	await expect(page.getByText('Saved. Takes effect on the next generate.', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	expect((await readConfig(page)).display_label).toBe('Saved JSON baseline');
+	await expect(save(page)).toBeDisabled();
+});
+
+test('navigating between sources does not reuse a saved draft', async ({ page }) => {
+	await openSettings(page);
+	await page.getByRole('textbox', { name: 'Display label' }).fill('First source only');
+	await submit(page);
+	await expect(page.getByText('Saved. Takes effect on the next generate.', { exact: true })).toBeVisible();
+	await page.getByRole('dialog').evaluate((node, href) => {
+		const link = document.createElement('a');
+		link.href = href;
+		link.textContent = 'Other source';
+		node.append(link);
+	}, path(NATIVE_SOURCE));
+	await page.getByRole('link', { name: 'Other source' }).click();
+	await expect(page).toHaveURL(path(NATIVE_SOURCE));
+	await expect(page.getByRole('textbox', { name: 'Display label' })).toHaveValue('');
+});
+
+test('home popup preserves the original DOM, scroll, draft and focus; saves stay local', async ({ page }) => {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.setViewportSize({ width: 540, height: 360 });
+	await page.goto('/home?job=popup-working');
+	await page.getByLabel('Add a Substack').fill('keep this draft');
+	const trigger = page.locator(`a[href="${path(JS_SOURCE)}"]`);
+	await trigger.scrollIntoViewIfNeeded();
+	await page.evaluate(() => { (window as any).originalHome = document.querySelector('main'); });
+	const scroll = await page.evaluate(() => scrollY);
+	expect(scroll).toBeGreaterThan(0);
+	await trigger.click();
+	await expect(page.getByRole('dialog', { name: 'Source settings' })).toBeVisible();
+	expect(await page.evaluate(() => (window as any).originalHome === document.querySelector('main'))).toBe(true);
+	await expect(page.locator('meta[http-equiv="refresh"]')).toHaveCount(0);
+	await page.getByRole('textbox', { name: 'Display label' }).fill('Popup saved baseline');
+	await submit(page);
+	await expect(page.getByText('Saved. Takes effect on the next generate.', { exact: true })).toBeVisible();
+	await expect(save(page)).toBeDisabled();
+	await showJson(page);
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	expect((await readConfig(page)).display_label).toBe('Popup saved baseline');
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(trigger).toBeFocused();
+	await expect(page.getByLabel('Add a Substack')).toHaveValue('keep this draft');
+	expect(await page.evaluate(() => scrollY)).toBe(scroll);
+	await expect(page.locator('meta[http-equiv="refresh"]')).toHaveCount(1);
+	const freshRead = page.waitForResponse((response) => response.request().method() === 'GET' && response.url().includes(`/api/sources/${JS_SOURCE}/settings`));
+	await trigger.click();
+	expect((await freshRead).headers()['cache-control']).toContain('no-store');
+	await expect(page.getByRole('textbox', { name: 'Display label' })).toHaveValue('Popup saved baseline');
+	await expect(save(page)).toBeDisabled();
+	await page.goBack();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(trigger).toBeFocused();
+	await page.goForward();
+	await expect(page.getByRole('textbox', { name: 'Display label' })).toHaveValue('Popup saved baseline');
+	await expect(save(page)).toBeDisabled();
+	await page.keyboard.press('Escape');
+});
+
+test('mode changes interpolate height and opacity, cancel cleanly and respect reduced motion', async ({ page }) => {
+	await openSettings(page);
+	const card = page.locator('.source-settings-card');
+	const initial = (await card.boundingBox())!;
+	const before = initial.height;
+	await showJson(page);
+	// Sample every frame across the transition: a single sample can land before the
+	// animation starts, which says nothing about whether it interpolates.
+	const samples = await card.evaluate(async (node) => {
+		const frames: Array<{ height: number; width: number; transform: string; opacity: number; animations: number }> = [];
+		for (let frame = 0; frame < 16; frame++) {
+			await new Promise((resolve) => requestAnimationFrame(resolve));
+			const panel = node.querySelector('.json-panel')?.parentElement;
+			if (!panel) throw new Error('json panel is missing');
+			const box = node.getBoundingClientRect();
+			frames.push({ height: box.height, width: box.width, transform: getComputedStyle(panel).transform, opacity: Number(getComputedStyle(panel).opacity), animations: node.getAnimations({ subtree: true }).length });
+		}
+		return frames;
+	});
+	const mid = samples.find((frame) => frame.opacity > 0 && frame.opacity < 1 && frame.animations > 0);
+	if (!mid) throw new Error('no mid-transition frame was captured');
+	expect(mid.transform).toBe('none');
+	expect(mid.width).toBe(initial.width);
+	await expect.poll(async () => card.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
+	const after = (await card.boundingBox())!.height;
+	const shortest = Math.min(before, after);
+	const tallest = Math.max(before, after);
+	expect(samples.filter((frame) => frame.height > shortest && frame.height < tallest).length).toBeGreaterThan(0);
+	await page.getByRole('button', { name: 'Form', exact: true }).evaluate((node) => (node as HTMLButtonElement).click());
+	await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+	await page.getByRole('button', { name: '{ } JSON' }).evaluate((node) => (node as HTMLButtonElement).click());
+	await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+	await page.getByRole('button', { name: 'Form', exact: true }).evaluate((node) => (node as HTMLButtonElement).click());
+	await expect.poll(async () => card.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
+	await expect(page.getByRole('textbox', { name: 'Display label' })).toBeVisible();
+	await expect(jsonEditor(page)).toBeHidden();
+	expect((await card.boundingBox())!.height).toBeCloseTo(before, 0);
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await showJson(page);
+	expect(await card.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
+test('popup errors preserve the draft; textarea, secret and viewport resizing settle without effects', async ({ page }) => {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.goto('/home');
+	await page.locator(`a[href="${path(JS_SOURCE)}"]`).click();
+	const dialog = page.getByRole('dialog', { name: 'Source settings' });
+	await page.getByRole('textbox', { name: 'Display label' }).fill('server-rejected-label');
+	await submit(page);
+	await expect(dialog.getByRole('alert')).toBeVisible();
+	await expect(page.getByRole('textbox', { name: 'Display label' })).toHaveValue('server-rejected-label');
+	await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
+	await page.getByRole('textbox', { name: 'Display label' }).fill('Accepted after failure');
+	await page.getByRole('button', { name: 'Replace API key' }).click();
+	await expect(page.getByLabel('API key', { exact: true })).toBeFocused();
+	await showJson(page);
+	await jsonEditor(page).evaluate((node) => { node.style.height = '420px'; });
+	await page.setViewportSize({ width: 320, height: 360 });
+	await expect.poll(async () => dialog.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
+	expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+	await save(page).scrollIntoViewIfNeeded();
+	await expect(save(page)).toBeVisible();
+	await submit(page);
+	await expect(dialog.getByRole('alert')).toHaveCount(0);
+	await expect(page.getByText('Saved. Takes effect on the next generate.', { exact: true })).toBeVisible();
+	await page.keyboard.press('Tab');
+	expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+	await page.screenshot({ path: '../harness-local/scratch/source-popup-short-phone.png', fullPage: true });
+});
+
+test('leaving home aborts a pending popup load instead of navigating back', async ({ page }) => {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.goto('/home');
+	await page.route(`**/api/sources/${JS_SOURCE}/settings`, async (route) => {
+		const response = await route.fetch();
+		await new Promise((resolve) => setTimeout(resolve, 600));
+		await route.fulfill({ response });
+	});
+	await page.locator(`a[href="${path(JS_SOURCE)}"]`).click();
+	await page.getByRole('link', { name: 'Read it', exact: true }).click();
+	await expect(page).toHaveURL(/\/editions\/2/);
+	await page.waitForTimeout(800);
+	await expect(page).toHaveURL(/\/editions\/2/);
+	await expect(page.getByRole('dialog', { name: 'Source settings' })).toHaveCount(0);
+});
+
+test('dims the paper with one veil, refreshed or opened in place', async ({ page }) => {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	const paint = () => page.evaluate(() => {
+		const veil = document.querySelector<HTMLElement>('.veil');
+		const node = document.querySelector<HTMLDialogElement>('dialog.popup');
+		if (!veil || !node) throw new Error('settings popup is missing');
+		return {
+			veil: getComputedStyle(veil).backgroundColor,
+			backdrop: getComputedStyle(node, '::backdrop').backgroundColor
+		};
+	});
+	const dim = { veil: 'rgba(39, 33, 23, 0.18)', backdrop: 'rgba(0, 0, 0, 0)' };
+
+	// Refreshed: the paper is rendered by the route, so a reload of the card shows
+	// the page it was opened over. The native backdrop must stay clear or the two
+	// dims would stack darker than the popup.
+	await page.goto(path(JS_SOURCE));
+	await expect(page.getByRole('dialog', { name: 'Source settings' })).toBeVisible();
+	expect(await paint()).toEqual(dim);
+	await expect(page.getByRole('heading', { name: 'Sources', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Log out' })).toBeAttached();
+
+	// Opened in place: same veil, same clear backdrop — one appearance, not two.
+	await page.goto('/home');
+	await page.locator(`a[href="${path(JS_SOURCE)}"]`).click();
+	await expect(page.getByRole('dialog', { name: 'Source settings' })).toBeVisible();
+	expect(await paint()).toEqual(dim);
+});
+
+test.describe('native form fallback', () => {
+	test.use({ javaScriptEnabled: false });
+	test('paints the veil and centres the card with JavaScript disabled', async ({ page }) => {
+		await openSettings(page, JS_SOURCE, { hydrated: false });
+		const dialog = page.getByRole('dialog', { name: 'Source settings' });
+		await expect(dialog).toBeVisible();
+		// This is the pre-hydration state. The dim has to come from CSS: a
+		// ::backdrop cannot exist until showModal() runs, and that gap left the
+		// card on bare white for about a second after a refresh.
+		const paint = await page.evaluate(() => {
+			const veil = document.querySelector<HTMLElement>('.veil');
+			const node = document.querySelector<HTMLDialogElement>('dialog.popup');
+			if (!veil || !node) throw new Error('settings shell is missing');
+			const box = node.getBoundingClientRect();
+			return {
+				veil: getComputedStyle(veil).backgroundColor,
+				dimmed: getComputedStyle(veil).position === 'fixed',
+				centred: Math.abs((box.left + box.right) / 2 - window.innerWidth / 2) < 2
+			};
+		});
+		expect(paint).toEqual({ veil: 'rgba(39, 33, 23, 0.18)', dimmed: true, centred: true });
+		// The paper renders behind the card without JavaScript too.
+		await expect(page.getByRole('heading', { name: 'Sources', exact: true })).toBeVisible();
+	});
+	test('saves settings without JavaScript', async ({ page }) => {
+		await openSettings(page, NATIVE_SOURCE, { hydrated: false });
+		await page.getByRole('textbox', { name: 'Display label' }).fill('Native form label');
+		await page.getByRole('spinbutton', { name: 'Max items' }).fill('19');
+		await page.getByRole('checkbox', { name: 'Include images' }).check();
+		await page.getByRole('combobox', { name: 'Refresh' }).selectOption('hourly');
+		await Promise.all([page.waitForNavigation(), save(page).click()]);
+		await page.reload();
+		await expect(page.getByRole('textbox', { name: 'Display label' })).toHaveValue('Native form label');
+		await expect(page.getByRole('spinbutton', { name: 'Max items' })).toHaveValue('19');
+		await expect(page.getByRole('checkbox', { name: 'Include images' })).toBeChecked();
+		await expect(page.getByRole('combobox', { name: 'Refresh' })).toHaveValue('hourly');
+	});
+});

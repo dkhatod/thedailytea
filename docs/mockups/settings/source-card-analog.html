@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en" data-paper="newsprint" data-dress="full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Source settings — analog card (all options)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ---- tokens: the app's real reader + login language ---- */
+  :root{
+    --desk:#26211a;
+    --serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+    --ui:'Inter',system-ui,-apple-system,sans-serif;
+    --mono:ui-monospace,Menlo,Consolas,monospace;
+    --tea:#8e5f2e; --coffee:#3e2413; --focus:#c9b98f;
+    --ok:#5f7a34; --warn:#a5670f; --fail:#a13325; --unk:#8a7d63;
+    --tex:url('../../../frontend/static/textures/newspaper.jpg');
+    --grain-noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='.3' intercept='.7'/%3E%3CfeFuncG type='linear' slope='.3' intercept='.7'/%3E%3CfeFuncB type='linear' slope='.3' intercept='.7'/%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+    --desk-noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+    /* Newsprint (default, cozy): reader .reader-surface */
+    --paper:#f2e6c6; --paper-hi:#faf3e0; --paper-2:#e4d6ad;
+    --ink:#29221b; --ink-soft:#4a3e2e; --muted:#79674b;
+    --rule:#c3ad89; --rule-strong:#54412a; --accent:#a2702a;
+    --grain:.26; --tex-o:.12;
+  }
+  [data-paper="bright"]{
+    --paper:#faf8f1; --paper-hi:#fffefb; --paper-2:#efece2;
+    --ink:#201c17; --ink-soft:#3d372f; --muted:#6d6355;
+    --rule:#b9b1a1; --rule-strong:#463d31; --accent:#8a5f1f;
+    --grain:.18; --tex-o:.09;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--desk);color:var(--ink);font-family:var(--serif);-webkit-font-smoothing:antialiased}
+  :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:3px}
+
+  /* ---------- control bar (the mockup's switcher, not the app) ---------- */
+  .lab{position:sticky;top:0;z-index:40;background:#1a1510;color:#e9e2d2;border-bottom:1px solid #000;padding:9px 14px 11px;display:flex;flex-wrap:wrap;gap:7px 16px;align-items:center;font-family:var(--ui);font-size:12px}
+  .brand{font-weight:700;letter-spacing:.16em;font-size:10.5px;color:#f3ecda;text-transform:uppercase}
+  .brand span{color:#a89c85;font-weight:400;letter-spacing:.05em;text-transform:none}
+  .grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .grp>.k{color:#a89c85;letter-spacing:.12em;text-transform:uppercase;font-size:10px;margin-right:2px}
+  .pill{font-family:var(--ui);font-size:12px;background:transparent;border:1px solid #5a5243;color:#cfc5ac;padding:3px 10px;border-radius:4px;cursor:pointer;transition:background .12s,border-color .12s}
+  .pill:hover{border-color:#cfc5ac}
+  .pill[aria-pressed="true"]{background:#cfc5ac;border-color:#cfc5ac;color:#26211a;font-weight:600}
+  .chk{display:inline-flex;align-items:center;gap:6px;color:#cfc5ac;cursor:pointer;font-size:12px}
+  .chk input{accent-color:#c9b98f}
+  .spacer{margin-left:auto}
+  .copy{font-family:var(--ui);font-size:12px;background:none;border:1px solid #5a5243;color:#cfc5ac;padding:5px 12px;border-radius:4px;cursor:pointer}
+  .copy:hover{border-color:#cfc5ac}
+  .copy.did{background:#3a3628;border-color:#8a7d61;color:#fff}
+
+  /* ---------- desk ---------- */
+  .desk{min-height:100vh;background-color:var(--desk);background-image:var(--desk-noise);background-size:120px;display:flex;flex-direction:column;align-items:center;padding:44px 16px 120px}
+
+  /* ---------- the scene: fanned sheets + the sheet ---------- */
+  .scene{position:relative;width:520px;max-width:100%}
+  .fan{position:absolute;inset:0;z-index:0}
+  .fan i{position:absolute;inset:0;background:var(--paper-2);border:1px solid rgba(0,0,0,.08);border-radius:10px;box-shadow:0 1px 0 rgba(255,255,255,.35) inset}
+  .fan i:nth-child(1){transform:translate(7px,6px) rotate(.55deg);opacity:.5}
+  .fan i:nth-child(2){transform:translate(13px,12px) rotate(1.05deg);opacity:.35}
+  .fan i:nth-child(3){transform:translate(19px,18px) rotate(1.5deg);opacity:.22}
+
+  .sheet{position:relative;z-index:2;background:var(--paper);border:1px solid var(--rule);border-radius:10px;isolation:isolate;overflow:hidden;
+    box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 20px 46px rgba(0,0,0,.5),0 2px 9px rgba(0,0,0,.34)}
+  /* paper pulp + the two multiply texture layers, over content so ink sits in it */
+  .sheet .pulp{position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(72% 58% at 24% 12%,rgb(255 255 255/.16),transparent 70%),radial-gradient(64% 72% at 82% 80%,rgb(120 96 60/.05),transparent 72%)}
+  .sheet .tex{position:absolute;inset:0;z-index:1;pointer-events:none;background-image:var(--tex);background-size:520px 347px;mix-blend-mode:multiply;opacity:var(--tex-o)}
+  .sheet .grain{position:absolute;inset:0;z-index:2;pointer-events:none;background-image:var(--grain-noise);background-size:240px;mix-blend-mode:multiply;opacity:var(--grain)}
+  .sheet .stamp{position:absolute;z-index:5;top:13px;right:15px;font-family:var(--ui);font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--tea);border:1.5px solid var(--tea);border-radius:3px;padding:3px 8px;transform:rotate(4deg);opacity:.72;pointer-events:none}
+  [data-dress="bare"] .tex,[data-dress="bare"] .fan,[data-dress="bare"] .stamp{display:none}
+
+  /* content above the paper+texture so small text stays crisp */
+  .sheet .h,.sheet .body,.sheet .src-cap,.sheet .prop-src,.sheet .jstatus{position:relative;z-index:3}
+
+  /* ---------- header ---------- */
+  .h{display:flex;align-items:center;gap:9px;padding:16px 16px 13px;border-bottom:1px solid var(--rule);padding-right:56px}
+  .h .name{font-family:var(--serif);font-weight:600;font-size:19px;letter-spacing:.2px;color:var(--ink);text-shadow:0 .5px 0 rgba(255,255,255,.28);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .h .src-toggle{font-family:var(--mono);font-size:12px;border:1px solid var(--rule-strong);background:transparent;color:var(--ink-soft);padding:3px 8px;border-radius:4px;cursor:pointer;line-height:1;flex:none}
+  .h .src-toggle:hover{color:var(--ink)}
+  .h .src-toggle[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+
+  /* health dot + tooltip */
+  .health{position:relative;display:inline-flex;align-items:center;flex:none;padding:2px;border-radius:4px;cursor:default}
+  .dot{width:9px;height:9px;border-radius:50%;display:block}
+  .dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.fail{background:var(--fail)} .dot.unk{background:var(--unk)}
+  .tip{position:absolute;bottom:calc(100% + 7px);left:0;background:#241d14;color:#f3ecda;font-family:var(--ui);font-size:11px;padding:5px 8px;border-radius:5px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s;z-index:9;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+  .health:hover .tip,.health:focus .tip{opacity:1}
+  .tip::after{content:"";position:absolute;top:100%;left:11px;border:4px solid transparent;border-top-color:#241d14}
+
+  /* ---------- rows ---------- */
+  .body{padding:6px 8px}
+  .pr{display:grid;grid-template-columns:20px minmax(0,150px) minmax(0,1fr);gap:12px;align-items:center;padding:7px 8px;border-radius:6px}
+  .pr.editable:hover{background:rgba(31,26,20,.05)}
+  .pr-ic{color:var(--muted);display:flex;justify-content:center}
+  .pr-ic svg{width:15px;height:15px;display:block}
+  .pr-lb{color:var(--muted);font-family:var(--serif);font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pr-val{font-family:var(--serif);font-size:14px;color:var(--ink);min-width:0;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .pr-val .txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+  .pr-val .mono{font-family:var(--mono);font-size:12px}
+  .pr.locked .pr-ic{color:var(--muted)}
+  .pr.locked .pr-val{color:var(--muted)}
+  .pr.editable .rest{cursor:text;border-radius:3px;padding:1px 3px;margin:-1px -3px}
+  .pr.editable:hover .rest{box-shadow:inset 0 -1px 0 var(--muted)}
+
+  .chip{font-family:var(--ui);font-size:10px;letter-spacing:.02em;color:var(--ink-soft);background:var(--paper-2);border:1px solid var(--rule);border-radius:99px;padding:1px 7px;white-space:nowrap}
+  .linkbtn{font-family:var(--ui);font-size:11.5px;background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;padding:0}
+  .linkbtn:hover{color:var(--ink)}
+  .dots{font-family:var(--mono);letter-spacing:2px;color:var(--muted)}
+  .chkmini{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-family:var(--serif);font-size:14px;color:var(--ink)}
+  .chkmini input{width:15px;height:15px;accent-color:var(--accent)}
+
+  .pr-sec{font-family:var(--ui);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:9px 10px 3px;font-weight:600}
+  .pr-band{background:var(--paper-2);border:1px solid var(--rule);border-radius:8px;padding:2px;margin:2px 0}
+
+  .pr input[type="text"],.pr input[type="number"],.pr select,.pr input[type="password"],.pr input.edit{
+    font-family:var(--ui);font-size:13px;color:var(--ink);background:var(--paper-hi);border:1px solid var(--rule);border-radius:5px;padding:4px 8px;max-width:240px;width:100%}
+  .pr select{width:auto}
+  .pr input.edit{width:auto}
+
+  /* ---------- source mode ---------- */
+  .src-cap{display:flex;justify-content:space-between;align-items:center;padding:9px 16px;border-bottom:1px solid var(--rule);font-family:var(--ui);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .src-cap .cap{color:var(--ink);font-weight:600}
+  .prop-src{width:100%;min-height:230px;border:0;resize:vertical;display:block;padding:14px 16px;background:transparent;color:var(--ink);font-family:var(--mono);font-size:12.5px;line-height:1.6}
+  .jstatus{padding:8px 16px;border-top:1px solid var(--rule);font-family:var(--ui);font-size:12px}
+  .jstatus.ok{color:var(--ok)} .jstatus.bad{color:var(--fail)}
+
+  .foot{font-family:var(--ui);font-size:11px;color:#8a7d63;margin-top:16px;max-width:46ch;text-align:center;line-height:1.6}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+  <div class="lab" id="lab">
+    <span class="brand">Source Settings <span>· analog card</span></span>
+    <div class="grp"><span class="k">Source</span>
+      <button class="pill" data-axis="source" data-v="signal" aria-pressed="true">The Signal</button>
+      <button class="pill" data-axis="source" data-v="brief" aria-pressed="false">Morning Brief</button>
+    </div>
+    <div class="grp"><span class="k">Read-only</span>
+      <button class="pill" data-axis="readonly" data-v="grouped" aria-pressed="false">Grouped</button>
+      <button class="pill" data-axis="readonly" data-v="band" aria-pressed="false">Top band</button>
+      <button class="pill" data-axis="readonly" data-v="lock" aria-pressed="true">Inline lock</button>
+    </div>
+    <div class="grp"><span class="k">Values</span>
+      <button class="pill" data-axis="values" data-v="rest" aria-pressed="false">Click to edit</button>
+      <button class="pill" data-axis="values" data-v="controls" aria-pressed="true">Controls</button>
+    </div>
+    <div class="grp"><span class="k">Paper</span>
+      <button class="pill" data-axis="paper" data-v="newsprint" aria-pressed="true">Newsprint</button>
+      <button class="pill" data-axis="paper" data-v="bright" aria-pressed="false">Bright</button>
+    </div>
+    <div class="grp"><span class="k">Dressing</span>
+      <button class="pill" data-axis="dress" data-v="full" aria-pressed="true">Full</button>
+      <button class="pill" data-axis="dress" data-v="bare" aria-pressed="false">Bare</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="defaults" checked> Show defaults in JSON</label>
+    <span class="spacer"></span>
+    <button class="copy" id="copy">Copy my picks</button>
+  </div>
+
+  <main class="desk">
+    <div id="stage"></div>
+    <p class="foot">Fields are illustrative — the RSS plugin ships <em>url</em> + <em>full_text</em> + <em>include_images</em>. The paper, grain, stamp and fanned sheets reuse the reader's and login's real states.</p>
+  </main>
+<script>
+  // Standalone study file: every interpolated value is a hardcoded constant or
+  // passes through esc(); the source-mode textarea is read for JSON.parse only
+  // and is never re-inserted as HTML. Markup is built via DOMParser (mount).
+  const ICONS = {
+    _lock:'<rect x="3.5" y="7" width="9" height="6.5" rx="1" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />',
+    checkbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2" /><path d="m5.5 8 2 2 3-4" />',
+    number:'<path d="M6 2.5 5 13.5M11 2.5l-1 11M2.5 6h11M2.5 10h11" />',
+    url:'<path d="M7 9a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2L8 3.8" /><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l1-1" />',
+    select:'<path d="M2.5 4h1M2.5 8h1M2.5 12h1M6 4h7.5M6 8h7.5M6 12h7.5" />',
+    secret:'<circle cx="5.5" cy="10.5" r="3" /><path d="m7.6 8.4 5.9-5.9M11.5 4.5l1.5 1.5" />',
+    json:'<path d="M5.5 2.5c-1.5 0-2 .7-2 2v1.5c0 1-.5 2-1.5 2 1 0 1.5 1 1.5 2v1.5c0 1.3.5 2 2 2" /><path d="M10.5 2.5c1.5 0 2 .7 2 2v1.5c0 1 1.5 2 1.5 2-1 0-1.5 1-1.5 2v1.5c0 1.3.5 2-2 2" />',
+    _default:'<path d="M2.5 4h11M2.5 8h11M2.5 12h7" />'
+  };
+  function icon(kind, readOnly){
+    return `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${readOnly?ICONS._lock:(ICONS[kind]||ICONS._default)}</svg>`;
+  }
+
+  const SOURCES = {
+    signal: { name:'The Signal', plugin:'newsletter',
+      health:{ cls:'ok', label:'OK', tip:'OK — recent fetches succeeded' },
+      readOnly:[{ name:'url', label:'Feed URL', kind:'url', value:'https://signal.example.com/rss.xml' }],
+      fields:[
+        { name:'api_key', label:'API key', kind:'secret' },
+        { name:'full_text', label:'Full article text', kind:'checkbox', def:true },
+        { name:'include_images', label:'Include images', kind:'checkbox', def:true },
+        { name:'refresh', label:'Refresh', kind:'select', options:['auto','hourly','daily'], def:'auto' },
+        { name:'max_items', label:'Max items per fetch', kind:'number', def:20 },
+        { name:'filters', label:'Item filters', kind:'json' }
+      ],
+      init:{ full_text:true, include_images:false, filters:{tag:'tech'} } },
+    brief: { name:'Morning Brief', plugin:'rss',
+      health:{ cls:'warn', label:'Degraded', tip:'Degraded — some recent fetches failed' },
+      readOnly:[{ name:'url', label:'Feed URL', kind:'url', value:'https://briefing.example.org/feed' }],
+      fields:[
+        { name:'full_text', label:'Full article text', kind:'checkbox', def:true },
+        { name:'include_images', label:'Include images', kind:'checkbox', def:true }
+      ],
+      init:{ full_text:true } }
+  };
+
+  const state = { source:'signal', readonly:'lock', values:'controls', paper:'newsprint', dress:'full', showDefaults:true, srcMode:false };
+  const session = {};
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function mount(html, el){ const d=new DOMParser().parseFromString(html,'text/html'); el.replaceChildren(...d.body.childNodes); }
+  function applyTheme(){ const r=document.documentElement; r.dataset.paper=state.paper; r.dataset.dress=state.dress; }
+  function initSession(){ const src=SOURCES[state.source]; if(!session[state.source]) session[state.source]=Object.assign({}, src.init||{}); }
+  function fieldByName(name){ const src=SOURCES[state.source]; return src.fields.find(f=>f.name===name) || src.readOnly.find(f=>f.name===name); }
+  function curVal(f){ const s=session[state.source]; return (f.name in s) ? s[f.name] : f.def; }
+
+  function valCell(f){
+    const s=session[state.source];
+    const v=(f.name in s)?s[f.name]:f.def;
+    const atDef=!(f.name in s) && f.def!==undefined;
+    switch(f.kind){
+      case 'checkbox': {
+        const on = v===true;
+        return `<label class="chkmini"><input type="checkbox" data-name="${f.name}" ${on?'checked':''}><span>${on?'On':'Off'}</span></label>`;
+      }
+      case 'select':
+        if(state.values==='controls')
+          return `<select data-name="${f.name}">${(f.options||[]).map(o=>`<option ${o===v?'selected':''}>${esc(String(o))}</option>`).join('')}</select>`;
+        return `<span class="rest" data-name="${f.name}" title="Click to edit">${esc(String(v))}</span>${atDef?'<span class="chip">· default</span>':''}`;
+      case 'number':
+        if(state.values==='controls')
+          return `<input type="number" data-name="${f.name}" value="${v==null?'':v}">`;
+        return `<span class="rest" data-name="${f.name}" title="Click to edit">${esc(v==null?'':String(v))}</span>${atDef?'<span class="chip">· default</span>':''}`;
+      case 'secret':
+        return `<span class="dots">••••••</span><span class="chip">set</span><button class="linkbtn" data-replace="${f.name}">Replace</button>`;
+      case 'json':
+        return `<span class="mono" title="Edit in source mode">${esc(v==null?'—':JSON.stringify(v))}</span><button class="linkbtn" data-srcmode>&lt;/&gt;</button>`;
+      default:
+        if(state.values==='controls')
+          return `<input type="text" data-name="${f.name}" value="${esc(v==null?'':String(v))}">`;
+        return `<span class="rest" data-name="${f.name}" title="Click to edit">${esc(v==null?'—':String(v))}</span>`;
+    }
+  }
+
+  function rowHtml(f, readOnly){
+    const cls = readOnly ? 'pr locked' : 'pr editable';
+    const val = readOnly
+      ? `<span class="txt mono" title="${esc(f.value)}">${esc(f.value)}</span>`
+      : valCell(f);
+    return `<div class="${cls}"><span class="pr-ic">${icon(f.kind, readOnly)}</span><span class="pr-lb">${esc(f.label)}</span><span class="pr-val">${val}</span></div>`;
+  }
+
+  function rowsHtml(src){
+    let out='';
+    if(state.readonly==='grouped'){
+      out += `<div class="pr-sec">Source</div>` + src.readOnly.map(f=>rowHtml(f,true)).join('');
+      out += `<div class="pr-sec">Settings</div>` + src.fields.map(f=>rowHtml(f,false)).join('');
+    } else if(state.readonly==='band'){
+      out += `<div class="pr-band">${src.readOnly.map(f=>rowHtml(f,true)).join('')}</div>`;
+      out += src.fields.map(f=>rowHtml(f,false)).join('');
+    } else {
+      out += src.readOnly.map(f=>rowHtml(f,true)).join('');
+      out += src.fields.map(f=>rowHtml(f,false)).join('');
+    }
+    return out;
+  }
+
+  function jsonObj(){
+    const src=SOURCES[state.source], s=session[state.source];
+    const o={};
+    src.readOnly.forEach(r=>o[r.name]=r.value);
+    src.fields.filter(f=>f.kind!=='secret').forEach(f=>{
+      if(f.name in s) o[f.name]=s[f.name];
+      else if(state.showDefaults && f.def!==undefined) o[f.name]=f.def;
+    });
+    return o;
+  }
+  const jsonText = () => JSON.stringify(jsonObj(), null, 2);
+  function render(){
+    const src=SOURCES[state.source], root=document.getElementById('stage');
+    let inner='<div class="fan"><i></i><i></i><i></i></div>';
+    inner += '<div class="sheet"><div class="pulp"></div><div class="tex"></div><div class="grain"></div>';
+    inner += `<div class="stamp">${esc(src.plugin)}</div>`;
+    inner += `<div class="h"><span class="health" tabindex="0"><span class="dot ${src.health.cls}"></span><span class="tip">${esc(src.health.tip)}</span></span>`;
+    inner += `<span class="name">${esc(src.name)}</span>`;
+    inner += `<button class="src-toggle" id="smtoggle" aria-pressed="${state.srcMode}">&lt;/&gt;</button></div>`;
+    if(state.srcMode){
+      inner += `<div class="src-cap"><span>Source &middot; <span class="cap">${esc(src.name)}</span></span><span>edit JSON</span></div>`;
+      inner += `<textarea id="projsrc" class="prop-src" spellcheck="false">${esc(jsonText())}</textarea>`;
+      inner += `<div id="jstatus" class="jstatus ok" role="status">Valid JSON</div>`;
+    } else {
+      inner += `<div class="body">${rowsHtml(src)}</div>`;
+    }
+    inner += '</div>';
+    mount(`<div class="scene">${inner}</div>`, root);
+    wire();
+  }
+
+  function wire(){
+    const root=document.getElementById('stage');
+    const sm=root.querySelector('#smtoggle');
+    if(sm) sm.onclick=()=>{ state.srcMode=!state.srcMode; render(); };
+    if(state.srcMode){
+      const ta=root.querySelector('#projsrc'); if(ta) ta.oninput=syncJson;
+    } else {
+      root.querySelectorAll('select[data-name],input[data-name]').forEach(el=>{
+        const f=fieldByName(el.dataset.name);
+        if(f && f.kind==='checkbox'){
+          el.onchange=()=>{ session[state.source][el.dataset.name]=el.checked; render(); };
+        } else {
+          el.onchange=()=>{
+            const nv = el.type==='number' ? (el.value===''?undefined:el.value) : el.value;
+            const at = (f && f.def===undefined) || String(nv)===String(f.def);
+            if(at) delete session[state.source][el.dataset.name]; else session[state.source][el.dataset.name]=nv;
+            render();
+          };
+        }
+      });
+      root.querySelectorAll('.rest[data-name]').forEach(el=>{ const f=fieldByName(el.dataset.name); el.onclick=()=>startEdit(el,f); });
+      root.querySelectorAll('[data-replace]').forEach(el=>el.onclick=()=>startReplace(el.dataset.replace));
+      root.querySelectorAll('[data-srcmode]').forEach(el=>el.onclick=()=>{ state.srcMode=true; render(); });
+    }
+  }
+
+  function startEdit(el, f){
+    if(!f) return;
+    const cur = f.name in session[state.source] ? session[state.source][f.name] : f.def;
+    const inp = document.createElement('input');
+    inp.type='text'; inp.className='edit'; inp.value=(cur==null?'':String(cur)); inp.dataset.name=f.name;
+    el.replaceWith(inp); inp.focus(); inp.select();
+    inp.onblur=()=>{ const nv=inp.value; if(String(nv)===''){ delete session[state.source][f.name]; } else { const at=f.def===undefined||String(nv)===String(f.def); if(at) delete session[state.source][f.name]; else session[state.source][f.name]=nv; } render(); };
+    inp.onkeydown=ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); inp.blur(); } else if(ev.key==='Escape'){ ev.preventDefault(); render(); } };
+  }
+
+  function startReplace(name){
+    const inp=document.createElement('input');
+    inp.type='text'; inp.className='edit'; inp.placeholder='New secret'; inp.value='';
+    const el=root1().querySelector(`[data-replace="${name}"]`); if(!el) return;
+    el.insertAdjacentElement('beforebegin', inp);
+    inp.focus();
+    inp.onblur=()=>{ if(inp.value) session[state.source][name]=inp.value; render(); };
+    inp.onkeydown=ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); inp.blur(); } else if(ev.key==='Escape'){ ev.preventDefault(); render(); } };
+  }
+  const root1 = () => document.getElementById('stage');
+
+  function syncJson(){
+    const ta=document.getElementById('projsrc'), st=document.getElementById('jstatus');
+    if(!ta||!st) return;
+    let parsed; try{ parsed=JSON.parse(ta.value); }catch(err){ st.className='jstatus bad'; st.textContent='Invalid JSON — '+err.message; return; }
+    st.className='jstatus ok'; st.textContent='Valid JSON';
+    const src=SOURCES[state.source];
+    src.readOnly.forEach(r=>{ delete session[state.source][r.name]; });
+    const map={}; src.fields.forEach(f=>map[f.name]=f);
+    src.fields.forEach(f=>{ delete session[state.source][f.name]; });
+    for(const [k,vv] of Object.entries(parsed)){
+      const f=map[k];
+      if(!f || f.kind==='secret') continue;
+      const at = f.def===undefined || JSON.stringify(vv)===JSON.stringify(f.def);
+      if(!at) session[state.source][k]=vv;
+    }
+    const out=jsonText();
+    if(ta.value.startsWith(out)){
+      const start=ta.selectionStart, end=ta.selectionEnd;
+      ta.value=out;
+      try{ ta.setSelectionRange(start, end); }catch(_e){}
+    } else { ta.value=out; }
+  }
+
+  // ---- control bar ----
+  document.querySelectorAll('#lab .pill').forEach(b=>{
+    b.onclick=()=>{
+      state[b.dataset.axis]=b.dataset.v;
+      document.querySelectorAll(`#lab .pill[data-axis="${b.dataset.axis}"]`).forEach(x=>x.setAttribute('aria-pressed', x===b ? 'true':'false'));
+      if(b.dataset.axis==='source'){ state.srcMode=false; initSession(); }
+      applyTheme();
+      render();
+    };
+  });
+  document.getElementById('defaults').onchange=e=>{ state.showDefaults=e.target.checked; render(); };
+  document.getElementById('copy').onclick=e=>{
+    const picks={ source:state.source, readonly:state.readonly, values:state.values, paper:state.paper, dress:state.dress, showDefaults:state.showDefaults };
+    e.target.classList.add('did');
+    (navigator.clipboard?navigator.clipboard.writeText(JSON.stringify(picks)):Promise.reject()).then(()=>{
+      e.target.textContent='Copied';
+      setTimeout(()=>{ e.target.textContent='Copy my picks'; e.target.classList.remove('did'); },1300);
+    }).catch(()=>{ e.target.textContent='Clipboard blocked'; setTimeout(()=>{ e.target.textContent='Copy my picks'; e.target.classList.remove('did'); },1300); });
+  };
+
+  initSession(); applyTheme(); render();
+</script>
+</body>
+</html>

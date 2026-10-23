@@ -17,7 +17,7 @@ test.beforeEach(async ({ context }) => {
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
-	test('an edition is fully readable, in place', async ({ page }) => {
+	test('an edition is fully readable, in place @smoke', async ({ page }) => {
 		await page.goto('/papers/demo/editions/42');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText("flipersome's Daily Tea");
 		for (const name of ['Front Page', 'Writing', 'Watch', 'Games & Manga', 'Style']) {
