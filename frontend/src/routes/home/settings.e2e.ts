@@ -50,6 +50,28 @@ test('opens a native modal with identity, compact controls, defaults and keyboar
 	await expect(save(page)).toBeDisabled();
 	await page.keyboard.press('Escape');
 	await expect(page).toHaveURL('/home');
+	// The card was opened from a direct URL, so its state was rendered by the
+	// route load; closing must refetch, not just change the URL.
+	await expect(page.getByRole('dialog', { name: 'Source settings' })).toHaveCount(0);
+});
+
+test('closes from the × and from Cancel on a direct-URL card, staying on the paper', async ({ page }) => {
+	await openSettings(page);
+	await page.getByRole('link', { name: 'Close source settings' }).click();
+	await expect(page).toHaveURL('/home');
+	await expect(page.getByRole('dialog', { name: 'Source settings' })).toHaveCount(0);
+	// A save moves the settings into navigation state; closing afterwards must
+	// still replace the entry and refetch, not step back out of the site.
+	await page.goto(path(JS_SOURCE));
+	await expect
+		.poll(() => page.locator('dialog.popup').evaluate((node) => node.matches(':modal')))
+		.toBe(true);
+	await page.getByRole('textbox', { name: 'Display label' }).fill('Closed after save');
+	await submit(page);
+	await expect(page.getByText('Saved. Takes effect on the next generate.', { exact: true })).toBeVisible();
+	await page.getByRole('link', { name: 'Cancel' }).click();
+	await expect(page).toHaveURL('/home');
+	await expect(page.getByRole('dialog', { name: 'Source settings' })).toHaveCount(0);
 });
 
 test('syncs JSON and controls, validates, and supports JSON undo', async ({ page }) => {
