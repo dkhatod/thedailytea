@@ -15,7 +15,7 @@ from app.core.sources.substack import normalize_substack
 from app.repositories.profiles import ProfileRepository
 from app.repositories.sources import Source, SourceRepository
 from app.services.papers import get_or_create_default
-from app.services.plugins import config_schema_for
+from app.services.plugins import SettingsUnavailableError
 
 RSS_PLUGIN = "rss"
 SUBSTACK_TAG = "substack"
@@ -89,12 +89,18 @@ class SourceSettings:
 async def get_source_settings(
     session: AsyncSession, *, user_id: uuid.UUID, source_id: uuid.UUID, secrets_key: str
 ) -> SourceSettings:
-    """The source, its plugin's config schema, and which secrets are stored."""
-    sources = SourceRepository(session, user_id=user_id)
-    source = await sources.get(source_id)  # 404 before anything else
-    schema = await config_schema_for(session, source.plugin_id)
-    stored = decrypt_secrets(await sources.get_secrets(source_id), key=secrets_key)
-    return SourceSettings(source, schema, secret_status(schema, stored))
+    """The source, its plugin's config schema, and which secrets are stored.
+
+    One round-trip: the row, its health, its encrypted secrets and the
+    plugin's schema come back joined (TASK-DK0064), because the cloud
+    round-trip — not the SQL — is the cost of opening the card.
+    """
+    bundle = await SourceRepository(session, user_id=user_id).get_settings_bundle(source_id)
+    if bundle.config_schema is None:
+        raise SettingsUnavailableError()
+    stored = decrypt_secrets(bundle.secrets_encrypted, key=secrets_key)
+    status = secret_status(bundle.config_schema, stored)
+    return SourceSettings(bundle.source, bundle.config_schema, status)
 
 
 async def update_source_settings(
@@ -113,12 +119,13 @@ async def update_source_settings(
     caller commits.
     """
     sources = SourceRepository(session, user_id=user_id)
-    source = await sources.get(source_id)
-    schema = await config_schema_for(session, source.plugin_id)
-    stored = decrypt_secrets(await sources.get_secrets(source_id), key=secrets_key)
+    bundle = await sources.get_settings_bundle(source_id)  # 404 before anything else
+    if bundle.config_schema is None:
+        raise SettingsUnavailableError()
+    stored = decrypt_secrets(bundle.secrets_encrypted, key=secrets_key)
     new_config, new_secrets = apply_update(
-        schema,
-        stored_config=source.config,
+        bundle.config_schema,
+        stored_config=bundle.source.config,
         stored_secrets=stored,
         config=config,
         secrets=secrets,
@@ -128,4 +135,5 @@ async def update_source_settings(
         config=new_config,
         secrets_encrypted=encrypt_secrets(new_secrets, key=secrets_key),
     )
-    return SourceSettings(updated, schema, secret_status(schema, new_secrets))
+    status = secret_status(bundle.config_schema, new_secrets)
+    return SourceSettings(updated, bundle.config_schema, status)

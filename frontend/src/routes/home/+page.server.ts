@@ -22,7 +22,12 @@ import {
 	type PaperOverview,
 	type Source
 } from '../../lib/paper/types';
-import { formFields, updateFromForm, type SourceSettings } from '../../lib/settings/schemaForm';
+import {
+	directUpdateFromForm,
+	formFields,
+	updateFromForm,
+	type SourceSettings
+} from '../../lib/settings/schemaForm';
 import type { FieldError } from '../../lib/settings/validate';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -102,20 +107,28 @@ export const actions: Actions = {
 			});
 		}
 		const path = `/v1/sources/${encodeURIComponent(sourceId)}/settings`;
-		const current = await apiFetch<SourceSettings>(event, path);
-		if (!current.ok) {
-			if (current.status === 401) redirect(303, '/login');
-			return fail(current.status >= 500 ? 502 : current.status, {
-				action: 'save' as const,
-				message: messageFor(current.code),
-				errors: [] as FieldError[]
-			});
+		// A JavaScript save carries the whole non-secret config (config_json) and
+		// the secrets typed or cleared — PUT straight, no read. The backend's
+		// apply_update is the validation boundary either way. A no-JS form view
+		// sends unchanged JSON, so its JSON-only fields still merge against the
+		// server-stored config and keep the read-merge path.
+		let update = directUpdateFromForm(form);
+		if (update === null) {
+			const current = await apiFetch<SourceSettings>(event, path);
+			if (!current.ok) {
+				if (current.status === 401) redirect(303, '/login');
+				return fail(current.status >= 500 ? 502 : current.status, {
+					action: 'save' as const,
+					message: messageFor(current.code),
+					errors: [] as FieldError[]
+				});
+			}
+			update = updateFromForm(
+				formFields(current.data.config_schema),
+				current.data.config,
+				form
+			);
 		}
-		const update = updateFromForm(
-			formFields(current.data.config_schema),
-			current.data.config,
-			form
-		);
 		if ('error' in update) {
 			return fail(400, {
 				action: 'save' as const,

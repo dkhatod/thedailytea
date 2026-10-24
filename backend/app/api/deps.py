@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from urllib.parse import urlsplit
 
@@ -13,6 +14,29 @@ from app.core.auth.errors import AuthError, OriginMismatchError, SessionRevokedE
 from app.core.auth.service import AuthenticatedUser, verify_session
 
 SESSION_COOKIE = "tdt_session"
+
+
+def _schedule_touch(request: Request, user: AuthenticatedUser) -> None:
+    """Run the session touch after the request is verified, off the request path.
+
+    The task gets its own connection from the pool, so it never holds the
+    request's session open; the app keeps it alive until it finishes.
+    Suppressed entirely when the touch is still within its cooldown.
+    """
+    if user.session_id is None or user.created_at is None:
+        return
+    if not request.app.state.session_toucher.due(user.session_id):
+        return
+    task = asyncio.create_task(
+        request.app.state.session_toucher.touch(
+            request.app.state.session_factory,
+            session_id=user.session_id,
+            created_at=user.created_at,
+        )
+    )
+    tasks: set[asyncio.Task] = request.app.state.background_tasks
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)
 
 
 def get_settings(request: Request) -> Settings:
@@ -88,17 +112,21 @@ def require_same_origin(request: Request) -> None:
 
 
 async def current_user(
+    request: Request,
     session: AsyncSession = Depends(get_session),
     token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> AuthenticatedUser:
     """The user behind the `tdt_session` cookie, or 401.
 
-    Every authenticated route depends on this. `verify_session` slides the
-    idle expiry, so the touch is committed here, before the route's own work.
-    Shared with TASK-DK0003's edition routes: one dependency, not two.
+    Every authenticated route depends on this. The idle-expiry touch runs as
+    a fire-and-forget background task (own connection, per-session cooldown),
+    so the request path pays only for the auth lookup — that `UPDATE` +
+    `commit` used to sit here and cost a cloud round-trip per request
+    (TASK-DK0064). Shared with TASK-DK0003's edition routes: one dependency,
+    not two.
     """
     if not token:
         raise SessionRevokedError("not signed in")
     user = await verify_session(session, token)
-    await session.commit()
+    _schedule_touch(request, user)
     return user
