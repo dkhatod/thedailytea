@@ -4,7 +4,7 @@ title: "Prevent full route preloads when opening source settings"
 owner: "Dhruv Khatod"
 branch: "fix/settings-route-preload"
 base: "c0ee8e9e87a78812073551509101c0945016f508"
-status: READY_FOR_REVIEW
+status: DONE
 subproject: ""
 depends_on: []
 created: "2026-10-24"
@@ -142,11 +142,11 @@ keep the existing pointer/keyboard handlers and settings cache unchanged.
 - none
 
 ## Terminal Status
-- **Current state:** READY_FOR_REVIEW; automatic fast gate passed.
-- **Next action:** Create PR, then archive task with PR URL.
-  Manual Firefox verification remains outstanding (Playwright Firefox cannot
-  launch here); no Firefox or motion-performance claim.
-- **PR:** Requested; pending creation.
+- **Current state:** DONE; PR created after full verification and automatic fast gate.
+- **Next action:** Review PR #70 and monitor CI. Manual Firefox verification
+  remains outstanding (Playwright Firefox cannot launch here); no Firefox or
+  motion-performance claim.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/70
 - **Merge commit:** Not merged.
 
 ## Verification
