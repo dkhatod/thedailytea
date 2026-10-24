@@ -29,6 +29,8 @@ from app.core.auth.errors import (
     SessionRevokedError,
 )
 from app.core.auth.provider import PasswordAuthProvider
+from app.core.auth.touch import SessionToucher
+from app.db import Database
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -329,9 +331,16 @@ async def test_set_role_rejects_an_unknown_role(
 # ------------------------------------------------------------------- expiry
 
 
-async def test_verify_slides_the_expiry_forward(
-    session: AsyncSession, cleanup: list[uuid.UUID]
+async def test_verify_is_read_only_and_the_touch_slides_the_expiry(
+    session: AsyncSession, database: Database, cleanup: list[uuid.UUID]
 ) -> None:
+    """The request path no longer pays for the slide; the touch does it off-path.
+
+    `verify_session` must not write anything (that `UPDATE` + commit was the
+    latency this task removes), while `SessionToucher` — what the API
+    dependency schedules as a background task — slides the expiry forward on
+    its own connection.
+    """
     uid = await make_user(session, username="vera")
     cleanup.append(uid)
     provider = PasswordAuthProvider()
@@ -340,17 +349,27 @@ async def test_verify_slides_the_expiry_forward(
         text("UPDATE sessions SET last_seen_at = now() - interval '2 days' WHERE id = :id"),
         {"id": record.session_id},
     )
-    await session.flush()
-    before = await session.execute(
-        text("SELECT expires_at FROM sessions WHERE id = :id"), {"id": record.session_id}
-    )
-    first = before.scalar_one()
+    await session.commit()
+
+    async def expires() -> dt.datetime:
+        row = await session.execute(
+            text("SELECT expires_at FROM sessions WHERE id = :id"), {"id": record.session_id}
+        )
+        return row.scalar_one()
+
+    first = await expires()
     await service.verify_session(session, raw)
-    after = await session.execute(
-        text("SELECT expires_at FROM sessions WHERE id = :id"), {"id": record.session_id}
+    assert await expires() == first  # the request path wrote nothing
+
+    created = (
+        await session.execute(
+            text("SELECT created_at FROM sessions WHERE id = :id"), {"id": record.session_id}
+        )
+    ).scalar_one()
+    await SessionToucher().touch(
+        database.session_factory, session_id=record.session_id, created_at=created
     )
-    second = after.scalar_one()
-    assert second >= first
+    assert await expires() >= first  # the off-path touch slid it
 
 
 async def test_sliding_expiry_never_exceeds_the_absolute_maximum(
