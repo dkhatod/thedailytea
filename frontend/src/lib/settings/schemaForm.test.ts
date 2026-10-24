@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	clearName,
 	configWithDefaults,
+	directUpdateFromForm,
 	editorSchema,
 	fieldName,
 	formFields,
@@ -166,5 +167,62 @@ describe('updateFromForm', () => {
 			])
 		);
 		expect(update).toMatchObject({ secrets: { token: 'new-token', password: null } });
+	});
+});
+
+describe('directUpdateFromForm', () => {
+	const original = JSON.stringify(STORED, null, 2);
+
+	it('returns null when the form carries no changed JSON document', () => {
+		// No-JS form view: no config_json at all, or one identical to the baseline.
+		expect(directUpdateFromForm(formOf([['cfg.limit', '3'], ['original_json', original]]))).toBeNull();
+		expect(directUpdateFromForm(formOf([['config_json', original], ['original_json', original]]))).toBeNull();
+		// Browsers submit CRLF; that is not an edit.
+		expect(
+			directUpdateFromForm(formOf([['config_json', original.replace(/\n/g, '\r\n')], ['original_json', original]]))
+		).toBeNull();
+	});
+
+	it('carries the whole client config when the JSON was edited', () => {
+		const form = formOf([
+			['config_json', '{"url": "https://a.example/feed", "limit": 3}'],
+			['original_json', original]
+		]);
+		expect(directUpdateFromForm(form)).toEqual({
+			config: { url: 'https://a.example/feed', limit: 3 },
+			secrets: {}
+		});
+	});
+
+	it('collects typed and cleared secrets by name, no schema needed', () => {
+		const form = formOf([
+			['config_json', JSON.stringify({ ...STORED, note: 'x' })],
+			['original_json', original],
+			[secretName('token'), 'new-token'],
+			[secretName('password'), ''],
+			[clearName('password'), 'on']
+		]);
+		expect(directUpdateFromForm(form)).toEqual({
+			config: { ...STORED, note: 'x' },
+			secrets: { token: 'new-token', password: null }
+		});
+	});
+
+	it('keeps typed-secret precedence over clear regardless of form field order', () => {
+		for (const controls of [
+			[[secretName('token'), 'replacement'], [clearName('token'), 'on']],
+			[[clearName('token'), 'on'], [secretName('token'), 'replacement']]
+		]) {
+			const form = formOf([['config_json', '{}'], ['original_json', ''], ...controls] as [string, string][]);
+			expect(directUpdateFromForm(form)).toEqual({ config: {}, secrets: { token: 'replacement' } });
+		}
+	});
+
+	it('rejects JSON that is not one object', () => {
+		for (const bad of ['{nope', '[1]', 'null']) {
+			expect(
+				directUpdateFromForm(formOf([['config_json', bad], ['original_json', original]]))
+			).toEqual({ error: 'invalid_json' });
+		}
 	});
 });

@@ -27,9 +27,7 @@ from app.core.auth.sessions import next_expiry, now_utc
 MIN_TOUCH_INTERVAL = dt.timedelta(minutes=1)
 
 _UPDATE = text(
-    "UPDATE sessions"
-    " SET last_seen_at = :last_seen_at, expires_at = :expires"
-    " WHERE id = :id"
+    "UPDATE sessions SET last_seen_at = :last_seen_at, expires_at = :expires WHERE id = :id"
 )
 
 

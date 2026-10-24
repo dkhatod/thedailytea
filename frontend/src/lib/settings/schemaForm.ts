@@ -33,11 +33,11 @@ export interface FormField {
 }
 
 /** What a save sends: the whole non-secret config, and only the secrets to change. */
-export interface SettingsUpdate {
+export type SettingsUpdate = {
 	config: Config;
 	/** A string sets a secret, `null` clears it, a name left out keeps it. */
 	secrets: Record<string, string | null>;
-}
+};
 
 function properties(schema: JsonSchema): Record<string, JsonSchema> {
 	const props = schema.properties;
@@ -103,6 +103,44 @@ export function valueOf(field: FormField, config: Config): unknown {
 	return field.name in config ? config[field.name] : field.default;
 }
 
+/** Form text, with the CRLF that browsers put in textareas normalized out. */
+function lf(value: FormDataEntryValue | null): string | null {
+	return typeof value === 'string' ? value.replace(/\r\n/g, '\n') : null;
+}
+
+/**
+ * The update a JavaScript save carries on its own: the whole non-secret
+ * config from `config_json`, plus the secrets typed or cleared by name.
+ * Returns `null` when the form does not carry a changed JSON document —
+ * that is the no-JS form view, whose JSON-only fields only survive against
+ * the server-stored config, so the action keeps its read-merge path there.
+ * No schema or stored config needed: the backend's `apply_update` is the
+ * validation boundary either way.
+ */
+export function directUpdateFromForm(form: FormData): SettingsUpdate | { error: 'invalid_json' } | null {
+	const json = lf(form.get('config_json'));
+	if (json === null || json === lf(form.get('original_json'))) return null;
+	let config: Config;
+	try {
+		const parsed: unknown = JSON.parse(json);
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { error: 'invalid_json' };
+		config = parsed as Config;
+	} catch {
+		return { error: 'invalid_json' };
+	}
+	const secrets: Record<string, string | null> = {};
+	for (const [key, value] of form.entries()) {
+		if (key.startsWith('secret.') && typeof value === 'string' && value !== '') {
+			secrets[key.slice('secret.'.length)] = value;
+		} else if (key.startsWith('clear.')) {
+			const name = key.slice('clear.'.length);
+			const replacement = form.get(secretName(name));
+			if (typeof replacement !== 'string' || replacement === '') secrets[name] = null;
+		}
+	}
+	return { config, secrets };
+}
+
 /** Merge non-secret defaults for display without mutating the saved config or schema. */
 export function configWithDefaults(fields: FormField[], config: Config): Config {
 	const defaults = Object.fromEntries(
@@ -149,31 +187,16 @@ export function updateFromForm(
 	stored: Config,
 	form: FormData
 ): SettingsUpdate | { error: 'invalid_json' } {
-	let config: Config;
-	// Browsers submit a textarea with CRLF line breaks; compare without them.
-	const lf = (value: FormDataEntryValue | null) =>
-		typeof value === 'string' ? value.replace(/\r\n/g, '\n') : null;
-	const json = lf(form.get('config_json'));
-	if (json !== null && json !== lf(form.get('original_json'))) {
-		try {
-			const parsed: unknown = JSON.parse(json);
-			if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-				return { error: 'invalid_json' };
-			}
-			config = parsed as Config;
-		} catch {
-			return { error: 'invalid_json' };
-		}
-	} else {
-		config = { ...stored };
-		for (const field of fields) {
-			if (field.kind === 'secret' || field.kind === 'json' || field.readOnly) continue;
-			const raw =
-				field.kind === 'checkbox'
-					? form.has(fieldName(field.name))
-					: String(form.get(fieldName(field.name)) ?? '');
-			config = withValue(config, field, raw);
-		}
+	const direct = directUpdateFromForm(form);
+	if (direct !== null) return direct;
+	let config = { ...stored };
+	for (const field of fields) {
+		if (field.kind === 'secret' || field.kind === 'json' || field.readOnly) continue;
+		const raw =
+			field.kind === 'checkbox'
+				? form.has(fieldName(field.name))
+				: String(form.get(fieldName(field.name)) ?? '');
+		config = withValue(config, field, raw);
 	}
 
 	const secrets: Record<string, string | null> = {};

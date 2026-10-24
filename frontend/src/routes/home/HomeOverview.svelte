@@ -21,12 +21,19 @@
 	let {
 		data,
 		form = null,
-		onsettings
+		onsettings,
+		onsettingsdown,
+		onsettinghover,
+		onsettinghoverleave
 	}: {
 		data: PaperOverview;
 		form?: ActionData;
 		/** Omit to leave the Settings links as plain navigation. */
 		onsettings?: (event: MouseEvent) => void;
+		/** Opens on press. A later click from the same pointer is ignored. */
+		onsettingsdown?: (event: PointerEvent) => void;
+		onsettinghover?: (event: PointerEvent) => void;
+		onsettinghoverleave?: (event: PointerEvent) => void;
 	} = $props();
 
 	let adding = $state(false);
@@ -142,6 +149,9 @@
 							class="ml-1 inline-grid size-5 place-items-center text-neutral-500 hover:text-neutral-900"
 							href={sourceSettingsPath(source.id)}
 							onclick={onsettings}
+							onpointerdown={onsettingsdown}
+							onpointerenter={onsettinghover}
+							onpointerleave={onsettinghoverleave}
 							aria-label={`Settings for ${source.alias}`}
 							title="Settings"
 						>

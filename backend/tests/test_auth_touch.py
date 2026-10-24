@@ -76,14 +76,12 @@ async def test_touch_writes_the_slide_and_commits() -> None:
     assert len(session.executed) == 1
     params = session.executed[0]
     # The written timestamp is wall-clock; the fake clock governs only cooldown.
-    assert abs(
-        (params["last_seen_at"] - dt.datetime.now(dt.UTC)).total_seconds()
-    ) < 5
+    assert abs((params["last_seen_at"] - dt.datetime.now(dt.UTC)).total_seconds()) < 5
     # A fresh session slides the full idle window forward.
-    assert abs(
-        (params["expires"] - params["last_seen_at"]).total_seconds()
-        - IDLE_TTL.total_seconds()
-    ) < 5
+    assert (
+        abs((params["expires"] - params["last_seen_at"]).total_seconds() - IDLE_TTL.total_seconds())
+        < 5
+    )
     assert session.committed == 1
 
 

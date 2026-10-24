@@ -8,7 +8,13 @@ const jsonEditor = (page: Page) => page.getByRole('textbox', { name: 'Configurat
 const save = (page: Page) => page.getByRole('button', { name: 'Save changes', exact: true });
 const showJson = (page: Page) => page.getByRole('button', { name: '{ } JSON' }).click();
 const showForm = (page: Page) => page.getByRole('button', { name: 'Form', exact: true }).click();
-const readConfig = async (page: Page) => JSON.parse(await jsonEditor(page).inputValue());
+const readConfig = async (page: Page) => {
+	try {
+		return JSON.parse(await jsonEditor(page).inputValue());
+	} catch (cause) {
+		throw new Error('The settings editor must contain valid JSON.', { cause });
+	}
+};
 
 async function openSettings(page: Page, id = JS_SOURCE, { hydrated = true } = {}) {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
@@ -190,8 +196,13 @@ test('home popup preserves the original DOM, scroll, draft and focus; saves stay
 	await page.evaluate(() => { (window as any).originalHome = document.querySelector('main'); });
 	const scroll = await page.evaluate(() => scrollY);
 	expect(scroll).toBeGreaterThan(0);
+	const routeReads: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().includes('/home/__data.json')) routeReads.push(request.url());
+	});
 	await trigger.click();
 	await expect(page.getByRole('dialog', { name: 'Source settings' })).toBeVisible();
+	expect(routeReads).toEqual([]); // A release must not start a second, full navigation.
 	expect(await page.evaluate(() => (window as any).originalHome === document.querySelector('main'))).toBe(true);
 	await expect(page.locator('meta[http-equiv="refresh"]')).toHaveCount(0);
 	await page.getByRole('textbox', { name: 'Display label' }).fill('Popup saved baseline');
@@ -287,22 +298,42 @@ test('popup errors preserve the draft; textarea, secret and viewport resizing se
 	await expect(dialog.getByRole('alert')).toHaveCount(0);
 	await expect(page.getByText('Saved. Takes effect on the next generate.', { exact: true })).toBeVisible();
 	await page.keyboard.press('Tab');
-	expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+	// Native WebKit may Tab to browser chrome after Save becomes disabled.
+	// That leaves document.hasFocus() false; it must never focus the paper behind the modal.
+	const focus = await dialog.evaluate((node) => ({
+		inside: node.contains(document.activeElement), documentFocused: document.hasFocus()
+	}));
+	expect(focus.inside || !focus.documentFocused).toBe(true);
+	if (!focus.documentFocused) {
+		await page.keyboard.press('Shift+Tab');
+		await expect.poll(() => dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+	}
 	await page.screenshot({ path: '../harness-local/scratch/source-popup-short-phone.png', fullPage: true });
 });
 
 test('leaving home aborts a pending popup load instead of navigating back', async ({ page }) => {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
 	await page.goto('/home');
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => { release = resolve; });
 	await page.route(`**/api/sources/${JS_SOURCE}/settings`, async (route) => {
 		const response = await route.fetch();
-		await new Promise((resolve) => setTimeout(resolve, 600));
+		await held;
 		await route.fulfill({ response });
 	});
-	await page.locator(`a[href="${path(JS_SOURCE)}"]`).click();
-	await page.getByRole('link', { name: 'Read it', exact: true }).click();
-	await expect(page).toHaveURL(/\/editions\/2/);
-	await page.waitForTimeout(800);
+	const read = page.waitForRequest(`**/api/sources/${JS_SOURCE}/settings`);
+	const aborted = page.waitForEvent('requestfailed', (request) => request.url().includes(`/api/sources/${JS_SOURCE}/settings`));
+	try {
+		await page.locator(`a[href="${path(JS_SOURCE)}"]`).click();
+		await read;
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await page.getByRole('link', { name: 'Read it', exact: true }).click();
+		await aborted;
+		await expect(page).toHaveURL(/\/editions\/2/);
+	} finally {
+		release();
+	}
+	await page.unrouteAll({ behavior: 'wait' });
 	await expect(page).toHaveURL(/\/editions\/2/);
 	await expect(page.getByRole('dialog', { name: 'Source settings' })).toHaveCount(0);
 });
@@ -334,6 +365,72 @@ test('dims the paper with one veil, refreshed or opened in place', async ({ page
 	await page.locator(`a[href="${path(JS_SOURCE)}"]`).click();
 	await expect(page.getByRole('dialog', { name: 'Source settings' })).toBeVisible();
 	expect(await paint()).toEqual(dim);
+});
+
+test('starts the settings read on hover intent; the press opens without a second read', async ({ page }) => {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.goto('/home');
+	const gear = page.locator(`a[href="${path(JS_SOURCE)}"]`);
+	let settingsReads = 0;
+	page.on('request', (request) => {
+		if (request.method() === 'GET' && request.url().includes('/api/sources/') && request.url().includes('/settings')) settingsReads += 1;
+	});
+	const read = page.waitForRequest((request) =>
+		request.method() === 'GET' && request.url().includes('/api/sources/') && request.url().includes('/settings')
+	);
+	await gear.hover();
+	await read; // The hover read starts before any press.
+	await gear.click();
+	await expect(page.getByRole('dialog', { name: 'Source settings' })).toBeVisible();
+	expect(settingsReads).toBe(1); // deduped: hover read and press share one fetch
+});
+
+test('waits for the complete card without a loading shell or opening animation', async ({ page }) => {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.goto('/home');
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => { release = resolve; });
+	await page.route(`**/api/sources/${JS_SOURCE}/settings`, async (route) => {
+		const response = await route.fetch();
+		await held;
+		await route.fulfill({ response });
+	});
+	const read = page.waitForRequest(`**/api/sources/${JS_SOURCE}/settings`);
+	try {
+		await page.locator(`a[href="${path(JS_SOURCE)}"]`).click();
+		await read;
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.getByText('Loading settings…', { exact: true })).toHaveCount(0);
+		release();
+		const dialog = page.getByRole('dialog', { name: 'Source settings' });
+		await expect(dialog.getByRole('textbox', { name: 'Display label' })).toBeVisible();
+		expect(await dialog.evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
+		expect(await dialog.evaluate((node) => node.getAnimations().length)).toBe(0);
+	} finally {
+		release();
+		await page.unrouteAll({ behavior: 'wait' });
+	}
+});
+
+test('opens on pointerdown before the pointer is released', async ({ page }) => {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.goto('/home');
+	const gear = page.locator(`a[href="${path(JS_SOURCE)}"]`);
+	await gear.hover();
+	await page.mouse.down();
+	try {
+		await expect(page.getByRole('dialog', { name: 'Source settings' })).toBeVisible();
+	} finally {
+		await page.mouse.up();
+	}
+});
+
+test('opens the card from the keyboard', async ({ page }) => {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.goto('/home');
+	await page.locator(`a[href="${path(JS_SOURCE)}"]`).focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('dialog', { name: 'Source settings' })).toBeVisible();
 });
 
 test.describe('native form fallback', () => {

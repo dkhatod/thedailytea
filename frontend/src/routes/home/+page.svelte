@@ -6,14 +6,19 @@
 	import SettingsPopup from '../../lib/settings/SettingsPopup.svelte';
 	import SourceSettingsCard from '../../lib/settings/SourceSettingsCard.svelte';
 	import { type SourceSettings } from '../../lib/settings/schemaForm';
-	import type { FieldError } from '../../lib/settings/validate';
+	import { type FieldError } from '../../lib/settings/validate';
+	import {
+		abortPrefetches,
+		cachedSettings,
+		invalidateSettings,
+		prefetchSettings
+	} from '../../lib/settings/prefetch';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	let loadingSettings = $state(false);
-	let pendingSettings: AbortController | undefined;
-	beforeNavigate((navigation) => { if (!navigation.shallow) pendingSettings?.abort(); });
-	onDestroy(() => pendingSettings?.abort());
+	beforeNavigate((navigation) => { if (!navigation.shallow) stopSettingsReads(); });
+	onDestroy(stopSettingsReads);
 	// The card opens from `?settings=<id>`: server-rendered on a reload or a shared
 	// link, and held in navigation state when it is opened in place.
 	const popupSettings = $derived(
@@ -29,28 +34,80 @@
 			: null
 	);
 
+	// --- opening the card -------------------------------------------------
+	// Press opens (pointerdown), a 120 ms hover dwell starts the read early,
+	// and a click after either finds a warm cache entry. Keyboard activation
+	// arrives as a click with detail 0; pointer clicks are ignored here.
+	const hoverDwellMs = 120;
+	let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function sourceIdOf(trigger: HTMLAnchorElement): string {
+		return new URL(trigger.href).searchParams.get('settings') ?? '';
+	}
+
+	/** The read the cache, the hover prefetch and the open share; concurrent
+	 * calls dedupe to one fetch. */
+	function readSettings(trigger: HTMLAnchorElement) {
+		const sourceId = sourceIdOf(trigger);
+		// The BFF read is explicitly private/no-store, unlike a reusable route preload.
+		return prefetchSettings(sourceId, (signal) =>
+			fetch(`/api/sources/${encodeURIComponent(sourceId)}/settings`, { cache: 'no-store', signal })
+		);
+	}
+
+	async function openCard(trigger: HTMLAnchorElement) {
+		if (loadingSettings) return;
+		const href = trigger.href;
+		const hit = cachedSettings(sourceIdOf(trigger));
+		if (hit) {
+			await goto(href, { shallow: true, state: { sourceSettings: hit, inPlace: true } });
+			return;
+		}
+		loadingSettings = true;
+		try {
+			const result = await readSettings(trigger);
+			if (result.kind === 'ok') {
+				await goto(href, { shallow: true, state: { sourceSettings: result.settings, inPlace: true } });
+			} else if (result.kind === 'failed') await goto(href);
+			// aborted: a navigation or unmount already took the wheel.
+		} finally {
+			loadingSettings = false;
+		}
+	}
+
 	async function openSettings(event: MouseEvent) {
 		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 		event.preventDefault();
-		if (loadingSettings) return;
+		if (event.detail !== 0) return; // Suppress navigation: pointerdown already opened.
 		const trigger = event.currentTarget as HTMLAnchorElement;
 		trigger.focus({ preventScroll: true }); // WebKit does not focus clicked links.
-		const href = trigger.href;
-		loadingSettings = true;
-		const controller = new AbortController();
-		pendingSettings = controller;
-		try {
-			// The BFF read is explicitly private/no-store, unlike a reusable route preload.
-			const sourceId = new URL(href).searchParams.get('settings') ?? '';
-			const loaded = await fetch(`/api/sources/${encodeURIComponent(sourceId)}/settings`, { cache: 'no-store', signal: controller.signal });
-			if (loaded.ok) {
-				const settings = await loaded.json() as SourceSettings;
-				await goto(href, { shallow: true, state: { sourceSettings: settings, inPlace: true } });
-			} else await goto(href);
-		} catch { if (!controller.signal.aborted) await goto(href); }
-		finally {
-			if (pendingSettings === controller) { pendingSettings = undefined; loadingSettings = false; }
-		}
+		await openCard(trigger);
+	}
+
+	function openSettingsDown(event: PointerEvent) {
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		event.preventDefault();
+		const trigger = event.currentTarget as HTMLAnchorElement;
+		trigger.focus({ preventScroll: true }); // WebKit does not focus pressed links.
+		void openCard(trigger);
+	}
+
+	function settingHover(event: PointerEvent) {
+		// Real hover media only: touch has no dwell, and a fly-over must not
+		// spend a pooler round-trip.
+		if (event.pointerType !== 'mouse' || !window.matchMedia('(hover: hover)').matches) return;
+		clearTimeout(hoverTimer);
+		const trigger = event.currentTarget as HTMLAnchorElement;
+		hoverTimer = setTimeout(() => void readSettings(trigger), hoverDwellMs);
+	}
+
+	function settingHoverLeave() {
+		clearTimeout(hoverTimer);
+	}
+
+	function stopSettingsReads() {
+		settingHoverLeave();
+		abortPrefetches();
 	}
 
 	function closeSettings(event?: MouseEvent) {
@@ -65,6 +122,7 @@
 
 	function savedSettings(settings: SourceSettings) {
 		if (page.state.sourceSettings?.id !== settings.id) return;
+		invalidateSettings(settings.id); // the prefetched copy is stale
 		void goto(window.location.href, {
 			shallow: true,
 			replace: true,
@@ -81,7 +139,14 @@
 	{/if}
 </svelte:head>
 
-<HomeOverview {data} {form} onsettings={openSettings} />
+<HomeOverview
+	{data}
+	{form}
+	onsettings={openSettings}
+	onsettingsdown={openSettingsDown}
+	onsettinghover={settingHover}
+	onsettinghoverleave={settingHoverLeave}
+/>
 
 {#if settingsOpen}
 	<SettingsPopup onclose={closeSettings}>
