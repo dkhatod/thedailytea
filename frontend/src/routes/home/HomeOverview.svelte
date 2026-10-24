@@ -145,9 +145,11 @@
 							{:else if !source.last_run_status}
 								<span class="text-neutral-500">— not fetched yet</span>
 							{/if}
+						<!-- The settings-only prefetch owns this link; do not preload the whole home route. -->
 						<a
 							class="ml-1 inline-grid size-5 place-items-center text-neutral-500 hover:text-neutral-900"
 							href={sourceSettingsPath(source.id)}
+							data-sveltekit-preload-data="off"
 							onclick={onsettings}
 							onpointerdown={onsettingsdown}
 							onpointerenter={onsettinghover}

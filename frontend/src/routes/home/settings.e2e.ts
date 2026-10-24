@@ -370,18 +370,28 @@ test('dims the paper with one veil, refreshed or opened in place', async ({ page
 test('starts the settings read on hover intent; the press opens without a second read', async ({ page }) => {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
 	await page.goto('/home');
+	// Wait for hydration before controlling timers: SSR links are visible first.
+	await page.getByLabel('Add a Substack').fill('hover regression');
+	await page.clock.install();
 	const gear = page.locator(`a[href="${path(JS_SOURCE)}"]`);
 	let settingsReads = 0;
+	const routeReads: string[] = [];
 	page.on('request', (request) => {
 		if (request.method() === 'GET' && request.url().includes('/api/sources/') && request.url().includes('/settings')) settingsReads += 1;
+		if (request.url().includes('/home/__data.json')) routeReads.push(request.url());
 	});
 	const read = page.waitForRequest((request) =>
 		request.method() === 'GET' && request.url().includes('/api/sources/') && request.url().includes('/settings')
 	);
 	await gear.hover();
+	// Exercise both the inherited SvelteKit hover preload (20 ms) and our
+	// settings-only dwell (120 ms), independent of runner/click timing.
+	await page.clock.runFor(200);
 	await read; // The hover read starts before any press.
+	expect(routeReads).toEqual([]);
 	await gear.click();
 	await expect(page.getByRole('dialog', { name: 'Source settings' })).toBeVisible();
+	expect(routeReads).toEqual([]);
 	expect(settingsReads).toBe(1); // deduped: hover read and press share one fetch
 });
 
