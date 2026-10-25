@@ -36,8 +36,33 @@ The side reference document is study-owned, not a second modal reader.
 7. Open the sample subject map; follow or hover over links inside its note body.
    Library entries never trigger automatic hover previews.
 
+## Multi-source checkpoint
+
+1. Choose Write, expand **Properties**, then add **The long way home** under
+   Sources. Its two sample captures join the attention article’s three.
+2. Use References’ source selector and Both/Highlights/Comments buttons. Comment
+   cards always include the quoted passage. Captures are grouped by source.
+3. Keep a walking comment, then remove that article from Sources. Its other
+   captures leave the browsing list, but the kept quote/comment and reader link
+   remain under **Kept for this note**. Written text and original annotations
+   are never removed by changing Sources.
+4. Choose **Open in reader** for either source, or **Read ↗** on a capture. This
+   is the actual reader: add highlights/comments there and choose Write to return.
+   The draft, caret, reference filters and independent article reading positions
+   remain in place. Kept material still opens its reader after source removal.
+5. Try a note with no sources: it offers Add a source rather than borrowing the
+   last article’s annotations. The native source picker contains only the two
+   available fictional articles; arbitrary external importing is not implemented.
+
+Existing v1 study storage is read compatibly: original captures keep the attention
+article as their source, and the new walking fixture is added once. New writes
+carry payload version 2 under the same storage key. Reload an already-open study
+tab to load the updated fixture/persistence code; no storage reset is needed.
+
 Library and references can collapse. On narrow screens the library is a drawer;
 references open below writing, initially closed to leave enough space for editing.
+Sources can be edited there too; collapse Properties again to give writing more
+space. The reference divider is not resizable yet.
 
 ## Explicit limits
 
@@ -46,6 +71,11 @@ references open below writing, initially closed to leave enough space for editin
   warning and do not falsely add a saved library entry. Corrupt stored data is
   preserved rather than automatically overwritten. Multi-tab conflict resolution
   is not implemented; don't use this study for irreplaceable work.
+- This checkpoint implements multi-source references, not every discussion item.
+  The original Save note/library-promotion step and new-note naming dialog remain.
+  Autosaved Untitled creation, inline title renaming, general typed properties,
+  reader comment terminology/icons and a draggable divider are separate follow-up
+  work; no passage-to-long-form-note indicators were added.
 - A native Markdown **source** field, not the final Live Preview editor. The
   study-only escaped renderer handles fixture paragraphs, headings, lists,
   blockquotes, callouts and wiki links, not the full Markdown specification.

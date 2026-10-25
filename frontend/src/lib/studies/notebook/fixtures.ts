@@ -1,6 +1,8 @@
 import type { EditionItem } from '../../layout/types';
 import type { Mark } from '../../reader/marks';
 
+export interface StudyMark extends Mark { sourceId: string }
+
 // Fictional, local-only content. No real account, edition or API is involved.
 export const article: EditionItem = {
 	sectionKey: 'Ideas', position: 0, type: 'article',
@@ -22,20 +24,31 @@ export const walkingArticle: EditionItem = {
 	...article, title: 'The long way home', source: 'Field Notes', byline: 'Jon Bell',
 	body: [
 		{ kind: 'paragraph', text: 'Walking makes room for thoughts that do not arrive while we are trying to have them. An ordinary route can become a way of revisiting something unfinished.' },
-		{ kind: 'paragraph', text: 'The useful part is not a productivity technique. It is a change in pace: enough time to notice which questions return when there is nothing demanding an answer.' }
+		{ kind: 'paragraph', text: 'The useful part is not a productivity technique. It is a change in pace: enough time to notice which questions return when there is nothing demanding an answer.' },
+		{ kind: 'paragraph', text: 'A familiar street leaves room for an unfamiliar thought. I can return to the same question without needing to turn it into a task.' }
 	]
 };
 
-export function initialMarks(): Mark[] {
+export const studySources = [
+	{ id: 'source-article', item: article },
+	{ id: 'source-walk', item: walkingArticle }
+];
+
+export function initialMarks(): StudyMark[] {
 	return [
-		{ id: 'mark-stop', blockIndex: 1, startOffset: 0, endOffset: 80,
+		{ sourceId: 'source-article', id: 'mark-stop', blockIndex: 1, startOffset: 0,
 			quote: 'A stopping point is permission to do something with what you have read.',
 			colour: 'amber', note: 'An ending might be a cue to think, rather than a limit. Compare this with my note about walking.' },
-		{ id: 'mark-margin', blockIndex: 2, startOffset: 0, endOffset: 112,
+		{ sourceId: 'source-article', id: 'mark-margin', blockIndex: 2, startOffset: 0,
 			quote: 'A useful margin gives half-formed responses somewhere to land without demanding that they become finished arguments.',
 			colour: 'sage', note: null },
-		{ id: 'mark-fragments', blockIndex: 5, startOffset: 0, endOffset: 33,
+		{ sourceId: 'source-article', id: 'mark-fragments', blockIndex: 5, startOffset: 0,
 			quote: 'Writing can begin with fragments.', colour: 'amber',
-			note: 'I do not need to finish a thought before keeping it. What helps me return to it later?' }
+			note: 'I do not need to finish a thought before keeping it. What helps me return to it later?' },
+		{ sourceId: 'source-walk', id: 'mark-walk-pace', blockIndex: 0, startOffset: 0,
+			quote: 'Walking makes room for thoughts that do not arrive while we are trying to have them.', colour: 'sage',
+			note: 'A change in pace might leave the same space as an ending. Keep this beside the article about attention.' },
+		{ sourceId: 'source-walk', id: 'mark-walk-technique', blockIndex: 1, startOffset: 0,
+			quote: 'The useful part is not a productivity technique.', colour: 'amber', note: null }
 	].map((mark) => ({ ...mark, endOffset: mark.startOffset + mark.quote.length }));
 }

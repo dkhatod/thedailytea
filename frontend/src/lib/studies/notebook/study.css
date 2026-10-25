@@ -74,6 +74,16 @@
 .properties p { line-height:1.6; }
 .properties dl { display:grid; grid-template-columns:70px 1fr; gap:8px; }
 .properties dd { margin:0; overflow-wrap:anywhere; }
+.sources-property ul { margin:0 0 8px; padding:0; list-style:none; }
+.sources-property li { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+.sources-property .source-title { flex:1; min-width:0; padding:5px 0; border:0; background:transparent; text-align:left; font-size:11px; line-height:1.6; overflow-wrap:anywhere; }
+.sources-property .source-title:hover { color:var(--n-accent); text-decoration:underline; }
+.sources-property .icon-button { flex-shrink:0; }
+.sources-property select, .reference-source-filter select { width:100%; min-height:34px; padding:6px 8px; border:1px solid var(--n-line); border-radius:7px; background:var(--n-note); color:var(--n-fg); font-size:11px; }
+.reference-source-filter { display:block; margin-bottom:12px; color:var(--n-muted); font-size:10px; }
+.reference-source-filter select { display:block; margin-top:6px; }
+.capture-group + .capture-group { margin-top:26px; padding-top:22px; border-top:1px solid var(--n-line); }
+.capture > .capture-origin { margin:0 0 9px; color:var(--n-muted); font-size:10px; line-height:1.5; }
 .editor-mode { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; color:var(--n-muted); font-size:10px; }
 .editor-mode .quiet { min-height:27px; font-size:10px; }
 .editor-frame { position:relative; min-height:220px; }
@@ -108,8 +118,8 @@
 .capture-actions button.kept { color:var(--n-accent); }
 .kept-material { margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid var(--n-line); }
 .kept-material > div { display:flex; gap:6px; margin-bottom:5px; }
-.kept-material button { min-width:0; padding:7px 9px; border:1px solid var(--n-line); border-radius:6px; background:var(--n-note); font-size:10px; line-height:1.5; text-align:left; }
-.kept-material button:first-child { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.kept-material > div > button { min-width:0; padding:7px 9px; border:1px solid var(--n-line); border-radius:6px; background:var(--n-note); font-size:10px; line-height:1.5; text-align:left; }
+.kept-material > div > button:first-child { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .reference-actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:24px; }
 .reference-actions .quiet { font-size:10px; }
 .reference-document > h3 { margin:0 0 20px; font:600 25px/1.2 'Source Serif 4', Georgia, serif; letter-spacing:-.02em; }

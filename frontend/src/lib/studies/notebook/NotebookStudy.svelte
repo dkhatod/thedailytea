@@ -2,7 +2,9 @@
 	import { onMount, tick } from 'svelte';
 	import ArticleReader from '../../reader/ArticleReader.svelte';
 	import { segmentBlock, type Mark } from '../../reader/marks';
-	import { article, walkingArticle, initialMarks } from './fixtures';
+	import { article, initialMarks, studySources, type StudyMark } from './fixtures';
+	import SourcesProperty from './SourcesProperty.svelte';
+	import CaptureCard from './CaptureCard.svelte';
 	import { initialNotes, searchNotes, matchesQuery, sameTitle, sourceNoteId, type StudyNote } from './model';
 	import NoteText from './NoteText.svelte';
 	import './study.css';
@@ -12,7 +14,10 @@
 	let marks = $state(initialMarks());
 	let activeId = $state(sourceNoteId);
 	let reading = $state(true);
-	let readerScroll = 0;
+	let readerSourceId = $state('source-article');
+	const readerScroll: Record<string, number> = {};
+	let readerCursor: { noteId: string; start: number; end: number; scroll: number } | undefined;
+	let readerFocusTarget: 'writing' | 'library' = 'writing';
 	let hydrated = $state(false);
 	let libraryOpen = $state(true);
 	let referenceOpen = $state(true);
@@ -20,6 +25,7 @@
 	let query = $state('');
 	let tag = $state('');
 	let filter = $state<'both' | 'highlights' | 'comments'>('both');
+	let sourceFilter = $state('');
 	let notice = $state('');
 	let storageBlocked = $state(false);
 	let newNoteOpen = $state(false);
@@ -44,9 +50,14 @@
 	const referenceNote = $derived(notes.find((n) => n.id === referenceId));
 	const drafts = $derived(notes.filter((n) => !n.saved && (n.id !== sourceNoteId || n.body.trim()) && matchesQuery(n, query) && (!tag || n.tags.includes(tag))));
 	const existingTitle = $derived(notes.find((n) => sameTitle(n.title, newTitle)));
-	const captures = $derived(marks.filter((m) => filter !== 'comments' || !!m.note));
+	const attachedSources = $derived(studySources.filter((s) => active.sources.includes(s.item.title!)));
+	const visibleSources = $derived(attachedSources.filter((s) => !sourceFilter || s.id === sourceFilter));
 	const related = $derived(notes.filter((n) => n.saved && n.id !== activeId && active.sources.some((s) => n.sources.includes(s))));
-	const source = $derived(referenceId === 'source-walk' ? walkingArticle : article);
+	const passage = $derived(marks.find((m) => referenceId === `passage-${m.id}`));
+	const sourceEntry = $derived(studySources.find((s) => s.id === (passage?.sourceId ?? referenceId)) ?? studySources[0]);
+	const source = $derived(sourceEntry.item);
+	const readerSource = $derived(studySources.find((s) => s.id === readerSourceId)!);
+	const readerMarks = $derived(marks.filter((m) => m.sourceId === readerSourceId));
 	const tags = $derived([...new Set(notes.filter((n) => n.saved).flatMap((n) => n.tags))]);
 
 	onMount(() => {
@@ -58,10 +69,12 @@
 				const data = JSON.parse(raw);
 				const strings = (a: unknown): a is string[] => Array.isArray(a) && a.every((v) => typeof v === 'string');
 				const validNotes = Array.isArray(data.notes) && data.notes.every((n: StudyNote) => n && typeof n.id === 'string' && typeof n.title === 'string' && typeof n.body === 'string' && typeof n.saved === 'boolean' && strings(n.tags) && strings(n.sources) && strings(n.kept));
-				const validMarks = Array.isArray(data.marks) && data.marks.every((m: Mark) => m && typeof m.id === 'string' && typeof m.quote === 'string' && typeof m.colour === 'string' && (m.note === null || typeof m.note === 'string') && Number.isInteger(m.blockIndex) && Number.isInteger(m.startOffset) && Number.isInteger(m.endOffset));
-				if (!validNotes || !validMarks || !data.notes.some((n: StudyNote) => n.id === sourceNoteId) || new Set(data.notes.map((n: StudyNote) => n.id)).size !== data.notes.length) throw new Error('Invalid study data');
+				const legacy = data.version === undefined || data.version === 1;
+				const validMarks = Array.isArray(data.marks) && data.marks.every((m: StudyMark) => m && typeof m.id === 'string' && typeof m.quote === 'string' && typeof m.colour === 'string' && (m.note === null || typeof m.note === 'string') && Number.isInteger(m.blockIndex) && Number.isInteger(m.startOffset) && Number.isInteger(m.endOffset) && ((legacy && m.sourceId === undefined) || studySources.some((s) => s.id === m.sourceId)));
+				if ((!legacy && data.version !== 2) || !validNotes || !validMarks || !data.notes.some((n: StudyNote) => n.id === sourceNoteId) || new Set(data.notes.map((n: StudyNote) => n.id)).size !== data.notes.length || new Set(data.marks.map((m: Mark) => m.id)).size !== data.marks.length) throw new Error('Invalid study data');
 				notes = data.notes;
-				marks = data.marks;
+				marks = data.marks.map((m: StudyMark) => ({ ...m, sourceId: m.sourceId ?? 'source-article' }));
+				if (legacy && !marks.some((m) => m.sourceId === 'source-walk')) marks.push(...initialMarks().filter((m) => m.sourceId === 'source-walk'));
 			}
 		} catch {
 			storageBlocked = true;
@@ -72,17 +85,33 @@
 
 	function persist(next = notes): boolean {
 		if (storageBlocked) return false;
-		try { localStorage.setItem(storageKey, JSON.stringify({ notes: next, marks })); return true; }
+		try { localStorage.setItem(storageKey, JSON.stringify({ version: 2, notes: next, marks })); return true; }
 		catch { notice = 'Browser storage is unavailable. Your work stays in this tab; download it before leaving.'; return false; }
 	}
-	function closeReader() {
-		readerScroll = document.querySelector<HTMLElement>('.article-surface')?.scrollTop ?? 0;
-		reading = false;
+	async function closeReader() {
+		readerScroll[readerSourceId] = document.querySelector<HTMLElement>('.article-surface')?.scrollTop ?? 0;
+		reading = false; await tick();
+		if (readerFocusTarget === 'library') document.querySelector<HTMLInputElement>('.library-panel input[type="search"]')?.focus({ preventScroll: true });
+		else if (editor) {
+			editor.focus({ preventScroll: true });
+			if (readerCursor?.noteId === activeId) {
+				editor.setSelectionRange(readerCursor.start, readerCursor.end);
+				editor.scrollTop = readerCursor.scroll;
+			}
+		} else document.getElementById('writing-title')?.focus({ preventScroll: true });
 	}
-	async function readArticle() {
-		persist(); reading = true; await tick();
+	async function readArticle(sourceId = readerSourceId, blockIndex?: number) {
+		readerFocusTarget = 'writing';
+		readerCursor = editor ? { noteId: activeId, start: editor.selectionStart, end: editor.selectionEnd, scroll: editor.scrollTop } : undefined;
+		persist(); readerSourceId = sourceId; reading = true; await tick();
 		const surface = document.querySelector<HTMLElement>('.article-surface');
-		if (surface) surface.scrollTop = readerScroll;
+		if (surface) surface.scrollTop = readerScroll[sourceId] ?? 0;
+		if (blockIndex !== undefined) document.querySelector(`.article-surface [data-block-index="${blockIndex}"]`)?.scrollIntoView({ block: 'center' });
+	}
+	function changeSources(sources: string[]) {
+		active.sources = sources;
+		if (!attachedSources.some((s) => s.id === sourceFilter)) sourceFilter = '';
+		persist();
 	}
 	function save() {
 		const next = notes.map((n) => n.id === activeId ? { ...n, saved: true } : n);
@@ -100,7 +129,7 @@
 	async function writeIn(id: string) {
 		if (editor) cursors.set(activeId, { start: editor.selectionStart, end: editor.selectionEnd, scroll: editor.scrollTop });
 		returnToId = activeId;
-		activeId = id; wiki = null; rendered = false; referenceId = null;
+		activeId = id; wiki = null; rendered = false; referenceId = null; sourceFilter = ''; filter = 'both';
 		if (window.innerWidth < 1100) referenceOpen = false;
 		await tick();
 		const cursor = cursors.get(id);
@@ -144,7 +173,7 @@
 		const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
 		const link = document.createElement('a'); link.href = url; link.download = `${active.title.replace(/[\\/:*?"<>|]/g, '-')}.md`; link.click(); URL.revokeObjectURL(url);
 	}
-	async function inspectMark(mark: Mark) {
+	async function inspectMark(mark: StudyMark) {
 		openReference(`passage-${mark.id}`); await tick();
 		document.getElementById(`source-block-${mark.blockIndex}`)?.scrollIntoView({ block: 'center' });
 	}
@@ -153,14 +182,14 @@
 <svelte:head><title>Reader → notebook · Svelte study</title><meta name="robots" content="noindex, nofollow" /></svelte:head>
 
 {#snippet readerTools(close: () => void)}
-	<button class="reader-study-button" disabled={!hydrated} onclick={() => { libraryOpen = true; close(); }}>Library</button>
+	<button class="reader-study-button" disabled={!hydrated} onclick={() => { readerFocusTarget = 'library'; libraryOpen = true; close(); }}>Library</button>
 	<button class="reader-study-button primary" disabled={!hydrated} onclick={close}>Write</button>
 {/snippet}
 
 <div class="notebook-study" data-theme={theme} inert={reading} aria-hidden={reading}>
 	<div class="study-ribbon"><span>INTERACTION STUDY</span><span>Fictional material · browser-local drafts · no account changes</span></div>
 	<header class="notebook-bar">
-		<button class="quiet" onclick={readArticle}>← Read article</button>
+		<button class="quiet" onclick={() => readArticle()}>← Read article</button>
 		<div class="bar-context"><span class="brand">The Daily Tea</span><span class="bar-divider">/</span><span>Notebook</span></div>
 		<div class="bar-actions"><button class="quiet" aria-expanded={libraryOpen} onclick={() => (libraryOpen = !libraryOpen)}>Library</button><button class="quiet" aria-expanded={referenceOpen} onclick={() => (referenceOpen = !referenceOpen)}>References <span class="count">{active.kept.length}</span></button></div>
 	</header>
@@ -188,9 +217,9 @@
 			<div class="writing-scroll">
 				{#if returnToId && returnToId !== activeId}<button class="return-note" onclick={() => { if (returnToId) void writeIn(returnToId); }}>← Return to previous writing</button>{/if}
 				<p class="eyebrow">{activeId === sourceNoteId ? 'SOURCE NOTE' : active.tags.includes('map') ? 'MAP OF THOUGHTS' : 'YOUR NOTE'}</p>
-				<h1>{active.title}</h1>
-				<div class="source-line">{#each active.sources as s (s)}<button aria-label="Read source beside note" onclick={() => openReference(s === walkingArticle.title ? 'source-walk' : 'source-article')}>↗ {s === article.title ? `${article.source} · Source article` : s}</button>{/each}</div>
-				<details class="properties"><summary>Properties <span>{active.tags.map((t) => `#${t}`).join(' ')}</span></summary><p>Portable defaults for this study; custom templates come later.</p><dl><dt>Sources</dt><dd>{active.sources.join(', ') || 'None'}</dd><dt>Tags</dt><dd>{active.tags.join(', ') || 'None'}</dd></dl></details>
+				<h1 id="writing-title" tabindex="-1">{active.title}</h1>
+				<div class="source-line">{#each active.sources as title (title)}{@const s = studySources.find((s) => s.item.title === title)}{#if s}<button aria-label="Read source beside note" onclick={() => openReference(s.id)}>↗ {title}</button>{:else}<span>{title}</span>{/if}{/each}</div>
+				<details class="properties"><summary>Properties <span>{active.tags.map((t) => `#${t}`).join(' ')}</span></summary><p>Sources make their highlights and comments available beside your writing.</p><dl><dt>Sources</dt><dd><SourcesProperty sources={active.sources} onChange={changeSources} onOpen={openReference} /></dd><dt>Tags</dt><dd>{active.tags.join(', ') || 'None'}</dd></dl></details>
 				<div class="editor-mode"><span>{rendered ? 'Read note' : 'Markdown source · editor not selected'}</span><button class="quiet" onclick={() => { rendered = !rendered; wiki = null; }}>{rendered ? 'Edit Markdown' : 'Read note'}</button></div>
 				<div class="editor-frame">
 					{#if rendered}<NoteText body={active.body || 'Your thoughts will appear here.'} {notes} onOpen={openReference} />
@@ -205,15 +234,35 @@
 		{#if referenceOpen}
 			<aside class="reference-panel" role="region" aria-label="Reference material">
 				<div class="panel-heading"><div><p class="eyebrow">BESIDE YOUR WRITING</p><h2>References <span>{active.kept.length || ''}</span></h2></div><button class="icon-button" aria-label="Close references" onclick={() => (referenceOpen = false)}>×</button></div>
-				{#if active.kept.length}<div class="kept-material"><p class="eyebrow">KEPT FOR THIS NOTE</p>{#each active.kept as id (id)}{@const mark = marks.find((m) => m.id === id)}{@const note = notes.find((n) => n.id === id)}<div><button onclick={() => mark ? inspectMark(mark) : openReference(id)}>{mark ? mark.note || mark.quote : note?.title || 'Source article'}</button><button aria-label="Remove from references" onclick={() => keep(id)}>×</button></div>{/each}</div>{/if}
+				{#if active.kept.length}
+					<section class="kept-material" aria-label="Kept for this note"><p class="eyebrow">KEPT FOR THIS NOTE</p>
+						{#each active.kept as id (id)}
+							{@const mark = marks.find((m) => m.id === id)}
+							{@const note = notes.find((n) => n.id === id)}
+							{@const keptSource = studySources.find((s) => s.id === id)}
+							{#if mark}<CaptureCard {mark} kept pinned onKeep={() => keep(id)} onInspect={() => inspectMark(mark)} onRead={() => readArticle(mark.sourceId, mark.blockIndex)} />
+							{:else}<div><button onclick={() => openReference(id)}>{note?.title || keptSource?.item.title || 'Unavailable reference'}</button><button aria-label="Remove from references" onclick={() => keep(id)}>×</button></div>{/if}
+						{/each}
+					</section>
+				{/if}
 				{#if referenceNote}
 					<div class="reference-actions"><button class="quiet" onclick={() => (referenceId = null)}>← Highlights & comments</button></div><div class="reference-document"><p class="eyebrow">{referenceNote.tags.includes('map') ? 'MAP OF THOUGHTS' : 'NOTE'} · OPEN</p><h3>{referenceNote.title}</h3><NoteText body={referenceNote.body || 'This source note has no writing yet.'} {notes} onOpen={openReference} /><div class="reference-bottom"><button class="quiet" onclick={() => keep(referenceNote.id)}>{active.kept.includes(referenceNote.id) ? 'Remove from references' : 'Keep for reference'}</button><button class="save-button" onclick={() => writeIn(referenceNote.id)}>Write in this note</button></div></div>
-				{:else if referenceId?.startsWith('source-') || referenceId?.startsWith('passage-')}
-					<div class="reference-actions"><button class="quiet" onclick={() => (referenceId = null)}>← Highlights & comments</button><button class="quiet" onclick={() => keep(referenceId!.startsWith('source-') ? referenceId! : 'source-article')}>Keep source</button></div><article class="reference-document source-document"><p class="eyebrow">SOURCE · FICTIONAL SAMPLE</p><h3>{source.title}</h3><p class="source-meta">{source.source} · {source.byline}</p>{#each source.body ?? [] as block, i (i)}{#if 'text' in block}<p id="source-block-{i}">{#each segmentBlock(block.text, source === article ? marks.filter((m) => m.blockIndex === i) : []) as segment, j (j)}{#if segment.markId}<mark>{segment.text}</mark>{:else}{segment.text}{/if}{/each}</p>{/if}{/each}</article>
+				{:else if studySources.some((s) => s.id === referenceId) || passage}
+					<div class="reference-actions"><button class="quiet" onclick={() => (referenceId = null)}>← Highlights & comments</button><button class="quiet" onclick={() => readArticle(sourceEntry.id, passage?.blockIndex)}>Open in reader</button><button class="quiet" onclick={() => keep(sourceEntry.id)}>{active.kept.includes(sourceEntry.id) ? 'Unkeep source' : 'Keep source'}</button></div><article class="reference-document source-document"><p class="eyebrow">SOURCE · FICTIONAL SAMPLE</p><h3>{source.title}</h3><p class="source-meta">{source.source} · {source.byline}</p>{#each source.body ?? [] as block, i (i)}{#if 'text' in block}<p id="source-block-{i}">{#each segmentBlock(block.text, marks.filter((m) => m.sourceId === sourceEntry.id && m.blockIndex === i)) as segment, j (j)}{#if segment.markId}<mark>{segment.text}</mark>{:else}{segment.text}{/if}{/each}</p>{/if}{/each}</article>
 				{:else}
-					<div class="capture-source"><p class="eyebrow">CURRENT ARTICLE</p><h3>{article.title}</h3><button class="quiet" onclick={() => openReference('source-article')}>Read source beside note</button></div>
-					<div class="capture-filter" role="group" aria-label="Show highlights and comments">{#each ['both', 'highlights', 'comments'] as f (f)}<button aria-pressed={filter === f} onclick={() => (filter = f as typeof filter)}>{f === 'both' ? 'Both' : f === 'highlights' ? 'Highlights' : 'Comments'}</button>{/each}</div>
-					<div class="capture-list">{#each captures as mark (mark.id)}<article class="capture" data-testid="capture">{#if filter !== 'comments'}<button class="capture-quote" onclick={() => inspectMark(mark)}>“{mark.quote}”</button>{/if}{#if mark.note && filter !== 'highlights'}<p>{mark.note}</p>{/if}<div class="capture-actions"><button class={{ kept: active.kept.includes(mark.id) }} onclick={() => keep(mark.id)}>{active.kept.includes(mark.id) ? 'Kept for reference ✓' : 'Keep for reference'}</button><button onclick={() => inspectMark(mark)}>Source ↗</button></div></article>{:else}<p class="empty-copy">No comments yet. Add one while reading.</p>{/each}</div>
+					{#if attachedSources.length}
+						<label class="reference-source-filter">Source<select aria-label="Filter references by source" bind:value={sourceFilter}><option value="">All sources ({attachedSources.length})</option>{#each attachedSources as s (s.id)}<option value={s.id}>{s.item.title}</option>{/each}</select></label>
+						<div class="capture-filter" role="group" aria-label="Show highlights and comments">{#each ['both', 'highlights', 'comments'] as f (f)}<button aria-pressed={filter === f} onclick={() => (filter = f as typeof filter)}>{f === 'both' ? 'Both' : f === 'highlights' ? 'Highlights' : 'Comments'}</button>{/each}</div>
+						<div class="capture-groups">
+							{#each visibleSources as s (s.id)}
+								{@const captures = marks.filter((m) => m.sourceId === s.id && (filter !== 'comments' || !!m.note))}
+								<section class="capture-group" aria-label="References from {s.item.title}">
+									<div class="capture-source"><p class="eyebrow">{s.item.source} · {captures.length} {filter === 'comments' ? 'COMMENT' : 'HIGHLIGHT'}{captures.length === 1 ? '' : 'S'}</p><h3>{s.item.title}</h3><button class="quiet" aria-label="Open {s.item.title} in reader" onclick={() => readArticle(s.id)}>Open in reader ↗</button></div>
+									{#each captures as mark (mark.id)}<CaptureCard {mark} kept={active.kept.includes(mark.id)} showComment={filter !== 'highlights'} onKeep={() => keep(mark.id)} onInspect={() => inspectMark(mark)} onRead={() => readArticle(s.id, mark.blockIndex)} />{:else}<p class="empty-copy">No {filter === 'comments' ? 'comments' : 'highlights'} in this source yet. Add one in the reader.</p>{/each}
+								</section>
+							{/each}
+						</div>
+					{:else}<p class="empty-copy">Add a source in Properties to see its highlights and comments. Anything you explicitly kept stays here.</p>{/if}
 				{/if}
 			</aside>
 		{/if}
@@ -221,5 +270,5 @@
 </div>
 
 {#if reading}
-	<ArticleReader item={article} {marks} textSize={size} {theme} {font} timezone="UTC" backLabel="Notebook" headerTools={readerTools} onClose={closeReader} onTextSize={(d) => (size = Math.max(15, Math.min(25, size + d)))} onTheme={(t) => (theme = t)} onFont={(f) => (font = f)} onCreate={async (mark) => { const saved = { ...mark, id: crypto.randomUUID() }; marks = [...marks, saved]; persist(); return saved; }} onNote={async (id, note) => { marks = marks.map((m) => m.id === id ? { ...m, note } : m); persist(); }} onDelete={async (id) => { marks = marks.filter((m) => m.id !== id); notes = notes.map((n) => ({ ...n, kept: n.kept.filter((kept) => kept !== id) })); persist(); }} />
+	<ArticleReader item={readerSource.item} marks={readerMarks} textSize={size} {theme} {font} timezone="UTC" backLabel="Notebook" headerTools={readerTools} onClose={closeReader} onTextSize={(d) => (size = Math.max(15, Math.min(25, size + d)))} onTheme={(t) => (theme = t)} onFont={(f) => (font = f)} onCreate={async (mark) => { const saved = { ...mark, id: crypto.randomUUID(), sourceId: readerSourceId }; marks = [...marks, saved]; persist(); return saved; }} onNote={async (id, note) => { marks = marks.map((m) => m.id === id ? { ...m, note } : m); persist(); }} onDelete={async (id) => { if (referenceId === `passage-${id}`) referenceId = null; marks = marks.filter((m) => m.id !== id); notes = notes.map((n) => ({ ...n, kept: n.kept.filter((kept) => kept !== id) })); persist(); }} />
 {/if}
