@@ -8,6 +8,7 @@
 	 * index* (ADR-0014), so the element carrying `data-block-index` must be the
 	 * block the offsets were measured against.
 	 */
+	import type { Snippet } from 'svelte';
 	import type { BodyBlock, EditionItem } from '../layout/types';
 	import Media from '../renderers/Media.svelte';
 	import { adBlockIndexes } from './adFilter';
@@ -24,6 +25,9 @@
 		font: ArticleFont;
 		timezone: string;
 		onClose: () => void;
+		/** Optional host actions; the default reader remains unchanged. */
+		headerTools?: Snippet<[close: () => void]>;
+		backLabel?: string;
 		/**
 		 * The wheel run that leaves the story is the paper's own prior-page run,
 		 * and its momentum tail is still in flight. The host mutes its wheel input
@@ -47,6 +51,8 @@
 		font,
 		timezone,
 		onClose,
+		headerTools,
+		backLabel = 'Paper',
 		onWheelBack,
 		onTextSize,
 		onTheme,
@@ -382,14 +388,15 @@
 	onwheel={onWheel}
 >
 	<header class="article-bar">
-		<button type="button" class="back" bind:this={backButton} onclick={closeAndPop} aria-label="Return to the paper">
+		<button type="button" class="back" bind:this={backButton} onclick={closeAndPop} aria-label={backLabel === 'Paper' ? 'Return to the paper' : `Return to ${backLabel.toLowerCase()}`}>
 			<svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
 				<path d="M10.8 3.6 5.4 9l5.4 5.4M5.9 9H16" />
 			</svg>
-			<span>Paper</span>
+			<span>{backLabel}</span>
 		</button>
 		<span class="bar-title">{item.title ?? 'Full article'}</span>
 		<span class="bar-space"></span>
+		{@render headerTools?.(closeAndPop)}
 		<button
 			type="button"
 			class="bar-button notes-toggle"
