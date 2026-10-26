@@ -41,7 +41,7 @@ async function thrown(fn: () => unknown): Promise<unknown> {
 }
 
 describe('onboarding load', () => {
-	it('opens the first edition reader when the job has succeeded', async () => {
+	it('opens home for delivery when the job has succeeded and the first edition exists', async () => {
 		const result = await thrown(() =>
 			load(
 				event(`profile=${PROFILE}&job=42`, {
@@ -52,7 +52,21 @@ describe('onboarding load', () => {
 		);
 
 		expect(isRedirect(result)).toBe(true);
-		expect((result as { location: string }).location).toBe(`/papers/${PROFILE}/editions/3`);
+		expect(result).toMatchObject({ status: 303, location: '/home' });
+	});
+
+	it('does not open home when a succeeded job has no first edition', async () => {
+		const data = await load(
+			event(`profile=${PROFILE}&job=42`, {
+				'/v1/jobs/42': { status: 'succeeded', error: null },
+				[`/v1/profiles/${PROFILE}/editions`]: { items: [] }
+			})
+		);
+
+		expect(data).toMatchObject({
+			stage: 'error',
+			message: 'The job finished, but the first edition could not be found. Open your paper and try again.'
+		});
 	});
 
 	it('still shows progress while the job runs', async () => {

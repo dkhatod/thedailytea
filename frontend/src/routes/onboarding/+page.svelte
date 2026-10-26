@@ -135,7 +135,7 @@
 			{:else}
 				<div class="mt-8 flex flex-col items-center gap-4">
 					<a class={buttonClass} href="/onboarding?confirm=skip">Skip setup and create my paper</a>
-					<a class="text-sm font-semibold underline" href="/home">Skip to full settings</a>
+					<a class="text-sm font-semibold underline" href="/sources">Skip to full settings</a>
 				</div>
 			{/if}
 		</div>

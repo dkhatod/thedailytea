@@ -19,10 +19,10 @@ export function settingsPath(paperId: string): string {
 	return `/papers/${encodeURIComponent(paperId)}/settings`;
 }
 
-/** A source's settings card, shown over the home page.
+/** A source's settings card, shown over the sources page.
  *
- * Saving is that route's `save` action, so this is a URL on /home and not a
+ * Saving is that route's `save` action, so this is a URL on /sources and not a
  * route of its own (the kind of drift this module exists to prevent). */
 export function sourceSettingsPath(sourceId: string): string {
-	return `/home?settings=${encodeURIComponent(sourceId)}`;
+	return `/sources?settings=${encodeURIComponent(sourceId)}`;
 }
