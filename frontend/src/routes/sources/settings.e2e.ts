@@ -172,6 +172,13 @@ test('saving JSON establishes a new Undo baseline', async ({ page }) => {
 
 test('navigating between sources does not reuse a saved draft', async ({ page }) => {
 	await openSettings(page);
+	// The reusable fixture server may retain the native-form save from a prior run.
+	// Compare with this source's own stored value, not an assumed empty database.
+	const response = await page.request.get(`/api/sources/${NATIVE_SOURCE}/settings`);
+	expect(response.ok()).toBe(true);
+	const target = await response.json();
+	const targetLabel = target.config.display_label ?? '';
+	expect(targetLabel).not.toBe('First source only');
 	await page.getByRole('textbox', { name: 'Display label' }).fill('First source only');
 	await submit(page);
 	await expect(page.getByText('Saved. Takes effect on the next generate.', { exact: true })).toBeVisible();
@@ -183,7 +190,7 @@ test('navigating between sources does not reuse a saved draft', async ({ page })
 	}, path(NATIVE_SOURCE));
 	await page.getByRole('link', { name: 'Other source' }).click();
 	await expect(page).toHaveURL(path(NATIVE_SOURCE));
-	await expect(page.getByRole('textbox', { name: 'Display label' })).toHaveValue('');
+	await expect(page.getByRole('textbox', { name: 'Display label' })).toHaveValue(targetLabel);
 });
 
 test('home popup preserves the original DOM, scroll, draft and focus; saves stay local', async ({ page }) => {

@@ -1,6 +1,6 @@
 # Homepage and sources separation
 
-Status: Approved by the requester on 2026-10-26. Implemented; full verification remains incomplete because the bounded run timed out.
+Status: Approved by the requester on 2026-10-26. Implemented; `make verify-full` passed on the approved longer run, including both 193-test Chromium browser invocations. Focused homepage checks also pass in WebKit. Firefox remains a manual validation step.
 
 ## Intent and agreed scope
 

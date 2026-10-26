@@ -8,9 +8,9 @@
 	import { formatTemperature, type TemperatureUnit, type Weather, type WeatherLocation, type WeatherTheme } from '../../lib/weather/weather';
 	import { readerPath, settingsPath } from '../../lib/paper/routes';
 	import DeliveryScene from './DeliveryScene.svelte';
-	import type { PageProps } from './$types';
+	import type { HomePageData } from './+page.server';
 
-	let { data }: PageProps = $props();
+	let { data }: { data: HomePageData } = $props();
 	let view = $state<'covers' | 'list'>('covers');
 	let theme = $state<WeatherTheme>('neutral');
 	let temperatureUnit = $state<TemperatureUnit>('F');

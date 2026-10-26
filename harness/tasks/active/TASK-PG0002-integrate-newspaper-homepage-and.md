@@ -2,7 +2,7 @@
 id: TASK-PG0002
 title: "Integrate newspaper homepage and browser weather"
 owner: "Prajakta Gadhamsetty"
-status: BLOCKED
+status: READY_FOR_REVIEW
 subproject: frontend
 created: "2026-10-26"
 updated: "2026-10-26"
@@ -37,6 +37,10 @@ Backend changes, account location storage, continuous tracking, reader layout ch
 
 - 2026-10-26: Matched full mockup weather counts/intensity (140 thunder drops, 170 fast diagonal blizzard flakes, deep drifts, three fog bands, 26 gusts/12 colored leaves) and all nine original header icons. Thunder uses a gentle nine-second lightning glow instead of rapid flashes. Verified pause/reduced-motion and weather-specific raft/plow delivery. All 31 homepage tests pass Chromium/WebKit; 521 unit tests and Svelte check/autofixer pass. Storm screenshots inspected in Chromium; performance not profiled.
 
+- 2026-10-26: Completed make verify-full with a 900-second bound. Preserved a malformed untracked path-only test file outside discovery and corrected the cross-source regression to compare target stored state rather than assume empty reused fixtures. Focused regression repeated twice; full gate passes including both 193-test Chromium browser runs.
+
+- 2026-10-26: Cleared editor-only stale homepage PageData errors by preserving loader inference with satisfies PageServerLoad and exporting its inferred HomePageData type for the component. No casts/suppressions or runtime changes. Editor diagnostics now show zero errors (only existing CSS @theme warning), npm run check passes, 11 focused loader/render tests pass, Svelte autofixer reports no issues. Full gate was not rerun for this type-only change.
+
 ## Recall
 ### 2026-10-26T20:02:05+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
 - frontend recall completed; preserve source-settings controller during route migration.
@@ -60,17 +64,17 @@ Backend changes, account location storage, continuous tracking, reader layout ch
   evidence: 31 integrated Playwright tests passed in Chromium and WebKit after complete mockup weather-variant restoration; 19 migrated settings tests passed in Chromium during initial migration
 - kind: command_ran
   command: make verify-full
-  result: timed out at 200 seconds during browser tests; full suite NOT proven
+  result: PASS on approved longer run; both full Chromium Playwright invocations passed all 193 tests. Earlier timeout superseded.
 - kind: command_ran
   command: Svelte autofixer on new and migrated components
   result: no issues; optional suggestions on existing draft effect and focus refs
 
 ## Blockers
-- Full verification exceeded the 200-second execution bound during Playwright. Needs an approved longer rerun; READY_FOR_REVIEW not set and no bypass used.
+- No implementation or automated-gate blockers. Full verification now passes; no gate bypass used.
 - Manual Firefox validation remains necessary; Chromium/WebKit are not Firefox evidence.
 - Live weather service availability and deployment terms were not independently validated; provider behavior tested with mocks.
 
 ## Terminal Status
-- **Current state:** BLOCKED on full verification; corrected full-screen implementation complete and focused checks passed
-- **Next action:** Run make verify-full with a longer approved timeout, then gate READY_FOR_REVIEW; manually check Firefox.
+- **Current state:** READY_FOR_REVIEW; make verify-full passed and the automatic make verify-fast transition gate passed.
+- **Next action:** Human review and manual Firefox check. No commit or PR requested.
 - **PR:** not requested

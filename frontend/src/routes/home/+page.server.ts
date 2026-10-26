@@ -4,7 +4,7 @@ import { editionRows, type Paper } from '../../lib/paper/types';
 import { consumeDelivery } from '../../lib/server/delivery';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async (event) => {
+export const load = (async (event) => {
 	if (!event.cookies.get('tdt_session')) redirect(303, '/login');
 	// Preserve saved source-settings and in-flight generation bookmarks.
 	if (event.url.searchParams.has('settings') || event.url.searchParams.has('job')) {
@@ -26,4 +26,6 @@ export const load: PageServerLoad = async (event) => {
 		today,
 		showDelivery
 	};
-};
+}) satisfies PageServerLoad;
+
+export type HomePageData = Awaited<ReturnType<typeof load>>;
