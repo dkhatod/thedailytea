@@ -929,9 +929,7 @@
 								{/each}
 							</section>
 						{/if}
-						{#if awaitingSource}
-							<p class="empty-copy">Create or open a note before keeping material beside your writing.</p>
-						{:else if attached.length}
+						{#if attached.length}
 							<MarksList
 								sources={attached}
 								{marks}
@@ -944,6 +942,8 @@
 								onKeep={keep}
 								onSetAside={setAside}
 							/>
+						{:else if awaitingSource}
+							<p class="empty-copy">Open the article you are reading, or add a source in Properties, to see its comments here.</p>
 						{:else}
 							<p class="empty-copy">Add a source in Properties to see its marks. Anything you keep stays here.</p>
 						{/if}
