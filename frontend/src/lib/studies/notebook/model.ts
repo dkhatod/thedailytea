@@ -1,11 +1,39 @@
+//
+// Note model for the notebook study. Mark arithmetic lives in annotations.ts;
+// kept and setAside are per-note judgements about shared annotations.
+import type { StudyProperty } from './propertiesTypes';
+
+// The note model is the public surface for notes and their annotations, so the
+// mark arithmetic is re-exported here. Implementation lives in annotations.ts.
+export {
+	findMerge,
+	forget,
+	markCounts,
+	mergeMark,
+	park,
+	parkedIds,
+	pin,
+	validParking
+} from './annotations';
+export type { MarkCounts, Parkable, Parking } from './annotations';
+
 export interface StudyNote {
+	properties?: StudyProperty[];
+	createdAt?: string;
+	updatedAt?: string;
 	id: string;
 	title: string;
 	body: string;
 	tags: string[];
 	sources: string[];
 	saved: boolean;
+	/** Set once, when the note is started from an article. Never edited. */
+	articleId?: string;
+	/** Pinned to the top of the margin. */
 	kept: string[];
+	// The per-note set-aside list is persisted alongside this record but is
+	// declared in annotations.ts (Parkable), because it is mark ordering rather
+	// than note identity.
 }
 
 export const sourceNoteId = 'source-attention';
@@ -19,14 +47,51 @@ export function initialNotes(): StudyNote[] {
 	];
 }
 
+type QueryTerm = { field: string; value: string };
+
+function parseQuery(query: string): { terms: QueryTerm[]; error: string } {
+	const terms: QueryTerm[] = [];
+	const tokens = query.match(/\[(?:[^\]" ]|\s|"[^"]*")*\]|(?:[^\s"\[\]]|"[^"]*")+/g) ?? [];
+	if (tokens.join('').replace(/\s/g, '') !== query.replace(/\s/g, '')) return { terms, error: 'Unclosed quote or property filter.' };
+	for (const token of tokens) {
+		const property = token.startsWith('[');
+		const raw = property ? token.slice(1, -1) : token;
+		const colon = raw.indexOf(':');
+		const field = colon < 0 ? (property ? raw : '') : raw.slice(0, colon);
+		const value = colon < 0 ? (property ? '' : raw) : raw.slice(colon + 1);
+		if ((!property && field && !['title', 'tag'].includes(field)) || (colon >= 0 && !value) || (property && !field.trim())) return { terms, error: 'Use plain text, title:, tag:, [property] or [property:value]. Path, file, line and section filters are not supported.' };
+		terms.push({ field: property ? `property:${normalise(field)}` : field, value: normalise(value.replace(/^"|"$/g, '')) });
+	}
+	return { terms, error: '' };
+}
+
+export function queryError(query: string): string { return parseQuery(query).error; }
+
+function matchesTerms(note: StudyNote, terms: QueryTerm[]): boolean {
+	const properties = note.properties ?? [];
+	const haystack = normalise([note.title, note.body, ...note.tags, ...note.sources, ...properties.map(p => p.value)].join(' '));
+	return terms.every(({ field, value }) => {
+		if (field === 'title') return normalise(note.title).includes(value);
+		if (field === 'tag') return note.tags.some(tag => normalise(tag) === value);
+		if (field.startsWith('property:')) {
+			const name = field.slice(9);
+			if (name === 'tags') return !value || note.tags.some(tag => normalise(tag) === value);
+			if (name === 'sources') return !value || note.sources.some(source => normalise(source).includes(value));
+			return properties.some(p => normalise(p.name) === name && (!value || normalise(p.value).includes(value)));
+		}
+		return haystack.includes(value);
+	});
+}
+
 export function searchNotes(notes: StudyNote[], query: string): StudyNote[] {
-	const terms = normalise(query).split(/\s+/).filter(Boolean);
-	return notes.filter((n) => n.saved && matchesQuery(n, terms.join(' ')));
+	// Development-only linear scan; parse once, not once per note. No index claim.
+	const parsed = parseQuery(query);
+	return parsed.error ? [] : notes.filter(n => n.saved && matchesTerms(n, parsed.terms));
 }
 
 export function matchesQuery(note: StudyNote, query: string): boolean {
-	const haystack = normalise([note.title, note.body, ...note.tags, ...note.sources].join(' '));
-	return normalise(query).split(/\s+/).filter(Boolean).every((term) => haystack.includes(term));
+	const parsed = parseQuery(query);
+	return !parsed.error && matchesTerms(note, parsed.terms);
 }
 
 function normalise(value: string): string {

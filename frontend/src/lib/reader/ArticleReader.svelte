@@ -8,7 +8,7 @@
 	 * index* (ADR-0014), so the element carrying `data-block-index` must be the
 	 * block the offsets were measured against.
 	 */
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import type { BodyBlock, EditionItem } from '../layout/types';
 	import Media from '../renderers/Media.svelte';
 	import { adBlockIndexes } from './adFilter';
@@ -28,6 +28,18 @@
 		/** Optional host actions; the default reader remains unchanged. */
 		headerTools?: Snippet<[close: () => void]>;
 		backLabel?: string;
+		/** Study-only comment presentation; production keeps its existing notes UI. */
+		annotationStudy?: boolean;
+		/**
+		 * How loud a mark is inside the article. Quiet draws an underline and shows
+		 * the tint only on hover or when a comment opens; balanced washes plain
+		 * highlights but underlines comments; visible washes both. A host that says
+		 * nothing keeps the original wash.
+		 */
+		intensity?: 'quiet' | 'balanced' | 'visible';
+		onIntensity?: (intensity: 'quiet' | 'balanced' | 'visible') => void;
+		/** Prevent an unhydrated study navigation control from accepting lost clicks. */
+		navigationReady?: boolean;
 		/**
 		 * The wheel run that leaves the story is the paper's own prior-page run,
 		 * and its momentum tail is still in flight. The host mutes its wheel input
@@ -39,6 +51,8 @@
 		onTheme: (theme: ArticleTheme) => void;
 		onFont: (font: ArticleFont) => void;
 		onCreate: (mark: Omit<Mark, 'id'>) => Promise<Mark | null>;
+		/** Optional study undo host: restores identity and kept-reference relationships. */
+		onRestore?: (mark: Mark) => Promise<Mark | null>;
 		onNote: (id: string, note: string) => Promise<void>;
 		onDelete: (id: string) => Promise<void>;
 	}
@@ -53,11 +67,16 @@
 		onClose,
 		headerTools,
 		backLabel = 'Paper',
+		annotationStudy = false,
+		intensity = 'visible',
+		onIntensity,
+		navigationReady = true,
 		onWheelBack,
 		onTextSize,
 		onTheme,
 		onFont,
 		onCreate,
+		onRestore,
 		onNote,
 		onDelete
 	}: Props = $props();
@@ -80,6 +99,30 @@
 	let noteText = $state('');
 	let editingId = $state<string | null>(null);
 	let editText = $state('');
+	let deletedMark = $state<Mark | null>(null);
+	let deletedComment = $state<{ id: string; text: string } | null>(null);
+	let activeComment = $state<string | null>(null);
+
+	async function openComment(id: string) {
+		if (!navigationReady || window.getSelection()?.toString()) return;
+		notesOpen = true;
+		activeComment = id;
+		await tick();
+		const card = surface?.querySelector<HTMLElement>(`[data-comment-id="${id}"]`);
+		card?.scrollIntoView({ block: 'nearest' });
+		card?.querySelector<HTMLButtonElement>('.quote')?.focus();
+	}
+
+	async function undoRemove() {
+		if (!deletedMark) return;
+		const { id, ...original } = deletedMark;
+		void id;
+		const restored = onRestore ? await onRestore(deletedMark) : await onCreate(original);
+		if (restored) {
+			deletedMark = null;
+			status = 'Mark restored.';
+		} else status = 'The mark could not be restored. Try Undo again.';
+	}
 	let status = $state('Selection tools are available on any passage.');
 
 	const kicker = $derived(
@@ -198,16 +241,17 @@
 			startOffset: chosen.startOffset,
 			endOffset: chosen.endOffset,
 			quote: chosen.quote,
-			colour: 'amber',
+			// Study-only presentation sentinel. Production colour/schema remain unchanged.
+			colour: annotationStudy ? 'comment' : 'amber',
 			note: text
 		});
 		if (!saved) {
-			status = 'The note could not be saved.';
+			status = annotationStudy ? 'The comment could not be saved.' : 'The note could not be saved.';
 			return;
 		}
 		pendingNote = null;
 		noteText = '';
-		status = 'Note saved.';
+		status = annotationStudy ? 'Comment saved.' : 'Note saved.';
 	}
 
 	function cancelPendingNote() {
@@ -215,9 +259,13 @@
 		noteText = '';
 	}
 
-	function beginEdit(mark: Mark) {
+	async function beginEdit(mark: Mark) {
 		editingId = mark.id;
 		editText = mark.note ?? '';
+		if (annotationStudy) {
+			await tick();
+			surface?.querySelector<HTMLTextAreaElement>(`[data-comment-id="${mark.id}"] textarea`)?.focus();
+		}
 	}
 
 	async function saveEdit(id: string) {
@@ -228,14 +276,34 @@
 		editText = '';
 	}
 
+	async function removeComment(mark: Mark) {
+		if (mark.colour === 'comment') { await remove(mark.id); return; }
+		if (!mark.note) return;
+		const text = mark.note;
+		await onNote(mark.id, '');
+		deletedMark = null; deletedComment = { id: mark.id, text };
+		status = 'Comment deleted; highlight retained.';
+		await tick(); surface?.querySelector<HTMLButtonElement>('.undo-comment')?.focus();
+	}
+	async function undoComment() {
+		if (!deletedComment) return;
+		await onNote(deletedComment.id, deletedComment.text);
+		deletedComment = null; status = 'Comment restored.';
+	}
 	async function remove(id: string) {
+		deletedComment = null;
+		const original = marks.find((mark) => mark.id === id);
 		await onDelete(id);
+		if (annotationStudy) deletedMark = original ?? null;
 		status = 'Mark removed.';
+		await tick();
+		surface?.querySelector<HTMLButtonElement>(annotationStudy ? '.undo-mark' : '.notes-toggle')?.focus();
 	}
 
 	/** Keyboard access must not depend on a pointer selection (§Stories). */
 	function keyOnBlock(event: KeyboardEvent) {
 		if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+		if ((event.target as Element | null)?.closest('button, textarea, input, [role="button"]')) return;
 		const key = event.key.toLowerCase();
 		if (key !== 'h' && key !== 'n') return;
 		const element = (event.target as Element | null)?.closest('[data-block-index]');
@@ -374,7 +442,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div
-	class="article-surface"
+	class="article-surface" data-annotation-study={annotationStudy} data-mark-intensity={intensity}
 	bind:this={surface}
 	data-theme={theme}
 	data-font={font}
@@ -388,9 +456,13 @@
 	onwheel={onWheel}
 >
 	<header class="article-bar">
-		<button type="button" class="back" bind:this={backButton} onclick={closeAndPop} aria-label={backLabel === 'Paper' ? 'Return to the paper' : `Return to ${backLabel.toLowerCase()}`}>
+		<button type="button" class="back" disabled={!navigationReady} bind:this={backButton} onclick={closeAndPop} aria-label={annotationStudy ? backLabel : backLabel === 'Paper' ? 'Return to the paper' : `Return to ${backLabel.toLowerCase()}`}>
 			<svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
-				<path d="M10.8 3.6 5.4 9l5.4 5.4M5.9 9H16" />
+				{#if annotationStudy && backLabel === 'Notebook'}
+					<path d="M4 2.5h10v13H4zM6.5 2.5v13M2 5h4M2 9h4M2 13h4" />
+				{:else}
+					<path d="M10.8 3.6 5.4 9l5.4 5.4M5.9 9H16" />
+				{/if}
 			</svg>
 			<span>{backLabel}</span>
 		</button>
@@ -408,7 +480,7 @@
 				else setTimeout(() => noteField?.focus(), 0);
 			}}
 		>
-			Notes
+			{annotationStudy ? 'Comments' : 'Notes'}
 			<span class="count" aria-label="{marks.length} marks">{marks.length}</span>
 		</button>
 		<button
@@ -450,6 +522,14 @@
 					<button type="button" aria-label="Larger article text" onclick={() => onTextSize(1)}>A+</button>
 				</div>
 			</div>
+			{#if annotationStudy && onIntensity}
+				<p class="caption">Your marks</p>
+				<div class="font-segmented" role="group" aria-label="Mark visibility">
+					{#each [['quiet', 'Quiet'], ['balanced', 'Balanced'], ['visible', 'Visible']] as [value, label] (value)}
+						<button type="button" aria-pressed={intensity === value} onclick={() => onIntensity(value as 'quiet' | 'balanced' | 'visible')}>{label}</button>
+					{/each}
+				</div>
+			{/if}
 		</div>
 	{/if}
 
@@ -483,7 +563,15 @@
 						>
 							{#each segmentBlock(content, marksFor(index)) as segment (segment.markId ?? `${index}:${segment.text}`)}
 								{#if segment.markId}
-									<mark data-mark-id={segment.markId} data-colour={segment.colour}>{segment.text}</mark>
+									{#if annotationStudy && marks.find((mark) => mark.id === segment.markId)?.note}
+										<mark data-mark-id={segment.markId} data-colour={segment.colour} data-commented="true"><span
+											class="comment-indicator" role="button" tabindex={navigationReady ? 0 : -1} aria-disabled={!navigationReady} aria-label="Open comment" title="Open comment"
+											onclick={() => void openComment(segment.markId!)}
+											onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openComment(segment.markId!); } }}
+										>{segment.text}</span></mark>
+									{:else}
+										<mark data-mark-id={segment.markId} data-colour={segment.colour}>{segment.text}</mark>
+									{/if}
 								{:else}
 									{segment.text}
 								{/if}
@@ -507,13 +595,13 @@
 		</article>
 
 		{#if notesOpen}
-			<aside class="notes" id="article-notes" aria-label="Highlights and notes">
+			<aside class="notes" id="article-notes" aria-label={annotationStudy ? 'Highlights and comments' : 'Highlights and notes'}>
 				<div class="notes-head">
 					<div>
 						<p class="notes-kicker">Your reading</p>
-						<h2>Notes <span>{marks.length}</span></h2>
+						<h2>{annotationStudy ? 'Comments' : 'Notes'} <span>{marks.length}</span></h2>
 					</div>
-					<button type="button" class="close-notes" aria-label="Close notes" onclick={() => (notesOpen = false)}>×</button>
+					<button type="button" class="close-notes" aria-label={annotationStudy ? 'Close comments' : 'Close notes'} onclick={() => (notesOpen = false)}>×</button>
 				</div>
 
 				{#if pendingNote}
@@ -525,7 +613,7 @@
 						}}
 					>
 						<blockquote>{pendingNote.quote}</blockquote>
-						<label for="new-note">Add a thought</label>
+						<label for="new-note">{annotationStudy ? 'Add comment' : 'Add a thought'}</label>
 						<textarea
 							id="new-note"
 							bind:this={noteField}
@@ -535,7 +623,7 @@
 						></textarea>
 						<div class="note-actions">
 							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
-							<button type="submit" class="solid">Save note</button>
+							<button type="submit" class="solid">{annotationStudy ? 'Save comment' : 'Save note'}</button>
 						</div>
 					</form>
 				{/if}
@@ -543,35 +631,42 @@
 				{#if marks.length === 0 && !pendingNote}
 					<div class="empty">
 						<p class="empty-title">Nothing marked yet</p>
-						<p>Select a passage to highlight it or add a note. Only you can see your marks.</p>
+						<p>Select a passage to highlight it or add {annotationStudy ? 'a comment' : 'a note'}. Only you can see your marks.</p>
 					</div>
 				{/if}
 
 				{#each marks as mark (mark.id)}
-					<article class="note">
-						<button type="button" class="quote" onclick={() => scrollToMark(mark.id)}>
-							{mark.quote}
-						</button>
+					<article class="note" class:active-comment={activeComment === mark.id} data-comment-id={mark.id}>
+						<div class="note-head">
+							<button type="button" class="quote" onclick={() => scrollToMark(mark.id)}>
+								{mark.quote}
+							</button>
+							{#if editingId !== mark.id}
+								<div class="note-tools">
+									<button type="button" class="quiet" class:icon-control={annotationStudy} aria-label={annotationStudy ? (mark.note ? 'Edit comment' : 'Add comment') : undefined} title={annotationStudy ? (mark.note ? 'Edit comment' : 'Add comment') : undefined} onclick={() => beginEdit(mark)}>
+										{#if annotationStudy}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg>{:else}{mark.note ? 'Edit note' : 'Add note'}{/if}
+									</button>
+									<button type="button" class="danger" class:icon-control={annotationStudy} aria-label={annotationStudy ? (mark.note ? 'Delete comment' : 'Delete highlight') : undefined} title={annotationStudy ? (mark.note ? 'Delete comment' : 'Delete highlight') : undefined} onclick={() => void (annotationStudy && mark.note ? removeComment(mark) : remove(mark.id))}>{#if annotationStudy}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></svg>{:else}Remove{/if}</button>
+								</div>
+							{/if}
+						</div>
 						{#if mark.note && editingId !== mark.id}
 							<p class="note-text">{mark.note}</p>
 						{/if}
 						{#if editingId === mark.id}
-							<textarea bind:value={editText} rows="3" aria-label="Edit note"></textarea>
+							<textarea bind:value={editText} rows="3" aria-label={annotationStudy ? 'Edit comment' : 'Edit note'}></textarea>
 							<div class="note-actions">
 								<button type="button" class="quiet" onclick={() => (editingId = null)}>Cancel</button>
 								<button type="button" class="solid" onclick={() => void saveEdit(mark.id)}>Save</button>
-							</div>
-						{:else}
-							<div class="note-actions">
-								<button type="button" class="quiet" onclick={() => beginEdit(mark)}>
-									{mark.note ? 'Edit note' : 'Add note'}
-								</button>
-								<button type="button" class="danger" onclick={() => void remove(mark.id)}>Remove</button>
 							</div>
 						{/if}
 					</article>
 				{/each}
 
+				{#if annotationStudy && deletedComment}<p role="status">Comment deleted. <button class="undo-comment" type="button" onclick={() => void undoComment()}>Undo</button></p>{/if}
+				{#if annotationStudy && deletedMark}
+					<p role="status">Mark removed. <button class="undo-mark" type="button" onclick={() => void undoRemove()}>Undo</button></p>
+				{/if}
 				<p class="notes-foot">Marks are private and stay with this article version.</p>
 			</aside>
 		{/if}
@@ -579,10 +674,10 @@
 
 	{#if pending}
 		<div class="selection-menu" style="left: {pending.x}px; top: {pending.y}px" role="toolbar" aria-label="Selected passage">
-			<button type="button" class="mark-button" onclick={() => void highlightSelected()}>
+			<button type="button" class="mark-button" onpointerdown={(event) => event.preventDefault()} onclick={() => void highlightSelected()}>
 				<span class="mark-dot" aria-hidden="true"></span>Highlight
 			</button>
-			<button type="button" onclick={noteSelected}>Add note</button>
+			<button type="button" onpointerdown={(event) => event.preventDefault()} onclick={noteSelected}>{annotationStudy ? 'Add comment' : 'Add note'}</button>
 		</div>
 	{/if}
 
@@ -590,6 +685,20 @@
 </div>
 
 <style>
+	.article-surface[data-annotation-study='true'] mark[data-colour='comment'] { background: transparent; }
+	.comment-indicator[aria-disabled='true'] { cursor: progress; }
+	.comment-indicator {
+		cursor: pointer;
+	}
+.note-head { display: flex; align-items: flex-start; gap: 8px; }
+	.note-head .quote { flex: 1; min-width: 0; }
+	.note-tools { display: flex; gap: 0; margin: -6px -6px 0 0; flex: 0 0 auto; }
+	.note-tools button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 6px; }
+	.note .note-text { margin-top: 9px; }
+	.note-tools svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+	.note.active-comment { outline: 2px solid var(--r-accent); }
+	.icon-control svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+	.undo-mark { min-height: 40px; padding: 0 12px; cursor: pointer; }
 	.article-surface {
 		--r-bg: #fbfaf7;
 		--r-fg: #211e19;
@@ -615,7 +724,7 @@
 	.article-surface[data-theme='sepia'] {
 		--r-bg: #f3e7cf;
 		--r-fg: #33291a;
-		--r-muted: #7a6a4f;
+		--r-muted: #6f5f45;
 		--r-line: #d8c6a5;
 		--r-bar: rgb(243 231 207 / 0.9);
 		--r-panel: #eee1c6;
@@ -962,6 +1071,56 @@
 	.article-surface[data-theme='night'] .body mark[data-colour='sage'] {
 		color: #1c1a17;
 	}
+	/*
+	 * A highlight is a highlighter: the words carry a soft wash. A comment is not
+	 * a second line of decoration — it is a row of small dots under the words it
+	 * belongs to. Strength changes the wash; no state draws a dashed underline.
+	 */
+	.article-surface .body mark[data-colour='comment'],
+	.article-surface .body mark[data-colour='comment']:hover {
+		background-color: transparent;
+		background-image: radial-gradient(circle, #b08a72 1.05px, transparent 1.2px);
+		background-size: 5px 5px;
+		background-position: 0 100%;
+		background-repeat: repeat-x;
+		box-shadow: none;
+		text-decoration: none;
+	}
+	/* A comment is dots under the words, whether or not the words are highlighted. */
+	.article-surface .body mark[data-commented='true'] {
+		background-image: radial-gradient(circle, #8a6b4f 1.05px, transparent 1.2px);
+		background-size: 5px 5px;
+		background-position: 0 100%;
+		background-repeat: repeat-x;
+	}
+	.article-surface[data-theme='night'] .body mark[data-colour='comment'],
+	.article-surface[data-theme='night'] .body mark[data-commented='true'] {
+		background-image: radial-gradient(circle, #d2a878 1.05px, transparent 1.2px);
+	}
+	.article-surface[data-mark-intensity='quiet'] .body mark[data-colour='amber'] {
+		background-color: color-mix(in srgb, #f5e1a7 48%, transparent);
+		box-shadow: none;
+	}
+	.article-surface[data-mark-intensity='quiet'] .body mark[data-colour='sky'] {
+		background-color: color-mix(in srgb, #b8dcf2 48%, transparent);
+		box-shadow: none;
+	}
+	.article-surface[data-mark-intensity='quiet'] .body mark[data-colour='sage'] {
+		background-color: color-mix(in srgb, #cfe0bd 48%, transparent);
+		box-shadow: none;
+	}
+	.article-surface[data-mark-intensity='quiet'] .body mark[data-colour='rose'] {
+		background-color: color-mix(in srgb, #f3bfc9 48%, transparent);
+		box-shadow: none;
+	}
+	.article-surface[data-mark-intensity='balanced'] .body mark:not([data-colour='comment']) {
+		box-shadow: none;
+	}
+	/*
+	 * A plain highlight is a mark on the page, not a control. It must not react
+	 * to hover: a colour that flashes promises an action that does not exist.
+	 * Only a comment is interactive, and it says so with a pointer cursor.
+	 */
 	.end {
 		margin: 3.5em 0 0;
 		color: var(--r-muted);
@@ -1175,14 +1334,6 @@
 		border: 1px solid transparent;
 		background: var(--r-fg);
 		color: var(--r-bg);
-	}
-	.note-actions .danger {
-		border: 1px solid transparent;
-		background: transparent;
-		color: #b4573f;
-	}
-	.note-actions .danger:hover {
-		background: rgb(180 87 63 / 0.1);
 	}
 	.notes-foot {
 		margin: 22px 0 0;

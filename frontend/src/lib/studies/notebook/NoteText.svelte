@@ -1,13 +1,23 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { sameTitle, type StudyNote } from './model';
-	let { body, notes, onOpen }: { body: string; notes: StudyNote[]; onOpen: (id: string) => void } = $props();
+	let { body, notes, onOpen }: { body: string; notes: StudyNote[]; onOpen: (id: string, event?: MouseEvent) => void } = $props();
 	let hover = $state<StudyNote | null>(null);
 	let point = $state({ x: 0, y: 0 });
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	onDestroy(() => clearTimeout(timer));
 	const blocks = $derived(body.split(/\n\s*\n/).filter(Boolean));
-	function find(link: string) { return notes.find((n) => sameTitle(n.title, link.slice(2, -2))); }
+	/** `[[target|label]]`: the label is how the link reads, the target is where it goes. */
+	function aliasOf(link: string): string | undefined {
+		const label = link.slice(2, -2).split('|')[1]?.trim();
+		return label ? label : undefined;
+	}
+	function find(link: string) {
+		const target = link.slice(2, -2).split('|')[0].trim();
+		if (target.startsWith('id:')) return notes.find((n) => n.id === target.slice(3));
+		const matches = notes.filter((n) => sameTitle(n.title, target));
+		return matches.length === 1 ? matches[0] : undefined;
+	}
 	function preview(note: StudyNote, element: HTMLElement) {
 		clearTimeout(timer);
 		const box = element.getBoundingClientRect();
@@ -20,10 +30,13 @@
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape') hover = null; }} />
 
 {#snippet inline(text: string)}
-	{#each text.split(/(\[\[[^\]\n]+\]\])/g) as part, index (index)}
+	{#each text.split(/(\[\[[^\]\n]+\]\]|\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`)/g) as part, index (index)}
 		{@const note = part.startsWith('[[') ? find(part) : undefined}
 		{#if note}
-			<a href="#note-{note.id}" onclick={(event) => { event.preventDefault(); hover = null; onOpen(note.id); }} onpointerenter={(event) => preview(note, event.currentTarget)} onpointerleave={leave}>{note.title}</a>
+			<a href="#note-{note.id}" onclick={(event) => { event.preventDefault(); hover = null; onOpen(note.id, event); }} onpointerenter={(event) => preview(note, event.currentTarget)} onpointerleave={leave}>{aliasOf(part) ?? note.title}</a>
+		{:else if part.startsWith('**') && part.endsWith('**') && part.length > 4}<strong>{part.slice(2, -2)}</strong>
+		{:else if part.startsWith('*') && part.endsWith('*') && part.length > 2}<em>{part.slice(1, -1)}</em>
+		{:else if part.startsWith('`') && part.endsWith('`') && part.length > 2}<code>{part.slice(1, -1)}</code>
 		{:else}{part}{/if}
 	{/each}
 {/snippet}

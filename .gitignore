@@ -252,3 +252,9 @@ $RECYCLE.BIN/
 *.zip
 !*.zip.example
 backups/
+
+# Pi agent runtime artefacts (project config in .pi/mcp.json stays tracked)
+.pi/output/
+.pi/subagents/
+.pi/run-registry/
+.pi/subagent-logs/

@@ -25,14 +25,14 @@ No backend/schema/API changes, production notebook persistence, external editor 
      not a task. -->
 - **Beyond the ask:** Preserve draft/caret and reading context across reference navigation; keep fixture persistence honest, source-note creation intentional, global discovery accessible, and keyboard/narrow-screen behaviour usable. Isolate the study from production.
 - **Raw material:** User-approved conversation: source note enters library on first saved writing; library is global; references do not replace draft; hover only on in-note links; existing ArticleReader.svelte and reader settings/marks types; docs/ARCHITECTURE.md principles and boundaries; harness/README.md gate contract.
-- **Method and tools:** Svelte 5 and existing local fonts; real ArticleReader with injected fixture callbacks; isolated dev route and small study-specific components/state; Svelte autofixer, svelte-check, Vitest, Playwright Chromium/WebKit, screenshot inspection, Git checkpoints. No dependencies.
+- **Method and tools:** Svelte 5 and existing local fonts; real ArticleReader with injected fixture callbacks; isolated dev route and small study-specific components/state; Svelte autofixer, svelte-check, Vitest, Playwright Chromium/WebKit, screenshot inspection, Git checkpoints. User-directed iteration permits study-only pinned editor dependencies, not production adoption.
 - **Independent proof:** Executable draft/reference navigation checks, dev-route isolation checks, frontend type/build checks and rendered desktop/narrow screenshots. Firefox needs manual verification; no unsupported engine claims.
 - **Rewritten ask:** Build a reversible Svelte UI study using the actual reader and sample material so we can review the reading-to-writing/library/reference journey in the browser and iterate through small verified commits, without implementing a production notes system.
 
 ## Budget
 - max_attempts: 3
 - max_duration: 4h
-- max_tool_calls: 125
+- max_tool_calls: 180
 
 ## Exception policy
 - on_verification_failure: retry_once_then_block
@@ -50,6 +50,18 @@ No backend/schema/API changes, production notebook persistence, external editor 
 - Proof first: add failing browser journeys for adding/filtering sources, kept-item removal/reload and editing another source in the reader without losing draft/caret/scroll. Add a legacy-v1-storage case so existing study work is not silently reassigned or discarded.
 - Verification: active changed-path diagnostics plus actual Svelte compiler/autofixer, all frontend unit tests, Chromium/WebKit journeys, production build and screenshots. Recheck repository gate; do not change unrelated Python dependencies or claim full-suite readiness if it remains blocked.
 - User authorised implementation with “Ok let's do it”. Iteration allowance: 125 tool calls / 4h / at most 3 root-cause attempts. Extended from 100 before exhaustion because exact dispositions for stale Svelte LSP fixture exports consumed 25+ tool operations, and independent review found three additional source/focus regressions requiring failing checks and fixes. No scope or duration expansion. Preserve the discussion requirements above; this checkpoint intentionally implements only the approved multi-source journey.
+
+### Approved next step: coherent reading-led notebook proposal
+- User clarified that regular writing about reading may resemble a journal, but daily entries are not the product model. User approved a coherent next proposal, not a separate journal subsystem.
+- Deliver a written interaction design and one standalone clickable visual study covering article annotations, unambiguous navigation, note Read/Write with Live Preview default, editable properties, date-grouped discovery and duplicate-aware source selection. Preserve the existing Svelte study while the proposal is reviewed.
+- All unresolved choices must be labelled builder recommendations or review questions. No production/backend/schema changes, editor dependency selection, sync protocol or full query engine in this phase.
+- Fresh proposal-phase allowance: 60 tool calls / 2h / 3 root-cause attempts. Previous implementation phase closed at checkpoint a6f7bc3. Verify standalone script syntax, key journeys and responsive screenshots; request a fresh read-only builder check before hand-off. Existing repository gate remains BLOCKED.
+
+### User redirect: iterate in the existing Svelte study
+- User explicitly requested using the existing demo instead of the separate HTML proposal. The standalone draft was moved to personal scratch and its server stopped; it is not a maintained UI or review deliverable. Keep the written design as rationale, not an extra approval hurdle for this reversible study.
+- Implementation allowance: 180 tool calls / 4h / 3 root-cause attempts. Extended from 125 before exhaustion because exact dispositions of 34 stale imported-model LSP findings consumed 27 operations, alongside integration of three independently verified components and updated legacy journeys; no scope or duration increase. Deliver actual default Live Preview/Read/source modes, coherent reader navigation, explicit autosaved source-note/New note creation, editable titles/properties, annotation markers/compact comment controls, searchable source and note discovery. Study-only editor dependencies are now permitted; no production editor commitment or backend change.
+- Parent owns NotebookStudy, existing journeys, navigation/autosave/title/return behaviour, CSS and integration. Separate workers own the real-reader study presentation; the self-contained editor/package integration; and properties/model search/source picker. Interfaces are recorded in delegation; files do not overlap.
+- Proof first: workspace.study.ts demonstrates absent single-entry navigation, explicit creation, immediate Untitled persistence and safe rename; workers add failing editor/comment/property/model journeys. Preserve prior source/keep/migration/isolation evidence while updating tests for intentionally changed labels and creation rules. Verify actual Svelte compiler/autofixer, all frontend units and all Chromium/WebKit study journeys, rendered desktop/narrow screenshots, build/production 404 and repository gates. Do not claim indexed production search or full sync from this fixture study.
 
 ## Progress
 - 2026-10-25: User explicitly selected a Svelte UI study with checkpoint commits. Created a dedicated branch from detached HEAD; existing untracked HTML studies excluded.
@@ -69,12 +81,37 @@ Multi-source references are now implemented as the second checkpoint described a
 - Future direction from user: an Obsidian extension for synchronisation with this application, not merely one-way export. Preserve this as a design constraint; no sync implementation, protocol, conflict policy, file layout or new backend schema is selected. Stable identity across title changes and property/link round-trip fidelity are recommendations to evaluate when designing that integration.
 - Research: official Obsidian property/search Markdown and Omnisearch README, notes-indexer, query parser and search-engine source. Omnisearch's weighted fuzzy full-text search and Obsidian core's structured property search are distinct. No plugin copied or dependency selected.
 
+### Feedback after checkpoint a6f7bc3 — next design discussion
+- User reiterates distinct on-article highlight/comment indicators (suggests a clickable dashed comment underline), compact controls, and removal of overlapping Back to notebook/Library/Write navigation. Exact indicator treatment and navigation layout remain proposals.
+- User requests user-editable Obsidian-like properties, including source/MOC classification; search/autocomplete rather than exhaustive source/filter dropdowns; disambiguation for duplicate titles; and a design evaluated for 10,000 notes. Obsidian-style search operators are reference behaviour, not an approved complete query language implementation. Apple Notes-like date-grouped sidebar browsing is a direction to explore.
+- User asks whether Sources should support both articles and source notes. Proposal: distinguish original article material from notebook documents, preserve their separate identities, and group related material without duplicating annotations. Supporting both and its precise relationship/removal/export semantics still need a full design agreement; no sync protocol selected.
+- **Explicit creation decision:** attaching an article does not create a source note. Offer explicit source-note creation when the user chooses to write. Merely opening an article still creates nothing.
+- **Explicit editor request:** toggle the same note between Read and Write using a changing icon. Write defaults to Live Preview, with Markdown source mode available inside Write. Switching presentation must preserve the note, edits and writing context; no new implementation yet.
+- User describes the workspace as somewhat like a journal and invites further discussion. This does not yet request automatic daily notes, a calendar, streaks or a separate journal subsystem.
+
 ## Recall
 ### 2026-10-25T00:23:56+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
+- Fourth checkpoint (navigation + vault-ready identity): rail removed in favour of top-bar panel toggles beside a settings menu; one note bar holding history arrows, shrink-to-fit tabs and read/source toggles; margin tabs renamed Comments/Sources/Links with badge counts; Sources shows a fixed-width article column with a comment column (stacked below when narrow); command palette plus ⌘K search, ⌘⇧P palette and ⌘O quick switcher; `[[Title|alias]]` links with durable ids; ⌘-click opens a link in a background tab; type floor (nothing under 11px), 24px targets, Sepia reader muted 4.28→5.04, radii collapsed to 6/10.
+- Article notes now carry an immutable `articleId` (payload v6) instead of a `type: source` convention; Sources is read-only when exactly one article is bound.
+- Third checkpoint (simplification pass): one spatial layout contract — a rail names the panels, the library is navigation on the left, and a single **margin** on the right carries three content kinds as tabs (Marks / Article / Links). No panel is a route; toggles are `aria-pressed`.
+- **Split reader** (`SourceReader.svelte`): the article renders inside the margin with selection → Highlight / Comment, an inline composer, per-mark comment editing, and a pop-out to the route reader. A pointerup guard keeps the composer from being dismissed by its own Save button.
+- **Marks list** (`MarksList.svelte`): per-article collapsible groups, the article title is the control that opens it, one `All marks / With comments / Without comments` filter, and honest totals (`N marks · M with comments` — a set and a subset). **Keep** pins; **Set aside** sinks into a collapsed dimmed group. Counts are scoped to the note's own attached sources.
+- **Merged marks**: touching or overlapping ranges fuse into one annotation (`annotations.ts`), the earlier comment surviving and a second appended.
+- **Quiet marks**: `ArticleReader` gains `intensity` (quiet/balanced/visible) and `onIntensity`; at rest a mark is an underline, the tint returning on hover/focus. Production defaults are unchanged. The reader's Aa panel exposes the choice under study presentation only.
+- **Chips** (`TokenField.svelte`): tags and `list` values commit on Enter/comma, remove with × or Backspace on an empty field, and split pasted lists.
+- **Simplifications**: source mode is a toggle with `aria-pressed` (no menu); mark filter is a select; the search-syntax paragraph and subject chips are replaced by a `?` operator popover plus `#` suggestions; date group headings are gone in favour of a date per card; the View popover carries theme, mark intensity and density and closes on choice.
+- Mark arithmetic and per-note parking live in `annotations.ts` with 11 unit checks; `model.ts` keeps note identity and search.
+- Earlier checkpoints retained: explicit autosaved Untitled/source-note creation, inline rename with stable links, real CodeMirror Live Preview/source and Read, isolated per-note undo, per-note typed properties, local query subset, searchable source controls and a desktop divider.
+- Current personal evidence: v2-{chromium,webkit}-{reader-quiet,desktop,split-reader,selection,composer,marks,narrow-writing,narrow-margin}.png and v3-chromium-{properties,slate-compact}.png in harness-local/scratch/.
+- Deliberate limits are in the canonical README: per-note property types, two article fixtures/title-valued Sources, bounded linear search, partial content export, no source-note relationships/sync/daily-journal subsystem, no Live Preview callout rendering.
+- Added NoteEditor/PropertiesEditor and small editor/property types; workspace/editor/comments/annotation-kinds/properties/recovery browser suites accompany the updated original journeys. Existing regression intent and original model boundary tests are retained.
+- Read-only integration review fe53e9cc-4421-4216-bf8b-315a3984e2ed (109.3s): all four concrete findings reproduced with five failing browser checks and corrected; duplicate-title links, cross-note kept-reference Undo, native input conversions and exported note identity now pass in both engines.
+- Current personal evidence: coherent-{chromium,webkit}-{desktop,article,narrow-writing,narrow-references}.png; coherent-{browser,unit,build,visual,verify-full,verify-fast}.log in harness-local/scratch/.
+- Deliberate limits are in the canonical README: per-note property types, two article fixtures/title-valued Sources, bounded linear search rather than indexed production discovery, partial content export rather than notebook backup, no source-note relationships/sync/daily-journal subsystem.
 - Study: http://127.0.0.1:5191/studies/notebook (development only).
 - frontend/src/lib/studies/notebook/README.md — journey, commands and deliberate limits.
 - frontend/src/lib/studies/notebook/{NotebookStudy,NoteText,SourcesProperty,CaptureCard}.svelte, model.ts, fixtures.ts, study.css.
@@ -93,34 +130,34 @@ Multi-source references are now implemented as the second checkpoint described a
   result: pass — zero errors and warnings
 - kind: command_ran
   command: cd frontend && npm run test:unit -- --run
-  result: pass — 45 files, 468 tests
+  result: pass — 45 files, 472 tests
 - kind: command_ran
   command: cd frontend && npx playwright test --config=playwright.study.config.ts
-  result: pass — 36 tests, 18 scenarios each in Chromium and WebKit
+  result: pass — 66 tests, 33 scenarios each in Chromium and WebKit
 - kind: command_ran
   command: cd frontend && npm run build
   result: pass
 - kind: criterion_met
   criterion: Study returns 404 outside development
-  evidence: Loader unit tests plus fresh HTTP 404 from the second-checkpoint built preview on port 5193; development route responds normally.
+  evidence: Loader unit tests plus fresh HTTP 404 from the coherent-checkpoint built preview on port 5194; development study remains available on port 5191.
 - kind: criterion_met
   criterion: Reference navigation preserves draft and caret; reopening reading restores source scroll
   evidence: Browser scenarios pass in Chromium and WebKit, including a 300px reading-position regression.
 - kind: criterion_met
   criterion: Kept quote/comment references survive source removal and reload; source readers keep independent annotations and positions
-  evidence: Second-checkpoint browser journeys include removal, legacy-v1 migration, annotating the other source, cleared deleted-passage selection, keyboard focus fallbacks and a fresh 390px viewport.
+  evidence: Browser journeys retain removal, legacy-v1 migration, independent source annotation/position, cleared deleted-passage selection, keyboard fallbacks and fresh 390px layout; new red/green checks also prove Undo restores the original mark ID and kept relationships in both affected notes.
 - kind: command_ran
   command: make verify-full; make verify-fast
   result: fail — full and fast retry both stop at the same ten Pyrefly imports in older ignored Python scratch probes; no READY_FOR_REVIEW transition.
 
 ## Blockers
-- Repository-wide verify-fast: ten pre-existing harness-local/scratch Python probes import playwright.sync_api, absent from the project Python environment. Ruff passes; Pyrefly stops the gate. Latest logs: harness-local/scratch/multi-source-verify-{full,fast}.log. The full gate stops before later stages; no full-suite clearance is claimed. No Python dependency/configuration workaround or verification bypass was added.
+- Repository-wide verify-fast: ten pre-existing harness-local/scratch Python probes import playwright.sync_api, absent from the project Python environment. Ruff passes; Pyrefly stops the gate. Latest logs: harness-local/scratch/coherent-verify-{full,fast}.log. The full gate stops before later stages; no full-suite clearance is claimed. No Python dependency/configuration workaround or verification bypass was added.
 - Repository-wide scrub also flags fourteen existing email literals in unrelated tests/fixtures; no staged study file is reported. No public-push clearance is claimed.
 - Firefox, real touch/IME and screen readers need manual checks. Production notes/editor/queries/export are outside study scope.
 
 ## Terminal Status
-- **Current state:** BLOCKED for repository-wide gate; the second, multi-source Svelte checkpoint is available for visual iteration with targeted frontend verification.
-- **Next action:** User reloads the study, adds The long way home in Sources and tries filtering/keeping/removing it. Select the next focused slice after feedback; autosave/Untitled creation, inline title editing, comment labels/icons, generic typed properties and divider resizing are still pending. Resolve the unrelated Python probe environment before formal READY_FOR_REVIEW; no production-readiness claim.
+- **Current state:** BLOCKED for repository-wide gate. The navigation checkpoint is committed; `notebook.study.ts` is being rewritten against the current contract and is not committed in this state. `annotation-kinds`, `editor`, `properties` and `recovery` still encode older UI.
+- **Next action:** review the new shell in the demo (rail, margin tabs, split reader, set aside, chips, View menu). Then finish the `.study.ts` migration, rerun both engines, and only then update claims and commit. Resolve the unrelated Python probe environment before formal review. Firefox/touch/IME/assistive checks remain manual.
 - **PR:**
 - **Merge commit:**
 
@@ -135,4 +172,4 @@ make verify-full # blocked in the fast stage as described above
 make verify-fast # retry confirms the same environment blocker
 ```
 
-The official Svelte autofixer reports no issues in changed components. Its optional Map/bind:this advice was not applied: the caret cache is intentionally command-only, and native textarea selection requires the element reference. Active LSP checks were requested; the installed server cannot discover SvelteKit 3 inline Vite configuration and falls back to older Svelte syntax. Verified false positives use full reported rule identities (svelte:unknown, ts:-1, ts:2307); actual project compiler and browser evidence remain the authority. No production configuration was changed for the LSP. Second-checkpoint active probes also expose a stale fixtures module (missing exports/sourceId cascades, exact ts:2305/7006/2339 identities). Current declarations, the zero-error actual compiler, official Svelte 5.57.2 autofixer and compiled browser results contradict those 24 reports. They are dispositioned false positives; one probe path remains unconfirmed. This is not a claim of clean LSP coverage.
+The official Svelte autofixer reports no issues in changed components. Optional Map/Date/bind:this advice was not applied: caret/undo caches are command-only, dates are local calculation temporaries, and the foreign editor requires an imperative host. The editor effect synchronises CodeMirror rather than deriving Svelte state. Active LSP checks were requested; the installed server cannot discover SvelteKit 3 inline Vite configuration and falls back to older Svelte syntax. Verified false positives use full reported rule identities (svelte:unknown, ts:-1, ts:2307); actual project compiler and browser evidence remain the authority. No production configuration was changed for the LSP. Second-checkpoint active probes also expose a stale fixtures module (missing exports/sourceId cascades, exact ts:2305/7006/2339 identities). Current declarations, the zero-error actual compiler, official Svelte 5.57.2 autofixer and compiled browser results contradict those 24 reports. They are dispositioned false positives; one probe path remains unconfirmed. This is not a claim of clean LSP coverage.
