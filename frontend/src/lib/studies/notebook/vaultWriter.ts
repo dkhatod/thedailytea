@@ -72,3 +72,71 @@ export function vaultPlan(notes: VaultNote[], existing: Record<string, string>):
 		return { id: note.id, path, content, action };
 	});
 }
+
+/** FNV-1a: small, dependency-free, and stable across runs. */
+export function contentHash(content: string): string {
+	let hash = 0x811c9dc5;
+	for (let index = 0; index < content.length; index += 1) {
+		hash ^= content.charCodeAt(index);
+		hash = Math.imul(hash, 0x01000193) >>> 0;
+	}
+	return hash.toString(16).padStart(8, '0');
+}
+
+/** What we last wrote, so an outside edit is detectable. Kept beside the notes. */
+export interface VaultIndex {
+	version: 1;
+	files: Record<string, { id: string; hash: string }>;
+}
+
+export function emptyIndex(): VaultIndex {
+	return { version: 1, files: {} };
+}
+
+const FRONTMATTER_ID = /^id:\s*(\S+)\s*$/m;
+
+/** The app's own identity inside a file, if it has one. */
+export function idFromContent(content: string): string | undefined {
+	const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
+	return frontmatter ? FRONTMATTER_ID.exec(frontmatter[1])?.[1] : undefined;
+}
+
+export function conflictFilename(note: VaultNote, stamp: string): string {
+	return `${slugify(note.title)} (conflict ${stamp}).md`;
+}
+
+export interface VaultDecision {
+	id: string;
+	title: string;
+	path: string;
+	content: string;
+	action: 'create' | 'update' | 'skip' | 'conflict';
+	/** Where the incoming version goes when the file on disk changed underneath. */
+	conflictPath?: string;
+}
+
+/**
+ * Decides what each note should do to the vault. The important case: a file that
+ * does not match what we last wrote was edited outside the app, so the incoming
+ * version goes to a conflict file and the outside edit is left untouched.
+ */
+export function decideWrites(notes: VaultNote[], existing: Record<string, string>, index: VaultIndex, stamp: string, force = new Set<string>()): VaultDecision[] {
+	const claimed = new Map<string, string>();
+	return notes.map((note) => {
+		const base = vaultFilename(note);
+		const owner = claimed.get(base);
+		const path = owner && owner !== note.id ? base.replace(/\.md$/, ` (${slugify(note.id)}).md`) : base;
+		claimed.set(base, note.id);
+
+		const content = noteToMarkdown(note);
+		const previous = existing[path];
+		if (previous === undefined) return { id: note.id, title: note.title, path, content, action: 'create' };
+		if (previous === content) return { id: note.id, title: note.title, path, content, action: 'skip' };
+
+		const recorded = index.files[path];
+		const ours = recorded ? recorded.id === note.id && recorded.hash === contentHash(previous) : idFromContent(previous) === note.id;
+		// You chose to keep your version, so this intentional overwrite is allowed.
+		if (ours || force.has(note.id)) return { id: note.id, title: note.title, path, content, action: 'update' };
+		return { id: note.id, title: note.title, path, content, action: 'conflict', conflictPath: conflictFilename(note, stamp) };
+	});
+}

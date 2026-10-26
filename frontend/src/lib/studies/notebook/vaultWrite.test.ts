@@ -3,10 +3,16 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { writeVault } from './vaultWrite';
+import { readExternalChanges, writeVault } from './vaultWrite';
 
 const note = { id: 'walk', title: 'Walking makes room for thought', body: 'A walk is not a delay.' };
 let dir = '';
+
+/** The notes we wrote, without the index file that tracks them. */
+async function notes(dir: string): Promise<string[]> {
+	const { readdir } = await import('node:fs/promises');
+	return (await readdir(dir)).filter((name) => name.endsWith('.md')).sort();
+}
 
 beforeEach(async () => {
 	dir = await mkdtemp(join(tmpdir(), 'tdt-vault-'));
@@ -51,8 +57,7 @@ describe('writing the vault', () => {
 		await writeVault(dir, [note, { id: 'stop', title: 'A stopping point', body: 'Here.' }]);
 		const result = await writeVault(dir, [note]);
 		expect(result.removed).toEqual(['a-stopping-point.md']);
-		const { readdir } = await import('node:fs/promises');
-		expect(await readdir(dir)).toEqual(['walking-makes-room-for-thought.md']);
+		expect(await notes(dir)).toEqual(['walking-makes-room-for-thought.md']);
 	});
 
 	it('removes the old file when a note is renamed onto a new filename', async () => {
@@ -66,8 +71,7 @@ describe('writing the vault', () => {
 		await writeVault(dir, [note, { id: 'stop', title: 'A stopping point', body: 'Here.' }]);
 		const result = await writeVault(dir, [{ ...note, body: 'Edited alone.' }], new Map(), false);
 		expect(result.removed).toEqual([]);
-		const { readdir } = await import('node:fs/promises');
-		expect((await readdir(dir)).sort()).toEqual(['a-stopping-point.md', 'walking-makes-room-for-thought.md']);
+		expect(await notes(dir)).toEqual(['a-stopping-point.md', 'walking-makes-room-for-thought.md']);
 	});
 
 	it('a one-note save still clears the old file of a rename', async () => {
@@ -82,8 +86,66 @@ describe('writing the vault', () => {
 		await writeFile(join(dir, 'notes-on-a-book.md'), '---\ntitle: mine\n---\n\nkept', 'utf8');
 		const result = await writeVault(dir, [note]);
 		expect(result.removed).toEqual([]);
-		const { readdir } = await import('node:fs/promises');
-		expect((await readdir(dir)).sort()).toEqual(['diary.md', 'notes-on-a-book.md', 'walking-makes-room-for-thought.md']);
+		expect(await notes(dir)).toEqual(['diary.md', 'notes-on-a-book.md', 'walking-makes-room-for-thought.md']);
+	});
+
+	it('never overwrites a file that was edited outside the app', async () => {
+		await writeVault(dir, [note]);
+		const outside = '---\ntype: note\nid: walk\n---\n\nEdited in Obsidian.\n';
+		await writeFile(join(dir, 'walking-makes-room-for-thought.md'), outside, 'utf8');
+
+		const result = await writeVault(dir, [{ ...note, body: 'Edited in the app.' }]);
+		expect(result.conflicts).toHaveLength(1);
+		expect(result.conflicts[0].conflictPath).toMatch(/^walking-makes-room-for-thought \(conflict .+\)\.md$/);
+		// The outside edit is untouched; our version sits beside it.
+		expect(await readFile(join(dir, 'walking-makes-room-for-thought.md'), 'utf8')).toBe(outside);
+		const conflict = await readFile(join(dir, result.conflicts[0].conflictPath), 'utf8');
+		expect(conflict).toContain('Edited in the app.');
+	});
+
+	it('keeps a conflict copy when the note is later deleted', async () => {
+		await writeVault(dir, [note]);
+		await writeFile(join(dir, 'walking-makes-room-for-thought.md'), 'outside edit', 'utf8');
+		const conflicted = await writeVault(dir, [{ ...note, body: 'App version.' }]);
+		const conflictPath = conflicted.conflicts[0].conflictPath;
+
+		await writeVault(dir, []);
+		expect(await notes(dir)).toContain(conflictPath);
+	});
+
+	it('overwrites a changed file only when you force it', async () => {
+		await writeVault(dir, [note]);
+		await writeFile(join(dir, 'walking-makes-room-for-thought.md'), 'outside edit', 'utf8');
+		const mine = { ...note, body: 'I keep mine.' };
+
+		const forced = await writeVault(dir, [mine], new Map(), false, new Set(['walk']));
+		expect(forced.conflicts).toEqual([]);
+		expect(forced.written).toEqual(['walking-makes-room-for-thought.md']);
+		expect(await readFile(join(dir, 'walking-makes-room-for-thought.md'), 'utf8')).toContain('I keep mine.');
+	});
+
+	it('reports what changed outside the app', async () => {
+		await writeVault(dir, [note]);
+		await writeFile(join(dir, 'walking-makes-room-for-thought.md'), 'outside edit', 'utf8');
+		const changes = await readExternalChanges(dir);
+		expect(changes).toHaveLength(1);
+		expect(changes[0].id).toBe('walk');
+		expect(changes[0].content).toBe('outside edit');
+	});
+
+	it('adopts a file it wrote before the index existed', async () => {
+		await writeFile(join(dir, 'walking-makes-room-for-thought.md'), '---\ntype: note\nid: walk\n---\n\nOlder copy.\n', 'utf8');
+		const result = await writeVault(dir, [note]);
+		expect(result.conflicts).toEqual([]);
+		expect(result.written).toEqual(['walking-makes-room-for-thought.md']);
+	});
+
+	it('treats a same-named file from someone else as a conflict', async () => {
+		const foreign = '---\ntitle: mine\n---\n\nkept';
+		await writeFile(join(dir, 'walking-makes-room-for-thought.md'), foreign, 'utf8');
+		const result = await writeVault(dir, [note]);
+		expect(result.conflicts).toHaveLength(1);
+		expect(await readFile(join(dir, 'walking-makes-room-for-thought.md'), 'utf8')).toBe(foreign);
 	});
 
 	it('does not overwrite a file it did not write', async () => {

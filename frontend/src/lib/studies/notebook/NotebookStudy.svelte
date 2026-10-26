@@ -60,6 +60,7 @@
 	let noteError = $state('');
 	let vaultStatus = $state('');
 	let contextMenu = $state<{ x: number; y: number; id: string } | null>(null);
+	let vaultChanges = $state<{ id: string; title: string; path: string; content: string }[]>([]);
 	let writeOnSave = $state(true);
 	let vaultTimer: ReturnType<typeof setTimeout> | undefined;
 	let rendered = $state(false);
@@ -530,8 +531,29 @@
 			void insertLink(suggestions[wiki.index]);
 		}
 	}
+	/** Notes someone edited in another app, so the choice is yours, not ours. */
+	async function checkVault() {
+		try {
+			const response = await fetch('/api/vault');
+			if (response.ok) vaultChanges = (await response.json()).changes ?? [];
+		} catch {
+			// Offline is not worth an error message.
+		}
+	}
+	async function keepMine(id: string) {
+		vaultChanges = vaultChanges.filter((change) => change.id !== id);
+		await writeToVault([id], [id]);
+	}
+	function takeTheirs(id: string, content: string) {
+		const note = notes.find((candidate) => candidate.id === id);
+		if (!note) return;
+		note.body = content.replace(/^---[\s\S]*?---\s*/, '').trim();
+		persist();
+		vaultChanges = vaultChanges.filter((change) => change.id !== id);
+		void writeToVault([id], [id]);
+	}
 	/** Saved notes go to the vault as files named after their titles. */
-	async function writeToVault(onlyIds?: string[]) {
+	async function writeToVault(onlyIds?: string[], forceIds?: string[]) {
 		const started = performance.now();
 		vaultStatus = 'Writing…';
 		// A save writes the note you touched; the button writes the notebook.
@@ -542,10 +564,11 @@
 				return { id: note.id, title: note.title, body: note.body, properties: Object.fromEntries(properties.map((property) => [property.name, property.value])) };
 			});
 		try {
-			const response = await fetch('/api/vault', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ notes: payload, prune: !onlyIds }) });
+			const response = await fetch('/api/vault', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ notes: payload, prune: !onlyIds, force: forceIds }) });
 			if (!response.ok) throw new Error(String(response.status));
 			const result = await response.json();
-			vaultStatus = `${result.created.length} new · ${result.written.length} updated · ${result.removed.length} removed · ${result.skipped.length} unchanged · ${Math.round(performance.now() - started)} ms`;
+			void checkVault();
+			vaultStatus = `${result.conflicts.length ? `${result.conflicts.length} conflict${result.conflicts.length === 1 ? '' : 's'} · ` : ''}${result.created.length} new · ${result.written.length} updated · ${result.removed.length} removed · ${result.skipped.length} unchanged · ${Math.round(performance.now() - started)} ms`;
 		} catch {
 			vaultStatus = 'Vault write failed — is TDT_VAULT_PATH set?';
 		}
@@ -697,6 +720,18 @@
 		</details>
 	</header>
 
+	{#if vaultChanges.length}
+		<div class="vault-review" role="region" aria-label="Changed outside the app">
+			<p><strong>{vaultChanges.length}</strong> {vaultChanges.length === 1 ? 'note was' : 'notes were'} changed outside the app.</p>
+			{#each vaultChanges as change (change.id)}
+				<div class="vault-change">
+					<span>{change.title}</span>
+					<button onclick={() => void keepMine(change.id)}>Keep mine</button>
+					<button onclick={() => takeTheirs(change.id, change.content)}>Take theirs</button>
+				</div>
+			{/each}
+		</div>
+	{/if}
 	<div class={['notebook-workspace', { 'library-open': libraryOpen, 'margin-open': marginOpen }]}>
 
 		{#if libraryOpen}
