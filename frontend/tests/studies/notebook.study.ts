@@ -538,7 +538,7 @@ test('inline note search keeps writing in place and New note needs no naming dia
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: '' } }));
   await write(page, 'Connect this to [[walk');
   await page.getByRole('button', { name: 'Link Walking makes room for thought', exact: true }).click();
-  await expect.poll(() => editorText(page)).toBe('Connect this to [[id:walk|Walking makes room for thought]]');
+  await expect.poll(() => editorText(page)).toBe('Connect this to [[Walking makes room for thought]]');
   await newNoteInBar(page).click();
   await expect(page.getByRole('textbox', { name: 'Note title', exact: true })).toHaveValue('Untitled');
   await expect(page.getByRole('button', { name: 'Create note', exact: true })).toHaveCount(0);
