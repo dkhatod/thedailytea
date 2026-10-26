@@ -333,7 +333,7 @@
 	.icon-action svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 	.split-composer textarea { width: 100%; padding: 8px 9px; border: 1px solid var(--n-line); border-radius: 8px; background: var(--n-note); color: var(--n-fg); font: 12px/1.6 system-ui, sans-serif; resize: none; overflow: hidden; box-sizing: border-box; }
 	.split-comment-head { display: flex; align-items: flex-start; gap: 4px; }
-	.split-comment-quote { flex: 1; min-width: 0; margin: 0; padding: 0 0 0 8px; border: 0; border-left: 2px solid #c5a85d; background: none; color: var(--n-muted); font: italic 11.5px/1.5 'Source Serif 4', Georgia, serif; text-align: left; text-wrap: pretty; overflow-wrap: anywhere; cursor: pointer; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+	.split-comment-quote { flex: 1; min-width: 0; margin: 0; padding: 0 0 0 8px; border: 0; border-left: 2px solid #c5a85d; background: none; color: var(--n-muted); font: italic 11.5px/1.5 'Source Serif 4', Georgia, serif; text-align: left; text-wrap: pretty; overflow-wrap: anywhere; cursor: pointer; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 	.split-comment-quote:hover, .split-comment-quote:focus-visible { color: var(--n-fg); border-left-color: var(--n-accent); }
 	.split-comment-note { margin: 8px 0 0; color: var(--n-fg); font: 11.5px/1.65 system-ui, sans-serif; text-wrap: pretty; white-space: pre-wrap; overflow-wrap: anywhere; }
 	.split-comment-actions { display: flex; gap: 1px; margin: -4px -5px 0 0; }
