@@ -206,7 +206,7 @@
 		<p class="split-hint">Select a sentence to highlight it, or to leave a comment.</p>
 	</div>
 	<aside class="split-comments" aria-label="Comments in this article">
-		<p class="eyebrow">COMMENTS</p>
+		<p class="eyebrow">COMMENTS <span>{commented.length}</span></p>
 		{#if composer}
 		<form
 			class="split-composer"
@@ -266,22 +266,26 @@
 
 <style>
 	.split-reader { display: flex; flex-direction: column; min-height: 0; height: 100%; container-type: inline-size; }
-	.split-columns { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+	/* One scroll for the whole tab: the article, then its comments beneath it. */
+	.split-columns { flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; }
+	@media (prefers-reduced-motion: reduce) { .split-columns { scroll-behavior: auto; } }
 	/* The article sits beside your writing in a narrow column, so its comments go
 	   below it rather than nowhere: the tab is meant to be the reading itself. */
-	.split-comments { display: flex; flex-direction: column; gap: 10px; padding: 14px 2px 26px; border-top: 1px solid var(--n-line); }
+	.split-comments { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; padding: 4px 20px 44px; border-top: 1px solid var(--n-line); }
 	@container (min-width: 600px) {
-		.split-columns { display: grid; grid-template-columns: minmax(0, 620px) minmax(230px, 1fr); overflow-x: auto; }
-		.split-comments { padding: 18px 14px; overflow: auto; border-top: 0; border-left: 1px solid var(--n-line); }
+		.split-columns { display: grid; grid-template-columns: minmax(0, 620px) minmax(230px, 1fr); }
+		.split-comments { margin-top: 0; padding: 20px 16px 40px; border-top: 0; border-left: 1px solid var(--n-line); }
 	}
-	.split-comments .eyebrow { margin: 0 0 2px; }
-	.split-comment { padding: 9px 10px; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-note); }
+	.split-comments .eyebrow { margin: 20px 0 12px; }
+	.split-comments .eyebrow span { margin-left: 5px; color: var(--n-muted); }
+	.split-comment { padding: 12px 13px; border: 1px solid var(--n-line); border-radius: 10px; background: var(--n-note); transition: border-color 130ms ease, box-shadow 130ms ease; }
+	.split-comment:hover { border-color: #cbb072; box-shadow: 0 1px 3px #211e190f; }
 	.split-comment-head { display: flex; align-items: flex-start; gap: 4px; }
-	.split-comment-quote { flex: 1; margin: 0; color: var(--n-muted); font: italic 11px/1.5 'Source Serif 4', Georgia, serif; }
-	.split-comment-note { margin: 6px 0 8px; font: 11px/1.6 system-ui, sans-serif; }
-	.split-comment-actions { display: flex; gap: 0; margin: -3px -4px 0 0; }
+	.split-comment-quote { flex: 1; margin: 0; padding-left: 9px; border-left: 2px solid #c5a85d; color: var(--n-muted); font: italic 12.5px/1.6 'Source Serif 4', Georgia, serif; }
+	.split-comment-note { margin: 9px 0 0; color: var(--n-fg); font: 12px/1.7 system-ui, sans-serif; white-space: pre-wrap; }
+	.split-comment-actions { display: flex; gap: 1px; margin: -4px -5px 0 0; }
 	.split-composer { position: static; margin: 0 0 10px; border: 1px solid var(--n-line); border-radius: 10px; }
-	.split-comment-actions button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--n-muted); }
+	.split-comment-actions button { display: grid; place-items: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--n-muted); }
 	.split-comment-actions button:hover { background: var(--n-soft); color: var(--n-fg); }
 	.split-comment-actions svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 	.split-comment-actions button:hover { color: var(--n-fg); }
@@ -292,7 +296,7 @@
 	.split-head strong { font: 600 14px/1.3 'Source Serif 4', Georgia, serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.pop-out { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; }
 	.pop-out svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-	.split-body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px 40px; font: 16px/1.75 'Source Serif 4', Georgia, serif; }
+	.split-body { padding: 18px 20px 30px; font: 16px/1.75 'Source Serif 4', Georgia, serif; }
 	.split-body p { margin: 0 0 1.05em; }
 	.split-body h3 { margin: 1.5em 0 0.55em; font-size: 1.1em; }
 	.split-body .quote { border-left: 2px solid var(--n-accent); padding-left: 12px; font-style: italic; }
