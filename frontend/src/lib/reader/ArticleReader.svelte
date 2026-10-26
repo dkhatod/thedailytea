@@ -100,9 +100,12 @@
 	let readingWrap = $state<HTMLElement>();
 	let inlineTops = $state<Record<string, number>>({});
 	let wide = $state(true);
+	let commentsVisible = $state(true);
+	let inlineField = $state<HTMLTextAreaElement>();
 	/** A comment has words to point at; a bare highlight does not. */
 	const commented = $derived(marks.filter((mark) => mark.note));
 	const inlineComments = $derived(annotationStudy && wide);
+	const showInline = $derived(inlineComments && commentsVisible);
 	let appearanceOpen = $state(false);
 	let pending = $state<(Pending & { x: number; y: number }) | null>(null);
 	let pendingNote = $state<Pending | null>(null);
@@ -493,6 +496,34 @@
 		});
 	});
 
+	$effect(() => {
+		void pendingNote;
+		if (pendingNote) void tick().then(() => inlineField?.focus());
+	});
+
+	/**
+	 * Enter saves, Shift+Enter starts a line, Escape backs out. A comment is a
+	 * short thought; reaching for the mouse to finish it breaks the writing.
+	 */
+	function composerKeys(event: KeyboardEvent): void {
+		if (event.key === 'Enter' && !event.shiftKey) {
+			event.preventDefault();
+			void savePendingNote();
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			cancelPendingNote();
+		}
+	}
+	function editorKeys(event: KeyboardEvent, id: string): void {
+		if (event.key === 'Enter' && !event.shiftKey) {
+			event.preventDefault();
+			void saveEdit(id);
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			editingId = null;
+		}
+	}
+
 	/** Clicking a comment's quote shows you the words, not just where they are. */
 	function scrollToMark(id: string) {
 		const mark = article?.querySelector(`[data-mark-id="${id}"]`);
@@ -537,6 +568,18 @@
 		<span class="bar-title">{item.title ?? 'Full article'}</span>
 		<span class="bar-space"></span>
 		{@render headerTools?.(closeAndPop)}
+		{#if inlineComments}
+			<button
+				type="button"
+				class="bar-button comments-toggle"
+				aria-pressed={commentsVisible}
+				aria-label={commentsVisible ? 'Hide comments' : 'Show comments'}
+				title={commentsVisible ? 'Hide comments' : 'Show comments'}
+				onclick={() => (commentsVisible = !commentsVisible)}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
+			</button>
+		{/if}
 		<button
 			type="button"
 			class="bar-button notes-toggle"
@@ -664,7 +707,7 @@
 			<p class="end" aria-hidden="true">— End of article —</p>
 		</article>
 
-		{#if inlineComments}
+		{#if showInline}
 			<div class="inline-notes" aria-label="Comments beside the text">
 				{#if pendingNote}
 					<form class="inline-note inline-composer" data-inline-card="__composer" style:top="{inlineTops['__composer'] ?? 0}px"
@@ -674,8 +717,7 @@
 						}}
 					>
 						<blockquote>{pendingNote.quote}</blockquote>
-						<label for="new-note-inline">{annotationStudy ? 'Add comment' : 'Add a thought'}</label>
-						<textarea id="new-note-inline" bind:value={noteText} placeholder="What would you like to remember?" rows="3"></textarea>
+						<textarea id="new-note-inline" bind:this={inlineField} bind:value={noteText} placeholder="Add a comment…" rows="2" onkeydown={composerKeys}></textarea>
 						<div class="note-actions">
 							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
 							<button type="submit" class="solid">{annotationStudy ? 'Save comment' : 'Save note'}</button>
@@ -686,7 +728,7 @@
 					<article class="inline-note" class:active-comment={activeComment === mark.id} data-inline-card={mark.id} style:top="{inlineTops[mark.id] ?? 0}px">
 						<button type="button" class="quote" onclick={() => scrollToMark(mark.id)}>{mark.quote}</button>
 						{#if editingId === mark.id}
-							<textarea bind:value={editText} rows="3" aria-label="Edit comment"></textarea>
+							<textarea bind:value={editText} rows="2" aria-label="Edit comment" onkeydown={(event) => editorKeys(event, mark.id)}></textarea>
 							<div class="note-actions">
 								<button type="button" class="quiet" onclick={() => (editingId = null)}>Cancel</button>
 								<button type="button" class="solid" onclick={() => void saveEdit(mark.id)}>Save</button>
@@ -694,8 +736,8 @@
 						{:else}
 							<p class="note-text">{mark.note}</p>
 							<div class="note-tools">
-								<button type="button" class="quiet" aria-label="Edit comment" title="Edit comment" onclick={() => beginEdit(mark)}>Edit</button>
-								<button type="button" class="danger" aria-label="Delete comment" title="Delete comment" onclick={() => void removeComment(mark)}>Delete</button>
+								<button type="button" aria-label="Edit comment" title="Edit comment" onclick={() => beginEdit(mark)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg></button>
+								<button type="button" aria-label="Delete comment" title="Delete comment" onclick={() => void removeComment(mark)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></svg></button>
 							</div>
 						{/if}
 					</article>
@@ -1034,20 +1076,26 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.article-layout.inline-comments { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+	.article-layout.inline-comments { grid-template-columns: minmax(0, 1fr); align-items: start; }
 	.bar-button.hidden { display: none; }
-	.reading-wrap { position: relative; width: min(720px, 100%); }
+	.bar-button.comments-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+	.bar-button.comments-toggle[aria-pressed='true'] { background: var(--r-fg); color: var(--r-bg); }
+	.reading-wrap { position: relative; width: min(720px, 100%); margin-inline: auto; }
 	.inline-notes { position: absolute; top: 0; left: calc(100% + 22px); width: 264px; }
-	.inline-note { position: absolute; left: 0; width: 100%; padding: 9px 11px; border: 1px solid var(--r-line); border-left: 2px solid var(--r-accent); border-radius: 8px; background: var(--r-bg); box-shadow: 0 2px 10px #211e1914; }
+	.inline-note { position: absolute; left: 0; width: 100%; padding: 10px 12px 11px; border: 1px solid var(--r-line); border-radius: 10px; background: color-mix(in srgb, var(--r-bg) 94%, var(--r-soft)); }
+	.inline-note .note-tools { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; opacity: 0; transition: opacity 120ms ease; }
+	.inline-note:hover .note-tools, .inline-note:focus-within .note-tools { opacity: 1; }
+	.inline-note .note-tools button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--r-muted); cursor: pointer; }
+	.inline-note .note-tools button:hover, .inline-note .note-tools button:focus-visible { background: var(--r-soft); color: var(--r-fg); }
+	.inline-note .note-tools svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+	.inline-note .quote { padding-right: 44px; }
 	.inline-note.active-comment { box-shadow: 0 0 0 2px var(--r-accent); }
-	.inline-note .quote { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: var(--r-muted); font: italic 12px/1.45 'Source Serif 4', Georgia, serif; text-align: left; cursor: pointer; }
+	.inline-note .quote { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: var(--r-muted); font: italic 12.5px/1.5 'Source Serif 4', Georgia, serif; text-align: left; cursor: pointer; }
 	.inline-note .quote:hover { color: var(--r-fg); }
-	.inline-note .note-text { margin: 6px 0 0; font-size: 12px; line-height: 1.5; }
-	.inline-note .note-tools { display: flex; gap: 8px; margin-top: 6px; }
-	.inline-note .note-tools button { padding: 2px 6px; border: 1px solid var(--r-line); border-radius: 5px; background: transparent; color: var(--r-fg); font-size: 11px; cursor: pointer; }
-	.inline-note textarea { width: 100%; margin-top: 6px; font: 12px/1.5 system-ui, sans-serif; }
-	.inline-composer blockquote { margin: 0 0 6px; font: italic 12px/1.45 'Source Serif 4', Georgia, serif; color: var(--r-muted); }
-	.inline-composer label { display: block; font-size: 11px; color: var(--r-muted); }
+	.inline-note .note-text { margin: 7px 0 0; color: var(--r-fg); font: 13px/1.55 system-ui, sans-serif; white-space: pre-wrap; }
+	.inline-note textarea { width: 100%; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--r-line); border-radius: 7px; background: var(--r-bg); color: var(--r-fg); font: 13px/1.55 system-ui, sans-serif; resize: vertical; }
+	.inline-composer blockquote { margin: 0 0 7px; padding-right: 0; font: italic 12.5px/1.5 'Source Serif 4', Georgia, serif; color: var(--r-muted); }
+	.inline-composer textarea { margin-top: 0; }
 	.article-layout.notes-open {
 		grid-template-columns: minmax(0, 1fr) 350px;
 	}
