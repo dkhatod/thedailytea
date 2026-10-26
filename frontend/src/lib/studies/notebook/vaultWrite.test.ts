@@ -124,6 +124,30 @@ describe('writing the vault', () => {
 		expect(await readFile(join(dir, 'walking-makes-room-for-thought.md'), 'utf8')).toContain('I keep mine.');
 	});
 
+	it('takes the conflict copy away once you resolve the note', async () => {
+		await writeVault(dir, [note]);
+		await writeFile(join(dir, 'walking-makes-room-for-thought.md'), 'outside edit', 'utf8');
+		const conflicted = await writeVault(dir, [{ ...note, body: 'App version.' }]);
+		const conflictPath = conflicted.conflicts[0].conflictPath;
+		expect(await notes(dir)).toContain(conflictPath);
+
+		const resolved = await writeVault(dir, [{ ...note, body: 'App version.' }], new Map(), false, new Set(['walk']));
+		expect(resolved.resolved).toEqual([conflictPath]);
+		// Nothing left over to confuse you: one note, one file.
+		expect(await notes(dir)).toEqual(['walking-makes-room-for-thought.md']);
+	});
+
+	it('leaves a conflict copy alone until that note is resolved', async () => {
+		await writeVault(dir, [note, { id: 'stop', title: 'A stopping point', body: 'Here.' }]);
+		await writeFile(join(dir, 'walking-makes-room-for-thought.md'), 'outside edit', 'utf8');
+		const conflicted = await writeVault(dir, [{ ...note, body: 'App version.' }, { id: 'stop', title: 'A stopping point', body: 'Here.' }]);
+		const conflictPath = conflicted.conflicts[0].conflictPath;
+
+		// Writing a different note must not sweep away an unresolved conflict.
+		await writeVault(dir, [{ id: 'stop', title: 'A stopping point', body: 'Edited.' }], new Map(), false, new Set(['stop']));
+		expect(await notes(dir)).toContain(conflictPath);
+	});
+
 	it('reports what changed outside the app', async () => {
 		await writeVault(dir, [note]);
 		await writeFile(join(dir, 'walking-makes-room-for-thought.md'), 'outside edit', 'utf8');

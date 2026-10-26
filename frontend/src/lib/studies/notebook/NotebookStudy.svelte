@@ -540,6 +540,11 @@
 			// Offline is not worth an error message.
 		}
 	}
+	/** A short, plain quote of a note, so a choice is not a guess. */
+	function preview(text: string): string {
+		const flat = text.replace(/^---[\s\S]*?---\s*/, '').replace(/\s+/g, ' ').trim();
+		return flat ? (flat.length > 70 ? `${flat.slice(0, 70)}…` : flat) : 'Empty';
+	}
 	async function keepMine(id: string) {
 		vaultChanges = vaultChanges.filter((change) => change.id !== id);
 		await writeToVault([id], [id]);
@@ -721,13 +726,15 @@
 	</header>
 
 	{#if vaultChanges.length}
-		<div class="vault-review" role="region" aria-label="Changed outside the app">
-			<p><strong>{vaultChanges.length}</strong> {vaultChanges.length === 1 ? 'note was' : 'notes were'} changed outside the app.</p>
+		<div class="vault-review" role="region" aria-label="Changed in another app">
+			<p><strong>{vaultChanges.length}</strong> {vaultChanges.length === 1 ? 'note was' : 'notes were'} changed in another app. Pick the version to keep.</p>
 			{#each vaultChanges as change (change.id)}
 				<div class="vault-change">
-					<span>{change.title}</span>
-					<button onclick={() => void keepMine(change.id)}>Keep mine</button>
-					<button onclick={() => takeTheirs(change.id, change.content)}>Take theirs</button>
+					<strong>{change.title}</strong>
+					<span class="vault-version">In this app: {preview(notes.find((note) => note.id === change.id)?.body ?? '')}</span>
+					<span class="vault-version">In the file: {preview(change.content)}</span>
+					<button onclick={() => void keepMine(change.id)}>Keep my version</button>
+					<button onclick={() => takeTheirs(change.id, change.content)}>Use the file’s version</button>
 				</div>
 			{/each}
 		</div>

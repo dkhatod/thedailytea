@@ -87,10 +87,12 @@ export function contentHash(content: string): string {
 export interface VaultIndex {
 	version: 1;
 	files: Record<string, { id: string; hash: string }>;
+	/** Conflict copies we wrote, so resolving a note can take them away again. */
+	conflicts: Record<string, { id: string }>;
 }
 
 export function emptyIndex(): VaultIndex {
-	return { version: 1, files: {} };
+	return { version: 1, files: {}, conflicts: {} };
 }
 
 const FRONTMATTER_ID = /^id:\s*(\S+)\s*$/m;

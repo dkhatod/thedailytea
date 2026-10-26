@@ -15,6 +15,8 @@ export interface VaultResult {
 	written: string[];
 	skipped: string[];
 	removed: string[];
+	/** Conflict copies taken away because you resolved the note. */
+	resolved: string[];
 	/** Incoming versions that could not overwrite a file edited elsewhere. */
 	conflicts: { id: string; title: string; path: string; conflictPath: string }[];
 }
@@ -36,7 +38,7 @@ export function vaultDir(fallback = '../harness-local/vault'): string {
 async function readIndex(dir: string): Promise<VaultIndex> {
 	try {
 		const parsed = JSON.parse(await readFile(join(dir, INDEX_FILE), 'utf8')) as VaultIndex;
-		if (parsed?.version === 1 && parsed.files) return parsed;
+		if (parsed?.version === 1 && parsed.files) return { ...parsed, conflicts: parsed.conflicts ?? {} };
 	} catch {
 		// No index yet: every owned file is adopted by its frontmatter id.
 	}
@@ -91,7 +93,7 @@ export async function writeVault(dir: string, notes: VaultNote[], renames = new 
 	const index = await readIndex(dir);
 	const existing = await readMarkdown(dir);
 	const decisions = decideWrites(notes, existing, index, stamp(), force);
-	const result: VaultResult = { created: [], written: [], skipped: [], removed: [], conflicts: [] };
+	const result: VaultResult = { created: [], written: [], skipped: [], removed: [], resolved: [], conflicts: [] };
 
 	for (const decision of decisions) {
 		const content = rewriteLinks(decision.content, renames);
@@ -103,6 +105,7 @@ export async function writeVault(dir: string, notes: VaultNote[], renames = new 
 		}
 		if (decision.action === 'conflict' && decision.conflictPath) {
 			await writeFile(join(dir, decision.conflictPath), content, 'utf8');
+			index.conflicts[decision.conflictPath] = { id: decision.id };
 			result.conflicts.push({ id: decision.id, title: decision.title, path: decision.path, conflictPath: decision.conflictPath });
 			continue;
 		}
@@ -129,6 +132,15 @@ export async function writeVault(dir: string, notes: VaultNote[], renames = new 
 			delete index.files[file];
 			result.removed.push(file);
 		}
+	}
+
+	// Resolving a note (an intentional overwrite) removes its conflict copies, so
+	// nothing is left behind to confuse you later.
+	for (const [file, entry] of Object.entries(index.conflicts)) {
+		if (!force.has(entry.id)) continue;
+		await unlink(join(dir, file)).catch(() => {});
+		delete index.conflicts[file];
+		result.resolved.push(file);
 	}
 
 	await writeIndex(dir, index);
