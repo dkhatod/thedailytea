@@ -272,5 +272,10 @@
 .context-menu button.danger { color:#a5342a; }
 
 /* One link, both brackets: the markdown rule underlines only [Title] inside. */
-.cm-wikilink { border-radius:2px; box-shadow:inset 0 -1px 0 #2a6df4; color:#2a6df4; }
-.cm-wikilink .cm-link { color:inherit; text-decoration:none; }
+/* The package theme underlines .cm-link with higher cascade priority, and its
+   markdown rule only covers [Title] inside a wikilink. Override deliberately. */
+.cm-wikilink, .cm-wikilink .cm-link, .cm-wikilink.cm-link { color:#2a6df4 !important; text-decoration:none !important; }
+.cm-wikilink { box-shadow:inset 0 -1px 0 #2a6df4; }
+/* The package also underlines the inner [Title] as a markdown link; it sits
+   beside our span, not inside it, so it needs its own rule. */
+.cm-editor .cm-link { color:#2a6df4 !important; text-decoration:none !important; }
