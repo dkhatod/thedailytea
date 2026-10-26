@@ -4,11 +4,21 @@ import Home from './+page.svelte';
 import { load } from './+page.server';
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/server/api', () => ({ apiFetch: api, messageFor: () => 'Unavailable' }));
-function event(path = '/home', session = 'session') {
-	return { url: new URL(`http://localhost${path}`), cookies: { get: () => session }, request: new Request('http://localhost/home'), fetch: vi.fn() } as unknown as Parameters<typeof load>[0];
+function event(path = '/home', session = 'session', pending?: string) {
+	const values = new Map<string, string>([['tdt_session', session]]);
+	if (pending !== undefined) values.set('tdt_pending_delivery', pending);
+	return { url: new URL(`http://localhost${path}`), cookies: { get: (name: string) => values.get(name), delete: vi.fn((name: string) => values.delete(name)) }, request: new Request('http://localhost/home'), fetch: vi.fn() } as unknown as Parameters<typeof load>[0];
 }
 beforeEach(() => api.mockReset());
 describe('newsstand loader', () => {
+	it('consumes pending delivery once, without rearming on a later load', async () => {
+		api.mockResolvedValue({ ok: true, data: { id: 'paper', items: [] } });
+		const request = event('/home', 'session', '1');
+		expect(await load(request)).toMatchObject({ showDelivery: true });
+		expect(request.cookies.delete).toHaveBeenCalledWith('tdt_pending_delivery', { path: '/home' });
+		expect(await load(request)).toMatchObject({ showDelivery: false });
+		expect(request.cookies.delete).toHaveBeenCalledTimes(1);
+	});
 	it('requires a session without reading data', async () => {
 		await expect(load(event('/home', ''))).rejects.toMatchObject({ status: 303, location: '/login' });
 		expect(api).not.toHaveBeenCalled();
@@ -19,7 +29,7 @@ describe('newsstand loader', () => {
 	});
 	it('loads the latest real edition', async () => {
 		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper', name: 'My Tea' } }).mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'edition', number: 7, item_count: 4 }] } });
-		expect(await load(event())).toMatchObject({ paper: { id: 'paper' }, latest: { number: 7 }, error: null });
+		expect(await load(event())).toMatchObject({ paper: { id: 'paper' }, latest: { number: 7 }, error: null, showDelivery: false });
 		expect(api).toHaveBeenLastCalledWith(expect.anything(), '/v1/profiles/paper/editions');
 	});
 	it('keeps an empty shelf distinct from a failed edition lookup', async () => {

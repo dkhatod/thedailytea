@@ -78,7 +78,7 @@ for (const { name, engine } of [{ name: 'Chromium', engine: chromium }, { name: 
 		assert.equal(forecasts, 0, 'Search requires explicit selection');
 		await page.getByRole('button', { name: 'Paris, Île-de-France, France', exact: true }).focus();
 		await page.keyboard.press('Enter');
-		await page.getByText('21°C').waitFor();
+		await page.getByText('70°F').waitFor();
 		assert.equal(await page.getByRole('button', { name: 'Change location', exact: true }).evaluate(element => element === document.activeElement), true, 'City selection transfers removed result focus to Change location');
 		assert.equal(await page.evaluate(() => window.themes.at(-1)), 'clear');
 		const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('dailytea.weather.location.v1') ?? 'null'));
@@ -89,19 +89,19 @@ for (const { name, engine } of [{ name: 'Chromium', engine: chromium }, { name: 
 		const pause = page.getByRole('button', { name: 'Pause weather animation', exact: true });
 		await pause.focus();
 		await page.keyboard.press('Enter');
-		assert.equal(await page.locator('.cloud').evaluate(element => getComputedStyle(element).animationPlayState), 'paused');
+		assert.equal(await page.locator('.cloud').first().evaluate(element => getComputedStyle(element).animationPlayState), 'paused');
 		assert.equal(await page.locator('.particle').first().evaluate(element => getComputedStyle(element).animationPlayState), 'paused');
-		assert.equal(await page.getByText('21°C').count(), 1, 'Pause preserves the observation');
+		assert.equal(await page.getByText('70°F').count(), 1, 'Pause preserves the observation');
 		assert.equal(await page.evaluate(() => window.themes.at(-1)), 'clear');
 		await page.keyboard.press('Enter');
-		assert.equal(await page.locator('.cloud').evaluate(element => getComputedStyle(element).animationPlayState), 'running');
+		assert.equal(await page.locator('.cloud').first().evaluate(element => getComputedStyle(element).animationPlayState), 'running');
 		await page.emulateMedia({ reducedMotion: 'reduce' });
-		assert.equal(await page.locator('.cloud').evaluate(element => getComputedStyle(element).animationName), 'none');
+		assert.equal(await page.locator('.cloud').first().evaluate(element => getComputedStyle(element).animationName), 'none');
 		await page.evaluate(() => window.removePanel());
 		await page.reload();
 		await page.getByRole('button', { name: 'Outside weather', exact: true }).focus();
 		await page.addScriptTag({ content: script });
-		await page.getByText('21°C').waitFor();
+		await page.getByText('70°F').waitFor();
 		assert.equal(forecasts, 2, 'Remembered place fetched once on mount');
 		assert.equal(await page.locator('#outside').evaluate(element => element === document.activeElement), true, 'Restore and forecast completion do not steal outside focus');
 		await page.getByRole('button', { name: 'Change location', exact: true }).focus();
@@ -126,7 +126,7 @@ for (const { name, engine } of [{ name: 'Chromium', engine: chromium }, { name: 
 		await page.waitForTimeout(100);
 		assert.equal(await page.evaluate(() => window.themes.at(-1)), 'neutral');
 		assert.equal(await page.evaluate(() => localStorage.getItem('dailytea.weather.location.v1')), null);
-		assert.equal(await page.getByText('21°C').count(), 0, 'Cleared request cannot restore weather');
+		assert.equal(await page.getByText('70°F').count(), 0, 'Cleared request cannot restore weather');
 		assert.deepEqual(errors, []);
 		console.log(`${name}: opt-in, denied geolocation, explicit city selection, persistence, restore, provider failure, clear/cancellation, callback, keyboard focus, pause/resume, reduced motion passed`);
 	} finally { await browser.close(); }

@@ -1,7 +1,13 @@
 export type WeatherTheme = 'neutral' | 'clear' | 'heat' | 'cloudy' | 'rain' | 'thunder' | 'snow' | 'blizzard' | 'fog' | 'wind';
 export interface WeatherLocation { version: 1; label: string; latitude: number; longitude: number }
 export interface City extends WeatherLocation { id: number }
+/** Provider temperatures stay in Celsius; units are a display preference only. */
 export interface Weather { temperature: number; condition: string; theme: WeatherTheme; observedAt: number }
+export type TemperatureUnit = 'F' | 'C';
+export function formatTemperature(celsius: number, unit: TemperatureUnit = 'F'): string {
+	const temperature = Math.round(unit === 'F' ? celsius * 9 / 5 + 32 : celsius);
+	return `${Object.is(temperature, -0) ? 0 : temperature}°${unit}`;
+}
 export const MAX_AGE_MS = 90 * 60 * 1000;
 export const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 export function isFresh(observedAt: number, now = Date.now()): boolean {

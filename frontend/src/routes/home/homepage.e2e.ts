@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 // Use the real SvelteKit loader and fake-api session, not mocked page data.
 const EDITION = "/papers/00000000-0000-4000-8000-000000000001/editions/2";
 const LOCATION_KEY = "dailytea.weather.location.v1";
+const UNIT_KEY = "dailytea.weather.unit.v1";
 const CITY = "Paris, Île-de-France, France";
 
 const delivery = (page: Page) =>
@@ -10,10 +11,35 @@ const delivery = (page: Page) =>
 const skipButton = (page: Page) =>
   delivery(page).getByRole("button", { name: "Skip →", exact: true });
 
+// Simulate the one-shot post-auth marker; do not mock the home loader.
+async function queueDelivery(page: Page) {
+  await page.context().addCookies([
+    {
+      name: "tdt_pending_delivery",
+      value: "1",
+      domain: "localhost",
+      path: "/home",
+      httpOnly: true,
+      sameSite: "Lax",
+    },
+  ]);
+}
+
 async function skipEntrance(page: Page) {
-  await expect(delivery(page)).toBeVisible();
-  await skipButton(page).click();
-  await expect(delivery(page)).toBeHidden();
+  if (await page.locator(".delivery-scene").count()) {
+    await expect(delivery(page)).toBeVisible();
+    await skipButton(page).click();
+    await expect(delivery(page)).toBeHidden();
+  } else {
+    // Verify a live client control before typing into the weather form.
+    const list = page.getByRole("button", { name: "List", exact: true });
+    await list.click();
+    await expect(list).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Covers", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Covers", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+  }
   await expect(page.locator(".homepage-content")).not.toHaveAttribute(
     "inert",
     "",
@@ -38,10 +64,12 @@ async function expectTheme(page: Page, theme: string) {
     "data-weather",
     theme,
   );
-  await expect(page.locator(".delivery-scene")).toHaveAttribute(
-    "data-wx",
-    theme,
-  );
+  if (await page.locator(".delivery-scene").count()) {
+    await expect(page.locator(".delivery-scene")).toHaveAttribute(
+      "data-wx",
+      theme,
+    );
+  }
 }
 
 async function mockWeather(page: Page) {
@@ -86,7 +114,7 @@ async function selectCity(page: Page) {
   await panel.getByLabel("City name").fill("Paris");
   await panel.getByRole("button", { name: "Search", exact: true }).click();
   await panel.getByRole("button", { name: CITY, exact: true }).click();
-  await expect(panel.getByText("21°C", { exact: true })).toBeVisible();
+  await expect(panel.getByText("70°F", { exact: true })).toBeVisible();
 }
 
 // Keep the obsolete forecast deliverable even after AbortController.abort().
@@ -152,9 +180,9 @@ test("covers and list link to the real latest canonical edition @smoke", async (
   page,
 }) => {
   await page.goto("/home");
-  // Dismissing the entrance confirms hydration before changing the view.
+  // Ordinary authenticated fixture visits do not queue a delivery.
   await skipEntrance(page);
-  await openWeather(page);
+  await expect(page.locator(".delivery-scene")).toHaveCount(0);
   const covers = page.getByRole("button", { name: "Covers", exact: true });
   const list = page.getByRole("button", { name: "List", exact: true });
   await expect(covers).toHaveAttribute("aria-pressed", "true");
@@ -238,7 +266,7 @@ test("weather is opt-in, explicitly selected, remembered and cleared on the home
   expect(requests.forecasts).toBe(0);
   await expectTheme(page, "neutral");
   await panel.getByRole("button", { name: CITY, exact: true }).click();
-  await expect(panel.getByText("21°C", { exact: true })).toBeVisible();
+  await expect(panel.getByText("70°F", { exact: true })).toBeVisible();
   await expectTheme(page, "rain");
   expect(
     await page.evaluate(
@@ -249,7 +277,7 @@ test("weather is opt-in, explicitly selected, remembered and cleared on the home
   await page.reload();
   await skipEntrance(page);
   await openWeather(page);
-  await expect(panel.getByText("21°C", { exact: true })).toBeVisible();
+  await expect(panel.getByText("70°F", { exact: true })).toBeVisible();
   await expectTheme(page, "rain");
   expect(requests.forecasts).toBe(2);
   expect(requests.searches).toBe(1);
@@ -284,7 +312,7 @@ test("weather provider failure resets both homepage themes without blocking the 
   await openWeather(page);
   const panel = page.getByRole("region", { name: "Local weather" });
   await expect(panel.getByText(/Current weather is unavailable/)).toBeVisible();
-  await expect(panel.getByText("21°C", { exact: true })).toHaveCount(0);
+  await expect(panel.getByText("70°F", { exact: true })).toHaveCount(0);
   await expectTheme(page, "neutral");
   await expect(
     page.getByRole("link", {
@@ -296,7 +324,7 @@ test("weather provider failure resets both homepage themes without blocking the 
   await panel
     .getByRole("button", { name: "Retry weather", exact: true })
     .click();
-  await expect(panel.getByText("21°C", { exact: true })).toBeVisible();
+  await expect(panel.getByText("70°F", { exact: true })).toBeVisible();
   await expectTheme(page, "rain");
 });
 
@@ -357,7 +385,7 @@ test("clearing a pending forecast cannot restore weather or storage", async ({
     .click();
   await forecast.release();
   await expectTheme(page, "neutral");
-  await expect(panel.getByText("21°C", { exact: true })).toHaveCount(0);
+  await expect(panel.getByText("70°F", { exact: true })).toHaveCount(0);
   await expect(
     panel.getByText("A little weather with your paper?", { exact: true }),
   ).toBeVisible();
@@ -409,14 +437,14 @@ test("a late forecast for A cannot overwrite selected city B", async ({
   await panel
     .getByRole("button", { name: "London, United Kingdom", exact: true })
     .click();
-  await expect(panel.getByText("12°C", { exact: true })).toBeVisible();
+  await expect(panel.getByText("54°F", { exact: true })).toBeVisible();
   await expectTheme(page, "clear");
   await forecast.release();
-  await expect(panel.getByText("12°C", { exact: true })).toBeVisible();
+  await expect(panel.getByText("54°F", { exact: true })).toBeVisible();
   await expect(
     panel.getByText(/London, United Kingdom · Observed/),
   ).toBeVisible();
-  await expect(panel.getByText("21°C", { exact: true })).toHaveCount(0);
+  await expect(panel.getByText("70°F", { exact: true })).toHaveCount(0);
   await expectTheme(page, "clear");
   expect(
     await page.evaluate(
@@ -460,7 +488,7 @@ test("pausing backdrop effects keeps the weather observation visible", async ({
   await expect(
     page
       .getByRole("region", { name: "Local weather" })
-      .getByText("21°C", { exact: true }),
+      .getByText("70°F", { exact: true }),
   ).toBeVisible();
   await expectTheme(page, "rain");
   await page.keyboard.press("Enter");
@@ -501,16 +529,681 @@ test("weather keyboard selection and change preserve useful focus", async ({
     name: "Change location",
     exact: true,
   });
-  await expect(panel.getByText("21°C", { exact: true })).toBeVisible();
+  await expect(panel.getByText("70°F", { exact: true })).toBeVisible();
   await expect(change).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(input).toBeFocused();
 });
 
+test("saved weather appears in the closed top-right chip and fits a mobile viewport", async ({
+  page,
+}) => {
+  const requests = await mockWeather(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.addInitScript(
+    ({ key, city }) =>
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          version: 1,
+          label: city,
+          latitude: 48.86,
+          longitude: 2.35,
+        }),
+      ),
+    { key: LOCATION_KEY, city: CITY },
+  );
+  await page.goto("/home");
+  const details = page.locator("details.weather-settings");
+  const chip = details.locator("summary.wxchip");
+  await expect(chip).toHaveAccessibleName(
+    `Local weather: 70°F, Light rain, ${CITY}. Change location`,
+  );
+  await expect(chip).toContainText("70°F · Light rain");
+  await expect(chip).not.toContainText(CITY);
+  await expect(chip.locator("svg")).toBeVisible();
+  await expect(details).not.toHaveAttribute("open", "");
+  await expect(
+    page.getByRole("region", { name: "Local weather" }),
+  ).toBeHidden();
+  await expectTheme(page, "rain");
+  expect(requests.forecasts).toBe(1);
+  expect(requests.searches).toBe(0);
+  const bounds = (await chip.boundingBox())!;
+  const dateline = (await page.locator(".dateline").boundingBox())!;
+  expect(bounds.x).toBeGreaterThan(720);
+  expect(
+    Math.abs(bounds.x + bounds.width - dateline.x - dateline.width),
+  ).toBeLessThanOrEqual(2);
+  expect(bounds.y).toBeGreaterThanOrEqual(dateline.y);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(
+    dateline.y + dateline.height,
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(chip).toBeVisible();
+  const mobile = (await chip.boundingBox())!;
+  expect(mobile.x).toBeGreaterThanOrEqual(0);
+  expect(mobile.x + mobile.width).toBeLessThanOrEqual(375);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(375);
+  await openWeather(page);
+  await expect(page.locator(".location-meta")).toContainText(CITY);
+  await expect(page.locator(".location-meta")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Clear location", exact: true })
+    .click();
+  await expect(chip).toHaveAccessibleName("Local weather: set location");
+  await expect(chip).toHaveText("Local weather · Set location");
+  await expect(chip).not.toContainText(CITY);
+  await expectTheme(page, "neutral");
+  await selectCity(page);
+  await expect(chip).toContainText("70°F · Light rain");
+  requests.fail = true;
+  await page.reload();
+  await openWeather(page);
+  await expect(page.getByText(/Current weather is unavailable/)).toBeVisible();
+  await expect(chip).toHaveAccessibleName("Local weather: set location");
+  await expect(chip).toHaveText("Local weather · Set location");
+  await expect(chip).not.toContainText(CITY);
+  await expectTheme(page, "neutral");
+});
+
+test("temperature defaults to Fahrenheit and keyboard toggles update panel and chip without fetching", async ({
+  page,
+  browserName,
+}) => {
+  const requests = await mockWeather(page);
+  await page.goto("/home");
+  await skipEntrance(page);
+  await openWeather(page);
+  const panel = page.getByRole("region", { name: "Local weather" });
+  const group = panel.getByRole("group", {
+    name: "Temperature unit",
+    exact: true,
+  });
+  const fahrenheit = group.getByRole("button", {
+    name: "Fahrenheit",
+    exact: true,
+  });
+  const celsius = group.getByRole("button", { name: "Celsius", exact: true });
+  await expect(fahrenheit).toHaveAttribute("aria-pressed", "true");
+  await expect(celsius).toHaveAttribute("aria-pressed", "false");
+  expect(requests.forecasts + requests.searches).toBe(0);
+  await selectCity(page);
+  const chip = page.locator("summary.wxchip");
+  await expect(chip).toContainText("70°F · Light rain");
+  await expect(chip).toHaveAccessibleName(
+    `Local weather: 70°F, Light rain, ${CITY}. Change location`,
+  );
+  const storedLocation = await page.evaluate(
+    (key) => localStorage.getItem(key),
+    LOCATION_KEY,
+  );
+  // Enter/Space exercise the native buttons; Tab must reach the other segment.
+  await fahrenheit.focus();
+  await page.keyboard.press(
+    browserName === "webkit" && process.platform === "darwin"
+      ? "Alt+Tab"
+      : "Tab",
+  );
+  await expect(celsius).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(celsius).toBeFocused();
+  await expect(celsius).toHaveAttribute("aria-pressed", "true");
+  await expect(fahrenheit).toHaveAttribute("aria-pressed", "false");
+  await expect(panel.getByText("21°C", { exact: true })).toBeVisible();
+  await expect(panel.getByText("70°F", { exact: true })).toHaveCount(0);
+  await expect(chip).toContainText("21°C · Light rain");
+  await expect(chip).toHaveAccessibleName(
+    `Local weather: 21°C, Light rain, ${CITY}. Change location`,
+  );
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), UNIT_KEY),
+  ).toBe("C");
+  expect(requests.forecasts).toBe(1);
+  expect(requests.searches).toBe(1);
+  await page.keyboard.press(
+    browserName === "webkit" && process.platform === "darwin"
+      ? "Alt+Shift+Tab"
+      : "Shift+Tab",
+  );
+  await expect(fahrenheit).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(fahrenheit).toHaveAttribute("aria-pressed", "true");
+  await expect(celsius).toHaveAttribute("aria-pressed", "false");
+  await expect(panel.getByText("70°F", { exact: true })).toBeVisible();
+  await expect(chip).toContainText("70°F · Light rain");
+  await expect(chip).toHaveAccessibleName(
+    `Local weather: 70°F, Light rain, ${CITY}. Change location`,
+  );
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), UNIT_KEY),
+  ).toBe("F");
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), LOCATION_KEY),
+  ).toBe(storedLocation);
+  expect(requests.forecasts).toBe(1);
+  expect(requests.searches).toBe(1);
+});
+
+test("temperature preference persists through reload and navigation independently of location", async ({
+  page,
+}) => {
+  const requests = await mockWeather(page);
+  await page.goto("/home");
+  await skipEntrance(page);
+  await openWeather(page);
+  await selectCity(page);
+  const panel = page.getByRole("region", { name: "Local weather" });
+  const celsius = panel
+    .getByRole("group", { name: "Temperature unit", exact: true })
+    .getByRole("button", { name: "Celsius", exact: true });
+  await celsius.click();
+  await expect(panel.getByText("21°C", { exact: true })).toBeVisible();
+  await page.reload();
+  const chip = page.locator("summary.wxchip");
+  await expect(chip).toContainText("21°C · Light rain");
+  await openWeather(page);
+  await expect(celsius).toHaveAttribute("aria-pressed", "true");
+  expect(requests.forecasts).toBe(2);
+  await panel
+    .getByRole("button", { name: "Clear location", exact: true })
+    .click();
+  await expect(chip).toHaveAccessibleName("Local weather: set location");
+  await expect(celsius).toHaveAttribute("aria-pressed", "true");
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), LOCATION_KEY),
+  ).toBeNull();
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), UNIT_KEY),
+  ).toBe("C");
+  await page.locator("summary.wxchip").click();
+  await page
+    .getByRole("navigation", { name: "Primary" })
+    .getByRole("link", { name: "Sources", exact: true })
+    .click();
+  await expect(page).toHaveURL("/sources");
+  await page.goBack();
+  await expect(page).toHaveURL("/home");
+  await openWeather(page);
+  await expect(celsius).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    panel.getByText("A little weather with your paper?", { exact: true }),
+  ).toBeVisible();
+  expect(requests.forecasts).toBe(2);
+  await page.reload();
+  await openWeather(page);
+  await expect(celsius).toHaveAttribute("aria-pressed", "true");
+  expect(requests.forecasts).toBe(2);
+  // A newly selected place still uses the independently remembered unit.
+  await panel.getByLabel("City name").fill("Paris");
+  await panel.getByRole("button", { name: "Search", exact: true }).click();
+  await panel.getByRole("button", { name: CITY, exact: true }).click();
+  await expect(panel.getByText("21°C", { exact: true })).toBeVisible();
+  await expect(chip).toHaveAccessibleName(
+    `Local weather: 21°C, Light rain, ${CITY}. Change location`,
+  );
+  expect(requests.forecasts).toBe(3);
+});
+
+// Values are provider-native Celsius and km/h, independent of the display unit.
+const backdropCases = [
+  {
+    theme: "clear",
+    code: 0,
+    temperature: 21,
+    wind: 5,
+    paper: "#f6f2ea",
+    clouds: 0,
+    particles: 0,
+    fog: 0,
+    leaves: 0,
+    snow: 0,
+  },
+  {
+    theme: "cloudy",
+    code: 3,
+    temperature: 21,
+    wind: 5,
+    paper: "#eeebe4",
+    clouds: 5,
+    particles: 0,
+    fog: 0,
+    leaves: 0,
+    snow: 0,
+  },
+  {
+    theme: "rain",
+    code: 61,
+    temperature: 21,
+    wind: 5,
+    paper: "#eeebe4",
+    clouds: 5,
+    particles: 80,
+    fog: 0,
+    leaves: 0,
+    snow: 0,
+  },
+  {
+    theme: "snow",
+    code: 73,
+    temperature: -2,
+    wind: 5,
+    paper: "#f1f4f5",
+    clouds: 0,
+    particles: 60,
+    fog: 0,
+    leaves: 0,
+    snow: 1,
+  },
+  {
+    theme: "fog",
+    code: 45,
+    temperature: 10,
+    wind: 5,
+    paper: "#eeeee8",
+    clouds: 0,
+    particles: 0,
+    fog: 3,
+    leaves: 0,
+    snow: 0,
+  },
+  {
+    theme: "wind",
+    code: 0,
+    temperature: 21,
+    wind: 45,
+    paper: "#efede5",
+    clouds: 3,
+    particles: 26,
+    fog: 0,
+    leaves: 12,
+    snow: 0,
+  },
+  {
+    theme: "thunder",
+    code: 95,
+    temperature: 21,
+    wind: 5,
+    paper: "#e8e8e3",
+    clouds: 6,
+    particles: 140,
+    fog: 0,
+    leaves: 0,
+    snow: 0,
+  },
+  {
+    theme: "blizzard",
+    code: 73,
+    temperature: -2,
+    wind: 55,
+    paper: "#f1f4f5",
+    clouds: 0,
+    particles: 170,
+    fog: 0,
+    leaves: 0,
+    snow: 1,
+  },
+  {
+    theme: "heat",
+    code: 0,
+    temperature: 35,
+    wind: 5,
+    paper: "#f6e6c8",
+    clouds: 0,
+    particles: 0,
+    fog: 0,
+    leaves: 0,
+    snow: 0,
+  },
+];
+
+const iconPaths: Record<string, string[]> = {
+  clear: [
+    "M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5",
+  ],
+  heat: ["M12 3v11", "M16 6h3M16 9h2"],
+  thunder: [
+    "M7 13a4 4 0 010-8 5 5 0 019.5 1A3.5 3.5 0 0116.5 13z",
+    "M12 13l-2 4h3l-2 4",
+  ],
+  snow: ["M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"],
+  blizzard: ["M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9", "M2 12h3M19 12h3"],
+  fog: ["M4 9h16M6 13h12M4 17h16"],
+  wind: ["M3 9h11a3 3 0 10-3-3M3 14h15a3 3 0 11-3 3"],
+  rain: [
+    "M7 14a4 4 0 010-8 5 5 0 019.5 1A3.5 3.5 0 0116.5 14z",
+    "M8 17l-1 3M12 17l-1 3M16 17l-1 3",
+  ],
+  cloudy: ["M7 18a4 4 0 010-8 5 5 0 019.5 1A3.5 3.5 0 0116.5 18z"],
+};
+
+for (const weather of backdropCases) {
+  test(`${weather.theme} backdrop: viewport layers, palette, pause and reduced motion`, async ({
+    page,
+    browserName,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.addInitScript(
+      ({ key, city }) =>
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            version: 1,
+            label: city,
+            latitude: 48.86,
+            longitude: 2.35,
+          }),
+        ),
+      { key: LOCATION_KEY, city: CITY },
+    );
+    await page.route("https://api.open-meteo.com/**", (route) =>
+      route.fulfill({
+        json: {
+          current: {
+            temperature_2m: weather.temperature,
+            weather_code: weather.code,
+            wind_speed_10m: weather.wind,
+            time: Math.floor(Date.now() / 1000),
+          },
+        },
+      }),
+    );
+    await page.goto("/home");
+    await expectTheme(page, weather.theme);
+    const backdrop = page.locator(".backdrop");
+    const newsstand = page.locator(".newsstand");
+    await expect(newsstand).toHaveAttribute("data-weather", weather.theme);
+    expect(
+      await newsstand.evaluate((element) =>
+        getComputedStyle(element).getPropertyValue("--home-paper").trim(),
+      ),
+    ).toBe(weather.paper);
+    await expect(backdrop.locator(".wash")).not.toHaveCSS(
+      "background-image",
+      "none",
+    );
+    await expect(backdrop).toHaveCSS("position", "fixed");
+    await expect(backdrop).toHaveCSS("z-index", "0");
+    await expect(page.locator(".page")).toHaveCSS("z-index", "2");
+    await expect(backdrop).toHaveAttribute("aria-hidden", "true");
+    await expect(backdrop.locator(".cloud")).toHaveCount(weather.clouds);
+    await expect(backdrop.locator(".particle")).toHaveCount(weather.particles);
+    await expect(backdrop.locator(".fogband")).toHaveCount(weather.fog);
+    await expect(backdrop.locator(".leaf")).toHaveCount(weather.leaves);
+    await expect(backdrop.locator(".ground-snow")).toHaveCount(weather.snow);
+    const icon = page.locator("summary.wxchip svg");
+    await expect(icon).toBeVisible();
+    expect(
+      await icon
+        .locator("path")
+        .evaluateAll((paths) => paths.map((path) => path.getAttribute("d"))),
+    ).toEqual(iconPaths[weather.theme]);
+    await expect(icon.locator("circle")).toHaveCount(
+      ["clear", "heat"].includes(weather.theme) ? 1 : 0,
+    );
+    if (["rain", "thunder", "snow", "blizzard"].includes(weather.theme)) {
+      const durations = await backdrop
+        .locator(".particle")
+        .evaluateAll((elements) =>
+          elements.map((element) =>
+            parseFloat(getComputedStyle(element).animationDuration),
+          ),
+        );
+      const [minimum, maximum] =
+        weather.theme === "snow"
+          ? [7, 13]
+          : weather.theme === "blizzard"
+            ? [1.4, 3]
+            : [0.55, 1];
+      expect(Math.min(...durations)).toBeGreaterThanOrEqual(minimum);
+      expect(Math.max(...durations)).toBeLessThanOrEqual(maximum);
+      expect(new Set(durations).size).toBeGreaterThan(10);
+      await expect(backdrop.locator(".particle").first()).toHaveCSS(
+        "animation-name",
+        weather.theme === "snow"
+          ? /(?:^|-)weather-snow$/
+          : weather.theme === "blizzard"
+            ? /(?:^|-)weather-blow$/
+            : /(?:^|-)weather-fall$/,
+      );
+    }
+    if (weather.snow) {
+      await expect(backdrop.locator(".ground-snow")).toHaveCSS(
+        "height",
+        weather.theme === "blizzard" ? "120px" : "70px",
+      );
+    }
+    if (weather.theme === "blizzard") {
+      const lastTransform = await backdrop
+        .locator(".particle")
+        .first()
+        .evaluate(
+          (element) =>
+            (element.getAnimations()[0].effect as KeyframeEffect)
+              .getKeyframes()
+              .at(-1)?.transform,
+        );
+      // Chromium resolves viewport units here; WebKit preserves their spelling.
+      // Both describe the original -45vw, +110vh diagonal at 1440 × 1000.
+      expect([
+        "translate(-648px, 1100px)",
+        "translate(-45vw, 110vh)",
+      ]).toContain(lastTransform);
+    }
+    if (weather.theme === "wind") {
+      expect(
+        await backdrop
+          .locator(".leaf")
+          .evaluateAll(
+            (elements) =>
+              new Set(
+                elements.map(
+                  (element) => getComputedStyle(element).backgroundColor,
+                ),
+              ).size,
+          ),
+      ).toBe(3);
+    }
+    const lightning = backdrop.locator(".lightning, .lightning-glow");
+    await expect(lightning).toHaveCount(weather.theme === "thunder" ? 2 : 0);
+    if (weather.theme === "thunder") {
+      for (const layer of await lightning.all()) {
+        await expect(layer).toHaveCSS("animation-duration", "9s");
+        await expect(layer).toHaveCSS(
+          "animation-timing-function",
+          "ease-in-out",
+        );
+        const offsets = await layer.evaluate((element) =>
+          (element.getAnimations()[0].effect as KeyframeEffect)
+            .getKeyframes()
+            .map((frame) => frame.offset),
+        );
+        expect(offsets).toEqual([0, 0.55, 0.76, 1]);
+      }
+    }
+    expect(
+      await backdrop
+        .locator("*")
+        .evaluateAll((elements) =>
+          elements.every(
+            (element) => getComputedStyle(element).pointerEvents === "none",
+          ),
+        ),
+    ).toBe(true);
+    await expect(backdrop).toHaveCSS("pointer-events", "none");
+    const effects = backdrop.locator(
+      ".cloud, .particle, .fogband, .leaf, .lightning, .lightning-glow",
+    );
+    const pause = page.getByRole("button", {
+      name: "Pause weather animation",
+      exact: true,
+    });
+    const animated =
+      weather.clouds + weather.particles + weather.fog + weather.leaves > 0;
+    if (animated) {
+      await expect(pause).toHaveCSS("position", "fixed");
+      const control = (await pause.boundingBox())!;
+      expect(control.x + control.width).toBeGreaterThan(1400);
+      expect(control.y + control.height).toBeGreaterThan(970);
+      const before = await page.locator(".page").boundingBox();
+      await pause.click();
+      await expect(backdrop).toHaveAttribute("data-paused", "true");
+      expect(
+        await effects.evaluateAll((elements) =>
+          elements.every(
+            (element) =>
+              getComputedStyle(element).animationPlayState === "paused",
+          ),
+        ),
+      ).toBe(true);
+      expect(await page.locator(".page").boundingBox()).toEqual(before);
+      await expect(page.locator("summary.wxchip")).toContainText("°F");
+      await page
+        .getByRole("button", { name: "Resume weather animation", exact: true })
+        .click();
+      expect(
+        await effects.evaluateAll((elements) =>
+          elements.every(
+            (element) =>
+              getComputedStyle(element).animationPlayState === "running",
+          ),
+        ),
+      ).toBe(true);
+    } else {
+      await expect(pause).toHaveCount(0);
+    }
+    if (
+      browserName === "chromium" &&
+      ["clear", "rain", "snow", "thunder", "blizzard"].includes(weather.theme)
+    ) {
+      await page.evaluate(() => document.fonts.ready);
+      if (["thunder", "blizzard"].includes(weather.theme)) {
+        // Capture the storm in motion; thunder's gradual glow peaks at 76%.
+        await backdrop.evaluate((element) => {
+          for (const animation of element.getAnimations({ subtree: true })) {
+            animation.currentTime = 6840;
+          }
+        });
+      }
+      await page.screenshot({
+        path: `test-results/weather-background-${weather.theme}.png`,
+      });
+    }
+    await page.setViewportSize({ width: 1440, height: 700 });
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(await backdrop.boundingBox()).toEqual({
+      x: 0,
+      y: 0,
+      width: 1440,
+      height: 700,
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expectTheme(page, weather.theme);
+    expect(
+      await effects.evaluateAll((elements) =>
+        elements.every((element) => {
+          const style = getComputedStyle(element);
+          // Hidden particles may retain a theme-specific animation name;
+          // visible clouds/fog must be static, and hidden motifs cannot animate.
+          return style.display === "none" || style.animationName === "none";
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      await backdrop
+        .locator(".particle, .leaf, .lightning, .lightning-glow")
+        .evaluateAll((elements) =>
+          elements.every(
+            (element) => getComputedStyle(element).display === "none",
+          ),
+        ),
+    ).toBe(true);
+    await expect(pause).toBeHidden();
+    await expect(backdrop.locator(".wash")).not.toHaveCSS(
+      "background-image",
+      "none",
+    );
+    // Native links must stay usable above every motif, including after scrolling.
+    await page
+      .getByRole("link", {
+        name: "Read Popup test paper, edition 2",
+        exact: true,
+      })
+      .click();
+    await expect(page).toHaveURL(EDITION);
+  });
+}
+
+for (const weather of backdropCases.filter(({ theme }) =>
+  ["clear", "thunder", "blizzard"].includes(theme),
+)) {
+  test(`${weather.theme} post-auth delivery uses only the matching bicycle, raft or plow rig`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.addInitScript(
+      ({ key, city }) =>
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            version: 1,
+            label: city,
+            latitude: 48.86,
+            longitude: 2.35,
+          }),
+        ),
+      { key: LOCATION_KEY, city: CITY },
+    );
+    await page.route("https://api.open-meteo.com/**", (route) =>
+      route.fulfill({
+        json: {
+          current: {
+            temperature_2m: weather.temperature,
+            weather_code: weather.code,
+            wind_speed_10m: weather.wind,
+            time: Math.floor(Date.now() / 1000),
+          },
+        },
+      }),
+    );
+    await queueDelivery(page);
+    await page.goto("/home");
+    await expect(delivery(page)).toBeVisible();
+    await expectTheme(page, weather.theme);
+    const selected =
+      weather.theme === "thunder"
+        ? "rig-raft"
+        : weather.theme === "blizzard"
+          ? "rig-plow"
+          : "rig-bike";
+    for (const rig of ["rig-bike", "rig-raft", "rig-plow"]) {
+      await expect(page.locator(`.delivery-scene .${rig}`)).toHaveCSS(
+        "display",
+        rig === selected ? "block" : "none",
+      );
+    }
+    await expect(page.locator(`.delivery-scene .${selected}`)).toBeVisible();
+    await skipEntrance(page);
+    await expect(
+      page.getByRole("link", {
+        name: "Read Popup test paper, edition 2",
+        exact: true,
+      }),
+    ).toHaveAttribute("href", EDITION);
+  });
+}
+
 test("fullscreen delivery covers the viewport with bottom skip and an inert homepage", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
+  await queueDelivery(page);
   await page.goto("/home");
   await expect(delivery(page)).toBeVisible();
   await expect(delivery(page)).toHaveAttribute("aria-modal", "true");
@@ -545,6 +1238,7 @@ test("fullscreen delivery covers the viewport with bottom skip and an inert home
 test("delivery preserves original rider, throw and unfold keyframe timing", async ({
   page,
 }) => {
+  await queueDelivery(page);
   await page.goto("/home");
   await expect(delivery(page)).toBeVisible();
   const expected = [
@@ -584,6 +1278,7 @@ test("delivery naturally unfolds at 4.7 seconds then fades for 0.7 seconds", asy
   page,
 }) => {
   await page.clock.install();
+  await queueDelivery(page);
   await page.goto("/home");
   await expect(delivery(page)).toBeVisible();
   await page.clock.pauseAt(new Date());
@@ -609,30 +1304,43 @@ test("delivery naturally unfolds at 4.7 seconds then fades for 0.7 seconds", asy
   ).toHaveAttribute("aria-pressed", "true");
 });
 
-test("each home visit, reload and same-route navigation starts a fresh entrance", async ({
+test("post-auth delivery marker is consumed once, not replayed by Home, reload or back", async ({
   page,
 }) => {
+  await queueDelivery(page);
   await page.goto("/home");
+  await expect(delivery(page)).toBeVisible();
+  expect(
+    (await page.context().cookies()).some(
+      (cookie) => cookie.name === "tdt_pending_delivery",
+    ),
+  ).toBe(false);
   await skipEntrance(page);
   await page.reload();
-  await skipEntrance(page);
-  await page
-    .getByRole("navigation", { name: "Primary" })
-    .getByRole("link", { name: "Sources", exact: true })
-    .click();
-  await expect(page).toHaveURL("/sources");
-  await page.goto("/home");
+  await expect(page.locator(".delivery-scene")).toHaveCount(0);
   await skipEntrance(page);
   await page
     .getByRole("navigation", { name: "Primary" })
     .getByRole("link", { name: "Home", exact: true })
     .click();
+  await expect(page.locator(".delivery-scene")).toHaveCount(0);
+  await page
+    .getByRole("navigation", { name: "Primary" })
+    .getByRole("link", { name: "Sources", exact: true })
+    .click();
+  await expect(page).toHaveURL("/sources");
+  await page.goBack();
+  await expect(page).toHaveURL("/home");
+  await expect(page.locator(".delivery-scene")).toHaveCount(0);
+  await page.goto("/home");
+  await expect(page.locator(".delivery-scene")).toHaveCount(0);
   await skipEntrance(page);
 });
 
 test("Tab stays on skip, Escape and keyboard skip restore focus to the homepage", async ({
   page,
 }) => {
+  await queueDelivery(page);
   await page.goto("/home");
   await expect(delivery(page)).toBeVisible();
   await page.keyboard.press("Tab");
@@ -646,6 +1354,7 @@ test("Tab stays on skip, Escape and keyboard skip restore focus to the homepage"
   await expect(
     page.getByRole("heading", { name: "The Daily Tea", exact: true }),
   ).toBeFocused();
+  await queueDelivery(page);
   await page.reload();
   await expect(delivery(page)).toBeVisible();
   await page.keyboard.press("Tab");
@@ -658,6 +1367,7 @@ test("Tab stays on skip, Escape and keyboard skip restore focus to the homepage"
 
 test("reduced motion bypasses the entrance entirely", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await queueDelivery(page);
   await page.goto("/home");
   // A working hydrated view toggle proves this is not just the pre-mount state.
   await page.getByRole("button", { name: "List", exact: true }).click();
@@ -682,6 +1392,7 @@ test.describe("homepage without JavaScript", () => {
   test("the entrance does not block the canonical edition or sources", async ({
     page,
   }) => {
+    await queueDelivery(page);
     await page.goto("/home");
     await expect(delivery(page)).toBeHidden();
     await expect(page.locator(".homepage-content")).not.toHaveAttribute(

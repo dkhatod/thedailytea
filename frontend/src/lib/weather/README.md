@@ -25,7 +25,10 @@
 </style>
 ```
 
-`WeatherPanel` has one optional prop: `onweather?: (theme: WeatherTheme) => void`.
+`WeatherPanel` accepts optional callback props:
+- `onweather?: (theme: WeatherTheme) => void`
+- `onobservation?: (observation: { weather: Weather; place: WeatherLocation } | null) => void`
+- `onunit?: (unit: TemperatureUnit) => void`
 It is a callback prop, not a DOM/custom event. `WeatherTheme` is also re-exported
 from the component module. The union is `neutral | clear | heat | cloudy | rain |
 thunder | snow | blizzard | fog | wind`.
@@ -36,11 +39,19 @@ failure, when the observation expires, and on unmount. A successful observation
 calls back with its mapped theme (unknown provider codes map to `neutral`).
 
 `WeatherBackdrop` has one optional prop: `theme?: WeatherTheme`, default
-`neutral`. Put it before relatively positioned page content inside a positioned
-container. Its decorative absolute layer is hidden from accessibility APIs,
-ignores pointer events, and has no lightning/flashing. A visible, keyboard-accessible
-Pause/Resume weather animation button sits outside that layer in normal flow for
-animated themes. It pauses all decorative motion without changing the observation
+`neutral`. Put it before relatively positioned page content inside an isolated
+container. Its fixed, viewport-wide decorative layer sits at z-index 0; the page
+content should sit above it (the homepage uses z-index 2). It is hidden from
+accessibility APIs and ignores pointer events. Thunder uses a gradual nine-second
+lightning glow/bolt instead of the mockup's rapid full-screen flashes. The
+mockup-derived motifs include sunlight, drifting clouds, rain, falling snow and
+drifts, fog bands, wind streaks and leaves. Counts and intensity follow the mockup:
+80 rain versus 140 thunder drops, 60 snow versus 170 blizzard flakes, 7–13-second
+snowfall versus 1.4–3-second diagonal blizzard travel, three fog bands, 26 wind
+gusts and 12 colored leaves. All animated motifs pause together and are static
+or hidden under reduced motion. A compact, keyboard-accessible
+Pause/Resume control is fixed at the bottom right for animated themes, so weather
+changes do not shift the page layout. It pauses all decorative motion without changing the observation
 or theme callback. Pause state is local to the component and survives theme changes.
 Under reduced motion decoration stays static and the unnecessary pause control is
 hidden. Do not put the entire component inside an `aria-hidden` or pointer-disabled
@@ -60,8 +71,14 @@ attributes are changed. Panel background can be customized with
 - Direct, credential-free requests only to fixed Open-Meteo origins; no backend,
   account, logging, cookies, or application URL changes. Provider requests contain
   the city query or rounded coordinates, as explained before opt-in.
-- Only `{ version: 1, label, latitude, longitude }` is persisted under
+- Location `{ version: 1, label, latitude, longitude }` is persisted under
   `dailytea.weather.location.v1`; coordinates are rounded to two decimals.
+- Display units default to Fahrenheit. The compact °F/°C toggle saves `F` or `C`
+  separately under `dailytea.weather.unit.v1`. `onunit` reports restoration and
+  changes so the parent can format its weather chip consistently. Use the shared
+  `formatTemperature` helper; provider data and theme thresholds stay in Celsius.
+  Switching units does not fetch weather. Clearing the place keeps the unit choice.
+  Invalid or inaccessible unit storage defaults to Fahrenheit.
 - A restored/selected place triggers one forecast request, with a ten-second
   timeout. No polling, watch, or automatic retry. Search requires submit; choosing
   a result requires a separate button activation.

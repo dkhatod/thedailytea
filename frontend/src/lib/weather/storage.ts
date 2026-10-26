@@ -1,6 +1,13 @@
-import { locationRecord, type WeatherLocation } from './weather';
+import { locationRecord, type TemperatureUnit, type WeatherLocation } from './weather';
 export const STORAGE_KEY = 'dailytea.weather.location.v1';
+export const UNIT_STORAGE_KEY = 'dailytea.weather.unit.v1';
 export type LocationStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export function loadTemperatureUnit(storage: LocationStorage): TemperatureUnit {
+	try { return storage.getItem(UNIT_STORAGE_KEY) === 'C' ? 'C' : 'F'; } catch { return 'F'; }
+}
+export function saveTemperatureUnit(storage: LocationStorage, unit: TemperatureUnit): boolean {
+	try { storage.setItem(UNIT_STORAGE_KEY, unit); return true; } catch { return false; }
+}
 export function parseLocation(raw: string | null): WeatherLocation | null {
 	try {
 		if (!raw || raw.length > 1000) return null;

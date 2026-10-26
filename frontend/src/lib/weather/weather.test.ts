@@ -1,12 +1,39 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { coordinatesValid, isFresh, locationRecord, MAX_AGE_MS, parseWeather, weatherTheme } from './weather';
-import { loadLocation, parseLocation, saveLocation, STORAGE_KEY } from './storage';
+import { coordinatesValid, formatTemperature, isFresh, locationRecord, MAX_AGE_MS, parseWeather, weatherTheme } from './weather';
+import { loadLocation, loadTemperatureUnit, parseLocation, saveLocation, saveTemperatureUnit, STORAGE_KEY, UNIT_STORAGE_KEY } from './storage';
 import { fetchWeather, parseCities, REQUEST_TIMEOUT_MS, searchCities } from './provider';
 
 const now = Date.now();
 const current = { temperature_2m: 20, weather_code: 0, wind_speed_10m: 10, time: Math.floor(now / 1000) };
 const place = locationRecord('Blacksburg, Virginia, United States', 37.2296, -80.4139);
 afterEach(() => { vi.useRealTimers(); });
+
+describe('temperature display preference', () => {
+	it('defaults to Fahrenheit and converts from the unrounded Celsius reading', () => {
+		expect(formatTemperature(0)).toBe('32°F');
+		expect(formatTemperature(21)).toBe('70°F');
+		expect(formatTemperature(21.4)).toBe('71°F');
+		expect(formatTemperature(-40)).toBe('-40°F');
+		expect(formatTemperature(21.4, 'C')).toBe('21°C');
+		expect(formatTemperature(-0.1, 'C')).toBe('0°C');
+	});
+	it('restores only valid units, saves separately from location, and handles blocked storage', () => {
+		const storage = { getItem: vi.fn((): string | null => null), setItem: vi.fn(), removeItem: vi.fn() };
+		for (const value of [null, 'F', 'invalid', 'c', '{}']) {
+			storage.getItem.mockReturnValue(value);
+			expect(loadTemperatureUnit(storage)).toBe('F');
+		}
+		storage.getItem.mockReturnValue('C');
+		expect(loadTemperatureUnit(storage)).toBe('C');
+		expect(saveTemperatureUnit(storage, 'C')).toBe(true);
+		expect(storage.setItem).toHaveBeenCalledWith(UNIT_STORAGE_KEY, 'C');
+		expect(storage.removeItem).not.toHaveBeenCalled();
+		storage.getItem.mockImplementation(() => { throw new Error('blocked'); });
+		storage.setItem.mockImplementation(() => { throw new Error('blocked'); });
+		expect(loadTemperatureUnit(storage)).toBe('F');
+		expect(saveTemperatureUnit(storage, 'C')).toBe(false);
+	});
+});
 
 describe('weather and location validation', () => {
 	it('rounds coordinates to city-level precision and validates records', () => {
