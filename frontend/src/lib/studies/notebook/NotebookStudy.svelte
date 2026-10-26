@@ -229,12 +229,15 @@
 		if (surface) surface.scrollTop = readerScroll[sourceId] ?? 0;
 		if (blockIndex !== undefined) document.querySelector(`.article-surface [data-block-index="${blockIndex}"]`)?.scrollIntoView({ block: 'center' });
 	}
-	/** Reading beside the writing, without leaving the route. */
-	/** Reading beside the writing needs room for the comment column. */
+	/**
+	 * Reading beside the writing, without leaving the route. The margin keeps the
+	 * width you chose: a panel that jumps when you open a source moves the text
+	 * you were reading. The split reader stacks instead, putting its comments
+	 * below the source when the column is narrow.
+	 */
 	function openSources() {
 		marginTab = 'sources';
 		marginOpen = true;
-		marginWidth = Math.max(360, Math.min(760, window.innerWidth - 480));
 	}
 	async function openInMargin(sourceId: string, blockIndex?: number) {
 		splitSourceId = sourceId;
@@ -290,10 +293,6 @@
 		} catch {
 			/* Optional preference. */
 		}
-	}
-	/** A comment needs room; the article keeps its column while the margin grows. */
-	function widenMargin(open: boolean) {
-		marginWidth = open ? Math.max(marginWidth, 560) : marginWidth >= 560 ? 380 : marginWidth;
 	}
 	function tabKeys(event: KeyboardEvent, id: string) {
 		const index = openIds.indexOf(id);
@@ -893,7 +892,6 @@
 							onCreate={(mark) => createMark(mark, splitSourceId)}
 							onChangeNote={changeMarkNote}
 							onDelete={deleteMark}
-							onFocusMode={widenMargin}
 							onPopOut={() => readArticle(splitSourceId)}
 							onClose={() => (marginTab = 'marks')}
 						/>
