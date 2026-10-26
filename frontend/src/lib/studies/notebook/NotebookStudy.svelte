@@ -249,7 +249,7 @@
 	function changed() {
 		if (writeOnSave) {
 			clearTimeout(vaultTimer);
-			vaultTimer = setTimeout(() => void writeToVault(), 350);
+			vaultTimer = setTimeout(() => void writeToVault([activeId]), 350);
 		}
 		active.saved = true;
 		active.updatedAt = new Date().toISOString();
@@ -506,17 +506,18 @@
 		}
 	}
 	/** Saved notes go to the vault as files named after their titles. */
-	async function writeToVault() {
+	async function writeToVault(onlyIds?: string[]) {
 		const started = performance.now();
 		vaultStatus = 'Writing…';
+		// A save writes the note you touched; the button writes the notebook.
 		const payload = notes
-			.filter((note) => note.saved)
+			.filter((note) => note.saved && (!onlyIds || onlyIds.includes(note.id)))
 			.map((note) => {
 				const properties = note.properties ?? [];
 				return { id: note.id, title: note.title, body: note.body, properties: Object.fromEntries(properties.map((property) => [property.name, property.value])) };
 			});
 		try {
-			const response = await fetch('/api/vault', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ notes: payload }) });
+			const response = await fetch('/api/vault', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ notes: payload, prune: !onlyIds }) });
 			if (!response.ok) throw new Error(String(response.status));
 			const result = await response.json();
 			vaultStatus = `${result.created.length} new · ${result.written.length} updated · ${result.removed.length} removed · ${result.skipped.length} unchanged · ${Math.round(performance.now() - started)} ms`;
@@ -635,7 +636,7 @@
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14" /></svg>
 			</button>
 			<button class="quiet" aria-pressed={writeOnSave} onclick={() => (writeOnSave = !writeOnSave)}>Write on save</button>
-			<button class="bar-icon" aria-label="Write vault" title="Write vault" onclick={writeToVault}>
+			<button class="bar-icon" aria-label="Write vault" title="Write vault" onclick={() => void writeToVault()}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h9l5 5v11H5zM14 4v5h5" /></svg>
 			</button>
 		</div>

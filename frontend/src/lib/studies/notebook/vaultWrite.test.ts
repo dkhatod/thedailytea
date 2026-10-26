@@ -62,6 +62,21 @@ describe('writing the vault', () => {
 		expect(renamed.created).toEqual(['walking-makes-room.md']);
 	});
 
+	it('a one-note save leaves the rest of the vault alone', async () => {
+		await writeVault(dir, [note, { id: 'stop', title: 'A stopping point', body: 'Here.' }]);
+		const result = await writeVault(dir, [{ ...note, body: 'Edited alone.' }], new Map(), false);
+		expect(result.removed).toEqual([]);
+		const { readdir } = await import('node:fs/promises');
+		expect((await readdir(dir)).sort()).toEqual(['a-stopping-point.md', 'walking-makes-room-for-thought.md']);
+	});
+
+	it('a one-note save still clears the old file of a rename', async () => {
+		await writeVault(dir, [note]);
+		const result = await writeVault(dir, [{ ...note, title: 'Walking makes room' }], new Map(), false);
+		expect(result.removed).toEqual(['walking-makes-room-for-thought.md']);
+		expect(result.created).toEqual(['walking-makes-room.md']);
+	});
+
 	it('never removes a file it did not write', async () => {
 		await writeFile(join(dir, 'diary.md'), 'mine', 'utf8');
 		await writeFile(join(dir, 'notes-on-a-book.md'), '---\ntitle: mine\n---\n\nkept', 'utf8');

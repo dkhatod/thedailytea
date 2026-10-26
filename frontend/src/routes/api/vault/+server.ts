@@ -9,9 +9,9 @@ import type { VaultNote } from '../../../lib/studies/notebook/vaultWriter';
  * cannot aim the writer at an arbitrary directory.
  */
 export const POST: RequestHandler = async ({ request }) => {
-	const body = (await request.json().catch(() => null)) as { notes?: VaultNote[]; renames?: Record<string, string> } | null;
+	const body = (await request.json().catch(() => null)) as { notes?: VaultNote[]; renames?: Record<string, string>; prune?: boolean } | null;
 	if (!body || !Array.isArray(body.notes)) throw error(400, 'Send notes: VaultNote[]');
 
 	const renames = new Map(Object.entries(body.renames ?? {}));
-	return json(await writeVault(vaultDir(), body.notes, renames));
+	return json(await writeVault(vaultDir(), body.notes, renames, body.prune !== false));
 };

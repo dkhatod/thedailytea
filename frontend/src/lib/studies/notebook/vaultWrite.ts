@@ -42,7 +42,13 @@ export function vaultDir(fallback = '../harness-local/vault'): string {
  * Each file is written to a temporary name and renamed into place, so a reader
  * (or a sync daemon) never sees a half-written note.
  */
-export async function writeVault(dir: string, notes: VaultNote[], renames = new Map<string, string>()): Promise<VaultResult> {
+export async function writeVault(
+	dir: string,
+	notes: VaultNote[],
+	renames = new Map<string, string>(),
+	/** A one-note save must not sweep the rest of the vault away. */
+	prune = true
+): Promise<VaultResult> {
 	await mkdir(dir, { recursive: true });
 
 	const existing: Record<string, string> = {};
@@ -75,6 +81,9 @@ export async function writeVault(dir: string, notes: VaultNote[], renames = new 
 	for (const [id, files] of await ownedFiles(dir)) {
 		for (const file of files) {
 			if (expected.get(id) === file) continue;
+			// A note in this batch at a different path is a stale duplicate from a
+			// rename, so it always goes. Anything else only goes on a full sweep.
+			if (!expected.has(id) && !prune) continue;
 			await unlink(join(dir, file));
 			result.removed.push(file);
 		}
