@@ -154,9 +154,35 @@
 		onFocusMode?.(open);
 	});
 
+	let highlightId = $state<string | null>(null);
+
+	/** Clicking a dotted underline shows the comment, and only that. */
+	function reveal(mark: StudyMark): void {
+		void tick().then(() => {
+			const card = document.querySelector<HTMLElement>(`[data-comment-id="${mark.id}"]`);
+			if (!card) return;
+			card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			highlightId = mark.id;
+			setTimeout(() => {
+				if (highlightId === mark.id) highlightId = null;
+			}, 1600);
+		});
+	}
+
 	function open(mark: StudyMark) {
 		editing = { id: mark.id, text: mark.note ?? '' };
 		void tick().then(() => document.getElementById(`split-edit-${mark.id}`)?.focus());
+	}
+
+	/** Grows with the text, so a long comment never scrolls inside a small box. */
+	function autogrow(node: HTMLTextAreaElement) {
+		const resize = () => {
+			node.style.height = 'auto';
+			node.style.height = `${node.scrollHeight}px`;
+		};
+		resize();
+		node.addEventListener('input', resize);
+		return { update: resize, destroy: () => node.removeEventListener('input', resize) };
 	}
 
 	function keydown(event: KeyboardEvent) {
@@ -193,7 +219,7 @@
 								><button
 									class="mark-text"
 									aria-label={marks.find((m) => m.id === segment.markId)?.note ? 'Open comment' : 'Open highlight'}
-									onclick={() => open(marks.find((m) => m.id === segment.markId)!)}
+									onclick={() => reveal(marks.find((m) => m.id === segment.markId)!)}
 								>{segment.text}</button
 								></mark
 							>
@@ -214,28 +240,25 @@
 		>
 			<p class="eyebrow">COMMENT ON YOUR SELECTION</p>
 			<blockquote>“{composer.range.quote}”</blockquote>
-			<textarea id="split-comment" bind:value={composer.text} rows="3" aria-label="Comment" placeholder="What do you want to remember?"></textarea>
-			<div>
-				<button type="submit" class="solid" disabled={busy}>Save comment</button>
-				<button type="button" class="quiet" onclick={() => (composer = null)}>Cancel</button>
+			<textarea id="split-comment" bind:value={composer.text} rows="1" aria-label="Comment" placeholder="What do you want to remember?" use:autogrow></textarea>
+			<div class="composer-actions">
+				<button type="submit" class="icon-action" aria-label="Save comment" title="Save comment" disabled={busy}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
+				<button type="button" class="icon-action" aria-label="Cancel" title="Cancel" onclick={() => (composer = null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
 			</div>
 		</form>
 	{/if}
 
 		{#if editing}
 		<form class="split-composer edit" onsubmit={(event) => { event.preventDefault(); void saveEdit(); }}>
-			<p class="eyebrow">YOUR COMMENT</p>
-			<textarea id={`split-edit-${editing.id}`} bind:value={editing.text} rows="3" aria-label="Edit comment"></textarea>
-			<div>
-				<button type="submit" class="solid">Save</button>
-				<button type="button" class="quiet" onclick={() => void onChangeNote(editing!.id, '').then(() => (editing = null))}>Remove comment</button>
-				<button type="button" class="quiet" onclick={() => void removeMark(editing!.id)}>Delete mark</button>
-				<button type="button" class="quiet" onclick={() => (editing = null)}>Cancel</button>
+			<textarea id={`split-edit-${editing.id}`} bind:value={editing.text} rows="1" aria-label="Edit comment" use:autogrow></textarea>
+			<div class="composer-actions">
+				<button type="submit" class="icon-action" aria-label="Save comment" title="Save comment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
+				<button type="button" class="icon-action" aria-label="Cancel editing" title="Cancel" onclick={() => (editing = null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
 			</div>
 		</form>
 	{/if}
 		{#each commented as mark (mark.id)}
-			<article class="split-comment">
+			<article class="split-comment" data-comment-id={mark.id} class:revealed={highlightId === mark.id}>
 				<div class="split-comment-head">
 					<p class="split-comment-quote">“{mark.quote}”</p>
 					<div class="split-comment-actions">
@@ -271,18 +294,24 @@
 	@media (prefers-reduced-motion: reduce) { .split-columns { scroll-behavior: auto; } }
 	/* The article sits beside your writing in a narrow column, so its comments go
 	   below it rather than nowhere: the tab is meant to be the reading itself. */
-	.split-comments { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; padding: 4px 20px 44px; border-top: 1px solid var(--n-line); }
-	@container (min-width: 600px) {
-		.split-columns { display: grid; grid-template-columns: minmax(0, 620px) minmax(230px, 1fr); }
-		.split-comments { margin-top: 0; padding: 20px 16px 40px; border-top: 0; border-left: 1px solid var(--n-line); }
+	.split-comments { min-width: 0; display: flex; flex-direction: column; gap: 12px; margin-top: 6px; padding: 4px 20px 44px; border-top: 1px solid var(--n-line); }
+	@container (min-width: 470px) {
+		.split-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 218px); }
+		.split-comments { margin-top: 0; padding: 18px 14px 40px; border-top: 0; border-left: 1px solid var(--n-line); }
 	}
 	.split-comments .eyebrow { margin: 20px 0 12px; }
 	.split-comments .eyebrow span { margin-left: 5px; color: var(--n-muted); }
-	.split-comment { padding: 12px 13px; border: 1px solid var(--n-line); border-radius: 10px; background: var(--n-note); transition: border-color 130ms ease, box-shadow 130ms ease; }
+	.split-comment { min-width: 0; padding: 12px 13px; border: 1px solid var(--n-line); border-radius: 10px; background: var(--n-note); transition: border-color 130ms ease, box-shadow 130ms ease; }
 	.split-comment:hover { border-color: #cbb072; box-shadow: 0 1px 3px #211e190f; }
+	.split-comment.revealed { border-color: #cbb072; box-shadow: 0 0 0 2px #cbb07255; }
+	.composer-actions { display: flex; gap: 6px; margin-top: 8px; }
+	.icon-action { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--n-line); border-radius: 7px; background: var(--n-note); color: var(--n-fg); cursor: pointer; }
+	.icon-action:hover { border-color: #cbb072; }
+	.icon-action svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+	.split-composer textarea { width: 100%; padding: 8px 9px; border: 1px solid var(--n-line); border-radius: 8px; background: var(--n-note); color: var(--n-fg); font: 12px/1.6 system-ui, sans-serif; resize: none; overflow: hidden; box-sizing: border-box; }
 	.split-comment-head { display: flex; align-items: flex-start; gap: 4px; }
-	.split-comment-quote { flex: 1; margin: 0; padding-left: 9px; border-left: 2px solid #c5a85d; color: var(--n-muted); font: italic 12.5px/1.6 'Source Serif 4', Georgia, serif; }
-	.split-comment-note { margin: 9px 0 0; color: var(--n-fg); font: 12px/1.7 system-ui, sans-serif; white-space: pre-wrap; }
+	.split-comment-quote { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; padding-left: 9px; border-left: 2px solid #c5a85d; color: var(--n-muted); font: italic 12.5px/1.6 'Source Serif 4', Georgia, serif; }
+	.split-comment-note { margin: 9px 0 0; color: var(--n-fg); font: 12px/1.7 system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
 	.split-comment-actions { display: flex; gap: 1px; margin: -4px -5px 0 0; }
 	.split-composer { position: static; margin: 0 0 10px; border: 1px solid var(--n-line); border-radius: 10px; }
 	.split-comment-actions button { display: grid; place-items: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--n-muted); }
@@ -330,7 +359,6 @@
 	.split-composer textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--n-line); border-radius: 7px; background: var(--n-note); color: var(--n-fg); font: 13px/1.6 system-ui, sans-serif; resize: vertical; }
 	.split-composer div { display: flex; gap: 6px; }
 	.split-composer button { min-height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--n-line); background: transparent; color: var(--n-fg); font: 11px system-ui, sans-serif; cursor: pointer; }
-	.split-composer button.solid { border-color: var(--n-fg); background: var(--n-fg); color: var(--n-note); }
 	@media (max-width: 900px) {
 		.split-head { padding: 10px 14px; }
 		.split-body { font-size: 17px; padding: 16px 16px 48px; }

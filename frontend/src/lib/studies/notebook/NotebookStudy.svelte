@@ -520,7 +520,12 @@
 	}
 	async function insertLink(note: StudyNote) {
 		if (!wiki) return;
-		const end = wiki.end + (active.body.slice(wiki.end).startsWith(']]') ? 2 : 0);
+		// The caret may sit inside an existing [[link]]; replace the whole token or
+		// the tail of the old one survives and the text doubles up.
+		const rest = active.body.slice(wiki.end);
+		const close = rest.indexOf(']]');
+		const insideLink = close >= 0 && !/[[\n]/.test(rest.slice(0, close));
+		const end = insideLink ? wiki.end + close + 2 : wiki.end + (rest.startsWith(']]') ? 2 : 0);
 		const text = `[[${note.title}]]`;
 		const caret = wiki.start + text.length;
 		active.body = active.body.slice(0, wiki.start) + text + active.body.slice(end);
