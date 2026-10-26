@@ -41,6 +41,10 @@ Backend changes, account location storage, continuous tracking, reader layout ch
 
 - 2026-10-26: Cleared editor-only stale homepage PageData errors by preserving loader inference with satisfies PageServerLoad and exporting its inferred HomePageData type for the component. No casts/suppressions or runtime changes. Editor diagnostics now show zero errors (only existing CSS @theme warning), npm run check passes, 11 focused loader/render tests pass, Svelte autofixer reports no issues. Full gate was not rerun for this type-only change.
 
+- 2026-10-26: Renamed section New today; added browser-only opened-edition markers keyed by paper ID/number, written only after actual successful reader navigation. Read/Unread appears on cover/list/mobile, refreshes on home return and cross-tab storage events; blocked storage shows Status unavailable. Added 31 helper tests and seven integration cases. All 552 unit tests, 38 homepage Chromium/WebKit tests and make verify-full pass, including both 200-test Chromium suite invocations. Editor homepage diagnostics clear.
+
+- 2026-10-26: Requester wording correction: unopened badges say New today rather than Unread; opened badges remain Read. Updated browser assertions. Svelte check/autofixer and all 38 Chromium homepage tests pass. No behavior changes.
+
 ## Recall
 ### 2026-10-26T20:02:05+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
 - frontend recall completed; preserve source-settings controller during route migration.
@@ -58,13 +62,13 @@ Backend changes, account location storage, continuous tracking, reader layout ch
   result: pass; 690 backend/harness tests passed, 6 skipped; Svelte check zero errors/warnings
 - kind: command_ran
   command: npm run test:unit -- --run
-  result: pass; 521 tests in 49 files
+  result: pass; 552 tests in 50 files
 - kind: criterion_met
   criterion: Homepage covers/list navigation, remembered opt-in weather, race cancellation, pause and keyboard focus
-  evidence: 31 integrated Playwright tests passed in Chromium and WebKit after complete mockup weather-variant restoration; 19 migrated settings tests passed in Chromium during initial migration
+  evidence: 38 integrated Playwright tests passed in Chromium and WebKit after edition-view tracking addition; 19 migrated settings tests passed in Chromium during initial migration
 - kind: command_ran
   command: make verify-full
-  result: PASS on approved longer run; both full Chromium Playwright invocations passed all 193 tests. Earlier timeout superseded.
+  result: PASS on approved longer run; both full Chromium Playwright invocations passed all 200 tests. Earlier timeout superseded.
 - kind: command_ran
   command: Svelte autofixer on new and migrated components
   result: no issues; optional suggestions on existing draft effect and focus refs

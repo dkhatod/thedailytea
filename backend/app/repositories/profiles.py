@@ -54,6 +54,16 @@ class ProfileRepository(BaseRepository):
         record = row.mappings().first()
         return _profile(record) if record is not None else None
 
+    async def list_for_timezone_change(self) -> list[Profile]:
+        rows = await self._session.execute(
+            text(
+                "SELECT id, name, layout, schedule, next_compose_at FROM profiles"
+                " WHERE user_id = :user_id AND archived_at IS NULL FOR UPDATE"
+            ),
+            {"user_id": self.user_id},
+        )
+        return [_profile(row) for row in rows.mappings()]
+
     async def owner_timezone(self) -> str:
         """The owner's IANA timezone (`users.timezone`)."""
         row = await self._session.execute(

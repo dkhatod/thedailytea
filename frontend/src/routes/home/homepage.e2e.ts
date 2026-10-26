@@ -4,6 +4,26 @@ import { expect, test, type Page } from "@playwright/test";
 const EDITION = "/papers/00000000-0000-4000-8000-000000000001/editions/2";
 const LOCATION_KEY = "dailytea.weather.location.v1";
 const UNIT_KEY = "dailytea.weather.unit.v1";
+const PAPER_ID = "00000000-0000-4000-8000-000000000001";
+const viewKey = (number: number) =>
+  `tdt-edition-view-v1:${encodeURIComponent(PAPER_ID)}:${number}`;
+
+async function expectCoverStatus(page: Page, status: string) {
+  await expect(page.locator(".cover .stamp")).toHaveText(status);
+  await expect(
+    page
+      .getByRole("complementary", { name: "Edition details" })
+      .getByRole("status"),
+  ).toHaveText(status);
+}
+
+async function returnFromReader(page: Page) {
+  await page
+    .getByRole("navigation", { name: "Edition tools", exact: true })
+    .getByRole("link", { name: "The Daily Tea", exact: true })
+    .click();
+  await expect(page).toHaveURL("/home");
+}
 const CITY = "Paris, Île-de-France, France";
 
 const delivery = (page: Page) =>
@@ -222,6 +242,175 @@ test("covers and list link to the real latest canonical edition @smoke", async (
   await expect(
     page.getByText("Second edition lead story", { exact: true }).first(),
   ).toBeVisible();
+});
+
+test("New today starts New today in covers, list and mobile; hovering and prefetch do not mark it", async ({
+  page,
+}) => {
+  await page.goto("/home");
+  await skipEntrance(page);
+  await expect(
+    page.getByRole("heading", { name: "New today", exact: true }),
+  ).toBeVisible();
+  await expectCoverStatus(page, "New today");
+  const prefetched = page.waitForResponse(
+    (response) =>
+      response.url().includes(`${EDITION}/__data.json`) && response.ok(),
+  );
+  await page
+    .getByRole("link", {
+      name: "Read Popup test paper, edition 2",
+      exact: true,
+    })
+    .hover();
+  await prefetched;
+  await expect(page).toHaveURL("/home");
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), viewKey(2)),
+  ).toBeNull();
+  await expectCoverStatus(page, "New today");
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await expect(page.locator(".list .chip")).toHaveText("New today");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.locator(".list .chip")).toBeVisible();
+  await expect(page.locator(".list .chip")).toHaveText("New today");
+  await page.getByRole("button", { name: "Covers", exact: true }).click();
+  await expectCoverStatus(page, "New today");
+  await expect(page.locator(".cover .stamp")).toBeVisible();
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), viewKey(2)),
+  ).toBeNull();
+});
+
+test("actually opening latest edition marks Read without finishing and persists through home and reload", async ({
+  page,
+}) => {
+  await page.goto("/home");
+  await expectCoverStatus(page, "New today");
+  await page
+    .getByRole("link", {
+      name: "Read Popup test paper, edition 2",
+      exact: true,
+    })
+    .click();
+  await expect(page).toHaveURL(EDITION);
+  await expect(
+    page.getByText("Second edition lead story", { exact: true }).first(),
+  ).toBeVisible();
+  await expect
+    .poll(() => page.evaluate((key) => localStorage.getItem(key), viewKey(2)))
+    .toBe("1");
+  // Return immediately, with no completion gesture or scroll to the edition's end.
+  await returnFromReader(page);
+  await expectCoverStatus(page, "Read");
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await expect(page.locator(".list .chip")).toHaveText("Read");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.locator(".list .chip")).toBeVisible();
+  await page.reload();
+  await expectCoverStatus(page, "Read");
+  await expect(page.locator(".cover .stamp")).toBeVisible();
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await expect(page.locator(".list .chip")).toHaveText("Read");
+});
+
+test("opening older edition 1 alone leaves latest edition 2 New today", async ({
+  page,
+}) => {
+  await page.goto(`/papers/${PAPER_ID}/editions/1`);
+  await expect(
+    page.getByText("First edition lead story", { exact: true }).first(),
+  ).toBeVisible();
+  await expect
+    .poll(() => page.evaluate((key) => localStorage.getItem(key), viewKey(1)))
+    .toBe("1");
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), viewKey(2)),
+  ).toBeNull();
+  await returnFromReader(page);
+  await expectCoverStatus(page, "New today");
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await expect(page.locator(".list .chip")).toHaveText("New today");
+});
+
+test("failed reader navigation does not record a view", async ({ page }) => {
+  const response = await page.goto(`/papers/${PAPER_ID}/editions/999`);
+  expect(response?.status()).toBe(404);
+  expect(
+    await page.evaluate(() =>
+      Object.keys(localStorage).filter((key) =>
+        key.startsWith("tdt-edition-view-v1:"),
+      ),
+    ),
+  ).toEqual([]);
+  await page.goto("/home");
+  await expectCoverStatus(page, "New today");
+});
+
+test("blocked browser storage shows Status unavailable without blocking navigation", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      get() {
+        throw new DOMException("Blocked for test", "SecurityError");
+      },
+    }),
+  );
+  await page.goto("/home");
+  await expectCoverStatus(page, "Status unavailable");
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await expect(page.locator(".list .chip")).toHaveText("Status unavailable");
+  await page.locator(".list .row").click();
+  await expect(page).toHaveURL(EDITION);
+  await expect(
+    page.getByText("Second edition lead story", { exact: true }).first(),
+  ).toBeVisible();
+  await returnFromReader(page);
+  await expectCoverStatus(page, "Status unavailable");
+  expect(errors).toEqual([]);
+});
+
+test("malformed edition marker reports Status unavailable rather than Read", async ({
+  page,
+}) => {
+  await page.addInitScript(
+    (key) => localStorage.setItem(key, "not-a-view-marker"),
+    viewKey(2),
+  );
+  await page.goto("/home");
+  await expectCoverStatus(page, "Status unavailable");
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await expect(page.locator(".list .chip")).toHaveText("Status unavailable");
+});
+
+test("opening edition in another tab updates the existing homepage through storage", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/home");
+  await expectCoverStatus(page, "New today");
+  const reader = await context.newPage();
+  try {
+    await reader.goto(EDITION);
+    await expect(
+      reader.getByText("Second edition lead story", { exact: true }).first(),
+    ).toBeVisible();
+    await expect
+      .poll(() =>
+        reader.evaluate((key) => localStorage.getItem(key), viewKey(2)),
+      )
+      .toBe("1");
+    // Do not reload or bring home to front: the storage event must refresh it.
+    await expectCoverStatus(page, "Read");
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    await expect(page.locator(".list .chip")).toHaveText("Read");
+  } finally {
+    await reader.close();
+  }
 });
 
 test("primary navigation opens sources", async ({ page }) => {

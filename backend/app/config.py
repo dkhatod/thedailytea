@@ -153,6 +153,12 @@ class Settings(BaseSettings):
         description="Directory of self-hosted decision models (§12). Post-MVP.",
     )
 
+    avatars_dir: Path = Field(
+        default=Path("data/avatars"),
+        description="Private local avatar directory. Persist this directory across API restarts.",
+    )
+    max_avatar_bytes: int = Field(default=2 * 1024 * 1024, ge=1024, le=10 * 1024 * 1024)
+
     # --- Caps (§10, §8) -----------------------------------------------------
     max_item_versions_per_edition: int = Field(
         default=200,

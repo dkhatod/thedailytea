@@ -179,11 +179,43 @@ function send(res, status, body) {
 	res.end(JSON.stringify(body));
 }
 
+// Per-session state keeps profile browser cases independent of archive/home.
+const accounts = new Map();
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
 	if (url.pathname === '/healthz') return send(res, 200, { status: 'ok' });
 	if (!(req.headers.cookie ?? '').includes('tdt_session=')) {
 		return send(res, 401, { code: 'authentication_required' });
+	}
+	if (url.pathname === '/v1/me' || url.pathname.startsWith('/v1/me/')) {
+		const key = req.headers.cookie;
+		if (!accounts.has(key)) accounts.set(key, { username: 'reader', timezone: 'UTC', avatar: null });
+		const account = accounts.get(key);
+		res.setHeader('Cache-Control', 'private, no-store');
+		if (url.pathname === '/v1/me/avatar') {
+			if (req.method === 'PUT') {
+				const chunks = [];
+				for await (const chunk of req) chunks.push(chunk);
+				const bytes = Buffer.concat(chunks);
+				if (req.headers['content-type'] !== 'image/png' || !bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) return send(res, 422, { code: 'invalid_avatar' });
+				account.avatar = bytes;
+				res.writeHead(204); return res.end();
+			}
+			if (req.method === 'DELETE') { account.avatar = null; res.writeHead(204); return res.end(); }
+			if (!account.avatar) return send(res, 404, { code: 'not_found' });
+			res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(account.avatar);
+		}
+		if (url.pathname === '/v1/me/password') {
+			const body = await readJson(req);
+			if (body?.current_password !== 'old-password-value') return send(res, 401, { code: 'invalid_credentials' });
+			res.writeHead(204); return res.end();
+		}
+		if (req.method === 'PATCH') {
+			const body = await readJson(req);
+			if (body?.username === 'taken') return send(res, 409, { code: 'username_taken' });
+			Object.assign(account, body);
+		}
+		return send(res, 200, { id: '40000000-0000-4000-8000-000000000001', username: account.username, timezone: account.timezone, role: 'user', onboarded: true, avatar_url: account.avatar ? '/v1/me/avatar' : null });
 	}
 	if (url.pathname === '/v1/profiles/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
 	if (url.pathname === `/v1/profiles/${PROFILE}/sources`) return send(res, 200,

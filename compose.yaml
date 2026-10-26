@@ -115,6 +115,9 @@ services:
       SIGNUP_MODE: ${SIGNUP_MODE:-open}
       ENVIRONMENT: ${ENVIRONMENT:-development}
       TIMEZONE: ${TIMEZONE:-UTC}
+      AVATARS_DIR: /var/lib/dailytea/avatars
+    volumes:
+      - avatar-data:/var/lib/dailytea/avatars
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -180,6 +183,8 @@ services:
       INTERNAL_API_URL: ${INTERNAL_API_URL:-http://api:8000}
       ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
       PORT: "3000"
+      # 2 MiB PNG plus multipart framing; retain the route's 2 MiB file cap.
+      BODY_SIZE_LIMIT: "3M"
     depends_on:
       api:
         condition: service_healthy
@@ -188,5 +193,6 @@ services:
     profiles: ["app"]
 
 volumes:
+  avatar-data:
   postgres-data:
     # Named volume managed by the runtime. Not committed (§13).

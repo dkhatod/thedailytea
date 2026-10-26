@@ -53,7 +53,12 @@ describe('newsstand rendering', () => {
 		const body = html({ id: 'edition', number: 3, item_count: 5 });
 		expect(body).toContain('href="/papers/paper/editions/3"');
 		expect(body).toContain('My Tea');
+		expect(body).toMatch(/href="\/archive"[^>]*>Archive<\/a>/);
+		expect(body).toMatch(/href="\/profile"[^>]*>Profile<\/a>/);
 		expect(body).toContain('5 items');
+		expect(body).toContain('New today');
+		expect(body).not.toContain('Latest edition');
+		expect(body).not.toContain('Your latest edition');
 	});
 	it('renders an honest empty state with source management', () => {
 		const body = html(null);

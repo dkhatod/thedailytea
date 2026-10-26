@@ -1,6 +1,6 @@
 # Homepage and sources separation
 
-Status: Approved by the requester on 2026-10-26. Implemented; `make verify-full` passed on the approved longer run, including both 193-test Chromium browser invocations. Focused homepage checks also pass in WebKit. Firefox remains a manual validation step.
+Status: Approved by the requester on 2026-10-26. Implemented; `make verify-full` passed on the approved longer run, including both 200-test Chromium browser invocations after edition-view status was added. Focused homepage checks also pass in WebKit. Firefox remains a manual validation step.
 
 ## Intent and agreed scope
 
@@ -13,6 +13,8 @@ The user approved browser-only weather-location persistence across visits, subje
 Reproduce the mockup's warm paper palette, newspaper masthead, dateline, navigation, greeting, cover shelf and wooden rails, Covers/List toggle, quiet states, and colophon. Support narrow screens, keyboard navigation, and reduced motion. Use the existing application typography where possible; do not introduce remote font tracking merely to match the mockup.
 
 Use real available paper and edition data. The current homepage loader exposes the default paper, its sources, and newest edition. Start with that supported contract; render its single-paper hero rather than inventing additional papers or extending backend APIs. Never fabricate story headlines, source counts, reading-time estimates, unread states, or schedules. If available edition metadata does not include a headline, present the paper name and edition number instead. A future multi-paper API can feed the same view model.
+
+The section heading is `New today`, as requested. Read status means the edition was opened successfully in this browser, not finished. Both cover and list presentations show `Read` or `New today` (the unopened state), keyed by stable paper ID and edition number in browser storage. Hover/prefetch and failed reader loads never mark a view. Returning home, storage events from another tab, focus and page restoration refresh status. Blocked or malformed storage shows `Status unavailable`, not an invented read state. Clearing browser data resets this local history; there is no account/cross-device sync. The displayed composition date remains the edition's actual date.
 
 Covers and list entries navigate to the existing canonical edition reader. No mock reader modal. With no edition, show an honest empty state linking to `/sources` to generate one. Backend failure is distinct from an empty edition list. Existing authentication remains required.
 
