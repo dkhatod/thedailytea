@@ -47,6 +47,30 @@ describe('writing the vault', () => {
 		expect(await readFile(join(dir, 'a-stopping-point.md'), 'utf8')).toContain('See [[Walking makes room]].');
 	});
 
+	it('removes the file of a note that was deleted', async () => {
+		await writeVault(dir, [note, { id: 'stop', title: 'A stopping point', body: 'Here.' }]);
+		const result = await writeVault(dir, [note]);
+		expect(result.removed).toEqual(['a-stopping-point.md']);
+		const { readdir } = await import('node:fs/promises');
+		expect(await readdir(dir)).toEqual(['walking-makes-room-for-thought.md']);
+	});
+
+	it('removes the old file when a note is renamed onto a new filename', async () => {
+		await writeVault(dir, [note]);
+		const renamed = await writeVault(dir, [{ ...note, title: 'Walking makes room' }]);
+		expect(renamed.removed).toEqual(['walking-makes-room-for-thought.md']);
+		expect(renamed.created).toEqual(['walking-makes-room.md']);
+	});
+
+	it('never removes a file it did not write', async () => {
+		await writeFile(join(dir, 'diary.md'), 'mine', 'utf8');
+		await writeFile(join(dir, 'notes-on-a-book.md'), '---\ntitle: mine\n---\n\nkept', 'utf8');
+		const result = await writeVault(dir, [note]);
+		expect(result.removed).toEqual([]);
+		const { readdir } = await import('node:fs/promises');
+		expect((await readdir(dir)).sort()).toEqual(['diary.md', 'notes-on-a-book.md', 'walking-makes-room-for-thought.md']);
+	});
+
 	it('does not overwrite a file it did not write', async () => {
 		await writeFile(join(dir, 'diary.md'), 'mine', 'utf8');
 		await writeVault(dir, [note]);

@@ -58,6 +58,8 @@
 	let storageBlocked = $state(false);
 	let noteError = $state('');
 	let vaultStatus = $state('');
+	let writeOnSave = $state(false);
+	let vaultTimer: ReturnType<typeof setTimeout> | undefined;
 	let rendered = $state(false);
 	let editor = $state<NoteEditorHandle>();
 	let wiki = $state<{ start: number; end: number; query: string; index: number } | null>(null);
@@ -245,6 +247,10 @@
 		persist();
 	}
 	function changed() {
+		if (writeOnSave) {
+			clearTimeout(vaultTimer);
+			vaultTimer = setTimeout(() => void writeToVault(), 350);
+		}
 		active.saved = true;
 		active.updatedAt = new Date().toISOString();
 		for (const source of attachedSources) lastEdited[source.id] = activeId;
@@ -501,6 +507,7 @@
 	}
 	/** Saved notes go to the vault as files named after their titles. */
 	async function writeToVault() {
+		const started = performance.now();
 		vaultStatus = 'Writing…';
 		const payload = notes
 			.filter((note) => note.saved)
@@ -512,7 +519,7 @@
 			const response = await fetch('/api/vault', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ notes: payload }) });
 			if (!response.ok) throw new Error(String(response.status));
 			const result = await response.json();
-			vaultStatus = `${result.created.length} new · ${result.written.length} updated · ${result.skipped.length} unchanged`;
+			vaultStatus = `${result.created.length} new · ${result.written.length} updated · ${result.removed.length} removed · ${result.skipped.length} unchanged · ${Math.round(performance.now() - started)} ms`;
 		} catch {
 			vaultStatus = 'Vault write failed — is TDT_VAULT_PATH set?';
 		}
@@ -627,6 +634,7 @@
 			<button class="bar-icon" aria-pressed={marginOpen} aria-label="Reference margin" title="Reference margin" onclick={() => { marginOpen = !marginOpen; if (marginOpen && window.innerWidth < 900) libraryOpen = false; }}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14" /></svg>
 			</button>
+			<button class="quiet" aria-pressed={writeOnSave} onclick={() => (writeOnSave = !writeOnSave)}>Write on save</button>
 			<button class="bar-icon" aria-label="Write vault" title="Write vault" onclick={writeToVault}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h9l5 5v11H5zM14 4v5h5" /></svg>
 			</button>

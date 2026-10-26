@@ -10,6 +10,7 @@ export interface VaultNote {
 }
 
 export interface VaultWrite {
+	id: string;
 	path: string;
 	content: string;
 	action: 'create' | 'update' | 'skip';
@@ -68,6 +69,6 @@ export function vaultPlan(notes: VaultNote[], existing: Record<string, string>):
 		claimed.set(base, note.id);
 		const previous = existing[path];
 		const action: VaultWrite['action'] = previous === undefined ? 'create' : previous === content ? 'skip' : 'update';
-		return { path, content, action };
+		return { id: note.id, path, content, action };
 	});
 }
