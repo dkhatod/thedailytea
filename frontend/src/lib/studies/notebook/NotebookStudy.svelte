@@ -246,10 +246,11 @@
 		}
 		persist();
 	}
-	function changed() {
+	function changed(scope: 'note' | 'full' = 'note') {
 		if (writeOnSave) {
 			clearTimeout(vaultTimer);
-			vaultTimer = setTimeout(() => void writeToVault([activeId]), 350);
+			// A rename retargets links in other notes, so the whole vault is rewritten.
+			vaultTimer = setTimeout(() => void writeToVault(scope === 'full' ? undefined : [activeId]), 350);
 		}
 		active.saved = true;
 		active.updatedAt = new Date().toISOString();
@@ -360,7 +361,7 @@
 		active.title = title;
 		titleDraft = title;
 		noteError = '';
-		changed();
+		changed('full');
 	}
 	/** Show a note in the margin without leaving the current writing target. */
 	/** ⌘-click opens a link beside the current note instead of replacing it. */
