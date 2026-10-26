@@ -107,6 +107,8 @@
 	const commented = $derived(marks.filter((mark) => mark.note));
 	const inlineComments = $derived(annotationStudy && wide);
 	const showInline = $derived(inlineComments && commentsVisible);
+	/** No room for a gutter: the comments follow the article instead of vanishing. */
+	const belowComments = $derived(annotationStudy && !wide && commentsVisible);
 	let appearanceOpen = $state(false);
 	let pending = $state<(Pending & { x: number; y: number }) | null>(null);
 	let pendingNote = $state<Pending | null>(null);
@@ -527,6 +529,20 @@
 		}
 	}
 
+	/** A commented underline takes you to what you wrote about it. */
+	function scrollToComment(id: string): void {
+		const card = document.querySelector<HTMLElement>(`[data-comment-id="${id}"]`);
+		if (!card) {
+			void openComment(id);
+			return;
+		}
+		card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		activeComment = id;
+		setTimeout(() => {
+			if (activeComment === id) activeComment = null;
+		}, 1600);
+	}
+
 	/** Clicking a comment's quote shows you the words, not just where they are. */
 	function scrollToMark(id: string) {
 		const mark = article?.querySelector(`[data-mark-id="${id}"]`);
@@ -586,7 +602,7 @@
 		<button
 			type="button"
 			class="bar-button notes-toggle"
-			class:hidden={inlineComments}
+			class:hidden={inlineComments || belowComments}
 			aria-expanded={notesOpen}
 			aria-controls="article-notes"
 			onclick={() => {
@@ -648,7 +664,33 @@
 		</div>
 	{/if}
 
-	<div class="article-layout" class:notes-open={notesOpen && !inlineComments} class:inline-comments={inlineComments}>
+	
+{#snippet commentCard(mark: Mark, mode: 'gutter' | 'below')}
+	<article
+		class="comment-card"
+		class:inline-note={mode === 'gutter'}
+		class:active-comment={activeComment === mark.id}
+		data-comment-id={mark.id}
+		data-inline-card={mode === 'gutter' ? mark.id : undefined}
+		style:top={mode === 'gutter' ? `${inlineTops[mark.id] ?? 0}px` : undefined}
+	>
+		<button type="button" class="quote" onclick={() => scrollToMark(mark.id)}>{mark.quote}</button>
+		{#if editingId === mark.id}
+			<textarea bind:value={editText} rows="2" aria-label="Edit comment" onkeydown={(event) => editorKeys(event, mark.id)}></textarea>
+			<div class="note-actions">
+				<button type="button" class="quiet" onclick={() => (editingId = null)}>Cancel</button>
+				<button type="button" class="solid" onclick={() => void saveEdit(mark.id)}>Save</button>
+			</div>
+		{:else}
+			<p class="note-text">{mark.note}</p>
+			<div class="note-tools">
+				<button type="button" aria-label="Edit comment" title="Edit comment" onclick={() => beginEdit(mark)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg></button>
+				<button type="button" aria-label="Delete comment" title="Delete comment" onclick={() => void removeComment(mark)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></svg></button>
+			</div>
+		{/if}
+	</article>
+{/snippet}
+<div class="article-layout" class:notes-open={notesOpen && !inlineComments} class:inline-comments={inlineComments}>
 		<div class="reading-wrap" bind:this={readingWrap}>
 		<article class="reading" bind:this={article}>
 			{#if kicker}
@@ -682,8 +724,8 @@
 									{#if annotationStudy && marks.find((mark) => mark.id === segment.markId)?.note}
 										<mark data-mark-id={segment.markId} class:flash={flashId === segment.markId} data-colour={segment.colour} data-commented="true"><span
 											class="comment-indicator" role="button" tabindex={navigationReady ? 0 : -1} aria-disabled={!navigationReady} aria-label="Open comment" title="Open comment"
-											onclick={() => void openComment(segment.markId!)}
-											onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openComment(segment.markId!); } }}
+											onclick={() => scrollToComment(segment.markId!)}
+											onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); scrollToComment(segment.markId!); } }}
 										>{segment.text}</span></mark>
 									{:else}
 										<mark data-mark-id={segment.markId} class:flash={flashId === segment.markId} data-colour={segment.colour}>{segment.text}</mark>
@@ -710,6 +752,32 @@
 			<p class="end" aria-hidden="true">— End of article —</p>
 		</article>
 
+		{#if belowComments}
+			<section class="below-comments" aria-label="Comments">
+				<p class="inline-notes-head static">Comments<span>{commented.length}</span></p>
+				{#if pendingNote}
+					<form
+						class="comment-card below"
+						data-comment-id="__composer"
+						onsubmit={(event) => {
+							event.preventDefault();
+							void savePendingNote();
+						}}
+					>
+						<blockquote>{pendingNote.quote}</blockquote>
+						<textarea bind:value={noteText} placeholder="Add a comment…" rows="2" onkeydown={composerKeys}></textarea>
+						<div class="note-actions">
+							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
+							<button type="submit" class="solid">{annotationStudy ? 'Save comment' : 'Save note'}</button>
+						</div>
+					</form>
+				{/if}
+				{#each commented as mark (mark.id)}
+					{@render commentCard(mark, 'below')}
+				{/each}
+			</section>
+		{/if}
+
 		{#if showInline}
 			<div class="inline-notes" aria-label="Comments beside the text">
 				<p class="inline-notes-head" style:top="{inlineHeadingTop}px">Comments<span>{commented.length}</span></p>
@@ -729,22 +797,7 @@
 					</form>
 				{/if}
 				{#each commented as mark (mark.id)}
-					<article class="inline-note" class:active-comment={activeComment === mark.id} data-inline-card={mark.id} style:top="{inlineTops[mark.id] ?? 0}px">
-						<button type="button" class="quote" onclick={() => scrollToMark(mark.id)}>{mark.quote}</button>
-						{#if editingId === mark.id}
-							<textarea bind:value={editText} rows="2" aria-label="Edit comment" onkeydown={(event) => editorKeys(event, mark.id)}></textarea>
-							<div class="note-actions">
-								<button type="button" class="quiet" onclick={() => (editingId = null)}>Cancel</button>
-								<button type="button" class="solid" onclick={() => void saveEdit(mark.id)}>Save</button>
-							</div>
-						{:else}
-							<p class="note-text">{mark.note}</p>
-							<div class="note-tools">
-								<button type="button" aria-label="Edit comment" title="Edit comment" onclick={() => beginEdit(mark)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg></button>
-								<button type="button" aria-label="Delete comment" title="Delete comment" onclick={() => void removeComment(mark)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></svg></button>
-							</div>
-						{/if}
-					</article>
+					{@render commentCard(mark, 'gutter')}
 				{/each}
 			</div>
 		{/if}
@@ -1087,20 +1140,23 @@
 	.reading-wrap { position: relative; width: min(720px, 100%); margin-inline: auto; }
 	.inline-notes { position: absolute; top: 0; left: calc(100% + 22px); width: 264px; }
 	/* Same card as the notebook margin, so a comment reads the same in both. */
-	.inline-note { position: absolute; left: 0; width: 100%; padding: 13px 14px; border: 1px solid var(--r-line); border-radius: 10px; background: var(--r-bg); }
+	.comment-card { position: relative; padding: 13px 14px; border: 1px solid var(--r-line); border-radius: 10px; background: var(--r-bg); }
+	.comment-card.inline-note { position: absolute; left: 0; width: 100%; }
+	.below-comments { display: grid; gap: 12px; margin: 34px 0 0; padding-top: 20px; border-top: 1px solid var(--r-line); }
+	.inline-notes-head.static { position: static; margin: 0 0 -2px; }
 	.inline-notes-head { position: absolute; top: 0; left: 0; margin: 0; color: var(--r-muted); font: 11px/1.4 system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
 	.inline-notes-head span { margin-left: 4px; }
-	.inline-note .note-tools { position: absolute; top: 7px; right: 7px; display: flex; gap: 1px; opacity: 0; transition: opacity 110ms ease; }
-	.inline-note:hover .note-tools, .inline-note:focus-within .note-tools { opacity: 1; }
-	.inline-note .note-tools button { display: grid; place-items: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--r-muted); cursor: pointer; }
-	.inline-note .note-tools button:hover, .inline-note .note-tools button:focus-visible { background: var(--r-soft); color: var(--r-fg); }
-	.inline-note .note-tools svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-	.inline-note.active-comment { box-shadow: 0 0 0 2px var(--r-accent); }
-	.inline-note .quote { display: block; width: 100%; padding: 0 52px 0 9px; border: 0; border-left: 2px solid #c5a85d; background: transparent; color: inherit; font: italic 13px/1.6 'Source Serif 4', Georgia, serif; text-align: left; cursor: pointer; }
-	.inline-note .quote:hover { border-left-color: var(--r-accent); color: var(--r-accent); }
-	.inline-note .note-text { display: grid; gap: 7px; margin: 11px 0 0; color: var(--r-fg); font: 12px/1.7 system-ui, sans-serif; white-space: pre-wrap; }
-	.inline-note textarea { width: 100%; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--r-line); border-radius: 7px; background: var(--r-bg); color: var(--r-fg); font: 13px/1.55 system-ui, sans-serif; resize: vertical; }
-	.inline-composer blockquote { margin: 0 0 7px; padding-right: 0; font: italic 12.5px/1.5 'Source Serif 4', Georgia, serif; color: var(--r-muted); }
+	.comment-card .note-tools { position: absolute; top: 7px; right: 7px; display: flex; gap: 1px; opacity: 0; transition: opacity 110ms ease; }
+	.comment-card:hover .note-tools, .comment-card:focus-within .note-tools { opacity: 1; }
+	.comment-card .note-tools button { display: grid; place-items: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--r-muted); cursor: pointer; }
+	.comment-card .note-tools button:hover, .comment-card .note-tools button:focus-visible { background: var(--r-soft); color: var(--r-fg); }
+	.comment-card .note-tools svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+	.comment-card.active-comment { box-shadow: 0 0 0 2px var(--r-accent); }
+	.comment-card .quote { display: block; width: 100%; padding: 0 52px 0 9px; border: 0; border-left: 2px solid #c5a85d; background: transparent; color: inherit; font: italic 13px/1.6 'Source Serif 4', Georgia, serif; text-align: left; cursor: pointer; }
+	.comment-card .quote:hover { border-left-color: var(--r-accent); color: var(--r-accent); }
+	.comment-card .note-text { display: grid; gap: 7px; margin: 11px 0 0; color: var(--r-fg); font: 12px/1.7 system-ui, sans-serif; white-space: pre-wrap; }
+	.comment-card textarea { width: 100%; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--r-line); border-radius: 7px; background: var(--r-bg); color: var(--r-fg); font: 13px/1.55 system-ui, sans-serif; resize: vertical; }
+	.below-comments blockquote, .inline-composer blockquote { margin: 0 0 7px; padding-right: 0; font: italic 12.5px/1.5 'Source Serif 4', Georgia, serif; color: var(--r-muted); }
 	.inline-composer textarea { margin-top: 0; }
 	.article-layout.notes-open {
 		grid-template-columns: minmax(0, 1fr) 350px;
