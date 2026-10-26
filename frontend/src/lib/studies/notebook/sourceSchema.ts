@@ -49,7 +49,8 @@ export function authorLink(name: string): string {
  * note on demand, so no author note has to exist up front.
  */
 export function sourceFrontmatter(record: Record<string, string | undefined>): Record<string, string | string[]> {
-	const ordered: Record<string, string | string[]> = { type: 'source' };
+	// Only a note that records a source is a source note; the rest are plain notes.
+	const ordered: Record<string, string | string[]> = { type: record.sourceType?.trim() ? 'source' : 'note' };
 	for (const field of SOURCE_FIELDS) {
 		const value = record[field.name];
 		if (value === undefined || value === '') continue;

@@ -263,3 +263,5 @@
 	.writing-footer { padding:8px 12px; font-size:11px; }
 	.view-menu > div { width:min(250px, 82vw); }
 }
+
+.vault-status { margin:0 12px 0 0; color:var(--n-muted); font:11px/1.3 system-ui, sans-serif; }

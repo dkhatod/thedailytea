@@ -25,6 +25,7 @@ describe('vault writer', () => {
 
 	it('omits absent properties and aliases rather than writing empty keys', () => {
 		const markdown = noteToMarkdown(note);
+		expect(markdown).toContain('type: note');
 		expect(markdown).not.toContain('aliases');
 		expect(markdown).not.toContain('url:');
 		expect(markdown).toContain('id: walk');

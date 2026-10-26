@@ -35,6 +35,11 @@ describe('source note schema', () => {
 		expect(front.type).toBe('source');
 	});
 
+	it('calls a note a source only when it records one', () => {
+		expect(sourceFrontmatter({ authors: 'Mira Ellis' }).type).toBe('note');
+		expect(sourceFrontmatter({ sourceType: 'article' }).type).toBe('source');
+	});
+
 	it('reports what a promotion still needs', () => {
 		expect(missingRequired({ sourceType: 'article' })).toEqual(['authors']);
 		expect(missingRequired({ sourceType: 'article', authors: 'Mira Ellis' })).toEqual([]);
