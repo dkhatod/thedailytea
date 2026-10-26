@@ -119,8 +119,7 @@
 			(n) =>
 				n.saved &&
 				n.id !== activeId &&
-				(n.body.includes(`[[id:${activeId}|`) || n.body.includes(`[[id:${activeId}]]`) ||
-					[...n.body.matchAll(/\[\[([^\]\n]+)\]\]/g)].some((match) => sameTitle(match[1].split('|')[0], active.title)))
+				[...n.body.matchAll(/\[\[([^\]\n]+)\]\]/g)].some((match) => sameTitle(match[1].split('|')[0], active.title))
 		)
 	);
 	const splitSource = $derived(studySources.find((s) => s.id === splitSourceId) ?? studySources[0]);
@@ -326,10 +325,14 @@
 		for (const note of notes)
 			note.body = note.body.replace(/\[\[([^\]\n]+)\]\]/g, (link, inner: string) => {
 				const [target, label] = inner.split('|');
-				if (target.trim().startsWith('id:')) return link;
-				const matches = notes.filter((n) => sameTitle(n.title, target.trim()));
-				// Keep the author's own label; only the destination becomes durable.
-				return matches.length === 1 ? `[[id:${matches[0].id}|${(label ?? matches[0].title).trim()}]]` : link;
+				const wanted = target.trim();
+				// Older notes carry [[id:abc|Title]]; links now name the title itself.
+				const byId = wanted.startsWith('id:') ? notes.find((n) => n.id === wanted.slice(3)) : undefined;
+				const matches = byId ? [byId] : notes.filter((n) => sameTitle(n.title, wanted));
+				if (matches.length !== 1) return link;
+				const shown = (label ?? '').trim();
+				const keepLabel = shown !== '' && !sameTitle(shown, matches[0].title);
+				return keepLabel ? `[[${matches[0].title}|${shown}]]` : `[[${matches[0].title}]]`;
 			});
 	}
 	function rename() {
@@ -341,8 +344,11 @@
 		}
 		if (title === active.title) return;
 		stabiliseLinks();
+		const oldTitle = active.title;
 		for (const note of notes) {
-			note.body = note.body.replace(/\[\[id:([^|\]]+)\|[^\]]*\]\]/g, (link, id: string) => (id === activeId ? `[[id:${id}|${title}]]` : link));
+			note.body = note.body.replace(/\[\[([^\]|\n]+)(\|[^\]\n]*)?\]\]/g, (link, target: string, alias: string | undefined) =>
+				sameTitle(target.trim(), oldTitle) ? `[[${title}${alias ?? ''}]]` : link
+			);
 		}
 		active.title = title;
 		titleDraft = title;
