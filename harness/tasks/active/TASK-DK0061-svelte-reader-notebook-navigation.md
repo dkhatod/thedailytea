@@ -4,11 +4,11 @@ title: "Svelte reader notebook navigation study"
 owner: "Dhruv Khatod"
 branch: "study/reader-notebook"
 base: "8d8832a03a218e6b33f93415e05600b939c72947"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: IN_PROGRESS
 subproject: "reader"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-25"
-updated: "2026-10-25"
+updated: "2026-10-26"
 ---
 
 ## Goal
@@ -163,8 +163,8 @@ Multi-source references are now implemented as the second checkpoint described a
 - Firefox, real touch/IME and screen readers need manual checks. Production notes/editor/queries/export are outside study scope.
 
 ## Terminal Status
-- **Current state:** BLOCKED for repository-wide gate. Navigation and writing-comfort checkpoints are committed; the 22 parked notebook checks need a trace-driven pass, one test at a time, because batched selector edits moved the count by at most two across five attempts.
-- **Next action:** build the vault writer next (frontmatter from `sourceFrontmatter`, title filenames with `id`, rename rewriting, `TDT_VAULT_PATH` + Docker env, one round-trip test). Then review the new shell in the demo (rail, margin tabs, split reader, set aside, chips, View menu). Then finish the `.study.ts` migration, rerun both engines, and only then update claims and commit. Resolve the unrelated Python probe environment before formal review. Firefox/touch/IME/assistive checks remain manual.
+- **Current state:** IN_PROGRESS. The study now covers the reading-to-writing loop end to end: navigation shell, split reader and search, writing comfort (caret-anchored link picker with title-ranked suggestions, full-span wikilink styling), note lifecycle (right-click open / open in tab / read in margin / copy link / delete), saving in Settings with write-on-save as the default, and a vault writer that writes one Markdown file per title, rewrites links across a rename, saves only the note that changed, and never overwrites a file edited in another app (conflict copy plus Keep my version / Use the file's version, cleaned up on resolution). 518 unit tests, svelte-check clean, notebook study 9 pass / 22 skip / 0 fail.
+- **Next action:** the 22 parked checks need a trace-driven pass, one test at a time, because batched selector edits moved the count by at most two across five attempts. Then: the Properties panel does not yet offer `sourceSchema` fields; an Obsidian rename produces a conflict copy rather than adoption; there is no file locking, so a simultaneous edit is detected after the fact. Firefox, touch/IME and assistive checks remain manual, and a green Chromium run is not Firefox evidence for the caret-anchored picker.
 - **PR:**
 - **Merge commit:**
 
