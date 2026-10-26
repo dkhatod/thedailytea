@@ -36,7 +36,7 @@
 .bar-tools { display:flex; gap:2px; margin-left:auto; }
 .bar-icon { display:grid; place-items:center; width:30px; height:30px; padding:0; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--n-muted); }
 .bar-icon:hover { background:var(--n-soft); color:var(--n-fg); }
-.bar-icon[aria-pressed='true'] { border-color:var(--n-line); background:var(--n-note); color:var(--n-fg); }
+.bar-icon[aria-pressed='true'] { border-color:var(--n-fg); background:var(--n-fg); color:var(--n-note); }
 .bar-icon svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 .view-menu { position:relative; }
 .view-menu > summary { display:grid; place-items:center; width:30px; height:30px; padding:0; border:1px solid var(--n-line); border-radius:8px; list-style:none; color:var(--n-muted); }
@@ -265,3 +265,8 @@
 }
 
 .vault-status { margin:0 12px 0 0; color:var(--n-muted); font:11px/1.3 system-ui, sans-serif; }
+
+.context-menu { position:fixed; z-index:80; display:flex; flex-direction:column; min-width:190px; padding:4px; border:1px solid var(--n-line); border-radius:10px; background:var(--n-note); box-shadow:0 10px 26px #211e1922; }
+.context-menu button { padding:6px 8px; text-align:left; border:0; border-radius:6px; background:transparent; color:var(--n-fg); font:12px/1.4 system-ui, sans-serif; }
+.context-menu button:hover, .context-menu button:focus-visible { background:var(--n-soft); }
+.context-menu button.danger { color:#a5342a; }

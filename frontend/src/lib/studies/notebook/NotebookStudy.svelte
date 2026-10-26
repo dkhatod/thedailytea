@@ -10,7 +10,7 @@
 	import MarksList from './MarksList.svelte';
 	import SourceReader from './SourceReader.svelte';
 	import { findMerge, forget, markCounts, mergeMark, park, parkedIds, pin, validParking } from './annotations';
-	import { initialNotes, sameTitle, searchNotes, matchesQuery, queryError, sourceNoteId, type StudyNote } from './model';
+	import { initialNotes, sameTitle, searchNotes, matchesQuery, queryError, rankForLink, sourceNoteId, type StudyNote } from './model';
 	import NoteText from './NoteText.svelte';
 	import CommandPalette from './CommandPalette.svelte';
 	import './study.css';
@@ -58,6 +58,7 @@
 	let storageBlocked = $state(false);
 	let noteError = $state('');
 	let vaultStatus = $state('');
+	let contextMenu = $state<{ x: number; y: number; id: string } | null>(null);
 	let writeOnSave = $state(false);
 	let vaultTimer: ReturnType<typeof setTimeout> | undefined;
 	let rendered = $state(false);
@@ -112,7 +113,8 @@
 	const suggestions = $derived.by(() => {
 		if (!wiki) return [];
 		const search = wiki.query;
-		return notes.filter((n) => n.id !== activeId && (n.saved || n.id !== sourceNoteId || n.body.trim()) && matchesQuery(n, search)).slice(0, 3);
+		const candidates = notes.filter((n) => n.id !== activeId && (n.saved || n.id !== sourceNoteId || n.body.trim()));
+		return rankForLink(candidates, search, 3);
 	});
 	const referenceNote = $derived(notes.find((n) => n.id === referenceId));
 	const attachedSources = $derived(studySources.filter((s) => active.sources.includes(s.item.title!)));
@@ -374,6 +376,27 @@
 		}
 		void writeIn(id);
 	}
+	function openContextMenu(event: MouseEvent, id: string) {
+		event.preventDefault();
+		contextMenu = { x: Math.min(event.clientX, window.innerWidth - 210), y: Math.min(event.clientY, window.innerHeight - 200), id };
+	}
+	function deleteNote(id: string) {
+		const remaining = notes.filter((note) => note.id !== id);
+		notes = remaining;
+		openIds = openIds.filter((openId) => openId !== id);
+		contextMenu = null;
+		if (!remaining.length) createNote();
+		else if (activeId === id) void writeIn(remaining[0].id);
+		persist();
+		// Deleting is deliberate, so the file goes even in manual mode.
+		void writeToVault();
+	}
+	async function copyLink(id: string) {
+		const note = notes.find((candidate) => candidate.id === id);
+		contextMenu = null;
+		if (!note) return;
+		await navigator.clipboard?.writeText(`[[${note.title}]]`);
+	}
 	function openAsReference(id: string) {
 		referenceId = id;
 		marginTab = 'marks';
@@ -621,7 +644,22 @@
 
 <svelte:head><title>Reader → notebook · Svelte study</title><meta name="robots" content="noindex, nofollow" /></svelte:head>
 
-<svelte:window onkeydown={shortcuts} onpointerdown={closeViewMenu} />
+<svelte:window onkeydown={shortcuts} onpointerdown={(event) => {
+		closeViewMenu(event);
+		// A click inside the menu must reach its button, so only outside clicks close it.
+		if (contextMenu && !(event.target instanceof Element && event.target.closest('.context-menu'))) contextMenu = null;
+	}} />
+
+{#if contextMenu}
+	{@const menu = contextMenu}
+	<div class="context-menu" role="menu" aria-label="Note actions" style:left="{menu.x}px" style:top="{menu.y}px">
+		<button role="menuitem" onclick={() => { void writeIn(menu.id); contextMenu = null; }}>Open</button>
+		<button role="menuitem" onclick={() => { openIds = [...new Set([...openIds, menu.id])]; activeId = menu.id; contextMenu = null; }}>Open in a tab</button>
+		<button role="menuitem" onclick={() => { openAsReference(menu.id); contextMenu = null; }}>Read in the margin</button>
+		<button role="menuitem" onclick={() => void copyLink(menu.id)}>Copy link</button>
+		<button role="menuitem" class="danger" onclick={() => deleteNote(menu.id)}>Delete note</button>
+	</div>
+{/if}
 
 <div class="notebook-study" data-theme={theme} data-density={density} style:--margin-width="{marginWidth}px" inert={reading} aria-hidden={reading}>
 	<div class="study-ribbon"><span>INTERACTION STUDY</span><span>Fictional material · browser-local drafts · no account changes</span></div>
@@ -699,7 +737,7 @@
 				<button class="new-note" aria-label="New note" onclick={() => createNote()}>＋ New note</button>
 				<div class="library-list">
 					{#each visibleNotes as note (note.id)}
-						<div class={['library-row', { selected: activeId === note.id }]}>
+						<div class={['library-row', { selected: activeId === note.id }]} role="presentation" oncontextmenu={(event) => openContextMenu(event, note.id)}>
 							<button data-note-id={note.id} class="library-note" aria-label="Open {note.title}" onclick={(event) => openNote(note.id, event)}>
 	{#if note.articleId}<span class="note-kind">ARTICLE NOTE</span>{:else if note.tags.includes('map')}<span class="note-kind">MAP</span>{/if}
 	<strong>{note.title}</strong>
@@ -728,7 +766,7 @@
 				</div>
 				<div class="note-tabs" role="tablist" aria-label="Open notes">
 					{#each openIds as id (id)}
-						<div class="note-tab" class:active={id === activeId} role="presentation"
+						<div class="note-tab" class:active={id === activeId} role="presentation" oncontextmenu={(event) => openContextMenu(event, id)}
 							draggable="true"
 							ondragstart={(event) => { dragId = id; event.dataTransfer?.setData('text/plain', id); }}
 							ondragover={(event) => { event.preventDefault(); reorderTab(id); }}

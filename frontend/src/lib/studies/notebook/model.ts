@@ -89,6 +89,28 @@ export function searchNotes(notes: StudyNote[], query: string): StudyNote[] {
 	return parsed.error ? [] : notes.filter(n => n.saved && matchesTerms(n, parsed.terms));
 }
 
+/**
+ * Link suggestions put the note you are naming first: a title that starts with
+ * the query beats a word start, which beats a title that merely contains it,
+ * which beats a match found only in the body. Alphabetical order is a tiebreak,
+ * never the reason a body match outranks a title match.
+ */
+export function rankForLink(notes: StudyNote[], query: string, limit = 3): StudyNote[] {
+	const needle = normalise(query);
+	return notes
+		// You are linking by name, so a body match is noise: "Un" must find
+		// "Untitled", never a note that happens to use the word "unfinished".
+		.filter((note) => normalise(note.title).includes(needle))
+		.map((note) => {
+			const title = normalise(note.title);
+			const score = title.startsWith(needle) ? 0 : title.split(' ').some((word) => word.startsWith(needle)) ? 1 : title.includes(needle) ? 2 : 3;
+			return { note, score, length: title.length };
+		})
+		.sort((a, b) => a.score - b.score || a.length - b.length || a.note.title.localeCompare(b.note.title))
+		.slice(0, limit)
+		.map((entry) => entry.note);
+}
+
 export function matchesQuery(note: StudyNote, query: string): boolean {
 	const parsed = parseQuery(query);
 	return !parsed.error && matchesTerms(note, parsed.terms);
