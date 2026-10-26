@@ -470,7 +470,7 @@
 	async function insertLink(note: StudyNote) {
 		if (!wiki) return;
 		const end = wiki.end + (active.body.slice(wiki.end).startsWith(']]') ? 2 : 0);
-		const text = `[[id:${note.id}|${note.title}]]`;
+		const text = `[[${note.title}]]`;
 		const caret = wiki.start + text.length;
 		active.body = active.body.slice(0, wiki.start) + text + active.body.slice(end);
 		wiki = null;
