@@ -13,6 +13,7 @@
 	import Media from '../renderers/Media.svelte';
 	import { adBlockIndexes } from './adFilter';
 	import { axisOfDelta, feedRun, TURN_TRAVEL, type GestureRun } from './gestures';
+	import { layoutMargin } from './marginLayout';
 	import { segmentBlock, type Mark } from './marks';
 	import { readBlockSelection, selectBlockContents } from './selection';
 	import type { ArticleFont, ArticleTheme } from './settings';
@@ -94,6 +95,14 @@
 	let noteField = $state<HTMLTextAreaElement | null>(null);
 	let notesOpen = $state(false);
 	let flashId = $state<string | null>(null);
+
+	// Comments sit beside the words they belong to, in a gutter of their own.
+	let readingWrap = $state<HTMLElement>();
+	let inlineTops = $state<Record<string, number>>({});
+	let wide = $state(true);
+	/** A comment has words to point at; a bare highlight does not. */
+	const commented = $derived(marks.filter((mark) => mark.note));
+	const inlineComments = $derived(annotationStudy && wide);
 	let appearanceOpen = $state(false);
 	let pending = $state<(Pending & { x: number; y: number }) | null>(null);
 	let pendingNote = $state<Pending | null>(null);
@@ -434,6 +443,56 @@
 		return 'p';
 	}
 
+	/**
+	 * Measurement lives here, placement lives in `layoutMargin`: each card wants
+	 * its anchor's offset, and cards that would collide are pushed down.
+	 */
+	function placeInline(): void {
+		const wrap = readingWrap;
+		if (!wrap) return;
+		const origin = wrap.getBoundingClientRect().top;
+		const anchors = commented.map((mark) => {
+			const anchor = article?.querySelector<HTMLElement>(`[data-mark-id="${mark.id}"]`);
+			const card = wrap.querySelector<HTMLElement>(`[data-inline-card="${mark.id}"]`);
+			return {
+				id: mark.id,
+				top: anchor ? Math.max(0, anchor.getBoundingClientRect().top - origin) + (wrap.scrollTop || 0) : 0,
+				height: card?.offsetHeight ?? 56
+			};
+		});
+		if (pendingNote) {
+			const block = article?.querySelector<HTMLElement>(`[data-block-index="${pendingNote.blockIndex}"]`);
+			const card = wrap.querySelector<HTMLElement>('[data-inline-card="__composer"]');
+			anchors.push({
+				id: '__composer',
+				top: block ? Math.max(0, block.getBoundingClientRect().top - origin) : 0,
+				height: card?.offsetHeight ?? 150
+			});
+		}
+		const { placed } = layoutMargin(anchors, 12);
+		inlineTops = Object.fromEntries(placed.map((card) => [card.id, card.top]));
+	}
+
+	$effect(() => {
+		wide = window.innerWidth >= 1180;
+		const onResize = () => {
+			wide = window.innerWidth >= 1180;
+			void tick().then(placeInline);
+		};
+		window.addEventListener('resize', onResize);
+		return () => window.removeEventListener('resize', onResize);
+	});
+
+	$effect(() => {
+		// Re-place when the article, its comments or the composer change.
+		void [item.title, commented.length, editingId, pendingNote?.blockIndex, wide];
+		void tick().then(() => {
+			placeInline();
+			// Images and webfonts move the text after first paint.
+			requestAnimationFrame(placeInline);
+		});
+	});
+
 	/** Clicking a comment's quote shows you the words, not just where they are. */
 	function scrollToMark(id: string) {
 		const mark = article?.querySelector(`[data-mark-id="${id}"]`);
@@ -481,6 +540,7 @@
 		<button
 			type="button"
 			class="bar-button notes-toggle"
+			class:hidden={inlineComments}
 			aria-expanded={notesOpen}
 			aria-controls="article-notes"
 			onclick={() => {
@@ -542,7 +602,8 @@
 		</div>
 	{/if}
 
-	<div class="article-layout" class:notes-open={notesOpen}>
+	<div class="article-layout" class:notes-open={notesOpen && !inlineComments} class:inline-comments={inlineComments}>
+		<div class="reading-wrap" bind:this={readingWrap}>
 		<article class="reading" bind:this={article}>
 			{#if kicker}
 				<p class="kicker">{kicker}</p>
@@ -603,7 +664,47 @@
 			<p class="end" aria-hidden="true">— End of article —</p>
 		</article>
 
-		{#if notesOpen}
+		{#if inlineComments}
+			<div class="inline-notes" aria-label="Comments beside the text">
+				{#if pendingNote}
+					<form class="inline-note inline-composer" data-inline-card="__composer" style:top="{inlineTops['__composer'] ?? 0}px"
+						onsubmit={(event) => {
+							event.preventDefault();
+							void savePendingNote();
+						}}
+					>
+						<blockquote>{pendingNote.quote}</blockquote>
+						<label for="new-note-inline">{annotationStudy ? 'Add comment' : 'Add a thought'}</label>
+						<textarea id="new-note-inline" bind:value={noteText} placeholder="What would you like to remember?" rows="3"></textarea>
+						<div class="note-actions">
+							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
+							<button type="submit" class="solid">{annotationStudy ? 'Save comment' : 'Save note'}</button>
+						</div>
+					</form>
+				{/if}
+				{#each commented as mark (mark.id)}
+					<article class="inline-note" class:active-comment={activeComment === mark.id} data-inline-card={mark.id} style:top="{inlineTops[mark.id] ?? 0}px">
+						<button type="button" class="quote" onclick={() => scrollToMark(mark.id)}>{mark.quote}</button>
+						{#if editingId === mark.id}
+							<textarea bind:value={editText} rows="3" aria-label="Edit comment"></textarea>
+							<div class="note-actions">
+								<button type="button" class="quiet" onclick={() => (editingId = null)}>Cancel</button>
+								<button type="button" class="solid" onclick={() => void saveEdit(mark.id)}>Save</button>
+							</div>
+						{:else}
+							<p class="note-text">{mark.note}</p>
+							<div class="note-tools">
+								<button type="button" class="quiet" aria-label="Edit comment" title="Edit comment" onclick={() => beginEdit(mark)}>Edit</button>
+								<button type="button" class="danger" aria-label="Delete comment" title="Delete comment" onclick={() => void removeComment(mark)}>Delete</button>
+							</div>
+						{/if}
+					</article>
+				{/each}
+			</div>
+		{/if}
+		</div>
+
+		{#if notesOpen && !inlineComments}
 			<aside class="notes" id="article-notes" aria-label={annotationStudy ? 'Highlights and comments' : 'Highlights and notes'}>
 				<div class="notes-head">
 					<div>
@@ -933,6 +1034,20 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 	}
+	.article-layout.inline-comments { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+	.bar-button.hidden { display: none; }
+	.reading-wrap { position: relative; width: min(720px, 100%); }
+	.inline-notes { position: absolute; top: 0; left: calc(100% + 22px); width: 264px; }
+	.inline-note { position: absolute; left: 0; width: 100%; padding: 9px 11px; border: 1px solid var(--r-line); border-left: 2px solid var(--r-accent); border-radius: 8px; background: var(--r-bg); box-shadow: 0 2px 10px #211e1914; }
+	.inline-note.active-comment { box-shadow: 0 0 0 2px var(--r-accent); }
+	.inline-note .quote { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: var(--r-muted); font: italic 12px/1.45 'Source Serif 4', Georgia, serif; text-align: left; cursor: pointer; }
+	.inline-note .quote:hover { color: var(--r-fg); }
+	.inline-note .note-text { margin: 6px 0 0; font-size: 12px; line-height: 1.5; }
+	.inline-note .note-tools { display: flex; gap: 8px; margin-top: 6px; }
+	.inline-note .note-tools button { padding: 2px 6px; border: 1px solid var(--r-line); border-radius: 5px; background: transparent; color: var(--r-fg); font-size: 11px; cursor: pointer; }
+	.inline-note textarea { width: 100%; margin-top: 6px; font: 12px/1.5 system-ui, sans-serif; }
+	.inline-composer blockquote { margin: 0 0 6px; font: italic 12px/1.45 'Source Serif 4', Georgia, serif; color: var(--r-muted); }
+	.inline-composer label { display: block; font-size: 11px; color: var(--r-muted); }
 	.article-layout.notes-open {
 		grid-template-columns: minmax(0, 1fr) 350px;
 	}
