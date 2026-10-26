@@ -93,6 +93,7 @@
 	let backButton = $state<HTMLButtonElement | null>(null);
 	let noteField = $state<HTMLTextAreaElement | null>(null);
 	let notesOpen = $state(false);
+	let flashId = $state<string | null>(null);
 	let appearanceOpen = $state(false);
 	let pending = $state<(Pending & { x: number; y: number }) | null>(null);
 	let pendingNote = $state<Pending | null>(null);
@@ -433,9 +434,17 @@
 		return 'p';
 	}
 
+	/** Clicking a comment's quote shows you the words, not just where they are. */
 	function scrollToMark(id: string) {
 		const mark = article?.querySelector(`[data-mark-id="${id}"]`);
 		mark?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		flashId = null;
+		requestAnimationFrame(() => {
+			flashId = id;
+		});
+		setTimeout(() => {
+			if (flashId === id) flashId = null;
+		}, 1200);
 	}
 </script>
 
@@ -564,13 +573,13 @@
 							{#each segmentBlock(content, marksFor(index)) as segment (segment.markId ?? `${index}:${segment.text}`)}
 								{#if segment.markId}
 									{#if annotationStudy && marks.find((mark) => mark.id === segment.markId)?.note}
-										<mark data-mark-id={segment.markId} data-colour={segment.colour} data-commented="true"><span
+										<mark data-mark-id={segment.markId} class:flash={flashId === segment.markId} data-colour={segment.colour} data-commented="true"><span
 											class="comment-indicator" role="button" tabindex={navigationReady ? 0 : -1} aria-disabled={!navigationReady} aria-label="Open comment" title="Open comment"
 											onclick={() => void openComment(segment.markId!)}
 											onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openComment(segment.markId!); } }}
 										>{segment.text}</span></mark>
 									{:else}
-										<mark data-mark-id={segment.markId} data-colour={segment.colour}>{segment.text}</mark>
+										<mark data-mark-id={segment.markId} class:flash={flashId === segment.markId} data-colour={segment.colour}>{segment.text}</mark>
 									{/if}
 								{:else}
 									{segment.text}
@@ -1172,6 +1181,15 @@
 		background: var(--r-accent);
 	}
 
+	.reading mark.flash { animation: mark-flash 1200ms ease-out; }
+	@keyframes mark-flash {
+		0% { box-shadow: 0 0 0 0 rgba(133, 91, 32, 0.55); }
+		35% { box-shadow: 0 0 0 5px rgba(133, 91, 32, 0.28); }
+		100% { box-shadow: 0 0 0 0 rgba(133, 91, 32, 0); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.reading mark.flash { animation: none; outline: 2px solid rgba(133, 91, 32, 0.55); outline-offset: 2px; }
+	}
 	.notes {
 		position: sticky;
 		top: 56px;
@@ -1358,7 +1376,16 @@
 		.article-layout.notes-open {
 			grid-template-columns: minmax(0, 1fr);
 		}
-		.notes {
+		.reading mark.flash { animation: mark-flash 1200ms ease-out; }
+	@keyframes mark-flash {
+		0% { box-shadow: 0 0 0 0 rgba(133, 91, 32, 0.55); }
+		35% { box-shadow: 0 0 0 5px rgba(133, 91, 32, 0.28); }
+		100% { box-shadow: 0 0 0 0 rgba(133, 91, 32, 0); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.reading mark.flash { animation: none; outline: 2px solid rgba(133, 91, 32, 0.55); outline-offset: 2px; }
+	}
+	.notes {
 			position: fixed;
 			z-index: 5;
 			top: auto;
