@@ -60,6 +60,7 @@
 	let rendered = $state(false);
 	let editor = $state<NoteEditorHandle>();
 	let wiki = $state<{ start: number; end: number; query: string; index: number } | null>(null);
+	let wikiAt = $state<{ left: number; top: number } | null>(null);
 	let theme = $state<'light' | 'sepia' | 'night'>('light');
 	let font = $state<'serif' | 'sans'>('serif');
 	let size = $state(19);
@@ -108,7 +109,7 @@
 	const suggestions = $derived.by(() => {
 		if (!wiki) return [];
 		const search = wiki.query;
-		return notes.filter((n) => n.id !== activeId && (n.saved || n.id !== sourceNoteId || n.body.trim()) && matchesQuery(n, search)).slice(0, 6);
+		return notes.filter((n) => n.id !== activeId && (n.saved || n.id !== sourceNoteId || n.body.trim()) && matchesQuery(n, search)).slice(0, 3);
 	});
 	const referenceNote = $derived(notes.find((n) => n.id === referenceId));
 	const attachedSources = $derived(studySources.filter((s) => active.sources.includes(s.item.title!)));
@@ -458,6 +459,12 @@
 		const before = value.slice(0, caret);
 		const match = /\[\[([^\]\n[]*)$/.exec(before);
 		wiki = match ? { start: before.length - match[0].length, end: before.length, query: match[1], index: 0 } : null;
+		if (match) {
+			void tick().then(() => {
+				const rect = editor?.caretRect?.();
+				if (rect) wikiAt = { left: Math.max(8, Math.min(rect.left, window.innerWidth - 300)), top: rect.bottom + 6 };
+			});
+		} else wikiAt = null;
 		if (bodyChanged) changed();
 	}
 	async function insertLink(note: StudyNote) {
@@ -727,7 +734,9 @@
 						<div hidden={rendered}><NoteEditor noteId={active.id} value={active.body} {sourceMode} onChange={input} onKeyDown={editorKey} onReady={(handle) => { editor = handle; if (handle && focusEditorOnReady && !reading && !rendered) { handle.focus(); focusEditorOnReady = false; } }} /></div>
 						{#if rendered}<NoteText body={active.body || 'Your thoughts will appear here.'} {notes} onOpen={openLinkedNote} />{/if}
 						{#if wiki && !rendered}
-							<div class="wiki-picker" aria-label="Link a note"><p class="eyebrow">LINK A NOTE <span>↑ ↓ to choose · Enter to link · Esc to close</span></p>{#each suggestions as note, i (note.id)}<button class={{ chosen: i === wiki.index }} aria-label="Link {note.title}" onclick={() => insertLink(note)}>{note.title}<span>{note.tags.map((t) => `#${t}`).join(' ') || 'Notebook note'}</span></button>{:else}<p>No matching notes. Create one from the library.</p>{/each}</div>
+							<div class="wiki-picker" aria-label="Link a note" style:left="{wikiAt?.left ?? 0}px" style:top="{wikiAt?.top ?? 0}px" style:visibility={wikiAt ? 'visible' : 'hidden'}>
+							{#each suggestions as note, i (note.id)}<button class={{ chosen: i === wiki.index }} aria-label="Link {note.title}" onclick={() => insertLink(note)}>{note.title}</button>{:else}<p>No notes match. Keep typing to create one.</p>{/each}
+						</div>
 						{/if}
 					</div>
 				{/if}

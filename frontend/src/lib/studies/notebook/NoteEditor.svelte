@@ -62,6 +62,11 @@
 				const clamp = (position: number) => Math.max(0, Math.min(position, view!.state.doc.length));
 				view.dispatch({ selection: { anchor: clamp(start), head: clamp(end) } });
 			},
+			caretRect() {
+				if (!view) return undefined;
+				const rect = view.coordsAtPos(view.state.selection.main.head);
+				return rect ? { left: rect.left, top: rect.top, bottom: rect.bottom } : undefined;
+			},
 			get selectionStart() { return view?.state.selection.main.from ?? 0; },
 			get selectionEnd() { return view?.state.selection.main.to ?? 0; },
 			get scrollTop() { return view?.scrollDOM.scrollTop ?? 0; },

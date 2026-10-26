@@ -95,6 +95,7 @@ Multi-source references are now implemented as the second checkpoint described a
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
+- Fifth checkpoint (writing comfort + vault foundations): the wiki-link picker is caret-anchored, capped at three titles, carries no tags and no instruction chrome; `sourceSchema.ts` defines the source-note shape (auto-fillable bibliographic fields, authors as `[[links]]`, only sourceType/authors required); `notebook.study.ts` marks its 22 unmigrated checks `test.fixme` with titles so the file reports skips (9 pass, 22 skip, 0 fail, 4s) instead of a 3-minute red run.
 - Fourth checkpoint (navigation + vault-ready identity): rail removed in favour of top-bar panel toggles beside a settings menu; one note bar holding history arrows, shrink-to-fit tabs and read/source toggles; margin tabs renamed Comments/Sources/Links with badge counts; Sources shows a fixed-width article column with a comment column (stacked below when narrow); command palette plus ⌘K search, ⌘⇧P palette and ⌘O quick switcher; `[[Title|alias]]` links with durable ids; ⌘-click opens a link in a background tab; type floor (nothing under 11px), 24px targets, Sepia reader muted 4.28→5.04, radii collapsed to 6/10.
 - Article notes now carry an immutable `articleId` (payload v6) instead of a `type: source` convention; Sources is read-only when exactly one article is bound.
 - Third checkpoint (simplification pass): one spatial layout contract — a rail names the panels, the library is navigation on the left, and a single **margin** on the right carries three content kinds as tabs (Marks / Article / Links). No panel is a route; toggles are `aria-pressed`.
@@ -156,8 +157,8 @@ Multi-source references are now implemented as the second checkpoint described a
 - Firefox, real touch/IME and screen readers need manual checks. Production notes/editor/queries/export are outside study scope.
 
 ## Terminal Status
-- **Current state:** BLOCKED for repository-wide gate. The navigation checkpoint is committed; `notebook.study.ts` is being rewritten against the current contract and is not committed in this state. `annotation-kinds`, `editor`, `properties` and `recovery` still encode older UI.
-- **Next action:** review the new shell in the demo (rail, margin tabs, split reader, set aside, chips, View menu). Then finish the `.study.ts` migration, rerun both engines, and only then update claims and commit. Resolve the unrelated Python probe environment before formal review. Firefox/touch/IME/assistive checks remain manual.
+- **Current state:** BLOCKED for repository-wide gate. Navigation and writing-comfort checkpoints are committed; the 22 parked notebook checks need a trace-driven pass, one test at a time, because batched selector edits moved the count by at most two across five attempts.
+- **Next action:** build the vault writer next (frontmatter from `sourceFrontmatter`, title filenames with `id`, rename rewriting, `TDT_VAULT_PATH` + Docker env, one round-trip test). Then review the new shell in the demo (rail, margin tabs, split reader, set aside, chips, View menu). Then finish the `.study.ts` migration, rerun both engines, and only then update claims and commit. Resolve the unrelated Python probe environment before formal review. Firefox/touch/IME/assistive checks remain manual.
 - **PR:**
 - **Merge commit:**
 

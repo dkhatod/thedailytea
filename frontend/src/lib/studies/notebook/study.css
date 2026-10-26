@@ -154,10 +154,10 @@
 .editor-frame textarea:focus { outline:none; }
 .editor-frame textarea:focus-visible { outline:1px solid var(--n-line); outline-offset:10px; }
 .editor-frame textarea::placeholder { color:var(--n-muted); opacity:.85; }
-.wiki-picker { position:absolute; z-index:20; left:0; right:0; top:55px; max-height:300px; overflow:auto; padding:10px; border:1px solid var(--n-line); border-radius:10px; background:var(--n-note); box-shadow:0 12px 35px #211e1920; }
+.wiki-picker { position:fixed; z-index:60; width:min(300px, 72vw); max-height:168px; overflow:auto; padding:4px; border:1px solid var(--n-line); border-radius:10px; background:var(--n-note); box-shadow:0 10px 26px #211e1922; }
 .wiki-picker .eyebrow { margin:2px 5px 7px; }
 .wiki-picker .eyebrow span { display:block; font-size:11px; letter-spacing:0; font-weight:400; }
-.wiki-picker button { display:block; width:100%; padding:10px; text-align:left; border:0; border-radius:6px; background:transparent; font-size:12px; }
+.wiki-picker button { display:block; width:100%; padding:6px 8px; text-align:left; border:0; border-radius:6px; background:transparent; color:var(--n-fg); font:12px/1.4 system-ui, sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .wiki-picker button span { display:block; margin-top:4px; font-size:11px; color:var(--n-muted); }
 .wiki-picker button:hover, .wiki-picker button.chosen { background:var(--n-panel); }
 .notebook-study .start-writing h1 { margin:12px 0 20px; font:600 35px/1.2 'Source Serif 4',Georgia,serif; }
