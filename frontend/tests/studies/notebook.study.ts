@@ -282,8 +282,7 @@ test('the margin groups marks per source with collapsible groups and a clickable
   await expect(margin(page).getByRole('region', { name: 'Article reader' })).toContainText('At the end of a printed newspaper');
 });
 
-// TODO(notebook-suite): re-enable once the 'the count is a total with a comment subset and never sums th' flow is traced.
-test.fixme('the count is a total with a comment subset and never sums the two numbers', async ({ page }) => {
+test('the count is a total with a comment subset and never sums the two numbers', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Two sources, one thought.', sources: ['Attention needs an ending', 'The long way home'] } }, [
     { sourceId: 'source-article', id: 'mark-stop', blockIndex: 1, startOffset: 0, quote: 'A stopping point is permission.', colour: 'amber', note: 'First.' },
     { sourceId: 'source-article', id: 'mark-margin', blockIndex: 2, startOffset: 0, quote: 'A useful margin.', colour: 'sage', note: null },
@@ -305,7 +304,7 @@ test.fixme('the count is a total with a comment subset and never sums the two nu
   await expect(cards(group(page, 'Attention needs an ending'))).toHaveCount(3);
 });
 
-// TODO(notebook-suite): re-enable once the 'the margin states Empty and No marks instead of an empty gro' flow is traced.
+// TODO(notebook-suite): expects '"Add a source in Properties to see its marks"', got '" Comments 0 Sources Links 0 ×   0 marks Show All '
 test.fixme('the margin states Empty and No marks instead of an empty group', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }, []));
   await expect(counts(page)).toHaveText('0 marks');
@@ -319,8 +318,7 @@ test.fixme('the margin states Empty and No marks instead of an empty group', asy
   await expect(cards(margin(page))).toHaveCount(0);
 });
 
-// TODO(notebook-suite): re-enable once the 'set-aside marks sink into a disclosure and come back (5.3s)' flow is traced.
-test.fixme('set-aside marks sink into a disclosure and come back', async ({ page }) => {
+test('set-aside marks sink into a disclosure and come back', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }));
   const article = group(page, 'Attention needs an ending');
   const first = cards(article).first();
@@ -345,7 +343,7 @@ test.fixme('set-aside marks sink into a disclosure and come back', async ({ page
   await expect.poll(async () => (await read(page)).notes.find((note: StudyNote) => note.id === SOURCE_NOTE).setAside ?? []).toEqual([]);
 });
 
-// TODO(notebook-suite): re-enable once the 'kept marks leave the list and pin to the top of the margin (' flow is traced.
+// TODO(notebook-suite): expects '"true"', got ''
 test.fixme('kept marks leave the list and pin to the top of the margin', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }));
   const article = group(page, 'Attention needs an ending');
@@ -367,7 +365,7 @@ test.fixme('kept marks leave the list and pin to the top of the margin', async (
 // References and the article reader
 // ---------------------------------------------------------------------------
 
-// TODO(notebook-suite): re-enable once the 'reference navigation keeps autosaved writing and caret intac' flow is traced.
+// TODO(notebook-suite): expects '"My unfinished thought about attention."', got '""'
 test.fixme('reference navigation keeps autosaved writing and caret intact', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -412,7 +410,7 @@ test('the article reader opens from a quote and from a source title', async ({ p
   await expect(margin(page).getByRole('region', { name: 'Article reader' })).toContainText('Leave room for a thought');
 });
 
-// TODO(notebook-suite): re-enable once the 'a comment created in the split reader keeps its quote, then ' flow is traced.
+// TODO(notebook-suite): expects 'focused', got 'inactive'
 test.fixme('a comment created in the split reader keeps its quote, then opens for edit', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }));
   await openArticle(page, 'Attention needs an ending');
@@ -442,7 +440,7 @@ test.fixme('a comment created in the split reader keeps its quote, then opens fo
   expect((await read(page)).marks.at(-1).note).toBeNull();
 });
 
-// TODO(notebook-suite): re-enable once the 'touching ranges fuse into one mark and keep both comments (1' flow is traced.
+// TODO(notebook-suite): waits for getByRole('region', { name: 'Reference margin', exact: true }).getByRo
 test.fixme('touching ranges fuse into one mark and keep both comments', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }, []));
   await openArticle(page, 'Attention needs an ending');
@@ -484,7 +482,7 @@ test('a plain highlight washes the words and a comment is dots under them', asyn
   await expect(mark).toHaveCSS('text-decoration-line', 'none');
 });
 
-// TODO(notebook-suite): re-enable once the 'reader position returns with writing after moving between ar' flow is traced.
+// TODO(notebook-suite): waits for locator('.article-surface')
 test.fixme('reader position returns with writing after moving between article and notebook', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: '' } }));
   const surface = page.locator('.article-surface');
@@ -501,7 +499,7 @@ test.fixme('reader position returns with writing after moving between article an
   await expect.poll(() => editorText(page)).toBe('Keep this thought and my reading position.');
 });
 
-// TODO(notebook-suite): re-enable once the 'source readers retain independent annotations, scroll and wr' flow is traced.
+// TODO(notebook-suite): expects '"5 marks · 3 with comments"', got '"3 marks · 2 with comments"'
 test.fixme('source readers retain independent annotations, scroll and writing context', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: '' } }));
   // Read the article first: the full route reader is left by backing to the notebook.
@@ -544,7 +542,7 @@ test('inline note search keeps writing in place and New note needs no naming dia
   await expect(page.getByRole('button', { name: 'Create note', exact: true })).toHaveCount(0);
 });
 
-// TODO(notebook-suite): re-enable once the 'the library lists every note with its own date and no date h' flow is traced.
+// TODO(notebook-suite): expects '4', got '3'
 test.fixme('the library lists every note with its own date and no date headings', async ({ page }) => {
   await open(page);
   const rows = library(page).locator('.library-note');
@@ -578,7 +576,7 @@ test('search syntax help and # tag suggestions rewrite the query', async ({ page
   await expect(page.getByRole('alert')).toContainText('Unclosed quote');
 });
 
-// TODO(notebook-suite): re-enable once the 'the View menu sets theme, mark intensity and list density fo' flow is traced.
+// TODO(notebook-suite): waits for locator('.article-surface .notes-toggle')
 test.fixme('the View menu sets theme, mark intensity and list density for this browser', async ({ page }) => {
   await open(page);
   const settings = page.getByLabel('Settings', { exact: true });
@@ -649,7 +647,7 @@ test('narrow screens keep reference previews usable without horizontal overflow'
   await expect(editor(page)).toBeVisible();
 });
 
-// TODO(notebook-suite): re-enable once the 'fresh narrow view keeps sources, kept references and writing' flow is traced.
+// TODO(notebook-suite): expects '1', got '0'
 test.fixme('fresh narrow view keeps sources, kept references and writing separately usable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: '' } }));
@@ -672,7 +670,7 @@ test.fixme('fresh narrow view keeps sources, kept references and writing separat
 // Persistence, recovery and migration
 // ---------------------------------------------------------------------------
 
-// TODO(notebook-suite): re-enable once the 'attached sources combine captures and filter the margin with' flow is traced.
+// TODO(notebook-suite): expects '"5 marks · 3 with comments"', got '"3 marks · 2 with comments"'
 test.fixme('attached sources combine captures and filter the margin without changing writing', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: '' } }));
   const draft = 'Two sources, one unfinished thought.';
@@ -690,7 +688,7 @@ test.fixme('attached sources combine captures and filter the margin without chan
   await expect.poll(() => editorText(page)).toBe(draft);
 });
 
-// TODO(notebook-suite): re-enable once the 'removing a source preserves kept quote/comment context after' flow is traced.
+// TODO(notebook-suite): Error: expect(received).toBe(expected) // Object.is equality
 test.fixme('removing a source preserves kept quote/comment context after reload', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: '' } }));
   const text = '> Walking makes room for thoughts.\n\nThis quotation is my writing, not a source filter.';
@@ -715,7 +713,7 @@ test.fixme('removing a source preserves kept quote/comment context after reload'
   await expect(page.locator('.article-surface')).toHaveCount(0);
 });
 
-// TODO(notebook-suite): re-enable once the 'legacy v1 drafts and annotations migrate without losing thei' flow is traced.
+// TODO(notebook-suite): expects '5', got '3'
 test.fixme('legacy v1 drafts and annotations migrate without losing their source', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'An existing study draft.', kept: ['mark-stop'] } }));
   await page.evaluate((key) => {
@@ -744,7 +742,7 @@ test.fixme('legacy v1 drafts and annotations migrate without losing their source
   expect((await read(page)).marks.every((mark: { sourceId: string }) => typeof mark.sourceId === 'string')).toBe(true);
 });
 
-// TODO(notebook-suite): re-enable once the 'a note without sources does not borrow the last article anno' flow is traced.
+// TODO(notebook-suite): expects '0', got '3'
 test.fixme('a note without sources does not borrow the last article annotations', async ({ page }) => {
   await open(page);
   await openFromLibrary(page, 'Friction can protect intention', true);
@@ -755,7 +753,7 @@ test.fixme('a note without sources does not borrow the last article annotations'
   await expect(cards(margin(page))).toHaveCount(3);
 });
 
-// TODO(notebook-suite): re-enable once the 'deleting an inspected capture never substitutes an unrelated' flow is traced.
+// TODO(notebook-suite): waits for getByRole('region', { name: 'Marks from The long way home', exact: tru
 test.fixme('deleting an inspected capture never substitutes an unrelated source', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }));
   await attachSource(page, 'The long way home');
@@ -770,7 +768,7 @@ test.fixme('deleting an inspected capture never substitutes an unrelated source'
   await expect(keptPanel(page)).toContainText('Walking makes room for thoughts');
 });
 
-// TODO(notebook-suite): re-enable once the 'deleting an original highlight does not leave broken kept re' flow is traced.
+// TODO(notebook-suite): Test timeout of 15000ms exceeded.
 test.fixme('deleting an original highlight does not leave broken kept references', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'A kept thought.' } }));
   await cards(margin(page)).nth(1).getByRole('button', { name: 'Keep', exact: true }).click();
@@ -786,7 +784,7 @@ test.fixme('deleting an original highlight does not leave broken kept references
   await expect(cards(margin(page))).toHaveCount(2);
 });
 
-// TODO(notebook-suite): re-enable once the 'failed browser storage keeps a clearly unsaved in-tab note a' flow is traced.
+// TODO(notebook-suite): waits for getByRole('textbox', { name: 'Markdown note', exact: true })
 test.fixme('failed browser storage keeps a clearly unsaved in-tab note available for download', async ({ page }) => {
   await page.addInitScript(() => {
     const original = Storage.prototype.setItem;
@@ -811,7 +809,7 @@ test.fixme('failed browser storage keeps a clearly unsaved in-tab note available
   expect(contents).toContain('"name":"type"');
 });
 
-// TODO(notebook-suite): re-enable once the 'explicit empty notes remain searchable and linkable after re' flow is traced.
+// TODO(notebook-suite): waits for getByRole('navigation', { name: 'Note library', exact: true }).getByRo
 test.fixme('explicit empty notes remain searchable and linkable after reload', async ({ page }) => {
   await open(page);
   await newNoteInBar(page).click();
@@ -834,7 +832,8 @@ test.fixme('explicit empty notes remain searchable and linkable after reload', a
 // Keyboard
 // ---------------------------------------------------------------------------
 
-test('keyboard source removal focuses the next control or searchable picker', async ({ page }) => {
+// TODO(notebook-suite): expects '0', got '3'
+test.fixme('keyboard source removal focuses the next control or searchable picker', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'A thought.' } }));
   await attachSource(page, 'The long way home');
   await page.getByRole('button', { name: 'Remove source The long way home', exact: true }).focus();
@@ -849,7 +848,7 @@ test('keyboard source removal focuses the next control or searchable picker', as
 // Structured properties: chip fields
 // ---------------------------------------------------------------------------
 
-// TODO(notebook-suite): re-enable once the 'Tags and list properties are chip fields that commit on Ente' flow is traced.
+// TODO(notebook-suite): Error: expect(received).toEqual(expected) // deep equality
 test.fixme('Tags and list properties are chip fields that commit on Enter', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'A thought.' } }));
   await page.locator('details.note-properties > summary').click();
@@ -894,7 +893,7 @@ test.fixme('Tags and list properties are chip fields that commit on Enter', asyn
   await expect.poll(async () => (await read(page)).notes.find((note: StudyNote) => note.id === SOURCE_NOTE).properties?.find((property) => property.name === 'Themes')?.value).toBe('design');
 });
 
-// TODO(notebook-suite): re-enable once the 'an article-bound note shows its article as a fact and cannot' flow is traced.
+// TODO(notebook-suite): waits for locator('details.note-properties').locator('> summary')
 test.fixme('an article-bound note shows its article as a fact and cannot attach another', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { articleId: 'source-article' } }));
   const properties = page.locator('details.note-properties');

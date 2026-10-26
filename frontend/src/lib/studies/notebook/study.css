@@ -285,3 +285,5 @@
 .vault-change { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:6px 0; border-top:1px dashed var(--n-line); }
 .vault-version { max-width:250px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n-muted); }
 .vault-change button { padding:3px 8px; border:1px solid var(--n-line); border-radius:6px; background:var(--n-soft); color:var(--n-fg); font:11px/1.3 system-ui, sans-serif; }
+
+.save-notice { margin-left: 10px; color: var(--n-muted); font: 11px/1.4 system-ui, sans-serif; }

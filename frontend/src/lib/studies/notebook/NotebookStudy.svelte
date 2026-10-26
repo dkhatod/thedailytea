@@ -53,7 +53,7 @@
 		query = query.replace(/\[[^\]:]*\]$/, `[${name}:]`);
 		void tick().then(() => searchInput?.focus());
 	}
-	let markFilter = $state<'all' | 'commented' | 'plain'>('commented');
+	let markFilter = $state<'all' | 'commented' | 'plain'>('all');
 	let notice = $state('');
 	let storageBlocked = $state(false);
 	const savingOptions: [boolean, string][] = [[true, 'On save'], [false, 'Manual']];
@@ -147,6 +147,10 @@
 	/** The badge counts what the list shows, not what the note happens to attach. */
 	const shownMarks = $derived(marks.filter((mark) => commentSources.some((source) => source.id === mark.sourceId)));
 	const counts = $derived(markCounts(shownMarks));
+	/** A total and a subset, never two numbers to add. */
+	const countsText = $derived(
+		`${counts.total} ${counts.total === 1 ? 'mark' : 'marks'}${counts.commented ? ` · ${counts.commented} with comments` : ''}`
+	);
 
 	onMount(() => {
 		if (window.innerWidth < 1100) libraryOpen = false;
@@ -881,7 +885,7 @@
 					</div>
 				{/if}
 			</div>
-			<footer class="writing-footer"><span role="status" aria-live="polite">{notice || (awaitingSource ? 'No note created yet.' : 'Saved in this browser as you type.')}</span><button class="quiet" onclick={download}>Download .md</button></footer>
+			<footer class="writing-footer"><span role="status" aria-live="polite">{awaitingSource ? 'No note created yet.' : countsText}</span>{#if notice}<span class="save-notice">{notice}</span>{/if}<button class="quiet" onclick={download}>Download .md</button></footer>
 		</main>
 
 		{#if marginOpen}
