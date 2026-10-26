@@ -134,9 +134,19 @@
 	const readerSource = $derived(studySources.find((s) => s.id === readerSourceId)!);
 	const readerMarks = $derived(marks.filter((m) => m.sourceId === readerSourceId));
 	const attached = $derived(attachedSources.map((s) => ({ id: s.id, title: s.item.title!, publication: s.item.source })));
+	/**
+	 * Comments are about the reading, so they are shown even when the note has no
+	 * source of its own: the margin falls back to the article you are reading
+	 * beside. A note with nothing to show is the exception, not the default.
+	 */
+	const commentSources = $derived(
+		attached.length ? attached : [{ id: splitSource.id, title: splitSource.item.title!, publication: splitSource.item.source ?? '' }]
+	);
 	const allTags = $derived([...new Set(notes.filter((n) => n.saved).flatMap((n) => n.tags))]);
 	const parkedMarkIds = $derived(parkedIds(active));
-	const counts = $derived(markCounts(marks.filter((m) => active.sources.includes(studySources.find((s) => s.id === m.sourceId)?.item.title ?? ''))));
+	/** The badge counts what the list shows, not what the note happens to attach. */
+	const shownMarks = $derived(marks.filter((mark) => commentSources.some((source) => source.id === mark.sourceId)));
+	const counts = $derived(markCounts(shownMarks));
 
 	onMount(() => {
 		if (window.innerWidth < 1100) libraryOpen = false;
@@ -447,6 +457,9 @@
 	async function writeIn(id: string) {
 		historyIds = [...historyIds.slice(0, historyAt + 1), id];
 		historyAt = historyIds.length - 1;
+		// Opening a note starts a fresh context: the reading beside it, not the tab
+		// you last left open.
+		marginTab = 'marks';
 		await activate(id);
 	}
 	async function goBack() {
@@ -929,9 +942,9 @@
 								{/each}
 							</section>
 						{/if}
-						{#if attached.length}
+						{#if commentSources.length}
 							<MarksList
-								sources={attached}
+								sources={commentSources}
 								{marks}
 								kept={active.kept}
 								setAside={parkedMarkIds}
