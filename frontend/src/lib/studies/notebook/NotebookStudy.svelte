@@ -56,10 +56,11 @@
 	let markFilter = $state<'all' | 'commented' | 'plain'>('commented');
 	let notice = $state('');
 	let storageBlocked = $state(false);
+	const savingOptions: [boolean, string][] = [[true, 'On save'], [false, 'Manual']];
 	let noteError = $state('');
 	let vaultStatus = $state('');
 	let contextMenu = $state<{ x: number; y: number; id: string } | null>(null);
-	let writeOnSave = $state(false);
+	let writeOnSave = $state(true);
 	let vaultTimer: ReturnType<typeof setTimeout> | undefined;
 	let rendered = $state(false);
 	let editor = $state<NoteEditorHandle>();
@@ -674,7 +675,7 @@
 			<button class="bar-icon" aria-pressed={marginOpen} aria-label="Reference margin" title="Reference margin" onclick={() => { marginOpen = !marginOpen; if (marginOpen && window.innerWidth < 900) libraryOpen = false; }}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14" /></svg>
 			</button>
-			<button class="quiet" aria-pressed={writeOnSave} onclick={() => (writeOnSave = !writeOnSave)}>Write on save</button>
+			{#if !writeOnSave}<button class="quiet" aria-label="Save to vault" onclick={() => void writeToVault()}>Save to vault</button>{/if}
 			<button class="bar-icon" aria-label="Write vault" title="Write vault" onclick={() => void writeToVault()}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h9l5 5v11H5zM14 4v5h5" /></svg>
 			</button>
@@ -688,6 +689,8 @@
 				<div class="view-row">{#each [['light', 'Paper'], ['sepia', 'Sepia'], ['night', 'Slate']] as [value, label] (value)}<button aria-pressed={theme === value} onclick={() => chooseInView(() => (theme = value as typeof theme))}>{label}</button>{/each}</div>
 				<p class="eyebrow">MARKS IN THE ARTICLE</p>
 				<div class="view-row">{#each [['quiet', 'Quiet'], ['balanced', 'Balanced'], ['visible', 'Visible']] as [value, label] (value)}<button aria-pressed={intensity === value} onclick={() => chooseInView(() => setIntensity(value as typeof intensity))}>{label}</button>{/each}</div>
+				<p class="eyebrow">SAVING</p>
+				<div class="view-row">{#each savingOptions as [value, label] (label)}<button aria-pressed={writeOnSave === value} onclick={() => chooseInView(() => (writeOnSave = value))}>{label}</button>{/each}</div>
 				<p class="eyebrow">NOTE LIST</p>
 				<div class="view-row">{#each [['comfortable', 'Comfortable'], ['compact', 'Compact']] as [value, label] (value)}<button aria-pressed={density === value} onclick={() => chooseInView(() => setDensity(value as typeof density))}>{label}</button>{/each}</div>
 			</div>

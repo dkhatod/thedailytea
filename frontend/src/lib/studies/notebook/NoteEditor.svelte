@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { Compartment, EditorState, Transaction, type Extension } from '@codemirror/state';
-	import { EditorView, keymap } from '@codemirror/view';
+	import { Decoration, EditorView, keymap, MatchDecorator, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 	import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 	import { markdown, markdownKeymap } from '@codemirror/lang-markdown';
 	import {
@@ -25,6 +25,25 @@
 	let currentId: string;
 	let currentSourceMode: boolean;
 	let syncing = false;
+	// The package's markdown rule treats [[Title]] as [Title] plus a stray bracket,
+	// so underline only the inner part. This marks the whole link instead.
+	const wikilinkMatcher = new MatchDecorator({
+		regexp: /\[\[[^\]\n]+\]\]/g,
+		decoration: Decoration.mark({ class: 'cm-wikilink' })
+	});
+	const wikilinkPlugin = ViewPlugin.fromClass(
+		class {
+			decorations: DecorationSet;
+			constructor(view: EditorView) {
+				this.decorations = wikilinkMatcher.createDeco(view);
+			}
+			update(update: ViewUpdate) {
+				this.decorations = wikilinkMatcher.updateDeco(update, this.decorations);
+			}
+		},
+		{ decorations: (plugin) => plugin.decorations }
+	);
+
 	const preview = new Compartment();
 	// Tab-lifetime only: state (including undo) never crosses component/SSR boundaries.
 	const states = new Map<string, { state: EditorState; scroll: number }>();
@@ -36,7 +55,7 @@
 		return EditorState.create({ doc, extensions: [
 			markdown(), history(), mouseSelectingField,
 			keymap.of([...historyKeymap, ...markdownKeymap, ...defaultKeymap]),
-			EditorView.lineWrapping,
+			EditorView.lineWrapping, wikilinkPlugin,
 			EditorView.contentAttributes.of({ 'aria-label': 'Markdown note', 'aria-multiline': 'true' }),
 			preview.of(sourceMode ? [] : previewExtensions),
 			EditorView.domEventHandlers({

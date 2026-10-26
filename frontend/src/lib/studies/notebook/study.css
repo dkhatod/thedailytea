@@ -270,3 +270,7 @@
 .context-menu button { padding:6px 8px; text-align:left; border:0; border-radius:6px; background:transparent; color:var(--n-fg); font:12px/1.4 system-ui, sans-serif; }
 .context-menu button:hover, .context-menu button:focus-visible { background:var(--n-soft); }
 .context-menu button.danger { color:#a5342a; }
+
+/* One link, both brackets: the markdown rule underlines only [Title] inside. */
+.cm-wikilink { border-radius:2px; box-shadow:inset 0 -1px 0 #2a6df4; color:#2a6df4; }
+.cm-wikilink .cm-link { color:inherit; text-decoration:none; }
