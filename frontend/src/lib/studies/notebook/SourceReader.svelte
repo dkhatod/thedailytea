@@ -267,10 +267,12 @@
 <style>
 	.split-reader { display: flex; flex-direction: column; min-height: 0; height: 100%; container-type: inline-size; }
 	.split-columns { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-	.split-comments { display: none; }
+	/* The article sits beside your writing in a narrow column, so its comments go
+	   below it rather than nowhere: the tab is meant to be the reading itself. */
+	.split-comments { display: flex; flex-direction: column; gap: 10px; padding: 14px 2px 26px; border-top: 1px solid var(--n-line); }
 	@container (min-width: 600px) {
 		.split-columns { display: grid; grid-template-columns: minmax(0, 620px) minmax(230px, 1fr); overflow-x: auto; }
-		.split-comments { display: flex; flex-direction: column; gap: 10px; padding: 18px 14px; overflow: auto; border-left: 1px solid var(--n-line); }
+		.split-comments { padding: 18px 14px; overflow: auto; border-top: 0; border-left: 1px solid var(--n-line); }
 	}
 	.split-comments .eyebrow { margin: 0 0 2px; }
 	.split-comment { padding: 9px 10px; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-note); }

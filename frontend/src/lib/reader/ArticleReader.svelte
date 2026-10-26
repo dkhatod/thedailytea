@@ -99,6 +99,7 @@
 	// Comments sit beside the words they belong to, in a gutter of their own.
 	let readingWrap = $state<HTMLElement>();
 	let inlineTops = $state<Record<string, number>>({});
+	let inlineHeadingTop = $state(0);
 	let wide = $state(true);
 	let commentsVisible = $state(true);
 	let inlineField = $state<HTMLTextAreaElement>();
@@ -474,6 +475,8 @@
 		}
 		const { placed } = layoutMargin(anchors, 12);
 		inlineTops = Object.fromEntries(placed.map((card) => [card.id, card.top]));
+		// The heading belongs above the first card, not above the page.
+		inlineHeadingTop = placed.length ? Math.max(0, Math.min(...placed.map((card) => card.top)) - 24) : 0;
 	}
 
 	$effect(() => {
@@ -709,6 +712,7 @@
 
 		{#if showInline}
 			<div class="inline-notes" aria-label="Comments beside the text">
+				<p class="inline-notes-head" style:top="{inlineHeadingTop}px">Comments<span>{commented.length}</span></p>
 				{#if pendingNote}
 					<form class="inline-note inline-composer" data-inline-card="__composer" style:top="{inlineTops['__composer'] ?? 0}px"
 						onsubmit={(event) => {
@@ -1082,17 +1086,19 @@
 	.bar-button.comments-toggle[aria-pressed='true'] { background: var(--r-fg); color: var(--r-bg); }
 	.reading-wrap { position: relative; width: min(720px, 100%); margin-inline: auto; }
 	.inline-notes { position: absolute; top: 0; left: calc(100% + 22px); width: 264px; }
-	.inline-note { position: absolute; left: 0; width: 100%; padding: 10px 12px 11px; border: 1px solid var(--r-line); border-radius: 10px; background: color-mix(in srgb, var(--r-bg) 94%, var(--r-soft)); }
-	.inline-note .note-tools { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; opacity: 0; transition: opacity 120ms ease; }
+	/* Same card as the notebook margin, so a comment reads the same in both. */
+	.inline-note { position: absolute; left: 0; width: 100%; padding: 13px 14px; border: 1px solid var(--r-line); border-radius: 10px; background: var(--r-bg); }
+	.inline-notes-head { position: absolute; top: 0; left: 0; margin: 0; color: var(--r-muted); font: 11px/1.4 system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
+	.inline-notes-head span { margin-left: 4px; }
+	.inline-note .note-tools { position: absolute; top: 7px; right: 7px; display: flex; gap: 1px; opacity: 0; transition: opacity 110ms ease; }
 	.inline-note:hover .note-tools, .inline-note:focus-within .note-tools { opacity: 1; }
-	.inline-note .note-tools button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--r-muted); cursor: pointer; }
+	.inline-note .note-tools button { display: grid; place-items: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--r-muted); cursor: pointer; }
 	.inline-note .note-tools button:hover, .inline-note .note-tools button:focus-visible { background: var(--r-soft); color: var(--r-fg); }
 	.inline-note .note-tools svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-	.inline-note .quote { padding-right: 44px; }
 	.inline-note.active-comment { box-shadow: 0 0 0 2px var(--r-accent); }
-	.inline-note .quote { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: var(--r-muted); font: italic 12.5px/1.5 'Source Serif 4', Georgia, serif; text-align: left; cursor: pointer; }
-	.inline-note .quote:hover { color: var(--r-fg); }
-	.inline-note .note-text { margin: 7px 0 0; color: var(--r-fg); font: 13px/1.55 system-ui, sans-serif; white-space: pre-wrap; }
+	.inline-note .quote { display: block; width: 100%; padding: 0 52px 0 9px; border: 0; border-left: 2px solid #c5a85d; background: transparent; color: inherit; font: italic 13px/1.6 'Source Serif 4', Georgia, serif; text-align: left; cursor: pointer; }
+	.inline-note .quote:hover { border-left-color: var(--r-accent); color: var(--r-accent); }
+	.inline-note .note-text { display: grid; gap: 7px; margin: 11px 0 0; color: var(--r-fg); font: 12px/1.7 system-ui, sans-serif; white-space: pre-wrap; }
 	.inline-note textarea { width: 100%; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--r-line); border-radius: 7px; background: var(--r-bg); color: var(--r-fg); font: 13px/1.55 system-ui, sans-serif; resize: vertical; }
 	.inline-composer blockquote { margin: 0 0 7px; padding-right: 0; font: italic 12.5px/1.5 'Source Serif 4', Georgia, serif; color: var(--r-muted); }
 	.inline-composer textarea { margin-top: 0; }
