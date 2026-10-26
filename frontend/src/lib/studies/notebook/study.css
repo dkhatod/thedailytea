@@ -7,14 +7,14 @@
  */
 .notebook-study {
 	--n-bg: #fbfaf7; --n-fg: #211e19; --n-muted: #6f665a; --n-line: #ded7c8;
-	--n-panel: #f3eee3; --n-note: #fffdf8; --n-accent: #855b20; --n-soft: #211e1909;
+	--n-panel: #f3eee3; --n-note: #fffdf8; --n-hover: #211e1914; --n-accent: #855b20; --n-soft: #211e1909;
 	--rail: 46px; --library: 248px; --neg-margin: 20px;
 	height: 100dvh; overflow: hidden; display: flex; flex-direction: column;
 	background: var(--n-bg); color: var(--n-fg); font-family: system-ui, -apple-system, sans-serif;
 	-webkit-font-smoothing: antialiased;
 }
-.notebook-study[data-theme='sepia'] { --n-bg:#f3e7cf; --n-fg:#33291a; --n-muted:#6f5c3f; --n-line:#d8c6a5; --n-panel:#eee1c6; --n-note:#f8efdb; --n-accent:#7d5320; }
-.notebook-study[data-theme='night'] { --n-bg:#1c1a17; --n-fg:#e9e0ce; --n-muted:#b7aa94; --n-line:#3a352c; --n-panel:#23201c; --n-note:#282521; --n-accent:#d0a35a; --n-soft:#ffffff0b; }
+.notebook-study[data-theme='sepia'] { --n-bg:#f3e7cf; --n-fg:#33291a; --n-muted:#6f5c3f; --n-line:#d8c6a5; --n-panel:#eee1c6; --n-note:#f8efdb; --n-hover:#211e1916; --n-accent:#7d5320; }
+.notebook-study[data-theme='night'] { --n-bg:#1c1a17; --n-fg:#e9e0ce; --n-muted:#b7aa94; --n-line:#3a352c; --n-panel:#23201c; --n-note:#282521; --n-hover:#ffffff1f; --n-accent:#d0a35a; --n-soft:#ffffff0b; }
 .notebook-study *, .notebook-study *::before, .notebook-study *::after { box-sizing:border-box; }
 .notebook-study button { color:inherit; cursor:pointer; font-family:inherit; }
 .notebook-study button:disabled { cursor:default; opacity:.45; }
@@ -266,9 +266,9 @@
 
 .vault-status { margin:0 12px 0 0; color:var(--n-muted); font:11px/1.3 system-ui, sans-serif; }
 
-.context-menu { position:fixed; z-index:80; display:flex; flex-direction:column; min-width:190px; padding:4px; border:1px solid var(--n-line); border-radius:10px; background:var(--n-note); box-shadow:0 10px 26px #211e1922; }
-.context-menu button { padding:6px 8px; text-align:left; border:0; border-radius:6px; background:transparent; color:var(--n-fg); font:12px/1.4 system-ui, sans-serif; }
-.context-menu button:hover, .context-menu button:focus-visible { background:var(--n-soft); }
+.context-menu { position:fixed; z-index:80; display:flex; flex-direction:column; min-width:196px; padding:5px; border:1px solid var(--n-line); border-radius:10px; background:var(--n-note); box-shadow:0 14px 34px #211e1940, 0 2px 6px #211e1926; }
+.context-menu button { padding:7px 9px; text-align:left; border:0; border-radius:6px; background:transparent; color:var(--n-fg); font:12px/1.4 system-ui, sans-serif; }
+.context-menu button:hover, .context-menu button:focus-visible { background:var(--n-hover); }
 .context-menu button.danger { color:#a5342a; }
 
 /* One link, both brackets: the markdown rule underlines only [Title] inside. */

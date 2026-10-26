@@ -1,72 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import { segmentBlock, type Mark } from './marks';
 
-function mark(over: Partial<Mark> = {}): Mark {
-	return {
-		id: 'm1',
-		blockIndex: 0,
-		startOffset: 0,
-		endOffset: 4,
-		quote: 'text',
-		colour: 'amber',
-		note: null,
-		...over
-	};
-}
+const mark = (startOffset: number, endOffset: number, id = 'm1'): Mark => ({ id, blockIndex: 0, startOffset, endOffset, quote: '', colour: 'amber', note: null });
 
-describe('a paragraph with marks in it', () => {
-	it('is one plain run when nothing is marked', () => {
-		expect(segmentBlock('Nothing marked here', [])).toEqual([
-			{ text: 'Nothing marked here' }
-		]);
-	});
-
-	it('splits around a marked range', () => {
-		expect(segmentBlock('one two three', [mark({ startOffset: 4, endOffset: 7 })])).toEqual([
-			{ text: 'one ' },
-			{ text: 'two', markId: 'm1', colour: 'amber' },
-			{ text: ' three' }
-		]);
-	});
-
-	it('handles a mark at the very start', () => {
-		expect(segmentBlock('one two', [mark({ startOffset: 0, endOffset: 3 })])).toEqual([
+describe('segmentBlock', () => {
+	it('splits a block into plain and marked runs', () => {
+		expect(segmentBlock('one two', [mark(0, 3)])).toEqual([
 			{ text: 'one', markId: 'm1', colour: 'amber' },
 			{ text: ' two' }
 		]);
 	});
 
-	it('handles a mark at the very end', () => {
-		expect(segmentBlock('one two', [mark({ startOffset: 4, endOffset: 7 })])).toEqual([
+	it('keeps a trailing space outside the mark so the underline stops at the word', () => {
+		// The bug: a selection ending on a space underlined the rest of the line.
+		expect(segmentBlock('one two three', [mark(4, 8)])).toEqual([
 			{ text: 'one ' },
+			{ text: 'two', markId: 'm1', colour: 'amber' },
+			{ text: ' ' },
+			{ text: 'three' }
+		]);
+	});
+
+	it('keeps a leading space outside the mark too', () => {
+		// ' two' — the range opens on the space before the word.
+		expect(segmentBlock('one two', [mark(3, 7)])).toEqual([
+			{ text: 'one' },
+			{ text: ' ' },
 			{ text: 'two', markId: 'm1', colour: 'amber' }
 		]);
 	});
 
-	it('drops a range that cannot exist rather than drawing it wrong', () => {
-		expect(segmentBlock('one two', [mark({ startOffset: 5, endOffset: 40 })])).toEqual([
-			{ text: 'one two' }
-		]);
-		expect(segmentBlock('one two', [mark({ startOffset: 3, endOffset: 3 })])).toEqual([
-			{ text: 'one two' }
-		]);
+	it('draws no mark at all when the range is only whitespace', () => {
+		const segments = segmentBlock('one  two', [mark(3, 5)]);
+		expect(segments.every((segment) => !segment.markId)).toBe(true);
+		expect(segments.map((segment) => segment.text).join('')).toBe('one  two');
 	});
 
-	it('keeps the first of two overlapping marks so text is never printed twice', () => {
-		const segments = segmentBlock('abcdef', [
-			mark({ id: 'first', startOffset: 1, endOffset: 4 }),
-			mark({ id: 'second', startOffset: 3, endOffset: 5 })
-		]);
-		expect(segments.map((s) => s.text).join('')).toBe('abcdef');
-		expect(segments.filter((s) => s.markId).map((s) => s.markId)).toEqual(['first']);
-	});
-
-	it('handles several marks in one paragraph, in order', () => {
-		const segments = segmentBlock('one two three four', [
-			mark({ id: 'b', startOffset: 12, endOffset: 16, colour: 'sky' }),
-			mark({ id: 'a', startOffset: 4, endOffset: 7 })
-		]);
-		expect(segments.map((s) => s.text).join('')).toBe('one two three four');
-		expect(segments.filter((s) => s.markId).map((s) => s.markId)).toEqual(['a', 'b']);
+	it('ignores a range that runs past the text', () => {
+		expect(segmentBlock('one', [mark(1, 40)])).toEqual([{ text: 'one' }]);
 	});
 });

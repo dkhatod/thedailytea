@@ -679,18 +679,19 @@
 		if (contextMenu && !(event.target instanceof Element && event.target.closest('.context-menu'))) contextMenu = null;
 	}} />
 
-{#if contextMenu}
-	{@const menu = contextMenu}
-	<div class="context-menu" role="menu" aria-label="Note actions" style:left="{menu.x}px" style:top="{menu.y}px">
-		<button role="menuitem" onclick={() => { void writeIn(menu.id); contextMenu = null; }}>Open</button>
-		<button role="menuitem" onclick={() => { openIds = [...new Set([...openIds, menu.id])]; activeId = menu.id; contextMenu = null; }}>Open in a tab</button>
-		<button role="menuitem" onclick={() => { openAsReference(menu.id); contextMenu = null; }}>Read in the margin</button>
-		<button role="menuitem" onclick={() => void copyLink(menu.id)}>Copy link</button>
-		<button role="menuitem" class="danger" onclick={() => deleteNote(menu.id)}>Delete note</button>
-	</div>
-{/if}
+
 
 <div class="notebook-study" data-theme={theme} data-density={density} style:--margin-width="{marginWidth}px" inert={reading} aria-hidden={reading}>
+{#if contextMenu}
+		{@const menu = contextMenu}
+		<div class="context-menu" role="menu" aria-label="Note actions" style:left="{menu.x}px" style:top="{menu.y}px">
+				<button role="menuitem" onclick={() => { void writeIn(menu.id); contextMenu = null; }}>Open</button>
+				<button role="menuitem" onclick={() => { openIds = [...new Set([...openIds, menu.id])]; activeId = menu.id; contextMenu = null; }}>Open in a tab</button>
+				<button role="menuitem" onclick={() => { openAsReference(menu.id); contextMenu = null; }}>Read in the margin</button>
+				<button role="menuitem" onclick={() => void copyLink(menu.id)}>Copy link</button>
+				<button role="menuitem" class="danger" onclick={() => deleteNote(menu.id)}>Delete note</button>
+		</div>
+{/if}
 	<div class="study-ribbon"><span>INTERACTION STUDY</span><span>Fictional material · browser-local drafts · no account changes</span></div>
 	<header class="notebook-bar">
 		<button class="quiet" onclick={() => readArticle()}>← Read article</button>
