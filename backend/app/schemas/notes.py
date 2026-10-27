@@ -16,7 +16,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.core.notes import TITLE_MAX, Note
+from app.core.notes import TITLE_MAX, KeptMark, KeptSource, Note
 
 
 def _title(value: str) -> str:
@@ -73,13 +73,49 @@ class NoteList(BaseModel):
     items: list[NoteOut]
 
 
-class KeptOut(BaseModel):
-    """What one note keeps: mark ids and article ids, in the order kept.
+class KeptMarkOut(BaseModel):
+    """A kept mark, with what the notebook draws it from."""
 
-    Ids only. Rendering a kept mark needs its quote, and rendering a kept article
-    needs its title; both belong to the endpoint that draws them, so the notebook
-    does not carry a second copy that can drift.
+    highlight_id: uuid.UUID
+    item_version_id: uuid.UUID
+    block_index: int
+    quote: str
+    colour: str
+    item_title: str | None
+    item_url: str | None
+
+    @classmethod
+    def from_row(cls, row: KeptMark) -> KeptMarkOut:
+        return cls(
+            highlight_id=row.highlight_id,
+            item_version_id=row.item_version_id,
+            block_index=row.block_index,
+            quote=row.quote,
+            colour=row.colour,
+            item_title=row.item_title,
+            item_url=row.item_url,
+        )
+
+
+class KeptSourceOut(BaseModel):
+    """A kept article, enough to name it and open it."""
+
+    item_id: uuid.UUID
+    item_title: str | None
+    item_url: str | None
+
+    @classmethod
+    def from_row(cls, row: KeptSource) -> KeptSourceOut:
+        return cls(item_id=row.item_id, item_title=row.item_title, item_url=row.item_url)
+
+
+class KeptOut(BaseModel):
+    """What one note keeps, in the order the reader kept it.
+
+    Joined content, not ids: the notebook draws the quote and the article title, so
+    the alternative is a second round trip per kept row. Ids stay in the payload
+    because releasing a keep names the row.
     """
 
-    marks: list[uuid.UUID]
-    sources: list[uuid.UUID]
+    marks: list[KeptMarkOut]
+    sources: list[KeptSourceOut]

@@ -203,7 +203,12 @@ async def test_a_mark_is_kept_twice_and_released(
 
     kept = await client.get(f"/v1/notes/{note['id']}/kept")
     assert kept.status_code == 200
-    assert kept.json() == {"marks": [str(mark_id)], "sources": []}
+    body = kept.json()
+    assert body["sources"] == []
+    assert [mark["highlight_id"] for mark in body["marks"]] == [str(mark_id)]
+    # Joined content: the notebook draws the quote without asking again.
+    assert body["marks"][0]["quote"] == "Kept words"
+    assert body["marks"][0]["item_title"] == "An article worth keeping"
 
     assert (await client.delete(f"/v1/notes/{note['id']}/marks/{mark_id}")).status_code == 204
     assert (await client.get(f"/v1/notes/{note['id']}/kept")).json()["marks"] == []
@@ -220,7 +225,8 @@ async def test_a_source_is_kept_and_released(
 
     assert (await client.put(f"/v1/notes/{note['id']}/sources/{item_id}")).status_code == 204
     kept = (await client.get(f"/v1/notes/{note['id']}/kept")).json()
-    assert kept["sources"] == [str(item_id)]
+    assert [source["item_id"] for source in kept["sources"]] == [str(item_id)]
+    assert kept["sources"][0]["item_title"] == "An article worth keeping"
 
     assert (await client.delete(f"/v1/notes/{note['id']}/sources/{item_id}")).status_code == 204
     assert (await client.get(f"/v1/notes/{note['id']}/kept")).json()["sources"] == []

@@ -173,9 +173,13 @@ async def test_a_note_keeps_a_mark_and_lets_it_go(session: AsyncSession, reader:
     note = await note_service.create_note(session, user_id=reader, title="Attention")
 
     await note_service.keep_mark(session, user_id=reader, note_id=note.id, highlight_id=mark_id)
-    assert (await note_service.kept_material(session, user_id=reader, note_id=note.id)).marks == [
-        mark_id
-    ]
+    kept = await note_service.kept_material(session, user_id=reader, note_id=note.id)
+    # The quote and the article travel with the keep: the notebook draws them, so
+    # it does not have to ask twice.
+    assert [mark.highlight_id for mark in kept.marks] == [mark_id]
+    assert kept.marks[0].quote == "Kept words"
+    assert kept.marks[0].colour == "amber"
+    assert kept.marks[0].item_title == "An article"
 
     await note_service.unkeep_mark(session, user_id=reader, note_id=note.id, highlight_id=mark_id)
     assert (await note_service.kept_material(session, user_id=reader, note_id=note.id)).marks == []
@@ -197,7 +201,7 @@ async def test_keeping_the_same_mark_twice_is_one_keep(
         await note_service.keep_mark(session, user_id=reader, note_id=note.id, highlight_id=mark_id)
 
     kept = await note_service.kept_material(session, user_id=reader, note_id=note.id)
-    assert kept.marks == [mark_id]
+    assert [mark.highlight_id for mark in kept.marks] == [mark_id]
 
 
 async def test_kept_marks_follow_the_order_they_were_kept(
@@ -213,7 +217,7 @@ async def test_kept_marks_follow_the_order_they_were_kept(
     await note_service.keep_mark(session, user_id=reader, note_id=note.id, highlight_id=first)
 
     kept = await note_service.kept_material(session, user_id=reader, note_id=note.id)
-    assert kept.marks == [second, first]
+    assert [mark.highlight_id for mark in kept.marks] == [second, first]
 
 
 async def test_a_note_keeps_a_source(session: AsyncSession, reader: uuid.UUID) -> None:
@@ -222,7 +226,9 @@ async def test_a_note_keeps_a_source(session: AsyncSession, reader: uuid.UUID) -
 
     await note_service.keep_source(session, user_id=reader, note_id=note.id, item_id=item_id)
     kept = await note_service.kept_material(session, user_id=reader, note_id=note.id)
-    assert kept.sources == [item_id]
+    assert [source.item_id for source in kept.sources] == [item_id]
+    # The article names itself, so the notebook can open it without a second call.
+    assert kept.sources[0].item_title == "An article"
 
     await note_service.unkeep_source(session, user_id=reader, note_id=note.id, item_id=item_id)
     kept = await note_service.kept_material(session, user_id=reader, note_id=note.id)

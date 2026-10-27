@@ -694,18 +694,59 @@ export interface components {
             error?: string | null;
         };
         /**
+         * KeptMarkOut
+         * @description A kept mark, with what the notebook draws it from.
+         */
+        KeptMarkOut: {
+            /**
+             * Highlight Id
+             * Format: uuid
+             */
+            highlight_id: string;
+            /**
+             * Item Version Id
+             * Format: uuid
+             */
+            item_version_id: string;
+            /** Block Index */
+            block_index: number;
+            /** Quote */
+            quote: string;
+            /** Colour */
+            colour: string;
+            /** Item Title */
+            item_title: string | null;
+            /** Item Url */
+            item_url: string | null;
+        };
+        /**
          * KeptOut
-         * @description What one note keeps: mark ids and article ids, in the order kept.
+         * @description What one note keeps, in the order the reader kept it.
          *
-         *     Ids only. Rendering a kept mark needs its quote, and rendering a kept article
-         *     needs its title; both belong to the endpoint that draws them, so the notebook
-         *     does not carry a second copy that can drift.
+         *     Joined content, not ids: the notebook draws the quote and the article title, so
+         *     the alternative is a second round trip per kept row. Ids stay in the payload
+         *     because releasing a keep names the row.
          */
         KeptOut: {
             /** Marks */
-            marks: string[];
+            marks: components["schemas"]["KeptMarkOut"][];
             /** Sources */
-            sources: string[];
+            sources: components["schemas"]["KeptSourceOut"][];
+        };
+        /**
+         * KeptSourceOut
+         * @description A kept article, enough to name it and open it.
+         */
+        KeptSourceOut: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Title */
+            item_title: string | null;
+            /** Item Url */
+            item_url: string | null;
         };
         /** LoginRequest */
         LoginRequest: {

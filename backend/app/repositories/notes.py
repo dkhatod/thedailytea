@@ -29,7 +29,7 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.sql.elements import TextClause
 
-from app.core.notes import Note, NoteTitleTaken
+from app.core.notes import KeptMark, KeptSource, Note, NoteTitleTaken
 from app.repositories.base import BaseRepository, rowcount
 from app.repositories.errors import NotFoundError
 
@@ -74,10 +74,18 @@ _DELETE_SQL = text("DELETE FROM notes WHERE id = :id AND user_id = :user_id")
 
 _MARKS_SQL = text(
     """
-    SELECT highlight_id
-    FROM note_marks
-    WHERE note_id = :note_id AND user_id = :user_id
-    ORDER BY position, created_at
+    SELECT m.highlight_id,
+           h.item_version_id,
+           h.block_index,
+           h.quote,
+           h.colour,
+           v.title AS item_title,
+           v.url AS item_url
+    FROM note_marks m
+    JOIN item_highlights h ON h.id = m.highlight_id AND h.user_id = m.user_id
+    JOIN item_versions v ON v.id = h.item_version_id AND v.user_id = m.user_id
+    WHERE m.note_id = :note_id AND m.user_id = :user_id
+    ORDER BY m.position, m.created_at
     """
 )
 
@@ -111,10 +119,20 @@ _UNKEEP_MARK_SQL = text(
 
 _SOURCES_SQL = text(
     """
-    SELECT item_id
-    FROM note_sources
-    WHERE note_id = :note_id AND user_id = :user_id
-    ORDER BY position, created_at
+    SELECT s.item_id,
+           v.title AS item_title,
+           v.url AS item_url
+    FROM note_sources s
+    JOIN items i ON i.id = s.item_id AND i.user_id = s.user_id
+    JOIN LATERAL (
+        SELECT title, url
+        FROM item_versions
+        WHERE item_id = i.id AND user_id = :user_id
+        ORDER BY fetched_at DESC
+        LIMIT 1
+    ) v ON true
+    WHERE s.note_id = :note_id AND s.user_id = :user_id
+    ORDER BY s.position, s.created_at
     """
 )
 
@@ -174,6 +192,26 @@ def _note(record: RowMapping) -> Note:
         properties=_properties(record["properties"]),
         created_at=record["created_at"],
         updated_at=record["updated_at"],
+    )
+
+
+def _kept_mark(record: RowMapping) -> KeptMark:
+    return KeptMark(
+        highlight_id=record["highlight_id"],
+        item_version_id=record["item_version_id"],
+        block_index=int(record["block_index"]),
+        quote=record["quote"],
+        colour=record["colour"],
+        item_title=record["item_title"],
+        item_url=record["item_url"],
+    )
+
+
+def _kept_source(record: RowMapping) -> KeptSource:
+    return KeptSource(
+        item_id=record["item_id"],
+        item_title=record["item_title"],
+        item_url=record["item_url"],
     )
 
 
@@ -251,19 +289,19 @@ class NoteRepository(BaseRepository):
     # rather than an empty list. That costs a query per list: an empty answer must
     # never be ambiguous between "nothing kept" and "not yours".
 
-    async def kept_marks(self, note_id: uuid.UUID) -> list[uuid.UUID]:
+    async def kept_marks(self, note_id: uuid.UUID) -> list[KeptMark]:
         await self.get(note_id)
         rows = await self.session.execute(
             _MARKS_SQL, {"note_id": note_id, "user_id": self._user_id}
         )
-        return list(rows.scalars().all())
+        return [_kept_mark(record) for record in rows.mappings().all()]
 
-    async def kept_sources(self, note_id: uuid.UUID) -> list[uuid.UUID]:
+    async def kept_sources(self, note_id: uuid.UUID) -> list[KeptSource]:
         await self.get(note_id)
         rows = await self.session.execute(
             _SOURCES_SQL, {"note_id": note_id, "user_id": self._user_id}
         )
-        return list(rows.scalars().all())
+        return [_kept_source(record) for record in rows.mappings().all()]
 
     async def keep_mark(self, note_id: uuid.UUID, highlight_id: uuid.UUID) -> None:
         """Pin a mark to a note. Idempotent: keeping it again changes nothing."""

@@ -20,7 +20,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
 from app.core.auth import service as auth_service
-from app.schemas.notes import KeptOut, NoteCreate, NoteList, NoteOut, NotePatch
+from app.schemas.notes import (
+    KeptMarkOut,
+    KeptOut,
+    KeptSourceOut,
+    NoteCreate,
+    NoteList,
+    NoteOut,
+    NotePatch,
+)
 from app.services import notes as note_service
 
 router = APIRouter(prefix="/v1", tags=["notes"], dependencies=[Depends(require_same_origin)])
@@ -110,7 +118,10 @@ async def kept_material(
 ) -> KeptOut:
     request.state.audit_user = str(user.id)
     kept = await note_service.kept_material(session, user_id=user.id, note_id=note_id)
-    return KeptOut(marks=kept.marks, sources=kept.sources)
+    return KeptOut(
+        marks=[KeptMarkOut.from_row(row) for row in kept.marks],
+        sources=[KeptSourceOut.from_row(row) for row in kept.sources],
+    )
 
 
 @router.put("/notes/{note_id}/marks/{highlight_id}", status_code=204)

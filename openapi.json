@@ -2855,20 +2855,78 @@
         ],
         "title": "JobStatusResponse"
       },
+      "KeptMarkOut": {
+        "properties": {
+          "highlight_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Highlight Id"
+          },
+          "item_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Version Id"
+          },
+          "block_index": {
+            "type": "integer",
+            "title": "Block Index"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "colour": {
+            "type": "string",
+            "title": "Colour"
+          },
+          "item_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Title"
+          },
+          "item_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "highlight_id",
+          "item_version_id",
+          "block_index",
+          "quote",
+          "colour",
+          "item_title",
+          "item_url"
+        ],
+        "title": "KeptMarkOut",
+        "description": "A kept mark, with what the notebook draws it from."
+      },
       "KeptOut": {
         "properties": {
           "marks": {
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "$ref": "#/components/schemas/KeptMarkOut"
             },
             "type": "array",
             "title": "Marks"
           },
           "sources": {
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "$ref": "#/components/schemas/KeptSourceOut"
             },
             "type": "array",
             "title": "Sources"
@@ -2880,7 +2938,46 @@
           "sources"
         ],
         "title": "KeptOut",
-        "description": "What one note keeps: mark ids and article ids, in the order kept.\n\nIds only. Rendering a kept mark needs its quote, and rendering a kept article\nneeds its title; both belong to the endpoint that draws them, so the notebook\ndoes not carry a second copy that can drift."
+        "description": "What one note keeps, in the order the reader kept it.\n\nJoined content, not ids: the notebook draws the quote and the article title, so\nthe alternative is a second round trip per kept row. Ids stay in the payload\nbecause releasing a keep names the row."
+      },
+      "KeptSourceOut": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Id"
+          },
+          "item_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Title"
+          },
+          "item_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "item_title",
+          "item_url"
+        ],
+        "title": "KeptSourceOut",
+        "description": "A kept article, enough to name it and open it."
       },
       "LoginRequest": {
         "properties": {

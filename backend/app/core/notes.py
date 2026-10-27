@@ -49,12 +49,34 @@ class Note:
 
 
 @dataclass(frozen=True)
-class Kept:
-    """The material one note keeps: mark ids and article ids, in the order kept.
+class KeptMark:
+    """A mark a note keeps, with the little the notebook draws it from.
 
-    Ids, not joined content. A route that renders a note's sources reads the
-    articles themselves, and that join belongs to the endpoint that needs it.
+    The quote travels with the id, so the notebook shows what the reader kept and
+    not a placeholder, and `block_index` is what jumping back to it needs.
     """
 
-    marks: list[uuid.UUID]
-    sources: list[uuid.UUID]
+    highlight_id: uuid.UUID
+    item_version_id: uuid.UUID
+    block_index: int
+    quote: str
+    colour: str
+    item_title: str | None
+    item_url: str | None
+
+
+@dataclass(frozen=True)
+class KeptSource:
+    """An article a note works from: enough to name it and open it."""
+
+    item_id: uuid.UUID
+    item_title: str | None
+    item_url: str | None
+
+
+@dataclass(frozen=True)
+class Kept:
+    """The material one note keeps, in the order the reader kept it."""
+
+    marks: list[KeptMark]
+    sources: list[KeptSource]
