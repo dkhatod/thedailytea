@@ -18,6 +18,36 @@ async function theme(page: Page, name: string) {
   await menu.locator('summary').click();
 }
 
+for (const width of [1440, 390]) {
+  test(`reader notebook control is icon-only beside comments at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 960 });
+    await page.route('**/api/vault', route => route.fulfill({ json: { changes: [], created: [], written: [], removed: [], skipped: [], conflicts: [] } }));
+    await page.goto('/studies/notebook');
+    const checkIcon = async (label: string) => {
+      const control = page.getByRole('button', { name: label, exact: true });
+      await expect(control).toBeEnabled();
+      expect(await control.getAttribute('title')).toBe(label);
+      await expect(control).toHaveText('');
+      await expect(control.locator('svg')).toHaveCount(1);
+      const box = (await control.boundingBox())!;
+      const appearance = (await page.getByRole('button', { name: 'Reading appearance', exact: true }).boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(appearance.x);
+      if (width === 1440) {
+        const comments = page.getByRole('button', { name: /^(Hide|Show) comments$/ });
+        expect(await comments.evaluate(node => node.previousElementSibling?.getAttribute('aria-label'))).toBe(label);
+      }
+      return control;
+    };
+    await (await checkIcon('Notebook')).press('Enter');
+    await expect(page.locator('.notebook-workspace')).toBeVisible();
+    await create(page);
+    await page.getByRole('textbox', { name: 'Markdown note', exact: true }).fill('A thought to keep while reading.');
+    await page.getByRole('button', { name: '← Read article', exact: true }).click();
+    await (await checkIcon('Back to notebook')).press('Enter');
+    await expect(page.getByRole('textbox', { name: 'Markdown note', exact: true })).toContainText('A thought to keep while reading.');
+  });
+}
+
 for (const name of ['Paper', 'Sepia', 'Slate']) {
   test(`${name} headings, wiki links and margin labels have readable theme colors`, async ({ page }) => {
     await open(page); await create(page); await theme(page, name);

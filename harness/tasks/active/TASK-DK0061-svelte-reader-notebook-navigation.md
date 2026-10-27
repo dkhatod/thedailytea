@@ -4,7 +4,7 @@ title: "Svelte reader notebook navigation study"
 owner: "Dhruv Khatod"
 branch: "study/reader-notebook"
 base: "8d8832a03a218e6b33f93415e05600b939c72947"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: IN_PROGRESS
 subproject: "reader"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-25"
@@ -107,6 +107,26 @@ No backend/schema/API changes, production notebook persistence, external editor 
 - Independent proof: watch Paper fail before CSS; keep existing text≥4.5:1 and Quiet-edge≥3:1 checks; inspect desktop/narrow Paper Comments/Sources/settings; run focused Chromium/WebKit, check/units/build, active diagnostics and repository full gate. Compare Sepia/Slate renders and computed roles against existing evidence, not assumed default-token isolation. These are not sustained-comfort or overall accessibility-conformance claims.
 - Restated ask: implement the approved neutral-daylight identity for Notebook's Paper theme with clear surfaces, consistent pins and readable ink, leaving other palettes and the standalone reader unchanged. Plan: regression red → minimal CSS → rendered critique and verification → capture/log and terminal status.
 
+### Workflow companion attempt — superseded before review
+- Definition/professional responsibility: test interruption, recovery and authorship across lightweight annotation, messy article writing, research and independent synthesis. Do not turn the user's evergreen preference into a compulsory pipeline. The user approved this conceptual foundation and explicitly accepted browser mockups; neither handoff nor production data/API design is approved.
+- Raw material: the current notebook proposal's confirmed explicit creation/resume rules; the user's raw/diary/article-specific writing examples and later synthesis; fully scanned newspaper-2x2-zoom.html reference; approved Paper palette. Source notes are freeform writing associated with an article, with annotations kept distinct and usable independently. Current product/study remains unchanged.
+- Methods/design: one standalone HTML study, native controls and inline CSS/JS, no installs/CDNs. Compare A: [article | article note] with explicit Focus on writing; B: [note | source context] with Back to article. Both start at a small finite newspaper and support later return to notes and building a separate note from comments. Use fictional material, explicit creation, visible demo-only memory persistence and selectable references rather than dumping quotations into prose.
+- Compact visual plan: paper #f8f8f6, navigation #f4f4f1, context #ececea, cards #fdfdfb, graphite #282b2e, writing ink #36566f. Georgia prose/masthead matches the existing standalone reference; system controls. Left-aligned readable prose, small centred newspaper masthead. Reviewed against the brief: this is the actual newspaper/notebook subject, not a generic broadsheet dashboard; keep the accepted Paper identity and vary handoff structure, not colours. No textures, theme lab, editor library or journal subsystem.
+- Independent proof/restated ask: build only a clickable decision aid that lets the user compare reading-to-writing handoffs, preserved positions/drafts and optional synthesis. Parse inline JS, run minimal Chromium/WebKit interaction checks at desktop/narrow/short sizes, inspect screenshots, check focus/contrast/overflow, and compare the187-file app/design baseline. Explicitly label preset passage actions and seeded later scenarios as demo simplifications. Approval of the conceptual model is not approval of either workflow; stop for feedback after handoff.
+
+### Narrow handoff motion study — design delegated, no app implementation
+- Professional responsibility: retain the settled newspaper→reader journey, reader and notebook. Design only the intentional mode switch; the user is not concerned about keeping the full article visible while writing and delegated the choice. Use the existing Notebook and Read article controls, not a scroll boundary or a second editor.
+- Raw material: fresh captures of the actual reader and current notebook at desktop/narrow sizes, actual control bounds, existing explicit-creation/resume rules and the user's scope corrections. Do not alter pins, source/sidebar behaviour, note contents or product code.
+- Method/design: replace the paused notice with one screenshot-backed, explicitly non-editable motion study. Native inline HTML/CSS/JS; embed captured images, no installs/CDNs. Keep the existing Paper screen palette/type/layout; only body opacity changes (180ms), with existing toolbar state changing immediately. No zoom/slide, no automatic scroll switch, no new navigation destination. Under reduced motion, switch immediately.
+- Independent proof: parse inline JS; run the study in Chromium/WebKit at desktop/narrow sizes, exercise both directions and reduced motion, inspect captures, confirm control bounds/keyboard focus/no overflow/page errors, and compare the187-file app/design baseline. This verifies only the motion mockup, not implementation of draft/caret/scroll recovery.
+- Restated ask: show one concrete reader↔existing-notebook handoff for feedback, using the actual screens. Keep new work in the standalone study and personal capture/check scripts. Production behaviour and any eventual saved-position/focus changes still need design approval and normal gates.
+
+### Approved implementation — icon-only Notebook beside reader comments
+- Professional treatment: move only the existing Notebook/Back to notebook action immediately before the reader comments control, remove its visible text, and retain a notebook glyph, native tooltip, accessible name, hydration-disabled state and existing close/history/focus wiring. Keep the ordinary reader's Paper/back navigation unchanged; do not implement the motion proposal or touch notebook pins/layout.
+- Raw material: ArticleReader's current article-bar/back control and study callers using Notebook or Back to notebook; the user's explicit icon/tooltip instruction; existing notebook browser helpers. Both labels are the same notebook destination in different reading contexts.
+- Method: browser regression first at desktop/narrow widths, checking icon-only text, title/name, order beside comments where visible, keyboard activation and unchanged return/draft behaviour; then a small conditional markup move using current button/icon styling and a derived notebook-navigation predicate. No new dependency or public prop.
+- Independent proof/restated ask: watch the new regression fail before changing Svelte, then run focused Chromium/WebKit, compiler, units/build, official Svelte autofixer, active diagnostics and the full repository gate. Inspect actual desktop/narrow controls. Implement exactly the icon move with tooltip and unchanged navigation, not a broader handoff redesign. The eight mockup-only checks remain separate historical evidence, not proof of this implementation.
+
 ## Progress
 - 2026-10-25: User explicitly selected a Svelte UI study with checkpoint commits. Created a dedicated branch from detached HEAD; existing untracked HTML studies excluded.
 - Integration investigation: real ArticleReader owns modal focus and history. Added optional host header actions/back label with unchanged production defaults; reference text uses a separate study view. Tool-call allowance extended before exhaustion to cover SvelteKit 3/LSP compatibility investigation and desktop/narrow cross-engine verification.
@@ -139,6 +159,9 @@ Multi-source references are now implemented as the second checkpoint described a
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
+### Workflow scope correction
+- User clarified that newspaper→reader and the existing notebook are settled. Explore only reader→existing-notebook entry, context transfer and return. The standalone attempt incorrectly recreated already-designed screens and was stopped before review. Its file, docs/mockups/study-reading-writing.html, is now only a paused notice, not a workflow decision artifact. No app implementation or canonical notebook design changed; no functional/visual qualification is claimed for the discarded attempt.
+
 ### Current Paper neutral daylight — 2026-10-27
 - User explicitly chose Neutral daylight after reviewing the old beige/gold Paper identity. Updated default study tokens, Paper context/card roles and the light-theme pin rule only. Current Paper: off-white writing #f8f8f6, navigation/chrome #f4f4f1, pearl margin #ececea, cards #fdfdfb, graphite ink #282b2e and ink-blue #36566f. Type, layout, behavior and standalone reader palette are unchanged.
 - Paper regression failed before implementation on the old library/ribbon mismatch. Shared hierarchy checks now cover Paper/Sepia with distinct neutral/warm predicates; round trips lock all three presets and preserve Slate's existing pinned border. Fresh74/74 focused Chromium/WebKit checks,531 units, compiler0 errors/warnings and production build pass. Source text≥4.5:1 and Quiet-edge≥3:1 floors remain unchanged. Active CSS/test diagnostics show only the existing hidden-semantics important advisory.
@@ -266,8 +289,8 @@ Multi-source references are now implemented as the second checkpoint described a
 - Firefox, real touch/IME and screen readers need manual checks. Production notebook/editor/search/sync qualification remains outside this development-only study.
 
 ## Terminal Status
-- **Current state:** BLOCKED for formal review. The approved neutral-daylight Paper revamp and prior warm Sepia hierarchy are implemented;74 focused Chromium/WebKit checks, frontend check/531 units/build pass. Sepia/Slate comparison views are unchanged. Full repository gate and historical reader/link failures remain unresolved; user visual acceptance is pending.
-- **Next action:** user reviews Paper's neutral-daylight workspace and the warm Sepia hierarchy. Do not change the other palettes or standalone reader without new direction. Separately resolve reader/link regressions, parked checks and the Python scratch blocker before READY_FOR_REVIEW, and obtain a manual Firefox check. No production or vault-protocol qualification is implied.
+- **Current state:** BLOCKED awaiting reader-to-existing-notebook workflow design feedback and the previously recorded formal gates. The broader standalone workflow study was stopped after the user's scope correction and replaced by a paused notice. Earlier palette implementation/evidence is unchanged; it is not fresh workflow verification.
+- **Next action:** use the existing reader and notebook as the fixed visual baseline. Explore only entry into writing, selected passage/comment context, article-note versus separate-note targeting, and return with position/draft recovery. Do not redesign the newspaper, reader layout or notebook. Do not implement a handoff until its design is approved; full repository gates still apply before formal review.
 - **PR:** not requested
 - **Merge commit:** none
 
