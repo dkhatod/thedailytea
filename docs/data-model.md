@@ -276,8 +276,9 @@ and anchors on one version of one item (ADR-0014, ADR-0010).
 ### 9.2 The notebook (schema landed, feature not built)
 
 The notebook — long-form notes, their properties, and the material kept for
-them — has its tables as of migration `000000000012`, but no endpoints,
-repositories or UI in production. The development-only study still keeps notes
+them — has its tables as of migration `000000000012`, and a repository and
+service layer (`app/repositories/notes.py`, `app/services/notes.py`). No routes
+and no production UI yet. The development-only study still keeps notes
 in browser storage, and the vault writer is a SvelteKit route that writes
 Markdown files. ADR-0025 (accepted) decides the identity rule below.
 
