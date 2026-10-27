@@ -273,14 +273,15 @@ and anchors on one version of one item (ADR-0014, ADR-0010).
 - **Retention does not prune a marked version** (`RETENTION_REGISTRY`), so a
   reader's margin cannot silently lose its anchors.
 
-### 9.2 The notebook (schema landed, feature not built)
+### 9.2 The notebook (schema and API landed, UI not built)
 
 The notebook — long-form notes, their properties, and the material kept for
-them — has its tables as of migration `000000000012`, and a repository and
-service layer (`app/repositories/notes.py`, `app/services/notes.py`): notes, and
-keeping or releasing a mark and a source. No routes and no production UI yet. The development-only study still keeps notes
-in browser storage, and the vault writer is a SvelteKit route that writes
-Markdown files. ADR-0025 (accepted) decides the identity rule below.
+them — has its tables as of migration `000000000012`, a repository and service
+layer (`app/repositories/notes.py`, `app/services/notes.py`), and routes under
+`/v1/notes`: notes, and keeping or releasing a mark and a source. There is no
+production UI yet: the development-only study still keeps notes in browser
+storage, and the vault writer is a SvelteKit route that writes Markdown files.
+ADR-0025 (accepted) decides the identity rule below.
 
 Shape (docs/schema.md §3.6):
 
