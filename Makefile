@@ -56,12 +56,15 @@ docs-openapi:
 	cd frontend && npx -y openapi-typescript@7.13.0 ../openapi.json -o src/lib/api/generated/client.ts
 
 docs-validate:
-	uv run python scripts/validate_catalog.py     # §11 entries against schema
-	uv run python scripts/validate_layouts.py     # presets: front_page, single_column, compact
+	# The validators these lines used to call (scripts/validate_catalog.py,
+	# scripts/validate_layouts.py) never landed. The checks live as tests: the §11
+	# catalog and the §12 paper presets are validated there against the schema.
+	uv run pytest backend/tests/test_onboarding_catalog.py backend/tests/test_default_paper.py -q
 
 docs: docs-openapi docs-validate
 
-# `docs-validate`'s scripts (validate_catalog.py, validate_layouts.py) do not
-# exist yet; keep drift independent of them so the CI gate works today.
+# `docs-drift` is what CI gates on: regenerate, then fail if the committed
+# artefacts differ. It does not depend on `docs-validate`, so a missing validator
+# cannot block the drift check.
 docs-drift: docs-openapi
 	git diff --exit-code openapi.json frontend/src/lib/api/generated

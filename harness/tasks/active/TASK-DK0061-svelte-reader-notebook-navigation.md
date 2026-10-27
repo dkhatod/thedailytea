@@ -187,6 +187,19 @@ The user ruled that a comment cannot be empty, and asked for the three backend g
 - **Re-armed: the split-reader comment test.** It needed three things, all measured rather than guessed: the oracle expected 31 characters for a `0..30` selection (the app stored 30, which is correct), the card had to be found by its quote because its comment text moves into the editor when it opens, and the card shows either the editor or the actions, so Cancel comes before Delete. `readSelection` is correct; my earlier note that it stored 29 characters was a miscount.
 - **Still parked: 10.** The only new cause is the merge test, which times out in its overlapping-selection step without a failing locator.
 
+### Notes backend: schema, kept material, routes — 2026-10-27
+The notebook left the browser's storage on the server side. Four commits, each verified before it landed.
+
+- **`2ccb7ff` schema.** Migration `000000000012` creates `notes`, `note_marks` and `note_sources`. The rules from ADR-0025 became structure: `UNIQUE (user_id, title)`; composite foreign keys to `(notes.id, user_id)`, `(item_highlights.id, user_id)`, `(items.id, user_id)`, so a cross-tenant link is a foreign-key violation and not an untested path; `ON DELETE CASCADE` from a mark to its kept rows, so deleting a mark leaves no dangling pins and undo keeps working. `item_highlights` gained the `(id, user_id)` pair those keys need.
+- **`eddaa9f` repository and service.** `app/core/notes.py` (the Note value, `NoteTitleTaken` = 409), `app/schemas/notes.py` (a title is one non-blank line; `"   "` is a 422), `app/repositories/notes.py` (list newest-edited first, get, create, edit, delete; a duplicate title is decided by the unique constraint inside a savepoint, so a 409 does not poison the caller's transaction), `app/services/notes.py` (the only door routes use; nothing commits).
+- **`4f0f1c2` kept material.** keep/release for a mark and a source, and reading them in the order kept. Keeping twice is one keep. The composite keys mean another reader's note, mark or item cannot be referenced at all; the repository maps that violation to the same 404 as a missing row, so foreign material cannot be kept or probed for. Reading kept material verifies the note first, because an empty notebook and someone else's notebook must not answer the same way.
+- **`5c3c049` routes.** Ten routes under `/v1/notes`. Keeping is `PUT` (a keep is idempotent) and releasing is `DELETE`. No user id appears in a path, so the HTTP surface inherits the scoping instead of repeating it. Kept material is its own `GET`.
+- **`65fd06a` kept material as content.** `kept_marks` joins to `item_highlights` and `item_versions` to carry the quote, colour and block index; `kept_sources` takes an article's current title and url from its newest version. Ids stay in the payload because releasing a keep names the row.
+- **Shared-change note.** `BaseRepository` gained a `session` property. The static SQL-injection heuristics recognise `session.execute(...)` as the SQLAlchemy API and cannot prove it about `self._session.execute(...)`, so every scoped query was reported as a blocking finding. Same documented workaround as `migrations/_guards.py`; the statements stay literals with bound parameters.
+- **Also fixed: `make docs`.** `docs-validate` called `scripts/validate_catalog.py` and `scripts/validate_layouts.py`, which never landed — the Makefile's own comment said so. The checks exist as tests, so the target now runs `test_onboarding_catalog.py` and `test_default_paper.py`. `make docs` completes for the first time, and `docs-drift` stays independent of it.
+- **Found twice, fixed once: test teardown.** conftest's `cleanup` deleted the user before the rows that user owns, so it raised on `sources_user_id_fkey` and aborted the transaction — which leaks rows into the next run. The dependency-ordered delete now lives in `tests/support.py` as `sweep_users`, used by conftest and by the API tests, whose HTTP requests commit rows the session rollback cannot undo. Captured as lessons `70d2037f` and `2b160e63`.
+- **Still browser-only.** No UI calls these routes. The study's notebook still persists to browser storage, so nothing on screen has changed yet.
+
 ## Recall
 ### 2026-10-25T00:23:56+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
 ### 2026-10-27T20:15:15+00:00 testing: RULE-012, RULE-007, RULE-005, INBOX, INBOX
@@ -324,14 +337,30 @@ The user ruled that a comment cannot be empty, and asked for the three backend g
   command: make verify-fast
   result: pass — ruff, pyrefly 0 errors (49 suppressed), import-linter, 681 backend+harness tests, svelte-check 0 errors 0 warnings, 28s
 
+- kind: command_ran
+  command: uv run pytest backend/tests harness/tests -q
+  result: pass — 963 passed, 6 skipped (was 937 before the notes work; +9 API tests, +17 repository tests)
+- kind: command_ran
+  command: uv run pytest backend/tests/test_notes.py backend/tests/test_notes_api.py -q
+  result: pass — 26 tests: round trip, title normalisation, duplicate title on create and rename, another reader's note absent and not-found on every path, partial edit, delete, keep/release idempotent, kept order, joined quote and title, cascade on note and on mark delete, 401/422/409/404 at the edge
+- kind: command_ran
+  command: make docs-drift
+  result: pass — regenerated OpenAPI and client, `git diff --exit-code` clean
+- kind: command_ran
+  command: make docs
+  result: pass — regenerates both artefacts and runs the docs validators (10 passed); this failed before because docs-validate called two scripts that do not exist
+- kind: command_ran
+  command: make verify-fast
+  result: pass — ruff, pyrefly 0 errors (49 suppressed), import-linter 5 contracts kept, 681 backend+harness tests, svelte-check 0 errors 0 warnings
+
 ## Blockers
-- Repository gate: cleared 2026-10-27. `make verify-fast` passes end to end; the ten gitignored scratch probes no longer reach pyrefly, because the Makefile and CI pass `--project-excludes 'harness-local/**'`. `make verify-full` has not been re-run since (it adds Vitest, Playwright, the OpenAPI drift check and Docker boot).
+- Repository gate: `make verify-fast` and `make docs-drift` pass end to end. `make docs` passes too, now that `docs-validate` runs the tests that exist. `make verify-full` has not been re-run since the notes backend landed (it adds Vitest, Playwright and Docker boot; the OpenAPI drift check is verified separately and clean).
 - Parked notebook checks: 11 remain skipped in `notebook.study.ts`, down from 13. Two were re-armed on 2026-10-27: the pin case was a lazy test locator, not a defect, and the keyboard-removal case already passed. Of the 11, ten fail with named causes and one skips internally.
 - Earlier scrub findings remain historical, not current public-push clearance; no push or PR was requested.
 - Firefox, real touch/IME and screen readers need manual checks. Production notebook/editor/search/sync qualification remains outside this development-only study.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS. The study is implemented and committed on `study/reader-notebook`: one shared `CommentCard`, an icon-only Notebook control beside the reader's comments toggle, a comment that cannot be empty, and the vault/property/source work recorded above. The repository gate passes. `notebook.study.ts` reports 21 passed / 10 skipped / 0 failed, every skip named.
+- **Current state:** IN_PROGRESS. The study is implemented and committed on `study/reader-notebook`: one shared `CommentCard`, an icon-only Notebook control beside the reader's comments toggle, a comment that cannot be empty, and the vault/property/source work recorded above. Behind it, notes now exist as schema, repository, service and `/v1/notes` routes; the study itself still writes to browser storage, so the frontend is not wired to them yet. The repository gate passes. `notebook.study.ts` reports 21 passed / 10 skipped / 0 failed, every skip named.
 - **Next action:** re-point the seven stale oracles and gone selectors (1, 6, 7, 8, 9, 10, 11), then the two duplicate `Edit comment` locators (3, 4) and the caret read (5). Understand the internal skip in 12 before calling it passing. Do not re-point a check onto a selector that does not exist: a bare highlight has no delete affordance in a comments-only margin.
 - **PR:** not requested
 - **Merge commit:** none
