@@ -208,8 +208,10 @@ The requester chose the product surface over the study, and an optimistic write 
 - **`d183ce0` keep from a comment.** `CommentCard` takes an optional `onKeep`; when the host does not provide it no button renders, which matters because the study's Sources tab shares the card. `KeepPicker` lists notes and offers a new one; `ArticleReader` owns the flow (`PUT /api/notes/{id}/kept?mark=…`), and a failure shows in the picker instead of being swallowed.
 - **`1100b97` the entry point.** An icon-only notebook link in the reader bar, optional so a host without a notebook renders nothing.
 - **Found, not caused:** two checks in `comments.study.ts` (keyboard annotation, a missing Undo button) fail on HEAD without this work. Verified by stashing the changes and re-running: the same two failures. Recorded rather than fixed blind.
-- **Correction — the keep flow is not reachable in the product reader.** `d183ce0` said a comment in the margin "is no longer the end of the thought". It overstated: `ArticleReader` renders comment cards only when `annotationStudy` is set, and `Reader.svelte` never sets it, so no comment card — and therefore no `onKeep` button — appears on `/papers/<slug>/editions/<n>`. The picker and the API call work; nothing reaches them. Making it reachable means either passing `annotationStudy` from the product reader (a product decision: comments become visible to readers) or adding a second entry point that keeps a bare highlight. Not decided unilaterally.
-- **`6c82cce` a journey that does exist.** `frontend/tests/notebook.e2e.ts` walks the reader bar's Notebook link, creates and saves a note, reloads to prove the save reached the server, reads the kept quote, and releases it. The mock owns the kept set, so the quote really leaves.
+- **Corrected twice — where a reader keeps a passage.** `d183ce0` put `onKeep` on `CommentCard` and said keeping a comment was live. It was not: `ArticleReader` mounts that card only when `annotationStudy` is set, and `Reader.svelte` never sets it. A first correction then claimed the reader had no comments UI at all, which was also wrong: the reader's comments UI is the notes panel (`aside.notes`), labelled "Notes" for real readers and "Comments" under the study flag, and it lists every mark.
+- **`04a5a6b` the fix.** The keep control lives on that panel's rows, next to edit and delete — a bookmark icon under the annotation study, the word "Keep" otherwise, matching how its neighbours already switch. It is ungated, so a reader who has never heard of the study can keep a passage.
+- **`6c82cce`, `9932484` the journeys.** `frontend/tests/notebook.e2e.ts` now covers both halves: the notebook (bar link → create → save → reload → kept quote → let go) and the reader (story → notes panel → Keep → name a note → the quote is waiting in the notebook). `PLACED` names an `itemVersionId` on its first item, without which the reader never asks for marks and the panel has no row to keep.
+- **Known duplication.** Both e2e tests carry their own `/api/notes` mock. Extracting it is the next tidy-up, deliberately left as its own change.
 
 ## Recall
 ### 2026-10-25T00:23:56+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
@@ -386,6 +388,12 @@ The requester chose the product surface over the study, and an optimistic write 
 - kind: criterion_met
   criterion: The notebook saves a note to the server and reads back what it keeps
   evidence: tests/notebook.e2e.ts reloads the page and finds the note again, then releases a kept mark and watches the quote leave the DOM while the mock forgets it.
+- kind: command_ran
+  command: cd frontend && npm run test:e2e
+  result: pass — 143 passed, including the reader → notes panel → Keep → notebook journey
+- kind: criterion_met
+  criterion: A reader can keep a passage from the reader view and find it in the notebook
+  evidence: tests/notebook.e2e.ts opens the story, opens the notes panel, clicks Keep, names a note, and finds the quote in /notes; the mock store is shared, so the keep write and the notebook read cannot disagree.
 ## Blockers
 - Repository gate: `make verify-fast` and `make docs-drift` pass end to end. `make docs` passes too, now that `docs-validate` runs the tests that exist. `make verify-full` has not been re-run since the notes backend landed (it adds Vitest, Playwright and Docker boot; the OpenAPI drift check is verified separately and clean).
 - Parked notebook checks: 11 remain skipped in `notebook.study.ts`, down from 13. Separately, `comments.study.ts` has 2 failures that predate the notebook surface (keyboard annotation, a missing Undo button), proved by re-running on HEAD with the work stashed. Two were re-armed on 2026-10-27: the pin case was a lazy test locator, not a defect, and the keyboard-removal case already passed. Of the 11, ten fail with named causes and one skips internally.
