@@ -200,6 +200,15 @@ The notebook left the browser's storage on the server side. Four commits, each v
 - **Found twice, fixed once: test teardown.** conftest's `cleanup` deleted the user before the rows that user owns, so it raised on `sources_user_id_fkey` and aborted the transaction — which leaks rows into the next run. The dependency-ordered delete now lives in `tests/support.py` as `sweep_users`, used by conftest and by the API tests, whose HTTP requests commit rows the session rollback cannot undo. Captured as lessons `70d2037f` and `2b160e63`.
 - **Still browser-only.** No UI calls these routes. The study's notebook still persists to browser storage, so nothing on screen has changed yet.
 
+### Notebook surface on the real API — 2026-10-27
+The requester chose the product surface over the study, and an optimistic write model. Three commits.
+
+- **`9d0c421` queue and transport.** `frontend/src/lib/notes/syncQueue.ts` holds the write model with no `fetch` in it: local truth first; an edit to an unsaved draft folds into its create; two keystrokes merge into one PATCH; a create records what it sent, so keystrokes that land while it is out become a follow-up edit; a failure keeps the words, keeps the op queued and sets `error`; removing an unsaved note cancels its create, and an in-flight create is deleted on arrival. Eight tests. Found while testing: `drain` shifted the op after awaiting it, so a create that pushed its own follow-up edit to the front re-ran the create — shift before the await, unshift on failure. Transport in `lib/api/notes.ts`, proxies under `src/routes/api/notes`.
+- **`e3ce07b` the surface.** `/notes` is the notebook outside the study: real notes from `/api/notes`, real kept material from `/api/notes/{id}/kept`, optimistic saves. `store.svelte.ts` is the only seam between queue and Svelte; a failed load sets `unreachable` and keeps the page usable rather than pretending the notebook is empty. The panel says "Unsaved · n", "Not saved" per row, "Not connected. Your words stay here.", and attributes each kept quote to its story. Sixteen tests (8 queue, 4 store, 4 render).
+- **`d183ce0` keep from a comment.** `CommentCard` takes an optional `onKeep`; when the host does not provide it no button renders, which matters because the study's Sources tab shares the card. `KeepPicker` lists notes and offers a new one; `ArticleReader` owns the flow (`PUT /api/notes/{id}/kept?mark=…`), and a failure shows in the picker instead of being swallowed.
+- **`1100b97` the entry point.** An icon-only notebook link in the reader bar, optional so a host without a notebook renders nothing.
+- **Found, not caused:** two checks in `comments.study.ts` (keyboard annotation, a missing Undo button) fail on HEAD without this work. Verified by stashing the changes and re-running: the same two failures. Recorded rather than fixed blind.
+
 ## Recall
 ### 2026-10-25T00:23:56+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
 ### 2026-10-27T20:15:15+00:00 testing: RULE-012, RULE-007, RULE-005, INBOX, INBOX
@@ -353,9 +362,22 @@ The notebook left the browser's storage on the server side. Four commits, each v
   command: make verify-fast
   result: pass — ruff, pyrefly 0 errors (49 suppressed), import-linter 5 contracts kept, 681 backend+harness tests, svelte-check 0 errors 0 warnings
 
+- kind: command_ran
+  command: cd frontend && npx vitest run
+  result: pass — 553 tests across 56 files (was 531 across 51 before the notebook surface)
+- kind: command_ran
+  command: cd frontend && npm run test:e2e
+  result: pass — 141 passed (both runs, before and after the reader changed)
+- kind: command_ran
+  command: cd frontend && npx playwright test --config=playwright.study.config.ts --project=chromium comments.study.ts
+  result: fail — 2 pre-existing failures, proved unrelated by stashing the work and re-running on HEAD (same two). The rest of the study suites are unchanged.
+- kind: command_ran
+  command: make verify-fast
+  result: pass — ruff, pyrefly 0 errors, import-linter 5 contracts, 681 backend+harness tests, svelte-check 0 errors 0 warnings
+
 ## Blockers
 - Repository gate: `make verify-fast` and `make docs-drift` pass end to end. `make docs` passes too, now that `docs-validate` runs the tests that exist. `make verify-full` has not been re-run since the notes backend landed (it adds Vitest, Playwright and Docker boot; the OpenAPI drift check is verified separately and clean).
-- Parked notebook checks: 11 remain skipped in `notebook.study.ts`, down from 13. Two were re-armed on 2026-10-27: the pin case was a lazy test locator, not a defect, and the keyboard-removal case already passed. Of the 11, ten fail with named causes and one skips internally.
+- Parked notebook checks: 11 remain skipped in `notebook.study.ts`, down from 13. Separately, `comments.study.ts` has 2 failures that predate the notebook surface (keyboard annotation, a missing Undo button), proved by re-running on HEAD with the work stashed. Two were re-armed on 2026-10-27: the pin case was a lazy test locator, not a defect, and the keyboard-removal case already passed. Of the 11, ten fail with named causes and one skips internally.
 - Earlier scrub findings remain historical, not current public-push clearance; no push or PR was requested.
 - Firefox, real touch/IME and screen readers need manual checks. Production notebook/editor/search/sync qualification remains outside this development-only study.
 
