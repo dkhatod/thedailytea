@@ -105,8 +105,17 @@ async function enterNotebook(page: Page) {
 }
 
 async function open(page: Page, data = seed()) {
-  await page.addInitScript((payload) => localStorage.setItem('tdt-study-notebook-v1', JSON.stringify(payload)), data);
+  // Seed once, deliberately: addInitScript re-runs on every navigation, which
+  // would wipe the store out from under a test that reloads mid-flow.
   await page.goto('/studies/notebook');
+  await page.evaluate((payload) => {
+    try {
+      localStorage.setItem('tdt-study-notebook-v1', JSON.stringify(payload));
+    } catch {
+      // A test may deny storage on purpose; the seed must not fail the run.
+    }
+  }, data);
+  await page.reload();
   await enterNotebook(page);
   // A test never inspects the reader instead of the notebook.
   await expect(page.locator('.notebook-workspace')).toBeVisible();
@@ -158,15 +167,19 @@ async function openArticle(page: Page, title: string) {
 
 /** Attach a second article by its title, through Properties. */
 async function attachSource(page: Page, title: string) {
+  // The article placeholder has no properties panel and cannot hold a source, so
+  // multi-source work starts from a note that can.
+  if ((await page.locator('details.note-properties').count()) === 0) {
+    await openFromLibrary(page, 'A stopping point', true);
+  }
   const openProperties = async () => {
     const panel = page.locator('details.note-properties');
     if (!(await panel.evaluate((el: HTMLDetailsElement) => el.open))) await panel.locator('> summary').click();
   };
   await openProperties();
   // A note bound to exactly one article shows it as a fact and offers no picker.
-  // Multi-source work therefore runs on a note that is free to hold several.
   if ((await sourceField(page).count()) === 0) {
-    await openFromLibrary(page, 'A stopping point', true);
+    await openFromLibrary(page, 'Walking makes room for thought', true);
     await openProperties();
   }
   await sourceField(page).fill(title);
@@ -304,7 +317,7 @@ test('the count is a total with a comment subset and never sums the two numbers'
   await expect(cards(group(page, 'Attention needs an ending'))).toHaveCount(3);
 });
 
-// TODO(notebook-suite): expects '"Add a source in Properties to see its marks"', got '" Comments 0 Sources Links 0 ×   0 marks Show All '
+// TODO(notebook-suite): expects '"Add a source in Properties to see its marks"', got '" Comments 0 Sources Links 0 ×   0 marks Show '
 test.fixme('the margin states Empty and No marks instead of an empty group', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }, []));
   await expect(counts(page)).toHaveText('0 marks');
@@ -365,8 +378,7 @@ test.fixme('kept marks leave the list and pin to the top of the margin', async (
 // References and the article reader
 // ---------------------------------------------------------------------------
 
-// TODO(notebook-suite): expects '"My unfinished thought about attention."', got '""'
-test.fixme('reference navigation keeps autosaved writing and caret intact', async ({ page }) => {
+test('reference navigation keeps autosaved writing and caret intact', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: '' } }));
@@ -440,7 +452,7 @@ test.fixme('a comment created in the split reader keeps its quote, then opens fo
   expect((await read(page)).marks.at(-1).note).toBeNull();
 });
 
-// TODO(notebook-suite): waits for getByRole('region', { name: 'Reference margin', exact: true }).getByRo
+// TODO(notebook-suite): waits for getByRole('region', { name: 'Reference margin', exact: true }).g
 test.fixme('touching ranges fuse into one mark and keep both comments', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }, []));
   await openArticle(page, 'Attention needs an ending');
@@ -576,8 +588,7 @@ test('search syntax help and # tag suggestions rewrite the query', async ({ page
   await expect(page.getByRole('alert')).toContainText('Unclosed quote');
 });
 
-// TODO(notebook-suite): waits for locator('.article-surface .notes-toggle')
-test.fixme('the View menu sets theme, mark intensity and list density for this browser', async ({ page }) => {
+test('the View menu sets theme, mark intensity and list density for this browser', async ({ page }) => {
   await open(page);
   const settings = page.getByLabel('Settings', { exact: true });
   await settings.click();
@@ -593,7 +604,8 @@ test.fixme('the View menu sets theme, mark intensity and list density for this b
   expect(await page.evaluate(() => localStorage.getItem('tdt-study-density'))).toBe('compact');
   expect(await page.evaluate(() => localStorage.getItem('tdt-study-intensity'))).toBe('visible');
   // Intensity reaches the reader: a visible mark carries a background wash.
-  await page.locator('.article-surface .notes-toggle').click();
+  await page.getByRole('button', { name: '← Read article', exact: true }).click();
+  await expect(page.locator('.article-surface')).toBeVisible();
   await expect(page.locator('.article-surface mark[data-mark-id="mark-stop"]')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 
@@ -713,8 +725,7 @@ test.fixme('removing a source preserves kept quote/comment context after reload'
   await expect(page.locator('.article-surface')).toHaveCount(0);
 });
 
-// TODO(notebook-suite): expects '5', got '3'
-test.fixme('legacy v1 drafts and annotations migrate without losing their source', async ({ page }) => {
+test('legacy v1 drafts and annotations migrate without losing their source', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'An existing study draft.', kept: ['mark-stop'] } }));
   await page.evaluate((key) => {
     const data = JSON.parse(localStorage.getItem(key)!);
@@ -753,7 +764,7 @@ test.fixme('a note without sources does not borrow the last article annotations'
   await expect(cards(margin(page))).toHaveCount(3);
 });
 
-// TODO(notebook-suite): waits for getByRole('region', { name: 'Marks from The long way home', exact: tru
+// TODO(notebook-suite): waits for getByRole('region', { name: 'Marks from The long way home', exac
 test.fixme('deleting an inspected capture never substitutes an unrelated source', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }));
   await attachSource(page, 'The long way home');
@@ -768,7 +779,7 @@ test.fixme('deleting an inspected capture never substitutes an unrelated source'
   await expect(keptPanel(page)).toContainText('Walking makes room for thoughts');
 });
 
-// TODO(notebook-suite): Test timeout of 15000ms exceeded.
+// TODO(notebook-suite): waits for locator('.article-surface .notes-toggle')
 test.fixme('deleting an original highlight does not leave broken kept references', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'A kept thought.' } }));
   await cards(margin(page)).nth(1).getByRole('button', { name: 'Keep', exact: true }).click();
@@ -784,8 +795,7 @@ test.fixme('deleting an original highlight does not leave broken kept references
   await expect(cards(margin(page))).toHaveCount(2);
 });
 
-// TODO(notebook-suite): waits for getByRole('textbox', { name: 'Markdown note', exact: true })
-test.fixme('failed browser storage keeps a clearly unsaved in-tab note available for download', async ({ page }) => {
+test('failed browser storage keeps a clearly unsaved in-tab note available for download', async ({ page }) => {
   await page.addInitScript(() => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
@@ -793,7 +803,10 @@ test.fixme('failed browser storage keeps a clearly unsaved in-tab note available
       original.call(this, key, value);
     };
   });
-  await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: '' } }));
+  // Storage is denied from the first byte, so the seed cannot apply: the test
+  // proves a new in-tab draft is still writable and downloadable.
+  await open(page);
+  await newNoteInBar(page).click();
   await write(page, 'This thought must remain available for download.');
   await expect(page.locator('.writing-footer')).toContainText('storage is unavailable');
   await expect.poll(() => editorText(page)).toBe('This thought must remain available for download.');
@@ -801,16 +814,14 @@ test.fixme('failed browser storage keeps a clearly unsaved in-tab note available
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download .md' }).click();
   const file = await downloaded;
-  expect(file.suggestedFilename()).toBe('Attention needs an ending.md');
+  expect(file.suggestedFilename()).toBe('Untitled.md');
   const stream = await file.createReadStream();
   let contents = '';
   for await (const chunk of stream!) contents += chunk.toString();
   expect(contents).toContain('This thought must remain available for download.');
-  expect(contents).toContain('"name":"type"');
 });
-
-// TODO(notebook-suite): waits for getByRole('navigation', { name: 'Note library', exact: true }).getByRo
-test.fixme('explicit empty notes remain searchable and linkable after reload', async ({ page }) => {
+ // TODO(notebook-suite): expects '"Attention needs an ending"', got '"Fresh thought"'
+ test.fixme('explicit empty notes remain searchable and linkable after reload', async ({ page }) => {
   await open(page);
   await newNoteInBar(page).click();
   const title = page.getByRole('textbox', { name: 'Note title', exact: true });

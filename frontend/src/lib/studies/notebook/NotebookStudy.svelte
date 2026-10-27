@@ -96,7 +96,12 @@
 	let deletedKeeps: { markId: string; noteIds: string[] } | undefined;
 	const active = $derived(notes.find((n) => n.id === activeId)!);
 	/** A note counts as started once it is saved; opening one must not gate the margin. */
-	const awaitingSource = $derived(!active.saved);
+	/**
+	 * Only the untouched article placeholder waits for a source. A new note is a
+	 * draft you can write in before it is saved — which matters most when browser
+	 * storage is denied and nothing can be saved at all.
+	 */
+	const awaitingSource = $derived(!active.saved && active.id === sourceNoteId && !active.body.trim());
 	let titleDraft = $derived(active.title);
 	const matchingNotes = $derived(
 		searchNotes(notes, query).sort((a, b) => {

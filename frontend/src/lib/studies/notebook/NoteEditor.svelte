@@ -116,7 +116,10 @@
 				if (id !== currentId) {
 					states.set(currentId, { state: view.state, scroll: view.scrollDOM.scrollTop });
 					const saved = states.get(id);
-					view.setState(saved?.state ?? makeState(doc));
+					// Restore history and scroll only when the cached document still
+					// matches the note: a body that changed while the note was closed
+					// (a reload, a migration, a reference opened over it) must win.
+					view.setState(saved && saved.state.doc.toString() === doc ? saved.state : makeState(doc));
 					view.scrollDOM.scrollTop = saved?.scroll ?? 0;
 					currentId = id;
 				}

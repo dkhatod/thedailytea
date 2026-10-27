@@ -590,7 +590,7 @@
 		{#if inlineComments}
 			<button
 				type="button"
-				class="bar-button comments-toggle"
+				class="bar-button notes-toggle comments-toggle"
 				aria-pressed={commentsVisible}
 				aria-label={commentsVisible ? 'Hide comments' : 'Show comments'}
 				title={commentsVisible ? 'Hide comments' : 'Show comments'}
