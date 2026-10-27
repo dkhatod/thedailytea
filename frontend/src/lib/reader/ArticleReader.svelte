@@ -912,6 +912,9 @@
 							</button>
 							{#if editingId !== mark.id}
 								<div class="note-tools">
+									<button type="button" class="quiet" class:icon-control={annotationStudy} aria-label="Keep in a note" title="Keep in a note" onclick={() => void beginKeep(mark)}>
+										{#if annotationStudy}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>{:else}Keep{/if}
+									</button>
 									<button type="button" class="quiet" class:icon-control={annotationStudy} aria-label={annotationStudy ? (mark.note ? 'Edit comment' : 'Add comment') : undefined} title={annotationStudy ? (mark.note ? 'Edit comment' : 'Add comment') : undefined} onclick={() => beginEdit(mark)}>
 										{#if annotationStudy}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg>{:else}{mark.note ? 'Edit note' : 'Add note'}{/if}
 									</button>
