@@ -4,7 +4,7 @@
  import type { StudyProperty } from './propertiesTypes';
  import SourcesProperty from './SourcesProperty.svelte';
  import TokenField from './TokenField.svelte';
- let { note, articleTitle = '', suggestions = [], onChange, onOpen }: { note: StudyNote; articleTitle?: string; suggestions?: string[]; onChange: (patch: Partial<StudyNote>) => void; onOpen: (sourceId: string) => void } = $props();
+ let { note, articleTitle = '', showSources = true, suggestions = [], onChange, onOpen }: { note: StudyNote; articleTitle?: string; showSources?: boolean; suggestions?: string[]; onChange: (patch: Partial<StudyNote>) => void; onOpen: (sourceId: string) => void } = $props();
  let message = $state('');
  /** A note started from an article is bound to it: the binding is a fact, not a field. */
  const boundToArticle = $derived(!!note.articleId);
@@ -44,12 +44,11 @@
 
 <details class="note-properties">
 <summary>Properties</summary>
-<div class="property-row"><span>Tags</span><TokenField values={note.tags} label="Tags" placeholder="Add subject…" {suggestions} onChange={(tags) => onChange({ tags })} /></div>
+<div class="property-row"><span>Tags</span><TokenField values={note.tags} label="Tags" placeholder="Add tag…" {suggestions} onChange={(tags) => onChange({ tags })} /></div>
 {#if boundToArticle}
  <div class="property-row"><span>Article</span><span class="property-fixed">{articleTitle || note.sources[0] || 'None'}</span></div>
-{:else}
- <div class="property-row"><span>Sources</span><SourcesProperty sources={note.sources} onChange={(sources) => onChange({ sources })} {onOpen} /></div>
 {/if}
+{#if showSources}<div class="property-row"><span>Sources</span><SourcesProperty sources={note.sources} onChange={(sources) => onChange({ sources })} {onOpen} /></div>{/if}
  {#each note.properties ?? [] as property (property.id)}
   <div class="custom-property" data-property-id={property.id}>
    <input aria-label="Property name" value={property.name} onchange={(e) => patch(property.id, { name: e.currentTarget.value })} />
@@ -82,8 +81,9 @@
 </details>
 
 <style>
- .note-properties { border-block: 1px solid #b8ae9b; padding: .65rem 0; font-size: 13px; }
- summary { cursor: pointer; font-weight: 600; }
+ .note-properties { padding: .35rem 0; font-size: 13px; }
+ summary { cursor: pointer; font-weight: 500; }
+ .note-properties[open] { padding-bottom: 1rem; }
  .property-fixed { padding: .3rem 0; font-size: 12px; line-height: 1.5; }
  .property-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr); align-items: start; gap: .5rem; margin-block: .5rem; }
  .custom-property { display: grid; grid-template-columns: minmax(0, 1fr) 6rem minmax(0, 1.5fr) 2rem; gap: .35rem; margin-block: .4rem; }

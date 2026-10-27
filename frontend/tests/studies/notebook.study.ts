@@ -3,9 +3,9 @@ import { expect, test, type Page, type Locator } from '@playwright/test';
 /*
  * The notebook shell has three panels: a library on the left, the writing in the
  * middle and a reference margin on the right. The library and the margin toggle
- * from the top bar; neither is a route. A mark is one annotation with an
- * optional comment, so a total and a comment count are a set and a subset.
- * Touching ranges fuse into one mark, and set-aside marks sink without leaving.
+ * from the top bar; neither is a route. The Comments margin lists responses;
+ * highlight-only passages remain in the source reader. Touching ranges fuse
+ * into one mark, and set-aside comments sink without leaving.
  */
 
 type StudyProperty = { id: string; name: string; type: string; value: string };
@@ -116,6 +116,8 @@ async function open(page: Page, data = seed()) {
   // Seed once, deliberately: addInitScript re-runs on every navigation, which
   // would wipe the store out from under a test that reloads mid-flow.
   await page.goto('/studies/notebook');
+  // Reloading before hydration cancels module imports and emits a WebKit pageerror.
+  await expect(page.getByRole('button', { name: 'Notebook', exact: true })).toBeEnabled();
   await page.evaluate((payload) => {
     try {
       localStorage.setItem('tdt-study-notebook-v1', JSON.stringify(payload));
@@ -136,9 +138,9 @@ async function open(page: Page, data = seed()) {
 const library = (page: Page) => page.getByRole('navigation', { name: 'Note library', exact: true });
 const margin = (page: Page) => page.getByRole('region', { name: 'Reference margin', exact: true });
 // "Marks from X" is the most specific region name, so it needs no margin scope.
-const group = (page: Page, title: string) => page.getByRole('region', { name: `Marks from ${title}`, exact: true });
+const group = (page: Page, title: string) => page.getByRole('region', { name: `Comments from ${title}`, exact: true });
 const tab = (page: Page, name: 'Comments' | 'Sources' | 'Links') => margin(page).getByRole('tab', { name: new RegExp(`^${name}`) });
-const keptPanel = (page: Page) => margin(page).getByRole('list', { name: 'Kept for this note', exact: true });
+const keptPanel = (page: Page) => margin(page).getByRole('list', { name: 'Pinned for this note', exact: true });
 /** One "New note" lives in the note bar, one in the library. */
 const newNoteInBar = (page: Page) => page.locator('.note-bar').getByRole('button', { name: 'New note', exact: true });
 const counts = (page: Page) => page.locator('.writing-panel').getByRole('status').first();
@@ -148,8 +150,6 @@ const sourceField = (page: Page) => page.getByRole('textbox', { name: 'Find a so
 const librarySearch = (page: Page) => page.getByRole('searchbox', { name: /^Search all notes/ });
 const noteRow = (title: string) => ({ name: `Open ${title}`, exact: true });
 const cards = (scope: Locator) => scope.getByTestId('capture');
-const articleReader = (page: Page) => page.getByRole('dialog', { name: 'Attention needs an ending', exact: true });
-const fullReader = (page: Page) => page.locator('.article-surface');
 
 /**
  * A library click opens the note for writing. Peeking at it in the margin is the
@@ -175,21 +175,11 @@ async function openArticle(page: Page, title: string) {
 
 /** Attach a second article by its title, through Properties. */
 async function attachSource(page: Page, title: string) {
-  // The article placeholder has no properties panel and cannot hold a source, so
-  // multi-source work starts from a note that can.
-  if ((await page.locator('details.note-properties').count()) === 0) {
-    await openFromLibrary(page, 'A stopping point', true);
-  }
   const openProperties = async () => {
     const panel = page.locator('details.note-properties');
     if (!(await panel.evaluate((el: HTMLDetailsElement) => el.open))) await panel.locator('> summary').click();
   };
   await openProperties();
-  // A note bound to exactly one article shows it as a fact and offers no picker.
-  if ((await sourceField(page).count()) === 0) {
-    await openFromLibrary(page, 'Walking makes room for thought', true);
-    await openProperties();
-  }
   await sourceField(page).fill(title);
   await page.locator('.source-result').filter({ hasText: title }).click();
   await expect(sourceField(page)).toHaveValue('');
@@ -290,39 +280,31 @@ test('the margin groups marks per source with collapsible groups and a clickable
   ].map((mark) => ({ ...mark, endOffset: mark.startOffset + mark.quote.length }))));
   await expect(group(page, 'Attention needs an ending')).toBeVisible();
   await expect(group(page, 'The long way home')).toBeVisible();
-  const toggle = group(page, 'Attention needs an ending').getByRole('button', { name: 'Hide marks from Attention needs an ending', exact: true });
+  const toggle = group(page, 'Attention needs an ending').getByRole('button', { name: 'Hide comments from Attention needs an ending', exact: true });
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await toggle.click();
-  await expect(group(page, 'Attention needs an ending').getByRole('button', { name: 'Show marks from Attention needs an ending', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await expect(group(page, 'Attention needs an ending').getByRole('button', { name: 'Show comments from Attention needs an ending', exact: true })).toHaveAttribute('aria-expanded', 'false');
   await expect(cards(group(page, 'Attention needs an ending'))).toHaveCount(0);
   const title = group(page, 'Attention needs an ending').getByRole('button', { name: 'Attention needs an ending', exact: true });
   await expect(title).toHaveAttribute('title', 'Read this article beside your writing');
-  await group(page, 'Attention needs an ending').getByRole('button', { name: 'Show marks from Attention needs an ending', exact: true }).click();
+  await group(page, 'Attention needs an ending').getByRole('button', { name: 'Show comments from Attention needs an ending', exact: true }).click();
   await title.click();
   await expect(tab(page, 'Sources')).toHaveAttribute('aria-selected', 'true');
   await expect(margin(page).getByRole('region', { name: 'Article reader' })).toContainText('At the end of a printed newspaper');
 });
 
-test('the count is a total with a comment subset and never sums the two numbers', async ({ page }) => {
+test('the notebook counts comments only, not bare highlights', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Two sources, one thought.', sources: ['Attention needs an ending', 'The long way home'] } }, [
     { sourceId: 'source-article', id: 'mark-stop', blockIndex: 1, startOffset: 0, quote: 'A stopping point is permission.', colour: 'amber', note: 'First.' },
     { sourceId: 'source-article', id: 'mark-margin', blockIndex: 2, startOffset: 0, quote: 'A useful margin.', colour: 'sage', note: null },
     { sourceId: 'source-article', id: 'mark-fragments', blockIndex: 5, startOffset: 0, quote: 'Writing can begin with fragments.', colour: 'comment', note: 'Second.' },
     { sourceId: 'source-walk', id: 'mark-walk', blockIndex: 0, startOffset: 0, quote: 'Walking makes room for thoughts.', colour: 'sage', note: null }
   ].map((mark) => ({ ...mark, endOffset: mark.startOffset + mark.quote.length }))));
-  // Four marks, two of them commented: "4 + 2 = 6" would be a wrong headline.
-  await expect(counts(page)).toHaveText('4 marks · 2 with comments');
-  await expect(counts(page)).not.toContainText('6');
-  await showFilter(page).selectOption('commented');
-  await expect(counts(page)).toHaveText('4 marks · 2 with comments');
+  await expect(counts(page)).toHaveText('2 comments');
   await expect(cards(group(page, 'Attention needs an ending'))).toHaveCount(2);
   await expect(cards(group(page, 'The long way home'))).toHaveCount(0);
-  await showFilter(page).selectOption('plain');
-  await expect(counts(page)).toHaveText('4 marks · 2 with comments');
-  await expect(cards(group(page, 'Attention needs an ending'))).toHaveCount(1);
-  await expect(cards(group(page, 'The long way home'))).toHaveCount(1);
-  await showFilter(page).selectOption('all');
-  await expect(cards(group(page, 'Attention needs an ending'))).toHaveCount(3);
+  await expect(showFilter(page)).toHaveCount(0);
+  await expect(group(page, 'The long way home')).toContainText('No comments in this source yet.');
 });
 
 // TODO(notebook-suite): expects '3', got '0'
@@ -350,9 +332,9 @@ test('set-aside marks sink into a disclosure and come back', async ({ page }) =>
   await expect(article.getByRole('button', { name: 'Set aside · 1', exact: true })).toBeVisible();
   const disclosure = article.getByRole('button', { name: 'Set aside · 1', exact: true });
   await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-  await expect(cards(article)).toHaveCount(2);
+  await expect(cards(article)).toHaveCount(1);
   // Sent aside, not lost: the count still holds every mark.
-  await expect(counts(page)).toHaveText('3 marks · 2 with comments');
+  await expect(counts(page)).toHaveText('2 comments');
   await disclosure.click();
   await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
   const parked = article.locator('.aside-marks').getByTestId('capture');
@@ -360,7 +342,7 @@ test('set-aside marks sink into a disclosure and come back', async ({ page }) =>
   await expect(parked).toContainText('A stopping point is permission');
   await parked.getByRole('button', { name: 'Bring back', exact: true }).click();
   await expect(article.getByRole('button', { name: /^Set aside · / })).toHaveCount(0);
-  await expect(cards(article)).toHaveCount(3);
+  await expect(cards(article)).toHaveCount(2);
   await expect(cards(article).first()).toContainText('A stopping point is permission');
   await expect.poll(async () => (await read(page)).notes.find((note: StudyNote) => note.id === SOURCE_NOTE).setAside ?? []).toEqual([]);
 });
@@ -369,7 +351,7 @@ test('set-aside marks sink into a disclosure and come back', async ({ page }) =>
 test.fixme('kept marks leave the list and pin to the top of the margin', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }));
   const article = group(page, 'Attention needs an ending');
-  const keep = cards(article).first().getByRole('button', { name: 'Keep', exact: true });
+  const keep = cards(article).first().getByRole('button', { name: 'Pin for this note', exact: true });
   await keep.click();
   await expect(keep).toHaveAttribute('aria-pressed', 'true');
   await expect(keptPanel(page)).toBeVisible();
@@ -401,7 +383,7 @@ test('reference navigation keeps autosaved writing and caret intact', async ({ p
   await expect.poll(() => editorText(page)).toBe(draft);
   expect(await caretOffset(editor(page))).toBe(12);
   // Back to the marks, then a passage opens beside the writing.
-  await margin(page).getByRole('button', { name: '← All marks', exact: true }).click();
+  await margin(page).getByRole('button', { name: 'Back', exact: true }).click();
   await cards(group(page, 'Attention needs an ending')).first().locator('.capture-quote').click();
   await expect(tab(page, 'Sources')).toHaveAttribute('aria-selected', 'true');
   await expect(margin(page)).toContainText('At the end of a printed newspaper');
@@ -409,8 +391,8 @@ test('reference navigation keeps autosaved writing and caret intact', async ({ p
   expect(await caretOffset(editor(page))).toBe(12);
   await tab(page, 'Comments').click();
   await expect(tab(page, 'Comments')).toHaveAttribute('aria-selected', 'true');
-  await expect(counts(page)).toHaveText('3 marks · 2 with comments');
-  await expect(margin(page).getByRole('button', { name: 'Keep', exact: true }).first()).toBeVisible();
+  await expect(counts(page)).toHaveText('2 comments');
+  await expect(margin(page).getByRole('button', { name: 'Pin for this note', exact: true }).first()).toBeVisible();
   await expect(library(page).getByRole('button', noteRow('Attention needs an ending'))).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save note', exact: true })).toHaveCount(0);
   await page.reload();
@@ -535,7 +517,7 @@ test.fixme('source readers retain independent annotations, scroll and writing co
   // A second source brings its own marks into the margin's total (3 + 2).
   await attachSource(page, 'The long way home');
   await margin(page).getByRole('tab', { name: /^Sources/ }).count();
-  await expect(counts(page)).toHaveText('5 marks · 3 with comments');
+  await expect(counts(page)).toHaveText('3 comments');
   // The margin reader annotates the other article beside this writing.
   await openArticle(page, 'The long way home');
   await selectInSplit(page, 2, 0, 30);
@@ -591,7 +573,7 @@ test('search syntax help and # tag suggestions rewrite the query', async ({ page
   await expect(page.locator('.search-hints')).toBeVisible();
   await expect(page.locator('.search-hints')).toContainText('Search by field');
   await search.fill('#att');
-  const hints = page.getByRole('group', { name: 'Matching subjects', exact: true });
+  const hints = page.getByRole('group', { name: 'Matching tags', exact: true });
   await expect(hints.getByRole('button', { name: '#attention', exact: true })).toBeVisible();
   await hints.getByRole('button', { name: '#attention', exact: true }).click();
   await expect(search).toHaveValue('tag:attention ');
@@ -682,7 +664,7 @@ test.fixme('fresh narrow view keeps sources, kept references and writing separat
   await showFilter(page).selectOption('commented');
   const walking = group(page, 'The long way home');
   await expect(cards(walking)).toHaveCount(1);
-  await cards(walking).first().getByRole('button', { name: 'Keep', exact: true }).click();
+  await cards(walking).first().getByRole('button', { name: 'Pin for this note', exact: true }).click();
   await margin(page).getByRole('button', { name: 'Close margin', exact: true }).click();
   await expect(margin(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Remove source The long way home', exact: true }).click();
@@ -700,15 +682,15 @@ test('attached sources combine captures and filter the margin without changing w
   const draft = 'Two sources, one unfinished thought.';
   await write(page, draft);
   await attachSource(page, 'The long way home');
-  await expect(cards(margin(page))).toHaveCount(5);
-  await expect(counts(page)).toHaveText('5 marks · 3 with comments');
-  await showFilter(page).selectOption('commented');
-  await expect(cards(group(page, 'The long way home')).first()).toContainText('Walking makes room for thoughts');
   await expect(cards(margin(page))).toHaveCount(3);
-  await showFilter(page).selectOption('plain');
-  // Two plain marks across both sources; the commented ones are filtered out.
-  await expect(cards(margin(page))).toHaveCount(2);
-  await expect(cards(margin(page)).first()).not.toContainText('A change in pace might');
+  await expect(counts(page)).toHaveText('3 comments');
+  await expect(cards(group(page, 'The long way home')).first()).toContainText('Walking makes room for thoughts');
+  const findSource = margin(page).getByRole('searchbox', { name: 'Find attached sources', exact: true });
+  await findSource.fill('Field Notes');
+  await expect(cards(margin(page))).toHaveCount(1);
+  await expect(group(page, 'Attention needs an ending')).toHaveCount(0);
+  await findSource.fill('');
+  await expect(cards(margin(page))).toHaveCount(3);
   await expect.poll(() => editorText(page)).toBe(draft);
 });
 
@@ -719,7 +701,7 @@ test.fixme('removing a source preserves kept quote/comment context after reload'
   await write(page, text);
   await attachSource(page, 'The long way home');
   const walking = group(page, 'The long way home');
-  await cards(walking).first().getByRole('button', { name: 'Keep', exact: true }).click();
+  await cards(walking).first().getByRole('button', { name: 'Pin for this note', exact: true }).click();
   await page.getByRole('button', { name: 'Remove source The long way home', exact: true }).click();
   await expect(sourceField(page)).toHaveValue('');
   await expect(walking).toHaveCount(0);
@@ -757,24 +739,23 @@ test('legacy v1 drafts and annotations migrate without losing their source', asy
   await page.reload();
   await enterNotebook(page);
   await expect.poll(() => editorText(page)).toBe('An existing study draft.');
-  await expect(cards(margin(page))).toHaveCount(3);
+  await expect(cards(margin(page))).toHaveCount(1);
   await expect(keptPanel(page)).toContainText('A stopping point');
   await attachSource(page, 'The long way home');
-  await expect(cards(margin(page))).toHaveCount(5);
+  await expect(cards(margin(page))).toHaveCount(2);
   // Legacy marks arrive without a source; they recover it instead of vanishing.
   expect((await read(page)).marks.every((mark: { sourceId: string }) => typeof mark.sourceId === 'string')).toBe(true);
 });
 
-test('a note without sources shows the reading comments rather than nothing', async ({ page }) => {
+test('a note without sources shows no borrowed reading comments', async ({ page }) => {
   await open(page);
   await openFromLibrary(page, 'Friction can protect intention', true);
-  // The margin is a reference pane: it falls back to the article beside the note
-  // instead of going blank, which is what made comments feel missing.
-  await expect(cards(margin(page))).toHaveCount(3);
-  await expect(margin(page)).toContainText('Attention needs an ending');
+  // Source-free notes must not borrow the last article's comments.
+  await expect(cards(margin(page))).toHaveCount(0);
+  await expect(group(page, 'Attention needs an ending')).toHaveCount(0);
   // A note not bound to an article can attach a source of its own from Properties.
   await attachSource(page, 'Attention needs an ending');
-  await expect(cards(margin(page))).toHaveCount(3);
+  await expect(cards(margin(page))).toHaveCount(2);
 });
 
 // TODO(notebook-suite): waits for getByRole('region', { name: 'Marks from The long way home', exact:
@@ -782,7 +763,7 @@ test.fixme('deleting an inspected capture never substitutes an unrelated source'
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }));
   await attachSource(page, 'The long way home');
   const walking = group(page, 'The long way home');
-  await cards(walking).first().getByRole('button', { name: 'Keep', exact: true }).click();
+  await cards(walking).first().getByRole('button', { name: 'Pin for this note', exact: true }).click();
   await cards(walking).first().locator('.capture-quote').click();
   const reader = margin(page).getByRole('region', { name: 'Article reader' });
   await expect(reader).toContainText('The long way home');
@@ -795,7 +776,7 @@ test.fixme('deleting an inspected capture never substitutes an unrelated source'
 // TODO(notebook-suite): the reader gutter lists comments only, so a bare highlight has no delete affordance there. Give highlights a home (mark menu or notebook list) before re-arming.
 test.fixme('deleting an original highlight does not leave broken kept references', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'A kept thought.' } }));
-  await cards(margin(page)).nth(1).getByRole('button', { name: 'Keep', exact: true }).click();
+  await cards(margin(page)).nth(1).getByRole('button', { name: 'Pin for this note', exact: true }).click();
   await expect(keptPanel(page)).toBeVisible();
   await page.getByRole('button', { name: '← Read article', exact: true }).click();
   await expect(page.locator('.article-surface')).toBeVisible();
@@ -914,14 +895,17 @@ test.fixme('Tags and list properties are chip fields that commit on Enter', asyn
   await row.getByRole('button', { name: 'Remove attention', exact: true }).click();
   await expect(row.getByRole('button', { name: 'Remove attention', exact: true })).toHaveCount(0);
   // Persisted as a comma-separated value, the shape the property model stores.
-  await expect.poll(async () => (await read(page)).notes.find((note: StudyNote) => note.id === SOURCE_NOTE).properties?.find((property) => property.name === 'Themes')?.value).toBe('design');
+  await expect.poll(async () => (await read(page)).notes.find((note: StudyNote) => note.id === SOURCE_NOTE).properties?.find((property: StudyProperty) => property.name === 'Themes')?.value).toBe('design');
 });
 
-test('an article-bound note shows its article as a fact and cannot attach another', async ({ page }) => {
+test('an article-bound note shows its article as a fact and can attach another', async ({ page }) => {
   // A placeholder note shows the start-writing screen, so the note is saved first.
   await open(page, seed({ [SOURCE_NOTE]: { articleId: 'source-article', saved: true } }));
   const properties = page.locator('details.note-properties');
   await properties.locator('> summary').click();
   await expect(page.locator('.property-fixed')).toHaveText('Attention needs an ending');
-  await expect(page.getByRole('textbox', { name: 'Find a source', exact: true })).toHaveCount(0);
+  await expect(sourceField(page)).toBeVisible();
+  await attachSource(page, 'The long way home');
+  await expect(page.locator('.property-fixed')).toHaveText('Attention needs an ending');
+  await expect(page.getByRole('button', { name: 'Remove source The long way home', exact: true })).toBeVisible();
 });

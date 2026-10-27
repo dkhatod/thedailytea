@@ -9,7 +9,7 @@ const margin = (page: Page) => page.getByRole('region', { name: 'Reference margi
 
 async function notebook(page: Page) {
   await page.getByRole('button', { name: /^(Notebook|Back to notebook)$/ }).click();
-  const create = page.getByRole('button', { name: 'Start a source note', exact: true });
+  const create = page.locator('.start-writing').getByRole('button', { name: 'New note', exact: true });
   if (await create.isVisible()) await create.click();
 }
 
@@ -20,11 +20,11 @@ test('one notebook entry, explicit source-note creation and an unambiguous reade
   // The panel toggles are rail buttons; the rail itself is not a way into the notebook.
   await expect(reader.getByRole('button', { name: 'Notes library', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Notebook', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Start a source note', exact: true })).toBeVisible();
+  await expect(page.locator('.start-writing').getByRole('button', { name: 'New note', exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Markdown note', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Notes library', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Reference margin', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Start a source note', exact: true }).click();
+  await page.locator('.start-writing').getByRole('button', { name: 'New note', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Note title', exact: true })).toHaveValue('Untitled');
   await expect(page.getByRole('button', { name: 'Save note', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '← Read article', exact: true }).click();
@@ -55,7 +55,7 @@ test('the top bar toggles each panel independently and reports its state', async
 test('New note immediately creates a recoverable Untitled library entry without a naming dialog', async ({ page }) => {
   await page.goto('/studies/notebook');
   await notebook(page);
-  await page.getByRole('banner').getByRole('button', { name: 'New note', exact: true }).click();
+  await page.locator('.note-bar').getByRole('button', { name: 'New note', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Note title', exact: true })).toHaveValue('Untitled');
   await expect(page.getByRole('button', { name: 'Create note', exact: true })).toHaveCount(0);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tdt-study-notebook-v1')!).notes.filter((n: { title: string; saved: boolean }) => n.title === 'Untitled' && n.saved));

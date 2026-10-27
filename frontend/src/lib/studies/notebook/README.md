@@ -1,9 +1,10 @@
 # Reading-led notebook: Svelte interaction study
 
-A development-only, fictional-data study, not a production notes system. The
-canonical UI is this Svelte demo, not a separate HTML mockup. Design rationale
-and remaining production recommendations live in `docs/reading-notebook-design.md`;
-implementation scope/evidence live in `harness/tasks/active/TASK-DK0061-svelte-reader-notebook-navigation.md`.
+A development-only, fictional-data study, not a production notes system. This
+Svelte demo is the canonical UI. Earlier design rationale lives in
+`docs/reading-notebook-design.md`; this README owns the current interaction
+contract. Scope and evidence are recorded in
+`harness/tasks/active/TASK-DK0061-svelte-reader-notebook-navigation.md`.
 
 ## Open
 
@@ -13,109 +14,139 @@ npm ci
 npm run dev -- --host 127.0.0.1 --port 5191
 ```
 
-Visit **http://127.0.0.1:5191/studies/notebook**. No API/account is required.
+Visit **http://127.0.0.1:5191/studies/notebook**. No account is required.
 The loader returns 404 outside development. The article surface is the real
 `ArticleReader`; its opt-in study presentation leaves production defaults intact.
-Only fictional material belongs here: browser storage is not a backup.
+Only fictional material belongs here. Browser storage is not a backup.
 
 ## Layout contract
 
-- A fixed **rail** names the panels: notes library, reference margin, new note.
-  A panel toggle is pressed, not a route. There is no separate Library or
-  References navigation button.
-- **Left is navigation.** The library lists notes with a date on each card.
-- **Right is context.** One margin with three tabs: **Marks** (annotations from
-  the note's own sources), **Article** (the split reader), **Links** (incoming
-  links and notes built from the same sources).
-- **View** holds appearance only: theme (Paper/Sepia/Slate), mark intensity in
-  the article (Quiet/Balanced/Visible) and note-list density
-  (Comfortable/Compact). Each is remembered locally.
-- Below 900px the margin takes the whole viewport and keeps its own back control.
+- **Left is navigation.** The library opens notes for writing. Its always-visible
+  margin action opens a note as a reference instead. Ctrl/⌘-click on a library
+  row also previews it. Ordinary opening stays ordinary opening.
+- **The centre is your writing.** The note bar holds history, open-note tabs,
+  New note and reading/Markdown controls. Top-bar panel toggles report pressed
+  state; they are not routes. There is no separate navigation rail.
+- **Right is context.** The margin has **Comments**, **Sources** and **Links**.
+  Comments contains responses to passages, not highlight-only passages. Sources
+  retains the article and all its highlights. Links finds incoming links and
+  notes built from the same reading.
+- **Note references have their own header.** A preview is not a kind of comment.
+  Following a reference's links stays in the margin. Back retraces that browsing,
+  then returns to the previous margin tab and focuses it. **Edit this note** is
+  the deliberate action that changes the central writing target. Links-panel
+  rows also open references; modified body links open background note tabs.
+- **Settings** holds theme, article-mark intensity, library density and vault-save
+  behaviour. At 900px and below the margin overlays the writing; below 1280px
+  the library is an overlay instead of consuming a document column. Fresh entry
+  closes these overlays; opening one does not squeeze the writing.
+  Covered controls are inert. Closing the margin returns focus to its toggle;
+  the search shortcut replaces a narrow margin with the library.
+- Margin tabs support Left/Right with wrap, Home/End, selected state and roving
+  keyboard focus. The selected tab labels its panel.
+- **Three palettes, one interaction model.** Paper is neutral daylight: soft
+  off-white writing (`#f8f8f6`), lighter navigation (`#f4f4f1`), pearl context
+  (`#ececea`) and lifted cards (`#fdfdfb`), with graphite ink and restrained
+  ink-blue links/controls. Pinned cards keep the same neutral surface instead
+  of the mockup's gold treatment. This revamp is scoped to Notebook; the
+  standalone reader retains its existing light palette.
+  Slate keeps its dark surfaces with readable headings, links and annotations.
+  Sepia builds from the full reader's warm cream (`#f8efdb`), not neutral white
+  and gray. Lighter library/chrome (`#f3e9d4`) recede beside writing; reference
+  context (`#eee4d1`) has a clearer tonal boundary. Brighter cream comment cards
+  (`#fcf3df`), normal and pinned alike, stand out with the reader's warm rules
+  (`#d8c6a5`). Distinction comes from lightness rather than added yellow
+  saturation. Walnut ink, oxblood links, type and layout stay unchanged. Comments
+  use larger response text than quotation context. Quiet marks keep a restrained
+  wash and a contrasting edge; Balanced and Visible increase the fill, not reduce
+  text legibility. Selection toolbars use paired theme colors.
 
 ## Try one coherent journey
 
-1. Read first. Highlight with selection tools or focus a paragraph and press H.
-   Press N for a comment. Marks are **quiet by default**: an underline at rest,
-   the tint returns on hover or when its comment opens. Choose the intensity in
-   **View** or in the reader's **Aa** panel. Deleting offers Undo, which restores
-   the original mark identity and every note that kept it.
-2. Mark the same sentence twice, or mark a range that overlaps an existing one:
-   the ranges **merge into one mark**. The earlier comment survives and a second
-   comment is appended, never discarded.
-3. Choose **Notebook**, the reader's single notebook entry. If you have no writing
-   about this article, choose **Start a source note**. Opening Notebook or
-   attaching a source never silently creates a document.
-4. Creation immediately saves a browser-local **Untitled** note. Rename inline;
-   Enter confirms and focuses writing, Escape cancels. The rail's **New note**
-   also creates an immediately recoverable Untitled entry.
-5. Write in real **Live Preview**, the default. Markdown syntax reveals around the
-   caret/selection. The `</>` control is a **toggle** between Live Preview and
-   Markdown source, with `aria-pressed`; it is not a menu. The book icon switches
-   to **Read**; the pencil returns to **Write**. Modes keep one editor instance
-   and its undo state.
-6. Search the library by plain text, `title:`, `tag:`, `[property]` or
-   `[property:value]`; terms combine with AND. The **?** control lists the
-   operators in plain language. Type `#` to see your subjects. Unsupported or
-   unclosed syntax reports an error instead of inventing matches.
-7. Type `[[walk` in your writing and select a note. Internal note IDs preserve links
-   across renames and disambiguate duplicate-title completion. Legacy ambiguous
-   title-only links stay unresolved rather than guessing a target.
-8. Expand **Properties**. Tags and `list` values are **chips**: type, press Enter,
-   remove with the chip's × or Backspace on an empty field. Type a `type` value
-   such as `source` or `moc`. An incompatible type change is rejected rather than
-   discarding a value. Attach **The long way home** by title or publication.
-9. Open **Marks**. Marks are grouped per article and each group collapses. The
-   header states the truth once: `N marks · M with comments` — a comment is an
-   attribute of a mark, so the numbers are a set and a subset, never a sum.
-   Filter with **All marks / With comments / Without comments**.
-10. Click an article **title** to read it inside the margin, or click a quote to
-    jump to its passage. Read, highlight and comment there without leaving your
-    writing. **Open in full reader** pops the same article out to the route reader;
-    **← Marks** returns to the list.
-11. **Keep** pins a mark to the top of the margin for this note. **Set aside**
-    sinks it into a collapsed, dimmed group at the bottom of its article. Both
-    are per-note opinions about a shared mark, and a mark is only ever in one of
-    the two lists.
-12. Remove the walking source: its unkept browsing marks disappear, while kept
-    quote/comment/reader access, written quotations and original article
-    annotations remain unchanged. Choose **Back to notebook** from the full
-    reader: writing, caret and independent article reading positions survive.
-13. Resize the margin with its divider or focused Left/Right arrows.
+1. Read first. Select text or focus a paragraph and press H to highlight, N to
+   comment. The reader's labelled notebook icon is the single **Notebook** entry.
+   There is no sideways-scroll navigation gesture.
+2. Enter Notebook. If this article has no writing yet, **New note** explicitly
+   creates an immediately recoverable **Untitled** note with the article attached.
+   Opening Notebook or attaching a source alone never creates a document.
+3. Rename inline: the native title field wraps to its content. Enter confirms
+   and focuses writing; Escape cancels. A new note from the library or note bar
+   starts without a required source. Sources/Add source share a compact row.
+4. Write in real **Live Preview**, the default. The `</>` toggle exposes Markdown
+   source; the book switches to Read and the pencil returns to Write. These are
+   presentations of one editor, not separate documents.
+5. Use **Add source** beside the writing to find an article without opening the
+   full Properties editor. Properties also offers Sources. An article-origin
+   note keeps its Article fact but can attach more articles just like other notes.
+6. Open **Comments**. Responses are grouped by article and groups collapse. Counts
+   are comments only; there is no highlight/comment-type filter. A source-free
+   note does not borrow annotations from unrelated reading.
+7. **Pin for this note** moves a comment above the groups; **Unpin** puts it back.
+   A pinned comment appears once. **Set aside** moves it to a collapsed group for
+   that article. These arrangements belong to the current note, not the original
+   article or another note. Pinned note references remain available too.
+8. Open an article title or a comment's quote to read the source in the margin.
+   **Sources** defaults to an attached article; removing the displayed attachment
+   selects a remaining one. A deliberately inspected passage from a removed
+   source says it is not attached and offers Add source. Bare highlights remain
+   visible in this reader; they are not entries in the notebook's Comments list.
+   Switching articles clears a pending selection/comment composer so it cannot
+   save the previous article's passage against the newly selected article.
+9. Pin a comment, remove its source, then reload: the pinned response and its
+   source access remain. Stored older highlight-only pins are preserved but are
+   not presented as notebook comments. Removing a source never edits your prose
+   or deletes original article annotations.
+10. Read an older note or a map from the library's margin action. Explore its
+    links beside the current writing; Back retraces reference browsing. Normal
+    library selection still opens a note in the centre.
+11. Search with plain text, `title:`, `tag:`, `[property]` or `[property:value]`.
+    Terms combine with AND. Focusing an empty search offers supported operators;
+    `#` suggests tags. Unsupported or unclosed syntax reports an error.
+12. Expand Properties for tags, optional classifications and typed values.
+    Incompatible type changes are rejected rather than silently losing data.
+    Properties is not a prerequisite for writing.
+13. **Open in full reader** expands the article; **Back to notebook** restores
+    writing and its caret. Resize the desktop margin with the divider or its
+    focused Left/Right arrows.
 
 ## Persistence and explicit limits
 
-- Browser-local fixture data under `tdt-study-notebook-v1`; new payloads are v4
-  (adds the per-note set-aside list). Existing v1/v2/v3 work is read compatibly
-  without a reset. Failed writes retain in-tab work and show a warning; unreadable
-  data is not overwritten. Download remains available. No account storage, sync,
-  multi-tab conflict handling, production annotation writes or notebook API.
-- The editable study uses CodeMirror 6 and the pinned alpha
-  `codemirror-live-markdown` package. This is a reversible study choice, not a
-  production editor decision. Callouts are not rendered inside Live Preview; they
-  render in Read mode only. No editor/CDN network requests are needed; remote
-  Markdown images are deliberately not fetched. Read/reference rendering remains
-  an escaped fixture subset: headings, paragraphs, lists, quotes, callouts, basic
-  inline emphasis/code and wiki links, not full Markdown compatibility.
-- Properties/types are per-note. No global property schema, global conversion,
-  property-name registry/autocomplete or reusable query blocks. Chip entry covers
-  `list` values; typed values stay validated by their native control.
-- Sources searches the two fictional **articles** only. Source-note relationships,
-  duplicate-article picker data and external importing are not implemented. Current
-  article associations remain title-valued; annotations/reader state use source IDs.
-- Discovery is a local linear scan, not Omnisearch, fuzzy/relevance ranking or an
-  indexed production engine. A generated 10,000-note unit case checks filtering
-  and logs timing; that is not realistic-corpus/browser scale qualification.
-  Visible library results are bounded to 50. Broader search operators are rejected.
-- Download includes the note ID, current body, title, source/tag lists, typed
-  property records and available creation/update timestamps as JSON-compatible
-  YAML. It is not a linked-vault export/import or agreed Obsidian synchronisation
-  format. Kept arrangements/capture contents and target documents are not bundled
-  and fixture source names are not real article URLs.
-- No automatic daily entries, calendar, streaks, passage-to-long-form-note markers
-  or bookmark/collection overhaul. Writing regularly can build a reading history
-  without imposing a daily-journal model.
-- Firefox, physical touch, IME and assistive-technology checks remain manual.
-  Chromium/WebKit results are not Firefox evidence. No motion/usability claim.
+- Browser fixture storage is `tdt-study-notebook-v1`; current payloads are v6.
+  Earlier v1–v5 payloads are read compatibly. Failed browser writes keep in-tab
+  work and show a warning; unreadable storage is not overwritten. Download stays
+  available. There is no account storage or multi-tab conflict coordination.
+- The development vault writer can also write Markdown files through `/api/vault`
+  to the configured local vault. **Save to vault** is the explicit action; Settings
+  chooses automatic or manual writing. This is not Obsidian sync or production
+  notebook persistence. The fictional-data ribbon does not make vault writes inert.
+  Routine footer feedback is explicitly **Last vault save succeeded**, with
+  counts/timing in expandable details. It records the previous accepted request,
+  not a promise that later edits reached the vault. Errors/conflicts stay visible;
+  routine feedback does not move the top-bar navigation.
+- The editor uses CodeMirror 6 and pinned alpha `codemirror-live-markdown`. That is
+  a reversible study choice, not a production editor decision. Read/reference
+  rendering supports a fixture subset, not complete Markdown. Remote Markdown
+  images are not fetched; callouts render in Read, not Live Preview.
+- Note completion currently inserts title-valued wiki links. Renames rewrite
+  matching titles, but duplicate-title identity safety is not established. The
+  older ID-based recovery assertions still fail; do not claim a durable linked
+  vault or lossless duplicate-title completion.
+- Properties/types are per-note. There is no global property schema, global
+  conversion or reusable query-block system. Sources searches two fictional
+  articles; source-note relationships, duplicate-article picker data and external
+  importing are not implemented. Source associations remain title-valued.
+- Discovery is a bounded local linear scan, not an indexed production search
+  engine. Visible library results are capped at 50. The generated 10,000-note
+  unit case does not qualify realistic-corpus/browser performance.
+- Download includes note identity, body, title, source/tag lists, typed property
+  records and available timestamps as JSON-compatible YAML. It is not a full
+  notebook backup, linked-vault import/export or agreed synchronisation format.
+- Reader inline Undo and keyboard commenting after hiding comments have existing
+  failing browser cases. This refinement does not change the real reader's
+  annotation controls or claim those gaps are fixed.
+- No daily entries, calendar, streaks, passage-to-long-form-note markers or new
+  collection subsystem. Firefox, physical touch, IME and assistive technology
+  still require manual checks. Chromium/WebKit results are not Firefox evidence.
 
 ## Repeatable checks
 
@@ -123,11 +154,13 @@ Only fictional material belongs here: browser storage is not a backup.
 cd frontend
 npm run check
 npm run test:unit -- --run
+npx playwright test --config=playwright.study.config.ts notebook-refinement.study.ts notebook-polish.study.ts notebook-source-themes.study.ts
 npx playwright test --config=playwright.study.config.ts
 npm run build
 ```
 
-The `.study.ts` browser checks use a separate development-server configuration;
-normal production-preview e2e discovery does not select them. Study navigation
-waits for hydration so cold SSR controls cannot accept lost clicks. Repository
-`make verify-full` remains independently required before formal review.
+The focused refinement checks and the broader historical study suite are separate
+evidence: the former does not erase failures or parked cases in the latter.
+Study checks use a development server and are not selected by normal production
+preview e2e discovery. `make verify-full` is independently required before formal
+review; older ignored Python scratch probes currently block it at Pyrefly.

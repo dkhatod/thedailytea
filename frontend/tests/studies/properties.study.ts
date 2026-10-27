@@ -6,7 +6,7 @@ async function open(page: import('@playwright/test').Page) {
  await page.goto('/studies/notebook');
  const reader = page.getByRole('dialog', { name: 'Attention needs an ending' });
  if (await reader.isVisible()) await reader.getByRole('button', { name: 'Notebook', exact: true }).click();
- const createSource = page.getByRole('button', { name: 'Start a source note', exact: true });
+ const createSource = page.locator('.start-writing').getByRole('button', { name: 'New note', exact: true });
  if (await createSource.isVisible()) await createSource.click();
  await expect(properties(page)).toBeVisible();
  if (!(await properties(page).getAttribute('open') !== null)) await properties(page).getByText('Properties', { exact: true }).click();
@@ -14,7 +14,7 @@ async function open(page: import('@playwright/test').Page) {
 
 test('study properties edit per-note fields and search the two source fixtures', async ({ page }) => {
  await open(page);
- await expect(properties(page)).toContainText('types apply to this note only');
+ await expect(properties(page).locator('.custom-property')).toHaveCount(0);
  await properties(page).getByRole('textbox', { name: 'Tags', exact: true }).fill('attention');
  await properties(page).getByRole('textbox', { name: 'Tags', exact: true }).press('Enter');
  await expect(properties(page).getByRole('button', { name: 'Remove attention', exact: true })).toBeVisible();

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 async function create(page: import('@playwright/test').Page) {
  await page.goto('/studies/notebook');
  await page.getByRole('button', { name: 'Notebook', exact: true }).click();
- await page.getByRole('button', { name: 'Create source note', exact: true }).click();
+ await page.locator('.start-writing').getByRole('button', { name: 'New note', exact: true }).click();
 }
 for (const duplicate of ['A stopping point', 'a stopping point']) {
  test(`introducing duplicate ${duplicate} preserves existing and newly picked connections`, async ({ page }) => {
@@ -15,29 +15,30 @@ for (const duplicate of ['A stopping point', 'a stopping point']) {
   const body = await page.evaluate(() => JSON.parse(localStorage.getItem('tdt-study-notebook-v1')!).notes.find((n: {id:string}) => n.id === 'source-attention').body);
   expect(body).toContain('[[id:stop|A stopping point]]');
   await page.getByRole('button', { name: 'Open Walking makes room for thought', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Reference material', exact: true }).getByRole('link', { name: 'A stopping point', exact: true })).toHaveAttribute('href', '#note-stop');
+  await page.getByRole('button', { name: 'Read note', exact: true }).click();
+  await expect(page.locator('.writing-panel .note-prose').getByRole('link', { name: 'A stopping point', exact: true })).toHaveAttribute('href', '#note-stop');
  });
 }
 
 test('annotation Undo restores original identity and all affected notes’ kept references', async ({ page }) => {
  await create(page);
- await page.getByRole('button', { name: 'Keep for reference', exact: true }).nth(1).click();
- await page.getByRole('button', { name: 'New note', exact: true }).click();
+ await page.getByRole('button', { name: 'Pin for this note', exact: true }).nth(1).click();
+ await page.locator('.note-bar').getByRole('button', { name: 'New note', exact: true }).click();
  await page.locator('details.note-properties > summary').click();
  await page.getByRole('textbox', { name: 'Find a source', exact: true }).fill('Attention needs an ending');
  await page.locator('.source-result').click();
- await page.getByRole('button', { name: 'Keep for reference', exact: true }).nth(1).click();
- const keptBy = () => page.evaluate(() => JSON.parse(localStorage.getItem('tdt-study-notebook-v1')!).notes.filter((n: {kept:string[]}) => n.kept.includes('mark-margin')).map((n: {id:string}) => n.id));
+ await page.getByRole('button', { name: 'Pin for this note', exact: true }).nth(1).click();
+ const keptBy = () => page.evaluate(() => JSON.parse(localStorage.getItem('tdt-study-notebook-v1')!).notes.filter((n: {kept:string[]}) => n.kept.includes('mark-fragments')).map((n: {id:string}) => n.id));
  const before = await keptBy(); expect(before).toHaveLength(2);
  await page.getByRole('button', { name: '← Read article', exact: true }).click();
- await page.getByRole('button', { name: 'Comments 3 marks', exact: true }).click();
- await page.getByRole('button', { name: 'Delete highlight', exact: true }).click();
+ // Deleting a comment-only annotation removes the mark, unlike a comment on a highlight.
+ await page.locator('.article-surface [data-comment-id="mark-fragments"]').getByRole('button', { name: 'Delete comment', exact: true }).click();
  expect(await keptBy()).toEqual([]);
  await page.getByRole('button', { name: 'Undo', exact: true }).click();
  expect(await keptBy()).toEqual(before);
- await expect(page.locator('mark[data-mark-id="mark-margin"]')).toBeVisible();
+ await expect(page.locator('mark[data-mark-id="mark-fragments"]')).toBeVisible();
  await page.getByRole('button', { name: 'Back to notebook', exact: true }).click();
- await expect(page.getByRole('region', { name: 'Kept for this note' })).toContainText('A useful margin');
+ await expect(page.getByRole('list', { name: 'Pinned for this note' })).toContainText('Writing can begin with fragments.');
 });
 
 test('property conversion rejects representations that native controls would hide', async ({ page }) => {

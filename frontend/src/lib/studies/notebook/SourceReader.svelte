@@ -353,10 +353,16 @@
 	.split-body p { margin: 0 0 1.05em; }
 	.split-body h3 { margin: 1.5em 0 0.55em; font-size: 1.1em; }
 	.split-body .quote { border-left: 2px solid var(--n-accent); padding-left: 12px; font-style: italic; }
-	.split-body mark { color: inherit; cursor: pointer; border-radius: 2px; box-decoration-break: clone; background: color-mix(in srgb, #f5e1a7 52%, transparent); }	.mark-text { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-	.split-body mark[data-colour='sage'] { background: color-mix(in srgb, #cfe0bd 52%, transparent); }
-	.split-body mark[data-colour='sky'] { background: color-mix(in srgb, #b8dcf2 52%, transparent); }
-	.split-body mark[data-colour='rose'] { background: color-mix(in srgb, #f3bfc9 52%, transparent); }
+	/* Keep the host's ink at every intensity; colour belongs to the mark, not the text. */
+	.split-body mark { --mark-fill: var(--n-mark-amber, #f2e0a4); color: var(--n-fg); cursor: pointer; border-radius: 2px; box-decoration-break: clone; background: color-mix(in srgb, var(--mark-fill) var(--mark-strength, 14%), transparent); }
+	.mark-text { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+	.split-body mark[data-colour='sage'] { --mark-fill: var(--n-mark-sage, #cfe0bd); }
+	.split-body mark[data-colour='sky'] { --mark-fill: var(--n-mark-sky, #b8dcf2); }
+	.split-body mark[data-colour='rose'] { --mark-fill: var(--n-mark-rose, #f3bfc9); }
+	/* Quiet keeps a restrained wash and a definite edge instead of fading the ink. */
+	.split-reader[data-intensity='quiet'] mark:not([data-colour='comment']) { border-bottom: 2px solid color-mix(in srgb, var(--mark-fill) 30%, var(--n-fg)); }
+	.split-reader[data-intensity='balanced'] { --mark-strength: 52%; }
+	.split-reader[data-intensity='visible'] { --mark-strength: 100%; }
 	/* A comment is dots under the words; it never adds a second line. */
 	.split-body mark[data-colour='comment'] {
 		background-color: transparent;
@@ -372,11 +378,10 @@
 		background-position: 0 100%;
 		background-repeat: repeat-x;
 	}
-	.split-reader[data-intensity='visible'] mark[data-colour='amber'] { background-color: #f2e0a4; }
 	.split-hint { margin-top: 26px; color: var(--n-muted); font: 11px/1.6 system-ui, sans-serif; }
-	.split-bar { position: fixed; z-index: 60; display: flex; gap: 4px; padding: 5px; border-radius: 9px; background: var(--n-fg); box-shadow: 0 8px 24px #211e1933; }
-	.split-bar button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #fbf8f1; font: 11px/1 system-ui, sans-serif; cursor: pointer; }
-	.split-bar button:hover { background: #ffffff26; }
+	.split-bar { position: fixed; z-index: 60; display: flex; gap: 4px; padding: 5px; border-radius: 9px; background: var(--n-toolbar-bg, #211e19); box-shadow: 0 8px 24px #211e1933; }
+	.split-bar button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--n-toolbar-fg, #fbf8f1); font: 11px/1 system-ui, sans-serif; cursor: pointer; }
+	.split-bar button:hover { text-decoration: underline; text-underline-offset: 3px; }
 	.split-composer, .split-composer.edit { display: grid; gap: 8px; padding: 12px 13px; background: var(--n-note); }
 	.split-composer .eyebrow { margin: 0; }
 	.split-composer blockquote { margin: 0; padding-left: 10px; border-left: 2px solid #c5a85d; font: italic 12px/1.6 'Source Serif 4', Georgia, serif; color: var(--n-muted); }

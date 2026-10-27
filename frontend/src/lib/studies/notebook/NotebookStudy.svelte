@@ -9,7 +9,8 @@
 	import CaptureCard from './CaptureCard.svelte';
 	import MarksList from './MarksList.svelte';
 	import SourceReader from './SourceReader.svelte';
-	import { findMerge, forget, markCounts, mergeMark, park, parkedIds, pin, validParking } from './annotations';
+	import SourcesProperty from './SourcesProperty.svelte';
+	import { findMerge, forget, mergeMark, park, parkedIds, pin, validParking } from './annotations';
 	import { initialNotes, sameTitle, searchNotes, matchesQuery, queryError, rankForLink, sourceNoteId, type StudyNote } from './model';
 	import NoteText from './NoteText.svelte';
 	import CommandPalette from './CommandPalette.svelte';
@@ -26,6 +27,9 @@
 	let readerFromNotebook = $state(false);
 	let sourceMode = $state(false);
 	let marginWidth = $state(380);
+	let viewportWidth = $state(1440);
+	const marginOverlay = $derived(viewportWidth <= 900);
+	const libraryOverlay = $derived(viewportWidth < 1280);
 	let lastEdited = $state<Record<string, string>>({});
 	let focusEditorOnReady = false;
 	const readerScroll: Record<string, number> = {};
@@ -38,6 +42,9 @@
 	let marginTab = $state<'marks' | 'sources' | 'links'>('marks');
 	let splitSourceId = $state('source-article');
 	let referenceId = $state<string | null>(null);
+	let referenceTrail = $state<string[]>([]);
+	let addingSource = $state(false);
+	let inspectingSource = $state(false);
 	let query = $state('');
 	let sortBy = $state<'edited' | 'title' | 'created'>('edited');
 	let searchFocused = $state(false);
@@ -53,12 +60,12 @@
 		query = query.replace(/\[[^\]:]*\]$/, `[${name}:]`);
 		void tick().then(() => searchInput?.focus());
 	}
-	let markFilter = $state<'all' | 'commented' | 'plain'>('all');
 	let notice = $state('');
 	let storageBlocked = $state(false);
 	const savingOptions: [boolean, string][] = [[true, 'On save'], [false, 'Manual']];
 	let noteError = $state('');
 	let vaultStatus = $state('');
+	let vaultPhase = $state<'idle' | 'saving' | 'saved' | 'conflict' | 'error'>('idle');
 	let contextMenu = $state<{ x: number; y: number; id: string } | null>(null);
 	let vaultChanges = $state<{ id: string; title: string; path: string; content: string }[]>([]);
 	let writeOnSave = $state(true);
@@ -72,7 +79,6 @@
 	let size = $state(19);
 	let intensity = $state<'quiet' | 'balanced' | 'visible'>('quiet');
 	let density = $state<'comfortable' | 'compact'>('comfortable');
-	let returnToId = $state<string | null>(null);
 	let viewMenu = $state<HTMLDetailsElement>();
 	let paletteOpen = $state(false);
 	let paletteMode = $state<'all' | 'notes'>('all');
@@ -139,27 +145,24 @@
 	const readerSource = $derived(studySources.find((s) => s.id === readerSourceId)!);
 	const readerMarks = $derived(marks.filter((m) => m.sourceId === readerSourceId));
 	const attached = $derived(attachedSources.map((s) => ({ id: s.id, title: s.item.title!, publication: s.item.source })));
-	/**
-	 * Comments are about the reading, so they are shown even when the note has no
-	 * source of its own: the margin falls back to the article you are reading
-	 * beside. A note with nothing to show is the exception, not the default.
-	 */
-	const commentSources = $derived(
-		attached.length ? attached : [{ id: splitSource.id, title: splitSource.item.title!, publication: splitSource.item.source ?? '' }]
+	/** Before creation, preview the current reading; actual notes own their sources. */
+	const commentSources = $derived(awaitingSource
+		? [{ id: readerSource.id, title: readerSource.item.title!, publication: readerSource.item.source ?? '' }]
+		: attached
 	);
 	const allTags = $derived([...new Set(notes.filter((n) => n.saved).flatMap((n) => n.tags))]);
 	const parkedMarkIds = $derived(parkedIds(active));
-	/** The badge counts what the list shows, not what the note happens to attach. */
-	const shownMarks = $derived(marks.filter((mark) => commentSources.some((source) => source.id === mark.sourceId)));
-	const counts = $derived(markCounts(shownMarks));
-	/** A total and a subset, never two numbers to add. */
-	const countsText = $derived(
-		`${counts.total} ${counts.total === 1 ? 'mark' : 'marks'}${counts.commented ? ` · ${counts.commented} with comments` : ''}`
-	);
+	/** The notebook gathers responses, not bare highlights; the source keeps both. */
+	const commentsCount = $derived(marks.filter((mark) => !!mark.note && (commentSources.some((source) => source.id === mark.sourceId) || active.kept.includes(mark.id))).length);
+	const countsText = $derived(`${commentsCount} ${commentsCount === 1 ? 'comment' : 'comments'}`);
+	const pinnedItems = $derived(active.kept.filter((id) => {
+		const mark = marks.find((mark) => mark.id === id);
+		return !mark || !!mark.note;
+	}));
 
 	onMount(() => {
-		if (window.innerWidth < 1100) libraryOpen = false;
-		if (window.innerWidth < 760) marginOpen = false;
+		if (window.innerWidth < 1280) libraryOpen = false;
+		if (window.innerWidth <= 900) marginOpen = false;
 		try {
 			sourceMode = localStorage.getItem('tdt-study-writing-style') === 'source';
 			const savedDensity = localStorage.getItem('tdt-study-density');
@@ -255,18 +258,28 @@
 	 * below the source when the column is narrow.
 	 */
 	function openSources() {
+		referenceId = null;
+		referenceTrail = [];
+		inspectingSource = false;
+		if (awaitingSource) splitSourceId = readerSourceId;
+		else if (attached.length && !attached.some((source) => source.id === splitSourceId)) splitSourceId = attached[0].id;
 		marginTab = 'sources';
 		marginOpen = true;
 	}
 	async function openInMargin(sourceId: string, blockIndex?: number) {
-		splitSourceId = sourceId;
 		openSources();
-		if (window.innerWidth < 1100) libraryOpen = false;
+		splitSourceId = sourceId;
+		inspectingSource = true;
+		if (libraryOverlay) libraryOpen = false;
 		await tick();
 		if (blockIndex !== undefined) document.querySelector(`.split-body [data-block-index="${blockIndex}"]`)?.scrollIntoView({ block: 'center' });
 	}
 	function changeSources(sources: string[]) {
 		active.sources = sources;
+		if (!sources.includes(splitSource.item.title!)) {
+			splitSourceId = studySources.find((source) => sources.includes(source.item.title!))?.id ?? readerSourceId;
+			inspectingSource = false;
+		}
 		for (const [sourceId, id] of Object.entries(lastEdited)) {
 			if (id === activeId && !attachedSources.some((s) => s.id === sourceId)) delete lastEdited[sourceId];
 		}
@@ -313,6 +326,35 @@
 			/* Optional preference. */
 		}
 	}
+	async function addSource() {
+		addingSource = true;
+		await tick();
+		document.querySelector<HTMLInputElement>('.inline-sources input')?.focus();
+	}
+	function toggleLibrary() {
+		libraryOpen = !libraryOpen;
+		if (libraryOpen && marginOverlay) marginOpen = false;
+	}
+	function toggleMargin() {
+		marginOpen = !marginOpen;
+		if (marginOpen && marginOverlay) libraryOpen = false;
+	}
+	function closeMargin() {
+		marginOpen = false;
+		void tick().then(() => document.querySelector<HTMLButtonElement>('button[aria-label="Reference margin"]')?.focus());
+	}
+	function marginKeys(event: KeyboardEvent) {
+		const tabs = ['marks', 'sources', 'links'] as const;
+		const index = tabs.indexOf(marginTab);
+		const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+			: event.key === 'ArrowRight' ? (index + 1) % tabs.length
+				: event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : -1;
+		if (next < 0) return;
+		event.preventDefault();
+		if (tabs[next] === 'sources') openSources();
+		else marginTab = tabs[next];
+		void tick().then(() => document.querySelector<HTMLButtonElement>('.margin-tabs [aria-selected="true"]')?.focus());
+	}
 	function tabKeys(event: KeyboardEvent, id: string) {
 		const index = openIds.indexOf(id);
 		const move = { ArrowRight: 1, ArrowLeft: -1, Home: -index, End: openIds.length - 1 - index }[event.key];
@@ -341,6 +383,7 @@
 		if (key === 'k' && !event.shiftKey) {
 			event.preventDefault();
 			libraryOpen = true;
+			if (marginOverlay) marginOpen = false;
 			void tick().then(() => document.querySelector<HTMLInputElement>('.library-panel input[type="search"]')?.focus());
 			return;
 		}
@@ -385,16 +428,16 @@
 		noteError = '';
 		changed('full');
 	}
-	/** Show a note in the margin without leaving the current writing target. */
-	/** ⌘-click opens a link beside the current note instead of replacing it. */
-	function openLinkedNote(id: string, event?: MouseEvent) {
+	/** Modified links open a background tab; reference links stay beside the writing. */
+	function openLinkedNote(id: string, event?: MouseEvent, asReference = false) {
 		if (event && (event.metaKey || event.ctrlKey)) {
 			if (!openIds.includes(id)) openIds = [...openIds, id];
 			persist();
 			notice = 'Opened in a new tab — your writing here is untouched.';
 			return;
 		}
-		void writeIn(id);
+		if (asReference) openAsReference(id);
+		else void writeIn(id);
 	}
 	function openContextMenu(event: MouseEvent, id: string) {
 		event.preventDefault();
@@ -418,11 +461,22 @@
 		await navigator.clipboard?.writeText(`[[${note.title}]]`);
 	}
 	function openAsReference(id: string) {
+		if (referenceId === id) return;
+		if (referenceId) referenceTrail = [...referenceTrail, referenceId];
+		else referenceTrail = [];
 		referenceId = id;
-		marginTab = 'marks';
 		marginOpen = true;
 		wiki = null;
-		if (window.innerWidth < 1100) libraryOpen = false;
+		if (libraryOverlay) libraryOpen = false;
+		void tick().then(() => document.querySelector<HTMLElement>('.note-preview > h3')?.focus({ preventScroll: true }));
+	}
+	function backFromReference() {
+		referenceId = referenceTrail.at(-1) ?? null;
+		referenceTrail = referenceTrail.slice(0, -1);
+		void tick().then(() => {
+			const target = referenceId ? document.querySelector<HTMLElement>('.note-preview > h3') : document.querySelector<HTMLElement>('.margin-tabs [aria-selected="true"]');
+			target?.focus({ preventScroll: true });
+		});
 	}
 	/** Library and link rows open for writing; ⌘-click stays available for a peek. */
 	function openNote(id: string, event?: MouseEvent) {
@@ -453,8 +507,12 @@
 		wiki = null;
 		rendered = false;
 		referenceId = null;
+		referenceTrail = [];
+		addingSource = false;
+		inspectingSource = false;
+		splitSourceId = attachedSources[0]?.id ?? readerSourceId;
 		focusEditorOnReady = true;
-		if (window.innerWidth < 1100) libraryOpen = false;
+		if (libraryOverlay) libraryOpen = false;
 		await tick();
 		const cursor = cursors.get(id);
 		editor?.focus();
@@ -587,6 +645,7 @@
 	async function writeToVault(onlyIds?: string[], forceIds?: string[]) {
 		const started = performance.now();
 		vaultStatus = 'Writing…';
+		vaultPhase = 'saving';
 		// A save writes the note you touched; the button writes the notebook.
 		const payload = notes
 			.filter((note) => note.saved && (!onlyIds || onlyIds.includes(note.id)))
@@ -598,10 +657,12 @@
 			const response = await fetch('/api/vault', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ notes: payload, prune: !onlyIds, force: forceIds }) });
 			if (!response.ok) throw new Error(String(response.status));
 			const result = await response.json();
+			vaultPhase = result.conflicts.length ? 'conflict' : 'saved';
 			void checkVault();
 			vaultStatus = `${result.conflicts.length ? `${result.conflicts.length} conflict${result.conflicts.length === 1 ? '' : 's'} · ` : ''}${result.created.length} new · ${result.written.length} updated · ${result.removed.length} removed · ${result.skipped.length} unchanged · ${Math.round(performance.now() - started)} ms`;
 		} catch {
-			vaultStatus = 'Vault write failed — is TDT_VAULT_PATH set?';
+			vaultPhase = 'error';
+			vaultStatus = 'Could not save to the vault. Your draft is still open here.';
 		}
 	}
 	function createNote(source = false) {
@@ -625,7 +686,7 @@
 		else notes.push(note);
 		if (source) lastEdited[readerSourceId] = id;
 		if (persist()) notice = 'Created and saved in this browser — not to an account.';
-		if (window.innerWidth < 1100) libraryOpen = false;
+		if (libraryOverlay) libraryOpen = false;
 		void writeIn(id);
 	}
 	function download() {
@@ -684,8 +745,8 @@
 		{ label: 'New note about this article', hint: 'Command', run: () => createNote(true) },
 		{ label: rendered ? 'Write this note' : 'Read this note', hint: '⌘E', run: () => { rendered = !rendered; wiki = null; } },
 		{ label: sourceMode ? 'Use Live Preview' : 'Show Markdown source', hint: 'Writing style', run: () => setWritingStyle(!sourceMode) },
-		{ label: libraryOpen ? 'Hide notes library' : 'Show notes library', hint: 'Panel', run: () => (libraryOpen = !libraryOpen) },
-		{ label: marginOpen ? 'Hide reference margin' : 'Show reference margin', hint: 'Panel', run: () => (marginOpen = !marginOpen) },
+		{ label: libraryOpen ? 'Hide notes library' : 'Show notes library', hint: 'Panel', run: toggleLibrary },
+		{ label: marginOpen ? 'Hide reference margin' : 'Show reference margin', hint: 'Panel', run: toggleMargin },
 		{ label: active.articleId ? 'Read this article beside my writing' : 'Read an article beside my writing', hint: 'Reference', run: () => openInMargin(active.articleId ?? splitSourceId) },
 		{ label: 'Theme: Paper', hint: 'Appearance', run: () => (theme = 'light') },
 		{ label: 'Theme: Sepia', hint: 'Appearance', run: () => (theme = 'sepia') },
@@ -699,7 +760,7 @@
 
 <svelte:head><title>Reader → notebook · Svelte study</title><meta name="robots" content="noindex, nofollow" /></svelte:head>
 
-<svelte:window onkeydown={shortcuts} onpointerdown={(event) => {
+<svelte:window bind:innerWidth={viewportWidth} onkeydown={shortcuts} onpointerdown={(event) => {
 		closeViewMenu(event);
 		// A click inside the menu must reach its button, so only outside clicks close it.
 		if (contextMenu && !(event.target instanceof Element && event.target.closest('.context-menu'))) contextMenu = null;
@@ -721,17 +782,16 @@
 	<div class="study-ribbon"><span>INTERACTION STUDY</span><span>Fictional material · browser-local drafts · no account changes</span></div>
 	<header class="notebook-bar">
 		<button class="quiet" onclick={() => readArticle()}>← Read article</button>
-		{#if vaultStatus}<p class="vault-status" role="status">{vaultStatus}</p>{/if}
 		<div class="bar-context"><span class="brand">The Daily Tea</span><span class="bar-divider">/</span><span>Notebook</span></div>
 		<div class="bar-tools">
-			<button class="bar-icon" aria-pressed={libraryOpen} aria-label="Notes library" title="Notes library" onclick={() => { libraryOpen = !libraryOpen; if (libraryOpen && window.innerWidth < 900) marginOpen = false; }}>
+			<button class="bar-icon" aria-pressed={libraryOpen} aria-label="Notes library" title="Notes library" onclick={toggleLibrary}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v15H4zM13 5h7v15h-7z" /></svg>
 			</button>
-			<button class="bar-icon" aria-pressed={marginOpen} aria-label="Reference margin" title="Reference margin" onclick={() => { marginOpen = !marginOpen; if (marginOpen && window.innerWidth < 900) libraryOpen = false; }}>
+			<button class="bar-icon" aria-pressed={marginOpen} aria-label="Reference margin" title="Reference margin" onclick={toggleMargin}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14" /></svg>
 			</button>
 			{#if !writeOnSave}<button class="quiet" aria-label="Save to vault" onclick={() => void writeToVault()}>Save to vault</button>{/if}
-			<button class="bar-icon" aria-label="Write vault" title="Write vault" onclick={() => void writeToVault()}>
+			<button class="bar-icon" aria-label="Save to vault" title="Save to vault" onclick={() => void writeToVault()}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h9l5 5v11H5zM14 4v5h5" /></svg>
 			</button>
 		</div>
@@ -740,13 +800,13 @@
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.6H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 16.9 4.7l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
 			</summary>
 			<div>
-				<p class="eyebrow">THEME</p>
+				<p class="eyebrow">Theme</p>
 				<div class="view-row">{#each [['light', 'Paper'], ['sepia', 'Sepia'], ['night', 'Slate']] as [value, label] (value)}<button aria-pressed={theme === value} onclick={() => chooseInView(() => (theme = value as typeof theme))}>{label}</button>{/each}</div>
-				<p class="eyebrow">MARKS IN THE ARTICLE</p>
+				<p class="eyebrow">Highlights in the article</p>
 				<div class="view-row">{#each [['quiet', 'Quiet'], ['balanced', 'Balanced'], ['visible', 'Visible']] as [value, label] (value)}<button aria-pressed={intensity === value} onclick={() => chooseInView(() => setIntensity(value as typeof intensity))}>{label}</button>{/each}</div>
-				<p class="eyebrow">SAVING</p>
+				<p class="eyebrow">Saving</p>
 				<div class="view-row">{#each savingOptions as [value, label] (label)}<button aria-pressed={writeOnSave === value} onclick={() => chooseInView(() => (writeOnSave = value))}>{label}</button>{/each}</div>
-				<p class="eyebrow">NOTE LIST</p>
+				<p class="eyebrow">Note list</p>
 				<div class="view-row">{#each [['comfortable', 'Comfortable'], ['compact', 'Compact']] as [value, label] (value)}<button aria-pressed={density === value} onclick={() => chooseInView(() => setDensity(value as typeof density))}>{label}</button>{/each}</div>
 			</div>
 		</details>
@@ -769,7 +829,7 @@
 	<div class={['notebook-workspace', { 'library-open': libraryOpen, 'margin-open': marginOpen }]}>
 
 		{#if libraryOpen}
-			<nav class="library-panel" aria-label="Note library">
+			<nav class="library-panel" aria-label="Note library" inert={marginOpen && marginOverlay}>
 				<div class="panel-heading">
 					<div><h2>All notes <span>{searchNotes(notes, '').length}</span></h2></div>
 					<button class="icon-button" aria-label="Close library" onclick={() => (libraryOpen = false)}>×</button>
@@ -782,18 +842,18 @@
 						<div class="search-hints" aria-label="Search syntax">
 							<p class="search-hints-title">Search by field</p>
 							<button type="button" onclick={() => (query = `${query}title:`)}><strong>title:</strong><span>Match the note name</span></button>
-							<button type="button" onclick={() => (query = `${query}tag:`)}><strong>tag:</strong><span>Match an exact subject</span></button>
+							<button type="button" onclick={() => (query = `${query}tag:`)}><strong>tag:</strong><span>Match an exact tag</span></button>
 							<button type="button" onclick={insertBracketPair}><strong>[property]</strong><span>Match a property name</span></button>
 							<button type="button" onclick={insertBracketPair}><strong>[property:value]</strong><span>Match a property value</span></button>
 							{#if /\[[^\]:]*$/.test(query) && propertyNames.length}
 								<div class="property-hints" role="group" aria-label="Property names">{#each propertyNames.slice(0, 6) as name (name)}<button type="button" onclick={() => completeProperty(name)}>{name}</button>{/each}</div>
 							{/if}
-							<p class="search-hints-note">Type # to see your subjects.</p>
+							<p class="search-hints-note">Type # to see your tags.</p>
 						</div>
 					{/if}
 				</div>
 				{#if tagHint && tagSuggestions.length}
-					<div class="tag-hints" role="group" aria-label="Matching subjects">{#each tagSuggestions as tag (tag)}<button onclick={() => (query = query.replace(/#[^\s#]*$/, `tag:${tag} `))}>#{tag}</button>{/each}</div>
+					<div class="tag-hints" role="group" aria-label="Matching tags">{#each tagSuggestions as tag (tag)}<button onclick={() => (query = query.replace(/#[^\s#]*$/, `tag:${tag} `))}>#{tag}</button>{/each}</div>
 				{/if}
 				{#if queryError(query)}<p class="search-error" role="alert">{queryError(query)}</p>{/if}
 				<div class="library-meta">
@@ -811,7 +871,7 @@
 					{#each visibleNotes as note (note.id)}
 						<div class={['library-row', { selected: activeId === note.id }]} role="presentation" oncontextmenu={(event) => openContextMenu(event, note.id)}>
 							<button data-note-id={note.id} class="library-note" aria-label="Open {note.title}" onclick={(event) => openNote(note.id, event)}>
-	{#if note.articleId}<span class="note-kind">ARTICLE NOTE</span>{:else if note.tags.includes('map')}<span class="note-kind">MAP</span>{/if}
+	{#if note.articleId}<span class="note-kind">Article note</span>{:else if note.tags.includes('map')}<span class="note-kind">Map</span>{/if}
 	<strong>{note.title}</strong>
 	<span class="note-excerpt">{note.body.replace(/[#>[\]]/g, '').slice(0, 85) || 'Your writing and connected thoughts.'}</span>
 	{#if note.tags.length}<span class="note-tags">{note.tags.map((t) => `#${t}`).join('  ')}</span>{/if}
@@ -820,13 +880,13 @@
 								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14" /></svg>
 							</button>
 						</div>
-					{:else}<p class="empty-copy">No notes match. Try another phrase or subject.</p>{/each}
+					{:else}<p class="empty-copy">No notes match. Try another phrase or tag.</p>{/each}
 				</div>
 				{#if matchingNotes.length > 50}<p class="empty-copy">Showing 50 of {matchingNotes.length}. Narrow your search to find another note.</p>{/if}
 			</nav>
 		{/if}
 
-		<main class="writing-panel" id="writing-panel">
+		<main class="writing-panel" id="writing-panel" inert={(libraryOpen && libraryOverlay) || (marginOpen && marginOverlay)}>
 			<div class="note-bar">
 				<div class="tab-history" role="group" aria-label="Note history">
 					<button aria-label="Back" title="Back" disabled={!canGoBack} onclick={goBack}>
@@ -873,12 +933,14 @@
 			</div>
 			<div class="writing-scroll">
 				{#if awaitingSource}
-					<div class="start-writing"><p class="eyebrow">FROM READING TO YOUR OWN WORDS</p><h1>No writing about this article yet.</h1><p>Keep reading, open an existing note from the library, or start a source note when you are ready.</p><button id="create-source-note" class="quiet" onclick={() => createNote(true)}>Start a source note</button><p class="empty-copy">Opening or attaching an article never creates an empty note.</p></div>
+					<div class="start-writing"><h1>Write about this article</h1><p>Keep its comments beside your writing.</p><p class="start-source">{readerSource.item.title}</p><button id="create-source-note" class="quiet" onclick={() => createNote(true)}>New note</button></div>
 				{:else}
-					{#if rendered}<h1 id="writing-title" tabindex="-1">{active.title}</h1>{:else}<label class="sr-only" for="writing-title">Note title</label><input class="editable-title" id="writing-title" bind:value={titleDraft} autocomplete="off" onblur={rename} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); if (!noteError) editor?.focus(); } if (event.key === 'Escape') { titleDraft = active.title; event.currentTarget.blur(); } }} />{/if}
+					{#if rendered}<h1 id="writing-title" tabindex="-1">{active.title}</h1>{:else}<label class="sr-only" for="writing-title">Note title</label><textarea class="editable-title" id="writing-title" rows="2" bind:value={titleDraft} autocomplete="off" onblur={rename} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); if (!noteError) editor?.focus(); } if (event.key === 'Escape') { titleDraft = active.title; event.currentTarget.blur(); } }}></textarea>{/if}
 					{#if noteError}<p role="alert">{noteError}</p>{/if}
-					<div class="source-line">{#each active.sources as title (title)}{@const attachedSource = studySources.find((s) => s.item.title === title)}{#if attachedSource}<button aria-label="Read {title} beside your note" onclick={() => openInMargin(attachedSource.id)}>{title}</button>{:else}<span>{title}</span>{/if}{/each}</div>
-					<PropertiesEditor note={active} articleTitle={studySources.find((source) => source.id === active.articleId)?.item.title ?? ''} suggestions={allTags} onChange={changeProperties} onOpen={(sourceId) => openInMargin(sourceId)} />
+					<div class="note-sources"><div class="source-line">{#each active.sources as title (title)}{@const attachedSource = studySources.find((s) => s.item.title === title)}{#if attachedSource}<button aria-label="Read {title} beside your note" onclick={() => openInMargin(attachedSource.id)}>{title}</button>{:else}<span>{title}</span>{/if}{/each}</div>
+					<div class="source-tools"><button class="add-source" aria-expanded={addingSource} onclick={() => addingSource ? (addingSource = false) : void addSource()}>{addingSource ? 'Close source picker' : 'Add source'}</button></div></div>
+					{#if addingSource}<div class="inline-sources" role="group" aria-label="Note sources"><SourcesProperty sources={active.sources} onChange={(sources) => changeProperties({ sources })} onOpen={(sourceId) => openInMargin(sourceId)} /></div>{/if}
+					<PropertiesEditor note={active} articleTitle={studySources.find((source) => source.id === active.articleId)?.item.title ?? ''} showSources={!addingSource} suggestions={allTags} onChange={changeProperties} onOpen={(sourceId) => openInMargin(sourceId)} />
 					<div class="editor-frame">
 						<div hidden={rendered}><NoteEditor noteId={active.id} value={active.body} {sourceMode} onChange={input} onKeyDown={editorKey} onReady={(handle) => { editor = handle; if (handle && focusEditorOnReady && !reading && !rendered) { handle.focus(); focusEditorOnReady = false; } }} /></div>
 						{#if rendered}<NoteText body={active.body || 'Your thoughts will appear here.'} {notes} onOpen={openLinkedNote} />{/if}
@@ -890,21 +952,42 @@
 					</div>
 				{/if}
 			</div>
-			<footer class="writing-footer"><span role="status" aria-live="polite">{awaitingSource ? 'No note created yet.' : countsText}</span>{#if notice}<span class="save-notice">{notice}</span>{/if}<button class="quiet" onclick={download}>Download .md</button></footer>
+			<footer class="writing-footer">
+				<span role="status" aria-live="polite">{awaitingSource ? 'No note created yet.' : countsText}</span>
+				{#if notice}<span class="save-notice">{notice}</span>{/if}
+				{#if vaultPhase === 'error' || vaultPhase === 'conflict'}
+					<p class="vault-warning" role="alert">{vaultPhase === 'error' ? vaultStatus : 'Vault conflict needs review. Compare the versions above.'}</p>
+				{:else if vaultPhase !== 'idle'}
+					<details class="vault-feedback"><summary><span role="status">{vaultPhase === 'saving' ? 'Saving to vault…' : 'Last vault save succeeded'}</span></summary><p>{vaultStatus}</p></details>
+				{/if}
+				<button class="quiet" onclick={download}>Download .md</button>
+			</footer>
 		</main>
 
 		{#if marginOpen}
 			<aside class="margin-pane" role="region" aria-label="Reference margin">
 				<div tabindex="0" class="margin-divider" role="slider" aria-label="Margin width" aria-orientation="horizontal" aria-valuemin="300" aria-valuemax="560" aria-valuenow={marginWidth} onkeydown={(event) => { if (['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); marginWidth = Math.max(300, Math.min(560, marginWidth + (event.key === 'ArrowLeft' ? 20 : -20))); } }} onpointerdown={(event) => event.currentTarget.setPointerCapture(event.pointerId)} onpointermove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) marginWidth = Math.max(300, Math.min(560, window.innerWidth - event.clientX)); }} onpointerup={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}></div>
-				<div class="margin-tabs" role="tablist" aria-label="Margin content">
-					<button role="tab" aria-selected={marginTab === 'marks'} tabindex={marginTab === 'marks' ? 0 : -1} onclick={() => (marginTab = 'marks')}>Comments {#if !awaitingSource}<span>{counts.commented}</span>{/if}</button>
-					<button role="tab" aria-selected={marginTab === 'sources'} tabindex={marginTab === 'sources' ? 0 : -1} onclick={openSources}>Sources</button>
-					<button role="tab" aria-selected={marginTab === 'links'} tabindex={marginTab === 'links' ? 0 : -1} onclick={() => (marginTab = 'links')}>Links {#if !awaitingSource}<span>{backlinks.length + related.length}</span>{/if}</button>
-					<button class="icon-button margin-close" aria-label="Close margin" onclick={() => (marginOpen = false)}>×</button>
-				</div>
+				{#if referenceNote}
+					<div class="reference-heading"><button class="quiet" aria-label="Back" onclick={backFromReference}>← Back</button><h2>Note reference</h2><button class="icon-button margin-close" aria-label="Close margin" onclick={closeMargin}>×</button></div>
+				{:else}
+					<div class="margin-tabs" role="tablist" aria-label="Margin content">
+						<button id="margin-tab-marks" role="tab" aria-controls="margin-panel" aria-selected={marginTab === 'marks'} tabindex={marginTab === 'marks' ? 0 : -1} onkeydown={marginKeys} onclick={() => (marginTab = 'marks')}>Comments</button>
+						<button id="margin-tab-sources" role="tab" aria-controls="margin-panel" aria-selected={marginTab === 'sources'} tabindex={marginTab === 'sources' ? 0 : -1} onkeydown={marginKeys} onclick={openSources}>Sources</button>
+						<button id="margin-tab-links" role="tab" aria-controls="margin-panel" aria-selected={marginTab === 'links'} tabindex={marginTab === 'links' ? 0 : -1} onkeydown={marginKeys} onclick={() => (marginTab = 'links')}>Links</button>
+						<button class="icon-button margin-close" aria-label="Close margin" onclick={closeMargin}>×</button>
+					</div>
+				{/if}
 
-				<div class="margin-body">
-					{#if marginTab === 'sources'}
+				<div class="margin-body" id="margin-panel" role={referenceNote ? undefined : 'tabpanel'} aria-labelledby={referenceNote ? undefined : `margin-tab-${marginTab}`}>
+					{#if referenceNote}
+						<div class="note-preview">
+							<h3 tabindex="-1">{referenceNote.title}</h3>
+							<NoteText body={referenceNote.body || 'This note has no writing yet.'} {notes} onOpen={(id, event) => openLinkedNote(id, event, true)} />
+							<div class="note-preview-actions"><button class="quiet" disabled={awaitingSource} onclick={() => keep(referenceNote.id)}>{active.kept.includes(referenceNote.id) ? 'Unpin' : 'Pin for this note'}</button><button class="quiet" onclick={() => writeIn(referenceNote.id)}>Edit this note</button></div>
+						</div>
+					{:else if marginTab === 'sources'}
+						{#if attached.length || awaitingSource || inspectingSource}
+							{#if inspectingSource && !awaitingSource && !attached.some((source) => source.id === splitSourceId)}<p class="source-context">Not attached to this note. <button onclick={() => changeProperties({ sources: [...active.sources, splitSource.item.title!] })}>Add source</button></p>{/if}
 						{#if attached.length > 1}
 							<div class="source-picker" role="group" aria-label="Sources beside your writing">
 								{#each attached as entry (entry.id)}
@@ -912,6 +995,7 @@
 								{/each}
 							</div>
 						{/if}
+						{#key splitSourceId}
 						<SourceReader
 							source={splitSource}
 							marks={splitMarks}
@@ -922,26 +1006,22 @@
 							onPopOut={() => readArticle(splitSourceId)}
 							onClose={() => (marginTab = 'marks')}
 						/>
+						{/key}
+						{:else}<p class="empty-copy">Add a source to read it beside your writing.</p><button class="quiet" onclick={() => { if (window.innerWidth <= 900) marginOpen = false; void addSource(); }}>Add source</button>{/if}
 					{:else if marginTab === 'links'}
 						<section class="links-pane">
 							<p class="link-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1" /></svg>Linked from other notes</p>
-							{#each backlinks as note (note.id)}<button class="link-row" onclick={(event) => openNote(note.id, event)}>{note.title}<span>↗</span></button>{:else}<p class="empty-copy">Nothing links here yet. Type [[ in the editor to connect notes.</p>{/each}
+							{#each backlinks as note (note.id)}<button class="link-row" onclick={(event) => openLinkedNote(note.id, event, true)}>{note.title}<span>↗</span></button>{:else}<p class="empty-copy">Nothing links here yet. Type [[ in the editor to connect notes.</p>{/each}
 							<p class="link-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 10h16" /></svg>Built from the same reading</p>
 							<p class="link-note">Notes that share these sources.</p>
-							{#each related as note (note.id)}<button class="link-row" onclick={(event) => openNote(note.id, event)}>{note.title}<span>↗</span></button>{:else}<p class="empty-copy">No other note uses these sources yet.</p>{/each}
+							{#each related as note (note.id)}<button class="link-row" onclick={(event) => openLinkedNote(note.id, event, true)}>{note.title}<span>↗</span></button>{:else}<p class="empty-copy">No other note uses these sources yet.</p>{/each}
 						</section>
-					{:else if referenceNote}
-						<div class="note-preview">
-							<button class="quiet" onclick={() => (referenceId = null)}>← All marks</button>
-							<h3>{referenceNote.title}</h3>
-							<NoteText body={referenceNote.body || 'This note has no writing yet.'} {notes} onOpen={openLinkedNote} />
-							<div class="note-preview-actions"><button class="quiet" disabled={awaitingSource} onclick={() => keep(referenceNote.id)}>{active.kept.includes(referenceNote.id) ? 'Remove from references' : 'Keep for this note'}</button><button class="quiet" onclick={() => writeIn(referenceNote.id)}>Edit this note</button></div>
-						</div>
 					{:else}
-						{#if active.kept.length}
-							<section class="kept-material" role="list" aria-label="Kept for this note">
-								<p class="eyebrow">KEPT FOR THIS NOTE</p>
-								{#each active.kept as id (id)}
+						<p class="comments-count" role="status">{countsText}</p>
+						{#if pinnedItems.length}
+							<section class="kept-material" role="list" aria-label="Pinned for this note">
+								<p class="pinned-heading">Pinned for this note</p>
+								{#each pinnedItems as id (id)}
 									{@const mark = marks.find((m) => m.id === id)}
 									{@const note = notes.find((n) => n.id === id)}
 									{@const keptSource = studySources.find((s) => s.id === id)}
@@ -951,7 +1031,7 @@
 										ondragend={() => (dragKeep = null)}
 									>
 										{#if mark}<CaptureCard {mark} kept pinned onKeep={() => keep(id)} onSetAside={() => setAside(id)} onInspect={() => inspectMark(mark)} />
-										{:else}<div class="kept-other"><button onclick={() => openNote(id)}>{note?.title || keptSource?.item.title || 'Unavailable reference'}</button><button aria-label="Remove from references" onclick={() => keep(id)}>×</button></div>{/if}
+										{:else}<div class="kept-other"><button onclick={() => note ? openAsReference(id) : keptSource && openInMargin(keptSource.id)}>{note?.title || keptSource?.item.title || 'Unavailable reference'}</button><button aria-label="Unpin" onclick={() => keep(id)}>×</button></div>{/if}
 									</div>
 								{/each}
 							</section>
@@ -962,8 +1042,6 @@
 								{marks}
 								kept={active.kept}
 								setAside={parkedMarkIds}
-								filter={markFilter}
-								onFilter={(value) => (markFilter = value)}
 								onOpenArticle={(sourceId, blockIndex) => openInMargin(sourceId, blockIndex)}
 								onInspect={inspectMark}
 								onKeep={keep}
@@ -972,7 +1050,7 @@
 						{:else if awaitingSource}
 							<p class="empty-copy">Open the article you are reading, or add a source in Properties, to see its comments here.</p>
 						{:else}
-							<p class="empty-copy">Add a source in Properties to see its marks. Anything you keep stays here.</p>
+							<p class="empty-copy">Add a source to see its comments. Pinned material stays here.</p>
 						{/if}
 					{/if}
 				</div>

@@ -7,7 +7,7 @@ test('Write uses real Live Preview and source, Read and reader round trips retai
 	});
 	await page.goto('/studies/notebook');
 	await page.getByRole('button', { name: 'Notebook', exact: true }).click();
-	await page.getByRole('button', { name: 'Create source note', exact: true }).click();
+	await page.locator('.start-writing').getByRole('button', { name: 'New note', exact: true }).click();
 	await expect(page.locator('.cm-editor')).toHaveCount(1);
 	const editor = page.getByRole('textbox', { name: 'Markdown note', exact: true });
 	await expect(editor).toBeVisible();
@@ -55,11 +55,11 @@ test('Write uses real Live Preview and source, Read and reader round trips retai
 test('each note keeps its own undo history when editing targets change', async ({ page }) => {
  await page.goto('/studies/notebook');
  await page.getByRole('button', { name: 'Notebook', exact: true }).click();
- await page.getByRole('button', { name: 'Create source note', exact: true }).click();
+ await page.locator('.start-writing').getByRole('button', { name: 'New note', exact: true }).click();
  const editor = page.getByRole('textbox', { name: 'Markdown note', exact: true });
  await editor.fill('First thought'); await editor.press('ControlOrMeta+End');
  await page.waitForTimeout(600); await editor.pressSequentially(' continued');
- await page.getByRole('button', { name: 'New note', exact: true }).click();
+ await page.locator('.note-bar').getByRole('button', { name: 'New note', exact: true }).click();
  await editor.fill('A different note'); await editor.press('ControlOrMeta+z');
  await expect(editor).not.toContainText('First thought');
  await expect(editor).not.toContainText('A different note');

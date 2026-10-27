@@ -4,11 +4,11 @@ title: "Svelte reader notebook navigation study"
 owner: "Dhruv Khatod"
 branch: "study/reader-notebook"
 base: "8d8832a03a218e6b33f93415e05600b939c72947"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: BLOCKED
 subproject: "reader"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-25"
-updated: "2026-10-26"
+updated: "2026-10-27"
 ---
 
 ## Goal
@@ -63,6 +63,50 @@ No backend/schema/API changes, production notebook persistence, external editor 
 - Parent owns NotebookStudy, existing journeys, navigation/autosave/title/return behaviour, CSS and integration. Separate workers own the real-reader study presentation; the self-contained editor/package integration; and properties/model search/source picker. Interfaces are recorded in delegation; files do not overlap.
 - Proof first: workspace.study.ts demonstrates absent single-entry navigation, explicit creation, immediate Untitled persistence and safe rename; workers add failing editor/comment/property/model journeys. Preserve prior source/keep/migration/isolation evidence while updating tests for intentionally changed labels and creation rules. Verify actual Svelte compiler/autofixer, all frontend units and all Chromium/WebKit study journeys, rendered desktop/narrow screenshots, build/production 404 and repository gates. Do not claim indexed production search or full sync from this fixture study.
 
+### Approved design-audit refinement — 2026-10-27
+- User approved the design verdict and requested implementation in the existing demo. No sideways-scroll gesture, new dependency, production route or vault protocol change.
+- **Definition extension:** go beyond copy polish by proving source identity, source attachment after reading-led creation, keyboard margin navigation and reference browsing that cannot silently replace the current writing. Raw material is the actual Svelte templates, the Chromium audit repros, `harness-local/scratch/notebook-design-audit.md`, and the approved conversation. Use existing Svelte 5/Playwright/Vitest tools; prove the behavioral changes with failing-before/fixed-after browser cases in both configured engines and review desktop/narrow screenshots.
+- **Design tokens:** retain paper `#fbfaf7`, note `#fffdf8`, ink `#211e19`, muted `#6f665a`, margin `#f3eee3`, annotation accent `#855b20`. Source Serif 4 remains document/body type; system sans remains quiet control type. No cosmetic rebrand.
+- **Layout:** left-aligned library | flexible left-aligned writing | resizable reference margin; one auxiliary surface at a time on narrow screens. Preserve normal library opening and the reader's labelled Notebook icon. A reference note has its own header, not a selected Comments tab; following its links stays in the margin and Back retraces reference browsing.
+- **Specific choices:** article-origin fact remains visible but no longer suppresses adding sources. Sources defaults to an attached article unless an explicitly opened passage supplies another context; no unrelated annotation fallback on source-free notes. Use Comments / Sources / Links, keyboard arrows/Home/End, Pin for this note / Unpin, and consistent Tags. The user's later explicit refinement removes highlight-only entries and type filters from the notebook margin; source readers retain highlights, and older bare-highlight pins remain stored. Make source attachment available outside the general property editor. Pinned marks appear once while counts still include them.
+- **Restraint review:** the paper/serif palette is grounded in sustained reading, not decoration. Remove the rhetorical empty-state eyebrow and repeated non-creation explanation; quiet Properties and uppercase chrome rather than adding a new palette or font. The margin—not a hero or card system—is the distinguishing element.
+- **Proof:** new regression file first, existing tests adjusted only for approved changed contracts; actual Svelte compiler/autofixer, active diagnostics, frontend checks/units/build, Chromium/WebKit study checks, screenshots and `make verify-full`. Record any repository-wide blocker without bypassing gates. Scope allowance: 180 tool calls / 4h / three root-cause attempts.
+
+### Approved second-review implementation and Sepia revamp — 2026-10-27
+- User approved every second-review recommendation and explicitly selected **ivory writing / deeper parchment panels**, not a dark reference margin. Preserve Paper/Slate identity. Proposed Sepia tokens: document #fbf5e9, walnut ink #35271f, muted #725b49, parchment margin #e1cfb0, note/library #f2e5cd, rules #bea585, oxblood accent/link #783b3b. Rendered checks required darker muted ink #65503f. Subsequent user feedback rejects this palette's visual unity; the next direction is review-only until approved. This is a tonal hierarchy, not another yellow wash; inspect real rendered screenshots before retaining it.
+- **Definition extension:** a professional would verify each palette through editor headings/links, source annotation colors/intensities and selection controls, not only theme swatches. Raw material: the current source, second-review screenshots and computed-style probes, known responsive boundary repros and the explicit user choice. Use existing Svelte/CSS/native controls plus failing-before browser checks and actual screenshot inspection. Independent proof is minimum WCAG AA text contrast in the tested states, preserved title/rename/caret behavior, consistent 900px overlay state, stable header geometry during saves, and unchanged production/vault contracts. Rewritten ask: implement the approved readability/hierarchy fixes and a distinctly layered light Sepia theme in the existing development notebook.
+- **File responsibilities:** parent owns study.css semantic palette/editor-link styling, NotebookStudy responsive/title/save-status UI, README, regression integration and task evidence. A bounded worker may own SourceReader.svelte and its dedicated source-theme browser tests; no other source overlap. No dependencies, architecture/schema/auth/production route or vault protocol changes.
+- **Execution/checkpoints:** demonstrate contrast/responsive/title/status failures first; integrate semantic colors and source-reader state fixes; rebalance comment/quote sizes and source metadata; inspect three-theme desktop/narrow screenshots; run frontend checks/units/build, focused and broad Chromium/WebKit suites, active diagnostics/autofixer and repository full gate. Preserve historical failures/skips honestly. This implementation phase has a fresh 180-call / 4h / three-root-cause-attempt allowance; stop rather than expanding into unrelated reader/link recovery.
+
+### Approved Sepia margin-only adjustment — 2026-10-27
+- User approved only the quieter right sidebar: bring it near the document background, soften its divider and keep normal/pinned cards close to that surface. Leave the rest of Sepia and all of Paper/Slate unchanged; no full palette or accent redesign is approved.
+- Definition: a professional would protect unaffected theme surfaces and verify source-reader contrast after changing inherited margin tokens. Raw material is the explicit approval, current CSS and inspected Sepia/Slate screenshots. Use a margin-scoped CSS override and the existing browser tests; demonstrate failure before implementation. Independent proof: preserved outside colors, nearly continuous document/margin backgrounds, matching normal/pinned fills, existing contrast floors and inspected desktop/mobile screenshots. Restated ask: quiet Sepia's right margin only, without changing interactions or the surrounding palette.
+- Small implementation: update the superseded deep-margin visual assertion to the approved quiet-margin contract, add a theme-switch leakage check, change only scoped CSS, then run focused Chromium/WebKit tests, frontend check/build and fresh full-gate evidence. Preserve prior artifacts and historical failures.
+- User clarified the visual purpose during implementation: a unified light warm mode, like a cream-coloured keyboard. Treat the interface as one cream family with gentle surface differences, not separate ivory/yellow/brown materials. This does not authorize unrelated layout or accent changes.
+
+### Approved shared-cream sidebars — 2026-10-27
+- User says the pale margin reads gray, lacks continuity and blends into the document, then explicitly instructs implementation. Scope: match the right margin to the library's existing warm cream; keep the centre ivory and comment cards slightly lighter. Do not change Slate, other layout or accents.
+- Definition: a professional would assign consistent surface roles instead of choosing another isolated beige. Raw inputs are current computed colors, screenshots and explicit approval. Reuse existing palette colors through scoped CSS; update the superseded near-document assertion before implementation. Independent proof is identical left/right cream, distinct ivory writing, coherent normal/pinned cards, preserved theme/annotation contrast tests and inspected rendered screenshots. Restated ask: implement one warm supporting-pane surface around the ivory document, not another palette redesign.
+
+### Approved functional surface hierarchy — 2026-10-27
+- User explicitly approved implementation and then said continue. Definition: prioritize the writing↔reference loop over matching sidebar fills. Raw evidence is the user's left-navigation/right-working-area distinction, rejected yellow margin, existing CSS and rendered screenshots. Use a compact low-chroma warm surface ladder, preserve type/layout/ink/accents and Paper/Slate, and avoid new dependencies or behavior.
+- Initial builder choices (not user-specified hex values) were writing #f8f4eb, margin #f5f0e6, cards #f8f3e9, navigation #eae5db and line #d9d1c4. They passed72 focused checks, but the user rejected the white/gray impression before completion. The low-chroma cap over-corrected and removed the requested warmth; this is not visual acceptance.
+- Clarified material direction: lighter warm Sepia, building from the existing reading view, with Apple's finish and Notion-like personal/cozy feel. Interpret those references as careful finishing and ownership, not added controls or brand imitation. Raw reference: ArticleReader.svelte has paper #f3e7cf, note #f8efdb, panel #eee1c6 and line #d8c6a5. Reuse the actual note/panel/line colors; use #f6ecd7 (rounded two-parts reader note to one-part paper) for the near-document margin and the document fill for quiet cards. Retain existing walnut ink/oxblood, typography, layout, Paper and Slate. Warmth regression first fails at13 versus required26; relational working-area/card tolerances and accessibility contrast floors are unchanged.
+- Methods/proof: replace the superseded equal-sidebar test first; verify close warm writing/reference surfaces, distinct subdued navigation and low card separation in real computed colors. Preserve source text≥4.5:1 and Quiet-edge≥3:1 checks; run Chromium/WebKit focused tests, frontend compiler/units/build, active diagnostics and full repository gate. Inspect desktop Comments/Sources and narrow layouts against prior screenshots. These checks do not establish comfort during sustained use or user acceptance.
+- Restated ask: implement a coherent low-saturation warm light theme with a near-continuous writing/reference area and quieter navigation, instead of identical sidebars. Plan: relational regression red → two scoped CSS token edits → rendered critique/verification → capture/log and terminal task status.
+
+### Latest refinement: warm material needs hierarchy — 2026-10-27
+- User finds the warmed close-value version visually flat ("soup"): lighten the left library, distinguish the right margin from writing, and make comments stand out. Retain the warm reading-family direction, not the superseded low-chroma neutral attempt or equal-sidebar contract.
+- Definition refinement: professional treatment separates roles with lightness rather than adding yellow saturation. Raw inputs are the latest explicit user feedback, reading-view palette and current rendered Comments/Sources. Builder values: keep writing #f8efdb, lighten library/chrome to #f3e9d4, set reference context #eee4d1 and brighter cream cards #fcf3df; keep warm line #d8c6a5 and existing ink/accent. No typography/layout/behavior/Paper/Slate changes.
+- Proof: relational test first fails on a2-channel writing/margin separation versus the new8-channel minimum. Guard lighter navigation closer to writing, an8–14-channel margin step and12–18-channel card separation, while preserving the26–40 warm-family check and actual accessibility floors. RGB tolerances document design intent, not perceptual or comfort guarantees. Inspect rendered results and rerun focused Chromium/WebKit, check/units/build and full gate. Restated ask: restore visual hierarchy within the warm cream family, not flatten the notebook into equally weighted surfaces.
+
+### Approved Paper revamp — neutral daylight, 2026-10-27
+- User requested revamping the early-mockup Paper theme and explicitly selected Neutral daylight in the decision handshake. Professional treatment coordinates document/navigation/context/cards, pin states, ink and controls; it does not merely replace the page background or reuse Sepia beige.
+- Raw material: current Paper computed-role CSS, saved desktop Comments/Sources, full reader's existing light palette and the user's confirmed direction. Builder core palette: soft paper #f8f8f6, light navigation/chrome #f4f4f1, pearl context #ececea, lifted cards #fdfdfb, graphite #282b2e and restrained writing-ink blue #36566f; secondary muted ink #60666b and rule #d4d6d5. Reviewed against the brief: the blue is a writing-ink detail, not a saturated dashboard primary; keep existing serif prose/system controls, geometry and personal content. Sepia/Slate and the full reader remain unchanged.
+- Methods: parameterize the existing surface-hierarchy regression for Paper/Sepia, retain their distinct warm/neutral predicates, expand theme-switch checks to preserve all three presets and pin states, then make scoped CSS token/state changes. No dependency, new settings, font or layout changes.
+- Independent proof: watch Paper fail before CSS; keep existing text≥4.5:1 and Quiet-edge≥3:1 checks; inspect desktop/narrow Paper Comments/Sources/settings; run focused Chromium/WebKit, check/units/build, active diagnostics and repository full gate. Compare Sepia/Slate renders and computed roles against existing evidence, not assumed default-token isolation. These are not sustained-comfort or overall accessibility-conformance claims.
+- Restated ask: implement the approved neutral-daylight identity for Notebook's Paper theme with clear surfaces, consistent pins and readable ink, leaving other palettes and the standalone reader unchanged. Plan: regression red → minimal CSS → rendered critique and verification → capture/log and terminal status.
+
 ## Progress
 - 2026-10-25: User explicitly selected a Svelte UI study with checkpoint commits. Created a dedicated branch from detached HEAD; existing untracked HTML studies excluded.
 - Integration investigation: real ArticleReader owns modal focus and history. Added optional host header actions/back label with unchanged production defaults; reference text uses a separate study view. Tool-call allowance extended before exhaustion to cover SvelteKit 3/LSP compatibility investigation and desktop/narrow cross-engine verification.
@@ -95,6 +139,65 @@ Multi-source references are now implemented as the second checkpoint described a
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
+### Current Paper neutral daylight — 2026-10-27
+- User explicitly chose Neutral daylight after reviewing the old beige/gold Paper identity. Updated default study tokens, Paper context/card roles and the light-theme pin rule only. Current Paper: off-white writing #f8f8f6, navigation/chrome #f4f4f1, pearl margin #ececea, cards #fdfdfb, graphite ink #282b2e and ink-blue #36566f. Type, layout, behavior and standalone reader palette are unchanged.
+- Paper regression failed before implementation on the old library/ribbon mismatch. Shared hierarchy checks now cover Paper/Sepia with distinct neutral/warm predicates; round trips lock all three presets and preserve Slate's existing pinned border. Fresh74/74 focused Chromium/WebKit checks,531 units, compiler0 errors/warnings and production build pass. Source text≥4.5:1 and Quiet-edge≥3:1 floors remain unchanged. Active CSS/test diagnostics show only the existing hidden-semantics important advisory.
+- Inspected Paper desktop Comments/Sources/settings and narrow Comments among28 Chromium captures; no captured page errors or viewport overflow. Sepia and Slate desktop Comments/Sources PNGs are byte-identical to the pre-Paper evidence (four comparisons). Final artifacts/logs use notebook-paper-daylight/ and notebook-paper-daylight-*.log. Capturea16dca59 records base-token/pin isolation; recalled hierarchy lessonedd6a4eb received use.
+- User visual acceptance is pending. Full gate still stops on ten existing Python imports; historical broad browser failures/skips were not rerun or relabelled. No Firefox, sustained-comfort, full accessibility, production or vault qualification is claimed.
+
+### Current warm material and visible hierarchy — 2026-10-27
+- Implemented explicit approval of unequal pane roles, then the user's live refinements: restore actual reading-view warmth rather than cold white/gray; lighter library, distinct reference pane and comment cards that stand out rather than near-identical surface soup. Current palette: writing #f8efdb; library/chrome #f3e9d4; margin #eee4d1; cards #fcf3df; warm rule #d8c6a5. Existing walnut ink/oxblood, typography/layout/behavior, Paper and Slate are unchanged.
+- Relational test failed before the final change at2 versus8 required channel separation; now all72 focused Chromium/WebKit checks pass, including unchanged source text≥4.5:1 and Quiet-edge≥3:1 floors. Fresh Svelte check0 errors/warnings,531 units and build pass. Active diagnostics cover CSS/test with only the existing hidden-semantics important advisory. No whole-app accessibility or sustained-use comfort claim.
+- Final evidence: notebook-warm-hierarchy/ has28 Chromium screenshots/observations with no captured page errors or viewport overflow. Inspected original Sepia reading reference, desktop Comments/Sources and mobile Comments; additional reference/Links/settings/mobile writing/library captures cover palette consumers. Logs: notebook-warm-hierarchy-{red,browser,check,units,build,visual,verify-full}.log. Prior notebook-working-area*/notebook-warm-reading* retain rejected intermediate stages, not current acceptance.
+- The task-only Vite server stalled on HTTP despite listening; verified worktree ownership, restarted only that server, and confirmed HTTP200 after final build. Cause is unconfirmed. Personal screenshot probe's header-intercepted scrim click was fixed by choosing an uncovered body point; no app behavior changed for either tooling incident. Use context-mode for command/log processing with explicit executable paths.
+- Captures98c88772/edd6a4eb preserve palette/hierarchy lessons,56301dff the unresolved server stall,8c061e00 the personal probe incident. Superseded equal-sidebar advice3ea05b1f was resolved; scoped-token lesson9e2e4e03 received use. User visual acceptance is pending. Formal status remains BLOCKED by the ten existing Python imports and historical browser scope, not by the focused palette suite.
+
+### Latest user clarification: functional hierarchy over symmetry — 2026-10-27
+- User questions identical sidebar colors: the left library provides less frequent note navigation, while the right margin is part of the writing flow and eyes frequently move between it and the document. Equal fills are not a requirement; visual continuity between writing and reference is the more important relationship.
+- Proposed interpretation: a shared warm-neutral family with different surface roles; keep document/right-margin temperature and brightness close, distinguish their boundary quietly, avoid bright comment tiles, and let navigation recede without a saturated block. This is discussion, not a further approved implementation. Capture102e10f6 preserves the explicit user rationale.
+
+### Latest user feedback: saturation and sustained-use concern — 2026-10-27
+- User finds the matched right margin too saturated and worries about extended use against bright comments. This is feedback and anticipated fatigue, not measured eye strain. Matching support-pane roles is structurally consistent, but the existing library cream is not aesthetically accepted over the larger area.
+- Next-step recommendation: stop isolated right-pane color patches and compare a coherent full-Sepia low-chroma cream surface ladder, with smaller card/background brightness gaps and Slate unchanged as reference. The latest question requests recommendations, not another approved implementation. No palette code changed after this feedback. Capture fae89384 records the preference.
+
+### Shared warm-cream sidebars — 2026-10-27
+- User approved matching the right margin to the library after rejecting the pale margin's perceived grayness and lack of separation. Implemented with existing cream #f2e5cd and document ivory for normal/pinned cards; no new palette shade, dependency, behavior or unrelated surface change.
+- Updated only the superseded near-document color contract. Equality with the library failed before implementation, then passes; document/library/ribbon colors, Paper/Slate switching and annotation contrast floors remain protected. Fresh focused72 Chromium/WebKit checks,531 units, check0 errors/warnings and production build pass. Active diagnostics retain only the existing CSS hidden-semantics important advisory; changed test confirms clean.
+- Inspected desktop Sepia Comments/Sources and mobile Comments; notebook-cream-sidebars/ contains21 Chromium screenshots/observations with no captured page errors or viewport overflow. Fresh logs: notebook-cream-sidebars-{red,green,check,units,build,verify-full}.log. Full repository gate still fails on the same ten Python imports; broad historical study scope was not rerun for this CSS-only adjustment.
+- Capture3ea05b1f records surface-role continuity and the user's rejection of the previous pale margin. Prior scoped-token capture9e2e4e03 received usage. Screenshot review is design judgment, not user visual acceptance; no Firefox/touch/IME/assistive-technology or production qualification is claimed.
+
+### Quieter Sepia margin — 2026-10-27
+- Approved adjustment is implemented with pane-scoped panel #f6f0e5, note #f8f2e7 and line #ded4c2 tokens. Ordinary/pinned cards now share fill and divider; existing heading/pin controls retain meaning. Root Sepia colors and Paper/Slate are untouched.
+- Updated the superseded deep-margin test only after explicit user approval. It failed on the old26-channel document/margin gap; final background channels are within5 of writing. New theme-switch checks protect Paper/Slate from leakage; existing text>=4.5/Quiet-edge>=3 contrast assertions remain unchanged.
+- Fresh focused scope:72 passing Chromium/WebKit checks,36 scenarios. Frontend check0 errors/warnings,531 unit tests and production build pass. Active probes: test file confirmed clean, one existing CSS hidden-semantics important advisory; no other findings.
+- Inspected new desktop Sepia Comments/Sources and mobile Comments screenshots. Personal notebook-quiet-margin/ contains21 Chromium images/observations with no captured page errors or viewport overflow. Logs notebook-quiet-margin-{red,green,check,units,build,verify-full}.log. Fresh full gate still stops on the ten older Python imports. Broad historical suite was not rerun for this CSS-only adjustment; previous128/10/26 counts below are historical, not a new full-suite pass.
+- Memory: used user-feedback/semantic-theme/Quiet-edge captures; scoped-token success9e2e4e03 and recall-CLI lesson0aee8d07. Cream-keyboard analogy is recorded as the user's goal, not a claim of visual acceptance. No commit, push, PR or gate bypass.
+
+### Approved review implementation, then Sepia self-review — 2026-10-27
+- All six approved review areas implemented: semantic heading/link/source/toolbar colors; layered light Sepia; coherent margin boundary at<=900px and library overlay below1280px; response14px versus quote13px; native wrapping title with Enter/Escape unchanged; grouped source metadata and quieter historical save details in the footer. No new dependency, storage version or vault request contract.
+- New tests: notebook-polish.study.ts (14 scenarios) and notebook-source-themes.study.ts (3 scenarios). Together with the earlier18 refinement scenarios,70 focused checks pass across Chromium/WebKit. Source tests cover all3 palettes x3 intensities x4 colors at rest/hover/flash; tested text>=4.5:1 and Quiet edges>=3:1. Sepia muted metadata failed4.16:1 before darkening. The original wash reproduced Slate2.815:1 when temporarily restored.
+- Read-only review fe5b1d1a-ab9a-45c0-b240-03dfe31a4c74 caught stale current-durability wording. Manual edit-after-save and delayed response cases both went red, then passed in both engines after explicitly labelling feedback Last vault save succeeded. Historical wording avoids adding an inaccurate revision model; errors/conflicts remain visible.
+- The bounded source worker timed out after480seconds with unverified edits. Parent inspected the diff, strengthened Quiet edge contrast and ran the actual checks. No identical redispatch or invented worker verification.
+- Personal evidence: notebook-polish/ contains20 Chromium screenshots and observations, with no captured browser errors or viewport overflow. Inspected all3 desktop palettes, source reading,1100px and mobile writing/comments. Logs: notebook-polish-{all-final,check,units,build,verify-full}.log; focused and failing-before logs alongside them. Full study scope remains128 pass/10 fail/26 skipped.
+- Captures: semantic roles b8d39bc9; Quiet edge1dfced7a; historical saves b09b8497; responsive/native titles a5bbbe76; worker timeout2b4407c7; full-gate25d5d0bd; historical failures43934e78; Sepia visual rejection d598b545. Prior five contrast/boundary captures received usage and were resolved using their full IDs.
+- Latest user feedback: Slate feels clean, functional and easy on the eyes; Sepia lacks unity. Compared final03-sepia-comments and04-slate-comments side by side. Self-review judges the region tints, bright pinned card and mixed accents too independent. Recommend a lower-glare warm-neutral sibling of Slate, not a more elaborate parchment metaphor. This is a design suggestion, not approval or a further source change.
+
+### Second UI review — 2026-10-27, review only
+- User requested another front-end-design review and clarified all three selectable palettes matter. Current critique: harness-local/scratch/notebook-review-round2.md; 25 personal screenshots and computed-style/contrast data live in notebook-review-round2/. Primary visual walkthrough is Chromium; targeted theme and responsive probes cover Chromium/WebKit. No product code, real vault data or existing browser data changed.
+- Confirmed unresolved issues: Slate Live Preview headings (1.04:1 contrast), source highlights (Visible amber approximately 1:1), Chromium Slate selection toolbar light-on-light, forced blue wiki links below 4.5:1 in all three palettes, and 760–900px entry/900px focus breakpoint disagreement. Recommendations also address comment/quote emphasis, long-title clipping, metadata spacing and noisy save telemetry; those hierarchy recommendations are design judgments, not user-research findings.
+- Keep Paper/Sepia/Slate, current typography, comments-only margin and separate reference browsing. Proposed next slice is theme/state contrast and coherent tablet behavior, not a rebrand or new feature subsystem. Not approved or implemented by this review.
+- Failure captures: headings 960b3ed5; source highlights 7fcacf8d; selection toolbar c1243a45; wiki links 70646432; responsive boundaries f0c64978. Recorded use of the prior overlay/focus capture c427effe. No full application verification rerun for this review-only round; prior BLOCKED status remains.
+
+### Latest design-audit refinement — 2026-10-27
+- Comments-only margin; attached-source identity and source-free empty states; direct source attachment for article-origin and ordinary notes; keyboard margin tabs; separate reference header/history; non-destructive pins and clearer labels/chrome. Current contract: frontend/src/lib/studies/notebook/README.md.
+- New frontend/tests/studies/notebook-refinement.study.ts: 18 scenarios / 36 Chromium+WebKit checks. Existing study tests retain their previous parked cases; stale navigation/labels were updated, not used to conceal the remaining failures.
+- Independent read-only review 69c59fd6-90a7-4cfd-85d6-564746b7f138 found source-switch composer identity and direct-picker bookkeeping gaps. Both reproduced in failing browser checks, then passed after keying SourceReader by source ID and routing source changes through changeProperties.
+- Screenshot review exposed the removed rail still compressing narrow writing to 42px. A failing 390px geometry test now passes at 390px; overlays make covered controls inert, search switches panels, and close restores focus.
+- Personal screenshots: harness-local/scratch/refinement-chromium-{entry,writing,add-source,source,reference,mobile-writing,mobile-margin}.png. Desktop 1440×960 and narrow 390×844 were inspected. These are Chromium evidence, not Firefox or assistive-technology qualification.
+- Logs: harness-local/scratch/notebook-refinement-{all-final,units-final,build-final,verify-full-final}.log. Separate WebKit reference reload diagnosis: notebook-refinement-webkit-reference-{retry,green}.log.
+- Captures: source identity 9639ec99; bookkeeping 38f25d9e; overlay geometry/focus c427effe; WebKit hydration 8a3ceeef; non-destructive comments presentation e5402eda; unresolved verification 0f4a7db5.
+
+### Historical checkpoint artifacts
 - Eleventh checkpoint (resolving leaves nothing behind): the index records conflict copies, so resolving a note removes them — verified `[]` copies left, empty `index.conflicts`, 4 note files. The review bar speaks plainly: "1 note was changed in another app. Pick the version to keep.", then shows **In this app** and **In the file** side by side with `Keep my version` / `Use the file's version`. Decided against conflict history: the archive is not what helps; clean resolution is. 18 file-layer tests.
 - Tenth checkpoint (conflict detection + review): `.tdt-vault.json` records the hash of what the app wrote. A file that no longer matches is treated as someone else's edit: the incoming version goes to `title (conflict <stamp>).md` and the outside edit is never overwritten. `GET /api/vault` lists those changes; the sample shows a review bar with **Keep mine** (forced rewrite) and **Take theirs** (adopt the file's body). Verified both ways: outside edit preserved, then adopted, with the store and the file agreeing. 16 file-layer tests.
 - Ninth checkpoint (rename integrity + Docker mount): renaming a note rewrites the links in every note that pointed at it, and the vault is rewritten in full so the files agree with the store — verified on disk (`1 new · 3 updated · 1 removed · 6 ms`, the linking note now carries `[[A full stop]]`, the old file is gone). `compose.yaml` mounts the vault at `/vault` via `TDT_VAULT_HOST_PATH` (default `./harness-local/vault`, gitignored) and validates with `docker compose config`. `.env.example` documents both the native relative path and the container path.
@@ -130,53 +233,59 @@ Multi-source references are now implemented as the second checkpoint described a
 - No PR requested; the checkpoint commit carries this task and the study.
 
 ## Claims
-<!-- Structured, verifiable assertions. Fill in at terminal status.
-     Kinds: command_ran | file_exists | gate_passed | criterion_met -->
+<!-- Current evidence; older checkpoint results remain historical artifacts above. -->
 - kind: command_ran
   command: cd frontend && npm run check
   result: pass — zero errors and warnings
 - kind: command_ran
   command: cd frontend && npm run test:unit -- --run
-  result: pass — 45 files, 472 tests
+  result: pass — 51 files, 531 tests
 - kind: command_ran
-  command: cd frontend && npx playwright test --config=playwright.study.config.ts
-  result: pass — 66 tests, 33 scenarios each in Chromium and WebKit
+  command: cd frontend && npx playwright test --config=playwright.study.config.ts --timeout=10000
+  result: historical fail before the margin-only change — 128 pass, 10 fail, 26 skipped across Chromium/WebKit; not rerun for the latest CSS-only slice
+- kind: command_ran
+  command: cd frontend && npx playwright test --config=playwright.study.config.ts notebook-refinement.study.ts notebook-polish.study.ts notebook-source-themes.study.ts --timeout=10000
+  result: pass — latest dedicated focused run has74 checks (37 scenarios in Chromium and WebKit)
 - kind: command_ran
   command: cd frontend && npm run build
   result: pass
 - kind: criterion_met
-  criterion: Study returns 404 outside development
-  evidence: Loader unit tests plus fresh HTTP 404 from the coherent-checkpoint built preview on port 5194; development study remains available on port 5191.
+  criterion: Notebook Comments excludes bare highlights without deleting original annotations or older highlight pins
+  evidence: Explicit comments/filter/source/legacy-pin browser checks pass in both engines; unchanged persisted highlight identity is asserted after reload.
 - kind: criterion_met
-  criterion: Reference navigation preserves draft and caret; reopening reading restores source scroll
-  evidence: Browser scenarios pass in Chromium and WebKit, including a 300px reading-position regression.
-- kind: criterion_met
-  criterion: Kept quote/comment references survive source removal and reload; source readers keep independent annotations and positions
-  evidence: Browser journeys retain removal, legacy-v1 migration, independent source annotation/position, cleared deleted-passage selection, keyboard fallbacks and fresh 390px layout; new red/green checks also prove Undo restores the original mark ID and kept relationships in both affected notes.
+  criterion: Browsing references keeps the central writing target; source attachment and narrow overlays stay usable
+  evidence: Focused source identity, composer reset, modification bookkeeping, MOC Back/focus, direct attachment, and 390px overlay/keyboard checks pass in Chromium and WebKit. Existing draft/caret and source-position journeys also pass in the broad run.
 - kind: command_ran
-  command: make verify-full; make verify-fast
-  result: fail — full and fast retry both stop at the same ten Pyrefly imports in older ignored Python scratch probes; no READY_FOR_REVIEW transition.
+  command: make verify-full
+  result: fail — Ruff passes; ten missing playwright.sync_api imports in older ignored Python scratch probes stop Pyrefly in verify-fast before later stages. No bypass or READY_FOR_REVIEW transition.
 
 ## Blockers
-- Repository-wide verify-fast: ten pre-existing harness-local/scratch Python probes import playwright.sync_api, absent from the project Python environment. Ruff passes; Pyrefly stops the gate. Latest logs: harness-local/scratch/coherent-verify-{full,fast}.log. The full gate stops before later stages; no full-suite clearance is claimed. No Python dependency/configuration workaround or verification bypass was added.
-- Repository-wide scrub also flags fourteen existing email literals in unrelated tests/fixtures; no staged study file is reported. No public-push clearance is claimed.
-- Firefox, real touch/IME and screen readers need manual checks. Production notes/editor/queries/export are outside study scope.
+- Repository gate: ten pre-existing harness-local/scratch Python probes import playwright.sync_api, absent from the project Python environment. Latest log: harness-local/scratch/notebook-paper-daylight-verify-full.log. No Python dependency/configuration workaround was added.
+- Historical study failures: five scenarios per engine still fail — reader inline Undo, keyboard commenting after hiding comments, two duplicate-title link cases, and cross-note kept-reference Undo. Twenty-six existing parked checks remain skipped; they were not added or relabelled as passes by this refinement.
+- Earlier scrub findings remain historical, not current public-push clearance; no push or PR was requested.
+- Firefox, real touch/IME and screen readers need manual checks. Production notebook/editor/search/sync qualification remains outside this development-only study.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS. One `CommentCard` now serves the reader's gutter, the below-article list and the notebook's Sources tab, with colours passed in through `--card-*` tokens; quote click, edit, delete, save and cancel are defined once. 531 unit tests, svelte-check clean, notebook study 18 pass / 13 skip / 0 fail.
-- **Next action:** the 13 parked checks, each with its measured cause. Groups: attribute assertions that no longer resolve (`aria-pressed`, `data-colour`, focus) after the card swap; a source-less note's margin now shows the reading, which two checks still expect to be empty; the library count one short; a split-reader caret offset lost when the attach helper switches notes; and bare highlights having no delete affordance since the gutter lists comments only.
-- **PR:**
-- **Merge commit:**
+- **Current state:** BLOCKED for formal review. The approved neutral-daylight Paper revamp and prior warm Sepia hierarchy are implemented;74 focused Chromium/WebKit checks, frontend check/531 units/build pass. Sepia/Slate comparison views are unchanged. Full repository gate and historical reader/link failures remain unresolved; user visual acceptance is pending.
+- **Next action:** user reviews Paper's neutral-daylight workspace and the warm Sepia hierarchy. Do not change the other palettes or standalone reader without new direction. Separately resolve reader/link regressions, parked checks and the Python scratch blocker before READY_FOR_REVIEW, and obtain a manual Firefox check. No production or vault-protocol qualification is implied.
+- **PR:** not requested
+- **Merge commit:** none
 
 ## Verification
 
 ```bash
 cd frontend && npm run check
 cd frontend && npm run test:unit -- --run
-cd frontend && npx playwright test --config=playwright.study.config.ts
+cd frontend && npx playwright test --config=playwright.study.config.ts notebook-refinement.study.ts notebook-polish.study.ts notebook-source-themes.study.ts
+cd frontend && npx playwright test --config=playwright.study.config.ts --timeout=10000
 cd frontend && npm run build
 make verify-full # blocked in the fast stage as described above
-make verify-fast # retry confirms the same environment blocker
 ```
 
-The official Svelte autofixer reports no issues in changed components. Optional Map/Date/bind:this advice was not applied: caret/undo caches are command-only, dates are local calculation temporaries, and the foreign editor requires an imperative host. The editor effect synchronises CodeMirror rather than deriving Svelte state. Active LSP checks were requested; the installed server cannot discover SvelteKit 3 inline Vite configuration and falls back to older Svelte syntax. Verified false positives use full reported rule identities (svelte:unknown, ts:-1, ts:2307); actual project compiler and browser evidence remain the authority. No production configuration was changed for the LSP. Second-checkpoint active probes also expose a stale fixtures module (missing exports/sourceId cascades, exact ts:2305/7006/2339 identities). Current declarations, the zero-error actual compiler, official Svelte 5.57.2 autofixer and compiled browser results contradict those 24 reports. They are dispositioned false positives; one probe path remains unconfirmed. This is not a claim of clean LSP coverage.
+Previous margin-only diagnostics: active probes confirm the changed test file clean and retain one pre-existing CSS hidden-semantics important advisory. Actual Svelte check is0 errors/warnings and the build passes. No Svelte component changed in this slice.
+
+Previous polish diagnostics: official Svelte5.57.2 autofixer reports no issues in NotebookStudy and SourceReader; optional existing refactor suggestions were not applied. Active probes cover5 changed source/test paths: one confirmed clean, three inconclusive, and one existing CSS hidden-semantics !important advisory. Actual svelte-check reports zero errors/warnings; frontend build and browser evidence are separate proof, not inferred clean LSP coverage.
+
+Previous refinement diagnostics: the official Svelte 5.57.2 autofixer reports no issues in all four changed components. Active probes covered 13 paths; four Svelte paths were inconclusive, not clean. Five existing CSS `!important` override advisories remain. An inferred test callback warning was corrected; both changed notebook test files subsequently probe clean. Actual Svelte check/build and browser checks are separate evidence. Optional existing class/bind:this/command-cache suggestions were not expanded into a refactor.
+
+Historical checkpoint diagnostics: The official Svelte autofixer reports no issues in changed components. Optional Map/Date/bind:this advice was not applied: caret/undo caches are command-only, dates are local calculation temporaries, and the foreign editor requires an imperative host. The editor effect synchronises CodeMirror rather than deriving Svelte state. Active LSP checks were requested; the installed server cannot discover SvelteKit 3 inline Vite configuration and falls back to older Svelte syntax. Verified false positives use full reported rule identities (svelte:unknown, ts:-1, ts:2307); actual project compiler and browser evidence remain the authority. No production configuration was changed for the LSP. Second-checkpoint active probes also expose a stale fixtures module (missing exports/sourceId cascades, exact ts:2305/7006/2339 identities). Current declarations, the zero-error actual compiler, official Svelte 5.57.2 autofixer and compiled browser results contradict those 24 reports. They are dispositioned false positives; one probe path remains unconfirmed. This is not a claim of clean LSP coverage.
