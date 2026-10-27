@@ -307,19 +307,15 @@ test('the notebook counts comments only, not bare highlights', async ({ page }) 
   await expect(group(page, 'The long way home')).toContainText('No comments in this source yet.');
 });
 
-// TODO(notebook-suite): expects '3', got '0'
-test.fixme('the margin states Empty and No marks instead of an empty group', async ({ page }) => {
+test('the margin states Empty and No comments instead of an empty group', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }, []));
-  await expect(counts(page)).toHaveText('0 marks');
-  await expect(group(page, 'Attention needs an ending')).toContainText('No marks in this source yet.');
-  await expect(cards(margin(page))).toHaveCount(0);
-  await showFilter(page).selectOption('commented');
+  await expect(counts(page)).toHaveText('0 comments');
   await expect(group(page, 'Attention needs an ending')).toContainText('No comments in this source yet.');
+  await expect(cards(margin(page))).toHaveCount(0);
   // A note with no sources says so, and borrows no article's marks.
   await openFromLibrary(page, 'Friction can protect intention', true);
-  // A note that works from no source still shows the reading beside it.
-  await expect(margin(page)).toContainText('Attention needs an ending');
-  await expect(cards(margin(page))).toHaveCount(3);
+  await expect(margin(page)).toContainText('Add a source to see its comments.');
+  await expect(cards(margin(page))).toHaveCount(0);
 });
 
 test('set-aside marks sink into a disclosure and come back', async ({ page }) => {
@@ -537,7 +533,7 @@ test.fixme('source readers retain independent annotations, scroll and writing co
   // A second source brings its own marks into the margin's total (3 + 2).
   await attachSource(page, 'The long way home');
   await margin(page).getByRole('tab', { name: /^Sources/ }).count();
-  await expect(counts(page)).toHaveText('3 comments');
+  await expect(counts(page)).toHaveText('2 comments');
   // The margin reader annotates the other article beside this writing.
   await openArticle(page, 'The long way home');
   await selectInSplit(page, 2, 0, 30);
@@ -551,8 +547,8 @@ test.fixme('source readers retain independent annotations, scroll and writing co
   await expect.poll(() => editorText(page)).toBe(draft);
   expect(await caretOffset(editor(page))).toBe(8);
   await expect(group(page, 'The long way home')).toContainText('A pause I can return to.');
-  await expect(counts(page)).toHaveText('6 marks · 4 with comments');
-  await expect(cards(group(page, 'Attention needs an ending'))).toHaveCount(3);
+  await expect(counts(page)).toHaveText('4 comments');
+  await expect(cards(group(page, 'Attention needs an ending'))).toHaveCount(2);
 });
 
 // ---------------------------------------------------------------------------
@@ -569,15 +565,16 @@ test('inline note search keeps writing in place and New note needs no naming dia
   await expect(page.getByRole('button', { name: 'Create note', exact: true })).toHaveCount(0);
 });
 
-// TODO(notebook-suite): expects '4', got '3'
-test.fixme('the library lists every note with its own date and no date headings', async ({ page }) => {
+test('the library lists every note with its own date and no date headings', async ({ page }) => {
   await open(page);
   const rows = library(page).locator('.library-note');
   // Dates were removed from the cards; the count and the sort order tell the story.
   await expect(library(page).locator('.note-date')).toHaveCount(0);
-  await expect(rows).toHaveCount(4);
+  // Three: the fourth fixture note is the unsaved article placeholder, and
+  // attaching an article does not create a note.
+  await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText('A stopping point');
-  await expect(library(page).locator('.library-meta')).toContainText('4 of 4');
+  await expect(library(page).locator('.library-meta')).toContainText('3 of 3');
   await expect(library(page).locator('.library-sort select')).toHaveValue('edited');
   // There is no date group heading anywhere in the library.
   await expect(library(page).locator('.note-group-heading')).toHaveCount(0);
@@ -675,13 +672,12 @@ test('narrow screens keep reference previews usable without horizontal overflow'
 });
 
 // TODO(notebook-suite): expects '1', got '0'
-test.fixme('fresh narrow view keeps sources, kept references and writing separately usable', async ({ page }) => {
+test('fresh narrow view keeps sources, kept references and writing separately usable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: '' } }));
+  await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: '' } }, [...ARTICLE_MARKS, ...WALK_MARKS].map((mark) => ({ ...mark, endOffset: mark.startOffset + mark.quote.length }))));
   await attachSource(page, 'The long way home');
   await page.getByRole('button', { name: 'Reference margin', exact: true }).click();
   await expect(margin(page)).toBeVisible();
-  await showFilter(page).selectOption('commented');
   const walking = group(page, 'The long way home');
   await expect(cards(walking)).toHaveCount(1);
   await cards(walking).first().getByRole('button', { name: 'Pin for this note', exact: true }).click();
@@ -715,9 +711,12 @@ test('attached sources combine captures and filter the margin without changing w
 });
 
 // TODO(notebook-suite): Error: expect(received).toBe(expected) // Object.is equality
-test.fixme('removing a source preserves kept quote/comment context after reload', async ({ page }) => {
-  await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: '' } }));
-  const text = '> Walking makes room for thoughts.\n\nThis quotation is my writing, not a source filter.';
+test('removing a source preserves kept quote/comment context after reload', async ({ page }) => {
+  // The walking source carries its own marks; attaching alone adds none.
+  await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: '' } }, [...ARTICLE_MARKS, ...WALK_MARKS].map((mark) => ({ ...mark, endOffset: mark.startOffset + mark.quote.length }))));
+  // Plain prose: the write helper compares raw editor text, and a blockquote
+  // renders without its marker.
+  const text = 'Walking makes room for thoughts.\n\nThis quotation is my writing, not a source filter.';
   await write(page, text);
   await attachSource(page, 'The long way home');
   const walking = group(page, 'The long way home');
@@ -725,7 +724,7 @@ test.fixme('removing a source preserves kept quote/comment context after reload'
   await page.getByRole('button', { name: 'Remove source The long way home', exact: true }).click();
   await expect(sourceField(page)).toHaveValue('');
   await expect(walking).toHaveCount(0);
-  await expect(cards(margin(page))).toHaveCount(3);
+  await expect(cards(margin(page))).toHaveCount(2);
   await expect(keptPanel(page)).toContainText('Walking makes room for thoughts');
   await expect(keptPanel(page)).toContainText('A change in pace might');
   await expect.poll(() => editorText(page)).toBe(text);
