@@ -143,8 +143,8 @@ venv = ".venv"
 [tool.pyrefly]
 project-includes = ["backend"]
 # project-excludes is intentionally NOT set here: pyrefly 1.3 silently ignores
-# it from the config file (facebook/pyrefly#1389). The excludes live on the
-# `verify-fast` invocation in the Makefile instead.
+# it from the config file (facebook/pyrefly#1389). The exclude lives on the
+# `verify-fast` invocation in the Makefile and in .github/workflows/verify.yml.
 
 
 [tool.importlinter]
