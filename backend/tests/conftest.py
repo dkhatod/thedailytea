@@ -19,14 +19,13 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database, event_loop_factory
 from app.main import create_app
 from app.plugins.host import LoadedPlugin, PluginHost
 from tests.feeds import REPO_ROOT, FakeWeb, purge
-from tests.support import app_settings
+from tests.support import app_settings, sweep_users
 
 if sys.platform == "win32":
 
@@ -57,36 +56,17 @@ async def session(database: Database) -> AsyncIterator[AsyncSession]:
         await s.rollback()
 
 
-#: Removed in dependency order. `sources.user_id` and `items.user_id` do not
-#: cascade from `users`, so deleting the user first violates them, and the failed
-#: delete aborts the transaction — which is how a row leaks into the next run.
-#: Every id is a parameter.
-_SWEEP = (
-    "DELETE FROM note_marks WHERE user_id = ANY(:ids)",
-    "DELETE FROM note_sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM notes WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_highlights WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_versions WHERE user_id = ANY(:ids)",
-    "DELETE FROM items WHERE user_id = ANY(:ids)",
-    "DELETE FROM sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM sessions WHERE user_id = ANY(:ids)",
-    "DELETE FROM users WHERE id = ANY(:ids)",
-)
-
-
 @pytest.fixture()
 async def cleanup(session: AsyncSession) -> AsyncIterator[list[uuid.UUID]]:
     """Collect user ids to delete after the test (the session also rolls back).
 
-    Anything the user owns goes first, in `_SWEEP` order. A test that seeds a
-    source, an article or a note appends its user id here and gets a clean
-    database without knowing the dependency order.
+    Anything the user owns goes first: `sweep_users` knows the dependency order,
+    so a test that seeds a source, an article or a note appends its user id here
+    and gets a clean database without knowing that order.
     """
     ids: list[uuid.UUID] = []
     yield ids
-    if ids:
-        for statement in _SWEEP:
-            await session.execute(text(statement), {"ids": ids})
+    await sweep_users(session, ids)
     await session.commit()
 
 

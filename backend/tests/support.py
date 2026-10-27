@@ -76,6 +76,36 @@ def app_settings(
     )
 
 
+#: Owned rows removed before the user, in dependency order. `sources.user_id` and
+#: `items.user_id` do not cascade from `users`, so deleting the user first violates
+#: them and the failed delete aborts the transaction — which is how a row leaks
+#: into the next run.
+SWEEP_OWNED = (
+    "DELETE FROM note_marks WHERE user_id = ANY(:ids)",
+    "DELETE FROM note_sources WHERE user_id = ANY(:ids)",
+    "DELETE FROM notes WHERE user_id = ANY(:ids)",
+    "DELETE FROM item_highlights WHERE user_id = ANY(:ids)",
+    "DELETE FROM item_versions WHERE user_id = ANY(:ids)",
+    "DELETE FROM items WHERE user_id = ANY(:ids)",
+    "DELETE FROM sources WHERE user_id = ANY(:ids)",
+    "DELETE FROM sessions WHERE user_id = ANY(:ids)",
+    "DELETE FROM users WHERE id = ANY(:ids)",
+)
+
+
+async def sweep_users(session: AsyncSession, ids: list[uuid.UUID]) -> None:
+    """Delete everything the given users own, then the users themselves.
+
+    One statement per table in `SWEEP_OWNED` order. A caller that committed a
+    request (rather than relying on the session rollback) needs this: the rows
+    outlive the test's transaction.
+    """
+    if not ids:
+        return
+    for statement in SWEEP_OWNED:
+        await session.execute(text(statement), {"ids": ids})
+
+
 async def make_user(
     session: AsyncSession,
     *,

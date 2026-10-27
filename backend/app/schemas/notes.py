@@ -71,3 +71,15 @@ class NoteOut(BaseModel):
 
 class NoteList(BaseModel):
     items: list[NoteOut]
+
+
+class KeptOut(BaseModel):
+    """What one note keeps: mark ids and article ids, in the order kept.
+
+    Ids only. Rendering a kept mark needs its quote, and rendering a kept article
+    needs its title; both belong to the endpoint that draws them, so the notebook
+    does not carry a second copy that can drift.
+    """
+
+    marks: list[uuid.UUID]
+    sources: list[uuid.UUID]
