@@ -13,6 +13,7 @@
 	import Media from '../renderers/Media.svelte';
 	import { adBlockIndexes } from './adFilter';
 	import { axisOfDelta, feedRun, TURN_TRAVEL, type GestureRun } from './gestures';
+	import CommentCard from './CommentCard.svelte';
 	import { layoutMargin } from './marginLayout';
 	import { segmentBlock, type Mark } from './marks';
 	import { readBlockSelection, selectBlockContents } from './selection';
@@ -666,29 +667,26 @@
 
 	
 {#snippet commentCard(mark: Mark, mode: 'gutter' | 'below')}
-	<article
-		class="comment-card"
+	<div
+		class="card-slot"
 		class:inline-note={mode === 'gutter'}
 		class:active-comment={activeComment === mark.id}
 		data-comment-id={mark.id}
 		data-inline-card={mode === 'gutter' ? mark.id : undefined}
 		style:top={mode === 'gutter' ? `${inlineTops[mark.id] ?? 0}px` : undefined}
 	>
-		<button type="button" class="quote" onclick={() => scrollToMark(mark.id)}>{mark.quote}</button>
-		{#if editingId === mark.id}
-			<textarea bind:value={editText} rows="2" aria-label="Edit comment" onkeydown={(event) => editorKeys(event, mark.id)}></textarea>
-			<div class="note-actions">
-				<button type="button" class="quiet" onclick={() => (editingId = null)}>Cancel</button>
-				<button type="button" class="solid" onclick={() => void saveEdit(mark.id)}>Save</button>
-			</div>
-		{:else}
-			<p class="note-text">{mark.note}</p>
-			<div class="note-tools">
-				<button type="button" aria-label="Edit comment" title="Edit comment" onclick={() => beginEdit(mark)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg></button>
-				<button type="button" aria-label="Delete comment" title="Delete comment" onclick={() => void removeComment(mark)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></svg></button>
-			</div>
-		{/if}
-	</article>
+		<CommentCard
+			quote={mark.quote}
+			note={mark.note ?? ''}
+			editing={editingId === mark.id}
+			bind:editText
+			onQuote={() => scrollToMark(mark.id)}
+			onEdit={() => beginEdit(mark)}
+			onDelete={() => void removeComment(mark)}
+			onSave={() => void saveEdit(mark.id)}
+			onCancel={() => (editingId = null)}
+		/>
+	</div>
 {/snippet}
 <div class="article-layout" class:notes-open={notesOpen && !inlineComments} class:inline-comments={inlineComments}>
 		<div class="reading-wrap" bind:this={readingWrap}>
@@ -757,7 +755,7 @@
 				<p class="inline-notes-head static">Comments<span>{commented.length}</span></p>
 				{#if pendingNote}
 					<form
-						class="comment-card below"
+						class="composer below"
 						data-comment-id="__composer"
 						onsubmit={(event) => {
 							event.preventDefault();
@@ -1129,7 +1127,14 @@
 		color: var(--r-fg);
 	}
 
+	/* The shared CommentCard takes its colours from the host. */
 	.article-layout {
+		--card-line: var(--r-line);
+		--card-bg: var(--r-bg);
+		--card-fg: var(--r-fg);
+		--card-muted: var(--r-muted);
+		--card-soft: var(--r-soft);
+		--card-accent: #c5a85d;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -1140,22 +1145,14 @@
 	.reading-wrap { position: relative; width: min(720px, 100%); margin-inline: auto; }
 	.inline-notes { position: absolute; top: 0; left: calc(100% + 22px); width: 264px; }
 	/* Same card as the notebook margin, so a comment reads the same in both. */
-	.comment-card { position: relative; padding: 13px 14px; border: 1px solid var(--r-line); border-radius: 10px; background: var(--r-bg); }
-	.comment-card.inline-note { position: absolute; left: 0; width: 100%; }
+	.card-slot.inline-note { position: absolute; left: 0; width: 100%; }
+	.composer { padding: 13px 14px; border: 1px solid var(--r-line); border-radius: 10px; background: var(--r-bg); }
+	.composer textarea { width: 100%; margin-top: 8px; padding: 7px 9px; border: 1px solid var(--r-line); border-radius: 8px; background: var(--r-bg); color: var(--r-fg); font: 12.5px/1.6 system-ui, sans-serif; resize: none; overflow: hidden; box-sizing: border-box; }
 	.below-comments { display: grid; gap: 12px; margin: 34px 0 0; padding-top: 20px; border-top: 1px solid var(--r-line); }
 	.inline-notes-head.static { position: static; margin: 0 0 -2px; }
 	.inline-notes-head { position: absolute; top: 0; left: 0; margin: 0; color: var(--r-muted); font: 11px/1.4 system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
 	.inline-notes-head span { margin-left: 4px; }
-	.comment-card .note-tools { position: absolute; top: 7px; right: 7px; display: flex; gap: 1px; opacity: 0; transition: opacity 110ms ease; }
-	.comment-card:hover .note-tools, .comment-card:focus-within .note-tools { opacity: 1; }
-	.comment-card .note-tools button { display: grid; place-items: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--r-muted); cursor: pointer; }
-	.comment-card .note-tools button:hover, .comment-card .note-tools button:focus-visible { background: var(--r-soft); color: var(--r-fg); }
-	.comment-card .note-tools svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-	.comment-card.active-comment { box-shadow: 0 0 0 2px var(--r-accent); }
-	.comment-card .quote { display: block; width: 100%; padding: 0 52px 0 9px; border: 0; border-left: 2px solid #c5a85d; background: transparent; color: inherit; font: italic 13px/1.6 'Source Serif 4', Georgia, serif; text-align: left; cursor: pointer; }
-	.comment-card .quote:hover { border-left-color: var(--r-accent); color: var(--r-accent); }
-	.comment-card .note-text { display: grid; gap: 7px; margin: 11px 0 0; color: var(--r-fg); font: 12px/1.7 system-ui, sans-serif; white-space: pre-wrap; }
-	.comment-card textarea { width: 100%; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--r-line); border-radius: 7px; background: var(--r-bg); color: var(--r-fg); font: 13px/1.55 system-ui, sans-serif; resize: vertical; }
+	.card-slot.active-comment > :global(.comment-card) { border-color: var(--r-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--r-accent) 30%, transparent); }
 	.below-comments blockquote, .inline-composer blockquote { margin: 0 0 7px; padding-right: 0; font: italic 12.5px/1.5 'Source Serif 4', Georgia, serif; color: var(--r-muted); }
 	.inline-composer textarea { margin-top: 0; }
 	.article-layout.notes-open {

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import CommentCard from '../../reader/CommentCard.svelte';
 	import { segmentBlock, type Mark } from '../../reader/marks';
 	import type { EditionItem } from '../../layout/types';
 	import type { StudyMark } from './fixtures';
@@ -271,24 +272,24 @@
 		</form>
 	{/if}
 		{#each commented as mark (mark.id)}
-			<article class="split-comment" data-comment-id={mark.id} class:revealed={highlightId === mark.id} class:active-comment={editing?.id === mark.id}>
-				<p class="split-comment-kind">Comment</p>
-				<div class="split-comment-head">
-					<button type="button" class="split-comment-quote" title="Show this passage in the article" onclick={() => scrollToPassage(mark)}>“{mark.quote}”</button>
-					<div class="split-comment-actions">
-						<button type="button" class="icon" aria-label="Edit comment on “{mark.quote.slice(0, 24)}”" title="Edit comment" onclick={() => open(mark)}>
-							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg>
-						</button>
-						<button type="button" class="icon" aria-label="Delete highlight on “{mark.quote.slice(0, 24)}”" title="Delete this mark" onclick={() => void removeMark(mark.id)}>
-							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15" /></svg>
-						</button>
-					</div>
-				</div>
-				<p class="split-comment-note">{mark.note}</p>
-			</article>
-		{:else}
-			<p class="split-comments-empty">Select a passage and choose Comment.</p>
+			<div class="card-slot" class:revealed={highlightId === mark.id} data-comment-id={mark.id}>
+				<CommentCard
+					label="Comment"
+					quote={mark.quote}
+					note={mark.note ?? ''}
+					editing={editing?.id === mark.id}
+					editText={editing?.text ?? ''}
+					onQuote={() => scrollToPassage(mark)}
+					onEdit={() => open(mark)}
+					onDelete={() => void removeMark(mark.id)}
+					onSave={() => void saveEdit()}
+					onCancel={() => (editing = null)}
+				/>
+			</div>
 		{/each}
+		{#if !commented.length}
+			<p class="split-comments-empty">Select a passage and choose Comment.</p>
+		{/if}
 	</aside>
 	</div>
 
@@ -302,12 +303,25 @@
 </section>
 
 <style>
-	.split-reader { display: flex; flex-direction: column; min-height: 0; height: 100%; container-type: inline-size; }
+	.split-reader {
+		/* The shared CommentCard takes its colours from the host. */
+		--card-line: var(--n-line);
+		--card-bg: var(--n-note);
+		--card-fg: var(--n-fg);
+		--card-muted: var(--n-muted);
+		--card-soft: var(--n-soft);
+		--card-accent: #c5a85d;
+		display: flex; flex-direction: column; min-height: 0; height: 100%; container-type: inline-size; }
 	/* One scroll for the whole tab: the article, then its comments beneath it. */
 	.split-columns { flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; }
 	@media (prefers-reduced-motion: reduce) { .split-columns { scroll-behavior: auto; } }
 	/* The article sits beside your writing in a narrow column, so its comments go
 	   below it rather than nowhere: the tab is meant to be the reading itself. */
+	/* A revealed card is the one the article just pointed at. */
+	.card-slot { min-width: 0; }
+	/* The margin column is narrow: three lines of quotation is enough there. */
+	.card-slot :global(.comment-card .quote) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+	.card-slot.revealed > :global(.comment-card) { border-color: #cbb072; box-shadow: 0 0 0 2px #cbb07255; }
 	.split-comments { min-width: 0; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; padding: 4px 20px 44px; border-top: 1px solid var(--n-line); }
 	@container (min-width: 470px) {
 		.split-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 218px); }
@@ -315,11 +329,6 @@
 	}
 	.split-comments .eyebrow { margin: 20px 0 12px; }
 	.split-comments .eyebrow span { margin-left: 5px; color: var(--n-muted); }
-	.split-comment-kind { margin: 0 0 6px; color: var(--n-muted); font: 10px/1 system-ui, sans-serif; letter-spacing: 0.09em; text-transform: uppercase; }
-	.split-comment { min-width: 0; padding: 11px 12px; border: 1px solid var(--n-line); border-radius: 10px; background: var(--n-note); transition: border-color 130ms ease, box-shadow 130ms ease; }
-	.split-comment:hover { border-color: #cbb072; box-shadow: 0 1px 3px #211e190f; }
-	.split-comment.revealed { border-color: #cbb072; box-shadow: 0 0 0 2px #cbb07255; }
-	.split-comment.active-comment { border-color: var(--n-accent); }
 	.split-body mark.flash { animation: split-flash 1300ms ease-out; }
 	@keyframes split-flash {
 		0% { box-shadow: 0 0 0 0 #855b2088; }
@@ -332,16 +341,7 @@
 	.icon-action:hover { border-color: #cbb072; }
 	.icon-action svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 	.split-composer textarea { width: 100%; padding: 8px 9px; border: 1px solid var(--n-line); border-radius: 8px; background: var(--n-note); color: var(--n-fg); font: 12px/1.6 system-ui, sans-serif; resize: none; overflow: hidden; box-sizing: border-box; }
-	.split-comment-head { display: flex; align-items: flex-start; gap: 4px; }
-	.split-comment-quote { flex: 1; min-width: 0; margin: 0; padding: 0 0 0 8px; border: 0; border-left: 2px solid #c5a85d; background: none; color: var(--n-muted); font: italic 11.5px/1.5 'Source Serif 4', Georgia, serif; text-align: left; text-wrap: pretty; overflow-wrap: anywhere; cursor: pointer; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
-	.split-comment-quote:hover, .split-comment-quote:focus-visible { color: var(--n-fg); border-left-color: var(--n-accent); }
-	.split-comment-note { margin: 8px 0 0; color: var(--n-fg); font: 11.5px/1.65 system-ui, sans-serif; text-wrap: pretty; white-space: pre-wrap; overflow-wrap: anywhere; }
-	.split-comment-actions { display: flex; gap: 1px; margin: -4px -5px 0 0; }
 	.split-composer { position: static; margin: 0 0 10px; border: 1px solid var(--n-line); border-radius: 10px; }
-	.split-comment-actions button { display: grid; place-items: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--n-muted); }
-	.split-comment-actions button:hover { background: var(--n-soft); color: var(--n-fg); }
-	.split-comment-actions svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-	.split-comment-actions button:hover { color: var(--n-fg); }
 	.split-comments-empty { margin: 0; color: var(--n-muted); font: 11px/1.6 system-ui, sans-serif; }
 	.split-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--n-line); }
 	.split-head p { flex: 1; min-width: 0; margin: 0; display: grid; gap: 2px; }
