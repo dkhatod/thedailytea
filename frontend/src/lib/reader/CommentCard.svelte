@@ -16,6 +16,7 @@
 		onQuote,
 		onEdit,
 		onDelete,
+		onKeep,
 		onSave,
 		onCancel
 	}: {
@@ -28,6 +29,8 @@
 		onQuote?: () => void;
 		onEdit?: () => void;
 		onDelete?: () => void;
+		/** Absent in hosts that have no notebook, so no dead button appears. */
+		onKeep?: () => void;
 		onSave?: () => void;
 		onCancel?: () => void;
 	} = $props();
@@ -63,6 +66,9 @@
 	{:else}
 		<p class="note">{note}</p>
 		<div class="tools">
+			{#if onKeep}
+				<button type="button" aria-label="Keep in a note" title="Keep in a note" onclick={onKeep}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg></button>
+			{/if}
 			<button type="button" aria-label="Edit comment" title="Edit comment" onclick={onEdit}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg></button>
 			<button type="button" aria-label="Delete comment" title="Delete comment" onclick={onDelete}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></svg></button>
 		</div>

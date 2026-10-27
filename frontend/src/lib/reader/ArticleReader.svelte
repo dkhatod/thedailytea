@@ -13,6 +13,9 @@
 	import Media from '../renderers/Media.svelte';
 	import { adBlockIndexes } from './adFilter';
 	import { axisOfDelta, feedRun, TURN_TRAVEL, type GestureRun } from './gestures';
+	import { createNote, keepMark, loadNotes } from '../api/notes';
+	import type { NoteRecord } from '../api/notes';
+	import KeepPicker from '../notes/KeepPicker.svelte';
 	import CommentCard from './CommentCard.svelte';
 	import { layoutMargin } from './marginLayout';
 	import { segmentBlock, type Mark } from './marks';
@@ -120,6 +123,45 @@
 	let deletedMark = $state<Mark | null>(null);
 	let deletedComment = $state<{ id: string; text: string } | null>(null);
 	let activeComment = $state<string | null>(null);
+
+	// Keeping a passage is a deliberate act on one comment, so it opens a picker
+	// over the reading rather than living in the card's small tool row.
+	let keepFor = $state<Mark | null>(null);
+	let keepNotes = $state<NoteRecord[] | null>(null);
+	let keepError = $state('');
+	let keeping = $state(false);
+
+	async function beginKeep(mark: Mark): Promise<void> {
+		keepFor = mark;
+		keepError = '';
+		keepNotes = await loadNotes();
+	}
+
+	async function keepIn(noteId: string): Promise<void> {
+		const mark = keepFor;
+		if (!mark || keeping) return;
+		keeping = true;
+		const ok = await keepMark(noteId, mark.id);
+		keeping = false;
+		if (!ok) {
+			keepError = 'Could not keep it. Try again.';
+			return;
+		}
+		keepFor = null;
+	}
+
+	async function keepInNewNote(title: string): Promise<void> {
+		if (keeping) return;
+		keeping = true;
+		const note = await createNote({ title });
+		keeping = false;
+		if (!note) {
+			keepError = 'Could not create the note.';
+			return;
+		}
+		keepNotes = [...(keepNotes ?? []), note];
+		await keepIn(note.id);
+	}
 
 	async function openComment(id: string) {
 		if (!navigationReady || window.getSelection()?.toString()) return;
@@ -689,11 +731,25 @@
 			onQuote={() => scrollToMark(mark.id)}
 			onEdit={() => beginEdit(mark)}
 			onDelete={() => void removeComment(mark)}
+			onKeep={() => void beginKeep(mark)}
 			onSave={() => void saveEdit(mark.id)}
 			onCancel={() => (editingId = null)}
 		/>
 	</div>
 {/snippet}
+
+{#if keepFor}
+	<div class="keep-layer">
+		<KeepPicker
+			notes={keepNotes ?? []}
+			loading={keepNotes === null}
+			error={keepError}
+			onPick={(id) => void keepIn(id)}
+			onCreate={(title) => void keepInNewNote(title)}
+			onClose={() => (keepFor = null)}
+		/>
+	</div>
+{/if}
 <div class="article-layout" class:notes-open={notesOpen && !inlineComments} class:inline-comments={inlineComments}>
 		<div class="reading-wrap" bind:this={readingWrap}>
 		<article class="reading" bind:this={article}>
@@ -898,6 +954,12 @@
 </div>
 
 <style>
+	.keep-layer {
+		position: fixed;
+		right: clamp(16px, 4vw, 48px);
+		bottom: clamp(16px, 4vw, 48px);
+		z-index: 40;
+	}
 	.article-surface[data-annotation-study='true'] mark[data-colour='comment'] { background: transparent; }
 	.comment-indicator[aria-disabled='true'] { cursor: progress; }
 	.comment-indicator {
