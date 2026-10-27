@@ -1,6 +1,6 @@
 # ADR-0025: A notebook note is identified by its id, never by its title
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-10-27
 - **Deciders:** Dhruv Khatod
 - **Related:** TASK-DK0061, ADR-0014 (reader state), ADR-0010 (body blocks),
