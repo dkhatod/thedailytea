@@ -156,14 +156,13 @@ Multi-source references are now implemented as the second checkpoint described a
 ### Suite reconciliation — 2026-10-27
 - **Shipped.** One `CommentCard.svelte` serves the reader gutter, the below-article list and the Sources tab; colours arrive through `--card-*` from each host's own palette (7f71df9, ac721c9, 75d708d). The reader bar renders the notebook control as an icon beside the comments toggle (feb0dad).
 - **Gate cleared.** `make verify-fast` passes again (8e3865e). pyrefly 1.3 ignores `project-excludes` in configuration (facebook/pyrefly#1389), so the Makefile and CI now pass `--project-excludes 'harness-local/**'`; the ten gitignored scratch probes no longer stop the gate. Measured: 10 errors -> 0.
-- **Measured, not carried over.** svelte-check 0 errors / 0 warnings; 51 unit files / 531 tests; `playwright.study.config.ts --project=chromium notebook.study.ts` 20 passed, 11 skipped, 0 failed in 12s.
-- **Parked checks re-measured.** The 13 `test.fixme` cases were re-run once with the marker removed, so the causes below are read from a red run rather than guessed: 11 fail, 1 skips internally, 1 passes. Two have since been re-armed — the pin case and the keyboard-removal case — leaving 11 parked (10 failing, 1 internally skipped).
+- **Measured, not carried over.** svelte-check 0 errors / 0 warnings; 51 unit files / 531 tests; `playwright.study.config.ts --project=chromium notebook.study.ts` 21 passed, 10 skipped, 0 failed in 15s.
+- **Parked checks re-measured.** The 13 `test.fixme` cases were re-run once with the marker removed, so the causes below are read from a red run rather than guessed: 11 fail, 1 skips internally, 1 passes. Three have since been re-armed — the pin case, the keyboard-removal case and the split-reader comment case — leaving 10 parked (9 failing, 1 internally skipped).
 
 | Parked check | Cause when run |
 |---|---|
 | the margin states Empty and No marks instead of an empty group | footer reads `0 comments`; the oracle still asks for `0 marks`. The margin is comments-only now. |
-| a comment created in the split reader keeps its quote, then opens for edit | two textareas carry `aria-label="Edit comment"` (split margin and card); the focus assertion resolves the other host. |
-| touching ranges fuse into one mark and keep both comments | same duplicate label; the margin-scoped locator now matches a hidden article-surface field. |
+| touching ranges fuse into one mark and keep both comments | times out in the overlapping 28..96 selection step with no failing locator, so the cause is not isolated. The merge rule itself is covered by `annotations.test.ts` and by the API test for a second comment on one range. |
 | source readers retain independent annotations, scroll and writing context | `caretOffset` returns `-1` after the attach helper switches notes mid-test; the editor was remounted before the read. |
 | the library lists every note with its own date and no date headings | 3 rows, not 4. The fixture's fourth note is the unsaved article placeholder (`model.ts:42`, `saved: false`, empty body); attaching an article creates no source note. |
 | fresh narrow view keeps sources, kept references and writing separately usable | `selectOption` times out: the mark filter select was removed with the comments-only margin. |
@@ -175,7 +174,7 @@ Multi-source references are now implemented as the second checkpoint described a
 
 - **Re-armed, not a defect.** `kept marks leave the list and pin to the top of the margin` was the test's own bug: the pin locator was lazy, so after the card moved into the pinned panel `.first()` re-resolved to the next card in the list and read its `aria-pressed="false"`. The app pins correctly. Rewritten to assert the pinned card in the panel (`kept-capture`, `Unpin` pressed) and its return on unpin; passes.
 - `keyboard source removal focuses the next control or searchable picker` passes un-parked and is re-armed, with its stale `expects '0', got '3'` note dropped.
-- Regrouped among the 11 that remain: seven stale oracles or gone selectors (1, 6, 7, 8, 9, 10, 11), two duplicate-label locators (3, 4), one caret read after a mid-test note switch (5), one that skips internally (12).
+- Regrouped among the 10 that remain: seven stale oracles or gone selectors (1, 6, 7, 8, 9, 10, 11), one overlapping-selection timeout (4), one caret read after a mid-test note switch (5), one that skips internally (12).
 
 ### Comment invariants and notebook identity — 2026-10-27
 The user ruled that a comment cannot be empty, and asked for the three backend gaps to be closed and written down.
@@ -188,7 +187,8 @@ The user ruled that a comment cannot be empty, and asked for the three backend g
 - **Study, one editor.** The split reader rendered its own edit textarea next to the `CommentCard`'s, so two `Edit comment` fields existed and the focus assertion resolved the wrong one. The duplicate form is deleted, the card owns the text through `bind:editText`, and it focuses its field when opened.
 - **Found while fixing: comment marks had no wash.** Two `.split-body mark[data-colour='comment']` rules existed; the first set `background-color: transparent`, the second only set the dot image, so the transparency won at every intensity. Collapsed to one rule that adds dots and leaves the wash alone.
 - **Decided and written down.** `docs/data-model.md` gains §9: what `item_highlights` is today (block-anchored ranges, stored quote, comment-as-note, closed colour set, range identity, scoping, retention) and what the notebook is not (no tables, no endpoints; a SvelteKit vault route is the only persistence outside the browser). ADR-0025 decides that a note is identified by its id, never its title, with the `notes` / `note_marks` / `note_sources` shape and the rules that follow from it.
-- **Still parked: 11.** Two were re-pointed to the current card labels (`Save comment`, `Cancel editing`, `Delete comment`, `1 comment`) and then parked again with a narrower cause: the stored quote is 29 characters for a `0..30` selection, so the test's selection helper and `readSelection` do not yet agree. Undiagnosed rather than papered over.
+- **Re-armed: the split-reader comment test.** It needed three things, all measured rather than guessed: the oracle expected 31 characters for a `0..30` selection (the app stored 30, which is correct), the card had to be found by its quote because its comment text moves into the editor when it opens, and the card shows either the editor or the actions, so Cancel comes before Delete. `readSelection` is correct; my earlier note that it stored 29 characters was a miscount.
+- **Still parked: 10.** The only new cause is the merge test, which times out in its overlapping-selection step without a failing locator.
 
 ## Recall
 ### 2026-10-25T00:23:56+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
@@ -304,7 +304,7 @@ The user ruled that a comment cannot be empty, and asked for the three backend g
   result: pass — 51 files, 531 tests
 - kind: command_ran
   command: cd frontend && npx playwright test --config=playwright.study.config.ts --project=chromium notebook.study.ts
-  result: pass — 20 passed, 11 skipped, 0 failed in 12s; every skip carries a named cause in Progress
+  result: pass — 21 passed, 10 skipped, 0 failed in 15s; every skip carries a named cause in Progress
 - kind: command_ran
   command: uv run pytest backend/tests/test_highlights.py -q
   result: pass — 15 tests, including blank-comment refusal on create and patch and a second comment joining the first
@@ -334,7 +334,7 @@ The user ruled that a comment cannot be empty, and asked for the three backend g
 - Firefox, real touch/IME and screen readers need manual checks. Production notebook/editor/search/sync qualification remains outside this development-only study.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS. The study is implemented and committed on `study/reader-notebook` through the reconciliation commits: one shared `CommentCard`, an icon-only Notebook control beside the reader's comments toggle, and the vault/property/source work recorded above. The repository gate passes again. `notebook.study.ts` reports 20 passed / 11 skipped / 0 failed, every skip named.
+- **Current state:** IN_PROGRESS. The study is implemented and committed on `study/reader-notebook`: one shared `CommentCard`, an icon-only Notebook control beside the reader's comments toggle, a comment that cannot be empty, and the vault/property/source work recorded above. The repository gate passes. `notebook.study.ts` reports 21 passed / 10 skipped / 0 failed, every skip named.
 - **Next action:** re-point the seven stale oracles and gone selectors (1, 6, 7, 8, 9, 10, 11), then the two duplicate `Edit comment` locators (3, 4) and the caret read (5). Understand the internal skip in 12 before calling it passing. Do not re-point a check onto a selector that does not exist: a bare highlight has no delete affordance in a comments-only margin.
 - **PR:** not requested
 - **Merge commit:** none

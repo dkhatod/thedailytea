@@ -421,10 +421,7 @@ test('the article reader opens from a quote and from a source title', async ({ p
   await expect(margin(page).getByRole('region', { name: 'Article reader' })).toContainText('Leave room for a thought');
 });
 
-// Parked: the duplicate 'Edit comment' field and the missing focus are fixed, but the
-// stored quote is 29 characters for this 0..30 selection. Not diagnosed; do not
-// re-point the oracle until the selection helper and readSelection agree.
-test.fixme('a comment created in the split reader keeps its quote, then opens for edit', async ({ page }) => {
+test('a comment created in the split reader keeps its quote, then opens for edit', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }));
   await openArticle(page, 'Attention needs an ending');
   await selectInSplit(page, 4, 0, 30);
@@ -443,18 +440,30 @@ test.fixme('a comment created in the split reader keeps its quote, then opens fo
   await margin(page).getByRole('button', { name: 'Save comment', exact: true }).click();
   await expect(edit).toHaveCount(0);
   const saved = (await read(page)).marks.at(-1);
-  expect(saved.quote).toBe('Keeping a passage is not the sa');
+  // 0..30 is thirty characters; the old oracle asked for thirty-one.
+  expect(saved.quote).toBe('Keeping a passage is not the s');
   expect(saved.note).toBe('A sentence I want to return to.');
-  // The same mark reopens with its comment, and the comment can be removed.
+  // Opening the passage reveals the card; the card is where the comment is edited.
   await page.locator('.split-body').getByRole('button', { name: 'Open comment', exact: true }).last().click();
-  await expect(margin(page).getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveValue('A sentence I want to return to.');
-  await margin(page).getByRole('button', { name: 'Delete comment', exact: true }).click();
-  await expect(margin(page).getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveCount(0);
-  // Deleting a comment removes the mark; a comment is never left empty.
-  expect((await read(page)).marks).toHaveLength(0);
+  // Find the card by its quote: the comment text moves into the editor when the
+  // card opens, so filtering on it would lose the card at exactly that moment.
+  const card = margin(page).locator('[data-comment-card]').filter({ hasText: 'Keeping a passage is not the s' });
+  await expect(card).toHaveCount(1);
+  await card.getByRole('button', { name: 'Edit comment', exact: true }).click();
+  await expect(card.getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveValue('A sentence I want to return to.');
+  // The card shows either the editor or the actions, never both.
+  await card.getByRole('button', { name: 'Cancel editing', exact: true }).click();
+  await card.getByRole('button', { name: 'Delete comment', exact: true }).click();
+  await expect(card).toHaveCount(0);
+  // Deleting a comment removes its mark; the three seeded marks are untouched.
+  const remaining = (await read(page)).marks;
+  expect(remaining).toHaveLength(3);
+  expect(remaining.some((mark: { blockIndex: number }) => mark.blockIndex === 4)).toBe(false);
 });
 
-// Same selection-helper question as the test above; its card labels are now current.
+// Parked: times out in the overlapping 28..96 selection step and produces no
+// failing locator, so the cause is not isolated. The merge rule itself is covered
+// by annotations.test.ts and by the API test for a second comment on one range.
 test.fixme('touching ranges fuse into one mark and keep both comments', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }, []));
   await openArticle(page, 'Attention needs an ending');

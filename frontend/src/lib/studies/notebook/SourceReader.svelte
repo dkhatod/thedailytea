@@ -190,7 +190,7 @@
 	function open(mark: StudyMark) {
 		editing = { id: mark.id, text: mark.note ?? '' };
 		editText = mark.note ?? '';
-		void tick().then(() => document.getElementById(`split-edit-${mark.id}`)?.focus());
+		// The card focuses its own field when it opens for editing.
 	}
 
 	/** Grows with the text, so a long comment never scrolls inside a small box. */
