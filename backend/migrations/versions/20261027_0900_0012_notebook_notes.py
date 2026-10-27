@@ -89,9 +89,7 @@ def upgrade() -> None:
             # prevented here, so a link never has to guess (ADR-0025).
             sa.UniqueConstraint("user_id", "title", name="notes_user_id_title_key"),
             sa.CheckConstraint("title <> ''", name="notes_title_present"),
-            sa.CheckConstraint(
-                "jsonb_typeof(properties) = 'array'", name="notes_properties_array"
-            ),
+            sa.CheckConstraint("jsonb_typeof(properties) = 'array'", name="notes_properties_array"),
         )
 
     if not table_exists(conn, "note_marks"):
