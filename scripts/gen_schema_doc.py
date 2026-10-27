@@ -92,6 +92,14 @@ here is ever updated.""",
 the work queue; `plugins` is what the worker found at startup.""",
         ["plugins", "jobs"],
     ),
+    (
+        "3.6 Reading and writing",
+        """A mark in the margin is the reader's (ADR-0014), and a notebook note
+keeps its own identity and the material it keeps (ADR-0025). A note points at
+marks and items through composite foreign keys, so a link across two readers is
+a foreign-key violation rather than a bug a test has to catch.""",
+        ["item_highlights", "notes", "note_marks", "note_sources"],
+    ),
 ]
 
 # Column type rendering. The dump's spelling is chosen for readability over

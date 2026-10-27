@@ -273,15 +273,15 @@ and anchors on one version of one item (ADR-0014, ADR-0010).
 - **Retention does not prune a marked version** (`RETENTION_REGISTRY`), so a
   reader's margin cannot silently lose its anchors.
 
-### 9.2 The notebook (designed, not built)
+### 9.2 The notebook (schema landed, feature not built)
 
 The notebook — long-form notes, their properties, and the material kept for
-them — has no tables and no endpoints. In the development-only study it lives
+them — has its tables as of migration `000000000012`, but no endpoints,
+repositories or UI in production. The development-only study still keeps notes
 in browser storage, and the vault writer is a SvelteKit route that writes
-Markdown files. ADR-0025 decides the identity rule below; nothing here is
-schema until a migration exists.
+Markdown files. ADR-0025 (accepted) decides the identity rule below.
 
-Proposed shape:
+Shape (docs/schema.md §3.6):
 
 | Table | Holds | Key |
 | --- | --- | --- |
@@ -304,3 +304,8 @@ Proposed shape:
   old one.
 - **A comment cannot be empty** here either — the same rule as §9.1, expressed
   once in the domain and enforced at the edge.
+- **A note's kept rows are links, not copies.** `note_marks` and `note_sources`
+  use composite foreign keys to `(notes.id, notes.user_id)`, and to
+  `(item_highlights.id, item_highlights.user_id)` and `(items.id, items.user_id)`
+  for their targets. Linking another reader's note, mark or item is therefore a
+  foreign-key violation, not merely an untested path.

@@ -559,7 +559,7 @@ ALTER TABLE edition_items ADD CONSTRAINT edition_items_edition_id_user_fkey
 ALTER TABLE edition_items ADD CONSTRAINT edition_items_item_version_id_user_fkey
   FOREIGN KEY (item_version_id, user_id) REFERENCES item_versions(id, user_id) ON DELETE RESTRICT;
 CREATE INDEX edition_items_item_version_idx ON edition_items USING btree (item_version_id);
-CREATE UNIQUE INDEX edition_items_part_once_idx ON edition_items USING btree (edition_id, item_version_id, part) WHERE (part IS NOT NULL);
+CREATE UNIQUE INDEX edition_items_part_once_idx ON edition_items USING btree (edition_id, item_version_id, block_key, part) WHERE (part IS NOT NULL);
 CREATE UNIQUE INDEX edition_items_unplaced_once_idx ON edition_items USING btree (edition_id, item_version_id) WHERE (part IS NULL);
 CREATE INDEX edition_items_user_id_idx ON edition_items USING btree (user_id);
 ```
@@ -638,20 +638,12 @@ CREATE INDEX jobs_stale_running_idx ON jobs USING btree (locked_at) WHERE (state
 CREATE INDEX jobs_user_id_idx ON jobs USING btree (user_id) WHERE (user_id IS NOT NULL);
 ```
 
-### 3.6 Undocumented tables
+### 3.6 Reading and writing
 
-Present in the database but not yet described above. Move each into a section (and `scripts/gen_schema_doc.py`) once it has a purpose.
-
-``` sql
-CREATE TABLE auth_throttle (
-    scope TEXT NOT NULL,
-    key TEXT NOT NULL,
-    window_start TIMESTAMPTZ NOT NULL,
-    attempts INT DEFAULT 0 NOT NULL,
-    PRIMARY KEY (scope, key, window_start),
-    CHECK ((attempts >= 0))
-);
-```
+A mark in the margin is the reader's (ADR-0014), and a notebook note
+keeps its own identity and the material it keeps (ADR-0025). A note points at
+marks and items through composite foreign keys, so a link across two readers is
+a foreign-key violation rather than a bug a test has to catch.
 
 ``` sql
 CREATE TABLE item_highlights (
@@ -669,8 +661,83 @@ CREATE TABLE item_highlights (
     PRIMARY KEY (id),
     CHECK ((block_index >= 0)),
     CHECK ((colour = ANY (ARRAY['amber'::text, 'sky'::text, 'rose'::text, 'sage'::text]))),
+    UNIQUE (id, user_id),
     CHECK ((end_offset > start_offset)),
     CHECK ((start_offset >= 0))
+);
+ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_item_version_id_fkey
+  FOREIGN KEY (item_version_id) REFERENCES item_versions(id) ON DELETE RESTRICT;
+ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX item_highlights_once_idx ON item_highlights USING btree (user_id, item_version_id, block_index, start_offset, end_offset);
+CREATE INDEX item_highlights_version_idx ON item_highlights USING btree (item_version_id, block_index);
+```
+
+``` sql
+CREATE TABLE notes (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT DEFAULT '' NOT NULL,
+    properties JSONB DEFAULT '[]' NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE (id, user_id),
+    CHECK ((jsonb_typeof(properties) = 'array'::text)),
+    CHECK ((title <> ''::text)),
+    UNIQUE (user_id, title)
+);
+ALTER TABLE notes ADD CONSTRAINT notes_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+```
+
+``` sql
+CREATE TABLE note_marks (
+    note_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    highlight_id UUID NOT NULL,
+    position INT DEFAULT 0 NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (note_id, highlight_id),
+    CHECK (("position" >= 0))
+);
+ALTER TABLE note_marks ADD CONSTRAINT note_marks_highlight_id_user_fkey
+  FOREIGN KEY (highlight_id, user_id) REFERENCES item_highlights(id, user_id) ON DELETE CASCADE;
+ALTER TABLE note_marks ADD CONSTRAINT note_marks_note_id_user_fkey
+  FOREIGN KEY (note_id, user_id) REFERENCES notes(id, user_id) ON DELETE CASCADE;
+CREATE INDEX note_marks_highlight_idx ON note_marks USING btree (highlight_id);
+```
+
+``` sql
+CREATE TABLE note_sources (
+    note_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    item_id UUID NOT NULL,
+    position INT DEFAULT 0 NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (note_id, item_id),
+    CHECK (("position" >= 0))
+);
+ALTER TABLE note_sources ADD CONSTRAINT note_sources_item_id_user_fkey
+  FOREIGN KEY (item_id, user_id) REFERENCES items(id, user_id) ON DELETE CASCADE;
+ALTER TABLE note_sources ADD CONSTRAINT note_sources_note_id_user_fkey
+  FOREIGN KEY (note_id, user_id) REFERENCES notes(id, user_id) ON DELETE CASCADE;
+CREATE INDEX note_sources_item_idx ON note_sources USING btree (item_id);
+```
+
+### 3.6 Undocumented tables
+
+Present in the database but not yet described above. Move each into a section (and `scripts/gen_schema_doc.py`) once it has a purpose.
+
+``` sql
+CREATE TABLE auth_throttle (
+    scope TEXT NOT NULL,
+    key TEXT NOT NULL,
+    window_start TIMESTAMPTZ NOT NULL,
+    attempts INT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (scope, key, window_start),
+    CHECK ((attempts >= 0))
 );
 ```
 
