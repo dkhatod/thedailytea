@@ -419,6 +419,10 @@ export const PLACED: Edition = {
     const rows = spans[slot];
     return {
       ...entry,
+      // The reader only asks for marks when an item names its version, and the
+      // notebook journey in `tests/notebook.e2e.ts` needs a mark to keep. One
+      // item is enough: this is a printing fixture, not a library.
+      itemVersionId: index === 0 ? "11111111-1111-4111-8111-111111111111" : entry.itemVersionId,
       placement: {
         page: PLACED_PAGES[pageIndex],
         row: starts[slot],

@@ -122,3 +122,110 @@ test('a note written in the notebook is saved, and a kept mark is released', asy
 	await expect(keptSection.locator('blockquote')).toHaveCount(0);
 	await expect(keptSection).toHaveCount(0);
 });
+
+test('a passage kept from the reader is waiting in the notebook', async ({ page, baseURL }) => {
+	const QUOTE = 'The Town Council voted 5–2';
+	const notes = new Map<string, { id: string; title: string; body: string; properties: object[] }>();
+	const kept = new Set<string>();
+
+	// Notes and what they keep, held here: the picker writes to this store and the
+	// notebook reads the same one, so the two halves of the journey cannot disagree.
+	await page.route('**/api/notes**', async (route) => {
+		const request = route.request();
+		const url = new URL(request.url());
+		const rest = url.pathname.slice('/api/notes'.length);
+		const json = (body: unknown, status = 200) =>
+			route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+		if (rest === '' && request.method() === 'GET') return json({ items: [...notes.values()] });
+		if (rest === '' && request.method() === 'POST') {
+			const input = (await request.postDataJSON()) as { title?: string; body?: string };
+			const note = { id: `note-${notes.size + 1}`, title: input.title ?? '', body: input.body ?? '', properties: [] };
+			notes.set(note.id, note);
+			return json(note);
+		}
+
+		const one = rest.match(/^\/([^/]+)$/);
+		if (one && request.method() === 'PATCH') {
+			const found = notes.get(one[1]);
+			if (!found) return json({ code: 'not_found' }, 404);
+			const stored = { ...found, ...((await request.postDataJSON()) as object) };
+			notes.set(stored.id, stored);
+			return json(stored);
+		}
+
+		const keptPath = rest.match(/^\/([^/]+)\/kept$/);
+		if (keptPath && request.method() === 'GET') {
+			return json({
+				marks: [...kept].map((highlightId) => ({
+					highlight_id: highlightId,
+					item_version_id: '11111111-1111-4111-8111-111111111111',
+					block_index: 0,
+					quote: QUOTE,
+					colour: 'amber',
+					item_title: 'Town approves Main Street bike corridor after two-year debate',
+					item_url: 'https://example.com/front/0'
+				})),
+				sources: []
+			});
+		}
+		if (keptPath && (request.method() === 'PUT' || request.method() === 'DELETE')) {
+			const mark = url.searchParams.get('mark');
+			if (mark) {
+				if (request.method() === 'PUT') kept.add(mark);
+				else kept.delete(mark);
+			}
+			return route.fulfill({ status: 204, body: '' });
+		}
+
+		return json({ code: 'not_found' }, 404);
+	});
+
+	// One commented mark on the story the sample paper opens, so the reader's own
+	// notes panel has a row to keep. The reader asks for marks only when the item
+	// names its version; `PLACED` names one on its first item for this test.
+	await page.route('**/api/highlights/**', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				items: [
+					{
+						id: 'mark-1',
+						block_index: 0,
+						start_offset: 0,
+						end_offset: QUOTE.length,
+						quote: QUOTE,
+						colour: 'amber',
+						note: 'An ending might be a cue to think.'
+					}
+				]
+			})
+		})
+	);
+
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	await expect(page.locator('.article-surface')).toBeVisible();
+
+	// The reader's comments UI is the notes panel, so that is where keeping starts.
+	// (The `CommentCard` with its own Keep button is the annotation study's card.)
+	await page.getByRole('button', { name: /^Notes/ }).click();
+	const panel = page.locator('#article-notes');
+	await expect(panel).toContainText('An ending might be a cue to think.');
+
+	await panel.getByRole('button', { name: 'Keep in a note' }).first().click();
+	const picker = page.getByRole('dialog', { name: 'Keep in a note' });
+	await expect(picker).toBeVisible();
+
+	await picker.getByLabel('New note title').fill('Attention');
+	await picker.getByRole('button', { name: 'Create and keep' }).click();
+	await expect(picker).toHaveCount(0);
+
+	// The notebook reads the same store the picker wrote to.
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await expect(page.getByRole('button', { name: 'Attention' })).toBeVisible();
+	await expect(
+		page.getByRole('region', { name: 'Kept from the reading' }).locator('blockquote').first()
+	).toContainText(QUOTE);
+});
