@@ -164,6 +164,30 @@ describe('writing the vault', () => {
 		expect(result.written).toEqual(['walking-makes-room-for-thought.md']);
 	});
 
+	it('resolves a rename made in another app without a conflict copy', async () => {
+		await writeVault(dir, [note]);
+		const { rename } = await import('node:fs/promises');
+		await rename(join(dir, 'walking-makes-room-for-thought.md'), join(dir, 'walking-renamed-in-obsidian.md'));
+
+		const result = await writeVault(dir, [{ ...note, title: 'Walking renamed in Obsidian' }]);
+		expect(result.conflicts).toEqual([]);
+		// One note, one file: the old name is pruned because it carries our id.
+		expect(await notes(dir)).toEqual(['walking-renamed-in-obsidian.md']);
+	});
+
+	it('does not touch a renamed file that was also edited by hand', async () => {
+		await writeVault(dir, [note]);
+		const { rename } = await import('node:fs/promises');
+		await rename(join(dir, 'walking-makes-room-for-thought.md'), join(dir, 'walking-renamed-in-obsidian.md'));
+		await writeFile(join(dir, 'walking-renamed-in-obsidian.md'), 'edited by hand', 'utf8');
+
+		// The hand-edited file has an id but no index entry at this path: it is not
+		// ours to overwrite, so our version takes the conflict route instead.
+		const result = await writeVault(dir, [{ ...note, title: 'Walking renamed in Obsidian' }]);
+		expect(result.conflicts).toHaveLength(1);
+		expect(await readFile(join(dir, 'walking-renamed-in-obsidian.md'), 'utf8')).toBe('edited by hand');
+	});
+
 	it('treats a same-named file from someone else as a conflict', async () => {
 		const foreign = '---\ntitle: mine\n---\n\nkept';
 		await writeFile(join(dir, 'walking-makes-room-for-thought.md'), foreign, 'utf8');

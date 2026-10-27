@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { SOURCE_FIELDS } from './sourceSchema';
  import type { StudyNote } from './model';
  import type { StudyProperty } from './propertiesTypes';
  import SourcesProperty from './SourcesProperty.svelte';
@@ -7,6 +8,9 @@
  let message = $state('');
  /** A note started from an article is bound to it: the binding is a fact, not a field. */
  const boundToArticle = $derived(!!note.articleId);
+ // The fields a source note is made of, so a source is not a blank note.
+ const sourceFields = SOURCE_FIELDS.filter((field) => field.automatic).slice(0, 5);
+ const isSource = $derived(boundToArticle || note.sources.length > 0 || (note.properties ?? []).some((p) => p.name.toLowerCase() === 'type' && p.value.toLowerCase() === 'source'));
  const types: StudyProperty['type'][] = ['text', 'list', 'number', 'checkbox', 'date', 'datetime'];
  function patch(id: string, change: Partial<StudyProperty>) {
   onChange({ properties: (note.properties ?? []).map(p => p.id === id ? { ...p, ...change } : p) });
@@ -67,6 +71,9 @@
  {/each}
  {#if !(note.properties ?? []).some(p => p.name.toLowerCase() === 'type')}
   <div class="property-suggestions">Suggested type: {#each ['source', 'moc', 'note'] as value (value)}<button type="button" onclick={() => add('type', value)}>{value}</button>{/each}</div>
+ {/if}
+ {#if isSource}
+  <div class="property-suggestions">Suggested fields: {#each sourceFields as field (field.name)}<button type="button" title={field.hint} onclick={() => add(field.name)}>{field.name}</button>{/each}</div>
  {/if}
  <button type="button" onclick={() => add()}>＋ Add property</button>
  {#if message}<p role="alert">{message}</p>{/if}
