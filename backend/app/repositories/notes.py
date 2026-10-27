@@ -27,6 +27,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.sql.elements import TextClause
 
 from app.core.notes import Note, NoteTitleTaken
 from app.repositories.base import BaseRepository, rowcount
@@ -71,7 +72,88 @@ _EDIT_SQL = text(
 
 _DELETE_SQL = text("DELETE FROM notes WHERE id = :id AND user_id = :user_id")
 
+_MARKS_SQL = text(
+    """
+    SELECT highlight_id
+    FROM note_marks
+    WHERE note_id = :note_id AND user_id = :user_id
+    ORDER BY position, created_at
+    """
+)
+
+# `ON CONFLICT DO NOTHING` because keeping the same mark again is the reader
+# pressing the same button twice, not a second pin. Position is max+1 for the
+# same reason a list appends: two concurrent keeps can compute the same number,
+# and then `created_at` decides — order is a display detail, not an invariant.
+_KEEP_MARK_SQL = text(
+    """
+    INSERT INTO note_marks (note_id, user_id, highlight_id, position)
+    VALUES (
+        :note_id,
+        :user_id,
+        :highlight_id,
+        COALESCE(
+            (SELECT max(position) + 1 FROM note_marks
+             WHERE note_id = :note_id AND user_id = :user_id),
+            0
+        )
+    )
+    ON CONFLICT (note_id, highlight_id) DO NOTHING
+    """
+)
+
+_UNKEEP_MARK_SQL = text(
+    """
+    DELETE FROM note_marks
+    WHERE note_id = :note_id AND user_id = :user_id AND highlight_id = :highlight_id
+    """
+)
+
+_SOURCES_SQL = text(
+    """
+    SELECT item_id
+    FROM note_sources
+    WHERE note_id = :note_id AND user_id = :user_id
+    ORDER BY position, created_at
+    """
+)
+
+_KEEP_SOURCE_SQL = text(
+    """
+    INSERT INTO note_sources (note_id, user_id, item_id, position)
+    VALUES (
+        :note_id,
+        :user_id,
+        :item_id,
+        COALESCE(
+            (SELECT max(position) + 1 FROM note_sources
+             WHERE note_id = :note_id AND user_id = :user_id),
+            0
+        )
+    )
+    ON CONFLICT (note_id, item_id) DO NOTHING
+    """
+)
+
+_UNKEEP_SOURCE_SQL = text(
+    """
+    DELETE FROM note_sources
+    WHERE note_id = :note_id AND user_id = :user_id AND item_id = :item_id
+    """
+)
+
 _TITLE_CONSTRAINT = "notes_user_id_title_key"
+
+#: Which row was missing when a kept row's foreign key is violated. Both keys are
+#: composite and carry `user_id`, so a note or a mark that belongs to another
+#: reader cannot be referenced at all — the database refuses it, and the answer is
+#: the same 404 as a row that does not exist.
+_KEPT_MISSING = {
+    "note_marks_note_id_user_fkey": "note",
+    "note_marks_highlight_id_user_fkey": "highlight",
+    "note_sources_note_id_user_fkey": "note",
+    "note_sources_item_id_user_fkey": "item",
+}
 
 
 def _properties(value: object) -> list[dict[str, Any]]:
@@ -99,11 +181,8 @@ def _json(properties: list[dict[str, Any]] | None) -> str | None:
     return None if properties is None else json.dumps(properties)
 
 
-def _title_conflict(exc: IntegrityError) -> bool:
-    return (
-        getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
-        == _TITLE_CONSTRAINT
-    )
+def _constraint(exc: IntegrityError) -> str | None:
+    return getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
 
 
 class NoteRepository(BaseRepository):
@@ -129,7 +208,7 @@ class NoteRepository(BaseRepository):
             async with self.session.begin_nested():
                 row = await self.session.execute(_CREATE_SQL, params)
         except IntegrityError as exc:
-            if _title_conflict(exc):
+            if _constraint(exc) == _TITLE_CONSTRAINT:
                 raise NoteTitleTaken() from None
             raise
         return _note(row.mappings().one())
@@ -153,7 +232,7 @@ class NoteRepository(BaseRepository):
             async with self.session.begin_nested():
                 row = await self.session.execute(_EDIT_SQL, params)
         except IntegrityError as exc:
-            if _title_conflict(exc):
+            if _constraint(exc) == _TITLE_CONSTRAINT:
                 raise NoteTitleTaken() from None
             raise
         record = row.mappings().first()
@@ -165,3 +244,64 @@ class NoteRepository(BaseRepository):
         result = await self.session.execute(_DELETE_SQL, {"id": note_id, "user_id": self._user_id})
         if rowcount(result) == 0:
             raise NotFoundError("note")
+
+    # --- the material a note keeps ------------------------------------------
+    #
+    # Reading these two verifies the note first, so another reader's note is a 404
+    # rather than an empty list. That costs a query per list: an empty answer must
+    # never be ambiguous between "nothing kept" and "not yours".
+
+    async def kept_marks(self, note_id: uuid.UUID) -> list[uuid.UUID]:
+        await self.get(note_id)
+        rows = await self.session.execute(
+            _MARKS_SQL, {"note_id": note_id, "user_id": self._user_id}
+        )
+        return list(rows.scalars().all())
+
+    async def kept_sources(self, note_id: uuid.UUID) -> list[uuid.UUID]:
+        await self.get(note_id)
+        rows = await self.session.execute(
+            _SOURCES_SQL, {"note_id": note_id, "user_id": self._user_id}
+        )
+        return list(rows.scalars().all())
+
+    async def keep_mark(self, note_id: uuid.UUID, highlight_id: uuid.UUID) -> None:
+        """Pin a mark to a note. Idempotent: keeping it again changes nothing."""
+        await self._keep(
+            _KEEP_MARK_SQL,
+            {"note_id": note_id, "user_id": self._user_id, "highlight_id": highlight_id},
+        )
+
+    async def unkeep_mark(self, note_id: uuid.UUID, highlight_id: uuid.UUID) -> None:
+        result = await self.session.execute(
+            _UNKEEP_MARK_SQL,
+            {"note_id": note_id, "user_id": self._user_id, "highlight_id": highlight_id},
+        )
+        if rowcount(result) == 0:
+            raise NotFoundError("mark")
+
+    async def keep_source(self, note_id: uuid.UUID, item_id: uuid.UUID) -> None:
+        """Keep an article's reading with the note. Idempotent, as `keep_mark` is."""
+        await self._keep(
+            _KEEP_SOURCE_SQL,
+            {"note_id": note_id, "user_id": self._user_id, "item_id": item_id},
+        )
+
+    async def unkeep_source(self, note_id: uuid.UUID, item_id: uuid.UUID) -> None:
+        result = await self.session.execute(
+            _UNKEEP_SOURCE_SQL,
+            {"note_id": note_id, "user_id": self._user_id, "item_id": item_id},
+        )
+        if rowcount(result) == 0:
+            raise NotFoundError("item")
+
+    async def _keep(self, statement: TextClause, params: dict[str, object]) -> None:
+        """Insert one kept row, or 404 when a key names something not this reader's."""
+        try:
+            async with self.session.begin_nested():
+                await self.session.execute(statement, params)
+        except IntegrityError as exc:
+            missing = _KEPT_MISSING.get(_constraint(exc) or "")
+            if missing is not None:
+                raise NotFoundError(missing) from None
+            raise

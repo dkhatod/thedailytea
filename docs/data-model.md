@@ -277,8 +277,8 @@ and anchors on one version of one item (ADR-0014, ADR-0010).
 
 The notebook — long-form notes, their properties, and the material kept for
 them — has its tables as of migration `000000000012`, and a repository and
-service layer (`app/repositories/notes.py`, `app/services/notes.py`). No routes
-and no production UI yet. The development-only study still keeps notes
+service layer (`app/repositories/notes.py`, `app/services/notes.py`): notes, and
+keeping or releasing a mark and a source. No routes and no production UI yet. The development-only study still keeps notes
 in browser storage, and the vault writer is a SvelteKit route that writes
 Markdown files. ADR-0025 (accepted) decides the identity rule below.
 
@@ -309,4 +309,6 @@ Shape (docs/schema.md §3.6):
   use composite foreign keys to `(notes.id, notes.user_id)`, and to
   `(item_highlights.id, item_highlights.user_id)` and `(items.id, items.user_id)`
   for their targets. Linking another reader's note, mark or item is therefore a
-  foreign-key violation, not merely an untested path.
+  foreign-key violation, not merely an untested path, and the repository turns
+  that violation into the same 404 as a missing row — so another reader's
+  material cannot be kept, or probed for.

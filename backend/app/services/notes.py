@@ -16,7 +16,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.notes import Note
+from app.core.notes import Kept, Note
 from app.repositories.notes import NoteRepository
 
 
@@ -57,3 +57,36 @@ async def edit_note(
 
 async def delete_note(session: AsyncSession, *, user_id: uuid.UUID, note_id: uuid.UUID) -> None:
     await NoteRepository(session, user_id=user_id).delete(note_id)
+
+
+async def kept_material(session: AsyncSession, *, user_id: uuid.UUID, note_id: uuid.UUID) -> Kept:
+    """What this note keeps, read as a whole so a caller cannot see half of it."""
+    repository = NoteRepository(session, user_id=user_id)
+    return Kept(
+        marks=await repository.kept_marks(note_id),
+        sources=await repository.kept_sources(note_id),
+    )
+
+
+async def keep_mark(
+    session: AsyncSession, *, user_id: uuid.UUID, note_id: uuid.UUID, highlight_id: uuid.UUID
+) -> None:
+    await NoteRepository(session, user_id=user_id).keep_mark(note_id, highlight_id)
+
+
+async def unkeep_mark(
+    session: AsyncSession, *, user_id: uuid.UUID, note_id: uuid.UUID, highlight_id: uuid.UUID
+) -> None:
+    await NoteRepository(session, user_id=user_id).unkeep_mark(note_id, highlight_id)
+
+
+async def keep_source(
+    session: AsyncSession, *, user_id: uuid.UUID, note_id: uuid.UUID, item_id: uuid.UUID
+) -> None:
+    await NoteRepository(session, user_id=user_id).keep_source(note_id, item_id)
+
+
+async def unkeep_source(
+    session: AsyncSession, *, user_id: uuid.UUID, note_id: uuid.UUID, item_id: uuid.UUID
+) -> None:
+    await NoteRepository(session, user_id=user_id).unkeep_source(note_id, item_id)

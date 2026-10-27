@@ -46,3 +46,15 @@ class Note:
     properties: list[dict[str, Any]]
     created_at: datetime
     updated_at: datetime
+
+
+@dataclass(frozen=True)
+class Kept:
+    """The material one note keeps: mark ids and article ids, in the order kept.
+
+    Ids, not joined content. A route that renders a note's sources reads the
+    articles themselves, and that join belongs to the endpoint that needs it.
+    """
+
+    marks: list[uuid.UUID]
+    sources: list[uuid.UUID]
