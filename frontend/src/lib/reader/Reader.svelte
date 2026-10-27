@@ -180,6 +180,7 @@
 				onGallery={() => onGallery(reader)}
 				onZoom={(direction) => zoom(reader, direction)}
 				onSettings={() => (reader.settingsOpen = !reader.settingsOpen)}
+				notebookHref="/notes"
 				onReturn={() => returnJump(reader)}
 			/>
 		</div>

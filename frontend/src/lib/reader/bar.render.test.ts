@@ -59,3 +59,15 @@ describe('the reader bar', () => {
 		expect(magazineClosed).toContain('Open the cover');
 	});
 });
+
+describe('the notebook link', () => {
+	it('appears only when the reader has a notebook to open', () => {
+		const withLink = render(ReaderBar, { props: { ...props, notebookHref: '/notes' } }).body;
+		expect(withLink).toContain('href="/notes"');
+		expect(withLink).toContain('Notebook');
+
+		// A host without a notebook gets no dead link.
+		const withoutLink = render(ReaderBar, { props }).body;
+		expect(withoutLink).not.toContain('href="/notes"');
+	});
+});

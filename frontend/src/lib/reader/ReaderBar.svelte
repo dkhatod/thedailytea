@@ -26,6 +26,8 @@
 		onGallery: () => void;
 		onZoom: (direction: -1 | 1) => void;
 		onSettings: () => void;
+		/** Present when the reader has a notebook to open. Absent, no link is shown. */
+		notebookHref?: string | null;
 		onReturn?: () => void;
 	}
 
@@ -46,6 +48,7 @@
 		onGallery,
 		onZoom,
 		onSettings,
+		notebookHref = null,
 		onReturn
 	}: Props = $props();
 
@@ -95,6 +98,14 @@
 		<rect x="11.4" y="2.6" width="6" height="6" rx="1" />
 		<rect x="2.6" y="11.4" width="6" height="6" rx="1" />
 		<rect x="11.4" y="11.4" width="6" height="6" rx="1" />
+	</svg>
+{/snippet}
+
+{#snippet notebookIcon()}
+	<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+		<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" />
+		<path d="M8 4v16" />
+		<path d="M11.5 8.5h4" />
 	</svg>
 {/snippet}
 
@@ -193,6 +204,13 @@
 		</div>
 
 		<span class="hair" aria-hidden="true"></span>
+
+		{#if notebookHref}
+			<a class="notebook" href={notebookHref} title="Open the notebook">
+				{@render notebookIcon()}
+				<span class="sr-only">Notebook</span>
+			</a>
+		{/if}
 
 		<button
 			type="button"
@@ -384,6 +402,40 @@
 		width: 34px;
 		height: 32px;
 		border-radius: 8px;
+	}
+
+	.notebook {
+		display: grid;
+		place-items: center;
+		width: 30px;
+		height: 27px;
+		border-radius: 7px;
+		color: rgb(244 236 217 / 0.62);
+		text-decoration: none;
+		transition: color 120ms ease, background 120ms ease;
+	}
+
+	.notebook:hover,
+	.notebook:focus-visible {
+		color: var(--bar-ink, #f4ecd9);
+		background: rgb(255 255 255 / 0.07);
+	}
+
+	.notebook svg {
+		width: 17px;
+		height: 17px;
+	}
+
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+		border: 0;
 	}
 	.return {
 		display: inline-flex;
