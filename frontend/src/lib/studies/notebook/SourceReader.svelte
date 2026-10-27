@@ -38,6 +38,8 @@
 	let barAt = $state({ x: 0, y: 0 });
 	let composer = $state<{ range: Range; text: string } | null>(null);
 	let editing = $state<{ id: string; text: string } | null>(null);
+	/** The card edits its own text; Save reads what it hands back. */
+	let editText = $state('');
 	let busy = $state(false);
 
 	const blocks = $derived(source.item.body ?? []);
@@ -121,23 +123,25 @@
 	async function saveComment() {
 		if (!composer) return;
 		const text = composer.text.trim();
+		// Silence is a bare highlight, and the reader asks for that explicitly.
+		if (!text) return;
 		busy = true;
-		const saved = await onCreate({
-			...composer.range,
-			colour: text ? 'comment' : 'amber',
-			note: text || null
-		});
+		const saved = await onCreate({ ...composer.range, colour: 'amber', note: text });
 		busy = false;
 		composer = null;
-		if (saved?.note) editing = { id: saved.id, text: saved.note };
+		if (saved?.note) {
+			editing = { id: saved.id, text: saved.note };
+			editText = saved.note;
+		}
 		clearSelection();
 	}
 
 	async function saveEdit() {
 		if (!editing) return;
-		const text = editing.text.trim();
-		if (text) await onChangeNote(editing.id, text);
-		else await onDelete(editing.id);
+		const text = editText.trim();
+		// A comment cannot be emptied. Delete the mark to remove it.
+		if (!text) return;
+		await onChangeNote(editing.id, text);
 		editing = null;
 	}
 
@@ -185,6 +189,7 @@
 
 	function open(mark: StudyMark) {
 		editing = { id: mark.id, text: mark.note ?? '' };
+		editText = mark.note ?? '';
 		void tick().then(() => document.getElementById(`split-edit-${mark.id}`)?.focus());
 	}
 
@@ -256,21 +261,12 @@
 			<blockquote>“{composer.range.quote}”</blockquote>
 			<textarea id="split-comment" bind:value={composer.text} rows="1" aria-label="Comment" placeholder="What do you want to remember?" use:autogrow></textarea>
 			<div class="composer-actions">
-				<button type="submit" class="icon-action" aria-label="Save comment" title="Save comment" disabled={busy}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
+				<button type="submit" class="icon-action" aria-label="Save comment" title={composer.text.trim() ? 'Save comment' : 'Write something first'} disabled={busy || !composer.text.trim()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
 				<button type="button" class="icon-action" aria-label="Cancel" title="Cancel" onclick={() => (composer = null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
 			</div>
 		</form>
 	{/if}
 
-		{#if editing}
-		<form class="split-composer edit" onsubmit={(event) => { event.preventDefault(); void saveEdit(); }}>
-			<textarea id={`split-edit-${editing.id}`} bind:value={editing.text} rows="1" aria-label="Edit comment" use:autogrow></textarea>
-			<div class="composer-actions">
-				<button type="submit" class="icon-action" aria-label="Save comment" title="Save comment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
-				<button type="button" class="icon-action" aria-label="Cancel editing" title="Cancel" onclick={() => (editing = null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
-			</div>
-		</form>
-	{/if}
 		{#each commented as mark (mark.id)}
 			<div class="card-slot" class:revealed={highlightId === mark.id} data-comment-id={mark.id}>
 				<CommentCard
@@ -278,7 +274,7 @@
 					quote={mark.quote}
 					note={mark.note ?? ''}
 					editing={editing?.id === mark.id}
-					editText={editing?.text ?? ''}
+					bind:editText
 					onQuote={() => scrollToPassage(mark)}
 					onEdit={() => open(mark)}
 					onDelete={() => void removeMark(mark.id)}
@@ -360,18 +356,11 @@
 	.split-body mark[data-colour='sky'] { --mark-fill: var(--n-mark-sky, #b8dcf2); }
 	.split-body mark[data-colour='rose'] { --mark-fill: var(--n-mark-rose, #f3bfc9); }
 	/* Quiet keeps a restrained wash and a definite edge instead of fading the ink. */
-	.split-reader[data-intensity='quiet'] mark:not([data-colour='comment']) { border-bottom: 2px solid color-mix(in srgb, var(--mark-fill) 30%, var(--n-fg)); }
+	.split-reader[data-intensity='quiet'] mark:not(.commented) { border-bottom: 2px solid color-mix(in srgb, var(--mark-fill) 30%, var(--n-fg)); }
 	.split-reader[data-intensity='balanced'] { --mark-strength: 52%; }
 	.split-reader[data-intensity='visible'] { --mark-strength: 100%; }
-	/* A comment is dots under the words; it never adds a second line. */
-	.split-body mark[data-colour='comment'] {
-		background-color: transparent;
-		background-image: radial-gradient(circle, #b08a72 1.05px, transparent 1.2px);
-		background-size: 5px 5px;
-		background-position: 0 100%;
-		background-repeat: repeat-x;
-	}
-	/* Commented marks keep their wash and gain dots; a comment is never invisible. */
+	/* A comment gains dots and keeps the wash it has at every intensity; it never
+	   adds a second line, and it is never invisible. */
 	.split-body mark.commented {
 		background-image: radial-gradient(circle, #8a6b4f 1.05px, transparent 1.2px);
 		background-size: 5px 5px;
@@ -382,7 +371,7 @@
 	.split-bar { position: fixed; z-index: 60; display: flex; gap: 4px; padding: 5px; border-radius: 9px; background: var(--n-toolbar-bg, #211e19); box-shadow: 0 8px 24px #211e1933; }
 	.split-bar button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--n-toolbar-fg, #fbf8f1); font: 11px/1 system-ui, sans-serif; cursor: pointer; }
 	.split-bar button:hover { text-decoration: underline; text-underline-offset: 3px; }
-	.split-composer, .split-composer.edit { display: grid; gap: 8px; padding: 12px 13px; background: var(--n-note); }
+	.split-composer { display: grid; gap: 8px; padding: 12px 13px; background: var(--n-note); }
 	.split-composer .eyebrow { margin: 0; }
 	.split-composer blockquote { margin: 0; padding-left: 10px; border-left: 2px solid #c5a85d; font: italic 12px/1.6 'Source Serif 4', Georgia, serif; color: var(--n-muted); }
 	.split-composer textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--n-line); border-radius: 7px; background: var(--n-note); color: var(--n-fg); font: 13px/1.6 system-ui, sans-serif; resize: vertical; }

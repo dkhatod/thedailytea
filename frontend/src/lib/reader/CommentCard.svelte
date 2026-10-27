@@ -35,21 +35,29 @@
 	function keys(event: KeyboardEvent) {
 		if (event.key === 'Enter' && !event.shiftKey) {
 			event.preventDefault();
-			onSave?.();
+			// A comment is words; an empty one is not a comment and not a save.
+			if (!blank) onSave?.();
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
 			onCancel?.();
 		}
 	}
+	/** Silence is a bare highlight, so there is nothing to save here. */
+	const blank = $derived(!editText.trim());
+	/** Opening a comment for editing puts the caret where the words are. */
+	let field = $state<HTMLTextAreaElement>();
+	$effect(() => {
+		if (editing) field?.focus();
+	});
 </script>
 
 <article class="comment-card" class:editing data-comment-card>
 	{#if label}<p class="kind">{label}</p>{/if}
 	<button type="button" class="quote" title="Show this passage" onclick={onQuote}>“{quote}”</button>
 	{#if editing}
-		<textarea bind:value={editText} rows="2" aria-label="Edit comment" onkeydown={keys}></textarea>
+		<textarea bind:this={field} bind:value={editText} rows="2" aria-label="Edit comment" onkeydown={keys}></textarea>
 		<div class="actions">
-			<button type="button" class="icon" aria-label="Save comment" title="Save comment" onclick={onSave}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
+			<button type="button" class="icon" aria-label="Save comment" title={blank ? 'Write something first' : 'Save comment'} disabled={blank} onclick={() => onSave?.()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
 			<button type="button" class="icon" aria-label="Cancel editing" title="Cancel" onclick={onCancel}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
 		</div>
 	{:else}

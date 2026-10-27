@@ -43,7 +43,7 @@ export function initialMarks(): StudyMark[] {
 			quote: 'A useful margin gives half-formed responses somewhere to land without demanding that they become finished arguments.',
 			colour: 'sage', note: null },
 		{ sourceId: 'source-article', id: 'mark-fragments', blockIndex: 5, startOffset: 0,
-			quote: 'Writing can begin with fragments.', colour: 'comment',
+			quote: 'Writing can begin with fragments.', colour: 'amber',
 			note: 'I do not need to finish a thought before keeping it. What helps me return to it later?' },
 		{ sourceId: 'source-walk', id: 'mark-walk-pace', blockIndex: 0, startOffset: 0,
 			quote: 'Walking makes room for thoughts that do not arrive while we are trying to have them.', colour: 'sage',

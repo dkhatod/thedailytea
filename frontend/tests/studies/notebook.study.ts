@@ -30,7 +30,7 @@ const SOURCE_NOTE = 'source-attention';
 const ARTICLE_MARKS = [
   { sourceId: 'source-article', id: 'mark-stop', blockIndex: 1, startOffset: 0, quote: 'A stopping point is permission to do something with what you have read.', colour: 'amber', note: 'An ending might be a cue to think, rather than a limit.' },
   { sourceId: 'source-article', id: 'mark-margin', blockIndex: 2, startOffset: 0, quote: 'A useful margin gives half-formed responses somewhere to land without demanding that they become finished arguments.', colour: 'sage', note: null },
-  { sourceId: 'source-article', id: 'mark-fragments', blockIndex: 5, startOffset: 0, quote: 'Writing can begin with fragments.', colour: 'comment', note: 'I do not need to finish a thought before keeping it.' }
+  { sourceId: 'source-article', id: 'mark-fragments', blockIndex: 5, startOffset: 0, quote: 'Writing can begin with fragments.', colour: 'amber', note: 'I do not need to finish a thought before keeping it.' }
 ];
 /** Marks on the second article, so attaching it changes the totals. */
 const WALK_MARKS = [
@@ -297,7 +297,7 @@ test('the notebook counts comments only, not bare highlights', async ({ page }) 
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Two sources, one thought.', sources: ['Attention needs an ending', 'The long way home'] } }, [
     { sourceId: 'source-article', id: 'mark-stop', blockIndex: 1, startOffset: 0, quote: 'A stopping point is permission.', colour: 'amber', note: 'First.' },
     { sourceId: 'source-article', id: 'mark-margin', blockIndex: 2, startOffset: 0, quote: 'A useful margin.', colour: 'sage', note: null },
-    { sourceId: 'source-article', id: 'mark-fragments', blockIndex: 5, startOffset: 0, quote: 'Writing can begin with fragments.', colour: 'comment', note: 'Second.' },
+    { sourceId: 'source-article', id: 'mark-fragments', blockIndex: 5, startOffset: 0, quote: 'Writing can begin with fragments.', colour: 'amber', note: 'Second.' },
     { sourceId: 'source-walk', id: 'mark-walk', blockIndex: 0, startOffset: 0, quote: 'Walking makes room for thoughts.', colour: 'sage', note: null }
   ].map((mark) => ({ ...mark, endOffset: mark.startOffset + mark.quote.length }))));
   await expect(counts(page)).toHaveText('2 comments');
@@ -421,7 +421,9 @@ test('the article reader opens from a quote and from a source title', async ({ p
   await expect(margin(page).getByRole('region', { name: 'Article reader' })).toContainText('Leave room for a thought');
 });
 
-// TODO(notebook-suite): expects 'focused', got ''
+// Parked: the duplicate 'Edit comment' field and the missing focus are fixed, but the
+// stored quote is 29 characters for this 0..30 selection. Not diagnosed; do not
+// re-point the oracle until the selection helper and readSelection agree.
 test.fixme('a comment created in the split reader keeps its quote, then opens for edit', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }));
   await openArticle(page, 'Attention needs an ending');
@@ -436,9 +438,9 @@ test.fixme('a comment created in the split reader keeps its quote, then opens fo
   const edit = margin(page).getByRole('textbox', { name: 'Edit comment', exact: true });
   await expect(edit).toBeFocused();
   await expect(edit).toHaveValue('A sentence I want to keep.');
-  await expect(page.locator('.split-body mark').last()).toHaveAttribute('data-colour', 'comment');
+  await expect(page.locator('.split-body mark').last()).toHaveClass(/commented/);
   await edit.fill('A sentence I want to return to.');
-  await margin(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await margin(page).getByRole('button', { name: 'Save comment', exact: true }).click();
   await expect(edit).toHaveCount(0);
   const saved = (await read(page)).marks.at(-1);
   expect(saved.quote).toBe('Keeping a passage is not the sa');
@@ -446,12 +448,13 @@ test.fixme('a comment created in the split reader keeps its quote, then opens fo
   // The same mark reopens with its comment, and the comment can be removed.
   await page.locator('.split-body').getByRole('button', { name: 'Open comment', exact: true }).last().click();
   await expect(margin(page).getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveValue('A sentence I want to return to.');
-  await margin(page).getByRole('button', { name: 'Remove comment', exact: true }).click();
+  await margin(page).getByRole('button', { name: 'Delete comment', exact: true }).click();
   await expect(margin(page).getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveCount(0);
-  expect((await read(page)).marks.at(-1).note).toBeNull();
+  // Deleting a comment removes the mark; a comment is never left empty.
+  expect((await read(page)).marks).toHaveLength(0);
 });
 
-// TODO(notebook-suite): expects 'visible', got ''
+// Same selection-helper question as the test above; its card labels are now current.
 test.fixme('touching ranges fuse into one mark and keep both comments', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }, []));
   await openArticle(page, 'Attention needs an ending');
@@ -461,14 +464,14 @@ test.fixme('touching ranges fuse into one mark and keep both comments', async ({
   await margin(page).getByRole('textbox', { name: 'Comment', exact: true }).fill('First note.');
   await margin(page).getByRole('button', { name: 'Save comment', exact: true }).click();
   await expect(margin(page).getByRole('textbox', { name: 'Edit comment', exact: true })).toBeVisible();
-  await margin(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await margin(page).getByRole('button', { name: 'Cancel editing', exact: true }).click();
   await expect(page.locator('.split-body mark')).toHaveCount(1);
   // Second mark: a partly overlapping range. One mark, not two.
   await selectInSplit(page, 2, 28, 96);
   await margin(page).getByRole('group', { name: 'Mark the selection' }).getByRole('button', { name: 'Comment', exact: true }).click();
   await margin(page).getByRole('textbox', { name: 'Comment', exact: true }).fill('Second note.');
   await margin(page).getByRole('button', { name: 'Save comment', exact: true }).click();
-  await margin(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await margin(page).getByRole('button', { name: 'Cancel editing', exact: true }).click();
   await expect(page.locator('.split-body mark')).toHaveCount(1);
   const marks = (await read(page)).marks;
   expect(marks).toHaveLength(1);
@@ -476,7 +479,7 @@ test.fixme('touching ranges fuse into one mark and keep both comments', async ({
   expect(marks[0].endOffset).toBe(96);
   expect(marks[0].note).toBe('First note.\n\nSecond note.');
   await tab(page, 'Comments').click();
-  await expect(counts(page)).toHaveText('1 mark · 1 with a comment');
+  await expect(counts(page)).toHaveText('1 comment');
   await expect(margin(page).getByTestId('capture')).toContainText('First note.');
   await expect(margin(page).getByTestId('capture')).toContainText('Second note.');
 });

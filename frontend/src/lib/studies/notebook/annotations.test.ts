@@ -59,10 +59,9 @@ describe('merging touching ranges', () => {
 		const merged = mergeMark({ ...base, note: 'Same.' }, range(5, 20, 'Same.'), blockText);
 		expect(merged.note).toBe('Same.');
 	});
-	it('promotes a comment-only mark to the highlight colour but keeps it when marking a comment', () => {
-		const commentMark = { ...base, colour: 'comment' };
-		expect(mergeMark(commentMark, range(5, 20), blockText).colour).toBe('amber');
-		expect(mergeMark(base, { ...range(5, 20, 'x'), colour: 'comment' }, blockText).colour).toBe('amber');
+	it('lets a highlight set the colour, and never lets a comment change it', () => {
+		expect(mergeMark({ ...base, colour: 'sage' }, range(5, 20), blockText).colour).toBe('amber');
+		expect(mergeMark({ ...base, colour: 'sage' }, range(5, 20, 'x'), blockText).colour).toBe('sage');
 	});
 });
 

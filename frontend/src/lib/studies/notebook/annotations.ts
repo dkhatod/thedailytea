@@ -54,7 +54,8 @@ export function mergeMark(
 		startOffset,
 		endOffset,
 		quote,
-		colour: incoming.colour === 'comment' ? existing.colour : incoming.colour,
+		// A comment never recolours the passage it was written on.
+		colour: incoming.note ? existing.colour : incoming.colour,
 		note: notes.length ? notes.join('\n\n') : null
 	};
 }
