@@ -156,17 +156,13 @@ Multi-source references are now implemented as the second checkpoint described a
 ### Suite reconciliation — 2026-10-27
 - **Shipped.** One `CommentCard.svelte` serves the reader gutter, the below-article list and the Sources tab; colours arrive through `--card-*` from each host's own palette (7f71df9, ac721c9, 75d708d). The reader bar renders the notebook control as an icon beside the comments toggle (feb0dad).
 - **Gate cleared.** `make verify-fast` passes again (8e3865e). pyrefly 1.3 ignores `project-excludes` in configuration (facebook/pyrefly#1389), so the Makefile and CI now pass `--project-excludes 'harness-local/**'`; the ten gitignored scratch probes no longer stop the gate. Measured: 10 errors -> 0.
-- **Measured, not carried over.** svelte-check 0 errors / 0 warnings; 51 unit files / 531 tests; `playwright.study.config.ts --project=chromium notebook.study.ts` 21 passed, 10 skipped, 0 failed in 15s.
-- **Parked checks re-measured.** The 13 `test.fixme` cases were re-run once with the marker removed, so the causes below are read from a red run rather than guessed: 11 fail, 1 skips internally, 1 passes. Three have since been re-armed — the pin case, the keyboard-removal case and the split-reader comment case — leaving 10 parked (9 failing, 1 internally skipped).
+- **Measured, not carried over.** svelte-check 0 errors / 0 warnings; 51 unit files / 531 tests; `playwright.study.config.ts --project=chromium notebook.study.ts` 25 passed, 6 skipped, 0 failed in 18s.
+- **Parked checks re-measured.** The 13 `test.fixme` cases were re-run once with the marker removed, so the causes below are read from a red run rather than guessed: 11 fail, 1 skips internally, 1 passes. Four more were re-pointed and re-armed on 2026-10-27, leaving 6 parked. Un-parking all 6 once confirmed all 6 still fail, so nothing was re-armed on hope.
 
 | Parked check | Cause when run |
 |---|---|
-| the margin states Empty and No marks instead of an empty group | footer reads `0 comments`; the oracle still asks for `0 marks`. The margin is comments-only now. |
 | touching ranges fuse into one mark and keep both comments | times out in the overlapping 28..96 selection step with no failing locator, so the cause is not isolated. The merge rule itself is covered by `annotations.test.ts` and by the API test for a second comment on one range. |
 | source readers retain independent annotations, scroll and writing context | `caretOffset` returns `-1` after the attach helper switches notes mid-test; the editor was remounted before the read. |
-| the library lists every note with its own date and no date headings | 3 rows, not 4. The fixture's fourth note is the unsaved article placeholder (`model.ts:42`, `saved: false`, empty body); attaching an article creates no source note. |
-| fresh narrow view keeps sources, kept references and writing separately usable | `selectOption` times out: the mark filter select was removed with the comments-only margin. |
-| removing a source preserves kept quote/comment context after reload | fails inside the shared attach helper (study line 196) before the scenario starts; its expectation predates the card. |
 | deleting an inspected capture never substitutes an unrelated source | the delete click times out; the control moved into `CommentCard`. |
 | deleting an original highlight does not leave broken kept references | hover times out; a bare highlight has no delete affordance in a comments-only margin. |
 | Tags and list properties are chip fields that commit on Enter | stored tags are `['attention','quiet']`; the source note is seeded with `attention` (`model.ts:42`), so typing one tag appends. The exact-equality oracle is wrong. |
@@ -174,7 +170,8 @@ Multi-source references are now implemented as the second checkpoint described a
 
 - **Re-armed, not a defect.** `kept marks leave the list and pin to the top of the margin` was the test's own bug: the pin locator was lazy, so after the card moved into the pinned panel `.first()` re-resolved to the next card in the list and read its `aria-pressed="false"`. The app pins correctly. Rewritten to assert the pinned card in the panel (`kept-capture`, `Unpin` pressed) and its return on unpin; passes.
 - `keyboard source removal focuses the next control or searchable picker` passes un-parked and is re-armed, with its stale `expects '0', got '3'` note dropped.
-- Regrouped among the 10 that remain: seven stale oracles or gone selectors (1, 6, 7, 8, 9, 10, 11), one overlapping-selection timeout (4), one caret read after a mid-test note switch (5), one that skips internally (12).
+- **Four re-pointed and passing.** The margin states "0 comments" and asks for a source on a note that has none; the library lists three notes because the fourth fixture is the unsaved article placeholder; the narrow view no longer has a filter select; removing a source leaves the remaining article's two comments. One of the four also had to seed the second source's own marks, because attaching a source adds none, and one had to drop a blockquote from its draft text because the write helper compares raw editor text and a quote renders without its marker.
+- Regrouped among the 6 that remain: one overlapping-selection timeout, one caret read after a mid-test note switch, one delete control that moved into `CommentCard`, one check that needs a delete home for a bare highlight, one internal skip, and the chip-field oracle.
 
 ### Comment invariants and notebook identity — 2026-10-27
 The user ruled that a comment cannot be empty, and asked for the three backend gaps to be closed and written down.
