@@ -35,6 +35,17 @@ from sqlalchemy.dialects.postgresql import JSONB
 # A single metadata object: `Base.metadata` is what alembic/env.py imports.
 Base = MetaData()
 
+users = Table(
+    "users",
+    Base,
+    Column("id", UUID(), primary_key=True),
+    Column("username", Text),
+    Column("timezone", Text),
+    Column("role", Text),
+    Column("password_hash", Text),
+    Column("onboarded_at", DateTime(timezone=True)),
+)
+
 editions = Table(
     "editions",
     Base,

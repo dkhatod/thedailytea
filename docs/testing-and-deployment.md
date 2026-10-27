@@ -76,6 +76,25 @@
   provided), backups with `pg_dump`, and a separate backup of `SECRETS_KEY`.
   Without `SECRETS_KEY`, stored source secrets are unrecoverable.
 
+### Account avatar storage and upload limits
+
+Compose mounts the named `avatar-data` volume at `/var/lib/dailytea/avatars`
+in the API container and sets `AVATARS_DIR` to that directory. Native development
+defaults to `data/avatars`. Back up avatars separately from Postgres; database
+backups do not include these private files. Keep the directory writable by the
+API user and do not expose it through the public reverse proxy. Container
+recreation preserves the named volume; `docker compose down -v` deletes it.
+Multiple API replicas must share this storage to return consistent avatars.
+
+The web container sets adapter-node `BODY_SIZE_LIMIT=3M`: a 2 MiB avatar file
+needs extra room for multipart headers and boundaries. The profile action still
+rejects files over 2 MiB; the API independently enforces `MAX_AVATAR_BYTES`
+(default 2097152). Configure any public reverse proxy to allow at least 3 MiB
+request bodies too. Browser conversion happens before submission; its 20 MiB
+input cap does not require a 20 MiB server limit. If deploying web outside
+Compose, set the same adapter-node limit explicitly (its default is too small).
+See `docs/auth-and-api.md` §1 for accepted formats and account behavior.
+
 ## 3. Observability
 
 - Structured JSON logs with a request or job ID on every line. Secrets and item

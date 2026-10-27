@@ -1,0 +1,41 @@
+"""User-scoped account reads and writes."""
+
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+
+from app.core.auth.errors import UsernameTakenError
+from app.models import users
+from app.repositories.base import BaseRepository
+from app.repositories.errors import NotFoundError
+
+
+class AccountRepository(BaseRepository):
+    async def get(self, *, lock: bool = False):
+        statement = select(
+            users.c.id,
+            users.c.username,
+            users.c.timezone,
+            users.c.role,
+            users.c.password_hash,
+            users.c.onboarded_at,
+        ).where(users.c.id == self.user_id)
+        if lock:
+            statement = statement.with_for_update()
+        row = (await self._session.execute(statement)).mappings().first()
+        if row is None:
+            raise NotFoundError("account")
+        return row
+
+    async def update(self, **values: str) -> None:
+        try:
+            async with self._session.begin_nested():
+                await self._session.execute(
+                    update(users).where(users.c.id == self.user_id).values(**values)
+                )
+        except IntegrityError as exc:
+            if (
+                getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+                == "users_username_key"
+            ):
+                raise UsernameTakenError("username is already taken") from None
+            raise

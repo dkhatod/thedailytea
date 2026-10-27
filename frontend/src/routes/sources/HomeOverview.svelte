@@ -5,10 +5,10 @@
 	import { sourceErrorText, type PaperOverview } from '../../lib/paper/types';
 
 	/**
-	 * The paper overview: the content of the home page. The route owns the head,
+	 * The paper overview: the content of the sources page. The route owns the head,
 	 * the popup and the actions; this owns only what the reader sees.
 	 */
-	/** Every action on the home route shares one `form`; this view only reads the
+	/** Every action on the sources route shares one `form`; this view only reads the
 	 * add/generate ones, so it accepts the union structurally and narrows by field. */
 	type ActionData = {
 		action: string;
@@ -63,6 +63,11 @@
 		<h1 class="mt-1 text-4xl font-bold tracking-tight">{data.paper?.name ?? 'Your paper'}</h1>
 	</header>
 
+	<nav aria-label="Main navigation" class="mt-3 flex gap-4 text-sm">
+		<a href="/home" class="underline">Home</a>
+		<a href="/sources" aria-current="page" class="font-semibold underline">Sources</a>
+	</nav>
+
 	{#if data.paper}
 		<p class="mt-3 text-right text-sm">
 			<a href={settingsPath(data.paper.id)} class="underline">Schedule and settings</a>
@@ -79,7 +84,7 @@
 
 			<form
 				method="POST"
-				action="/home?/addSubstack"
+				action="/sources?/addSubstack"
 				class="flex flex-col gap-2"
 				use:enhance={() => {
 					adding = true;
@@ -113,7 +118,7 @@
 				{/if}
 			</form>
 
-			<form method="POST" action="/home?/generate" class="flex flex-col justify-end gap-2">
+			<form method="POST" action="/sources?/generate" class="flex flex-col justify-end gap-2">
 				<p class="text-sm font-semibold">Generate now</p>
 				<button disabled={working} class={buttonClass}>
 					{working ? 'Composing your paper…' : 'Generate my paper'}
@@ -145,7 +150,7 @@
 							{:else if !source.last_run_status}
 								<span class="text-neutral-500">— not fetched yet</span>
 							{/if}
-						<!-- The settings-only prefetch owns this link; do not preload the whole home route. -->
+						<!-- The settings-only prefetch owns this link; do not preload the whole sources route. -->
 						<a
 							class="ml-1 inline-grid size-5 place-items-center text-neutral-500 hover:text-neutral-900"
 							href={sourceSettingsPath(source.id)}
@@ -202,7 +207,7 @@
 
 	<form
 		method="POST"
-		action="/home?/logout"
+		action="/sources?/logout"
 		class="mt-12 border-t border-neutral-300 pt-4 text-center"
 		use:enhance={() => {
 			leaving = true;

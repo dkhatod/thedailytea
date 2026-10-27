@@ -13,8 +13,8 @@ const SETTINGS = { id: 'src-1', config: { url: 'https://a.example' } };
 
 function makeEvent(formData: FormData) {
 	return {
-		url: new URL('http://localhost/home?settings=src-1'),
-		request: new Request('http://localhost/home', { method: 'POST', body: formData }),
+		url: new URL('http://localhost/sources?settings=src-1'),
+		request: new Request('http://localhost/sources', { method: 'POST', body: formData }),
 		cookies: { get: () => 'session' },
 		fetch: async () => new Response('{}')
 	} as unknown as Parameters<typeof actions.save>[0];
@@ -22,6 +22,19 @@ function makeEvent(formData: FormData) {
 
 beforeEach(() => {
 	fetchMock.mockReset();
+});
+
+describe('the generate action', () => {
+	it('redirects to Sources to poll the queued compose job', async () => {
+		fetchMock
+			.mockResolvedValueOnce({ ok: true, data: { id: 'paper-1' } })
+			.mockResolvedValueOnce({ ok: true, data: { job_id: 'compose-1' } });
+		await expect(actions.generate(makeEvent(new FormData()))).rejects.toMatchObject({
+			status: 303,
+			location: '/sources?job=compose-1'
+		});
+		expect(fetchMock).toHaveBeenNthCalledWith(2, expect.anything(), '/v1/profiles/paper-1/editions', { method: 'POST' });
+	});
 });
 
 describe('the save action', () => {

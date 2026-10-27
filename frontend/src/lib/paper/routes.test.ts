@@ -22,7 +22,7 @@ describe('settingsPath', () => {
 });
 
 describe('sourceSettingsPath', () => {
-	it('escapes the id and points at the home route', () => {
-		expect(sourceSettingsPath('a/b')).toBe('/home?settings=a%2Fb');
+	it('escapes the id and points at the sources route', () => {
+		expect(sourceSettingsPath('a/b')).toBe('/sources?settings=a%2Fb');
 	});
 });

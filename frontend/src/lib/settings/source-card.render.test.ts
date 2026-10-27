@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import HomePage from '../../routes/home/+page.svelte';
+import HomePage from '../../routes/sources/+page.svelte';
 import type { PaperOverview } from '../paper/types';
 import type { SourceSettings } from './schemaForm';
 
@@ -29,7 +29,7 @@ const settings: SourceSettings = {
 };
 
 const overview: PaperOverview = { paper: null, sources: [], job: null, latest: null, error: null };
-/** The card is a home-route feature: `?settings=<id>` renders it server-side. */
+/** The card is a sources-route feature: `?settings=<id>` renders it server-side. */
 const html = () =>
 	render(HomePage, {
 		props: {
@@ -39,7 +39,7 @@ const html = () =>
 		}
 	}).body;
 
-describe('the source settings card over home', () => {
+describe('the source settings card over sources', () => {
 	it('hosts the reusable card in a popup with a separate identity band', () => {
 		const page = html();
 		expect(page).toMatch(/<dialog[^>]*aria-label="Source settings"/);
