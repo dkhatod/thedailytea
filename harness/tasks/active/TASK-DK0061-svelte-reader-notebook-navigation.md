@@ -156,13 +156,12 @@ Multi-source references are now implemented as the second checkpoint described a
 ### Suite reconciliation — 2026-10-27
 - **Shipped.** One `CommentCard.svelte` serves the reader gutter, the below-article list and the Sources tab; colours arrive through `--card-*` from each host's own palette (7f71df9, ac721c9, 75d708d). The reader bar renders the notebook control as an icon beside the comments toggle (feb0dad).
 - **Gate cleared.** `make verify-fast` passes again (8e3865e). pyrefly 1.3 ignores `project-excludes` in configuration (facebook/pyrefly#1389), so the Makefile and CI now pass `--project-excludes 'harness-local/**'`; the ten gitignored scratch probes no longer stop the gate. Measured: 10 errors -> 0.
-- **Measured, not carried over.** svelte-check 0 errors / 0 warnings; 51 unit files / 531 tests; `playwright.study.config.ts --project=chromium notebook.study.ts` 18 passed, 13 skipped, 0 failed in 11s.
-- **Parked checks re-measured.** The 13 `test.fixme` cases were re-run once with the marker removed, so the causes below are read from a red run rather than guessed: 11 fail, 1 skips internally, 1 passes.
+- **Measured, not carried over.** svelte-check 0 errors / 0 warnings; 51 unit files / 531 tests; `playwright.study.config.ts --project=chromium notebook.study.ts` 20 passed, 11 skipped, 0 failed in 12s.
+- **Parked checks re-measured.** The 13 `test.fixme` cases were re-run once with the marker removed, so the causes below are read from a red run rather than guessed: 11 fail, 1 skips internally, 1 passes. Two have since been re-armed — the pin case and the keyboard-removal case — leaving 11 parked (10 failing, 1 internally skipped).
 
 | Parked check | Cause when run |
 |---|---|
 | the margin states Empty and No marks instead of an empty group | footer reads `0 comments`; the oracle still asks for `0 marks`. The margin is comments-only now. |
-| kept marks leave the list and pin to the top of the margin | Pin is clicked, then `aria-pressed` reads `false`. **Undiagnosed — may be a real defect.** |
 | a comment created in the split reader keeps its quote, then opens for edit | two textareas carry `aria-label="Edit comment"` (split margin and card); the focus assertion resolves the other host. |
 | touching ranges fuse into one mark and keep both comments | same duplicate label; the margin-scoped locator now matches a hidden article-surface field. |
 | source readers retain independent annotations, scroll and writing context | `caretOffset` returns `-1` after the attach helper switches notes mid-test; the editor was remounted before the read. |
@@ -173,9 +172,10 @@ Multi-source references are now implemented as the second checkpoint described a
 | deleting an original highlight does not leave broken kept references | hover times out; a bare highlight has no delete affordance in a comments-only margin. |
 | Tags and list properties are chip fields that commit on Enter | stored tags are `['attention','quiet']`; the source note is seeded with `attention` (`model.ts:42`), so typing one tag appends. The exact-equality oracle is wrong. |
 | explicit empty notes remain searchable and linkable after reload | skips internally, so it never failed. Keep parked until that conditional skip is understood. |
-| keyboard source removal focuses the next control or searchable picker | **passes un-parked.** Re-arm it. |
 
-- Regrouped: seven stale oracles or gone selectors (1, 6, 7, 8, 9, 10, 11), two duplicate-label locators (3, 4), one timing read (5), one possible defect (2), two that are not failures (12 skips, 13 passes).
+- **Re-armed, not a defect.** `kept marks leave the list and pin to the top of the margin` was the test's own bug: the pin locator was lazy, so after the card moved into the pinned panel `.first()` re-resolved to the next card in the list and read its `aria-pressed="false"`. The app pins correctly. Rewritten to assert the pinned card in the panel (`kept-capture`, `Unpin` pressed) and its return on unpin; passes.
+- `keyboard source removal focuses the next control or searchable picker` passes un-parked and is re-armed, with its stale `expects '0', got '3'` note dropped.
+- Regrouped among the 11 that remain: seven stale oracles or gone selectors (1, 6, 7, 8, 9, 10, 11), two duplicate-label locators (3, 4), one caret read after a mid-test note switch (5), one that skips internally (12).
 
 ## Recall
 ### 2026-10-25T00:23:56+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
@@ -291,7 +291,7 @@ Multi-source references are now implemented as the second checkpoint described a
   result: pass — 51 files, 531 tests
 - kind: command_ran
   command: cd frontend && npx playwright test --config=playwright.study.config.ts --project=chromium notebook.study.ts
-  result: pass — 18 passed, 13 skipped, 0 failed in 11s; every skip carries a named cause in Progress
+  result: pass — 20 passed, 11 skipped, 0 failed in 12s; every skip carries a named cause in Progress
 - kind: command_ran
   command: cd frontend && npx playwright test --config=playwright.study.config.ts --project=chromium -g "reader notebook control is icon-only"
   result: pass — 2 checks, at 1440px and 390px
@@ -313,14 +313,13 @@ Multi-source references are now implemented as the second checkpoint described a
 
 ## Blockers
 - Repository gate: cleared 2026-10-27. `make verify-fast` passes end to end; the ten gitignored scratch probes no longer reach pyrefly, because the Makefile and CI pass `--project-excludes 'harness-local/**'`. `make verify-full` has not been re-run since (it adds Vitest, Playwright, the OpenAPI drift check and Docker boot).
-- Parked notebook checks: 13 remain skipped in `notebook.study.ts`. Re-run un-parked they give 11 failures with named causes (Progress, Suite reconciliation), one that skips internally, and one that passes.
-- One parked check may be a real defect: `kept marks leave the list and pin to the top of the margin` clicks Pin and then reads `aria-pressed="false"`. Not diagnosed, not fixed.
+- Parked notebook checks: 11 remain skipped in `notebook.study.ts`, down from 13. Two were re-armed on 2026-10-27: the pin case was a lazy test locator, not a defect, and the keyboard-removal case already passed. Of the 11, ten fail with named causes and one skips internally.
 - Earlier scrub findings remain historical, not current public-push clearance; no push or PR was requested.
 - Firefox, real touch/IME and screen readers need manual checks. Production notebook/editor/search/sync qualification remains outside this development-only study.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS. The study is implemented and committed on `study/reader-notebook` through `feb0dad`: one shared `CommentCard`, an icon-only Notebook control beside the reader's comments toggle, and the vault/property/source work recorded above. The repository gate passes again. `notebook.study.ts` reports 18 passed / 13 skipped / 0 failed, every skip named.
-- **Next action:** take the parked checks in this order. Re-arm `keyboard source removal focuses the next control or searchable picker`, which passes un-parked. Then diagnose the Pin `aria-pressed` case, the only one that may be an app defect. Then re-point the seven stale oracles and the two duplicate `Edit comment` locators. Do not re-point a check onto a selector that does not exist: a bare highlight has no delete affordance in a comments-only margin.
+- **Current state:** IN_PROGRESS. The study is implemented and committed on `study/reader-notebook` through the reconciliation commits: one shared `CommentCard`, an icon-only Notebook control beside the reader's comments toggle, and the vault/property/source work recorded above. The repository gate passes again. `notebook.study.ts` reports 20 passed / 11 skipped / 0 failed, every skip named.
+- **Next action:** re-point the seven stale oracles and gone selectors (1, 6, 7, 8, 9, 10, 11), then the two duplicate `Edit comment` locators (3, 4) and the caret read (5). Understand the internal skip in 12 before calling it passing. Do not re-point a check onto a selector that does not exist: a bare highlight has no delete affordance in a comments-only margin.
 - **PR:** not requested
 - **Merge commit:** none
 

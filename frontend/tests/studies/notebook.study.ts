@@ -347,22 +347,30 @@ test('set-aside marks sink into a disclosure and come back', async ({ page }) =>
   await expect.poll(async () => (await read(page)).notes.find((note: StudyNote) => note.id === SOURCE_NOTE).setAside ?? []).toEqual([]);
 });
 
-// TODO(notebook-suite): expects '"true"', got ''
-test.fixme('kept marks leave the list and pin to the top of the margin', async ({ page }) => {
+// Was parked on `expects '"true"', got ''`, which was the test's own bug: the pin
+// locator was lazy, so once the card moved into the pinned panel `.first()`
+// re-resolved to the next card in the source list.
+test('kept marks leave the list and pin to the top of the margin', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'Nothing marked yet.' } }));
   const article = group(page, 'Attention needs an ending');
-  const keep = cards(article).first().getByRole('button', { name: 'Pin for this note', exact: true });
-  await keep.click();
-  await expect(keep).toHaveAttribute('aria-pressed', 'true');
-  await expect(keptPanel(page)).toBeVisible();
-  await expect(keptPanel(page)).toContainText('A stopping point is permission');
-  // Pinned material carries its own Remove; the same mark is not listed twice.
-  await expect(keptPanel(page).getByRole('button', { name: 'Remove', exact: true })).toBeVisible();
+  // Two comments in this source; the third seeded mark is a bare highlight and
+  // the margin lists comments only.
   await expect(cards(article)).toHaveCount(2);
-  await expect(cards(keptPanel(page))).toHaveCount(1);
-  await keptPanel(page).getByRole('button', { name: 'Remove', exact: true }).click();
+  const quote = await cards(article).first().locator('.capture-quote').innerText();
+  await cards(article).first().getByRole('button', { name: 'Pin for this note', exact: true }).click();
+
+  // It leaves its source group and appears once, above the list, marked as kept.
+  await expect(cards(article)).toHaveCount(1);
+  await expect(keptPanel(page)).toBeVisible();
+  const pinned = keptPanel(page).getByTestId('kept-capture');
+  await expect(pinned).toHaveCount(1);
+  await expect(pinned).toContainText(quote);
+  await expect(pinned.getByRole('button', { name: 'Unpin', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  // Unpinning returns it to its source and empties the panel.
+  await pinned.getByRole('button', { name: 'Unpin', exact: true }).click();
   await expect(keptPanel(page)).toHaveCount(0);
-  await expect(cards(article)).toHaveCount(3);
+  await expect(cards(article)).toHaveCount(2);
 });
 
 // ---------------------------------------------------------------------------
@@ -837,8 +845,8 @@ test('failed browser storage keeps a clearly unsaved in-tab note available for d
 // Keyboard
 // ---------------------------------------------------------------------------
 
-// TODO(notebook-suite): expects '0', got '3'
-test.fixme('keyboard source removal focuses the next control or searchable picker', async ({ page }) => {
+// Verified passing on 2026-10-27 after the card swap; no behaviour change needed.
+test('keyboard source removal focuses the next control or searchable picker', async ({ page }) => {
   await open(page, seed({ [SOURCE_NOTE]: { saved: true, body: 'A thought.' } }));
   await attachSource(page, 'The long way home');
   await page.getByRole('button', { name: 'Remove source The long way home', exact: true }).focus();
