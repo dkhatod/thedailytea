@@ -177,6 +177,19 @@ Multi-source references are now implemented as the second checkpoint described a
 - `keyboard source removal focuses the next control or searchable picker` passes un-parked and is re-armed, with its stale `expects '0', got '3'` note dropped.
 - Regrouped among the 11 that remain: seven stale oracles or gone selectors (1, 6, 7, 8, 9, 10, 11), two duplicate-label locators (3, 4), one caret read after a mid-test note switch (5), one that skips internally (12).
 
+### Comment invariants and notebook identity — 2026-10-27
+The user ruled that a comment cannot be empty, and asked for the three backend gaps to be closed and written down.
+
+- **Backend, blank comments.** `HighlightCreate` and `HighlightPatch` now refuse a blank or whitespace-only `note` with 422, and trim a stored one, because silence is a bare highlight and the reader says so with `None`. Tested for `""`, `"   "` and a newline/tab body, on create and on patch, and the mark survives a refused edit.
+- **Backend, a second comment on one range.** A repeated range still returns the existing mark (200), but when the incoming selection carries words they now join the first, separated by a blank line, instead of being dropped on `ON CONFLICT DO NOTHING`. Identical words are not appended twice.
+- **Backend, statements.** The five SQL strings are compiled once at import (`_LIST`, `_CREATE`, `_ONE`, `_EDIT`, `_DELETE`) instead of on every call. No behaviour change; it removed an analyzer false positive that flagged a bound-parameter `execute`.
+- **Study, no colour sentinel.** `colour: 'comment'` was a study-only invention that the database `CHECK` and the wire `Literal` reject. A comment is a mark that carries a note, so the sentinel is deleted: the fixtures, the merge rule and the split reader's styling now read `note`. The merge rule keeps the existing colour when the incoming mark is a comment.
+- **Study, empty comments.** Save is disabled while the field is blank, in the split composer and in the shared `CommentCard`; `saveComment` refuses blank text; `saveEdit` refuses it too, so clearing a comment no longer deletes the highlight. Deleting the comment is the delete control.
+- **Study, one editor.** The split reader rendered its own edit textarea next to the `CommentCard`'s, so two `Edit comment` fields existed and the focus assertion resolved the wrong one. The duplicate form is deleted, the card owns the text through `bind:editText`, and it focuses its field when opened.
+- **Found while fixing: comment marks had no wash.** Two `.split-body mark[data-colour='comment']` rules existed; the first set `background-color: transparent`, the second only set the dot image, so the transparency won at every intensity. Collapsed to one rule that adds dots and leaves the wash alone.
+- **Decided and written down.** `docs/data-model.md` gains §9: what `item_highlights` is today (block-anchored ranges, stored quote, comment-as-note, closed colour set, range identity, scoping, retention) and what the notebook is not (no tables, no endpoints; a SvelteKit vault route is the only persistence outside the browser). ADR-0025 decides that a note is identified by its id, never its title, with the `notes` / `note_marks` / `note_sources` shape and the rules that follow from it.
+- **Still parked: 11.** Two were re-pointed to the current card labels (`Save comment`, `Cancel editing`, `Delete comment`, `1 comment`) and then parked again with a narrower cause: the stored quote is 29 characters for a `0..30` selection, so the test's selection helper and `readSelection` do not yet agree. Undiagnosed rather than papered over.
+
 ## Recall
 ### 2026-10-25T00:23:56+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
 ### 2026-10-27T20:15:15+00:00 testing: RULE-012, RULE-007, RULE-005, INBOX, INBOX
@@ -292,6 +305,9 @@ Multi-source references are now implemented as the second checkpoint described a
 - kind: command_ran
   command: cd frontend && npx playwright test --config=playwright.study.config.ts --project=chromium notebook.study.ts
   result: pass — 20 passed, 11 skipped, 0 failed in 12s; every skip carries a named cause in Progress
+- kind: command_ran
+  command: uv run pytest backend/tests/test_highlights.py -q
+  result: pass — 15 tests, including blank-comment refusal on create and patch and a second comment joining the first
 - kind: command_ran
   command: cd frontend && npx playwright test --config=playwright.study.config.ts --project=chromium -g "reader notebook control is icon-only"
   result: pass — 2 checks, at 1440px and 390px

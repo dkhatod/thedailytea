@@ -243,3 +243,64 @@ so a future ranker needs no schema change.
   because of the `RESTRICT` rule.
 - Known limitation: media is stored as URLs, so old editions' images can break
   (see `docs/ARCHITECTURE.md`, Open items).
+
+## 9. Reading marks and the notebook
+
+This section post-dates the numbered sections above. It records what exists
+today and what is only designed, and it says which is which.
+
+### 9.1 Marks (built)
+
+`item_highlights` is the only annotation table. A mark belongs to one reader
+and anchors on one version of one item (ADR-0014, ADR-0010).
+
+- **Anchored on a block and a range, never a document offset.** Body text is a
+  list of typed blocks (ADR-0010), and a split story prints a range of them
+  (ADR-0013 §11), so a document offset would shift when a part boundary moved.
+- **The quote travels with the mark.** `quote` is stored, so a re-render of the
+  article cannot lose the words the reader pointed at.
+- **A comment is a mark that carries words.** There is no comments table:
+  `note IS NULL` is a bare highlight, `note` is the comment. A blank or
+  whitespace-only `note` is refused at the edge with a 422, because silence is a
+  bare highlight and the reader says so with `NULL`. A stored note is trimmed.
+- **Colour is a closed set** — `amber`, `sky`, `rose`, `sage`, enforced by a
+  `CHECK` and by the wire schema. A colour outside it has no stylesheet.
+- **A range is the identity.** Marking the same range twice returns the mark
+  that already exists (200, not a second row), so a selection that fires twice
+  is not an error. A second *comment* on that range joins the first, separated
+  by a blank line; the same words are never appended twice.
+- **Scoped by `user_id` everywhere.** Another reader's mark is 404, not 403.
+- **Retention does not prune a marked version** (`RETENTION_REGISTRY`), so a
+  reader's margin cannot silently lose its anchors.
+
+### 9.2 The notebook (designed, not built)
+
+The notebook — long-form notes, their properties, and the material kept for
+them — has no tables and no endpoints. In the development-only study it lives
+in browser storage, and the vault writer is a SvelteKit route that writes
+Markdown files. ADR-0025 decides the identity rule below; nothing here is
+schema until a migration exists.
+
+Proposed shape:
+
+| Table | Holds | Key |
+| --- | --- | --- |
+| `notes` | `user_id`, title, body, properties, timestamps | `id` (UUID), unique `(user_id, title)` |
+| `note_marks` | which mark a note keeps, and its order | `(note_id, highlight_id)` |
+| `note_sources` | which attached source a note works from | `(note_id, item_id)` |
+
+- **A note is identified by its `id`, never its title.** The title is a label a
+  reader may change. Wiki links resolve by id and render as the current title,
+  so a rename rewrites the display without breaking the link. Duplicate titles
+  are a display problem, resolved by showing more of the note, not by moving
+  links.
+- **Kept references belong to the note, not to the source.** Removing an
+  attached source hides only its unkept browsing material. What the reader kept
+  survives, with its quote and its source link, because the kept row is the
+  note's own.
+- **Deleting a mark cleans up its relationships.** A deleted highlight must not
+  leave a dangling kept row in any note. The study proved this the hard way:
+  undo that restores a mark under a new id loses every pin that pointed at the
+  old one.
+- **A comment cannot be empty** here either — the same rule as §9.1, expressed
+  once in the domain and enforced at the edge.
