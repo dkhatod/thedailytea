@@ -491,7 +491,7 @@
 	/** ⌘K, or Ctrl-K, opens the palette: one field for notes and commands. */
 	function onWindowKeydown(event: KeyboardEvent): void {
 		// The palette/editor owns keys it handled; Escape dismisses only one layer.
-		if (event.defaultPrevented) return;
+		if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
 		if (contextMenu && (event.key === 'Escape' || event.key === 'Tab')) {
 			event.preventDefault();
 			void closeContextMenu(true);
@@ -511,20 +511,50 @@
 		}
 	}
 
-	function keyTitle(event: KeyboardEvent, note: NoteDraft): void {
+	let titleDraft = $state<{ key: string; value: string } | null>(null);
+	let pendingTitle: { key: string; title: string } | null = null;
+
+	function flushPendingTitle(): void {
+		if (!pendingTitle) return;
+		const { key, title } = pendingTitle;
+		pendingTitle = null;
+		onChange(key, { title });
+	}
+
+	function commitTitle(key: string, field: HTMLTextAreaElement): void {
+		if (titleDraft?.key !== key) return;
+		const note = notes.find((candidate) => candidate.key === key);
+		const title = titleDraft.value.trim().replace(/\s+/g, ' ');
+		titleDraft = null;
+		if (!note) return;
+		field.value = title || note.title;
+		if (title && title !== note.title) {
+			if (pointerSelecting) {
+				flushPendingTitle();
+				pendingTitle = { key, title };
+			} else onChange(key, { title });
+		}
+	}
+
+	function keyTitle(event: KeyboardEvent, key: string): void {
+		if (event.isComposing || event.keyCode === 229) return;
+		const field = event.currentTarget as HTMLTextAreaElement;
 		if (event.key === 'Enter') {
 			event.preventDefault();
-			(event.currentTarget as HTMLTextAreaElement).blur();
+			commitTitle(key, field);
+			field.blur();
 			editor?.focus();
-		}
-		if (event.key === 'Escape') {
-			(event.currentTarget as HTMLTextAreaElement).value = note.title;
-			(event.currentTarget as HTMLTextAreaElement).blur();
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			titleDraft = null;
+			field.value = notes.find((note) => note.key === key)?.title ?? '';
+			field.blur();
 		}
 	}
 </script>
 
-<svelte:window bind:innerWidth={viewportWidth} onkeydown={onWindowKeydown} onpointerdown={(event) => { pointerSelecting = true; closeViewMenu(event); }} onpointerup={() => (pointerSelecting = false)} onpointercancel={settleSearchFocus} onclick={settleSearchFocus} />
+<svelte:window bind:innerWidth={viewportWidth} onkeydown={onWindowKeydown} onpointerdown={(event) => { pointerSelecting = true; closeViewMenu(event); }} onpointerup={() => { pointerSelecting = false; setTimeout(flushPendingTitle, 0); }} onpointercancel={() => { settleSearchFocus(); flushPendingTitle(); }} onclick={() => { settleSearchFocus(); flushPendingTitle(); }} />
 
 <div
 	class="notebook-study"
@@ -747,15 +777,20 @@
 						</div>
 					{:else}
 						<label class="sr-only" for="writing-title">Note title</label>
-						<textarea
-							class="editable-title"
-							id="writing-title"
-							rows="2"
-							aria-label="Note title"
-							value={active.title}
-							oninput={(event) => onChange(active.key, { title: event.currentTarget.value })}
-							onkeydown={(event) => keyTitle(event, active)}
-						></textarea>
+						{#key active.key}
+							{@const titleKey = active.key}
+							<textarea
+								class="editable-title"
+								id="writing-title"
+								rows="2"
+								maxlength="200"
+								aria-label="Note title"
+								value={titleDraft?.key === titleKey ? titleDraft.value : active.title}
+								oninput={(event) => (titleDraft = { key: titleKey, value: event.currentTarget.value })}
+								onblur={(event) => commitTitle(titleKey, event.currentTarget)}
+								onkeydown={(event) => keyTitle(event, titleKey)}
+							></textarea>
+						{/key}
 					{/if}
 
 					{#if active.error}

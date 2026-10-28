@@ -50,6 +50,11 @@ No Obsidian/local-vault connector or two-way sync protocol in this task: explici
 - **Review acceptance:** verify resolved-version/account/session scoping; retain new-comment anchors and edited-mark identity; hidden margin stays inert and restores trigger focus; failed and pending saves survive navigation without duplicate submission; late success cannot clear another source's draft; explicit cancel remains final. Re-run consuming browser journeys, not only helper tests.
 - **Following checkpoints:** title draft/Enter-or-blur commit/Escape cancel (IME-safe; keep stable link identity); notebook-side source attachment using an existing supported article selection path (stop if this needs a reserved API seam); tab drag reorder with the current keyboard-operable tab strip retained. Review and gate each independently, not a single unreviewable parity patch.
 
+### Standing implementation brief — user-directed design quality
+- Every Terra/UI implementation brief must explicitly aim for Apple-like polish and Notion-like personalization. Conductor owns design direction; Terra asks for focused design feedback only when a real ambiguity or tradeoff arises, not for routine code choices.
+- Polish means precise geometry/alignment, restrained hierarchy, coherent control states and reliable keyboard, focus, touch and IME behavior. Verify affected interactions/geometry rather than claim quality from visual intent alone.
+- Personalization means consistent user-selected appearance and useful configuration with current account-backed appearance/device-local layout boundaries. Preserve saved choices; do not invent decorative settings, extra dependencies or a block-model redesign for this slogan.
+
 ### Next checkpoint definition — title commit/cancel
 - **Goal:** editing a title is a local text draft until Enter or blur. Escape restores the current accepted title and must not send a canceled PATCH. The body remains autosaved as before.
 - **Ownership:** Terra implements `NotebookSurface.svelte` and focused `notebook.e2e.ts` regressions; conductor reviews, verifies and records evidence. Keep this separate from source-comment preservation.
@@ -291,6 +296,12 @@ The study's last two source interactions, on product data. No backend change: at
 
 ## Artifacts
 
+### 2026-10-28 — title draft, commit and cancel
+- Terra implemented local title text owned by note identity; Enter/blur normalize and commit through the existing queue, Escape cancels without saving, blank titles restore the accepted value and the textarea has the existing API's 200-character limit. Body autosave, durable-id links, wrapping typography and saved personalization are unchanged.
+- Nine new notebook journeys (73→82) cover canceled-write absence, Enter/blur/reload, note targeting, body acknowledgments, failed save/user retry, id links and synthetic IME/narrow-pane ownership. Review reproduced composing Escape leaking to the window shortcut handler; the shared guard now leaves IME events untouched. Pointer-driven blur commits wait for click completion so timestamp sorting cannot move the intended library target mid-click.
+- Independent final proof: `conductor-accepted-full.log` has 223 Chromium journeys on each run, 621 units, 995 backend-harness passes / 6 skips, compiler 0 errors/warnings. All 82 notebook journeys pass in WebKit (`conductor-accepted-webkit.log`). Earlier failing WebKit focus comparisons were instrumented: newly inert textarea→body blur happened across browser round trips, not synchronously in the guarded composing handler. The corrected test focuses a visible pane control and compares focus immediately around dispatch; none of the pane/text/no-write/defaultPrevented assertions was removed.
+- Logs/reports: `harness-local/scratch/notebook-titles/`. Captures: `340c3f88` (premature autosave), `a39add95`/`dbb98ad8` (pointer/blur sort), `22e1ef9e`/`a89b6b69` (IME propagation), `5228af33`/`7dd2fa28` (WebKit timing), `7181095b` (independent accepted proof). Real IME, an active-key transition genuinely without DOM blur and backend duplicate-title UI recovery are not independently qualified by the synthetic/503 tests.
+
 ### 2026-10-28 — source-comment drafts survive reference navigation
 - Terra implemented a workspace-owned, resolved-version-scoped `SourceDraft`, passed through the margin/source host into the shared reader. The hidden margin remains mounted, hidden and inert; the account-keyed boundary discards the workspace on identity change. Drafts are session-only, not reload recovery or annotation autosave.
 - `notebook.e2e.ts`: 11 new product journeys (62→73) cover new/edited drafts, version separation and same-version entry aliases, explicit cancellation, delayed create/edit/delete, failed retry, no duplicate submit, hidden focus behavior and kept-pin refresh after deletion. Review reproduced a stale deleted annotation in a reopened reader; version-scoped transient write/deletion overlays now reconcile late completions and retire after a subsequent successful load.
@@ -445,6 +456,12 @@ The study's last two source interactions, on product data. No backend change: at
 - No PR requested; the checkpoint commit carries this task and the study.
 
 ## Claims
+- kind: command_ran
+command: make verify-full
+result: pass — title checkpoint: 681 fast/995 full backend-harness passes, 6 skips; 621 frontend units; compiler 0 errors/warnings; 223 Chromium journeys on each run. Final accepted log: harness-local/scratch/notebook-titles/conductor-accepted-full.log.
+- kind: command_ran
+command: cd frontend && npx playwright test tests/notebook.e2e.ts --browser=webkit --workers=1
+result: pass — all 82 notebook journeys; final accepted log: harness-local/scratch/notebook-titles/conductor-accepted-webkit.log. Earlier failing WebKit log is retained separately, not counted as passing proof.
 - kind: command_ran
 command: make verify-full
 result: pass — source-draft checkpoint: 681 fast/995 full backend-harness passes, 6 skips; 621 frontend units; compiler 0 errors/warnings; 214 Chromium journeys on each of the two browser runs. Log: harness-local/scratch/notebook-drafts/conductor-full.log.
@@ -628,14 +645,14 @@ result: pass — no generated drift, seam recalls satisfied and no whitespace er
   evidence: noteLinks.backlinks drives the Links tab and the study's own reference list; journeys prove nested links + Back retrace, “Edit this note” switches deliberately, a deleted note shows “no longer available”, and a late kept-response for the previous note cannot repopulate the Links section (identity-keyed results, abortable effect).
 ## Blockers
 - Six shared-study failures across annotation-kinds, comments (×2) and recovery (×3) predate this branch: the same six fail on stashed HEAD (2026-10-28 re-proof; the comments pair was proved separately on 2026-10-27).
-- Repository gate cleared on 2026-10-28: source-draft checkpoint `make verify-full` passes with 214 Chromium journeys on each run. Independently reran `make docs-drift`: exit 0, no generated drift. Docker boot remains CI-only; these local results are not a fresh CI run.
+- Repository gate cleared on 2026-10-28: title checkpoint `make verify-full` passes with 223 Chromium journeys on each run. Independently reran `make docs-drift`: exit 0, no generated drift. Docker boot remains CI-only; these local results are not a fresh CI run.
 - Parked notebook checks: 11 remain skipped in `notebook.study.ts`, down from 13. Separately, `comments.study.ts` has 2 failures that predate the notebook surface (keyboard annotation, a missing Undo button), proved by re-running on HEAD with the work stashed. Two were re-armed on 2026-10-27: the pin case was a lazy test locator, not a defect, and the keyboard-removal case already passed. Of the 11, ten fail with named causes and one skips internally.
 - Fresh standalone privacy scrub: exit 1 with 15 baseline findings in five files. HEAD/index/worktree blob hashes are identical for every reported file; none is changed by this checkpoint. The current `make verify-full` does not invoke this standalone scrub. Public-push clearance remains blocked until these findings are reviewed/cleaned; no push or PR was requested or attempted. Capture `9992de3c` records the unresolved result.
 - Firefox, real touch/IME and screen readers need manual checks. Product journeys use the stand-in API through real SvelteKit proxies; backend tests independently pass. A live account end-to-end check and full study behavior parity remain outstanding.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS. Source-comment drafts now survive ordinary reference navigation, including pending/failed requests and late deletion. Final full gate: 621 units, 214 Chromium journeys on each run (including 73 notebook journeys), 995 backend/harness passes with 6 skips, compiler 0 errors/warnings; all 73 notebook journeys separately pass in WebKit. The 8 shared-reader checks pass; six broader shared-study failures remain the previously proved baseline, not relabelled green. TASK-DK0062 remains deliberately BLOCKED. Not READY_FOR_REVIEW for the full-study request: concrete gaps remain below; no push or PR.
-- **Next action:** Terra implements title draft/commit/Escape cancel against the definition above, then notebook-side attachment using an actual supported article selector and tab drag reordering. Do not transplant fixture articles/title-valued source identity or invent a new backend seam without review. ADR-0027 remains a proposed API draft for human review. Live mounted account-id change, Firefox, physical touch/IME, assistive technology and personal-account checks remain unverified.
+- **Current state:** IN_PROGRESS. Source-comment preservation and title draft/commit/Escape cancel are verified checkpoints. Final full gate: 621 units, 223 Chromium journeys on each run (including 82 notebook journeys), 995 backend/harness passes with 6 skips, compiler 0 errors/warnings; all 82 notebook journeys separately pass in WebKit. The prior 8 shared-reader checks passed; six broader shared-study failures remain the previously proved baseline, not relabelled green. TASK-DK0062 remains deliberately BLOCKED. Not READY_FOR_REVIEW for the full-study request: source attachment and tab drag reorder remain; no push or PR.
+- **Next action:** plan notebook-side attachment using an actual supported article selector, then Terra implements it and tab drag reordering. Do not transplant fixture articles/title-valued source identity or invent a new backend seam without review. ADR-0027 remains a proposed API draft for human review. Live mounted account-id change, Firefox, physical touch/IME, assistive technology and personal-account checks remain unverified.
 - **PR:** not requested
 - **Merge commit:** none
 
