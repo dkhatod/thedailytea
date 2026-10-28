@@ -198,6 +198,157 @@ test('typing [[ offers the reader their own notes', async ({ page, baseURL, requ
 	expect((await stored.json()).body).toContain('[[Walking makes room for thought]]');
 });
 
+for (const width of [390, 1024, 1440]) {
+	test(`paper settings and reading scale are reachable at ${width}px`, async ({ page, baseURL }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await openReader(page, baseURL);
+		const settings = page.getByRole('button', { name: 'Reader settings', exact: true });
+		const box = await settings.boundingBox();
+		expect(box).not.toBeNull();
+		expect(box!.x).toBeGreaterThanOrEqual(0);
+		expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+		await settings.click();
+		const preferences = page.getByRole('dialog', { name: 'Reading preferences' });
+		await preferences.getByRole('button', { name: 'Newsprint', exact: true }).click();
+		await expect(preferences.getByRole('button', { name: 'Newsprint', exact: true })).toHaveAttribute('aria-pressed', 'true');
+		await preferences.getByRole('button', { name: 'Bright', exact: true }).click();
+		await preferences.getByRole('button', { name: 'Close settings', exact: true }).click();
+		const scale = page.getByLabel('Current reading scale');
+		await expect(scale).toBeVisible();
+		await expect(scale).toHaveText('Fit');
+		await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+		await expect(scale).toHaveText(/^\d+%$/);
+		await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+		await expect(scale).toHaveText('Fit');
+		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+		await page.locator('.reader-bar').screenshot({ path: `test-results/reader-fit-${width}.png`, animations: 'disabled' });
+	});
+
+	test(`notebook settings and panes remain usable at ${width}px`, async ({ page, baseURL, request }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await request.post(`${FAKE_API}/v1/notes`, {
+			headers: { cookie: 'tdt_session=x' },
+			data: { title: 'A desk that fits', body: '**Keep writing.**' }
+		});
+		await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+		await page.goto(EDITION, { waitUntil: 'networkidle' });
+		await page.getByRole('link', { name: 'Notebook' }).click();
+		await expect(page.getByRole('link', { name: '← Paper' })).toBeVisible();
+
+		const library = page.getByRole('button', { name: 'Notes library', exact: true });
+		const margin = page.getByRole('button', { name: 'Reference margin', exact: true });
+		await expect(library).toHaveAttribute('aria-pressed', String(width >= 1280));
+		await expect(margin).toHaveAttribute('aria-pressed', String(width > 900));
+		if (width < 1280) {
+			await library.click();
+			const search = page.getByPlaceholder('Search notes…');
+			await search.focus();
+			await page.keyboard.press('Control+k');
+			await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(page.getByRole('dialog', { name: 'Command palette' })).toHaveCount(0);
+			await expect(library).toHaveAttribute('aria-pressed', 'true');
+			await expect(search).toBeFocused();
+		}
+		await page.getByRole('button', { name: 'Open A desk that fits' }).click();
+		if (width < 1280) {
+			await expect(library).toHaveAttribute('aria-pressed', 'false');
+			await expect(page.getByLabel('Note title')).toBeFocused();
+		}
+		await expect(page.getByLabel('Note title')).toBeVisible();
+		if (width > 900) await margin.click();
+		await margin.click();
+		await expect(page.getByRole('region', { name: 'Reference margin' })).toBeVisible();
+		await page.getByRole('button', { name: 'Close reference margin' }).click();
+		await expect(margin).toBeFocused();
+		await expect(page.getByRole('region', { name: 'Reference margin' })).toHaveCount(0);
+
+		const settings = page.getByLabel('Settings', { exact: true });
+		await settings.click();
+		const menu = page.locator('.view-menu');
+		await menu.getByRole('button', { name: 'Slate', exact: true }).click();
+		await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
+		await menu.getByRole('button', { name: 'Compact', exact: true }).click();
+		await expect(page.locator('.notebook-study')).toHaveAttribute('data-density', 'compact');
+		await expect(menu).toHaveAttribute('open', '');
+		await page.keyboard.press('Escape');
+		await expect(menu).not.toHaveAttribute('open', '');
+		await expect(settings).toBeFocused();
+		await settings.click();
+		await page.locator('.writing-footer').click();
+		await expect(menu).not.toHaveAttribute('open', '');
+
+		await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+		await expect(page.getByRole('button', { name: 'Markdown source', exact: true })).toHaveAttribute('aria-pressed', 'true');
+		await page.reload({ waitUntil: 'networkidle' });
+		await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
+		await expect(page.locator('.notebook-study')).toHaveAttribute('data-density', 'compact');
+		await expect(page.getByRole('button', { name: 'Markdown source', exact: true })).toHaveAttribute('aria-pressed', 'true');
+		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+		await settings.click();
+		await page.screenshot({ path: `test-results/notebook-settings-${width}.png`, animations: 'disabled' });
+	});
+}
+
+test('personalizes the writing surface and remembers the desktop workspace', async ({ page, baseURL, request }) => {
+	await request.post(`${FAKE_API}/v1/notes`, {
+		headers: { cookie: 'tdt_session=x' },
+		data: { title: 'My workspace', body: 'A quiet place to write.' }
+	});
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	const divider = page.getByRole('slider', { name: 'Resize the margin' });
+	await divider.press('ArrowRight');
+	await expect(divider).toHaveAttribute('aria-valuenow', '400');
+	await page.getByLabel('Settings', { exact: true }).click();
+	await page.getByRole('group', { name: 'Accent', exact: true }).getByRole('button', { name: 'Sage' }).click();
+	await page.getByRole('group', { name: 'Writing font', exact: true }).getByRole('button', { name: 'Sans' }).click();
+	await page.getByLabel('Text size', { exact: true }).selectOption('22');
+	await page.getByRole('button', { name: 'Full width', exact: true }).click();
+	const surface = page.locator('.notebook-study');
+	await expect(surface).toHaveAttribute('data-accent', 'sage');
+	await expect(surface).toHaveAttribute('data-font', 'sans');
+	await expect(surface).toHaveAttribute('data-width', 'full');
+	await expect(page.locator('.cm-content')).toHaveCSS('font-size', '22px');
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Notes library', exact: true }).click();
+	await page.getByRole('button', { name: 'Reference margin', exact: true }).click();
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(surface).toHaveAttribute('data-font', 'sans');
+	await expect(surface).toHaveAttribute('data-accent', 'sage');
+	await expect(surface).toHaveAttribute('data-width', 'full');
+	await expect(page.getByRole('button', { name: 'Notes library', exact: true })).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.getByRole('button', { name: 'Reference margin', exact: true })).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.locator('.cm-content')).toHaveCSS('font-size', '22px');
+	expect(await surface.evaluate((node) => (node as HTMLElement).style.getPropertyValue('--margin-width'))).toBe('400px');
+	await page.getByRole('button', { name: 'Read note', exact: true }).click();
+	await expect(page.locator('.note-prose').first()).toHaveCSS('font-size', '22px');
+	await expect(page.locator('#writing-title')).toHaveCount(1);
+	await page.getByLabel('Settings', { exact: true }).click();
+	await page.getByRole('button', { name: 'Reset appearance', exact: true }).click();
+	await expect(surface).toHaveAttribute('data-font', 'serif');
+	await expect(surface).toHaveAttribute('data-width', 'focused');
+	await expect(surface).toHaveAttribute('data-accent', 'default');
+});
+
+test('optional appearance storage cannot block writing', async ({ page, baseURL, request }) => {
+	await request.post(`${FAKE_API}/v1/notes`, {
+		headers: { cookie: 'tdt_session=x' }, data: { title: 'Still writing' }
+	});
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.addInitScript(() => {
+		Storage.prototype.getItem = () => { throw new DOMException('Storage blocked', 'SecurityError'); };
+		Storage.prototype.setItem = () => { throw new DOMException('Storage blocked', 'SecurityError'); };
+	});
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByLabel('Markdown note').click();
+	await page.keyboard.type('Preferences are optional. My words are not.');
+	await expect(page.locator('[data-unsaved="0"]')).toHaveCount(1);
+	const stored = await request.get(`${FAKE_API}/v1/notes/note-1`, { headers: { cookie: 'tdt_session=x' } });
+	expect((await stored.json()).body).toBe('Preferences are optional. My words are not.');
+});
+
 test('read mode opens the note a [[link]] names', async ({ page, baseURL, request }) => {
 	const headers = { cookie: 'tdt_session=x', 'content-type': 'application/json' };
 	await request.post(`${FAKE_API}/v1/notes`, {

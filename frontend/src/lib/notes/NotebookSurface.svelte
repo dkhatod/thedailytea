@@ -9,9 +9,10 @@
 	 *
 	 * What differs from the study is where the data comes from: notes and their kept
 	 * material arrive from the API, and every edit goes through the optimistic queue
-	 * in `store.svelte.ts`. So this file holds no storage of its own — it renders and
-	 * it calls back.
+	 * in `store.svelte.ts`. Only appearance is browser-local; note content is never
+	 * stored here.
 	 */
+	import { onMount, tick } from 'svelte';
 	import NoteEditor from '../studies/notebook/NoteEditor.svelte';
 	import type { NoteEditorHandle } from '../studies/notebook/editorTypes';
 	import CommandPalette from '../studies/notebook/CommandPalette.svelte';
@@ -21,6 +22,8 @@
 	import type { KeptMaterial } from '../api/notes';
 	import { asStudyNote, patchFromStudy, tagsOf } from './adapter';
 	import type { NoteDraft } from './syncQueue';
+	import NotebookAppearance from './NotebookAppearance.svelte';
+	import { accentColor, defaultView, readView, writingFonts } from './preferences';
 
 	interface Props {
 		notes: NoteDraft[];
@@ -54,11 +57,88 @@
 	}: Props = $props();
 
 	let query = $state('');
-	let theme = $state<'light' | 'sepia' | 'night'>('light');
+	let view = $state(defaultView());
+	const theme = $derived(view.theme);
+	const density = $derived(view.density);
+	const sourceMode = $derived(view.sourceMode);
 	let rendered = $state(false);
-	let density = $state<'comfortable' | 'compact'>('comfortable');
 	let paletteOpen = $state(false);
+	let paletteReturnFocus: HTMLElement | null = null;
 	let editor = $state<NoteEditorHandle>();
+	let viewMenu = $state<HTMLDetailsElement>();
+	let libraryOpen = $state(true);
+	let marginOpen = $state(true);
+	let viewportWidth = $state(1440);
+	const libraryOverlay = $derived(viewportWidth < 1280);
+	const marginOverlay = $derived(viewportWidth <= 900);
+	let preferencesLoaded = $state(false);
+
+	onMount(() => {
+		try {
+			view = readView(localStorage.getItem('tdt-notebook-view'));
+		} catch {
+			// Appearance is optional. Blocked storage never blocks writing.
+		}
+		// Never restore an overlay across the writing on a narrow screen.
+		libraryOpen = window.innerWidth >= 1280 && (view.libraryOpen ?? true);
+		marginOpen = window.innerWidth > 900 && (view.marginOpen ?? true);
+		marginWidth = view.marginWidth;
+		preferencesLoaded = true;
+	});
+
+	$effect(() => {
+		if (!preferencesLoaded) return;
+		try {
+			localStorage.setItem('tdt-notebook-view', JSON.stringify({
+				...view,
+				libraryOpen: libraryOverlay ? view.libraryOpen : libraryOpen,
+				marginOpen: marginOverlay ? view.marginOpen : marginOpen,
+				marginWidth
+			}));
+		} catch {
+			// Note content is saved by the API queue, not by this optional preference.
+		}
+	});
+
+	function toggleLibrary(): void {
+		libraryOpen = !libraryOpen;
+		if (libraryOpen && marginOverlay) marginOpen = false;
+	}
+
+	function toggleMargin(): void {
+		marginOpen = !marginOpen;
+		if (marginOpen && marginOverlay) libraryOpen = false;
+	}
+
+	async function closePane(pane: 'library' | 'margin'): Promise<void> {
+		if (pane === 'library') libraryOpen = false;
+		else marginOpen = false;
+		await tick();
+		document.querySelector<HTMLButtonElement>(`button[aria-label="${pane === 'library' ? 'Notes library' : 'Reference margin'}"]`)?.focus();
+	}
+
+	async function focusWriting(): Promise<void> {
+		await tick();
+		document.getElementById('writing-title')?.focus();
+	}
+
+	function createNote(): void {
+		onCreate();
+		if (libraryOverlay) libraryOpen = false;
+		void focusWriting();
+	}
+
+	async function closePalette(): Promise<void> {
+		paletteOpen = false;
+		await tick();
+		if (paletteReturnFocus?.isConnected && !paletteReturnFocus.closest('[inert]')) paletteReturnFocus.focus();
+		else void focusWriting();
+		paletteReturnFocus = null;
+	}
+
+	function closeViewMenu(event: PointerEvent): void {
+		if (viewMenu?.open && event.target instanceof Node && !viewMenu.contains(event.target)) viewMenu.open = false;
+	}
 
 	// Which notes are open as tabs, and how the reader walked between them. The study
 	// keeps both; a notebook that forgets where you were reads as a viewer, not a desk.
@@ -134,6 +214,10 @@
 		}
 		if (!openKeys.includes(key)) openKeys = [...openKeys, key];
 		onSelect(key);
+		if (libraryOverlay && libraryOpen) {
+			libraryOpen = false;
+			void focusWriting();
+		}
 	}
 
 	function closeTab(key: string): void {
@@ -185,6 +269,15 @@
 		queueMicrotask(() => editor?.setSelectionRange(caret, caret));
 	}
 
+	function resizeMargin(event: KeyboardEvent): void {
+		const next = event.key === 'Home' ? 240 : event.key === 'End' ? 560
+			: event.key === 'ArrowLeft' ? marginWidth - 20
+				: event.key === 'ArrowRight' ? marginWidth + 20 : null;
+		if (next === null) return;
+		event.preventDefault();
+		marginWidth = Math.min(560, Math.max(240, next));
+	}
+
 	/** Drag the margin's edge. The page is never resized under the drag. */
 	function startDrag(event: PointerEvent): void {
 		const target = event.currentTarget as HTMLElement;
@@ -197,15 +290,27 @@
 		const end = () => {
 			target.removeEventListener('pointermove', move);
 			target.removeEventListener('pointerup', end);
+			target.removeEventListener('pointercancel', end);
 		};
 		target.addEventListener('pointermove', move);
 		target.addEventListener('pointerup', end);
+		target.addEventListener('pointercancel', end);
 	}
 
 	/** ⌘K, or Ctrl-K, opens the palette: one field for notes and commands. */
 	function onWindowKeydown(event: KeyboardEvent): void {
+		// The palette/editor owns keys it handled; Escape dismisses only one layer.
+		if (event.defaultPrevented) return;
+		if (event.key === 'Escape') {
+			if (viewMenu?.open) {
+				viewMenu.open = false;
+				viewMenu.querySelector('summary')?.focus();
+			} else if (marginOpen && marginOverlay) void closePane('margin');
+			else if (libraryOpen && libraryOverlay) void closePane('library');
+		}
 		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
 			event.preventDefault();
+			if (!paletteOpen) paletteReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 			paletteOpen = true;
 		}
 	}
@@ -223,12 +328,19 @@
 	}
 </script>
 
-<svelte:window onkeydown={onWindowKeydown} />
+<svelte:window bind:innerWidth={viewportWidth} onkeydown={onWindowKeydown} onpointerdown={closeViewMenu} />
 
 <div
 	class="notebook-study"
 	data-theme={theme}
 	data-density={density}
+	data-accent={view.accent}
+	data-font={view.font}
+	data-width={view.width}
+	style:--n-accent={accentColor(view)}
+	style:--notebook-writing-font={writingFonts[view.font]}
+	style:--notebook-writing-size="{view.size}px"
+	style:--notebook-page-width={view.width === 'focused' ? '720px' : 'none'}
 	style:--margin-width="{marginWidth}px"
 >
 	<div class="study-ribbon" data-unsaved={unsaved}>
@@ -247,28 +359,29 @@
 	</div>
 
 	<header class="notebook-bar">
+		{#if backHref}<a class="quiet" href={backHref}>← Paper</a>{/if}
 		<div class="bar-context">
-			{#if backHref}<a class="quiet" href={backHref}>← Paper</a>{/if}
 			<span class="brand">Notebook</span>
 			<span class="bar-divider" aria-hidden="true">|</span>
 			<span class="count">{notes.length} notes</span>
 		</div>
 		<div class="bar-tools">
-			<label class="quiet">
-				<span class="sr-only">Reader theme</span>
-				<select bind:value={theme}>
-					<option value="light">Light</option>
-					<option value="sepia">Sepia</option>
-					<option value="night">Night</option>
-				</select>
-			</label>
-			<label class="quiet">
-				<span class="sr-only">Density</span>
-				<select bind:value={density}>
-					<option value="comfortable">Comfortable</option>
-					<option value="compact">Compact</option>
-				</select>
-			</label>
+			<button class="bar-icon" aria-pressed={libraryOpen} aria-label="Notes library" title="Notes library" onclick={toggleLibrary}>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v15H4zM13 5h7v15h-7z" /></svg>
+			</button>
+			<button class="bar-icon" aria-pressed={marginOpen} aria-label="Reference margin" title="Reference margin" onclick={toggleMargin}>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14" /></svg>
+			</button>
+			<details class="view-menu" bind:this={viewMenu}>
+				<summary aria-label="Settings" title="Settings">
+					<svg viewBox="0 0 24 24" aria-hidden="true"
+						><path
+							d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.6H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 16.9 4.7l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
+						/></svg
+					>
+				</summary>
+				<NotebookAppearance bind:view />
+			</details>
 			<button
 				type="button"
 				class="bar-icon"
@@ -284,12 +397,14 @@
 		</div>
 	</header>
 
-	<div class="notebook-workspace library-open margin-open">
-		<nav class="library-panel" aria-label="Note library">
+	<div class={['notebook-workspace', { 'library-open': libraryOpen, 'margin-open': marginOpen }]}>
+		{#if libraryOpen}
+		<nav class="library-panel" aria-label="Note library" inert={marginOpen && marginOverlay}>
 			<div class="panel-heading">
 				<div>
 					<h2>All notes <span>{visible.length}</span></h2>
 				</div>
+				<button class="icon-button" aria-label="Close library" onclick={() => closePane('library')}>×</button>
 			</div>
 			<div class="search-area">
 				<div class="search-row">
@@ -302,7 +417,7 @@
 			{#if searchProblem}
 				<p class="search-error" role="alert">{searchProblem}</p>
 			{/if}
-			<button class="new-note" aria-label="New note" onclick={onCreate}>＋ New note</button>
+			<button class="new-note" aria-label="New note" onclick={createNote}>＋ New note</button>
 			<div class="library-list">
 				{#each visible as note (note.key)}
 					<div class="library-row" class:selected={note.key === activeKey}>
@@ -325,8 +440,9 @@
 				{/each}
 			</div>
 		</nav>
+		{/if}
 
-		<main class="writing-panel" id="writing-panel">
+		<main class="writing-panel" id="writing-panel" inert={(libraryOpen && libraryOverlay) || (marginOpen && marginOverlay)}>
 			{#if active}
 				<div class="note-bar">
 					<div class="tab-history" role="group" aria-label="Note history">
@@ -359,11 +475,14 @@
 								</div>
 							{/if}
 						{/each}
-						<button class="note-tab-add" aria-label="New note" title="New note" onclick={onCreate}
+						<button class="note-tab-add" aria-label="New note" title="New note" onclick={createNote}
 							>＋</button
 						>
 					</div>
 					<div class="writing-tools">
+						<button class="mode-toggle" aria-pressed={sourceMode} aria-label="Markdown source" title={sourceMode ? 'Back to Live Preview' : 'Show Markdown source'} disabled={rendered} onclick={() => (view.sourceMode = !sourceMode)}>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16" /></svg>
+						</button>
 						<button
 							type="button"
 							class="quiet"
@@ -375,10 +494,10 @@
 				</div>
 
 				<div class="writing-scroll">
+					<div class="writing-document">
 					{#if rendered}
 						<h1 id="writing-title" tabindex="-1">{active.title || 'Untitled note'}</h1>
 						<div class="note-preview">
-							<h3>{active.title || 'Untitled note'}</h3>
 							<!-- The study's reader: inline marks, and `[[links]]` that open the
 							     note they name, with a preview on hover. -->
 							<NoteText
@@ -422,7 +541,7 @@
 							<NoteEditor
 								noteId={active.key}
 								value={active.body}
-								sourceMode={false}
+								{sourceMode}
 								onChange={(value) => onChangeBody(active.key, value)}
 								onReady={(handle) => (editor = handle)}
 							/>
@@ -438,6 +557,7 @@
 								{/each}
 							</div>
 						{/if}
+					</div>
 					</div>
 				</div>
 
@@ -463,16 +583,23 @@
 			{/if}
 		</main>
 
+		{#if marginOpen}
 		<aside class="margin-pane" role="region" aria-label="Reference margin">
 			<div
 				class="margin-divider"
-				role="separator"
-				aria-orientation="vertical"
+				role="slider"
+				tabindex="0"
+				aria-orientation="horizontal"
 				aria-label="Resize the margin"
+				aria-valuemin={240}
+				aria-valuemax={560}
+				aria-valuenow={marginWidth}
+				onkeydown={resizeMargin}
 				onpointerdown={startDrag}
 			></div>
 			<div class="margin-tabs" role="tablist" aria-label="Margin sections">
 				<button role="tab" aria-selected="true">Comments</button>
+				<button class="icon-button" aria-label="Close reference margin" onclick={() => closePane('margin')}>×</button>
 			</div>
 			<div class="margin-body">
 				{#if kept && (kept.marks.length > 0 || kept.sources.length > 0)}
@@ -509,16 +636,30 @@
 				{/if}
 			</div>
 		</aside>
+		{/if}
 	</div>
 
 	<CommandPalette
 		open={paletteOpen}
 		notes={studyNotes}
 		commands={[
-			{ label: 'New note', hint: 'Command', run: onCreate },
+			{ label: 'New note', hint: 'Command', run: createNote },
+			{ label: libraryOpen ? 'Hide notes library' : 'Show notes library', hint: 'Panel', run: toggleLibrary },
+			{ label: marginOpen ? 'Hide reference margin' : 'Show reference margin', hint: 'Panel', run: toggleMargin },
+			{ label: sourceMode ? 'Use Live Preview' : 'Show Markdown source', hint: 'Writing style', run: () => (view.sourceMode = !sourceMode) },
+			{ label: 'Theme: Paper', hint: 'Appearance', run: () => (view.theme = 'light') },
+			{ label: 'Theme: Sepia', hint: 'Appearance', run: () => (view.theme = 'sepia') },
+			{ label: 'Theme: Slate', hint: 'Appearance', run: () => (view.theme = 'night') },
 			{ label: rendered ? 'Edit the note' : 'Read the note', hint: 'Command', run: () => (rendered = !rendered) }
 		]}
-		onClose={() => (paletteOpen = false)}
+		onClose={closePalette}
 		onOpenNote={open}
 	/>
 </div>
+
+<style>
+	.writing-document { width: 100%; max-width: var(--notebook-page-width); margin-inline: auto; }
+	.writing-document > h1 { margin: 0 0 24px; font: 600 clamp(27px, 2.6vw, 42px)/1.14 var(--notebook-writing-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
+	.writing-document .editable-title { font-family: var(--notebook-writing-font); }
+	.margin-tabs .icon-button { margin-left: auto; }
+</style>

@@ -127,6 +127,13 @@ No backend/schema/API changes, production notebook persistence, external editor 
 - Method: browser regression first at desktop/narrow widths, checking icon-only text, title/name, order beside comments where visible, keyboard activation and unchanged return/draft behaviour; then a small conditional markup move using current button/icon styling and a derived notebook-navigation predicate. No new dependency or public prop.
 - Independent proof/restated ask: watch the new regression fail before changing Svelte, then run focused Chromium/WebKit, compiler, units/build, official Svelte autofixer, active diagnostics and the full repository gate. Inspect actual desktop/narrow controls. Implement exactly the icon move with tooltip and unchanged navigation, not a broader handoff redesign. The eight mockup-only checks remain separate historical evidence, not proof of this implementation.
 
+### Approved follow-up — restore controls, then personalize the workspace
+- Professional treatment: distinguish fixed newspaper zoom from reflowable notebook typography; retain the study's visual identity, correct narrow-screen pane occlusion, and make optional preferences safe under corrupt/blocked storage. Do not claim study parity from shared CSS.
+- Raw material: user's missing settings/Fit report and explicit selection of Appearance and workspace; ReaderBar's sub-600px hidden scale readout; NotebookStudy's pane controls; actual account-backed NotebookSurface and its browser journeys.
+- Method: failing browser regression before fixes, reuse study controls/tokens, native details for the settings menu, bounded typed browser-local preferences for theme/accent/font/size/width/panes; no new dependencies or editor model. Polish means consistent control sizing, focus restoration, stable readable widths, truthful save feedback, and mobile usability.
+- Independent proof: assert Fit/percentage changes and reachable settings at narrow/tablet/desktop widths, reload preference persistence, keyboard/outside-click dismissal, no horizontal overflow; compiler, units, Svelte autofixer, Chromium/WebKit checks, and repository gates. Firefox remains manual.
+- Restated request: restore the missing settings and scale visibility, then add notebook-only appearance/workspace personalization with Apple-like care. Preserve immutable composed paper typography. Blocks, covers/icons, full article/comment/reference integration, and vault work are not implied by this selection.
+
 ## Progress
 - 2026-10-25: User explicitly selected a Svelte UI study with checkpoint commits. Created a dedicated branch from detached HEAD; existing untracked HTML studies excluded.
 - Integration investigation: real ArticleReader owns modal focus and history. Added optional host header actions/back label with unchanged production defaults; reference text uses a separate study view. Tool-call allowance extended before exhaustion to cover SvelteKit 3/LSP compatibility investigation and desktop/narrow cross-engine verification.
@@ -221,6 +228,13 @@ The requester chose the product surface over the study, and an optimistic write 
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
+
+### 2026-10-28 — product controls and appearance/workspace personalization
+- `frontend/src/lib/notes/NotebookAppearance.svelte`, `preferences.ts`, `preferences.test.ts`: a bounded, typed, browser-local appearance panel with Paper/Sepia/Slate, theme/blue/sage/plum accent, serif/sans/mono writing, 15–25px text, focused/full width, density and reset. Restores desktop pane visibility and margin width; invalid or blocked storage cannot block account-backed writing. No note content enters this storage.
+- `NotebookSurface.svelte`: restored settings gear, library/margin toggles and close controls, responsive overlays/inertness, raw-source mode and palette actions. Return control remains visible on narrow screens. Closing a pane/palette restores focus; selecting/creating from an overlay focuses writing. Escape respects handled events; margin resizing is keyboard-accessible. Removed duplicate read-mode title.
+- `NoteEditor.svelte`, `NoteText.svelte`: optional inherited font/size variables, with existing study defaults when absent. `ReaderBar.svelte`: mobile Fit/percentage readout remains visible, with bounded/wrapping controls. Fixed newspaper text is unchanged.
+- `frontend/tests/notebook.e2e.ts`: 15 journeys, including 390/1024/1440px settings/panes/Fit, percentage zoom feedback, preference round-trip, keyboard width/focus, single-layer Escape and blocked-storage writing. Screenshots under ignored `frontend/test-results/notebook-settings-*.png` and `reader-fit-*.png` were inspected at desktop/narrow widths.
+- Read-only parity audit `03bfac7e-b06d-4ac7-af5c-06f0b77bbc2e` inventories missing behavior. Review `ce0583fc-18e3-48d8-b1ae-6059f75ee1ed` found two focus/Escape defects; regressions demonstrated the issue before the fixes, then passed. Remaining study gaps are functionality, not cosmetic extras.
 ### Workflow scope correction
 - User clarified that newspaper→reader and the existing notebook are settled. Explore only reader→existing-notebook entry, context transfer and return. The standalone attempt incorrectly recreated already-designed screens and was stopped before review. Its file, docs/mockups/study-reading-writing.html, is now only a paused notice, not a workflow decision artifact. No app implementation or canonical notebook design changed; no functional/visual qualification is claimed for the discarded attempt.
 
@@ -318,7 +332,16 @@ The requester chose the product surface over the study, and an optimistic write 
 - No PR requested; the checkpoint commit carries this task and the study.
 
 ## Claims
-<!-- Current evidence; older checkpoint results remain historical artifacts above. -->
+<!-- Chronological evidence; the latest 2026-10-28 gate supersedes earlier counts, not earlier study skips. -->
+- kind: command_ran
+  command: make verify-full
+  result: pass — 681 fast backend/harness tests; 963 full backend/harness passed, 6 skipped; 563 frontend units across 58 files; 156 Chromium browser tests passed on each of the target's two runs; zero Svelte errors/warnings; 5 import contracts. Docker boot and OpenAPI drift are CI jobs per the current Makefile, not executed by this local target.
+- kind: command_ran
+  command: cd frontend && npx playwright test tests/notebook.e2e.ts --browser=webkit
+  result: pass — 15 focused product journeys. Chromium coverage is from the full gate. Firefox is not qualified.
+- kind: criterion_met
+  criterion: Product notebook appearance and workspace controls are usable without changing immutable composed-paper text
+  evidence: Browser assertions cover Fit→percentage→Fit at 390/1024/1440px; preferences and desktop margin width survive reload; blocked optional storage still allows a note save through real SvelteKit proxies to the stand-in API. Keyboard checks guard overlay selection focus, single-layer Escape, settings dismissal and slider resizing.
 - kind: command_ran
   command: cd frontend && npm run check
   result: pass — zero errors and warnings
@@ -395,14 +418,14 @@ The requester chose the product surface over the study, and an optimistic write 
   criterion: A reader can keep a passage from the reader view and find it in the notebook
   evidence: tests/notebook.e2e.ts opens the story, opens the notes panel, clicks Keep, names a note, and finds the quote in /notes; the mock store is shared, so the keep write and the notebook read cannot disagree.
 ## Blockers
-- Repository gate: `make verify-fast` and `make docs-drift` pass end to end. `make docs` passes too, now that `docs-validate` runs the tests that exist. `make verify-full` has not been re-run since the notes backend landed (it adds Vitest, Playwright and Docker boot; the OpenAPI drift check is verified separately and clean).
+- Repository gate cleared on 2026-10-28: `make verify-full` passes. This local target runs backend/harness tests, frontend compiler/units and Chromium e2e twice; it explicitly delegates Docker boot and OpenAPI drift to CI. The earlier `make docs-drift` result is historical, not a fresh CI run.
 - Parked notebook checks: 11 remain skipped in `notebook.study.ts`, down from 13. Separately, `comments.study.ts` has 2 failures that predate the notebook surface (keyboard annotation, a missing Undo button), proved by re-running on HEAD with the work stashed. Two were re-armed on 2026-10-27: the pin case was a lazy test locator, not a defect, and the keyboard-removal case already passed. Of the 11, ten fail with named causes and one skips internally.
 - Earlier scrub findings remain historical, not current public-push clearance; no push or PR was requested.
-- Firefox, real touch/IME and screen readers need manual checks. Production notebook/editor/search/sync qualification remains outside this development-only study.
+- Firefox, real touch/IME and screen readers need manual checks. Product journeys use the stand-in API through real SvelteKit proxies; backend tests independently pass. A live account end-to-end check and full study behavior parity remain outstanding.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS. The study is implemented and committed on `study/reader-notebook`: one shared `CommentCard`, an icon-only Notebook control beside the reader's comments toggle, a comment that cannot be empty, and the vault/property/source work recorded above. Behind it, notes now exist as schema, repository, service and `/v1/notes` routes; the study itself still writes to browser storage, so the frontend is not wired to them yet. The repository gate passes. `notebook.study.ts` reports 21 passed / 10 skipped / 0 failed, every skip named.
-- **Next action:** re-point the seven stale oracles and gone selectors (1, 6, 7, 8, 9, 10, 11), then the two duplicate `Edit comment` locators (3, 4) and the caret read (5). Understand the internal skip in 12 before calling it passing. Do not re-point a check onto a selector that does not exist: a bare highlight has no delete affordance in a comments-only margin.
+- **Current state:** IN_PROGRESS. The controls/personalization follow-up is implemented and verified by `make verify-full` plus 15 focused WebKit journeys. Product `/notes` is account-backed and now has safe browser-local appearance/workspace controls; mobile composed-paper Fit/percentage feedback is visible. Full study parity is NOT implemented: source reading, complete comment cards/browsing, note references, backlinks, advanced library/navigation and product vault workflows remain. This is not READY_FOR_REVIEW for the user's full-study request.
+- **Next action:** connect the reference margin to the actual source/comment data, preserving writing and source identity. The kept payload alone omits comment/article text; integrate the existing annotation API and establish article-loading provenance instead of implying the backend cannot support comments. Related-note/source lists also need per-note relationships: do not give every adapted note the active note's kept sources. User requested Apple-like care and approved appearance/workspace personalization; do not replace the editor with Notion blocks or add icons/covers without a new decision.
 - **PR:** not requested
 - **Merge commit:** none
 
@@ -414,8 +437,10 @@ cd frontend && npm run test:unit -- --run
 cd frontend && npx playwright test --config=playwright.study.config.ts notebook-refinement.study.ts notebook-polish.study.ts notebook-source-themes.study.ts
 cd frontend && npx playwright test --config=playwright.study.config.ts --timeout=10000
 cd frontend && npm run build
-make verify-fast # passes; verify-full not re-run since the gate was cleared
+make verify-full # passed 2026-10-28; Docker boot and OpenAPI drift run in CI
 ```
+
+Current control/personalization diagnostics: active primary LSP probes cover eight changed paths, seven reported clean and the remaining stale new-module-resolution finding was dispositioned against the passing compiler/Vitest/full gate. The Svelte server also retained an obsolete one-argument adapter signature; the live adapter has two parameters and the project compiler is clean, so it is dispositioned false-positive, not patched around. Official Svelte autofixer reports no issues in all five changed components; existing history/bind:this/editor-sync suggestions were not expanded into an unrelated refactor. `git diff --check` passes.
 
 Previous margin-only diagnostics: active probes confirm the changed test file clean and retain one pre-existing CSS hidden-semantics important advisory. Actual Svelte check is0 errors/warnings and the build passes. No Svelte component changed in this slice.
 

@@ -142,8 +142,8 @@
 <div class={sourceMode ? 'note-editor source' : 'note-editor'} bind:this={host}></div>
 
 <style>
-	.note-editor { min-height: 20rem; height: 100%; font: 19px/1.8 'Source Serif 4', Georgia, serif; }
-	.note-editor.source { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 15px; }
+	.note-editor { min-height: 20rem; height: 100%; font: var(--notebook-writing-size, 19px)/1.8 var(--notebook-writing-font, 'Source Serif 4', Georgia, serif); }
+	.note-editor.source { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--notebook-writing-size, 15px); }
 	.note-editor :global(.cm-editor) { height: 100%; min-height: 20rem; background: transparent; color: inherit; font: inherit; }
 	.note-editor :global(.cm-scroller) { font: inherit; line-height: 1.8; overflow: auto; }
 	.note-editor :global(.cm-content) { padding: 16px 0 100px; caret-color: currentColor; font: inherit; }

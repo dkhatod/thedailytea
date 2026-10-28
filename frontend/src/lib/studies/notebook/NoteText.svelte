@@ -59,7 +59,7 @@
 {/if}
 
 <style>
-	.note-prose { font: 17px/1.8 'Source Serif 4', Georgia, serif; overflow-wrap: anywhere; }
+	.note-prose { font: var(--notebook-writing-size, 17px)/1.8 var(--notebook-writing-font, 'Source Serif 4', Georgia, serif); overflow-wrap: anywhere; }
 	p, ul, blockquote { margin: 0 0 1.2em; }
 	ul { padding-left: 1.3em; list-style: disc; }
 	h2, h3 { margin: 1.7em 0 .6em; font-size: 1.2em; font-weight: 600; line-height: 1.3; }
