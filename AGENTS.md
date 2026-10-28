@@ -1,6 +1,6 @@
 # AGENTS.md — The Daily Tea
 
-A finite, transparent, user-configured, self-hostable newspaper-style aggregator.
+A newspaper-style aggregator.
 Design: `docs/ARCHITECTURE.md`. Its §1 ranks the principles: Finite,
 Transparent, User-configured, Fail small, Self-hostable, Extensible, Lean.
 Use that order to settle tradeoffs.
