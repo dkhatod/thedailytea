@@ -20,6 +20,7 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
+{#if page.url.pathname !== '/login'}
 <Mastbar inert={page.url.pathname === '/home' && weather.delivering}>
 	{#snippet weatherControl()}
 		{#if page.url.pathname === '/home'}
@@ -27,6 +28,7 @@
 		{/if}
 	{/snippet}
 </Mastbar>
+{/if}
 <div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'}>
 	{@render children()}
 </div>
