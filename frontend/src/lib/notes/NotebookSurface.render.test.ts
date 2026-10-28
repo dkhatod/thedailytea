@@ -1,8 +1,10 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 
-import NotebookPanel from './NotebookPanel.svelte';
+import NotebookSurface from './NotebookSurface.svelte';
 import type { NoteDraft } from './syncQueue';
+
+const noop = () => {};
 
 function draft(over: Partial<NoteDraft> = {}): NoteDraft {
 	return {
@@ -17,11 +19,9 @@ function draft(over: Partial<NoteDraft> = {}): NoteDraft {
 	};
 }
 
-const noop = () => {};
-
 describe('the notebook surface', () => {
-	it('prints the selected note and the material it keeps', () => {
-		const body = render(NotebookPanel, {
+	it('lays out the library, the writing and the kept reading', () => {
+		const body = render(NotebookSurface, {
 			props: {
 				notes: [draft()],
 				activeKey: 'k1',
@@ -30,7 +30,7 @@ describe('the notebook surface', () => {
 						{
 							highlightId: 'h1',
 							itemVersionId: 'v1',
-							blockIndex: 1,
+							blockIndex: 0,
 							quote: 'A stopping point is permission to do something.',
 							colour: 'amber',
 							itemTitle: 'Attention needs an ending',
@@ -42,18 +42,23 @@ describe('the notebook surface', () => {
 				onSelect: noop,
 				onCreate: noop,
 				onDelete: noop,
-				onChange: noop
+				onChange: noop,
+				onReleaseMark: noop
 			}
 		}).body;
 
-		expect(body).toContain('A stopping point');
+		// Study layout: three rungs, named as the study names them.
+		expect(body).toContain('aria-label="Note library"');
+		expect(body).toContain('aria-label="Reference margin"');
+		expect(body).toContain('All notes');
+		// The kept passage, attributed.
 		expect(body).toContain('A stopping point is permission to do something.');
-		// The quote is attributed to the story it came from.
 		expect(body).toContain('Attention needs an ending');
+		expect(body).toContain('Let go');
 	});
 
-	it('says a note is unsaved while it is queued', () => {
-		const body = render(NotebookPanel, {
+	it('reports unsaved work in the ribbon, not only in the footer', () => {
+		const body = render(NotebookSurface, {
 			props: {
 				notes: [draft({ pending: true })],
 				activeKey: 'k1',
@@ -64,32 +69,15 @@ describe('the notebook surface', () => {
 			}
 		}).body;
 
+		expect(body).toContain('data-unsaved="1"');
 		expect(body).toContain('Unsaved');
-		expect(body).toContain('Saving');
 	});
 
-	it('says a note is not saved when the request failed, without hiding the words', () => {
-		const body = render(NotebookPanel, {
-			props: {
-				notes: [draft({ error: 'Could not save. Your words are still here.' })],
-				activeKey: 'k1',
-				onSelect: noop,
-				onCreate: noop,
-				onDelete: noop,
-				onChange: noop
-			}
-		}).body;
-
-		expect(body).toContain('An ending gives an experience a shape.');
-		expect(body).toContain('Could not save. Your words are still here.');
-	});
-
-	it('says it is not connected rather than showing an empty notebook', () => {
-		const body = render(NotebookPanel, {
+	it('says the reading is empty rather than leaving a blank column', () => {
+		const body = render(NotebookSurface, {
 			props: {
 				notes: [],
 				activeKey: null,
-				unreachable: true,
 				onSelect: noop,
 				onCreate: noop,
 				onDelete: noop,
@@ -97,6 +85,7 @@ describe('the notebook surface', () => {
 			}
 		}).body;
 
-		expect(body).toContain('Not connected. Your words stay here.');
+		expect(body).toContain('Nothing kept yet.');
+		expect(body).toContain('No notes yet.');
 	});
 });

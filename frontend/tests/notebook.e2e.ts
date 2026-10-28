@@ -19,7 +19,7 @@ async function openReader(page: Page, baseURL: string | undefined): Promise<void
 	await expect(page.locator('.placed-sheet').first()).toBeVisible();
 }
 
-test('a note written in the notebook survives a reload', async ({ page, baseURL }) => {
+test('a note written in the notebook survives a reload', async ({ page, baseURL, request }) => {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 
 	// The reader bar's link carries a visible label, so the test walks the road a
@@ -27,23 +27,29 @@ test('a note written in the notebook survives a reload', async ({ page, baseURL 
 	await page.goto(EDITION, { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: 'Notebook' }).click();
 	await expect(page).toHaveURL(/\/notes$/);
-	await expect(page.locator('.empty')).toHaveText('No notes yet.');
+	// The margin has its own empty copy, so name the library's.
+	await expect(page.locator('.library-panel .empty-copy')).toHaveText('No notes yet.');
 
 	await page.getByRole('button', { name: 'New note' }).click();
 	await page.getByLabel('Note title').fill('Main Street parking');
-	await page.getByLabel('Note body').fill('Parking moves behind the library in January.');
+	// The writing area is the study's live-preview editor, so text goes in through it.
+	await page.getByLabel('Markdown note').click();
+	await page.keyboard.type('Parking moves behind the library in January.');
 
 	// The notebook saves on a pause in typing, so wait for the queue's own report
 	// rather than sleeping.
-	await expect(page.locator('.status.unsaved')).toHaveCount(0);
+	await expect(page.locator('[data-unsaved="0"]')).toHaveCount(1);
 
 	// A reload is answered by the server load, which reads the same stand-in store:
 	// this proves the save landed rather than merely staying on screen.
 	await page.reload({ waitUntil: 'networkidle' });
-	await expect(page.getByRole('button', { name: 'Main Street parking' })).toBeVisible();
-	await expect(page.getByLabel('Note body')).toHaveValue(
-		'Parking moves behind the library in January.'
-	);
+	await expect(page.getByRole('button', { name: 'Open Main Street parking' })).toBeVisible();
+	// The body is the server's business: asking the stand-in proves the save carried
+	// it, where reading the editor would only prove the editor still has it.
+	const stored = await request.get(`${FAKE_API}/v1/notes/note-1`, {
+		headers: { cookie: 'tdt_session=x' }
+	});
+	expect((await stored.json()).body).toBe('Parking moves behind the library in January.');
 });
 
 test('a passage kept from the reader is waiting in the notebook', async ({ page, baseURL }) => {
@@ -98,7 +104,7 @@ test('a passage kept from the reader is waiting in the notebook', async ({ page,
 	// The notebook is rendered from the server's copy of the same store the picker
 	// wrote to, so the kept quote has to be there on the first paint.
 	await page.goto('/notes', { waitUntil: 'networkidle' });
-	await expect(page.getByRole('button', { name: 'Attention' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Open Attention' })).toBeVisible();
 	const kept = page.getByRole('region', { name: 'Kept from the reading' });
 	await expect(kept.locator('blockquote').first()).toContainText('The Town Council voted 5–2');
 

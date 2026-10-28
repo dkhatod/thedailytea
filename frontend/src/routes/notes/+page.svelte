@@ -9,7 +9,10 @@
 	import { untrack } from 'svelte';
 	import { loadKept, unkeepMark, unkeepSource } from '../../lib/api/notes';
 	import type { KeptMaterial } from '../../lib/api/notes';
-	import NotebookPanel from '../../lib/notes/NotebookPanel.svelte';
+	import NotebookPanel from '../../lib/notes/NotebookSurface.svelte';
+	// The study's own stylesheet: the notebook's design lives there, and a second
+	// copy of it would drift the moment either changed.
+	import '../../lib/studies/notebook/study.css';
 	import type { PageProps } from './$types';
 	import { NotebookStore } from '../../lib/notes/store.svelte';
 
