@@ -24,6 +24,8 @@
 	import type { NoteDraft } from './syncQueue';
 	import NotebookAppearance from './NotebookAppearance.svelte';
 	import NotebookMargin from './NotebookMargin.svelte';
+	import PopOutReader from './PopOutReader.svelte';
+	import type { SourceIdentity } from '../api/itemVersions';
 	import { accentColor, defaultView, deviceLayout, deviceStorageKey, legacyAppearance, readDeviceLayout, writingFonts, type AccountAppearance } from './preferences';
 	import type { NotebookPreferences } from './preferencesStore.svelte';
 
@@ -84,6 +86,7 @@
 	let viewMenu = $state<HTMLDetailsElement>();
 	let libraryOpen = $state(true);
 	let marginOpen = $state(true);
+	let popOut = $state<SourceIdentity | null>(null);
 	let viewportWidth = $state(1440);
 	const libraryOverlay = $derived(viewportWidth < 1280);
 	const marginOverlay = $derived(viewportWidth <= 900);
@@ -662,10 +665,23 @@
 				onkeydown={resizeMargin}
 				onpointerdown={startDrag}
 			></div>
-			<NotebookMargin noteKey={activeKey} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} userId={preferences.userId} />
+			<NotebookMargin noteKey={activeKey} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} />
 		</aside>
 		{/if}
 	</div>
+
+	{#if popOut}
+	<PopOutReader
+		identity={popOut}
+		onClose={() => (popOut = null)}
+		textSize={view.size}
+		theme={view.theme}
+		font={view.font === 'serif' ? 'serif' : 'sans'}
+		onTextSize={(direction) => { void preferences.edit({ size: Math.max(15, Math.min(25, view.size + direction)) }); }}
+		onTheme={(theme) => { void preferences.edit({ theme }); }}
+		onFont={(font) => { void preferences.edit({ font }); }}
+	/>
+	{/if}
 
 	<CommandPalette
 		open={paletteOpen}

@@ -422,6 +422,9 @@ export const PLACED: Edition = {
       // The reader only asks for marks when an item names its version, and the
       // notebook journey in `tests/notebook.e2e.ts` needs a mark to keep. One
       // item is enough: this is a printing fixture, not a library.
+      // The notebook journey keeps this item's article, so it names the
+      // stand-in API's town article (tests/fake-api.mjs).
+      itemId: index === 0 ? "town-article" : entry.itemId,
       itemVersionId: index === 0 ? "11111111-1111-4111-8111-111111111111" : entry.itemVersionId,
       placement: {
         page: PLACED_PAGES[pageIndex],

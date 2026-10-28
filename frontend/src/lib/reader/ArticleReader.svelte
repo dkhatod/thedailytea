@@ -13,7 +13,7 @@
 	import Media from '../renderers/Media.svelte';
 	import { adBlockIndexes } from './adFilter';
 	import { axisOfDelta, feedRun, TURN_TRAVEL, type GestureRun } from './gestures';
-	import { createNote, keepMark, loadNotes } from '../api/notes';
+	import { createNote, keepMark, keepSource, loadNotes } from '../api/notes';
 	import type { NoteRecord } from '../api/notes';
 	import KeepPicker from '../notes/KeepPicker.svelte';
 	import CommentCard from './CommentCard.svelte';
@@ -133,6 +133,10 @@
 	let keepNotes = $state<NoteRecord[] | null>(null);
 	let keepError = $state('');
 	let keeping = $state(false);
+	// Keeping the whole article names the source in the note. Only an item
+	// that names itself offers it, so the study and saved-version readers
+	// keep their bars unchanged.
+	let attachOpen = $state(false);
 
 	async function beginKeep(mark: Mark): Promise<void> {
 		keepFor = mark;
@@ -164,6 +168,39 @@
 		}
 		keepNotes = [...(keepNotes ?? []), note];
 		await keepIn(note.id);
+	}
+
+	async function beginAttach(): Promise<void> {
+		attachOpen = true;
+		keepError = '';
+		keepNotes = await loadNotes();
+	}
+
+	async function attachIn(noteId: string): Promise<void> {
+		const itemId = item.itemId;
+		if (!itemId || keeping) return;
+		keeping = true;
+		const ok = await keepSource(noteId, itemId);
+		keeping = false;
+		if (!ok) {
+			keepError = 'Could not keep the article. Try again.';
+			return;
+		}
+		attachOpen = false;
+	}
+
+	async function attachInNewNote(title: string): Promise<void> {
+		const itemId = item.itemId;
+		if (!itemId || keeping) return;
+		keeping = true;
+		const note = await createNote({ title });
+		keeping = false;
+		if (!note) {
+			keepError = 'Could not create the note.';
+			return;
+		}
+		keepNotes = [...(keepNotes ?? []), note];
+		await attachIn(note.id);
 	}
 
 	async function openComment(id: string) {
@@ -642,6 +679,17 @@
 				</svg>
 			</button>
 		{/if}
+		{#if item.itemId}
+			<button
+				type="button"
+				class="bar-button"
+				aria-label="Keep article in a note"
+				title="Keep this article in a note"
+				onclick={() => void beginAttach()}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
+			</button>
+		{/if}
 		{#if inlineComments}
 			<button
 				type="button"
@@ -753,6 +801,17 @@
 			onPick={(id) => void keepIn(id)}
 			onCreate={(title) => void keepInNewNote(title)}
 			onClose={() => (keepFor = null)}
+		/>
+	</div>
+{:else if attachOpen}
+	<div class="keep-layer">
+		<KeepPicker
+			notes={keepNotes ?? []}
+			loading={keepNotes === null}
+			error={keepError}
+			onPick={(id) => void attachIn(id)}
+			onCreate={(title) => void attachInNewNote(title)}
+			onClose={() => (attachOpen = false)}
 		/>
 	</div>
 {/if}

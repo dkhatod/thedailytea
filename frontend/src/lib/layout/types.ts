@@ -174,6 +174,8 @@ export interface EditionItem {
   placement?: Placement;
   /** The item version, which is what a margin mark is anchored to (ADR-0014). */
   itemVersionId?: string;
+  /** The item the row shows; keeping the whole article attaches by this id. */
+  itemId?: string;
 }
 
 /**

@@ -251,6 +251,14 @@ The requester chose the product surface over the study, and an optimistic write 
 - **`6c82cce`, `9932484` the journeys.** `frontend/tests/notebook.e2e.ts` now covers both halves: the notebook (bar link → create → save → reload → kept quote → let go) and the reader (story → notes panel → Keep → name a note → the quote is waiting in the notebook). `PLACED` names an `itemVersionId` on its first item, without which the reader never asks for marks and the panel has no row to keep.
 - **Known duplication.** Both e2e tests carry their own `/api/notes` mock. Extracting it is the next tidy-up, deliberately left as its own change.
 
+### Source pop-out and article attach — 2026-10-28
+The study's last two source interactions, on product data. No backend change: attachment was already `PUT /v1/notes/{id}/sources/{item_id}`; what was missing was the UI that reaches it and the full reader for a saved source.
+
+- **Pop-out.** The study's `SourceReader` already rendered an “Open in full reader” `onPopOut` button the product never passed. `PopOutReader.svelte` hosts the app's own `ArticleReader` (annotation mode, “Back to the note”) over the still-mounted writing panel, so the draft survives untouched and the reader's own history entry is consumed on close. Margin and surface forward the identity; the account appearance (theme, size, font) drives the pop-out's Aa controls, so reader adjustments save to the account. A journey proves pop-out, back, and the intact draft.
+- **Attach.** “Keep article in a note” in the reader bar, the same `KeepPicker` as passage keep, gated on the item naming itself (`item_id` now rides `EditionItemEntryDto` → `EditionItem`; the backend already returned it). `PLACED` names the stand-in's town article on its lead item, so the round trip resolves against the source the notebook journeys use. A journey proves reader → pick a note → listed in Sources with its comments group → let go detaches.
+- **Lesson.** A named `<section>` is a `region` to Playwright, not a `section`; the attach assertion first waited on the wrong role (capture `e2b49518`).
+- **Gate.** 618 units, 54 notebook journeys in Chromium and WebKit, 37 local reader journeys, `make verify-fast` green, svelte-check 0/0. Six shared-study failures unchanged.
+
 ## Recall
 ### 2026-10-25T00:23:56+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
 ### 2026-10-27T20:15:15+00:00 testing: RULE-012, RULE-007, RULE-005, INBOX, INBOX
@@ -565,8 +573,8 @@ The requester chose the product surface over the study, and an optimistic write 
 - Firefox, real touch/IME and screen readers need manual checks. Product journeys use the stand-in API through real SvelteKit proxies; backend tests independently pass. A live account end-to-end check and full study behavior parity remain outstanding.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS. Note references work on product data (real backlinks, own-saved-IDs related reading, “Read in the margin” trail with deliberate “Edit this note” switch), and Set aside is now a persistent per-note, per-device judgment: sunk comments park in a collapsible disclosure, survive tab switches and reloads, return on demand, and a successful pin clears the judgment so the card returns to the list. Full gate: 617 units, 52 notebook journeys in Chromium and WebKit, `make verify-fast` green. Six shared-study failures are proved pre-existing on stashed HEAD. Remaining study gaps: source pop-out/attachment interactions and advanced library/navigation. TASK-DK0062 remains deliberately BLOCKED. Not READY_FOR_REVIEW for the user's full-study request.
-- **Next action:** source full-reader pop-out and attachment interactions on product data; keep verified pin/links/reference/set-aside behavior and the six pre-existing study failures as the baseline to not worsen. ADR-0027 remains a proposed API draft for human review.
+- **Current state:** IN_PROGRESS. Note references work on product data (real backlinks, own-saved-IDs related reading, “Read in the margin” trail with deliberate “Edit this note” switch), Set aside is a persistent per-note, per-device judgment, and the source's last two study interactions are now product actions: a margin source pops out into the app's full reader with the writing intact underneath, and the reader keeps the whole article into a note, which lists it with its comments until let go. Full gate: 618 units, 54 notebook journeys in Chromium and WebKit, 37 local reader journeys, `make verify-fast` green. Six shared-study failures are proved pre-existing on stashed HEAD. Remaining study gap: advanced library/navigation. TASK-DK0062 remains deliberately BLOCKED. Not READY_FOR_REVIEW for the user's full-study request.
+- **Next action:** advanced library/navigation parity on product data (search, filter, ordering); keep the verified pin/links/reference/set-aside/pop-out/attach behavior and the six pre-existing study failures as the baseline to not worsen. ADR-0027 remains a proposed API draft for human review.
 - **PR:** not requested
 - **Merge commit:** none
 

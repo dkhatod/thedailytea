@@ -4,7 +4,7 @@
 	import type { Mark } from '../reader/marks';
 	import SourceReader from '../studies/notebook/SourceReader.svelte';
 
-	let { identity, onClose, onDeleted }: { identity: SourceIdentity; onClose: () => void; onDeleted?: () => void } = $props();
+	let { identity, onClose, onDeleted, onPopOut }: { identity: SourceIdentity; onClose: () => void; onDeleted?: () => void; onPopOut?: () => void } = $props();
 	let source = $state.raw<NotebookSource | null>(null);
 	let marks = $state.raw<Mark[]>([]);
 	let loading = $state(true);
@@ -71,7 +71,7 @@
 	{:else if loadProblem}<div class="source-message" role="status"><p>{loadProblem}</p><button class="quiet" onclick={() => revision++}>Retry source</button></div>
 	{:else if source}
 		<div class="source-reader-host">
-			<SourceReader source={{ id: source.id, item: source.item }} marks={marks.map((mark) => ({ ...mark, sourceId: source!.id }))} focusBlock={identity.blockIndex} onCreate={create} onChangeNote={changeNote} onDelete={remove} deleteLabel="Delete annotation" {onClose} />
+			<SourceReader source={{ id: source.id, item: source.item }} marks={marks.map((mark) => ({ ...mark, sourceId: source!.id }))} focusBlock={identity.blockIndex} onCreate={create} onChangeNote={changeNote} onDelete={remove} deleteLabel="Delete annotation" {onClose} onPopOut={onPopOut} />
 		</div>
 	{/if}
 </div>

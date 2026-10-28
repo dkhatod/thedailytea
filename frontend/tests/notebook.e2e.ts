@@ -1179,3 +1179,47 @@ test('read mode opens the note a [[link]] names', async ({ page, baseURL, reques
 	// Reading is not writing: the editor comes back with the pencil.
 	await expect(page.getByRole('button', { name: 'Edit note' })).toBeVisible();
 });
+
+test('a margin source opens in the full reader and returns with the writing intact', async ({ page, baseURL, request }) => {
+	await openCommentNotebook(page, baseURL, request);
+	const editor = page.getByLabel('Markdown note');
+	await editor.click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.type(' A thought kept while reading.');
+	await page.getByRole('tab', { name: 'Sources', exact: true }).click();
+	await page.getByRole('button', { name: 'Read latest saved version of Town approves Main Street bike corridor after two-year debate' }).click();
+	await page.getByRole('button', { name: 'Open in full reader', exact: true }).click();
+	const full = page.locator('.article-surface');
+	await expect(full).toBeVisible();
+	await expect(full.locator('h1')).toContainText('Town approves Main Street');
+	// The full reader is the app's reader: back returns to the margin, and the
+	// writing under it is untouched.
+	await page.getByRole('button', { name: 'Back to the note', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Back to sources', exact: true })).toBeVisible();
+	await expect(editor).toContainText('A thought kept while reading.');
+});
+
+test('the reader keeps the article into a note, which lists it until let go', async ({ page, baseURL, request }) => {
+	const headers = { cookie: 'tdt_session=x', 'content-type': 'application/json' };
+	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Reading desk', body: 'Desk writing stays here.' } });
+	// The sample lead names the stand-in API's town article, so the attach
+	// round trip resolves against the same source the notebook journeys use.
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	await expect(page.locator('.article-bar')).toBeVisible();
+	await page.getByRole('button', { name: 'Keep article in a note', exact: true }).click();
+	const picker = page.getByRole('dialog', { name: 'Keep in a note' });
+	await picker.getByRole('button', { name: 'Reading desk' }).click();
+	await expect(picker).toBeHidden();
+	// The notebook lists the source and its comments; letting go detaches it.
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Open Reading desk' }).click();
+	await page.getByRole('tab', { name: 'Sources', exact: true }).click();
+	const attached = page.getByRole('region', { name: 'Attached articles' });
+	await expect(attached).toContainText('Town approves Main Street bike corridor after two-year debate');
+	await page.getByRole('tab', { name: 'Comments', exact: true }).click();
+	await expect(page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' })).toBeVisible();
+	await page.getByRole('tab', { name: 'Sources', exact: true }).click();
+	await attached.getByRole('button', { name: 'Let go' }).click();
+	await expect(attached).toHaveCount(0);
+});

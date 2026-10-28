@@ -210,6 +210,7 @@ export function toEdition(
       image: imageFrom(entry.image, entry.title),
       reasons,
       itemVersionId: text(entry.item_version_id) ?? undefined,
+      itemId: text(entry.item_id) ?? undefined,
       display: displayFrom(entry.display),
       placement: placementFrom(entry),
     };
