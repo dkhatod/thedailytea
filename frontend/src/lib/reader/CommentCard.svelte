@@ -12,6 +12,8 @@
 		note,
 		label = '',
 		editing = false,
+		busy = false,
+		deleteLabel = 'Delete comment',
 		editText = $bindable(''),
 		onQuote,
 		onEdit,
@@ -25,6 +27,8 @@
 		/** A quiet label above the quote, e.g. "Comment". */
 		label?: string;
 		editing?: boolean;
+		busy?: boolean;
+		deleteLabel?: string;
 		editText?: string;
 		onQuote?: () => void;
 		onEdit?: () => void;
@@ -39,10 +43,10 @@
 		if (event.key === 'Enter' && !event.shiftKey) {
 			event.preventDefault();
 			// A comment is words; an empty one is not a comment and not a save.
-			if (!blank) onSave?.();
+			if (!blank && !busy) onSave?.();
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
-			onCancel?.();
+			if (!busy) onCancel?.();
 		}
 	}
 	/** Silence is a bare highlight, so there is nothing to save here. */
@@ -58,10 +62,10 @@
 	{#if label}<p class="kind">{label}</p>{/if}
 	<button type="button" class="quote" title="Show this passage" onclick={onQuote}>“{quote}”</button>
 	{#if editing}
-		<textarea bind:this={field} bind:value={editText} rows="2" aria-label="Edit comment" onkeydown={keys}></textarea>
+		<textarea bind:this={field} bind:value={editText} readonly={busy} rows="2" aria-label="Edit comment" onkeydown={keys}></textarea>
 		<div class="actions">
-			<button type="button" class="icon" aria-label="Save comment" title={blank ? 'Write something first' : 'Save comment'} disabled={blank} onclick={() => onSave?.()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
-			<button type="button" class="icon" aria-label="Cancel editing" title="Cancel" onclick={onCancel}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+			<button type="button" class="icon" aria-label="Save comment" title={blank ? 'Write something first' : 'Save comment'} disabled={blank || busy} onclick={() => onSave?.()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
+			<button type="button" class="icon" aria-label="Cancel editing" title="Cancel" disabled={busy} onclick={onCancel}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
 		</div>
 	{:else}
 		<p class="note">{note}</p>
@@ -69,8 +73,8 @@
 			{#if onKeep}
 				<button type="button" aria-label="Keep in a note" title="Keep in a note" onclick={onKeep}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg></button>
 			{/if}
-			<button type="button" aria-label="Edit comment" title="Edit comment" onclick={onEdit}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg></button>
-			<button type="button" aria-label="Delete comment" title="Delete comment" onclick={onDelete}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></svg></button>
+			<button type="button" aria-label="Edit comment" title="Edit comment" disabled={busy} onclick={onEdit}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg></button>
+			<button type="button" aria-label={deleteLabel} title={deleteLabel} disabled={busy} onclick={onDelete}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></svg></button>
 		</div>
 	{/if}
 </article>
@@ -179,6 +183,11 @@
 		stroke-width: 1.7;
 		stroke-linecap: round;
 		stroke-linejoin: round;
+	}
+	/* Touch has no hover: keep tools visible and outside the text's space. */
+	@media (hover: none), (pointer: coarse) {
+		.tools, .actions { position: static; opacity: 1; justify-content: flex-end; margin-top: 8px; }
+		.tools button, .actions button { width: 44px; height: 44px; }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.comment-card,

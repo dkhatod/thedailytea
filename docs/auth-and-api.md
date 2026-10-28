@@ -81,6 +81,7 @@ URLs.
 | Papers | CRUD on `/profiles`, including schedule; `PUT .../layout` validates on save |
 | Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls); `GET /jobs/{id}` (poll; the caller's own jobs, 404 otherwise) |
 | History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts` |
+| Saved reading | `GET /item-versions/{item_version_id}` (exact owned version); `GET /items/{item_id}/latest-version` (explicit latest-saved attachment; ADR-0027). Payload blocks are returned unchanged; foreign/missing targets are 404. |
 | Notebook appearance | `GET/PUT /notebook/prefs` (ADR-0026); authenticated account defaults, no device geometry. GET distinguishes no row from an unavailable service; `PUT ?only_if_unset=true` is atomic, explicit legacy import. |
 | Reader | `GET/PUT /reader/prefs`; `POST /editions/{id}/reads`, `DELETE /editions/{id}/reads/{item_id}`, `GET /editions/{id}/reads`; `GET /items/{item_version_id}/highlights`, `POST /highlights`, `PATCH /highlights/{id}`, `DELETE /highlights/{id}` |
 | Sources | CRUD on `/sources`; `POST /sources/substack` (handle or URL → `rss` source in a paper, ADR-0009); `GET`/`PUT /sources/{id}/settings` (schema-driven config, write-only secrets, ADR-0014); `GET /profiles/{id}/sources`; link to papers with alias, priority, mute; `POST /sources/{id}/fetch`; `GET /sources/{id}/runs` |
@@ -108,6 +109,14 @@ appearance edits are serialized per page and use last-accepted-write semantics
 across devices; this is not collaborative field merging. API failure is shown
 separately from note saving, with explicit retry. Legacy browser appearance is
 imported only by a deliberate action and only if the account still has no row.
+
+Saved-source inspection uses the dedicated `/api/item-versions/{id}` and
+`/api/items/{id}/latest-version` SvelteKit proxies. These and annotation CRUD
+forward the authenticated session, mutation Origin and public host through the
+same internal API helper; responses use `Cache-Control: private, no-store`.
+An unavailable annotation list or failed deletion retains its non-success status,
+not a successful empty list/deletion. The notebook offers retry without replacing
+the current writing or silently substituting another source version.
 
 ## 6. Instance configuration
 

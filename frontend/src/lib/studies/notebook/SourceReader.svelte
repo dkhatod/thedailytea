@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import CommentCard from '../../reader/CommentCard.svelte';
+	import Media from '../../renderers/Media.svelte';
 	import { segmentBlock, type Mark } from '../../reader/marks';
+	import { readBlockSelection, selectBlockContents } from '../../reader/selection';
 	import type { EditionItem } from '../../layout/types';
 	import type { StudyMark } from './fixtures';
 
@@ -17,19 +19,23 @@
 		onCreate,
 		onChangeNote,
 		onDelete,
+		deleteLabel = 'Delete comment',
 		onFocusMode,
 		onPopOut,
+		focusBlock,
 		onClose
 	}: {
 		source: { id: string; item: EditionItem };
 		marks: StudyMark[];
 		intensity?: 'quiet' | 'balanced' | 'visible';
 		onCreate: (mark: Omit<Mark, 'id'>) => Promise<StudyMark | null>;
-		onChangeNote: (id: string, note: string) => Promise<void>;
-		onDelete: (id: string) => Promise<void>;
+		onChangeNote: (id: string, note: string) => Promise<boolean | void>;
+		onDelete: (id: string) => Promise<boolean | void>;
+		deleteLabel?: string;
 		/** A comment needs room: the host widens the margin while one is open. */
 		onFocusMode?: (open: boolean) => void;
-		onPopOut: () => void;
+		onPopOut?: () => void;
+		focusBlock?: number;
 		onClose: () => void;
 	} = $props();
 
@@ -41,36 +47,25 @@
 	/** The card edits its own text; Save reads what it hands back. */
 	let editText = $state('');
 	let busy = $state(false);
+	let article = $state<HTMLDivElement>();
+	let container = $state<HTMLElement>();
+	let problem = $state('');
+
+	$effect(() => {
+		const index = focusBlock;
+		const element = article;
+		if (index === undefined || !element) return;
+		void tick().then(() => {
+			if (element.isConnected) element.querySelector<HTMLElement>(`[data-block-index="${index}"]`)?.scrollIntoView({ block: 'center' });
+		});
+	});
 
 	const blocks = $derived(source.item.body ?? []);
 	const commented = $derived([...marks].filter((mark) => !!mark.note).sort((a, b) => a.blockIndex - b.blockIndex || a.startOffset - b.startOffset));
 
-	function blockAt(node: Node | null): HTMLElement | null {
-		const element = node instanceof Element ? node : (node?.parentElement ?? null);
-		return element?.closest<HTMLElement>('[data-block-index]') ?? null;
-	}
-
-	function textOf(index: number): string {
-		const block = blocks[index] as { text?: unknown } | undefined;
-		return typeof block?.text === 'string' ? block.text : '';
-	}
-
-	/** Offsets within one block, or nothing. Cross-block selection is refused. */
+	/** Shared range reader refuses cross-block and foreign-reader selections. */
 	function readSelection(): Range | null {
-		const range = window.getSelection();
-		if (!range || range.isCollapsed || range.rangeCount === 0) return null;
-		const startBlock = blockAt(range.getRangeAt(0).startContainer);
-		const endBlock = blockAt(range.getRangeAt(0).endContainer);
-		if (!startBlock || startBlock !== endBlock) return null;
-		const blockIndex = Number(startBlock.dataset.blockIndex);
-		const text = textOf(blockIndex);
-		const box = document.createRange();
-		box.selectNodeContents(startBlock);
-		box.setEnd(range.getRangeAt(0).startContainer, range.getRangeAt(0).startOffset);
-		const startOffset = box.toString().length;
-		const endOffset = startOffset + range.toString().length;
-		if (endOffset <= startOffset || endOffset > text.length) return null;
-		return { blockIndex, startOffset, endOffset, quote: text.slice(startOffset, endOffset) };
+		return article ? readBlockSelection(article, window.innerWidth) : null;
 	}
 
 	function place(rect: DOMRect) {
@@ -88,10 +83,11 @@
 	 */
 	function capture(event: PointerEvent) {
 		const target = event.target instanceof Element ? event.target : null;
-		if (target?.closest('.split-head, .split-bar, .split-composer')) return;
+		if (target && container?.contains(target) && target.closest('.split-head, .split-bar, .split-composer')) return;
+		if (!target || !article?.contains(target)) { selected = null; return; }
+		if (composer || editing || busy) return;
 		const next = readSelection();
 		selected = next;
-		composer = null;
 		if (next) {
 			const range = window.getSelection();
 			if (range && range.rangeCount) place(range.getRangeAt(0).getBoundingClientRect());
@@ -100,11 +96,12 @@
 
 	function clearSelection() {
 		selected = null;
-		window.getSelection()?.removeAllRanges();
+		const selection = window.getSelection();
+		if (selection?.anchorNode && article?.contains(selection.anchorNode)) selection.removeAllRanges();
 	}
 
 	async function mark(kind: 'highlight' | 'comment') {
-		if (!selected) return;
+		if (!selected || busy) return;
 		const range = selected;
 		if (kind === 'comment') {
 			// A comment starts as its own mark; saving gives it text.
@@ -115,40 +112,55 @@
 			return;
 		}
 		busy = true;
-		await onCreate({ ...range, colour: 'amber', note: null });
-		busy = false;
-		clearSelection();
+		problem = '';
+		try {
+			if (await onCreate({ ...range, colour: 'amber', note: null })) clearSelection();
+			else problem = 'The highlight was not saved. Try again.';
+		} catch { problem = 'The highlight was not saved. Try again.'; }
+		finally { busy = false; }
 	}
 
 	async function saveComment() {
-		if (!composer) return;
+		if (!composer || busy) return;
 		const text = composer.text.trim();
-		// Silence is a bare highlight, and the reader asks for that explicitly.
 		if (!text) return;
 		busy = true;
-		const saved = await onCreate({ ...composer.range, colour: 'amber', note: text });
-		busy = false;
-		composer = null;
-		if (saved?.note) {
-			editing = { id: saved.id, text: saved.note };
-			editText = saved.note;
-		}
-		clearSelection();
+		problem = '';
+		try {
+			const saved = await onCreate({ ...composer.range, colour: 'amber', note: text });
+			if (!saved) { problem = 'The comment was not saved. Try again.'; return; }
+			composer = null;
+			if (saved.note) {
+				editing = { id: saved.id, text: saved.note };
+				editText = saved.note;
+			}
+			clearSelection();
+		} catch { problem = 'The comment was not saved. Try again.'; }
+		finally { busy = false; }
 	}
 
 	async function saveEdit() {
-		if (!editing) return;
+		if (!editing || busy) return;
 		const text = editText.trim();
-		// A comment cannot be emptied. Delete the mark to remove it.
 		if (!text) return;
-		await onChangeNote(editing.id, text);
-		editing = null;
+		busy = true;
+		problem = '';
+		try {
+			if (await onChangeNote(editing.id, text) !== false) editing = null;
+			else problem = 'The comment was not saved. Try again.';
+		} catch { problem = 'The comment was not saved. Try again.'; }
+		finally { busy = false; }
 	}
 
 	async function removeMark(id: string) {
-		await onDelete(id);
-		editing = null;
-		composer = null;
+		if (busy) return;
+		busy = true;
+		problem = '';
+		try {
+			if (await onDelete(id) === false) problem = 'The annotation was not deleted.';
+			else if (editing?.id === id) editing = null;
+		} catch { problem = 'The annotation was not deleted. Try again.'; }
+		finally { busy = false; }
 	}
 
 	let lastFocusMode = false;
@@ -164,7 +176,7 @@
 	/** Clicking a dotted underline shows the comment, and only that. */
 	function reveal(mark: StudyMark): void {
 		void tick().then(() => {
-			const card = document.querySelector<HTMLElement>(`[data-comment-id="${mark.id}"]`);
+			const card = container?.querySelector<HTMLElement>(`[data-comment-id="${mark.id}"]`);
 			if (!card) return;
 			card.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			highlightId = mark.id;
@@ -178,7 +190,7 @@
 
 	/** The quote on a card takes you to the words it came from. */
 	function scrollToPassage(mark: StudyMark): void {
-		const target = document.querySelector<HTMLElement>(`.split-body [data-mark-id="${mark.id}"]`);
+		const target = article?.querySelector<HTMLElement>(`[data-mark-id="${mark.id}"]`);
 		if (!target) return;
 		target.scrollIntoView({ behavior: 'smooth', block: 'center' });
 		flashId = mark.id;
@@ -205,33 +217,44 @@
 	}
 
 	function keydown(event: KeyboardEvent) {
-		if (event.key !== 'Escape') return;
-		if (composer) composer = null;
-		else if (editing) editing = null;
-		else if (selected) selected = null;
+		const target = event.target;
+		if (!(target instanceof HTMLElement) || !container?.contains(target) || event.defaultPrevented) return;
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			if (busy) return;
+			if (composer) composer = null;
+			else if (editing) editing = null;
+			else if (selected) clearSelection();
+			else onClose();
+		} else if (!busy && !composer && !editing && !event.metaKey && !event.ctrlKey && !event.altKey && target.hasAttribute('data-block-index') && article?.contains(target) && ['h', 'n'].includes(event.key.toLowerCase())) {
+			event.preventDefault();
+			selectBlockContents(target);
+			selected = readSelection();
+			void mark(event.key.toLowerCase() === 'h' ? 'highlight' : 'comment');
+		}
 	}
 </script>
 
-<svelte:window onpointerup={capture} onkeydown={keydown} />
+<svelte:window onpointerup={capture} onkeydowncapture={keydown} />
 
-<section class="split-reader" aria-label="Article reader" data-intensity={intensity}>
+<section class="split-reader" aria-label="Article reader" data-intensity={intensity} bind:this={container}>
+	{#if problem}<p class="split-problem" role="status">{problem}</p>{/if}
 	<header class="split-head">
 		<p>
 			<span class="eyebrow">{source.item.sectionKey} · {source.item.source}</span>
 			<strong>{source.item.title}</strong>
 		</p>
-		<button class="quiet pop-out" aria-label="Open in full reader" title="Open in full reader" onclick={onPopOut}>
+		{#if onPopOut}<button class="quiet pop-out" aria-label="Open in full reader" title="Open in full reader" onclick={onPopOut}>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M9 5H5v14h14v-4" /></svg>
-		</button>
+		</button>{/if}
 	</header>
 
 	<div class="split-columns">
-	<div class="split-body">
+	<div class="split-body" bind:this={article}>
 		{#each blocks as block, index (index)}
-			{#if 'text' in block && block.kind === 'heading'}
-				<h3 data-block-index={index}>{block.text}</h3>
-			{:else if 'text' in block}
-				<p data-block-index={index} class={block.kind === 'quote' ? 'quote' : ''}>
+			{#if 'text' in block}
+				<svelte:element this={block.kind === 'heading' ? 'h3' : block.kind === 'code' ? 'pre' : 'p'} data-block-index={index} tabindex="0" aria-keyshortcuts="H N" class={block.kind === 'quote' ? 'quote' : ''}>
 					{#each segmentBlock(block.text, marks.filter((m) => m.blockIndex === index)) as segment, i (i)}
 						{#if segment.markId}
 							<mark data-mark-id={segment.markId} data-colour={segment.colour} class:commented={!!marks.find((m) => m.id === segment.markId)?.note} class:flash={flashId === segment.markId}
@@ -244,9 +267,16 @@
 							>
 						{:else}{segment.text}{/if}
 					{/each}
-				</p>
+				</svelte:element>
+			{:else if block.kind === 'image'}
+				<figure><Media image={{ url: block.url, alt: block.alt ?? '' }} ratio="" /></figure>
+			{:else if block.kind === 'list'}
+				<svelte:element this={block.ordered ? 'ol' : 'ul'}>
+					{#each block.items as item, i (i)}<li>{item}</li>{/each}
+				</svelte:element>
 			{/if}
 		{/each}
+		{#if !blocks.length && source.item.summary}<p>{source.item.summary}</p>{/if}
 
 		<p class="split-hint">Select a sentence to highlight it, or to leave a comment.</p>
 	</div>
@@ -259,10 +289,10 @@
 		>
 			<p class="eyebrow">COMMENT ON YOUR SELECTION</p>
 			<blockquote>“{composer.range.quote}”</blockquote>
-			<textarea id="split-comment" bind:value={composer.text} rows="1" aria-label="Comment" placeholder="What do you want to remember?" use:autogrow></textarea>
+			<textarea id="split-comment" bind:value={composer.text} readonly={busy} rows="1" aria-label="Comment" placeholder="What do you want to remember?" use:autogrow></textarea>
 			<div class="composer-actions">
 				<button type="submit" class="icon-action" aria-label="Save comment" title={composer.text.trim() ? 'Save comment' : 'Write something first'} disabled={busy || !composer.text.trim()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
-				<button type="button" class="icon-action" aria-label="Cancel" title="Cancel" onclick={() => (composer = null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+				<button type="button" class="icon-action" aria-label="Cancel" title="Cancel" disabled={busy} onclick={() => (composer = null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
 			</div>
 		</form>
 	{/if}
@@ -271,6 +301,8 @@
 			<div class="card-slot" class:revealed={highlightId === mark.id} data-comment-id={mark.id}>
 				<CommentCard
 					label="Comment"
+					{busy}
+					{deleteLabel}
 					quote={mark.quote}
 					note={mark.note ?? ''}
 					editing={editing?.id === mark.id}
@@ -299,6 +331,7 @@
 </section>
 
 <style>
+	.split-problem { margin: 0; padding: 10px 16px; color: var(--n-fg); font: 12px/1.6 system-ui, sans-serif; border-bottom: 1px solid var(--n-line); }
 	.split-reader {
 		/* The shared CommentCard takes its colours from the host. */
 		--card-line: var(--n-line);
@@ -346,8 +379,13 @@
 	.pop-out { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; }
 	.pop-out svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 	.split-body { padding: 18px 20px 30px; font: 16px/1.75 'Source Serif 4', Georgia, serif; }
-	.split-body p { margin: 0 0 1.05em; }
-	.split-body h3 { margin: 1.5em 0 0.55em; font-size: 1.1em; }
+	.split-body :global(p) { margin: 0 0 1.05em; }
+	.split-body :global(h3) { margin: 1.5em 0 0.55em; font-size: 1.1em; }
+	.split-body :global(pre) { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 monospace; margin-bottom: 1.3em; }
+	.split-body :global(ul), .split-body :global(ol) { padding-left: 1.4em; margin-bottom: 1.3em; }
+	.split-body :global(ul) { list-style: disc; }
+	.split-body :global(ol) { list-style: decimal; }
+	.split-body figure { margin: 1em 0; }
 	.split-body .quote { border-left: 2px solid var(--n-accent); padding-left: 12px; font-style: italic; }
 	/* Keep the host's ink at every intensity; colour belongs to the mark, not the text. */
 	.split-body mark { --mark-fill: var(--n-mark-amber, #f2e0a4); color: var(--n-fg); cursor: pointer; border-radius: 2px; box-decoration-break: clone; background: color-mix(in srgb, var(--mark-fill) var(--mark-strength, 14%), transparent); }

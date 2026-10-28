@@ -21,6 +21,7 @@ from sqlalchemy.engine import RowMapping
 
 from app.core.highlights import Highlight, HighlightNotFound
 from app.repositories.base import BaseRepository, rowcount
+from app.repositories.item_versions import ItemVersionRead
 
 _LIST_SQL = """
     SELECT id, item_version_id, block_index, start_offset, end_offset, quote,
@@ -99,6 +100,7 @@ def _highlight(record: RowMapping) -> Highlight:
 
 class HighlightRepository(BaseRepository):
     async def list_for_version(self, item_version_id: uuid.UUID) -> list[Highlight]:
+        await ItemVersionRead(self._session, user_id=self.user_id).require_owned(item_version_id)
         rows = await self._session.execute(
             _LIST,
             {"user_id": self._user_id, "item_version_id": item_version_id},
@@ -117,6 +119,7 @@ class HighlightRepository(BaseRepository):
         note: str | None,
     ) -> tuple[Highlight, bool]:
         """The mark, and whether this call made it."""
+        await ItemVersionRead(self._session, user_id=self.user_id).require_owned(item_version_id)
         params: dict[str, Any] = {
             "user_id": self._user_id,
             "item_version_id": item_version_id,

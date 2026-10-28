@@ -23,6 +23,7 @@
 	import { asStudyNote, patchFromStudy, tagsOf } from './adapter';
 	import type { NoteDraft } from './syncQueue';
 	import NotebookAppearance from './NotebookAppearance.svelte';
+	import NotebookMargin from './NotebookMargin.svelte';
 	import { accentColor, defaultView, deviceLayout, deviceStorageKey, legacyAppearance, readDeviceLayout, writingFonts, type AccountAppearance } from './preferences';
 	import type { NotebookPreferences } from './preferencesStore.svelte';
 
@@ -31,6 +32,10 @@
 		notes: NoteDraft[];
 		activeKey: string | null;
 		kept?: KeptMaterial | null;
+		keptLoading?: boolean;
+		keptProblem?: string | null;
+		onRetryKept?: () => void;
+		onKeptChange?: () => void;
 		loading?: boolean;
 		unreachable?: boolean;
 		/** Where the reader came from. Absent in hosts that are not the paper. */
@@ -48,6 +53,10 @@
 		notes,
 		activeKey,
 		kept = null,
+		keptLoading = false,
+		keptProblem = null,
+		onRetryKept,
+		onKeptChange,
 		loading = false,
 		unreachable = false,
 		backHref = null,
@@ -620,44 +629,7 @@
 				onkeydown={resizeMargin}
 				onpointerdown={startDrag}
 			></div>
-			<div class="margin-tabs" role="tablist" aria-label="Margin sections">
-				<button role="tab" aria-selected="true">Comments</button>
-				<button class="icon-button" aria-label="Close reference margin" onclick={() => closePane('margin')}>×</button>
-			</div>
-			<div class="margin-body">
-				{#if kept && (kept.marks.length > 0 || kept.sources.length > 0)}
-					<section class="kept-material" aria-label="Kept from the reading">
-						{#each kept.marks as mark (mark.highlightId)}
-							<article class="capture">
-								<p class="capture-origin">{mark.itemTitle ?? 'A story'}</p>
-								<blockquote class="capture-quote">{mark.quote}</blockquote>
-								{#if onReleaseMark}
-									<button class="quiet" onclick={() => onReleaseMark(mark.highlightId)}>
-										Let go
-									</button>
-								{/if}
-							</article>
-						{/each}
-						{#if kept.sources.length}
-							<div class="links-pane">
-								<p class="link-heading">Reading from</p>
-								{#each kept.sources as source (source.itemId)}
-									<div class="kept-other">
-										<button>{source.itemTitle ?? 'A story'}</button>
-										{#if onReleaseSource}
-											<button onclick={() => onReleaseSource(source.itemId)}>Let go</button>
-										{/if}
-									</div>
-								{/each}
-							</div>
-						{/if}
-					</section>
-				{:else}
-					<p class="empty-copy">
-						Nothing kept yet. Keep a passage from the reading and it waits here.
-					</p>
-				{/if}
-			</div>
+			<NotebookMargin noteKey={activeKey} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onReleaseMark} {onReleaseSource} />
 		</aside>
 		{/if}
 	</div>
@@ -686,5 +658,4 @@
 	.writing-document { width: 100%; max-width: var(--notebook-page-width); margin-inline: auto; }
 	.writing-document > h1 { margin: 0 0 24px; font: 600 clamp(27px, 2.6vw, 42px)/1.14 var(--notebook-writing-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
 	.writing-document .editable-title { font-family: var(--notebook-writing-font); }
-	.margin-tabs .icon-button { margin-left: auto; }
 </style>

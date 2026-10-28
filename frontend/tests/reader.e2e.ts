@@ -194,6 +194,9 @@ test('an in-app reader close pops its own history entry', async ({ page, baseURL
 });
 
 test('article appearance, notes and keyboard marking', async ({ page, baseURL }) => {
+	// This case starts with an unmarked article. The shared stand-in also serves
+	// notebook cases with persisted marks, so declare that starting state locally.
+	await page.route('**/api/highlights/**', (route) => route.request().method() === 'GET' ? route.fulfill({ json: { items: [] } }) : route.continue());
 	await openReader(page, baseURL);
 	await page.locator('.placed-sheet .story-headline').first().click();
 

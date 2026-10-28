@@ -30,6 +30,10 @@
 
 	let activeKey = $state<string | null>(null);
 	let kept = $state<KeptMaterial | null>(null);
+	let keptLoading = $state(false);
+	let keptProblem = $state<string | null>(null);
+	let keptRevision = $state(0);
+	const selectedServerId = $derived(store.notes.find((row) => row.key === activeKey)?.id ?? null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	// Open the newest note once there is one, and keep the selection valid after a
@@ -43,19 +47,26 @@
 		if (activeKey === null || !keys.includes(activeKey)) activeKey = keys[0];
 	});
 
-	// Reading kept material needs a server id, so a draft shows nothing yet.
+	// An id change is external state; typing in the same note is not a reload.
+	// Clear the old material before the next read, and reject late responses.
 	$effect(() => {
 		const key = activeKey;
-		const note = store.notes.find((row) => row.key === key);
-		const id = note?.id ?? null;
-		if (id === null) {
-			kept = null;
-			return;
-		}
-		void loadKept(id).then((material) => {
-			if (activeKey === key) kept = material;
+		const id = selectedServerId;
+		const revision = keptRevision;
+		let current = true;
+		kept = null;
+		keptProblem = null;
+		keptLoading = id !== null;
+		if (id !== null) void loadKept(id).then((material) => {
+			if (!current || activeKey !== key || selectedServerId !== id || revision !== keptRevision) return;
+			kept = material;
+			keptLoading = false;
+			keptProblem = material === null ? 'Kept reading could not be loaded. Your writing is unchanged.' : null;
 		});
+		return () => { current = false; };
 	});
+
+	function refreshKept(): void { keptRevision++; }
 
 	$effect(() => () => clearTimeout(timer));
 
@@ -80,17 +91,23 @@
 	}
 
 	async function releaseMark(highlightId: string): Promise<void> {
-		const note = store.notes.find((row) => row.key === activeKey);
-		if (!note?.id) return;
-		await unkeepMark(note.id, highlightId);
-		kept = await loadKept(note.id);
+		const key = activeKey;
+		const id = selectedServerId;
+		if (!id) return;
+		const released = await unkeepMark(id, highlightId);
+		if (activeKey !== key || selectedServerId !== id) return;
+		if (released) refreshKept();
+		else keptProblem = 'The passage was not released. Your kept reading is unchanged.';
 	}
 
 	async function releaseSource(itemId: string): Promise<void> {
-		const note = store.notes.find((row) => row.key === activeKey);
-		if (!note?.id) return;
-		await unkeepSource(note.id, itemId);
-		kept = await loadKept(note.id);
+		const key = activeKey;
+		const id = selectedServerId;
+		if (!id) return;
+		const released = await unkeepSource(id, itemId);
+		if (activeKey !== key || selectedServerId !== id) return;
+		if (released) refreshKept();
+		else keptProblem = 'The source was not released. Your kept reading is unchanged.';
 	}
 </script>
 
@@ -107,6 +124,10 @@
 	notes={store.notes}
 	activeKey={activeKey}
 	kept={kept}
+	{keptLoading}
+	{keptProblem}
+	onRetryKept={refreshKept}
+	onKeptChange={refreshKept}
 	loading={store.loading}
 	unreachable={store.unreachable}
 	onSelect={select}

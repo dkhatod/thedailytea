@@ -270,6 +270,8 @@ and anchors on one version of one item (ADR-0014, ADR-0010).
   is not an error. A second *comment* on that range joins the first, separated
   by a blank line; the same words are never appended twice.
 - **Scoped by `user_id` everywhere.** Another reader's mark is 404, not 403.
+  Listing or creating marks also verifies ownership of the target item version;
+  a foreign or missing version is 404, never a new cross-owner annotation.
 - **Retention does not prune a marked version** (`RETENTION_REGISTRY`), so a
   reader's margin cannot silently lose its anchors.
 
@@ -308,6 +310,10 @@ Shape (docs/schema.md §3.6):
   old one.
 - **A comment cannot be empty** here either — the same rule as §9.1, expressed
   once in the domain and enforced at the edge.
+- **Version provenance stays explicit** (ADR-0027). A kept mark names its exact
+  immutable item version. An attached source names an item, not a historical
+  version, and source inspection labels its latest saved version accordingly.
+  Missing marked content is an error, never a title/URL/latest-version fallback.
 - **A note's kept rows are links, not copies.** `note_marks` and `note_sources`
   use composite foreign keys to `(notes.id, notes.user_id)`, and to
   `(item_highlights.id, item_highlights.user_id)` and `(items.id, items.user_id)`

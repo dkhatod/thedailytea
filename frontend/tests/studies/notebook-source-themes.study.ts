@@ -95,7 +95,7 @@ for (const palette of ['Paper', 'Sepia', 'Slate']) {
     await toolbar.getByRole('button', { name: 'Comment', exact: true }).press('Enter');
     await page.getByRole('textbox', { name: 'Comment', exact: true }).fill('Keyboard saved comment');
     await page.locator('.split-composer').getByRole('button', { name: 'Save comment', exact: true }).press('Enter');
-    await expect(page.locator('.split-composer').getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveValue('Keyboard saved comment');
+    await expect(page.locator('.split-comments .comment-card').getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveValue('Keyboard saved comment');
     await page.keyboard.press('Escape');
     await expect(page.locator('.split-comments .comment-card')).toContainText('Keyboard saved comment');
   });

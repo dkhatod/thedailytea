@@ -171,10 +171,22 @@ async def test_another_reader_sees_nothing_and_cannot_touch_it(
     client.cookies.clear()
     await _reader(client, session)
 
-    assert (await client.get(f"/v1/items/{version_id}/highlights")).json()["items"] == []
+    # An owned mark cannot be created against another reader's private version.
+    refused = await client.post("/v1/highlights", json=_mark(version_id))
+    assert refused.status_code == 404
+    assert (await client.get(f"/v1/items/{version_id}/highlights")).status_code == 404
     patched = await client.patch(f"/v1/highlights/{mark['id']}", json={"note": "x"})
     assert patched.status_code == 404
     assert (await client.delete(f"/v1/highlights/{mark['id']}")).status_code == 404
+
+
+async def test_a_missing_version_cannot_be_marked_or_listed(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    await _reader(client, session)
+    version_id = uuid.uuid4()
+    assert (await client.get(f"/v1/items/{version_id}/highlights")).status_code == 404
+    assert (await client.post("/v1/highlights", json=_mark(version_id))).status_code == 404
 
 
 @pytest.mark.parametrize(

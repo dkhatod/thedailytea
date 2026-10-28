@@ -53,6 +53,22 @@ let noteSeq = 0;
 
 const MARK_QUOTES = { 'mark-1': 'The Town Council voted 5–2' };
 const ARTICLE_TITLE = 'Town approves Main Street bike corridor after two-year debate';
+const OLD_VERSION = '11111111-1111-4111-8111-111111111111';
+const NEW_VERSION = '22222222-2222-4222-8222-222222222222';
+const savedVersion = (id, body) => ({ item_version_id: id, item_id: 'town-article', type: 'article', title: ARTICLE_TITLE, url: null, published_at: null, payload: { body } });
+const savedVersions = new Map([
+	[OLD_VERSION, savedVersion(OLD_VERSION, [
+		{ kind: 'paragraph', text: 'The Town Council voted 5–2. Original saved wording.' },
+		{ kind: 'list', ordered: false, items: ['First step', 'Second step'] },
+		{ kind: 'image', url: 'https://example.invalid/photo.jpg', alt: 'Saved photograph' },
+		{ kind: 'paragraph', text: 'The third text block keeps its index.' },
+		{ kind: 'code', text: 'first line\nsecond line' }
+	])],
+	[NEW_VERSION, savedVersion(NEW_VERSION, [{ kind: 'paragraph', text: 'Revised saved wording.' }])]
+]);
+const initialAnnotation = { id: 'mark-1', item_version_id: OLD_VERSION, block_index: 0, start_offset: 0, end_offset: MARK_QUOTES['mark-1'].length, quote: MARK_QUOTES['mark-1'], colour: 'amber', note: 'A saved comment.' };
+const annotations = new Map();
+let annotationSeq = 0;
 
 function resetNotebook() {
 	notebookPreferences.clear();
@@ -60,6 +76,9 @@ function resetNotebook() {
 	notes.clear();
 	keptMarks.clear();
 	keptSources.clear();
+	annotations.clear();
+	annotations.set(initialAnnotation.id, { ...initialAnnotation });
+	annotationSeq = 0;
 	noteSeq = 0;
 }
 
@@ -209,6 +228,40 @@ const server = http.createServer(async (req, res) => {
 			if (!body || !Object.keys(defaultNotebookPreferences).every((key) => key in body)) return send(res, 422, { code: 'validation_error' });
 			if (url.searchParams.get('only_if_unset') !== 'true' || !notebookPreferences.has(user_id)) notebookPreferences.set(user_id, body);
 			return send(res, 200, { user_id, saved: true, preferences: notebookPreferences.get(user_id) });
+		}
+	}
+	const exactVersion = url.pathname.match(/^\/v1\/item-versions\/([^/]+)$/);
+	const latestVersion = url.pathname.match(/^\/v1\/items\/([^/]+)\/latest-version$/);
+	if (req.method === 'GET' && (exactVersion || latestVersion)) {
+		const row = exactVersion ? savedVersions.get(exactVersion[1]) : latestVersion[1] === 'town-article' ? savedVersions.get(NEW_VERSION) : null;
+		return send(res, row ? 200 : 404, row ?? { code: 'not_found' });
+	}
+	const versionMarks = url.pathname.match(/^\/v1\/items\/([^/]+)\/highlights$/);
+	if (versionMarks && req.method === 'GET') {
+		if (!savedVersions.has(versionMarks[1])) return send(res, 404, { code: 'not_found' });
+		return send(res, 200, { items: [...annotations.values()].filter((row) => row.item_version_id === versionMarks[1]) });
+	}
+	if (url.pathname === '/v1/highlights' && req.method === 'POST') {
+		const body = await readJson(req);
+		if (!body || !savedVersions.has(body.item_version_id)) return send(res, 404, { code: 'not_found' });
+		const row = { ...body, id: `annotation-${++annotationSeq}` };
+		annotations.set(row.id, row);
+		return send(res, 201, row);
+	}
+	const oneAnnotation = url.pathname.match(/^\/v1\/highlights\/([^/]+)$/);
+	if (oneAnnotation) {
+		const row = annotations.get(oneAnnotation[1]);
+		if (!row) return send(res, 404, { code: 'not_found' });
+		if (req.method === 'PATCH') {
+			const stored = { ...row, ...await readJson(req) };
+			annotations.set(row.id, stored);
+			return send(res, 200, stored);
+		}
+		if (req.method === 'DELETE') {
+			annotations.delete(row.id);
+			for (const kept of keptMarks.values()) kept.delete(row.id);
+			res.writeHead(204);
+			return res.end();
 		}
 	}
 	const noteMark = url.pathname.match(/^\/v1\/notes\/([^/]+)\/(marks|sources)\/([^/]+)$/);

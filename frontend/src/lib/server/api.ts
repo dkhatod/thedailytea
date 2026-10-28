@@ -135,7 +135,7 @@ export type ApiResult<T> =
 export async function apiFetch<T>(
 	event: Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>,
 	path: string,
-	init: { method?: 'GET' | 'POST' | 'PUT'; body?: Record<string, unknown> } = {}
+	init: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: Record<string, unknown> } = {}
 ): Promise<ApiResult<T>> {
 	const base = process.env.INTERNAL_API_URL ?? 'http://localhost:8000';
 	const session = event.cookies.get('tdt_session');

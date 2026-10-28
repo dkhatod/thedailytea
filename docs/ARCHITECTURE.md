@@ -181,8 +181,11 @@ repository module per aggregate, split into Read and Write classes.
 its plugin and appends item versions to the pool. A compose job applies each
 section's rules to the pool, then paginates the selected items onto pages and
 resolves pointer modules, and writes an immutable edition with decision
-records. **The reading UI only ever reads editions**, never the pool, so
-retention and pool changes cannot alter history.
+records. **The newspaper reading UI only ever reads editions**, never the
+pool, so retention and pool changes cannot alter history. Notebook source
+inspection is separate (ADR-0027): it can recover the owned immutable version a
+kept mark names, or explicitly inspect an attachment's latest saved version.
+Neither operation recomposes a newspaper or changes a frozen edition.
 
 ## 6. Doc map
 

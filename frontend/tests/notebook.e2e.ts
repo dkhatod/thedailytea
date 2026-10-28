@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type APIRequestContext } from '@playwright/test';
 
 // The sample paper the reader suite opens (`frontend/src/lib/server/fixtures.ts`,
 // `PLACED`); it answers from the stand-in API in `tests/fake-api.mjs`.
@@ -482,6 +482,226 @@ test('failed appearance saves keep the latest choices for visible retry', async 
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
 	await expect(page.locator('.notebook-study')).toHaveAttribute('data-font', 'mono');
+});
+
+async function openKeptSource(page: Page, baseURL: string | undefined, request: APIRequestContext) {
+	const headers = { cookie: 'tdt_session=x', 'content-type': 'application/json' };
+	const response = await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'My reflection', body: 'My own unfinished paragraph.' } });
+	const note = await response.json();
+	await request.put(`${FAKE_API}/v1/notes/${note.id}/marks/mark-1`, { headers });
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	if (!await page.getByRole('region', { name: 'Reference margin', exact: true }).isVisible()) await page.getByRole('button', { name: 'Reference margin', exact: true }).click();
+	await page.getByRole('button', { name: 'Read passage from Town approves Main Street bike corridor after two-year debate' }).click();
+	await expect(page.getByRole('region', { name: 'Article reader' })).toBeVisible();
+	return note;
+}
+
+test('a failed source comment edit keeps its draft and can be saved on retry', async ({ page, baseURL, request }) => {
+	await openKeptSource(page, baseURL, request);
+	let refuse = true;
+	await page.route('**/api/highlights/**', (route) => route.request().method() === 'PATCH' && refuse ? route.fulfill({ status: 503, json: { code: 'unavailable' } }) : route.continue());
+	const source = page.getByRole('region', { name: 'Article reader' });
+	await source.getByRole('button', { name: 'Edit comment', exact: true }).click();
+	await source.getByLabel('Edit comment', { exact: true }).fill('A revised thought, still mine.');
+	await source.getByRole('button', { name: 'Save comment', exact: true }).click();
+	await expect(source.getByRole('status')).toContainText('The comment was not saved.');
+	await expect(source.getByLabel('Edit comment', { exact: true })).toHaveValue('A revised thought, still mine.');
+	refuse = false;
+	await source.getByRole('button', { name: 'Save comment', exact: true }).click();
+	await expect(source.getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveCount(0);
+	await expect(source).toContainText('A revised thought, still mine.');
+	await page.reload({ waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Read passage from Town approves Main Street bike corridor after two-year debate' }).click();
+	await expect(source).toContainText('A revised thought, still mine.');
+});
+
+test('keyboard source comments survive a failed create and focus in the central draft', async ({ page, baseURL, request }) => {
+	await openKeptSource(page, baseURL, request);
+	const source = page.getByRole('region', { name: 'Article reader' });
+	await source.locator('[data-block-index="3"]').focus();
+	await page.keyboard.press('n');
+	await expect(source.getByLabel('Comment', { exact: true })).toBeVisible();
+	await source.getByLabel('Comment', { exact: true }).fill('Do not lose this separate thought.');
+	await page.getByLabel('Markdown note').click();
+	await expect(source.getByLabel('Comment', { exact: true })).toHaveValue('Do not lose this separate thought.');
+	let refuse = true;
+	await page.route('**/api/highlights/**', (route) => route.request().method() === 'POST' && refuse ? route.fulfill({ status: 503, json: { code: 'unavailable' } }) : route.continue());
+	await source.getByRole('button', { name: 'Save comment', exact: true }).click();
+	await expect(source.getByRole('status')).toContainText('The comment was not saved.');
+	await expect(source.getByLabel('Comment', { exact: true })).toHaveValue('Do not lose this separate thought.');
+	refuse = false;
+	await source.getByRole('button', { name: 'Save comment', exact: true }).click();
+	await expect(source.getByLabel('Comment', { exact: true })).toHaveCount(0);
+	await expect(source.getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveValue('Do not lose this separate thought.');
+	await source.getByRole('button', { name: 'Cancel editing', exact: true }).click();
+	await expect(source).toContainText('Do not lose this separate thought.');
+	const rows = await request.get(`${FAKE_API}/v1/items/11111111-1111-4111-8111-111111111111/highlights`, { headers: { cookie: 'tdt_session=x' } });
+	const saved = (await rows.json()).items.find((row: { note: string }) => row.note === 'Do not lose this separate thought.');
+	expect(saved.block_index).toBe(3);
+	expect(saved.quote).toBe('The third text block keeps its index.');
+	await expect(page.getByLabel('Markdown note')).toContainText('My own unfinished paragraph.');
+});
+
+test('changing notes clears old kept reading before the next response arrives', async ({ page, baseURL, request }) => {
+	await openKeptSource(page, baseURL, request);
+	const headers = { cookie: 'tdt_session=x', 'content-type': 'application/json' };
+	const created = await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Another note', body: 'Separate writing.' } });
+	const other = await created.json();
+	await page.reload({ waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Open My reflection', exact: true }).click();
+	await expect(page.getByRole('region', { name: 'Kept from the reading' })).toBeVisible();
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => { release = resolve; });
+	await page.route(`**/api/notes/${other.id}/kept`, async (route) => { await held; await route.continue(); });
+	try {
+		await page.getByRole('button', { name: 'Open Another note', exact: true }).click();
+		await expect(page.getByLabel('Note title', { exact: true })).toHaveValue('Another note');
+		await expect(page.getByRole('region', { name: 'Kept from the reading' })).toHaveCount(0);
+		await expect(page.getByText('Loading kept reading…', { exact: true })).toBeVisible();
+	} finally { release(); }
+	await expect(page.getByText('Nothing kept yet.', { exact: false })).toBeVisible();
+});
+
+test('unavailable kept reading is an error with retry, not an empty notebook', async ({ page, baseURL, request }) => {
+	await openKeptSource(page, baseURL, request);
+	await page.route('**/api/notes/*/kept', (route) => route.fulfill({ status: 503, json: { code: 'unavailable' } }));
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(page.getByRole('button', { name: 'Retry kept reading', exact: true })).toBeVisible();
+	await expect(page.getByText('Nothing kept yet.', { exact: false })).toHaveCount(0);
+	await page.unroute('**/api/notes/*/kept');
+	await page.getByRole('button', { name: 'Retry kept reading', exact: true }).click();
+	await expect(page.getByRole('region', { name: 'Kept from the reading' })).toBeVisible();
+});
+
+test('a missing marked version has no latest-version fallback and retries in place', async ({ page, baseURL, request }) => {
+	let attempts = 0;
+	let latestRequests = 0;
+	page.on('request', (request) => { if (request.url().includes('/latest-version')) latestRequests++; });
+	await page.route('**/api/item-versions/*', (route) => ++attempts === 1 ? route.fulfill({ status: 404, json: { code: 'not_found' } }) : route.continue());
+	const headers = { cookie: 'tdt_session=x', 'content-type': 'application/json' };
+	const response = await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'My reflection', body: 'Still my writing.' } });
+	const note = await response.json();
+	await request.put(`${FAKE_API}/v1/notes/${note.id}/marks/mark-1`, { headers });
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Read passage from Town approves Main Street bike corridor after two-year debate' }).click();
+	await expect(page.getByRole('button', { name: 'Retry source', exact: true })).toBeVisible();
+	expect(latestRequests).toBe(0);
+	await expect(page.getByLabel('Markdown note')).toContainText('Still my writing.');
+	await page.getByRole('button', { name: 'Retry source', exact: true }).click();
+	await expect(page.getByRole('region', { name: 'Article reader' })).toContainText('Original saved wording.');
+	expect(latestRequests).toBe(0);
+});
+
+test('a late source response cannot become another note’s reading', async ({ page, baseURL, request }) => {
+	await openKeptSource(page, baseURL, request);
+	const created = await request.post(`${FAKE_API}/v1/notes`, { headers: { cookie: 'tdt_session=x' }, data: { title: 'Another note', body: 'Separate writing.' } });
+	expect(created.ok()).toBe(true);
+	await page.reload({ waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Open My reflection', exact: true }).click();
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => { release = resolve; });
+	await page.route('**/api/item-versions/*', async (route) => { await held; await route.continue(); });
+	const finished = page.waitForResponse((response) => response.url().includes('/api/item-versions/'));
+	try {
+		await page.getByRole('button', { name: 'Read passage from Town approves Main Street bike corridor after two-year debate' }).click();
+		await expect(page.getByText('Loading saved source…', { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Open Another note', exact: true }).click();
+	} finally { release(); }
+	await finished;
+	await expect(page.getByRole('region', { name: 'Article reader' })).toHaveCount(0);
+	await expect(page.getByLabel('Note title', { exact: true })).toHaveValue('Another note');
+	await expect(page.getByLabel('Markdown note')).toContainText('Separate writing.');
+});
+
+test('removing an article attachment preserves an independently kept passage', async ({ page, baseURL, request }) => {
+	const note = await openKeptSource(page, baseURL, request);
+	await request.put(`${FAKE_API}/v1/notes/${note.id}/sources/town-article`, { headers: { cookie: 'tdt_session=x' } });
+	await page.reload({ waitUntil: 'networkidle' });
+	await page.getByRole('tab', { name: 'Sources', exact: true }).click();
+	await page.getByRole('region', { name: 'Attached articles', exact: true }).getByRole('button', { name: 'Let go', exact: true }).click();
+	await expect(page.getByRole('region', { name: 'Attached articles', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('region', { name: 'Kept passage versions', exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Read marked version of Town approves Main Street bike corridor after two-year debate' }).click();
+	await expect(page.getByRole('region', { name: 'Article reader' })).toContainText('Original saved wording.');
+});
+
+test('annotation deletion is confirmed, reports failure and updates kept relationships only on success', async ({ page, baseURL, request }) => {
+	await openKeptSource(page, baseURL, request);
+	page.on('dialog', (dialog) => dialog.accept());
+	let refuse = true;
+	await page.route('**/api/highlights/**', (route) => route.request().method() === 'DELETE' && refuse ? route.fulfill({ status: 503, json: { code: 'unavailable' } }) : route.continue());
+	const source = page.getByRole('region', { name: 'Article reader' });
+	await source.getByRole('button', { name: 'Delete annotation', exact: true }).click();
+	await expect(source.getByRole('status')).toContainText('The annotation was not deleted.');
+	await expect(source).toContainText('A saved comment.');
+	refuse = false;
+	await source.getByRole('button', { name: 'Delete annotation', exact: true }).click();
+	await expect(source.getByRole('button', { name: 'Delete annotation', exact: true })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Back to sources', exact: true }).click();
+	await expect(page.getByRole('region', { name: 'Kept passage versions', exact: true })).toHaveCount(0);
+	await expect(page.getByLabel('Markdown note')).toContainText('My own unfinished paragraph.');
+});
+
+test('source inspection works in the phone margin and Escape cancels only the comment', async ({ page, baseURL, request }, testInfo) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openKeptSource(page, baseURL, request);
+	const source = page.getByRole('region', { name: 'Article reader' });
+	await source.locator('[data-block-index="3"]').focus();
+	await page.keyboard.press('n');
+	await expect(source.getByLabel('Comment', { exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(source.getByLabel('Comment', { exact: true })).toHaveCount(0);
+	await expect(source).toBeVisible();
+	await source.locator('.split-columns').evaluate((element) => { element.scrollTop = 0; });
+	await page.screenshot({ path: testInfo.outputPath('source-phone.png'), fullPage: true });
+	await page.getByRole('button', { name: 'Close reference margin', exact: true }).click();
+	await expect(page.getByLabel('Markdown note')).toContainText('My own unfinished paragraph.');
+	await expect(page.getByRole('button', { name: 'Reference margin', exact: true })).toBeFocused();
+});
+
+test('a kept passage opens its exact saved source beside the unchanged draft', async ({ page, baseURL, request }, testInfo) => {
+	const headers = { cookie: 'tdt_session=x', 'content-type': 'application/json' };
+	const made = await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'My reflection', body: 'My own unfinished paragraph.' } });
+	const note = await made.json();
+	await request.put(`${FAKE_API}/v1/notes/${note.id}/marks/mark-1`, { headers });
+	await request.put(`${FAKE_API}/v1/notes/${note.id}/sources/town-article`, { headers });
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByRole('tab', { name: 'Sources', exact: true }).click();
+	await page.getByRole('button', { name: 'Read marked version of Town approves Main Street bike corridor after two-year debate' }).click();
+	const source = page.getByRole('region', { name: 'Article reader' });
+	await expect(source).toContainText('The Town Council voted 5–2');
+	await expect(source).toContainText('Original saved wording.');
+	await expect(source).not.toContainText('Revised saved wording.');
+	await expect(source.locator('[data-block-index="3"]')).toContainText('The third text block keeps its index.');
+	await expect(source.locator('li')).toHaveText(['First step', 'Second step']);
+	await expect(page.getByLabel('Markdown note')).toContainText('My own unfinished paragraph.');
+	await expect(page.getByLabel('Note title', { exact: true })).toHaveValue('My reflection');
+	await page.screenshot({ path: testInfo.outputPath('source-desktop.png'), fullPage: true });
+	await page.getByRole('button', { name: 'Back to sources', exact: true }).click();
+	await page.getByRole('button', { name: 'Read latest saved version of Town approves Main Street bike corridor after two-year debate' }).click();
+	await expect(source).toContainText('Revised saved wording.');
+	await expect(page.getByLabel('Markdown note')).toContainText('My own unfinished paragraph.');
+});
+
+test.describe('touch source controls', () => {
+	test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+	test('comment tools are visible without hover and save by touch', async ({ page, baseURL, request }, testInfo) => {
+		await openKeptSource(page, baseURL, request);
+		const source = page.getByRole('region', { name: 'Article reader' });
+		await page.mouse.move(0, 0);
+		expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
+		await expect(source.locator('.tools')).toHaveCSS('opacity', '1');
+		await expect(source.getByRole('button', { name: 'Edit comment', exact: true })).toHaveCSS('height', '44px');
+		await source.getByRole('button', { name: 'Edit comment', exact: true }).tap();
+		await source.getByRole('textbox', { name: 'Edit comment', exact: true }).fill('Written with touch controls.');
+		await source.getByRole('button', { name: 'Save comment', exact: true }).tap();
+		await expect(source).toContainText('Written with touch controls.');
+		await expect(source.getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveCount(0);
+		await page.screenshot({ path: testInfo.outputPath('source-touch.png'), fullPage: true });
+	});
 });
 
 test('read mode opens the note a [[link]] names', async ({ page, baseURL, request }) => {
