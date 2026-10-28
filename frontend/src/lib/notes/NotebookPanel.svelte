@@ -24,6 +24,8 @@
 		onChange: (key: string, patch: { title?: string; body?: string }) => void;
 		onReleaseMark?: (highlightId: string) => void;
 		onReleaseSource?: (itemId: string) => void;
+		/** Where to go back to. Absent in hosts that are not reached from the paper. */
+		backHref?: string | null;
 	}
 
 	let {
@@ -37,7 +39,8 @@
 		onDelete,
 		onChange,
 		onReleaseMark,
-		onReleaseSource
+		onReleaseSource,
+		backHref = null
 	}: Props = $props();
 
 	const active = $derived(notes.find((note) => note.key === activeKey) ?? null);
@@ -46,6 +49,9 @@
 
 <section class="notebook" aria-label="Notebook">
 	<header>
+		{#if backHref}
+			<a class="back" href={backHref}>← Paper</a>
+		{/if}
 		<h1>Notebook</h1>
 		{#if unsaved > 0}
 			<p class="status unsaved" role="status">Unsaved · {unsaved}</p>
@@ -89,7 +95,7 @@
 				<textarea
 					class="body-input"
 					aria-label="Note body"
-					rows="14"
+					rows="6"
 					value={active.body}
 					oninput={(event) => onChange(active.key, { body: event.currentTarget.value })}
 				></textarea>
@@ -182,6 +188,21 @@
 		margin-left: auto;
 	}
 
+	.back {
+		color: var(--muted);
+		font-family: var(--font-label);
+		font-size: 0.75rem;
+		letter-spacing: 0.06em;
+		text-decoration: none;
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+
+	.back:hover,
+	.back:focus-visible {
+		color: var(--accent);
+	}
+
 	.body {
 		display: grid;
 		gap: 1.5rem;
@@ -255,6 +276,12 @@
 	}
 
 	.body-input {
+		/* Grow with the words where the engine can (`field-sizing`), and fall back to
+		   six rows where it cannot. A fixed fourteen-row box left a short note
+		   floating above a page of empty paper. */
+		field-sizing: content;
+		min-height: 7rem;
+		max-height: 60vh;
 		font-family: var(--font-body);
 		font-size: 1rem;
 		line-height: 1.6;
