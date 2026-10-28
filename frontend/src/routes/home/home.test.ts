@@ -28,11 +28,27 @@ describe('newsstand loader', () => {
 		expect(api).not.toHaveBeenCalled();
 	});
 	it('loads the latest real edition', async () => {
-		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper', name: 'My Tea' } }).mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'edition', number: 7, item_count: 4 }] } });
-		expect(await load(event())).toMatchObject({ paper: { id: 'paper' }, latest: { number: 7 }, error: null, showDelivery: false });
-		expect(api).toHaveBeenLastCalledWith(expect.anything(), '/v1/profiles/paper/editions');
+		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper', name: 'My Tea' } }).mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'edition', number: 7, item_count: 4 }] } }).mockResolvedValueOnce({ ok: true, data: { username: 'ada' } });
+		expect(await load(event())).toMatchObject({ username: 'ada', paper: { id: 'paper' }, latest: { number: 7 }, error: null, showDelivery: false });
+		expect(api).toHaveBeenCalledWith(expect.anything(), '/v1/profiles/paper/editions');
 	});
-	it('keeps an empty shelf distinct from a failed edition lookup', async () => {
+	it('follows every cursor and preserves the latest edition', async () => {
+			api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } })
+				.mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'a', number: 3 }], next_cursor: 'a/b' } })
+				.mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'b', number: 2 }], next_cursor: 'next' } })
+				.mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'c', number: 1 }], next_cursor: null } });
+			const data = await load(event());
+			expect(data.editions).toHaveLength(3);
+			expect(data.latest?.number).toBe(3);
+			expect(api).toHaveBeenCalledWith(expect.anything(), '/v1/profiles/paper/editions?cursor=a%2Fb');
+		});
+		it.each(['failure', 'cycle', 'malformed'])('marks incomplete pagination unavailable: %s', async (mode) => {
+			api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } })
+				.mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'a', number: 3 }], next_cursor: 'next' } })
+				.mockResolvedValueOnce(mode === 'failure' ? { ok: false, status: 503 } : { ok: true, data: mode === 'cycle' ? { items: [], next_cursor: 'next' } : {} });
+			expect(await load(event())).toMatchObject({ editions: null, latest: { number: 3 }, error: null });
+		});
+		it('keeps an empty shelf distinct from a failed edition lookup', async () => {
 		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } }).mockResolvedValueOnce({ ok: true, data: [] });
 		expect(await load(event())).toMatchObject({ latest: null, error: null });
 		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } }).mockResolvedValueOnce({ ok: false, status: 503 });
@@ -45,18 +61,25 @@ describe('newsstand loader', () => {
 	});
 });
 
-function html(latest: { id: string; number: number; item_count: number } | null, error: string | null = null) {
-	return render(Home, { props: { data: { paper: { id: 'paper', name: 'My Tea', schedule_rrule: null }, latest, error, today: '2026-10-26T12:00:00Z' }, form: null, params: {} } } as never).body;
+function html(latest: { id: string; number: number; item_count: number } | null, error: string | null = null, editions: import('../../lib/paper/types').EditionSummary[] | null = null) {
+	return render(Home, { props: { data: { paper: { id: 'paper', name: 'My Tea', schedule_rrule: null }, latest, editions, error, today: '2026-10-26T12:00:00Z' }, form: null, params: {} } } as never).body;
 }
 describe('newsstand rendering', () => {
+	it('renders explicit UTC counts before hydration, including zero and quiet', () => {
+		expect(html(null, null, [])).toContain('0 new, 0 quiet');
+		const body = html(null, null, [{ id: 'quiet', number: 1, composed_at: '2026-10-26T03:00:00Z', item_count: 0 }]);
+		expect(body).toContain('Today’s editions (UTC)');
+		expect(body).toContain('0 new, 1 quiet');
+	});
 	it('links a real paper to the canonical reader', () => {
 		const body = html({ id: 'edition', number: 3, item_count: 5 });
 		expect(body).toContain('href="/papers/paper/editions/3"');
 		expect(body).toContain('My Tea');
-		expect(body).toMatch(/href="\/archive"[^>]*>Archive<\/a>/);
-		expect(body).toMatch(/href="\/profile"[^>]*>Profile<\/a>/);
+
 		expect(body).toContain('5 items');
-		expect(body).toContain('New today');
+		expect(body).toContain('Welcome');
+					expect(body).toContain('Today’s editions (UTC)');
+					expect(body).toContain('Counts unavailable');
 		expect(body).not.toContain('Latest edition');
 		expect(body).not.toContain('Your latest edition');
 	});

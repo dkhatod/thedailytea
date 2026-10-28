@@ -59,14 +59,10 @@
 
 <main class="mx-auto max-w-3xl px-4 py-10 font-serif text-neutral-900">
 	<header class="border-b-4 border-double border-neutral-800 pb-4 text-center">
-		<p class="text-xs tracking-[0.3em] text-neutral-500 uppercase">The Daily Tea</p>
+
 		<h1 class="mt-1 text-4xl font-bold tracking-tight">{data.paper?.name ?? 'Your paper'}</h1>
 	</header>
 
-	<nav aria-label="Main navigation" class="mt-3 flex gap-4 text-sm">
-		<a href="/home" class="underline">Home</a>
-		<a href="/sources" aria-current="page" class="font-semibold underline">Sources</a>
-	</nav>
 
 	{#if data.paper}
 		<p class="mt-3 text-right text-sm">

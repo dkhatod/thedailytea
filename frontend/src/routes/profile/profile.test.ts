@@ -127,9 +127,8 @@ describe('profile', () => {
 		expect(e.cookies.delete).toHaveBeenCalledWith('tdt_session', { path: '/' });
 		expect(String(vi.mocked(e.fetch).mock.calls[0][0])).toMatch(/\/v1\/logout$/);
 	});
-	it('renders navigation and progressive forms without paper controls', () => {
+	it('renders progressive forms without paper controls', () => {
 		const html = render(Profile, { props: { params: {}, data: { account: { ...account, avatar_url: '/profile/avatar' } }, form: null } }).body;
-		for (const path of ['/home', '/archive', '/profile', '/sources']) expect(html).toContain(`href="${path}"`);
 		for (const name of ['current_password', 'new_password', 'confirm_password', 'username', 'timezone', 'avatar']) expect(html).toContain(`name="${name}"`);
 		expect(html).toContain('multipart/form-data');
 		expect(html).not.toContain('/v1/');

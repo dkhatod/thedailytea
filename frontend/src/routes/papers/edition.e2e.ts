@@ -100,7 +100,7 @@ test('opens the past-editions sidebar without leaving the reader', async ({ page
 
 test('the reader wordmark links to home', async ({ page }) => {
 	await page.goto('/papers/demo/editions/42');
-	await page.getByRole('link', { name: 'The Daily Tea' }).click();
+	await page.getByRole('navigation', { name: 'Edition tools' }).getByRole('link', { name: 'The Daily Tea' }).click();
 	await expect(page).toHaveURL('/home');
 });
 

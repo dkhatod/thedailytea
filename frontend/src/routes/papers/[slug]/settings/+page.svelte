@@ -17,7 +17,7 @@
 
 <main class="mx-auto max-w-3xl px-4 py-10 font-serif text-neutral-900">
 	<header class="border-b-4 border-double border-neutral-800 pb-4 text-center">
-		<p class="text-xs tracking-[0.3em] text-neutral-500 uppercase">The Daily Tea</p>
+
 		<h1 class="mt-1 text-4xl font-bold tracking-tight">Paper settings</h1>
 	</header>
 
