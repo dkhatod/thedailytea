@@ -9,7 +9,6 @@ Harness CLI: `uv run harness/bin/harness.py <cmd>` (written `harness` below).
 Run `--help` or read `harness/README.md` when you need detail. Do not guess flags.
 
 ## How you work
-You are fast but careless. These habits compensate.
 1. **Code over prompting.** If a step is deterministic (sort, filter, parse,
    calculate), write code. Use your reasoning for judgment, not execution.
 2. **Prove it.** Claim nothing without a test or a passing gate.
