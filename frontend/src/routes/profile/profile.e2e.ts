@@ -8,6 +8,7 @@ test.beforeEach(async ({ context }, testInfo) => {
 test('profile details and password actions @smoke', async ({ page }) => {
 	const response = await page.goto('/profile');
 	expect(response?.headers()['cache-control']).toBe('private, no-store');
+	await page.waitForLoadState('networkidle');
 	await page.getByLabel('Username', { exact: true }).fill('taken');
 	await page.getByRole('button', { name: 'Save details' }).click();
 	await expect(page.getByRole('alert')).toContainText('That username is taken');

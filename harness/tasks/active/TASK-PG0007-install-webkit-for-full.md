@@ -34,7 +34,7 @@ No application, assertion, runner-version, or unrelated action upgrades.
 - Fixed the Profile avatar mutation race: upload and remove now share an in-flight guard and both controls disable during mutation. The browser test awaits upload completion, verifies the replacement URL changed, and isolates fake API sessions across retries/repeats.
 - Fixed the readiness test to use `TEST_DATABASE_URL` (the local disposable Postgres database) rather than `DATABASE_URL` (which may point to a remote database at a different migration head).
 - Validation: `make verify-full` passed, including 962 backend/harness tests, 627 frontend unit tests, and 217 Playwright tests. CI-filtered Playwright was also run directly: 148 passed, including Chromium and WebKit Archive tests. Avatar test passed three repetitions. Fast gate passed; `git diff --check` passed.
-- GitHub Linux workflow has not been rerun because these changes remain local.
+- GitHub PR #75 follow-up run: backend, security and docker-boot jobs passed. Frontend smoke failed because the Profile action test did not wait for client hydration after `page.goto`; added a `networkidle` wait before submitting. The specific smoke test passed 10 consecutive CI-mode repetitions, and all 9 smoke tests passed locally afterward.
 
 ## Recall
 ### 2026-10-28T19:48:56+00:00 testing: RULE-007, RULE-005, INBOX, INBOX, INBOX
