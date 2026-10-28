@@ -6,6 +6,7 @@
 	import { readBlockSelection, selectBlockContents } from '../../reader/selection';
 	import type { EditionItem } from '../../layout/types';
 	import type { StudyMark } from './fixtures';
+	import { emptySourceDraft, type SourceDraft, type SourceRange } from './sourceDraft';
 
 	/**
 	 * The split reader. It holds the article inside the margin pane so marking
@@ -15,6 +16,7 @@
 	let {
 		source,
 		marks,
+		draft: suppliedDraft,
 		intensity = 'quiet',
 		onCreate,
 		onChangeNote,
@@ -27,6 +29,7 @@
 	}: {
 		source: { id: string; item: EditionItem };
 		marks: StudyMark[];
+		draft?: SourceDraft;
 		intensity?: 'quiet' | 'balanced' | 'visible';
 		onCreate: (mark: Omit<Mark, 'id'>) => Promise<StudyMark | null>;
 		onChangeNote: (id: string, note: string) => Promise<boolean | void>;
@@ -39,17 +42,12 @@
 		onClose: () => void;
 	} = $props();
 
-	type Range = { blockIndex: number; startOffset: number; endOffset: number; quote: string };
-	let selected = $state<Range | null>(null);
+	let localDraft = $state(emptySourceDraft());
+	const draft = $derived(suppliedDraft ?? localDraft);
+	let selected = $state<SourceRange | null>(null);
 	let barAt = $state({ x: 0, y: 0 });
-	let composer = $state<{ range: Range; text: string } | null>(null);
-	let editing = $state<{ id: string; text: string } | null>(null);
-	/** The card edits its own text; Save reads what it hands back. */
-	let editText = $state('');
-	let busy = $state(false);
 	let article = $state<HTMLDivElement>();
 	let container = $state<HTMLElement>();
-	let problem = $state('');
 
 	$effect(() => {
 		const index = focusBlock;
@@ -64,7 +62,7 @@
 	const commented = $derived([...marks].filter((mark) => !!mark.note).sort((a, b) => a.blockIndex - b.blockIndex || a.startOffset - b.startOffset));
 
 	/** Shared range reader refuses cross-block and foreign-reader selections. */
-	function readSelection(): Range | null {
+	function readSelection(): SourceRange | null {
 		return article ? readBlockSelection(article, window.innerWidth) : null;
 	}
 
@@ -85,7 +83,7 @@
 		const target = event.target instanceof Element ? event.target : null;
 		if (target && container?.contains(target) && target.closest('.split-head, .split-bar, .split-composer')) return;
 		if (!target || !article?.contains(target)) { selected = null; return; }
-		if (composer || editing || busy) return;
+		if (draft.composer || draft.editing || draft.busy) return;
 		const next = readSelection();
 		selected = next;
 		if (next) {
@@ -101,71 +99,76 @@
 	}
 
 	async function mark(kind: 'highlight' | 'comment') {
-		if (!selected || busy) return;
+		const state = draft;
+		if (!selected || state.busy) return;
 		const range = selected;
 		if (kind === 'comment') {
-			// A comment starts as its own mark; saving gives it text.
-			composer = { range, text: '' };
+			state.composer = { range, text: '' };
 			selected = null;
 			await tick();
 			document.getElementById('split-comment')?.focus();
 			return;
 		}
-		busy = true;
-		problem = '';
+		state.busy = true;
+		state.problem = '';
 		try {
 			if (await onCreate({ ...range, colour: 'amber', note: null })) clearSelection();
-			else problem = 'The highlight was not saved. Try again.';
-		} catch { problem = 'The highlight was not saved. Try again.'; }
-		finally { busy = false; }
+			else state.problem = 'The highlight was not saved. Try again.';
+		} catch { state.problem = 'The highlight was not saved. Try again.'; }
+		finally { state.busy = false; }
 	}
 
 	async function saveComment() {
-		if (!composer || busy) return;
+		const state = draft;
+		const composer = state.composer;
+		if (!composer || state.busy) return;
 		const text = composer.text.trim();
 		if (!text) return;
-		busy = true;
-		problem = '';
+		state.busy = true;
+		state.problem = '';
 		try {
 			const saved = await onCreate({ ...composer.range, colour: 'amber', note: text });
-			if (!saved) { problem = 'The comment was not saved. Try again.'; return; }
-			composer = null;
+			if (!saved) { state.problem = 'The comment was not saved. Try again.'; return; }
+			state.composer = null;
 			if (saved.note) {
-				editing = { id: saved.id, text: saved.note };
-				editText = saved.note;
+				state.editing = { id: saved.id, text: saved.note };
+				state.editText = saved.note;
 			}
 			clearSelection();
-		} catch { problem = 'The comment was not saved. Try again.'; }
-		finally { busy = false; }
+		} catch { state.problem = 'The comment was not saved. Try again.'; }
+		finally { state.busy = false; }
 	}
 
 	async function saveEdit() {
-		if (!editing || busy) return;
-		const text = editText.trim();
+		const state = draft;
+		const editing = state.editing;
+		if (!editing || state.busy) return;
+		const text = state.editText.trim();
 		if (!text) return;
-		busy = true;
-		problem = '';
+		state.busy = true;
+		state.problem = '';
 		try {
-			if (await onChangeNote(editing.id, text) !== false) editing = null;
-			else problem = 'The comment was not saved. Try again.';
-		} catch { problem = 'The comment was not saved. Try again.'; }
-		finally { busy = false; }
+			if (await onChangeNote(editing.id, text) !== false) state.editing = null;
+			else state.problem = 'The comment was not saved. Try again.';
+		} catch { state.problem = 'The comment was not saved. Try again.'; }
+		finally { state.busy = false; }
 	}
 
 	async function removeMark(id: string) {
-		if (busy) return;
-		busy = true;
-		problem = '';
+		const state = draft;
+		if (state.busy) return;
+		state.busy = true;
+		state.problem = '';
 		try {
-			if (await onDelete(id) === false) problem = 'The annotation was not deleted.';
-			else if (editing?.id === id) editing = null;
-		} catch { problem = 'The annotation was not deleted. Try again.'; }
-		finally { busy = false; }
+			if (await onDelete(id) === false) state.problem = 'The annotation was not deleted.';
+			else if (state.editing?.id === id) state.editing = null;
+		} catch { state.problem = 'The annotation was not deleted. Try again.'; }
+		finally { state.busy = false; }
 	}
 
 	let lastFocusMode = false;
 	$effect(() => {
-		const open = !!composer || !!editing;
+		const open = !!draft.composer || !!draft.editing;
 		if (open === lastFocusMode) return;
 		lastFocusMode = open;
 		onFocusMode?.(open);
@@ -200,8 +203,8 @@
 	}
 
 	function open(mark: StudyMark) {
-		editing = { id: mark.id, text: mark.note ?? '' };
-		editText = mark.note ?? '';
+		draft.editing = { id: mark.id, text: mark.note ?? '' };
+		draft.editText = mark.note ?? '';
 		// The card focuses its own field when it opens for editing.
 	}
 
@@ -222,12 +225,12 @@
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			event.stopPropagation();
-			if (busy) return;
-			if (composer) composer = null;
-			else if (editing) editing = null;
+			if (draft.busy) return;
+			if (draft.composer) draft.composer = null;
+			else if (draft.editing) draft.editing = null;
 			else if (selected) clearSelection();
 			else onClose();
-		} else if (!busy && !composer && !editing && !event.metaKey && !event.ctrlKey && !event.altKey && target.hasAttribute('data-block-index') && article?.contains(target) && ['h', 'n'].includes(event.key.toLowerCase())) {
+		} else if (!draft.busy && !draft.composer && !draft.editing && !event.metaKey && !event.ctrlKey && !event.altKey && target.hasAttribute('data-block-index') && article?.contains(target) && ['h', 'n'].includes(event.key.toLowerCase())) {
 			event.preventDefault();
 			selectBlockContents(target);
 			selected = readSelection();
@@ -239,7 +242,7 @@
 <svelte:window onpointerup={capture} onkeydowncapture={keydown} />
 
 <section class="split-reader" aria-label="Article reader" data-intensity={intensity} bind:this={container}>
-	{#if problem}<p class="split-problem" role="status">{problem}</p>{/if}
+	{#if draft.problem}<p class="split-problem" role="status">{draft.problem}</p>{/if}
 	<header class="split-head">
 		<p>
 			<span class="eyebrow">{source.item.sectionKey} · {source.item.source}</span>
@@ -282,17 +285,17 @@
 	</div>
 	<aside class="split-comments" aria-label="Comments in this article">
 		<p class="eyebrow">COMMENTS <span>{commented.length}</span></p>
-		{#if composer}
+		{#if draft.composer}
 		<form
 			class="split-composer"
 			onsubmit={(event) => { event.preventDefault(); void saveComment(); }}
 		>
 			<p class="eyebrow">COMMENT ON YOUR SELECTION</p>
-			<blockquote>“{composer.range.quote}”</blockquote>
-			<textarea id="split-comment" bind:value={composer.text} readonly={busy} rows="1" aria-label="Comment" placeholder="What do you want to remember?" use:autogrow></textarea>
+			<blockquote>“{draft.composer.range.quote}”</blockquote>
+			<textarea id="split-comment" bind:value={draft.composer.text} readonly={draft.busy} rows="1" aria-label="Comment" placeholder="What do you want to remember?" use:autogrow></textarea>
 			<div class="composer-actions">
-				<button type="submit" class="icon-action" aria-label="Save comment" title={composer.text.trim() ? 'Save comment' : 'Write something first'} disabled={busy || !composer.text.trim()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
-				<button type="button" class="icon-action" aria-label="Cancel" title="Cancel" disabled={busy} onclick={() => (composer = null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+				<button type="submit" class="icon-action" aria-label="Save comment" title={draft.composer.text.trim() ? 'Save comment' : 'Write something first'} disabled={draft.busy || !draft.composer.text.trim()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
+				<button type="button" class="icon-action" aria-label="Cancel" title="Cancel" disabled={draft.busy} onclick={() => (draft.composer = null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
 			</div>
 		</form>
 	{/if}
@@ -301,17 +304,17 @@
 			<div class="card-slot" class:revealed={highlightId === mark.id} data-comment-id={mark.id}>
 				<CommentCard
 					label="Comment"
-					{busy}
+					busy={draft.busy}
 					{deleteLabel}
 					quote={mark.quote}
 					note={mark.note ?? ''}
-					editing={editing?.id === mark.id}
-					bind:editText
+					editing={draft.editing?.id === mark.id}
+					bind:editText={draft.editText}
 					onQuote={() => scrollToPassage(mark)}
 					onEdit={() => open(mark)}
 					onDelete={() => void removeMark(mark.id)}
 					onSave={() => void saveEdit()}
-					onCancel={() => (editing = null)}
+					onCancel={() => (draft.editing = null)}
 				/>
 			</div>
 		{/each}
@@ -323,8 +326,8 @@
 
 	{#if selected}
 		<div class="split-bar" style:left="{barAt.x}px" style:top="{barAt.y}px" role="group" aria-label="Mark the selection">
-			<button onpointerdown={(event) => event.preventDefault()} disabled={busy} onclick={() => void mark('highlight')}>Highlight</button>
-			<button onpointerdown={(event) => event.preventDefault()} disabled={busy} onclick={() => void mark('comment')}>Comment</button>
+			<button onpointerdown={(event) => event.preventDefault()} disabled={draft.busy} onclick={() => void mark('highlight')}>Highlight</button>
+			<button onpointerdown={(event) => event.preventDefault()} disabled={draft.busy} onclick={() => void mark('comment')}>Comment</button>
 		</div>
 	{/if}
 

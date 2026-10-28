@@ -822,8 +822,7 @@
 			{/if}
 		</main>
 
-		{#if marginOpen}
-		<aside class="margin-pane" role="region" aria-label="Reference margin">
+		<aside class="margin-pane" role="region" aria-label="Reference margin" hidden={!marginOpen} inert={!marginOpen}>
 			<div
 				class="margin-divider"
 				role="slider"
@@ -836,9 +835,10 @@
 				onkeydown={resizeMargin}
 				onpointerdown={startDrag}
 			></div>
-			<NotebookMargin noteKey={activeKey} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} />
+			{#key preferences.userId}
+				<NotebookMargin noteKey={activeKey} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} />
+			{/key}
 		</aside>
-		{/if}
 	</div>
 
 	{#if contextMenu}
@@ -886,6 +886,7 @@
 </div>
 
 <style>
+	.margin-pane[hidden] { display: none; }
 	.writing-document { width: 100%; max-width: var(--notebook-page-width); margin-inline: auto; }
 	.writing-document > h1 { margin: 0 0 24px; font: 600 clamp(27px, 2.6vw, 42px)/1.14 var(--notebook-writing-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
 	.writing-document .editable-title { font-family: var(--notebook-writing-font); }

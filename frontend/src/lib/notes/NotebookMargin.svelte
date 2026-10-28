@@ -8,6 +8,7 @@
 	import type { NoteDraft } from './syncQueue';
 	import { asStudyNote } from './adapter';
 	import { readAsideIds, writeAsideIds } from './aside';
+	import { emptySourceDraft, type SourceDraft } from '../studies/notebook/sourceDraft';
 
 	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, loading = false, problem = null, onRetry, onClose, onKeepMark, onReleaseMark, onReleaseSource, onChanged, userId = null, onPopOut }: {
 		noteKey: string | null;
@@ -36,6 +37,11 @@
 	const reference = $derived(studyNotes.find(note => note.id === referenceKey));
 	let tabs = $state<HTMLDivElement>();
 	let reading = $state<{ key: string; identity: SourceIdentity } | null>(null);
+	let drafts = $state<Record<string, SourceDraft>>({});
+	function sourceDraft(versionId: string): SourceDraft {
+		if (!drafts[versionId]) drafts[versionId] = emptySourceDraft();
+		return drafts[versionId];
+	}
 	const opened = $derived(reading?.key === noteKey ? reading?.identity : null);
 	const versions = $derived([...new Map((kept?.marks ?? []).map((mark) => [mark.itemVersionId, mark])).values()]);
 
@@ -103,7 +109,7 @@
 </div>
 <div class={['margin-body', { 'reading-source': Boolean(opened) }]} id="notebook-{tab}" role="tabpanel" aria-labelledby="margin-{tab}" tabindex="0">
 	{#if opened}
-		<NotebookSource identity={opened} onClose={() => reading = null} onDeleted={onChanged} onPopOut={onPopOut ? () => { if (opened && onPopOut) onPopOut(opened); } : undefined} />
+		<NotebookSource identity={opened} {sourceDraft} onClose={() => reading = null} onDeleted={onChanged} onPopOut={onPopOut ? () => { if (opened && onPopOut) onPopOut(opened); } : undefined} />
 	{:else if tab === 'links'}
 		<NotebookLinks {noteKey} {notes} {kept} {loading} {problem} onRetryKept={onRetry} onRead={onReadNote} />
 	{:else if loading}
