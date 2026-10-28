@@ -6,20 +6,26 @@
 	 * `/api/notes/{id}/kept`. Saves are optimistic — the store queues them — so this
 	 * page only debounces typing and asks for a flush.
 	 */
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { loadKept, unkeepMark, unkeepSource } from '../../lib/api/notes';
 	import type { KeptMaterial } from '../../lib/api/notes';
 	import NotebookPanel from '../../lib/notes/NotebookPanel.svelte';
+	import type { PageProps } from './$types';
 	import { NotebookStore } from '../../lib/notes/store.svelte';
 
+	let { data }: PageProps = $props();
+
 	const store = new NotebookStore();
+	// The server already read the reader's notes, so the first paint is the real
+	// notebook. `data.problem` says the API did not answer; the page can say so
+	// without pretending the notebook is empty.
+	// `untrack`: the first paint takes the server's list once. Later reads are the
+	// queue's business, so a navigation must not quietly replace a draft.
+	store.adopt(untrack(() => data.notes), untrack(() => data.problem !== null));
+
 	let activeKey = $state<string | null>(null);
 	let kept = $state<KeptMaterial | null>(null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
-
-	onMount(() => {
-		void store.load();
-	});
 
 	// Open the newest note once there is one, and keep the selection valid after a
 	// delete moves the list.
@@ -83,6 +89,10 @@
 	}
 </script>
 
+{#if data.problem}
+	<p class="problem" role="status">{data.problem} Your notes are still on the server.</p>
+{/if}
+
 <svelte:head>
 	<title>Notebook · The Daily Tea</title>
 </svelte:head>
@@ -100,3 +110,13 @@
 	onReleaseMark={releaseMark}
 	onReleaseSource={releaseSource}
 />
+
+<style>
+	.problem {
+		margin: 0;
+		padding: 0.75rem clamp(1rem, 4vw, 3rem);
+		background: var(--paper-2);
+		color: var(--accent);
+		font: 0.8125rem/1.4 var(--font-label);
+	}
+</style>

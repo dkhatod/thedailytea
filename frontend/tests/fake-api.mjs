@@ -36,6 +36,30 @@ const schedules = {
 // What a PUT answers with: Saturday 2026-10-17 09:30 in New York.
 const NEXT_AFTER_PUT = '2026-10-17T13:30:00Z';
 
+/**
+ * The notebook (ADR-0025), in memory.
+ *
+ * The SvelteKit server load reads this store and the browser's proxy writes to it,
+ * so a kept passage is visible to both without the tests mocking anything: the
+ * journey exercises the real proxies on the way through.
+ */
+const notes = new Map();
+const keptMarks = new Map();
+const keptSources = new Map();
+let noteSeq = 0;
+
+const MARK_QUOTES = { 'mark-1': 'The Town Council voted 5–2' };
+const ARTICLE_TITLE = 'Town approves Main Street bike corridor after two-year debate';
+
+function resetNotebook() {
+	notes.clear();
+	keptMarks.clear();
+	keptSources.clear();
+	noteSeq = 0;
+}
+
+const keptFor = (map, id) => map.get(id) ?? new Set();
+
 async function readJson(req) {
 	let raw = '';
 	for await (const chunk of req) raw += chunk;
@@ -153,8 +177,96 @@ function send(res, status, body) {
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
 	if (url.pathname === '/healthz') return send(res, 200, { status: 'ok' });
+	// Tests share one process, so each starts from an empty notebook.
+	if (url.pathname === '/__reset' && req.method === 'POST') {
+		resetNotebook();
+		return send(res, 200, { reset: true });
+	}
 	if (!(req.headers.cookie ?? '').includes('tdt_session=')) {
 		return send(res, 401, { code: 'authentication_required' });
+	}
+	const noteMark = url.pathname.match(/^\/v1\/notes\/([^/]+)\/(marks|sources)\/([^/]+)$/);
+	if (noteMark) {
+		const [noteId, kind, target] = [noteMark[1], noteMark[2], noteMark[3]];
+		if (!notes.has(noteId)) return send(res, 404, { code: 'not_found' });
+		const map = kind === 'marks' ? keptMarks : keptSources;
+		const set = keptFor(map, noteId);
+		if (req.method === 'PUT') {
+			set.add(target);
+			map.set(noteId, set);
+			res.writeHead(204);
+			return res.end();
+		}
+		if (req.method === 'DELETE') {
+			if (!set.delete(target)) return send(res, 404, { code: 'not_found' });
+			map.set(noteId, set);
+			res.writeHead(204);
+			return res.end();
+		}
+	}
+	const noteKept = url.pathname.match(/^\/v1\/notes\/([^/]+)\/kept$/);
+	if (noteKept && req.method === 'GET') {
+		const noteId = noteKept[1];
+		if (!notes.has(noteId)) return send(res, 404, { code: 'not_found' });
+		return send(res, 200, {
+			marks: [...keptFor(keptMarks, noteId)].map((highlightId) => ({
+				highlight_id: highlightId,
+				item_version_id: '11111111-1111-4111-8111-111111111111',
+				block_index: 0,
+				quote: MARK_QUOTES[highlightId] ?? 'A kept passage',
+				colour: 'amber',
+				item_title: ARTICLE_TITLE,
+				item_url: null
+			})),
+			sources: [...keptFor(keptSources, noteId)].map((itemId) => ({
+				item_id: itemId,
+				item_title: ARTICLE_TITLE,
+				item_url: null
+			}))
+		});
+	}
+	const noteOne = url.pathname.match(/^\/v1\/notes\/([^/]+)$/);
+	if (noteOne) {
+		const found = notes.get(noteOne[1]);
+		if (!found) return send(res, 404, { code: 'not_found' });
+		if (req.method === 'GET') return send(res, 200, found);
+		if (req.method === 'PATCH') {
+			const patch = (await readJson(req)) ?? {};
+			const taken = [...notes.values()].some(
+				(n) => n.id !== found.id && n.title === (patch.title ?? found.title)
+			);
+			if (taken) return send(res, 409, { code: 'title_taken' });
+			const stored = { ...found, ...patch, updated_at: new Date().toISOString() };
+			notes.set(stored.id, stored);
+			return send(res, 200, stored);
+		}
+		if (req.method === 'DELETE') {
+			notes.delete(found.id);
+			res.writeHead(204);
+			return res.end();
+		}
+	}
+	if (url.pathname === '/v1/notes') {
+		if (req.method === 'GET') return send(res, 200, { items: [...notes.values()] });
+		if (req.method === 'POST') {
+			const body = (await readJson(req)) ?? {};
+			if (!body.title) return send(res, 422, { code: 'validation_error' });
+			if ([...notes.values()].some((n) => n.title === body.title)) {
+				return send(res, 409, { code: 'title_taken' });
+			}
+			noteSeq += 1;
+			const now = new Date().toISOString();
+			const note = {
+				id: `note-${noteSeq}`,
+				title: body.title,
+				body: body.body ?? '',
+				properties: body.properties ?? [],
+				created_at: now,
+				updated_at: now
+			};
+			notes.set(note.id, note);
+			return send(res, 201, note);
+		}
 	}
 	const list = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions$/);
 	if (list && req.method === 'GET') {

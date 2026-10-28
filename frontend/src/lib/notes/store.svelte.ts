@@ -13,6 +13,11 @@ import { createNote, deleteNote, editNote, loadNotes } from '../api/notes';
 import { NoteQueue } from './syncQueue';
 import type { NoteContent, NoteDraft } from './syncQueue';
 
+/** The shape `/v1/notes` sends, mapped by `lib/api/notes.ts`. */
+export interface HydratedNote extends NoteContent {
+	id: string;
+}
+
 export class NotebookStore {
 	private readonly queue = new NoteQueue({
 		create: (input) => createNote(input),
@@ -29,6 +34,19 @@ export class NotebookStore {
 
 	get unsaved(): number {
 		return this.queue.unsaved;
+	}
+
+	/**
+	 * Take the list the server already loaded, and whether it could reach the API.
+	 *
+	 * The notebook page renders from this, so the first paint is the reader's real
+	 * notes — not an empty list that fills in, which reads as a broken page when the
+	 * request is slow or the API is down.
+	 */
+	adopt(records: HydratedNote[], unreachable: boolean): void {
+		this.queue.hydrate(records);
+		this.unreachable = unreachable;
+		this.sync();
 	}
 
 	async load(): Promise<void> {

@@ -100,3 +100,31 @@ describe('NotebookStore', () => {
 		expect(store.notes[0].pending).toBe(true);
 	});
 });
+
+describe('NotebookStore.adopt', () => {
+	it('renders the list the server already loaded, without a request', async () => {
+		const fetchMock = stubFetch(() => json({ items: [] }));
+		const store = new NotebookStore();
+
+		store.adopt(
+			[{ id: 'n1', title: 'A stopping point', body: 'Body.', properties: [] }],
+			false
+		);
+
+		// No fetch: the point of a server load is that the first paint is the real
+		// notebook.
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(store.notes[0]).toMatchObject({ key: 'n1', id: 'n1', pending: false });
+		expect(store.unreachable).toBe(false);
+	});
+
+	it('says the API did not answer, and still shows what it has', () => {
+		stubFetch(() => json({ items: [] }));
+		const store = new NotebookStore();
+
+		store.adopt([], true);
+
+		expect(store.unreachable).toBe(true);
+		expect(store.notes).toEqual([]);
+	});
+});
