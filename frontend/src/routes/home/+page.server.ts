@@ -48,8 +48,8 @@ export const load = (async (event) => {
 		}
 	}
 	const account = await apiFetch<{ username?: unknown } | null>(event, '/v1/me');
-	if (!account.ok && account.status === 401) redirect(303, '/login');
-	const username = account.ok && typeof account.data?.username === 'string'
+	if (account && !account.ok && account.status === 401) redirect(303, '/login');
+	const username = account?.ok && typeof account.data?.username === 'string'
 		? account.data.username.trim() || null : null;
 	return {
 		username,

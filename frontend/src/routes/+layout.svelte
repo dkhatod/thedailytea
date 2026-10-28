@@ -7,7 +7,10 @@
 	import WeatherControl from '#lib/weather/WeatherControl.svelte';
 	import { provideHomeWeather, type HomeWeather } from '../lib/weather/context';
 
-	const weather = $state<HomeWeather>({ theme: 'neutral', delivering: false });
+	import { createDeliveryLifecycle, provideDeliveryLifecycle } from '../lib/delivery';
+
+		provideDeliveryLifecycle(createDeliveryLifecycle(() => window.sessionStorage));
+		const weather = $state<HomeWeather>({ theme: 'neutral', delivering: false });
 	provideHomeWeather(weather);
 
 	let { children }: LayoutProps = $props();
@@ -29,6 +32,15 @@
 </div>
 
 <style>
+	/* Tab eligibility is browser-only. Keep SSR readable without JS and never
+	   hide reduced-motion content while waiting for the hydration decision. */
+	@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+		:global(body:has(.newsstand[data-delivery-pending='true']) .mastbar),
+		:global(.newsstand[data-delivery-pending='true'] .homepage-content) {
+			visibility: hidden;
+		}
+	}
+
 	.app-content {
 		--masthead-space: 14rem;
 		padding-top: var(--masthead-space);

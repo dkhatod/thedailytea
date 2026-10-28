@@ -36,6 +36,20 @@ Do not change route access rules, page content, reader controls, or authenticati
 - **Independent proof:** Pagination/failure unit tests, local-date and DST boundary tests, fixed-timezone browser assertions, delivery focus regression tests, Svelte check and fast gate.
 - **Rewritten ask:** Show a local-time greeting above today’s default-paper edition totals: nonempty editions are new, empty editions are quiet; never substitute unread state or partial totals.
 
+### Approved delivery lifecycle follow-up definition
+- **Beyond the ask:** Consume entrances before playback so interruption, reduced motion and cached Home data cannot replay them; retain focus and weather inertness.
+- **Raw material:** Home loader and DeliveryScene, server delivery cookie, login/onboarding redirects, real-loader Home E2E regressions.
+- **Method and tools:** Layout-instance delivery controller with guarded sessionStorage, Home mount claim, Vitest and Playwright lifecycle coverage.
+- **Independent proof:** First signed-in Home entry, delayed first Home entry, reload/back/Home, new tab and repeated post-auth browser regressions; frontend checks and suites.
+- **Rewritten ask:** Play on the first Home visit of each tab (even if entry was another route), and once per successful auth/onboarding delivery; never on ordinary return or reload. Preserve reduced motion and keyboard focus.
+
+### Approved masthead delivery reveal definition
+- **Beyond the ask:** Prevent pre-hydration masthead flashes without blocking no-JS/reduced-motion reading; retain inertness, focus restoration and tab/auth consumption.
+- **Raw material:** Mockup scene opacity/visibility fade, actual DeliveryScene phase and CSS, Home isolation and root Mastbar stacking.
+- **Method and tools:** Move the existing overlay outside the isolated Home surface so one fade reveals masthead and content together; gate pending hydration visibility with scripting/motion media queries; Playwright stacking, phase and hydration tests.
+- **Independent proof:** Browser paint-order assertions, existing natural/skip/focus/lifecycle regressions, pending hydration and reduced-motion/no-JS tests, Svelte check and full frontend suites.
+- **Rewritten ask:** Fully cover the masthead during delivery and reveal it with Home through the existing overlay fade, without new timing or lifecycle changes.
+
 ## Budget
 - max_attempts: 3
 - max_duration: 4h
@@ -60,6 +74,8 @@ Do not change route access rules, page content, reader controls, or authenticati
 
 - 2026-10-28 approved Option A: Extracted the existing weather details/chip into `WeatherControl.svelte`, rendered once on Home by the root layout through a Mastbar snippet. Layout-instance context shares theme and delivery inertness with Home; no module-global mutable state or duplicate WeatherPanel controller. Removed Home's weather header/row, added the matching thin rule below primary navigation, and retained the compact New today + Covers/List toolbar and Paper settings link. Mobile wraps weather within the masthead. Delivery cleanup clears shared inertness when navigating away.
 - Verification for Option A: `make verify-fast` passes (708 backend/harness tests, 6 skipped, 255 deselected; Svelte check has zero errors/warnings). All 600 frontend unit tests and the final 45-test Home/Archive browser run pass on the final implementation, including delivery-unmount cleanup. All four changed Svelte components passed autofixer issue checks; Home retains an advisory suggestion about its existing `bind:this`, intentionally used for delivery focus restoration. `git diff --check` passes. Browser regressions cover matching dividers, one masthead weather control, no Home weather row, mobile popover bounds, keyboard opening, SSR/no-JS placement, location/unit persistence, cancellation, backdrop themes, delivery focus/inertness and navigation cleanup. Home tests use Chromium; Archive shelf tests also use WebKit. No Firefox evidence; manual Firefox verification remains needed. Full verification was not rerun because the known PostgreSQL blocker remains.
+
+- 2026-10-28 full test rerun: `make verify-full` again stopped in backend tests because PostgreSQL is unavailable (223 failed, 720 passed, 8 skipped, 122 errors). The gate therefore did not reach frontend commands. Ran frontend full suite separately: 627 unit tests and 217 Playwright tests passed. `make verify-fast` passed (708 backend/harness fast tests, 6 skipped, svelte-check clean). Full verification remains blocked by PostgreSQL.
 
 ## Recall
 ### 2026-10-28T02:31:26+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
@@ -95,7 +111,13 @@ The original 210-test browser result below predates the follow-ups. Current Opti
   result: pass (210 tests)
 - kind: command_ran
   command: make verify-full
-  result: blocked by database connection failures in DB-dependent backend tests
+  result: blocked by PostgreSQL connection failures (223 failed, 720 passed, 8 skipped, 122 errors; backend suite stopped before frontend stages)
+- kind: command_ran
+  command: FAKE_API_PORT=4201 npm test -- --run
+  result: pass (627 frontend unit tests and 217 Playwright tests)
+- kind: command_ran
+  command: make verify-fast
+  result: pass (708 backend/harness tests, 6 skipped; svelte-check clean)
 - kind: criterion_met
   criterion: The shared masthead follows the homepage mockup on every route.
   evidence: `frontend/src/routes/+layout.svelte`, `frontend/src/lib/layout/Mastbar.svelte`, Playwright suite
@@ -114,13 +136,30 @@ The original 210-test browser result below predates the follow-ups. Current Opti
 - Verification: final frontend unit suite passed all 623 tests; git diff --check passed. make verify-fast passed (708 backend/harness tests, 6 skipped, 255 deselected; Svelte check zero errors/warnings). Home Playwright suite passed 40 tests in Chromium, including fixed reader timezone, calendar rollover, pagination through the real loader, delivery focus and no-JS access. Svelte autofixer found no issues, only the existing bind:this advisory retained for focus restoration. No Firefox evidence. Full verification remains blocked by the existing PostgreSQL prerequisite.
 - Artifacts added: `frontend/src/routes/home/summary.ts`, `frontend/src/routes/home/summary.test.ts`. Updated Home loader, component, unit and browser tests.
 
+## Delivery lifecycle follow-up results
+- Implemented first Home entry per tab plus the existing one-shot post-auth/onboarding trigger. Opening another route first reserves the entrance until Home. Consume before playback, including reduced motion and interrupted delivery. Cached auth payloads are identified by the Home loader timestamp and retained in the tab record.
+- Added layout-instance controller with guarded sessionStorage; no mutable server-global state. Existing server cookie, auth/onboarding flows, DeliveryScene timing, weather context and keyboard focus remain unchanged. Preserved the pre-existing username changes.
+- Artifacts: `frontend/src/lib/delivery.ts`, `frontend/src/lib/delivery.test.ts`, root layout, Home component and `homepage.e2e.ts`.
+- Final verification: `npm run check` passes; 627 frontend unit tests and all 214 Playwright tests pass after the final persistence adjustment. Home lifecycle/motion coverage is Chromium; the suite also includes existing WebKit cases, not Firefox. Both changed Svelte components pass autofixer issue checks; Home retains its existing focus-related bind:this advisory. `git diff --check` passes.
+- `make verify-full` was rerun: fast prerequisite passed, then database tests failed with PostgreSQL connection errors (223 failed, 720 passed, 8 skipped, 122 errors). Final persistence adjustment was rechecked with the full frontend suites, not another DB gate.
+- Limitations: blocked sessionStorage falls back to layout-instance memory, so hard reload cannot retain consumption. Browser-duplicated/restored tabs can inherit sessionStorage and are treated as the existing tab session. New independent tabs replay. Post-auth E2E injects the actual server marker; existing passing login/onboarding unit tests prove marker production, not a live PostgreSQL-backed signup journey.
+
+## Masthead delivery reveal follow-up results
+- Root cause: `.newsstand` isolation trapped the fullscreen delivery scene below the root masthead. Moved DeliveryScene immediately outside that surface while retaining its Home ownership, weather props and lifecycle callbacks. Its existing opaque scene and 700 ms opacity/visibility fade now cover and reveal both masthead and homepage; no independent timer or guessed transition was added.
+- Added a Home hydration-decision attribute and root-layout CSS visibility guard for scripting-enabled, no-preference motion only. Delayed-hydration tests prove masthead/content are hidden before the decision; reduced-motion and no-JS content remain visible. This guard waits for successful hydration when scripting is enabled; it is not a JS-load-failure recovery mechanism.
+- Existing tab/auth controller, server/auth code, DeliveryScene phase/timing, focus restoration and weather inertness unchanged. Username work untouched.
+- Artifacts: `frontend/src/routes/home/+page.svelte`, `frontend/src/routes/+layout.svelte`, `frontend/src/routes/home/homepage.e2e.ts`.
+- Claims: 23 targeted Chromium tests passed, then the final full frontend Playwright suite passed all 217 tests. All 627 unit tests passed. `make verify-fast` passed (708 backend/harness tests, 6 skipped, 255 deselected; Svelte check zero errors/warnings). Both changed Svelte components passed autofixer issue checks (existing Home bind:this focus advisory only); `git diff --check` passed.
+- Paint-order probe explicitly includes the masthead in hit testing, proving the scene paints above it rather than relying on inertness to disguise stacking. Natural completion and keyboard skip preserve masthead inertness through the existing fade, then restore access/focus. Delayed script delivery covers the SSR/hydration boundary in normal and reduced motion.
+- Engine evidence: new reveal/motion tests run in Chromium. Existing suite includes WebKit tests; no new WebKit reveal claim and no Firefox evidence. Manual Firefox check still required. Full repository verification was not rerun for this follow-up because the previously reproduced PostgreSQL blocker remains.
+
 ## Blockers
 
 - PostgreSQL is unavailable; `make verify-full` cannot complete DB-dependent backend tests.
 
 ## Terminal Status
 - **Current state:** BLOCKED — PostgreSQL is unavailable, so `make verify-full` cannot complete.
-- **Next action:** Manually check the greeting/summary and Option A in Firefox and rerun `make verify-full` when PostgreSQL is available. Full verification has not been rerun for this follow-up; earlier full-suite results are not proof of it.
+- **Next action:** Manually check delivery, greeting/summary and Option A in Firefox and rerun `make verify-full` when PostgreSQL is available. Delivery lifecycle and masthead reveal implementations pass full frontend suites and the fast gate; full repository verification remains blocked by PostgreSQL.
 - **PR:**
 - **Merge commit:**
 

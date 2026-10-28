@@ -10,10 +10,19 @@
 	import WeatherBackdrop from '../../lib/weather/WeatherBackdrop.svelte';
 	import { readerPath } from '../../lib/paper/routes';
 	import DeliveryScene from './DeliveryScene.svelte';
+		import { getDeliveryLifecycle } from '../../lib/delivery';
 	import type { HomePageData } from './+page.server';
 
 	let { data }: { data: HomePageData } = $props();
 	let view = $state<'covers' | 'list'>('covers');
+		const deliveryLifecycle = getDeliveryLifecycle();
+		let showDelivery = $state(false);
+				let deliveryReady = $state(false);
+		onMount(() => {
+			// The loader timestamp identifies this one-shot auth payload, even in navigation cache.
+					showDelivery = deliveryLifecycle.claim(data.showDelivery ? data.today : undefined);
+									deliveryReady = true;
+		});
 		let localNow = $state<Date | null>(null);
 		let timeZone = $state('UTC');
 		function refreshClock() {
@@ -60,16 +69,18 @@
 
 <svelte:head><title>Your newsstand · The Daily Tea</title><meta name="description" content="Your own papers. A finite read, at your own pace." /></svelte:head>
 
-<div class="newsstand" data-weather={theme}>
-	{#if data.showDelivery}
-		<DeliveryScene {theme} {date} onstart={() => { if (weather) weather.delivering = true; }} oncomplete={finishDelivery} />
-	{/if}
+<!-- Keep the fullscreen overlay outside the isolated paper surface so its existing
+     fade reveals the root masthead and Home together. -->
+{#if showDelivery}
+	<DeliveryScene {theme} {date} onstart={() => { if (weather) weather.delivering = true; }} oncomplete={finishDelivery} />
+{/if}
+<div class="newsstand" data-weather={theme} data-delivery-pending={!deliveryReady}>
 	<div class="homepage-content" inert={delivering}>
 	<WeatherBackdrop {theme} />
 	<div class="page">
 		<main>
 			<div class="editions-toolbar">
-							<h1 class="greeting" id="papers" bind:this={heading} tabindex="-1">{salutation}</h1>
+							<h1 class="greeting" id="papers" bind:this={heading} tabindex="-1">{salutation}{data.username ? `, ${data.username}` : ''}</h1>
 				<div class="seg" role="group" aria-label="Choose view"><button aria-pressed={view === 'covers'} onclick={() => view = 'covers'}>Covers</button><button aria-pressed={view === 'list'} onclick={() => view = 'list'}>List</button></div>
 			</div>
 			<p class="section-head" title="Editions composed today for your current paper: new contains items; quiet contains none.">Today’s editions{localNow ? '' : ' (UTC)'} · {totals ? `${totals.fresh} new, ${totals.quiet} quiet` : 'Counts unavailable'}</p>

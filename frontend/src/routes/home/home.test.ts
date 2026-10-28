@@ -28,9 +28,9 @@ describe('newsstand loader', () => {
 		expect(api).not.toHaveBeenCalled();
 	});
 	it('loads the latest real edition', async () => {
-		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper', name: 'My Tea' } }).mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'edition', number: 7, item_count: 4 }] } });
-		expect(await load(event())).toMatchObject({ paper: { id: 'paper' }, latest: { number: 7 }, error: null, showDelivery: false });
-		expect(api).toHaveBeenLastCalledWith(expect.anything(), '/v1/profiles/paper/editions');
+		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper', name: 'My Tea' } }).mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'edition', number: 7, item_count: 4 }] } }).mockResolvedValueOnce({ ok: true, data: { username: 'ada' } });
+		expect(await load(event())).toMatchObject({ username: 'ada', paper: { id: 'paper' }, latest: { number: 7 }, error: null, showDelivery: false });
+		expect(api).toHaveBeenCalledWith(expect.anything(), '/v1/profiles/paper/editions');
 	});
 	it('follows every cursor and preserves the latest edition', async () => {
 			api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } })

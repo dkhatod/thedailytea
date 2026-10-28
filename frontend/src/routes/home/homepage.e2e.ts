@@ -46,6 +46,7 @@ async function queueDelivery(page: Page) {
 }
 
 async function skipEntrance(page: Page) {
+  await expect(page.locator('.greeting')).toContainText('Good ');
   if (await page.locator(".delivery-scene").count()) {
     await expect(delivery(page)).toBeVisible();
     await skipButton(page).click();
@@ -200,9 +201,9 @@ test("covers and list link to the real latest canonical edition @smoke", async (
   page,
 }) => {
   await page.goto("/home");
-  // Ordinary authenticated fixture visits do not queue a delivery.
+  // First Home entry in this tab plays even with an existing session.
   await skipEntrance(page);
-  await expect(page.locator(".delivery-scene")).toHaveCount(0);
+  await expect(delivery(page)).toBeHidden();
   const covers = page.getByRole("button", { name: "Covers", exact: true });
   const list = page.getByRole("button", { name: "List", exact: true });
   await expect(covers).toHaveAttribute("aria-pressed", "true");
@@ -252,14 +253,14 @@ test("greeting and summary share the reader local day across midnight", async ({
     await page.clock.install({ time: new Date("2026-10-13T06:59:30Z") });
     await page.goto("/home");
     await skipEntrance(page);
-    await expect(page.locator("h1#papers")).toHaveText("Good night");
+    await expect(page.locator("h1#papers")).toHaveText("Good night, reader");
     // Edition 1 is on the second API page and was composed on local October 12.
     await expect(page.locator(".section-head")).toHaveText("Today’s editions · 1 new, 0 quiet");
     await page.clock.runFor(60_000);
     await expect(page.locator(".section-head")).toHaveText("Today’s editions · 1 new, 0 quiet");
     await page.clock.setSystemTime(new Date("2026-10-14T12:00:00Z"));
     await page.clock.runFor(60_000);
-    await expect(page.locator("h1#papers")).toHaveText("Good morning");
+    await expect(page.locator("h1#papers")).toHaveText("Good morning, reader");
     await expect(page.locator(".section-head")).toHaveText("Today’s editions · 0 new, 0 quiet");
   } finally {
     await context.close();
@@ -272,7 +273,7 @@ test("New today starts New today in covers, list and mobile; hovering and prefet
   await page.goto("/home");
   await skipEntrance(page);
   await expect(
-    page.getByRole("heading", { name: /^Good (morning|afternoon|evening|night)$/ }),
+    page.getByRole("heading", { name: /^Good (morning|afternoon|evening|night), reader$/ }),
   ).toBeVisible();
   await expectCoverStatus(page, "New today");
   const prefetched = page.waitForResponse(
@@ -796,6 +797,7 @@ test("saved weather appears in the closed top-right chip and fits a mobile viewp
     { key: LOCATION_KEY, city: CITY },
   );
   await page.goto("/home");
+  await skipEntrance(page);
   const details = page.locator("details.weather-settings");
   const chip = details.locator("summary.wxchip");
   await expect(chip).toHaveAccessibleName(
@@ -1543,6 +1545,64 @@ test("delivery preserves original rider, throw and unfold keyframe timing", asyn
   expect(unfold).toEqual([0, 0.28, 0.38, 0.66, 1]);
 });
 
+test('delivery paints above the entire masthead and reveals it through the existing fade', async ({ page }) => {
+  await page.goto('/home');
+  await expect(delivery(page)).toBeVisible();
+  await expect(page.locator('.mastbar')).toHaveAttribute('inert', '');
+  await expect(page.locator('.delivery-scene')).toHaveCSS('opacity', '1');
+  const order = await page.evaluate(() => {
+    const mastbar = document.querySelector<HTMLElement>('.mastbar')!;
+    const brand = document.querySelector<HTMLElement>('.mastbar .brand')!;
+    const bounds = brand.getBoundingClientRect();
+    // Include inert masthead links in hit testing for this synchronous paint-order probe.
+    // Restore inertness before yielding; no user interaction can occur in between.
+    mastbar.inert = false;
+    try {
+      const stack = document.elementsFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      return { scene: stack.findIndex(el => el.classList.contains('delivery-scene')), brand: stack.indexOf(brand) };
+    } finally { mastbar.inert = true; }
+  });
+  expect(order.scene).toBeGreaterThanOrEqual(0);
+  expect(order.brand).toBeGreaterThan(order.scene);
+  await page.keyboard.press('Tab');
+  await expect(skipButton(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.delivery-scene')).toHaveClass(/done/);
+  await expect(page.locator('.delivery-scene')).toHaveCSS('transition-duration', '0.7s, 0.7s');
+  await expect(delivery(page)).toBeHidden();
+  await expect(page.locator('.mastbar')).not.toHaveAttribute('inert', '');
+  await expect(page.locator('.mastbar .brand')).toBeVisible();
+  await expect(page.locator('.greeting')).toBeFocused();
+});
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`pending hydration hides the masthead only when delivery motion is allowed: ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/_app/immutable/**', async route => {
+      if (route.request().resourceType() === 'script') await gate;
+      await route.continue();
+    });
+    try {
+      await page.goto('/home', { waitUntil: 'commit' });
+      await expect(page.locator('.newsstand')).toHaveAttribute('data-delivery-pending', 'true');
+      const visibility = reducedMotion === 'reduce' ? 'visible' : 'hidden';
+      await expect(page.locator('.mastbar')).toHaveCSS('visibility', visibility);
+      await expect(page.locator('.homepage-content')).toHaveCSS('visibility', visibility);
+    } finally { release(); }
+    await expect(page.locator('.newsstand')).toHaveAttribute('data-delivery-pending', 'false');
+    if (reducedMotion === 'reduce') {
+      await expect(delivery(page)).toBeHidden();
+      await expect(page.locator('.mastbar')).not.toHaveAttribute('inert', '');
+    } else {
+      await expect(delivery(page)).toBeVisible();
+      await skipEntrance(page);
+    }
+    await expect(page.locator('.mastbar .brand')).toBeVisible();
+  });
+}
+
 test("delivery naturally unfolds at 4.7 seconds then fades for 0.7 seconds", async ({
   page,
 }) => {
@@ -1561,12 +1621,15 @@ test("delivery naturally unfolds at 4.7 seconds then fades for 0.7 seconds", asy
     "0.7s, 0.7s",
   );
   await expect(page.locator(".homepage-content")).toHaveAttribute("inert", "");
+  await expect(page.locator('.mastbar')).toHaveAttribute('inert', '');
   await page.clock.runFor(700);
   await expect(page.locator(".homepage-content")).not.toHaveAttribute(
     "inert",
     "",
   );
   await expect(delivery(page)).toBeHidden();
+  await expect(page.locator('.mastbar')).not.toHaveAttribute('inert', '');
+  await expect(page.locator('.mastbar .brand')).toBeVisible();
   await page.getByRole("button", { name: "List", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "List", exact: true }),
@@ -1606,6 +1669,43 @@ test("post-auth delivery marker is consumed once, not replayed by Home, reload o
   await skipEntrance(page);
 });
 
+test('signed-in first entry plays once per tab, including entry through another route', async ({ page, context }) => {
+  await page.goto('/sources');
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(delivery(page)).toBeVisible();
+  await skipEntrance(page);
+  await page.getByRole('link', { name: 'Read Popup test paper, edition 2', exact: true }).click();
+  await returnFromReader(page);
+  await expect(page.locator('.greeting')).toContainText('Good ');
+  await expect(page.locator('.delivery-scene')).toHaveCount(0);
+  await page.reload();
+  await skipEntrance(page);
+  await expect(page.locator('.delivery-scene')).toHaveCount(0);
+  const fresh = await context.newPage();
+  await fresh.goto('/home');
+  await expect(delivery(fresh)).toBeVisible();
+  await skipEntrance(fresh);
+  await fresh.close();
+  await queueDelivery(page);
+  await page.reload();
+  await expect(delivery(page)).toBeVisible();
+  await skipEntrance(page);
+  await page.reload();
+  await skipEntrance(page);
+  await expect(page.locator('.delivery-scene')).toHaveCount(0);
+});
+
+test('reduced-motion first entry is consumed, not deferred until motion returns', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/home');
+  await expect(page.locator('.greeting')).toContainText('Good ');
+  await expect(delivery(page)).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.reload();
+  await skipEntrance(page);
+  await expect(page.locator('.delivery-scene')).toHaveCount(0);
+});
+
 test("Tab stays on skip, Escape and keyboard skip restore focus to the homepage", async ({
   page,
 }) => {
@@ -1621,7 +1721,7 @@ test("Tab stays on skip, Escape and keyboard skip restore focus to the homepage"
   await page.keyboard.press("Escape");
   await expect(delivery(page)).toBeHidden();
   await expect(
-    page.getByRole("heading", { name: /^Good (morning|afternoon|evening|night)$/ }),
+    page.getByRole("heading", { name: /^Good (morning|afternoon|evening|night), reader$/ }),
   ).toBeFocused();
   await queueDelivery(page);
   await page.reload();
@@ -1630,7 +1730,7 @@ test("Tab stays on skip, Escape and keyboard skip restore focus to the homepage"
   await page.keyboard.press("Enter");
   await expect(delivery(page)).toBeHidden();
   await expect(
-    page.getByRole("heading", { name: /^Good (morning|afternoon|evening|night)$/ }),
+    page.getByRole("heading", { name: /^Good (morning|afternoon|evening|night), reader$/ }),
   ).toBeFocused();
 });
 
