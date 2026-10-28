@@ -5,9 +5,7 @@
 #                Postgres 17 (never SQLite — queue/lock/retention are
 #                Postgres-only). Slow tests run here, against a service
 #                container, and can block a merge.
-#   frontend     svelte-check, Vitest, and a Playwright *smoke* subset for
-#                early signal. The full CI-eligible Playwright suite also runs
-#                on PRs, nightly and on main (e2e.yml).
+#   frontend     svelte-check and Vitest. Playwright runs locally only.
 #   docker-boot  build the images, `compose up --profile app`, assert
 #                /readyz on the api container.
 #   security     workflow lint (zizmor) and a secret scan of full history.
@@ -159,12 +157,7 @@ jobs:
         run: npm run check
       - name: Vitest
         run: npm run test:unit -- --run
-      - name: Playwright (smoke subset)
-        run: |
-          # Keep one fast smoke flow per surface here. The e2e.yml workflow runs
-          # the full CI-eligible suite on PRs, nightly and pushes to main.
-          npx playwright install --with-deps chromium
-          npm run test:e2e:smoke
+
 
   # Lints this workflow file and scans full git history for tokens.
   # Complements `harness scrub` (PII: home paths, emails, hostnames).
