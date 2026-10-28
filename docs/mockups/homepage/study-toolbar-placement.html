@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — Weather & view placement study</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;800&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+:root { --ink:#2a1a10; --soft:#5c4a3d; --line:#cbbda7; --paper:#f6f2ea; }
+* { box-sizing:border-box; }
+body { margin:0; color:var(--ink); background:radial-gradient(ellipse at 20% 0%,#fffaf0,transparent 60%),#f0ebe1; font-family:'Source Serif 4',Georgia,serif; min-height:100vh; }
+button,select { font:inherit; color:inherit; }
+button { cursor:pointer; }
+:focus-visible { outline:2px solid #7a2a18; outline-offset:4px; }
+.lab { background:#29251f; color:#fff9ed; padding:16px max(20px,calc((100% - 1132px)/2)); font:13px/1.5 system-ui,sans-serif; }
+.lab h1 { font:600 15px system-ui,sans-serif; margin:0 0 10px; }
+.options { display:flex; flex-wrap:wrap; gap:8px; }
+.options button { border:1px solid #8a8072; border-radius:5px; padding:8px 12px; background:transparent; color:inherit; font:600 12px system-ui,sans-serif; }
+.options button[aria-pressed=true] { background:#fff9ed; color:#29251f; border-color:#fff9ed; }
+.lab p { margin:10px 0 0; color:#e6ddcf; max-width:900px; }
+.page { max-width:1180px; padding:28px 24px 60px; margin:auto; }
+.masthead { text-align:center; }
+.brand { font:800 clamp(40px,7vw,76px)/1 'Playfair Display',Georgia,serif; letter-spacing:-.01em; margin:0; }
+.thick { height:5px; background:var(--ink); border-radius:2px; margin:14px 0 8px; }
+.dateline { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:12px; min-height:28px; font:600 11px/1.5 system-ui,sans-serif; letter-spacing:.13em; text-transform:uppercase; color:var(--soft); }
+.issue { text-align:left; }
+.date { grid-column:2; }
+.dateline-slot { justify-self:end; }
+.nav { display:flex; justify-content:center; flex-wrap:wrap; align-items:center; gap:12px 30px; padding:16px 0; border-top:1px solid var(--line); margin-top:8px; }
+.nav span { font:600 11px/1.5 system-ui,sans-serif; letter-spacing:.13em; text-transform:uppercase; padding:3px 0; }
+.nav .active { border-bottom:2px solid var(--ink); }
+.weather { border:0; background:transparent; padding:5px 0; font:600 11px/1.5 system-ui,sans-serif; letter-spacing:.07em; white-space:nowrap; }
+.weather:hover { text-decoration:underline; text-underline-offset:4px; }
+.weather .icon { font-size:17px; vertical-align:middle; margin-right:6px; }
+.toolbar { display:flex; align-items:center; gap:18px; margin:18px 0 20px; }
+.toolbar h2 { font:600 11px/1.5 system-ui,sans-serif; letter-spacing:.2em; text-transform:uppercase; margin:0; flex:1; }
+.controls { display:flex; align-items:center; gap:22px; }
+.switch { display:flex; padding:3px; border:1px solid var(--line); border-radius:7px; background:#ffffff55; }
+.switch button { border:0; border-radius:4px; padding:7px 11px; background:transparent; font:600 10px/1.5 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.08em; }
+.switch button[aria-pressed=true] { background:#3f2417; color:#fff9ed; }
+.weather-row { display:none; }
+.stage { max-width:860px; margin:28px auto 0; display:grid; grid-template-columns:1fr 1fr; gap:70px; align-items:center; }
+.shelf { padding:10px 12px 0; }
+.cover { width:min(100%,280px); min-height:365px; margin:auto; background:radial-gradient(#3f241709 1px,transparent 1px) 0 0/5px 5px,#fbf9f4; border:1px solid #cbbda7; padding:18px; rotate:-1.2deg; box-shadow:3px 3px #ece4d2,6px 6px #cbbda7,0 18px 28px -14px #3f241780; }
+.cover-top { display:flex; justify-content:space-between; font:600 8px system-ui,sans-serif; text-transform:uppercase; letter-spacing:.08em; }
+.cover h3 { font:800 29px/1.1 'Playfair Display',Georgia,serif; margin:14px 0 12px; text-align:center; }
+.cover-rule { border-top:3px double var(--ink); margin-bottom:12px; }
+.art { background:radial-gradient(#a4472d44 1px,transparent 1px) 0 0/7px 7px,#eee1d4; color:#7f3925; height:100px; display:grid; place-items:center; font-size:52px; }
+.cover h4 { font:600 21px/1.2 'Playfair Display',Georgia,serif; margin:16px 0 8px; }
+.cover p { font-size:12px; line-height:1.5; margin:0; }
+.cover-foot { border-top:1px solid var(--line); margin-top:16px; padding-top:10px; font:10px system-ui,sans-serif; }
+.rail { height:12px; background:linear-gradient(#7a5039,#3f2417); border-radius:3px; position:relative; box-shadow:0 12px 16px -6px #3f241750; }
+.shelf-label { text-align:center; font:10px system-ui,sans-serif; text-transform:uppercase; letter-spacing:.2em; margin-top:18px; color:var(--soft); }
+.details .kicker { font:600 10px system-ui,sans-serif; text-transform:uppercase; letter-spacing:.17em; color:var(--soft); }
+.details h3 { font:600 32px/1.2 'Playfair Display',Georgia,serif; margin:12px 0; }
+.details p { line-height:1.6; color:var(--soft); }
+.details .read { font:600 13px system-ui,sans-serif; margin-top:22px; color:var(--ink); }
+.list-row { display:none; grid-template-columns:54px 1fr auto; align-items:center; gap:20px; padding:20px; border:1px solid var(--line); background:#fbf9f4; margin-top:26px; }
+.list-row .mini { padding:14px; border:1px solid var(--line); font-size:24px; }
+.list-row h3 { margin:0 0 6px; font:600 22px 'Playfair Display',Georgia,serif; }
+.list-row p { margin:0; color:var(--soft); }
+body[data-view=list] .stage { display:none; }
+body[data-view=list] .list-row { display:grid; }
+footer { text-align:center; color:var(--soft); font-style:italic; margin-top:54px; }
+body[data-layout=current] .weather-row { display:flex; justify-content:flex-end; padding:12px 0 10px; border-bottom:1px solid var(--line); }
+body[data-layout=current] .toolbar h2 { display:flex; align-items:center; gap:14px; }
+body[data-layout=current] .toolbar h2::after { content:''; height:1px; background:var(--line); flex:1; }
+body[data-layout=current] .weather { border:1px solid #a9825a; border-radius:4px; padding:5px 9px; }
+body[data-layout=combined] .toolbar { margin-top:16px; }
+body[data-layout=combined] .controls { flex-direction:row-reverse; }
+body[data-layout=nav] .nav { justify-content:space-between; }
+body[data-layout=nav] .nav-slot { margin-left:auto; }
+body[data-layout=nav] .toolbar { margin-top:20px; }
+dialog { max-width:min(380px,calc(100% - 32px)); padding:24px; border:1px solid var(--line); border-radius:8px; background:#fbf9f4; color:var(--ink); }
+dialog::backdrop { background:#29251f55; }
+dialog h2 { margin:0 0 12px; font:600 24px 'Playfair Display',Georgia,serif; }
+dialog p { line-height:1.5; }
+dialog button { padding:8px 14px; border:1px solid var(--line); background:var(--paper); border-radius:4px; }
+@media(max-width:640px) {
+ .page { padding:22px 16px 40px; }
+ .brand { font-size:clamp(32px,9vw,48px); }
+ .stage, .stage > *, .controls { min-width:0; }
+ .dateline { font-size:9px; gap:8px; grid-template-columns:1fr auto; }
+ .date { grid-column:auto; }
+ .dateline-slot:not(:empty) { grid-column:1 / -1; justify-self:center; }
+ .nav { gap:8px 18px; }
+ .nav span { font-size:10px; }
+ .toolbar { gap:12px; flex-wrap:wrap; }
+ .controls { gap:12px; }
+ .toolbar h2 { min-width:100px; }
+ body[data-layout=combined] .controls { flex-wrap:wrap; justify-content:flex-end; }
+ body[data-layout=nav] .nav { justify-content:center; }
+ body[data-layout=nav] .nav-slot { margin-left:0; }
+ .stage { grid-template-columns:1fr; gap:24px; max-width:360px; }
+ .details { text-align:center; }
+ .weather { font-size:10px; }
+ .list-row { grid-template-columns:1fr auto; padding:16px; gap:10px; }
+ .mini { display:none; }
+}
+</style>
+</head>
+<body data-layout="masthead" data-view="covers">
+<section class="lab" aria-label="Mockup controls">
+<h1>Where should weather and the view switch live?</h1>
+<div class="options" role="group" aria-label="Layout options">
+<button data-option="current" aria-pressed="false">Current · stacked rows</button>
+<button data-option="masthead" aria-pressed="true">A · Weather in masthead</button>
+<button data-option="combined" aria-pressed="false">B · One compact toolbar</button>
+<button data-option="nav" aria-pressed="false">C · View switch in navigation</button>
+</div>
+<p id="description" aria-live="polite">A — My recommendation: weather sits beside the date. Only New today and the view switch sit above the paper. No extra horizontal rules.</p>
+</section>
+<div class="page">
+<header class="masthead">
+<p class="brand">The Daily Tea</p>
+<div class="thick" aria-hidden="true"></div>
+<div class="dateline"><span class="issue">Vol. I · No. 1</span><span class="date">Sunday, October 25, 2026</span><div class="dateline-slot"></div></div>
+<nav class="nav" aria-label="Navigation preview"><span class="active">Home</span><span>My Sources</span><span>Archive</span><span>Profile</span><span>Paper Settings</span><div class="nav-slot"></div></nav>
+</header>
+<main>
+<div class="weather-row"></div>
+<div class="toolbar"><h2>New today</h2><div class="controls"><div class="weather-slot"></div><div class="view-slot"></div></div></div>
+<div class="stage">
+<div><div class="shelf"><article class="cover"><div class="cover-top"><span>Independent by design</span><span>No. 1</span></div><h3>The Sunday Edit</h3><div class="cover-rule"></div><div class="art" aria-hidden="true">♨</div><h4>A paper of your own.</h4><p>A composed edition from the sources you chose. Ready when you are.</p><div class="cover-foot">12 items · Open paper →</div></article></div><div class="rail"></div><p class="shelf-label">Your paper · Your pace</p></div>
+<aside class="details"><p class="kicker">On your shelf · New today</p><h3>The Sunday Edit</h3><p>Issue No. 1<br>Composed October 25, 2026<br>12 items from your sources</p><p class="read">Settle in and read →</p><p>No endless feed. This edition has an end.</p></aside>
+</div>
+<article class="list-row"><span class="mini" aria-hidden="true">S</span><div><h3>The Sunday Edit</h3><p>Edition No. 1 · 12 items</p></div><span>Read →</span></article>
+</main>
+<footer>All the news you chose. And then, a little quiet.</footer>
+</div>
+<button class="weather" aria-label="Preview weather settings"><span class="icon" aria-hidden="true">☀</span>68° · Clear</button>
+<div class="switch" role="group" aria-label="Choose view"><button data-view="covers" aria-pressed="true">Covers</button><button data-view="list" aria-pressed="false">List</button></div>
+<dialog><h2>A little weather</h2><p>This is a placement preview, not a live forecast. The weather control would open your location and weather preferences here.</p><form method="dialog"><button>Close preview</button></form></dialog>
+<script>
+const weather = document.querySelector('.weather');
+const view = document.querySelector('.switch');
+const descriptions = {
+ current:'Current — weather gets its own ruled row, followed by another line beside New today. This is the stacked layout we are replacing.',
+ masthead:'A — My recommendation: weather sits beside the date. Only New today and the view switch sit above the paper. No extra horizontal rules.',
+ combined:'B — Weather and Covers/List share one compact row beside New today. The masthead stays purely editorial; neither control needs its own row.',
+ nav:'C — Covers/List moves to the right of navigation. Weather sits beside New today. The shelf area becomes quieter, but navigation now mixes destinations and view controls.'
+};
+function apply(layout) {
+ document.body.dataset.layout = layout;
+ document.querySelectorAll('[data-option]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.option === layout)));
+ document.querySelector('#description').textContent = descriptions[layout];
+ const weatherTarget = layout === 'current' ? '.weather-row' : layout === 'masthead' ? '.dateline-slot' : '.weather-slot';
+ document.querySelector(weatherTarget).append(weather);
+ document.querySelector(layout === 'nav' ? '.nav-slot' : '.view-slot').append(view);
+}
+document.querySelectorAll('[data-option]').forEach(button => button.addEventListener('click', () => apply(button.dataset.option)));
+view.querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
+ document.body.dataset.view = button.dataset.view;
+ view.querySelectorAll('button').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+}));
+weather.addEventListener('click', () => document.querySelector('dialog').showModal());
+apply('masthead');
+</script>
+</body>
+</html>

@@ -20,11 +20,6 @@
 
 <div class="archive">
 	<div class="page">
-		<header class="masthead">
-			<h1>The Daily Tea</h1><div class="thick"></div>
-			<p class="dateline">Your papers · Kept for another day</p>
-			<nav aria-label="Primary"><a href="/home">Home</a><a href="/archive" aria-current="page">Archive</a><a href="/profile">Profile</a><a href="/sources">Sources</a></nav>
-		</header>
 		<main>
 			<div class="hello"><div><h2>Archive</h2><p>{data.paper?.name ?? 'Your paper'} · Past editions, at your own pace.</p></div>
 				<nav class="seg" aria-label="Archive view"><a href={archivePath('dashboard', data.cursor)} aria-current={data.view === 'dashboard' ? 'page' : undefined}>Dashboard</a><a href={archivePath('list', data.cursor)} aria-current={data.view === 'list' ? 'page' : undefined}>List</a></nav>
@@ -71,13 +66,9 @@
 <style>
 	.archive { --ink: #3f2417; --sheet: #faf7f0; --line: #cbbda7; min-height: 100vh; background: #f2e7cf; color: var(--ink); font-family: Georgia, serif; }
 	.page { max-width: 1120px; margin: auto; padding: 36px 32px 70px; }
-	h1, h2, h3, p { margin: 0; }
-	.masthead { text-align: center; }
-	.masthead h1 { font: 800 clamp(40px, 7vw, 76px)/1 'Playfair Display', Georgia, serif; }
-	.thick { height: 5px; background: var(--ink); margin: 14px 0 8px; border-radius: 2px; }
-	.dateline { padding: 4px 0 10px; border-bottom: 1px solid var(--line); font: 600 10px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .13em; }
+	h2, h3, p { margin: 0; }
 	nav { display: flex; flex-wrap: wrap; gap: 24px; }
-	.masthead nav { justify-content: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+
 	nav a { font: 600 11px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .12em; text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
 	nav a:hover, nav a[aria-current] { border-color: var(--ink); }
 	.hello { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 20px; margin: 28px 0 20px; }

@@ -244,13 +244,35 @@ test("covers and list link to the real latest canonical edition @smoke", async (
   ).toBeVisible();
 });
 
+test("greeting and summary share the reader local day across midnight", async ({ browser }) => {
+  const context = await browser.newContext({ timezoneId: "America/Los_Angeles", baseURL: "http://localhost:4173" });
+    await context.addCookies([{ name: "tdt_session", value: "e2e", url: "http://localhost:4173" }]);
+  const page = await context.newPage();
+  try {
+    await page.clock.install({ time: new Date("2026-10-13T06:59:30Z") });
+    await page.goto("/home");
+    await skipEntrance(page);
+    await expect(page.locator("h1#papers")).toHaveText("Good night");
+    // Edition 1 is on the second API page and was composed on local October 12.
+    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 1 new, 0 quiet");
+    await page.clock.runFor(60_000);
+    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 1 new, 0 quiet");
+    await page.clock.setSystemTime(new Date("2026-10-14T12:00:00Z"));
+    await page.clock.runFor(60_000);
+    await expect(page.locator("h1#papers")).toHaveText("Good morning");
+    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 0 new, 0 quiet");
+  } finally {
+    await context.close();
+  }
+});
+
 test("New today starts New today in covers, list and mobile; hovering and prefetch do not mark it", async ({
   page,
 }) => {
   await page.goto("/home");
   await skipEntrance(page);
   await expect(
-    page.getByRole("heading", { name: "New today", exact: true }),
+    page.getByRole("heading", { name: /^Good (morning|afternoon|evening|night)$/ }),
   ).toBeVisible();
   await expectCoverStatus(page, "New today");
   const prefetched = page.waitForResponse(
@@ -416,7 +438,36 @@ test("opening edition in another tab updates the existing homepage through stora
 test("primary navigation opens sources", async ({ page }) => {
   await page.goto("/home");
   await skipEntrance(page);
+  const brand = page.getByRole("banner").getByRole("link", { name: "The Daily Tea" });
+  expect(await brand.evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Playfair Display");
   const nav = page.getByRole("navigation", { name: "Primary", exact: true });
+  await expect(nav.getByRole("link")).toHaveText(["Home", "My Sources", "Archive", "Profile", "Paper settings"]);
+  await expect(page.getByRole("banner").getByRole("link", { name: "Open local weather settings" })).toHaveCount(0);
+  await expect(page.locator('.newsstand').getByRole('link', { name: 'Paper settings', exact: true })).toHaveCount(0);
+  await expect(page.getByText('Make time for a little tea.', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Your world, on paper. Nothing more than you asked for.', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.mastbar .dateline details.weather-settings')).toHaveCount(1);
+  await expect(page.locator('.newsstand details.weather-settings, .newsstand header')).toHaveCount(0);
+  const rules = page.locator('.masthead > .hair');
+  await expect(rules).toHaveCount(2);
+  await expect(rules.first()).toHaveCSS('height', '1px');
+  await expect(rules.last()).toHaveCSS('height', '1px');
+  expect(await rules.first().evaluate(el => getComputedStyle(el).backgroundColor)).toBe(
+    await rules.last().evaluate(el => getComputedStyle(el).backgroundColor));
+  const navBox = (await nav.boundingBox())!;
+  expect((await rules.first().boundingBox())!.y).toBeLessThan(navBox.y);
+  expect((await rules.last().boundingBox())!.y).toBeGreaterThanOrEqual(navBox.y + navBox.height);
+  const surface = await page.locator(".newsstand").boundingBox();
+  expect(surface?.y).toBe(0);
+  await expect(page.locator(".mastbar")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const centers = await Promise.all([brand, nav].map(async (element) => {
+    const box = await element.boundingBox();
+    if (!box) throw new Error("The shared mastbar element has no layout box");
+    return box.x + box.width / 2;
+  }));
+  const viewportWidth = page.viewportSize()?.width;
+  if (viewportWidth === undefined) throw new Error("The browser viewport has no width");
+  for (const center of centers) expect(Math.abs(center - viewportWidth / 2)).toBeLessThan(1);
   await expect(
     nav.getByRole("link", { name: "Home", exact: true }),
   ).toHaveAttribute("aria-current", "page");
@@ -426,8 +477,10 @@ test("primary navigation opens sources", async ({ page }) => {
     "href",
     "/papers/00000000-0000-4000-8000-000000000001/settings",
   );
-  await nav.getByRole("link", { name: "Sources", exact: true }).click();
+  await nav.getByRole("link", { name: "My Sources", exact: true }).click();
   await expect(page).toHaveURL("/sources");
+  await expect(page.locator('details.weather-settings')).toHaveCount(0);
+  await expect(page.getByRole("banner").getByRole("link", { name: "The Daily Tea" })).toBeVisible();
   await expect(
     page.getByText("Settings test source", { exact: true }).first(),
   ).toBeVisible();
@@ -759,7 +812,7 @@ test("saved weather appears in the closed top-right chip and fits a mobile viewp
   expect(requests.forecasts).toBe(1);
   expect(requests.searches).toBe(0);
   const bounds = (await chip.boundingBox())!;
-  const dateline = (await page.locator(".dateline").boundingBox())!;
+  const dateline = (await page.locator(".mastbar .dateline").boundingBox())!;
   expect(bounds.x).toBeGreaterThan(720);
   expect(
     Math.abs(bounds.x + bounds.width - dateline.x - dateline.width),
@@ -776,7 +829,15 @@ test("saved weather appears in the closed top-right chip and fits a mobile viewp
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(375);
-  await openWeather(page);
+  const toolbar = (await page.locator('.editions-toolbar').boundingBox())!;
+  const lowerRule = (await page.locator('.masthead > .hair').last().boundingBox())!;
+  expect(toolbar.y).toBeGreaterThan(lowerRule.y + lowerRule.height);
+  await chip.focus();
+  await page.keyboard.press('Enter');
+  await expect(details).toHaveAttribute('open', '');
+  const popover = (await page.locator('.weather-popover').boundingBox())!;
+  expect(popover.x).toBeGreaterThanOrEqual(0);
+  expect(popover.x + popover.width).toBeLessThanOrEqual(375);
   await expect(page.locator(".location-meta")).toContainText(CITY);
   await expect(page.locator(".location-meta")).toBeVisible();
   await page
@@ -910,7 +971,7 @@ test("temperature preference persists through reload and navigation independentl
   await page.locator("summary.wxchip").click();
   await page
     .getByRole("navigation", { name: "Primary" })
-    .getByRole("link", { name: "Sources", exact: true })
+    .getByRole("link", { name: "My Sources", exact: true })
     .click();
   await expect(page).toHaveURL("/sources");
   await page.goBack();
@@ -1397,6 +1458,9 @@ test("fullscreen delivery covers the viewport with bottom skip and an inert home
   await expect(delivery(page)).toBeVisible();
   await expect(delivery(page)).toHaveAttribute("aria-modal", "true");
   await expect(page.locator(".homepage-content")).toHaveAttribute("inert", "");
+  await expect(page.locator('.mastbar')).toHaveAttribute('inert', '');
+  await page.locator('.mastbar summary.wxchip').evaluate(el => (el as HTMLElement).focus());
+  expect(await page.locator('.mastbar').evaluate(el => el.contains(document.activeElement))).toBe(false);
   const bounds = await delivery(page).boundingBox();
   expect(bounds).toEqual({ x: 0, y: 0, width: 1280, height: 800 });
   await expect(delivery(page)).toHaveCSS("position", "fixed");
@@ -1415,6 +1479,7 @@ test("fullscreen delivery covers the viewport with bottom skip and an inert home
       .evaluate((element) => element.contains(document.activeElement)),
   ).toBe(false);
   await skipEntrance(page);
+  await expect(page.locator('.mastbar')).not.toHaveAttribute('inert', '');
   await expect(
     page.getByRole("button", { name: /Replay delivery/ }),
   ).toHaveCount(0);
@@ -1422,6 +1487,21 @@ test("fullscreen delivery covers the viewport with bottom skip and an inert home
   await expect(
     page.getByRole("button", { name: "List", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+});
+
+test('leaving during delivery does not leave the masthead or returning Home inert', async ({ page }) => {
+  await page.goto('/sources');
+  await queueDelivery(page);
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(delivery(page)).toBeVisible();
+  await expect(page.locator('.mastbar')).toHaveAttribute('inert', '');
+  await page.goBack();
+  await expect(page).toHaveURL('/sources');
+  await expect(page.locator('.mastbar')).not.toHaveAttribute('inert', '');
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(page.locator('.homepage-content')).not.toHaveAttribute('inert', '');
+  await expect(page.locator('.mastbar')).not.toHaveAttribute('inert', '');
+  await expect(page.locator('.mastbar summary.wxchip')).toHaveCount(1);
 });
 
 test("delivery preserves original rider, throw and unfold keyframe timing", async ({
@@ -1515,7 +1595,7 @@ test("post-auth delivery marker is consumed once, not replayed by Home, reload o
   await expect(page.locator(".delivery-scene")).toHaveCount(0);
   await page
     .getByRole("navigation", { name: "Primary" })
-    .getByRole("link", { name: "Sources", exact: true })
+    .getByRole("link", { name: "My Sources", exact: true })
     .click();
   await expect(page).toHaveURL("/sources");
   await page.goBack();
@@ -1541,7 +1621,7 @@ test("Tab stays on skip, Escape and keyboard skip restore focus to the homepage"
   await page.keyboard.press("Escape");
   await expect(delivery(page)).toBeHidden();
   await expect(
-    page.getByRole("heading", { name: "The Daily Tea", exact: true }),
+    page.getByRole("heading", { name: /^Good (morning|afternoon|evening|night)$/ }),
   ).toBeFocused();
   await queueDelivery(page);
   await page.reload();
@@ -1550,7 +1630,7 @@ test("Tab stays on skip, Escape and keyboard skip restore focus to the homepage"
   await page.keyboard.press("Enter");
   await expect(delivery(page)).toBeHidden();
   await expect(
-    page.getByRole("heading", { name: "The Daily Tea", exact: true }),
+    page.getByRole("heading", { name: /^Good (morning|afternoon|evening|night)$/ }),
   ).toBeFocused();
 });
 
@@ -1584,6 +1664,8 @@ test.describe("homepage without JavaScript", () => {
     await queueDelivery(page);
     await page.goto("/home");
     await expect(delivery(page)).toBeHidden();
+    await expect(page.locator('.mastbar .dateline summary.wxchip')).toHaveText('Local weather · Set location');
+    await expect(page.locator('.newsstand details.weather-settings')).toHaveCount(0);
     await expect(page.locator(".homepage-content")).not.toHaveAttribute(
       "inert",
       "",
@@ -1603,7 +1685,7 @@ test.describe("homepage without JavaScript", () => {
     await page.goto("/home");
     await page
       .getByRole("navigation", { name: "Primary" })
-      .getByRole("link", { name: "Sources", exact: true })
+      .getByRole("link", { name: "My Sources", exact: true })
       .click();
     await expect(page).toHaveURL("/sources");
   });

@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../lib/server/api';
-import { editionRows, type Paper } from '../../lib/paper/types';
+import { editionRows, type EditionSummary, type Paper } from '../../lib/paper/types';
 import { consumeDelivery } from '../../lib/server/delivery';
 import type { PageServerLoad } from './$types';
 
@@ -15,12 +15,46 @@ export const load = (async (event) => {
 	const paper = await apiFetch<Paper>(event, '/v1/profiles/default');
 	if (!paper.ok) {
 		if (paper.status === 401) redirect(303, '/login');
-		return { paper: null, latest: null, error: messageFor(paper.code), today, showDelivery };
+		return { username: null, paper: null, latest: null, editions: null, error: messageFor(paper.code), today, showDelivery };
 	}
-	const editions = await apiFetch<unknown>(event, `/v1/profiles/${encodeURIComponent(paper.data.id)}/editions`);
+	const path = `/v1/profiles/${encodeURIComponent(paper.data.id)}/editions`;
+	const editions = await apiFetch<unknown>(event, path);
 	if (!editions.ok && editions.status === 401) redirect(303, '/login');
+	let all: EditionSummary[] | null = null;
+	if (editions.ok) {
+		all = [];
+		let body: unknown = editions.data;
+		const cursors = new Set<string>();
+		while (true) {
+			if (!Array.isArray(body) && !(body && typeof body === 'object' && 'items' in body && Array.isArray(body.items))) {
+				all = null;
+				break;
+			}
+			all.push(...editionRows(body));
+			const cursor = !Array.isArray(body) && body && typeof body === 'object' && 'next_cursor' in body ? body.next_cursor : null;
+			if (cursor == null) break;
+			if (typeof cursor !== 'string' || !cursor || cursors.has(cursor)) {
+				all = null;
+				break;
+			}
+			cursors.add(cursor);
+			const next = await apiFetch<unknown>(event, `${path}?cursor=${encodeURIComponent(cursor)}`);
+			if (!next.ok) {
+				if (next.status === 401) redirect(303, '/login');
+				all = null;
+				break;
+			}
+			body = next.data;
+		}
+	}
+	const account = await apiFetch<{ username?: unknown } | null>(event, '/v1/me');
+	if (!account.ok && account.status === 401) redirect(303, '/login');
+	const username = account.ok && typeof account.data?.username === 'string'
+		? account.data.username.trim() || null : null;
 	return {
+		username,
 		paper: paper.data,
+		editions: all,
 		latest: editions.ok ? (editionRows(editions.data)[0] ?? null) : null,
 		error: editions.ok ? null : messageFor(editions.code),
 		today,

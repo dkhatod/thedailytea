@@ -24,10 +24,8 @@ function html(latest: { id: string; number: number; item_count: number } | null)
 }
 
 describe('the sources overview', () => {
-	it('links Home and Sources and keeps source-management actions on Sources', () => {
+	it('keeps source-management actions on Sources', () => {
 		const body = html(null);
-		expect(body).toContain('href="/home"');
-		expect(body).toMatch(/href="\/sources"[^>]*aria-current="page"/);
 		for (const action of ['addSubstack', 'generate', 'logout']) {
 			expect(body).toContain(`action="/sources?/${action}"`);
 		}

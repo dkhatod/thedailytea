@@ -42,10 +42,7 @@
 
 <div class="profile-desk">
 	<main>
-		<header>
-			<a class="masthead" href="/home">The Daily Tea</a>
-			<nav aria-label="Main navigation"><a href="/home">Home</a><a href="/archive">Archive</a><a href="/profile" aria-current="page">Profile</a><a href="/sources">Sources</a></nav>
-		</header>
+
 		<p class="eyebrow">The subscriber’s desk</p>
 		<h1>Your profile</h1>
 		<p class="intro">A few personal details. A paper that feels like yours.</p>
@@ -91,11 +88,7 @@
 <style>
 	.profile-desk { min-height: 100vh; padding: 32px 16px; background: var(--desk); color: var(--ink); font-family: var(--font-body); }
 	main { max-width: 1000px; margin: auto; padding: clamp(20px, 5vw, 56px); background: var(--paper); box-shadow: 0 12px 40px #0004; }
-	header { text-align: center; }
-	.masthead { font-family: var(--font-masthead); font-size: clamp(36px, 7vw, 64px); text-decoration: none; }
-	a { color: inherit; }
-	nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 28px; border-block: 1px solid var(--ink); padding: 12px; margin: 16px 0 36px; font-family: var(--font-label); font-size: 13px; }
-	nav a[aria-current] { font-weight: 700; text-decoration-thickness: 2px; }
+
 	.eyebrow { font-family: var(--font-label); font-size: 11px; text-transform: uppercase; letter-spacing: .16em; color: var(--muted); }
 	h1 { font-size: clamp(36px, 6vw, 52px); line-height: 1.2; margin: 8px 0; }
 	h2 { font-size: 25px; margin: 6px 0 12px; }

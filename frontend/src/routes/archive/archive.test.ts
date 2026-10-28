@@ -190,12 +190,11 @@ describe("archive rendering", () => {
 			body.lastIndexOf("20 items"),
 		);
 	});
-	it("renders real reader links and shelf covers with the newspaper masthead", () => {
+	it("renders real reader links and shelf covers", () => {
 		const body = html();
 		expect(body).toContain('href="/papers/paper%2Fa/editions/7"');
 		expect(body).toContain('class="cover');
-		for (const path of ["home", "archive", "profile", "sources"])
-			expect(body).toContain(`href="/${path}"`);
+
 		expect(body).toContain("4 items");
 		expect(body).not.toContain("← Newest");
 		expect(body).toContain("/archive?view=dashboard&amp;cursor=older%2B%2F%3D");
