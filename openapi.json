@@ -986,6 +986,122 @@
         }
       }
     },
+    "/v1/notebook/prefs": {
+      "get": {
+        "tags": [
+          "notebook"
+        ],
+        "summary": "Read Prefs",
+        "operationId": "read_prefs_v1_notebook_prefs_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookPrefsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "notebook"
+        ],
+        "summary": "Save Prefs",
+        "operationId": "save_prefs_v1_notebook_prefs_put",
+        "parameters": [
+          {
+            "name": "only_if_unset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Only If Unset"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotebookPrefsPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookPrefsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/items/{item_version_id}/highlights": {
       "get": {
         "tags": [
@@ -3167,6 +3283,99 @@
         },
         "type": "object",
         "title": "NotePatch"
+      },
+      "NotebookPrefsPayload": {
+        "properties": {
+          "theme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "sepia",
+              "night"
+            ],
+            "title": "Theme"
+          },
+          "accent": {
+            "type": "string",
+            "enum": [
+              "default",
+              "blue",
+              "sage",
+              "plum"
+            ],
+            "title": "Accent"
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "serif",
+              "sans",
+              "mono"
+            ],
+            "title": "Font"
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 25.0,
+            "minimum": 15.0,
+            "title": "Size"
+          },
+          "width": {
+            "type": "string",
+            "enum": [
+              "focused",
+              "full"
+            ],
+            "title": "Width"
+          },
+          "density": {
+            "type": "string",
+            "enum": [
+              "comfortable",
+              "compact"
+            ],
+            "title": "Density"
+          },
+          "source_mode": {
+            "type": "boolean",
+            "title": "Source Mode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "theme",
+          "accent",
+          "font",
+          "size",
+          "width",
+          "density",
+          "source_mode"
+        ],
+        "title": "NotebookPrefsPayload"
+      },
+      "NotebookPrefsResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/NotebookPrefsPayload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "saved",
+          "preferences"
+        ],
+        "title": "NotebookPrefsResponse"
       },
       "OnboardingRequest": {
         "properties": {

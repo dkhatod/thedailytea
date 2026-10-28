@@ -11,6 +11,7 @@
  */
 import { redirect } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../lib/server/api';
+import { decodePreferences } from '../../lib/notes/preferences';
 import type { PageServerLoad } from './$types';
 
 interface NoteDto {
@@ -23,12 +24,19 @@ interface NoteDto {
 export const load: PageServerLoad = async (event) => {
 	if (!event.cookies.get('tdt_session')) redirect(303, '/login');
 
-	const result = await apiFetch<{ items?: NoteDto[] }>(event, '/v1/notes');
-	// The cookie was stale rather than absent. Same answer: sign in.
-	if (result.status === 401) redirect(303, '/login');
-
-	if (!result.ok) {
-		return { notes: [] as NoteDto[], problem: messageFor(result.code) };
-	}
-	return { notes: result.data?.items ?? [], problem: null };
+	event.setHeaders({ 'cache-control': 'private, no-store' });
+	const [result, preferenceResult] = await Promise.all([
+		apiFetch<{ items?: NoteDto[] }>(event, '/v1/notes'),
+		apiFetch<unknown>(event, '/v1/notebook/prefs')
+	]);
+	// A stale cookie needs sign-in, not an apparently empty notebook/settings row.
+	if (result.status === 401 || preferenceResult.status === 401) redirect(303, '/login');
+	// null means unavailable, NOT "this account has no saved row". Never bootstrap
+	// defaults or legacy storage over a server record that simply failed to load.
+	const preferences = preferenceResult.ok ? decodePreferences(preferenceResult.data) : null;
+	return {
+		notes: result.ok ? result.data?.items ?? [] : [] as NoteDto[],
+		problem: result.ok ? null : messageFor(result.code),
+		preferences
+	};
 };

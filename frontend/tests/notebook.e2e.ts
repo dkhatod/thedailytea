@@ -280,6 +280,7 @@ for (const width of [390, 1024, 1440]) {
 
 		await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
 		await expect(page.getByRole('button', { name: 'Markdown source', exact: true })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
 		await page.reload({ waitUntil: 'networkidle' });
 		await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
 		await expect(page.locator('.notebook-study')).toHaveAttribute('data-density', 'compact');
@@ -311,6 +312,7 @@ test('personalizes the writing surface and remembers the desktop workspace', asy
 	await expect(surface).toHaveAttribute('data-font', 'sans');
 	await expect(surface).toHaveAttribute('data-width', 'full');
 	await expect(page.locator('.cm-content')).toHaveCSS('font-size', '22px');
+	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
 	await page.keyboard.press('Escape');
 	await page.getByRole('button', { name: 'Notes library', exact: true }).click();
 	await page.getByRole('button', { name: 'Reference margin', exact: true }).click();
@@ -342,11 +344,144 @@ test('optional appearance storage cannot block writing', async ({ page, baseURL,
 		Storage.prototype.setItem = () => { throw new DOMException('Storage blocked', 'SecurityError'); };
 	});
 	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByLabel('Settings', { exact: true }).click();
+	await page.getByRole('button', { name: 'Sage', exact: true }).click();
+	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
+	await page.keyboard.press('Escape');
 	await page.getByLabel('Markdown note').click();
 	await page.keyboard.type('Preferences are optional. My words are not.');
 	await expect(page.locator('[data-unsaved="0"]')).toHaveCount(1);
 	const stored = await request.get(`${FAKE_API}/v1/notes/note-1`, { headers: { cookie: 'tdt_session=x' } });
 	expect((await stored.json()).body).toBe('Preferences are optional. My words are not.');
+});
+
+test('account appearance survives a fresh browser without carrying desktop pane geometry', async ({ page, baseURL, browser, request }) => {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByLabel('Settings', { exact: true }).click();
+	await page.getByRole('button', { name: 'Slate', exact: true }).click();
+	await page.getByRole('button', { name: 'Mono', exact: true }).click();
+	await page.getByLabel('Text size', { exact: true }).selectOption('23');
+	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Notes library', exact: true }).click();
+	await page.getByRole('slider', { name: 'Resize the margin' }).press('ArrowRight');
+
+	const stored = await request.get(`${FAKE_API}/v1/notebook/prefs`, { headers: { cookie: 'tdt_session=x' } });
+	expect((await stored.json()).preferences).toEqual({ theme: 'night', font: 'mono', size: 23, width: 'focused', accent: 'default', density: 'comfortable', source_mode: false });
+
+	const clean = await browser.newContext({ baseURL, viewport: { width: 390, height: 900 } });
+	try {
+		await clean.addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+		const mobile = await clean.newPage();
+		await mobile.goto('/notes', { waitUntil: 'networkidle' });
+		await expect(mobile.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
+		await expect(mobile.locator('.notebook-study')).toHaveAttribute('data-font', 'mono');
+		await expect(mobile.getByRole('button', { name: 'Notes library', exact: true })).toHaveAttribute('aria-pressed', 'false');
+		await expect(mobile.getByRole('button', { name: 'Reference margin', exact: true })).toHaveAttribute('aria-pressed', 'false');
+		expect(await mobile.locator('.notebook-study').evaluate((node) => (node as HTMLElement).style.getPropertyValue('--margin-width'))).toBe('380px');
+		expect(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+	} finally { await clean.close(); }
+});
+
+test('accounts in one browser do not share appearance or remembered panes', async ({ page, baseURL }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByLabel('Settings', { exact: true }).click();
+	await page.getByRole('button', { name: 'Slate', exact: true }).click();
+	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Notes library', exact: true }).click();
+	await page.getByRole('slider', { name: 'Resize the margin' }).press('ArrowRight');
+
+	await page.context().addCookies([{ name: 'tdt_session', value: 'y', url: baseURL! }]);
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'light');
+	await expect(page.getByRole('button', { name: 'Notes library', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByRole('slider', { name: 'Resize the margin' })).toHaveAttribute('aria-valuenow', '380');
+	await page.getByLabel('Settings', { exact: true }).click();
+	await page.getByRole('button', { name: 'Sepia', exact: true }).click();
+	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
+
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
+	await expect(page.getByRole('button', { name: 'Notes library', exact: true })).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.getByRole('slider', { name: 'Resize the margin' })).toHaveAttribute('aria-valuenow', '400');
+	const keys = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('tdt-notebook-device:')));
+	expect(keys.sort()).toEqual(['tdt-notebook-device:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'tdt-notebook-device:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb']);
+});
+
+test('legacy appearance needs explicit import and cannot replace saved account choices', async ({ page, baseURL }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.addInitScript(() => localStorage.setItem('tdt-notebook-view', JSON.stringify({ theme: 'night', font: 'mono', libraryOpen: false, marginWidth: 540 })));
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'light');
+	await expect(page.getByRole('button', { name: 'Notes library', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await page.getByLabel('Settings', { exact: true }).click();
+	await page.getByRole('button', { name: 'Use previous appearance', exact: true }).click();
+	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
+	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
+	await expect(page.locator('.notebook-study')).toHaveAttribute('data-font', 'mono');
+	await expect(page.getByRole('slider', { name: 'Resize the margin' })).toHaveAttribute('aria-valuenow', '380');
+	await expect(page.getByRole('button', { name: 'Use previous appearance', exact: true })).toHaveCount(0);
+	// Leave the legacy key intact: it may belong to someone else on this device.
+	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tdt-notebook-view')!).marginWidth)).toBe(540);
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
+	await page.getByLabel('Settings', { exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Use previous appearance', exact: true })).toHaveCount(0);
+});
+
+test('a failed appearance load neither overwrites saved choices nor blocks writing', async ({ page, baseURL, request }) => {
+	const headers = { cookie: 'tdt_session=x' };
+	const appearance = { theme: 'night', font: 'sans', accent: 'sage', size: 22, width: 'full', density: 'compact', source_mode: false };
+	await request.put(`${FAKE_API}/v1/notebook/prefs`, { headers, data: appearance });
+	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'An unavailable preference is not an empty record' } });
+	await request.post(`${FAKE_API}/__notebook-prefs-status`, { data: { get: 503 } });
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByLabel('Settings', { exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Slate', exact: true })).toBeDisabled();
+	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'load-error');
+	await page.keyboard.press('Escape');
+	await page.getByLabel('Markdown note').click();
+	await page.keyboard.type('Writing still saves.');
+	await expect(page.locator('[data-unsaved="0"]')).toHaveCount(1);
+	await request.post(`${FAKE_API}/__notebook-prefs-status`, { data: { get: 200 } });
+	const stored = await request.get(`${FAKE_API}/v1/notebook/prefs`, { headers });
+	expect((await stored.json()).preferences).toEqual(appearance);
+	await page.getByLabel('Settings', { exact: true }).click();
+	await page.getByRole('button', { name: 'Retry appearance', exact: true }).click();
+	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
+	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
+	await expect(page.locator('.notebook-study')).toHaveAttribute('data-font', 'sans');
+	const note = await request.get(`${FAKE_API}/v1/notes/note-1`, { headers });
+	expect((await note.json()).body).toBe('Writing still saves.');
+});
+
+test('failed appearance saves keep the latest choices for visible retry', async ({ page, baseURL, request }) => {
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.route('**/api/notebook/prefs', (route) => route.fulfill({ status: 503, body: '{}' }));
+	await page.getByLabel('Settings', { exact: true }).click();
+	await page.getByRole('button', { name: 'Slate', exact: true }).click();
+	await page.getByRole('button', { name: 'Mono', exact: true }).click();
+	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'save-error');
+	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
+	await expect(page.locator('.notebook-study')).toHaveAttribute('data-font', 'mono');
+	await expect(page.getByRole('button', { name: 'Retry appearance', exact: true })).toBeVisible();
+	const before = await request.get(`${FAKE_API}/v1/notebook/prefs`, { headers: { cookie: 'tdt_session=x' } });
+	expect((await before.json()).saved).toBe(false);
+	await page.unroute('**/api/notebook/prefs');
+	await page.getByRole('button', { name: 'Retry appearance', exact: true }).click();
+	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
+	await expect(page.locator('.notebook-study')).toHaveAttribute('data-font', 'mono');
 });
 
 test('read mode opens the note a [[link]] names', async ({ page, baseURL, request }) => {

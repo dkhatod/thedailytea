@@ -81,6 +81,7 @@ URLs.
 | Papers | CRUD on `/profiles`, including schedule; `PUT .../layout` validates on save |
 | Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls); `GET /jobs/{id}` (poll; the caller's own jobs, 404 otherwise) |
 | History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts` |
+| Notebook appearance | `GET/PUT /notebook/prefs` (ADR-0026); authenticated account defaults, no device geometry. GET distinguishes no row from an unavailable service; `PUT ?only_if_unset=true` is atomic, explicit legacy import. |
 | Reader | `GET/PUT /reader/prefs`; `POST /editions/{id}/reads`, `DELETE /editions/{id}/reads/{item_id}`, `GET /editions/{id}/reads`; `GET /items/{item_version_id}/highlights`, `POST /highlights`, `PATCH /highlights/{id}`, `DELETE /highlights/{id}` |
 | Sources | CRUD on `/sources`; `POST /sources/substack` (handle or URL → `rss` source in a paper, ADR-0009); `GET`/`PUT /sources/{id}/settings` (schema-driven config, write-only secrets, ADR-0014); `GET /profiles/{id}/sources`; link to papers with alias, priority, mute; `POST /sources/{id}/fetch`; `GET /sources/{id}/runs` |
 | Catalog and plugins | `GET /plugins` (manifests and config schemas), `GET /catalog`, `GET /presets` |
@@ -94,6 +95,19 @@ Page `load` functions call the API on the internal network through the generated
 client, forwarding the session cookie. A catch-all `/api/*` proxy serves
 browser-initiated calls (strips hop-by-hop headers, caps body size, performs the
 Origin check). The app sets security headers including a strict CSP.
+
+Notebook appearance uses the dedicated SvelteKit `/api/notebook/prefs` route
+(GET/PUT). It forwards the session, browser Origin and public host to the
+internal API, preserves the upstream status, and sends `Cache-Control: private,
+no-store`. The `/notes` server load reads account appearance alongside notes;
+a failed preference response never triggers a default write. Seven closed,
+bounded fields are stored: theme, accent, writing font, size, page width, list
+density and source editor mode. Pane visibility and margin width remain local,
+keyed by the authenticated account id rather than a session token. Ordinary
+appearance edits are serialized per page and use last-accepted-write semantics
+across devices; this is not collaborative field merging. API failure is shown
+separately from note saving, with explicit retry. Legacy browser appearance is
+imported only by a deliberate action and only if the account still has no row.
 
 ## 6. Instance configuration
 

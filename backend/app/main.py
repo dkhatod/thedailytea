@@ -29,6 +29,7 @@ from app.api.errors import install_error_handlers
 from app.api.v1.auth import router as auth_router
 from app.api.v1.editions import router as editions_router
 from app.api.v1.highlights import router as highlights_router
+from app.api.v1.notebook_prefs import router as notebook_prefs_router
 from app.api.v1.notes import router as notes_router
 from app.api.v1.onboarding import router as onboarding_router
 from app.api.v1.reader import router as reader_router
@@ -129,6 +130,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(editions_router)
     app.include_router(onboarding_router)
     app.include_router(reader_router)
+    app.include_router(notebook_prefs_router)
     app.include_router(highlights_router)
     app.include_router(notes_router)
     app.include_router(reads_router)

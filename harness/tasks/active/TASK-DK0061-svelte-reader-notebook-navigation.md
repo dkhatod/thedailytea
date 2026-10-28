@@ -8,16 +8,16 @@ status: IN_PROGRESS
 subproject: "reader"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-25"
-updated: "2026-10-27"
+updated: "2026-10-28"
 ---
 
 ## Goal
 
-Provide a DEV-only, fixture-backed Svelte visual study for the approved source-note/library/reference workflow, preserving the real reader UI and normal application routes. Create a verified checkpoint commit for browser review; this is exploratory UI, not production notebook delivery.
+Deliver the approved reading-to-writing notebook workflow in the product, reusing the study's design on authenticated API data. Preserve real notes, kept references, responsive writing and account appearance; complete source/comment/reference integration through verified checkpoints. The original DEV-only scope below is historical and was expanded by the user's later approvals.
 
 ## Non-goals
 
-No backend/schema/API changes, production notebook persistence, external editor adoption, real user data, live query language, complete MOC/export settings, deployment or PR. Existing HTML studies remain untouched.
+No Obsidian/local-vault connector or two-way sync protocol in this task: explicitly deferred to BLOCKED TASK-DK0062. No arbitrary filesystem paths, Notion-style block-model replacement, new covers/icons, deployment or PR. Existing studies remain review/fixture surfaces, separate from product persistence. The original study-only restrictions are superseded only by the recorded product approvals.
 
 ## Definition
 <!-- The agent fills this at creation, before Plan, and does not start work
@@ -134,7 +134,16 @@ No backend/schema/API changes, production notebook persistence, external editor 
 - Independent proof: assert Fit/percentage changes and reachable settings at narrow/tablet/desktop widths, reload preference persistence, keyboard/outside-click dismissal, no horizontal overflow; compiler, units, Svelte autofixer, Chromium/WebKit checks, and repository gates. Firefox remains manual.
 - Restated request: restore the missing settings and scale visibility, then add notebook-only appearance/workspace personalization with Apple-like care. Preserve immutable composed paper typography. Blocks, covers/icons, full article/comment/reference integration, and vault work are not implied by this selection.
 
+### Approved follow-up — account preferences and device layout
+- Professional treatment: make appearance durable without syncing desktop geometry onto a phone; distinguish API failure from an absent preference row, isolate browser caches by authenticated user, and never auto-save defaults over existing settings.
+- Raw material: explicit user choice Account defaults + device layout; current unscoped `tdt-notebook-view`; reader preference repository/API; notes server load and queue; ADR-0026. User explicitly deferred Obsidian connectivity to BLOCKED TASK-DK0062.
+- Method/tools: bounded per-user preference row and checks, authenticated/same-origin GET/PUT, conditional explicit legacy import, account-scoped local layout cache, optimistic serialized API saving and visible retry; tests before implementation and full gates. No general settings blob, filesystem paths or note content in preferences.
+- Independent proof: defaults without writes, isolation and validation/API DB tests; fresh-browser account restore, failed-load non-overwrite, deliberate legacy import, retries/stale saves and device-only geometry in frontend/browser tests.
+- Restated ask: persist notebook appearance with the account, retain responsive device layout locally, safely preserve/import old choices, and continue the remaining reference workflow without implementing the deferred connector.
+
 ## Progress
+- 2026-10-28 account/device follow-up: implemented seven authenticated notebook appearance fields in `notebook_prefs`, with bounded validation/database checks and atomic conditional initialization. Inspected development/test databases at revision 12 before applying revision 13; no stamping. Server-loaded account appearance wins; optional local geometry is keyed by the authenticated user id. Unavailable or malformed loads do not bootstrap defaults. Legacy browser appearance requires an explicit conditional import and its old key is not deleted. Saves serialize/coalesce, expose failure and retry, and do not block note saving. Recorded the deliberately deferred connector as BLOCKED TASK-DK0062 in the harness's existing active/status workflow, not an undiscoverable new folder.
+- 2026-10-28 final proof: reran `make verify-full` after the syntax-only constructor refactor; exit 0 in 211s, 987 full backend/harness tests passed (6 skipped), 586 frontend units and 161 Chromium journeys on each of the target's two runs. All 20 product notebook journeys also pass in WebKit. Schema documentation is current and generated OpenAPI/client artifacts were refreshed. Source/comment/reference parity remains unfinished; no PR or push requested.
 - 2026-10-25: User explicitly selected a Svelte UI study with checkpoint commits. Created a dedicated branch from detached HEAD; existing untracked HTML studies excluded.
 - Integration investigation: real ArticleReader owns modal focus and history. Added optional host header actions/back label with unchanged production defaults; reference text uses a separate study view. Tool-call allowance extended before exhaustion to cover SvelteKit 3/LSP compatibility investigation and desktop/narrow cross-engine verification.
 
@@ -224,10 +233,23 @@ The requester chose the product surface over the study, and an optimistic write 
 ### 2026-10-25T00:23:56+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
 ### 2026-10-27T20:15:15+00:00 testing: RULE-012, RULE-007, RULE-005, INBOX, INBOX
 ### 2026-10-27T20:15:15+00:00 tooling: RULE-013, RULE-011, RULE-008, INBOX, INBOX
+### 2026-10-28T01:41:52+00:00 schema: INBOX
+### 2026-10-28T01:41:52+00:00 api: none
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
+
+### 2026-10-28 — account appearance, device layout and deferred local vault
+- `docs/adr/0026-notebook-account-preferences-and-device-layout.md`: reviewed-user-choice split, conditional explicit legacy import, load-failure protection and documented last-accepted-write semantics across devices. Schema/API draft remains proposed for human review; no sync ADR is accepted by this work.
+- `backend/app/{core,models,repositories,schemas,services,api/v1}/notebook_prefs.py`, `backend/app/main.py`, migration `20261028_0900_0013_notebook_prefs.py`: authenticated, same-origin GET/PUT, strictly seven fields, user-scoped Core persistence, closed sets/bounds and deletion cascade. GET defaults never create a row. Concurrent conditional initialization preserves one winner.
+- `backend/tests/test_notebook_prefs.py`: real-database tests for absence without writes, round trips, isolation, complete/strict validation, rejected device geometry, authentication/origin protection, concurrent import, database checks and cascade. Focused account/reader/note suites: 62 passed.
+- `frontend/src/lib/notes/preferences{,Store.svelte}.ts`, their tests, `NotebookAppearance.svelte`, `NotebookSurface.svelte`: first-paint account appearance; geometry-only local keys; explicit legacy import; serialized/coalesced writes and visible retry. No account autosave effect; earlier acknowledgements never replace newer controls. Reset appearance leaves panes alone; storage denial cannot block API saving.
+- `/notes/+page.server.ts`, `/notes/+page.svelte`, `/api/notebook/prefs/+server.ts` and load/proxy tests: parallel notes/preference server load, authenticated browser proxy, public Origin/host forwarding and private/no-store responses. Failure is not an absent saved row.
+- `frontend/tests/notebook.e2e.ts`: 20 product journeys, including fresh-browser restore at phone width, account switching with distinct device keys, explicit import without geometry, failed-load non-overwrite, save failure/retry and storage denial. Chromium and WebKit pass; desktop settings screenshot inspected.
+- `docs/auth-and-api.md`, `docs/data-model.md`, `docs/schema.md`, `scripts/gen_schema_doc.py`, OpenAPI/client artifacts: current account/device contract, corrected obsolete "UI not built" description, notebook preferences in the generated reading/writing schema group.
+- `harness/tasks/active/TASK-DK0062-obsidian-local-vault-connector-and.md`: BLOCKED by explicit deferral; raw evidence, identity/authentication/ownership/conflict requirements and human-approved-design resume conditions. No connector implementation or prototype vault-writer change.
+- Captures: `47ea1646` (safe deliberate legacy import), `db5f800f` (autofixer parameter-property crash/minimal repro/fix), `25516dca` (fresh compiler evidence for stale LSP snapshots), `9992de3c` (15 unchanged baseline privacy findings; public push not cleared). Backend worker also recorded migration evidence in the personal inbox.
 
 ### 2026-10-28 — product controls and appearance/workspace personalization
 - `frontend/src/lib/notes/NotebookAppearance.svelte`, `preferences.ts`, `preferences.test.ts`: a bounded, typed, browser-local appearance panel with Paper/Sepia/Slate, theme/blue/sage/plum accent, serif/sans/mono writing, 15–25px text, focused/full width, density and reset. Restores desktop pane visibility and margin width; invalid or blocked storage cannot block account-backed writing. No note content enters this storage.
@@ -332,6 +354,18 @@ The requester chose the product surface over the study, and an optimistic write 
 - No PR requested; the checkpoint commit carries this task and the study.
 
 ## Claims
+- kind: command_ran
+  command: make verify-full
+  result: pass — final post-refactor run exit 0 in 211s; ruff, pyrefly 0 errors (existing suppressions), 5 import contracts, 681 fast tests, 987 full backend/harness tests (6 skipped), 586 frontend units across 61 files, zero Svelte errors/warnings, 161 Chromium journeys on each of two runs. Docker boot remains CI-only.
+- kind: command_ran
+  command: cd frontend && npx playwright test tests/notebook.e2e.ts --browser=webkit --workers=1
+  result: pass — all 20 product journeys, including preference persistence/isolation/import/failure/retry, alongside existing reading-to-writing checks. This is WebKit evidence, not Firefox or a live personal-account check.
+- kind: command_ran
+  command: uv run python scripts/gen_schema_doc.py --check
+  result: pass — generated schema is current with migration 13 and the new reading/writing table group.
+- kind: criterion_met
+  criterion: Saved notebook appearance belongs to the account; geometry belongs only to the current user's device key
+  evidence: Authenticated scoped API/real-database tests plus unit projections, first-paint render/load tests and fresh-browser/account-switch/import/failure journeys through actual SvelteKit proxies. No note content or arbitrary paths are preference fields.
 <!-- Chronological evidence; the latest 2026-10-28 gate supersedes earlier counts, not earlier study skips. -->
 - kind: command_ran
   command: make verify-full
@@ -420,12 +454,12 @@ The requester chose the product surface over the study, and an optimistic write 
 ## Blockers
 - Repository gate cleared on 2026-10-28: `make verify-full` passes. This local target runs backend/harness tests, frontend compiler/units and Chromium e2e twice; it explicitly delegates Docker boot and OpenAPI drift to CI. The earlier `make docs-drift` result is historical, not a fresh CI run.
 - Parked notebook checks: 11 remain skipped in `notebook.study.ts`, down from 13. Separately, `comments.study.ts` has 2 failures that predate the notebook surface (keyboard annotation, a missing Undo button), proved by re-running on HEAD with the work stashed. Two were re-armed on 2026-10-27: the pin case was a lazy test locator, not a defect, and the keyboard-removal case already passed. Of the 11, ten fail with named causes and one skips internally.
-- Earlier scrub findings remain historical, not current public-push clearance; no push or PR was requested.
+- Fresh standalone privacy scrub: exit 1 with 15 baseline findings in five files. HEAD/index/worktree blob hashes are identical for every reported file; none is changed by this checkpoint. The current `make verify-full` does not invoke this standalone scrub. Public-push clearance remains blocked until these findings are reviewed/cleaned; no push or PR was requested or attempted. Capture `9992de3c` records the unresolved result.
 - Firefox, real touch/IME and screen readers need manual checks. Product journeys use the stand-in API through real SvelteKit proxies; backend tests independently pass. A live account end-to-end check and full study behavior parity remain outstanding.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS. The controls/personalization follow-up is implemented and verified by `make verify-full` plus 15 focused WebKit journeys. Product `/notes` is account-backed and now has safe browser-local appearance/workspace controls; mobile composed-paper Fit/percentage feedback is visible. Full study parity is NOT implemented: source reading, complete comment cards/browsing, note references, backlinks, advanced library/navigation and product vault workflows remain. This is not READY_FOR_REVIEW for the user's full-study request.
-- **Next action:** connect the reference margin to the actual source/comment data, preserving writing and source identity. The kept payload alone omits comment/article text; integrate the existing annotation API and establish article-loading provenance instead of implying the backend cannot support comments. Related-note/source lists also need per-note relationships: do not give every adapted note the active note's kept sources. User requested Apple-like care and approved appearance/workspace personalization; do not replace the editor with Notion blocks or add icons/covers without a new decision.
+- **Current state:** IN_PROGRESS. Account appearance/device layout is implemented and verified by the final post-refactor `make verify-full` plus 20 WebKit product journeys. Seven appearance choices now persist in the database; only account-specific device geometry stays local. Legacy import is deliberate and conditional; load/save failures are explicit and cannot overwrite account defaults automatically. Full study parity remains unfinished: source reading, complete comment browsing/cards, note references/backlinks and advanced library/navigation remain. Obsidian/local-vault integration is explicitly out of this task and BLOCKED in TASK-DK0062. Not READY_FOR_REVIEW for the user's full-study request.
+- **Next action:** connect the reference margin to actual source/comment data, preserving the central draft and source identity. The kept payload alone omits comment/article text; use the existing annotation API and establish version-specific article-loading provenance. Related-note/source lists need per-note relationships: do not assign the active note's kept sources to every adapted note. Keep the study's existing presentation and record any new API seam in an ADR. No Notion block replacement, icons/covers, or local connector without the relevant decision.
 - **PR:** not requested
 - **Merge commit:** none
 
@@ -440,7 +474,9 @@ cd frontend && npm run build
 make verify-full # passed 2026-10-28; Docker boot and OpenAPI drift run in CI
 ```
 
-Current control/personalization diagnostics: active primary LSP probes cover eight changed paths, seven reported clean and the remaining stale new-module-resolution finding was dispositioned against the passing compiler/Vitest/full gate. The Svelte server also retained an obsolete one-argument adapter signature; the live adapter has two parameters and the project compiler is clean, so it is dispositioned false-positive, not patched around. Official Svelte autofixer reports no issues in all five changed components; existing history/bind:this/editor-sync suggestions were not expanded into an unrelated refactor. `git diff --check` passes.
+Latest account/device diagnostics: active primary LSP probes covered 14 source paths: seven confirmed clean, seven inconclusive (three timeouts, four silent-on-clean), not a claim of universally clean LSP coverage. Nine earlier stale Svelte dependency/PageData findings were individually dispositioned against exact source reads and the fresh zero-error project compiler; no inline ignores were written. The schema generator's unresolved-import reports were checked against successful `uv` imports and Pyrefly. Official Svelte 5.57.2 autofixer reports no issues in the three changed components and new module. Its module parser crashed on a TypeScript constructor parameter property; a minimal reproduction isolated it and an explicit-field/constructor-assignment refactor removed the crash. External-storage restoration effects remain intentional; no default-saving effect was added. Actual compiler/unit/browser/full-gate evidence is separate from these probes.
+
+Previous control/personalization diagnostics: active primary LSP probes cover eight changed paths, seven reported clean and the remaining stale new-module-resolution finding was dispositioned against the passing compiler/Vitest/full gate. The Svelte server also retained an obsolete one-argument adapter signature; the live adapter has two parameters and the project compiler is clean, so it is dispositioned false-positive, not patched around. Official Svelte autofixer reports no issues in all five changed components; existing history/bind:this/editor-sync suggestions were not expanded into an unrelated refactor. `git diff --check` passes.
 
 Previous margin-only diagnostics: active probes confirm the changed test file clean and retain one pre-existing CSS hidden-semantics important advisory. Actual Svelte check is0 errors/warnings and the build passes. No Svelte component changed in this slice.
 

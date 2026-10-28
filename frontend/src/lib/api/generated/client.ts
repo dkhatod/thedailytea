@@ -245,6 +245,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notebook/prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Prefs */
+        get: operations["read_prefs_v1_notebook_prefs_get"];
+        /** Save Prefs */
+        put: operations["save_prefs_v1_notebook_prefs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items/{item_version_id}/highlights": {
         parameters: {
             query?: never;
@@ -829,6 +847,49 @@ export interface components {
             properties?: {
                 [key: string]: unknown;
             }[] | null;
+        };
+        /** NotebookPrefsPayload */
+        NotebookPrefsPayload: {
+            /**
+             * Theme
+             * @enum {string}
+             */
+            theme: "light" | "sepia" | "night";
+            /**
+             * Accent
+             * @enum {string}
+             */
+            accent: "default" | "blue" | "sage" | "plum";
+            /**
+             * Font
+             * @enum {string}
+             */
+            font: "serif" | "sans" | "mono";
+            /** Size */
+            size: number;
+            /**
+             * Width
+             * @enum {string}
+             */
+            width: "focused" | "full";
+            /**
+             * Density
+             * @enum {string}
+             */
+            density: "comfortable" | "compact";
+            /** Source Mode */
+            source_mode: boolean;
+        };
+        /** NotebookPrefsResponse */
+        NotebookPrefsResponse: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Saved */
+            saved: boolean;
+            preferences: components["schemas"]["NotebookPrefsPayload"];
         };
         /** OnboardingRequest */
         OnboardingRequest: {
@@ -1611,6 +1672,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReaderPrefsPayload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_prefs_v1_notebook_prefs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookPrefsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_prefs_v1_notebook_prefs_put: {
+        parameters: {
+            query?: {
+                only_if_unset?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotebookPrefsPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookPrefsResponse"];
                 };
             };
             /** @description Validation Error */

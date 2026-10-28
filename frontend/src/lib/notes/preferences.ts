@@ -1,4 +1,4 @@
-/** Browser-local appearance only. Note content always belongs to the API queue. */
+/** Account appearance and device-only geometry (ADR-0026). Never note content. */
 export interface NotebookView {
 	theme: 'light' | 'sepia' | 'night';
 	density: 'comfortable' | 'compact';
@@ -36,6 +36,64 @@ export function readView(raw: string | null): NotebookView {
 		// Invalid JSON is an optional preference failure, not a note failure.
 	}
 	return view;
+}
+
+export type AccountAppearance = Omit<NotebookView, 'libraryOpen' | 'marginOpen' | 'marginWidth'>;
+export type DeviceLayout = Pick<NotebookView, 'libraryOpen' | 'marginOpen' | 'marginWidth'>;
+
+export interface PreferenceRecord {
+	userId: string;
+	saved: boolean;
+	appearance: AccountAppearance;
+}
+
+/** Explicit projections keep content and device geometry out of account writes. */
+export function accountAppearance(view: AccountAppearance): AccountAppearance {
+	const { theme, density, accent, font, size, width, sourceMode } = view;
+	return { theme, density, accent, font, size, width, sourceMode };
+}
+
+export function deviceLayout(view: DeviceLayout): DeviceLayout {
+	return { libraryOpen: view.libraryOpen, marginOpen: view.marginOpen, marginWidth: view.marginWidth };
+}
+
+export function deviceStorageKey(userId: string): string {
+	return `tdt-notebook-device:${encodeURIComponent(userId)}`;
+}
+
+export function readDeviceLayout(raw: string | null): DeviceLayout {
+	return deviceLayout(readView(raw));
+}
+
+/** The old unscoped key is offered for explicit import, never silently adopted. */
+export function legacyAppearance(raw: string | null): AccountAppearance | null {
+	try {
+		const value: unknown = JSON.parse(raw ?? 'null');
+		if (!isRecord(value)) return null;
+		const appearance = accountAppearance(readView(raw));
+		return Object.entries(appearance).some(([key, valid]) => value[key] === valid) ? appearance : null;
+	} catch {
+		return null;
+	}
+}
+
+export function toPayload(view: AccountAppearance): Record<string, unknown> {
+	const { sourceMode, ...appearance } = accountAppearance(view);
+	return { ...appearance, source_mode: sourceMode };
+}
+
+/** Wire data is strict. A broken 200 response must not become saved defaults. */
+export function decodePreferences(value: unknown): PreferenceRecord | null {
+	if (!isRecord(value) || typeof value.user_id !== 'string' || !value.user_id || typeof value.saved !== 'boolean' || !isRecord(value.preferences)) return null;
+	const payload = value.preferences;
+	const input = { ...payload, sourceMode: payload.source_mode };
+	const appearance = accountAppearance(readView(JSON.stringify(input)));
+	if (!Object.entries(appearance).every(([key, valid]) => input[key as keyof typeof input] === valid)) return null;
+	return { userId: value.user_id, saved: value.saved, appearance };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 export const writingFonts = {

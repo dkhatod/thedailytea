@@ -15,10 +15,12 @@
 	import '../../lib/studies/notebook/study.css';
 	import type { PageProps } from './$types';
 	import { NotebookStore } from '../../lib/notes/store.svelte';
+	import { NotebookPreferences } from '../../lib/notes/preferencesStore.svelte';
 
 	let { data }: PageProps = $props();
 
 	const store = new NotebookStore();
+	const preferences = new NotebookPreferences(untrack(() => data.preferences));
 	// The server already read the reader's notes, so the first paint is the real
 	// notebook. `data.problem` says the API did not answer; the page can say so
 	// without pretending the notebook is empty.
@@ -101,6 +103,7 @@
 </svelte:head>
 
 <NotebookPanel
+	{preferences}
 	notes={store.notes}
 	activeKey={activeKey}
 	kept={kept}

@@ -273,14 +273,16 @@ and anchors on one version of one item (ADR-0014, ADR-0010).
 - **Retention does not prune a marked version** (`RETENTION_REGISTRY`), so a
   reader's margin cannot silently lose its anchors.
 
-### 9.2 The notebook (schema and API landed, UI not built)
+### 9.2 The notebook (schema, API and product UI built)
 
 The notebook — long-form notes, their properties, and the material kept for
 them — has its tables as of migration `000000000012`, a repository and service
 layer (`app/repositories/notes.py`, `app/services/notes.py`), and routes under
-`/v1/notes`: notes, and keeping or releasing a mark and a source. There is no
-production UI yet: the development-only study still keeps notes in browser
-storage, and the vault writer is a SvelteKit route that writes Markdown files.
+`/v1/notes`: notes, and keeping or releasing a mark and a source. The product
+`/notes` UI uses server-loaded notes and an optimistic API queue, not the
+study's browser-local content store. The study's design is reused in that
+surface. The prototype vault writer remains separate: it is not an authenticated
+local-vault connector or two-way sync. That work is deferred in TASK-DK0062.
 ADR-0025 (accepted) decides the identity rule below.
 
 Shape (docs/schema.md §3.6):
@@ -313,3 +315,25 @@ Shape (docs/schema.md §3.6):
   foreign-key violation, not merely an untested path, and the repository turns
   that violation into the same 404 as a missing row — so another reader's
   material cannot be kept, or probed for.
+
+### 9.3 Notebook appearance (ADR-0026; migration 000000000013)
+
+`notebook_prefs` has one row per authenticated `user_id`, with deletion cascade.
+It stores theme, accent, writing font, integer text size (15–25px), page width,
+list density and source editor mode. Closed sets and the size bounds are checked
+in both the wire schema and database. Extra fields, including device geometry,
+are rejected. Each repository query is user-scoped.
+
+`GET /v1/notebook/prefs` returns `{user_id, saved, preferences}`. An absent row
+returns defaults with `saved: false` without writing anything. A failed load is
+not an absent row. `PUT` accepts the complete seven-field record; an atomic
+`only_if_unset=true` write preserves an existing row, including a concurrent
+initializer's winner. Normal appearance edits are last-accepted-write across
+devices; an in-page queue serializes writes and coalesces newer edits.
+
+Local pane visibility and margin width are stored under an account-specific
+device key. A server preference load wins over any local appearance. The old
+unscoped key cannot prove ownership: the UI offers explicit appearance import
+only for an account without a saved row, never automatically. Resetting
+appearance does not reopen or resize panes. Clearing browser storage loses only
+device layout; account preferences survive while the database record survives.

@@ -3,6 +3,10 @@ import { describe, expect, it } from 'vitest';
 
 import NotebookSurface from './NotebookSurface.svelte';
 import type { NoteDraft } from './syncQueue';
+import { NotebookPreferences } from './preferencesStore.svelte';
+import { accountAppearance, defaultView } from './preferences';
+
+const preferences = () => new NotebookPreferences({ userId: 'own-user', saved: true, appearance: { ...accountAppearance(defaultView()), theme: 'night' } });
 
 const noop = () => {};
 
@@ -20,9 +24,17 @@ function draft(over: Partial<NoteDraft> = {}): NoteDraft {
 }
 
 describe('the notebook surface', () => {
+	it('renders the account appearance on the first paint and names its scope', () => {
+		const body = render(NotebookSurface, { props: { preferences: preferences(), notes: [], activeKey: null, onSelect: noop, onCreate: noop, onDelete: noop, onChange: noop } }).body;
+		expect(body).toContain('data-theme="night"');
+		expect(body).toContain('Saved to your account');
+		expect(body).toContain('Pane layout stays on this device');
+	});
+
 	it('lays out the library, the writing and the kept reading', () => {
 		const body = render(NotebookSurface, {
 			props: {
+				preferences: preferences(),
 				notes: [draft()],
 				activeKey: 'k1',
 				kept: {
@@ -60,6 +72,7 @@ describe('the notebook surface', () => {
 	it('reports unsaved work in the ribbon, not only in the footer', () => {
 		const body = render(NotebookSurface, {
 			props: {
+				preferences: preferences(),
 				notes: [draft({ pending: true })],
 				activeKey: 'k1',
 				onSelect: noop,
@@ -76,6 +89,7 @@ describe('the notebook surface', () => {
 	it('says the reading is empty rather than leaving a blank column', () => {
 		const body = render(NotebookSurface, {
 			props: {
+				preferences: preferences(),
 				notes: [],
 				activeKey: null,
 				onSelect: noop,

@@ -97,8 +97,10 @@ the work queue; `plugins` is what the worker found at startup.""",
         """A mark in the margin is the reader's (ADR-0014), and a notebook note
 keeps its own identity and the material it keeps (ADR-0025). A note points at
 marks and items through composite foreign keys, so a link across two readers is
-a foreign-key violation rather than a bug a test has to catch.""",
-        ["item_highlights", "notes", "note_marks", "note_sources"],
+a foreign-key violation rather than a bug a test has to catch. Notebook appearance
+belongs to the account; responsive workspace geometry stays on each device
+(ADR-0026).""",
+        ["item_highlights", "notes", "note_marks", "note_sources", "notebook_prefs"],
     ),
 ]
 

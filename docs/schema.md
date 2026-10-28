@@ -643,7 +643,9 @@ CREATE INDEX jobs_user_id_idx ON jobs USING btree (user_id) WHERE (user_id IS NO
 A mark in the margin is the reader's (ADR-0014), and a notebook note
 keeps its own identity and the material it keeps (ADR-0025). A note points at
 marks and items through composite foreign keys, so a link across two readers is
-a foreign-key violation rather than a bug a test has to catch.
+a foreign-key violation rather than a bug a test has to catch. Notebook appearance
+belongs to the account; responsive workspace geometry stays on each device
+(ADR-0026).
 
 ``` sql
 CREATE TABLE item_highlights (
@@ -724,6 +726,28 @@ ALTER TABLE note_sources ADD CONSTRAINT note_sources_item_id_user_fkey
 ALTER TABLE note_sources ADD CONSTRAINT note_sources_note_id_user_fkey
   FOREIGN KEY (note_id, user_id) REFERENCES notes(id, user_id) ON DELETE CASCADE;
 CREATE INDEX note_sources_item_idx ON note_sources USING btree (item_id);
+```
+
+``` sql
+CREATE TABLE notebook_prefs (
+    user_id UUID NOT NULL,
+    theme TEXT DEFAULT 'light' NOT NULL,
+    accent TEXT DEFAULT 'default' NOT NULL,
+    font TEXT DEFAULT 'serif' NOT NULL,
+    size INT DEFAULT 19 NOT NULL,
+    width TEXT DEFAULT 'focused' NOT NULL,
+    density TEXT DEFAULT 'comfortable' NOT NULL,
+    source_mode BOOLEAN DEFAULT false NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((accent = ANY (ARRAY['default'::text, 'blue'::text, 'sage'::text, 'plum'::text]))),
+    CHECK ((density = ANY (ARRAY['comfortable'::text, 'compact'::text]))),
+    CHECK ((font = ANY (ARRAY['serif'::text, 'sans'::text, 'mono'::text]))),
+    CHECK (((size >= 15) AND (size <= 25))),
+    CHECK ((theme = ANY (ARRAY['light'::text, 'sepia'::text, 'night'::text]))),
+    CHECK ((width = ANY (ARRAY['focused'::text, 'full'::text])))
+);
+ALTER TABLE notebook_prefs ADD CONSTRAINT notebook_prefs_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 ```
 
 ### 3.6 Undocumented tables

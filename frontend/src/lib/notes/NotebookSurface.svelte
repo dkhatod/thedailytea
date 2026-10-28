@@ -9,10 +9,10 @@
 	 *
 	 * What differs from the study is where the data comes from: notes and their kept
 	 * material arrive from the API, and every edit goes through the optimistic queue
-	 * in `store.svelte.ts`. Only appearance is browser-local; note content is never
-	 * stored here.
+	 * in `store.svelte.ts`. Appearance belongs to the account (ADR-0026); only
+	 * responsive device geometry is stored here. Note content never is.
 	 */
-	import { onMount, tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import NoteEditor from '../studies/notebook/NoteEditor.svelte';
 	import type { NoteEditorHandle } from '../studies/notebook/editorTypes';
 	import CommandPalette from '../studies/notebook/CommandPalette.svelte';
@@ -23,9 +23,11 @@
 	import { asStudyNote, patchFromStudy, tagsOf } from './adapter';
 	import type { NoteDraft } from './syncQueue';
 	import NotebookAppearance from './NotebookAppearance.svelte';
-	import { accentColor, defaultView, readView, writingFonts } from './preferences';
+	import { accentColor, defaultView, deviceLayout, deviceStorageKey, legacyAppearance, readDeviceLayout, writingFonts, type AccountAppearance } from './preferences';
+	import type { NotebookPreferences } from './preferencesStore.svelte';
 
 	interface Props {
+		preferences: NotebookPreferences;
 		notes: NoteDraft[];
 		activeKey: string | null;
 		kept?: KeptMaterial | null;
@@ -42,6 +44,7 @@
 	}
 
 	let {
+		preferences,
 		notes,
 		activeKey,
 		kept = null,
@@ -57,7 +60,9 @@
 	}: Props = $props();
 
 	let query = $state('');
-	let view = $state(defaultView());
+	let remembered = $state(deviceLayout(defaultView()));
+	const view = $derived({ ...preferences.appearance, ...remembered });
+	let legacy = $state<AccountAppearance | null>(null);
 	const theme = $derived(view.theme);
 	const density = $derived(view.density);
 	const sourceMode = $derived(view.sourceMode);
@@ -73,30 +78,42 @@
 	const marginOverlay = $derived(viewportWidth <= 900);
 	let preferencesLoaded = $state(false);
 
-	onMount(() => {
-		try {
-			view = readView(localStorage.getItem('tdt-notebook-view'));
-		} catch {
-			// Appearance is optional. Blocked storage never blocks writing.
-		}
-		// Never restore an overlay across the writing on a narrow screen.
-		libraryOpen = window.innerWidth >= 1280 && (view.libraryOpen ?? true);
-		marginOpen = window.innerWidth > 900 && (view.marginOpen ?? true);
-		marginWidth = view.marginWidth;
-		preferencesLoaded = true;
+	// Storage is external state. A failed account load does not grant access to
+	// whichever user's device key happened to be used last. Retry can supply the
+	// authenticated id later; it gets the same one-time restore, never an API write.
+	$effect(() => {
+		const userId = preferences.userId;
+		untrack(() => {
+			remembered = deviceLayout(defaultView());
+			legacy = null;
+			preferencesLoaded = false;
+			if (userId) {
+				try {
+					remembered = readDeviceLayout(localStorage.getItem(deviceStorageKey(userId)));
+					legacy = legacyAppearance(localStorage.getItem('tdt-notebook-view'));
+				} catch {
+					// Blocked storage never blocks account saves or writing.
+				}
+			}
+			// Never restore an overlay across the writing on a narrow screen.
+			libraryOpen = window.innerWidth >= 1280 && (remembered.libraryOpen ?? true);
+			marginOpen = window.innerWidth > 900 && (remembered.marginOpen ?? true);
+			marginWidth = remembered.marginWidth;
+			preferencesLoaded = userId !== null;
+		});
 	});
 
 	$effect(() => {
-		if (!preferencesLoaded) return;
+		const userId = preferences.userId;
+		if (!preferencesLoaded || !userId) return;
 		try {
-			localStorage.setItem('tdt-notebook-view', JSON.stringify({
-				...view,
-				libraryOpen: libraryOverlay ? view.libraryOpen : libraryOpen,
-				marginOpen: marginOverlay ? view.marginOpen : marginOpen,
+			localStorage.setItem(deviceStorageKey(userId), JSON.stringify({
+				libraryOpen: libraryOverlay ? remembered.libraryOpen : libraryOpen,
+				marginOpen: marginOverlay ? remembered.marginOpen : marginOpen,
 				marginWidth
 			}));
 		} catch {
-			// Note content is saved by the API queue, not by this optional preference.
+			// Optional geometry cannot stop note content or account appearance saving.
 		}
 	});
 
@@ -352,6 +369,12 @@
 				Not connected. Your words stay here.
 			{:else if active?.error}
 				{active.error}
+			{:else if preferences.status === 'load-error'}
+				Notes saved · Appearance unavailable. Open settings to retry.
+			{:else if preferences.status === 'save-error'}
+				Notes saved · Appearance not saved. Open settings to retry.
+			{:else if preferences.status === 'saving'}
+				Notes saved · Saving appearance…
 			{:else}
 				Saved
 			{/if}
@@ -380,7 +403,7 @@
 						/></svg
 					>
 				</summary>
-				<NotebookAppearance bind:view />
+				<NotebookAppearance {preferences} {legacy} />
 			</details>
 			<button
 				type="button"
@@ -480,7 +503,7 @@
 						>
 					</div>
 					<div class="writing-tools">
-						<button class="mode-toggle" aria-pressed={sourceMode} aria-label="Markdown source" title={sourceMode ? 'Back to Live Preview' : 'Show Markdown source'} disabled={rendered} onclick={() => (view.sourceMode = !sourceMode)}>
+						<button class="mode-toggle" aria-pressed={sourceMode} aria-label="Markdown source" title={sourceMode ? 'Back to Live Preview' : 'Show Markdown source'} disabled={rendered || !preferences.ready} onclick={() => preferences.edit({ sourceMode: !sourceMode })}>
 							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16" /></svg>
 						</button>
 						<button
@@ -646,10 +669,12 @@
 			{ label: 'New note', hint: 'Command', run: createNote },
 			{ label: libraryOpen ? 'Hide notes library' : 'Show notes library', hint: 'Panel', run: toggleLibrary },
 			{ label: marginOpen ? 'Hide reference margin' : 'Show reference margin', hint: 'Panel', run: toggleMargin },
-			{ label: sourceMode ? 'Use Live Preview' : 'Show Markdown source', hint: 'Writing style', run: () => (view.sourceMode = !sourceMode) },
-			{ label: 'Theme: Paper', hint: 'Appearance', run: () => (view.theme = 'light') },
-			{ label: 'Theme: Sepia', hint: 'Appearance', run: () => (view.theme = 'sepia') },
-			{ label: 'Theme: Slate', hint: 'Appearance', run: () => (view.theme = 'night') },
+			...(preferences.ready ? [
+				{ label: sourceMode ? 'Use Live Preview' : 'Show Markdown source', hint: 'Writing style', run: () => { void preferences.edit({ sourceMode: !sourceMode }); } },
+				{ label: 'Theme: Paper', hint: 'Appearance', run: () => { void preferences.edit({ theme: 'light' }); } },
+				{ label: 'Theme: Sepia', hint: 'Appearance', run: () => { void preferences.edit({ theme: 'sepia' }); } },
+				{ label: 'Theme: Slate', hint: 'Appearance', run: () => { void preferences.edit({ theme: 'night' }); } }
+			] : []),
 			{ label: rendered ? 'Edit the note' : 'Read the note', hint: 'Command', run: () => (rendered = !rendered) }
 		]}
 		onClose={closePalette}

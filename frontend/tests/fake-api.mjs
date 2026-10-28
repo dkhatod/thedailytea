@@ -43,6 +43,9 @@ const NEXT_AFTER_PUT = '2026-10-17T13:30:00Z';
  * so a kept passage is visible to both without the tests mocking anything: the
  * journey exercises the real proxies on the way through.
  */
+const notebookPreferences = new Map();
+const defaultNotebookPreferences = { theme: 'light', accent: 'default', font: 'serif', size: 19, width: 'focused', density: 'comfortable', source_mode: false };
+let preferenceGetStatus = 200;
 const notes = new Map();
 const keptMarks = new Map();
 const keptSources = new Map();
@@ -52,6 +55,8 @@ const MARK_QUOTES = { 'mark-1': 'The Town Council voted 5–2' };
 const ARTICLE_TITLE = 'Town approves Main Street bike corridor after two-year debate';
 
 function resetNotebook() {
+	notebookPreferences.clear();
+	preferenceGetStatus = 200;
 	notes.clear();
 	keptMarks.clear();
 	keptSources.clear();
@@ -182,8 +187,29 @@ const server = http.createServer(async (req, res) => {
 		resetNotebook();
 		return send(res, 200, { reset: true });
 	}
+	// Test-only fault switch: browser routing cannot intercept the SSR load.
+	if (url.pathname === '/__notebook-prefs-status' && req.method === 'POST') {
+		preferenceGetStatus = (await readJson(req))?.get ?? 200;
+		return send(res, 200, { updated: true });
+	}
 	if (!(req.headers.cookie ?? '').includes('tdt_session=')) {
 		return send(res, 401, { code: 'authentication_required' });
+	}
+	if (url.pathname === '/v1/notebook/prefs') {
+		// Two fixture sessions represent two stable account ids, NOT token-derived
+		// cache keys. Backend tests, not this stand-in, prove authentication.
+		const secondAccount = /tdt_session=y(?:;|$)/.test(req.headers.cookie ?? '');
+		const user_id = secondAccount ? 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' : 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+		if (req.method === 'GET') {
+			if (preferenceGetStatus !== 200) return send(res, preferenceGetStatus, { code: 'unavailable' });
+			return send(res, 200, { user_id, saved: notebookPreferences.has(user_id), preferences: notebookPreferences.get(user_id) ?? defaultNotebookPreferences });
+		}
+		if (req.method === 'PUT') {
+			const body = await readJson(req);
+			if (!body || !Object.keys(defaultNotebookPreferences).every((key) => key in body)) return send(res, 422, { code: 'validation_error' });
+			if (url.searchParams.get('only_if_unset') !== 'true' || !notebookPreferences.has(user_id)) notebookPreferences.set(user_id, body);
+			return send(res, 200, { user_id, saved: true, preferences: notebookPreferences.get(user_id) });
+		}
 	}
 	const noteMark = url.pathname.match(/^\/v1\/notes\/([^/]+)\/(marks|sources)\/([^/]+)$/);
 	if (noteMark) {
