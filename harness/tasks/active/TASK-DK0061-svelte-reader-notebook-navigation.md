@@ -163,6 +163,7 @@ No Obsidian/local-vault connector or two-way sync protocol in this task: explici
 - Restated ask: persist notebook appearance with the account, retain responsive device layout locally, safely preserve/import old choices, and continue the remaining reference workflow without implementing the deferred connector.
 
 ## Progress
+- 2026-10-28 set aside: the study's per-note sink is now a product feature on real data. `aside.ts` persists a per-account table of note → mark ids in device storage, tolerating blocked and corrupt stores (six unit cases); the margin owns the judgment — loaded on note switch, written on change — and a successful pin clears the judgment for that mark so an unpinned card returns to the list, not the sink. The disclosure collapses when its sink empties, so the next parked card appears in a collapsed disclosure (red journey found the stale expanded state; lesson captured `665b4c19`, recalled touch-target and test-selection captures used). New desktop and touch journeys prove sink, return, tab switch, reload persistence, pin clearing, and 44px targets. 617 units, 52 notebook journeys in Chromium and WebKit, `make verify-fast` green.
 - 2026-10-28 account/device follow-up: implemented seven authenticated notebook appearance fields in `notebook_prefs`, with bounded validation/database checks and atomic conditional initialization. Inspected development/test databases at revision 12 before applying revision 13; no stamping. Server-loaded account appearance wins; optional local geometry is keyed by the authenticated user id. Unavailable or malformed loads do not bootstrap defaults. Legacy browser appearance requires an explicit conditional import and its old key is not deleted. Saves serialize/coalesce, expose failure and retry, and do not block note saving. Recorded the deliberately deferred connector as BLOCKED TASK-DK0062 in the harness's existing active/status workflow, not an undiscoverable new folder.
 - 2026-10-28 final proof: reran `make verify-full` after the syntax-only constructor refactor; exit 0 in 211s, 987 full backend/harness tests passed (6 skipped), 586 frontend units and 161 Chromium journeys on each of the target's two runs. All 20 product notebook journeys also pass in WebKit. Schema documentation is current and generated OpenAPI/client artifacts were refreshed. Source/comment/reference parity remains unfinished; no PR or push requested.
 - 2026-10-25: User explicitly selected a Svelte UI study with checkpoint commits. Created a dedicated branch from detached HEAD; existing untracked HTML studies excluded.
@@ -397,6 +398,18 @@ The requester chose the product surface over the study, and an optimistic write 
 
 ## Claims
 - kind: command_ran
+  command: cd frontend && npx vitest run
+  result: pass — 617 unit tests in 68 files, including the six new aside.test.ts storage cases (account scoping, per-note isolation, emptying one note, corrupt/mismatched values, blocked storage, blank note key).
+- kind: command_ran
+  command: cd frontend && npx playwright test tests/notebook.e2e.ts --reporter=line
+  result: pass — 52 notebook journeys, including two new set-aside cases: per-note device sink with return on demand, tab-switch and reload persistence, successful pin clearing the judgment, and 44px touch targets for card action and disclosure.
+- kind: command_ran
+  command: cd frontend && npx playwright test tests/notebook.e2e.ts --config playwright.tmp-webkit.config.ts --reporter=line
+  result: pass — all 52 notebook journeys on WebKit via a temporary config wrapping the production config; the wrapper was deleted after the run.
+- kind: command_ran
+  command: make verify-fast
+  result: pass — 681 backend/harness fast tests (6 skipped), svelte-check 0 errors / 0 warnings, ruff, Pyrefly, import-linter, scrub all green.
+- kind: command_ran
   command: make docs-drift
   result: pass — independent local OpenAPI/client regeneration and Git drift comparison after the final Comments/settings code; no generated artifact changed.
 - kind: command_ran
@@ -552,8 +565,8 @@ The requester chose the product surface over the study, and an optimistic write 
 - Firefox, real touch/IME and screen readers need manual checks. Product journeys use the stand-in API through real SvelteKit proxies; backend tests independently pass. A live account end-to-end check and full study behavior parity remain outstanding.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS. Note references now work on product data: the Links tab shows real backlinks plus per-note “built from the same reading” (own saved IDs only); “Read in the margin” previews the referenced note with a per-owner trail, nested-link follow, Back, and a deliberate “Edit this note” switch while the unsaved draft stays mounted. Full gate: 611 units, 191 Chromium journeys, all 50 notebook journeys in WebKit, `make verify-fast` green. Six shared-study failures are proved pre-existing on stashed HEAD. Remaining study gaps: persistent Set aside, source pop-out/attachment interactions, and advanced library/navigation. TASK-DK0062 remains deliberately BLOCKED. Not READY_FOR_REVIEW for the user's full-study request.
-- **Next action:** implement persistent Set aside with the saved-articles API, then source full-reader pop-out and attachment interactions; keep verified pin/links/reference behavior and the six pre-existing study failures as the baseline to not worsen. ADR-0027 remains a proposed API draft for human review.
+- **Current state:** IN_PROGRESS. Note references work on product data (real backlinks, own-saved-IDs related reading, “Read in the margin” trail with deliberate “Edit this note” switch), and Set aside is now a persistent per-note, per-device judgment: sunk comments park in a collapsible disclosure, survive tab switches and reloads, return on demand, and a successful pin clears the judgment so the card returns to the list. Full gate: 617 units, 52 notebook journeys in Chromium and WebKit, `make verify-fast` green. Six shared-study failures are proved pre-existing on stashed HEAD. Remaining study gaps: source pop-out/attachment interactions and advanced library/navigation. TASK-DK0062 remains deliberately BLOCKED. Not READY_FOR_REVIEW for the user's full-study request.
+- **Next action:** source full-reader pop-out and attachment interactions on product data; keep verified pin/links/reference/set-aside behavior and the six pre-existing study failures as the baseline to not worsen. ADR-0027 remains a proposed API draft for human review.
 - **PR:** not requested
 - **Merge commit:** none
 
@@ -567,6 +580,8 @@ cd frontend && npx playwright test --config=playwright.study.config.ts --timeout
 cd frontend && npm run build
 make verify-full # passed 2026-10-28; Docker boot and OpenAPI drift run in CI
 ```
+
+Set-aside checkpoint diagnostics: the official Svelte autofixer reports no issues in the four changed components; its generic suggestions are the codebase's intentional async-load/persist-effect pattern (storage reads, state resets on key change, editor synchronization) and cannot become $derived. The disclosure-collapse effect writes `asideOpen` only to clear it; no loop, no inline ignores. `make verify-fast` and the Chromium/WebKit notebook journeys are separate proof.
 
 Latest Comments/settings diagnostics: official Svelte 5.57.2 autofixer reports no issues in all seven changed Svelte components. Generic external-async-effect, request-local Map, history and imperative bind suggestions remain intentional; request-local maps do not require reactive SvelteMap. Active checks covered ten frontend source/test paths: three confirmed clean and seven inconclusive, with one stale loadMarksResult export finding dispositioned against the exact declaration and fresh zero-error compiler without inline ignores. This is not universal clean LSP evidence. Actual full-gate and browser results above are separate proof. The CSS fix removes the conflicting declaration rather than adding an offset or dependency.
 

@@ -32,6 +32,15 @@
 	let asideOpen = $state<Record<string, boolean>>({});
 	let sourceFilter = $state('');
 
+	// When a sink empties, its disclosure forgets it was open: the next parked
+	// card appears in a collapsed disclosure, not one that was left expanded.
+	$effect(() => {
+		for (const source of sources) {
+			const parked = scoped.some((mark) => mark.sourceId === source.id && setAside.includes(mark.id));
+			if (!parked && asideOpen[source.id]) asideOpen[source.id] = false;
+		}
+	});
+
 	const visible = $derived(
 		sources.filter((source) => `${source.title} ${source.publication}`.toLocaleLowerCase().includes(sourceFilter.toLocaleLowerCase()))
 	);
@@ -101,5 +110,6 @@
 	@media (hover: none), (pointer: coarse) {
 		.group-toggle { flex-shrink: 0; width: 44px; height: 44px; margin-top: 0; }
 		.find-source input { min-height: 44px; }
+		.aside-toggle { min-height: 44px; margin-top: 0; display: flex; align-items: center; }
 	}
 </style>

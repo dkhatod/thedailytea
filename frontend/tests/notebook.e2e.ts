@@ -938,7 +938,50 @@ test('Comments groups current sources, retains historical pins and persists pin 
 	expect((await annotations.json()).items.some((mark: { id: string }) => mark.id === comment.id)).toBe(true);
 });
 
-test('Comments pin failures keep the card available and unpin failures retain the pin', async ({ page, baseURL, request }) => {
+	test('Comments set aside sinks per note on this device, returns on demand and survives a reload', async ({ page, baseURL, request }) => {
+		await openCommentNotebook(page, baseURL, request);
+		const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
+		await expect(group).toContainText('A thought about the revision.');
+
+		// Sinking takes the card out of the list into a collapsed disclosure.
+		await group.getByRole('button', { name: 'Set aside', exact: true }).click();
+		await expect(group.locator('.capture:not(.set-aside)')).toHaveCount(0);
+		const disclosure = group.getByRole('button', { name: 'Set aside · 1', exact: true });
+		await expect(disclosure).toBeVisible();
+		await disclosure.click();
+		const parked = group.locator('.aside-marks').getByTestId('capture');
+		await expect(parked).toContainText('A thought about the revision.');
+
+		// Bringing it back returns it to the list without touching the pin.
+		await parked.getByRole('button', { name: 'Bring back', exact: true }).click();
+		await expect(group.locator('.capture').first()).toContainText('A thought about the revision.');
+
+		// The margin owns the judgment, so switching tabs keeps it.
+		await group.getByRole('button', { name: 'Set aside', exact: true }).click();
+		await expect(group.locator('.capture:not(.set-aside)')).toHaveCount(0);
+		await page.getByRole('tab', { name: 'Sources' }).click();
+		await page.getByRole('tab', { name: 'Comments' }).click();
+		await expect(group.getByRole('button', { name: 'Set aside · 1', exact: true })).toBeVisible();
+
+		// The device keeps the judgment across a reload.
+		await page.reload({ waitUntil: 'networkidle' });
+		await expect(group.getByRole('button', { name: 'Set aside · 1', exact: true })).toBeVisible();
+		await group.getByRole('button', { name: 'Set aside · 1', exact: true }).click();
+		await group.locator('.aside-marks').getByRole('button', { name: 'Bring back', exact: true }).click();
+
+		// A successful pin clears the judgment: unpinned, the card is back in
+		// the list, not waiting in the sink.
+		await group.getByRole('button', { name: 'Set aside', exact: true }).click();
+		await group.getByRole('button', { name: 'Set aside · 1', exact: true }).click();
+		await group.locator('.aside-marks').getByRole('button', { name: 'Pin for this note', exact: true }).click();
+		const pinned = page.getByRole('region', { name: 'Kept from the reading' });
+		await expect(pinned).toContainText('A thought about the revision.');
+		await expect(group.getByRole('button', { name: /^Set aside ·/ })).toHaveCount(0);
+		await pinned.locator('.capture').filter({ hasText: 'A thought about the revision.' }).getByRole('button', { name: 'Unpin', exact: true }).click();
+		await expect(group.locator('.capture').first()).toContainText('A thought about the revision.');
+	});
+
+	test('Comments pin failures keep the card available and unpin failures retain the pin', async ({ page, baseURL, request }) => {
 	await openCommentNotebook(page, baseURL, request);
 	const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
 	await expect(group).toContainText('A thought about the revision.');
@@ -1074,6 +1117,19 @@ test.describe('touch Comments controls', () => {
 		await expect(pinned).toContainText('A thought about the revision.');
 		await expect(pinned.getByRole('button', { name: 'Unpin', exact: true }).first()).toHaveCSS('min-height', '44px');
 		await page.screenshot({ path: testInfo.outputPath('comments-touch.png'), fullPage: true });
+	});
+
+	test('Comments set aside is a touch-sized control and stays usable', async ({ page, baseURL, request }) => {
+		await openCommentNotebook(page, baseURL, request);
+		const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
+		await expect(group).toContainText('A thought about the revision.');
+		await expect(group.getByRole('button', { name: 'Set aside', exact: true })).toHaveCSS('min-height', '44px');
+		await group.getByRole('button', { name: 'Set aside', exact: true }).tap();
+		const disclosure = group.getByRole('button', { name: 'Set aside · 1', exact: true });
+		await expect(disclosure).toHaveCSS('min-height', '44px');
+		await disclosure.tap();
+		await group.locator('.aside-marks').getByRole('button', { name: 'Bring back', exact: true }).tap();
+		await expect(group.locator('.capture').first()).toContainText('A thought about the revision.');
 	});
 });
 

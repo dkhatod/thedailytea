@@ -662,7 +662,7 @@
 				onkeydown={resizeMargin}
 				onpointerdown={startDrag}
 			></div>
-			<NotebookMargin noteKey={activeKey} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} />
+			<NotebookMargin noteKey={activeKey} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} userId={preferences.userId} />
 		</aside>
 		{/if}
 	</div>

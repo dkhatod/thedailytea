@@ -7,8 +7,9 @@
 	import NoteText from '../studies/notebook/NoteText.svelte';
 	import type { NoteDraft } from './syncQueue';
 	import { asStudyNote } from './adapter';
+	import { readAsideIds, writeAsideIds } from './aside';
 
-	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, loading = false, problem = null, onRetry, onClose, onKeepMark, onReleaseMark, onReleaseSource, onChanged }: {
+	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, loading = false, problem = null, onRetry, onClose, onKeepMark, onReleaseMark, onReleaseSource, onChanged, userId = null }: {
 		noteKey: string | null;
 		notes: NoteDraft[];
 		referenceKey?: string | null;
@@ -24,6 +25,8 @@
 		onReleaseMark?: (id: string) => Promise<boolean>;
 		onReleaseSource?: (id: string) => void;
 		onChanged?: () => void;
+		/** The account this device file belongs to; without it, set aside is local to the session. */
+		userId?: string | null;
 	} = $props();
 	const sections = ['comments', 'sources', 'links'] as const;
 	let tab = $state<typeof sections[number]>('comments');
@@ -33,6 +36,32 @@
 	let reading = $state<{ key: string; identity: SourceIdentity } | null>(null);
 	const opened = $derived(reading?.key === noteKey ? reading?.identity : null);
 	const versions = $derived([...new Map((kept?.marks ?? []).map((mark) => [mark.itemVersionId, mark])).values()]);
+
+	// Set aside is a device judgment per note: load it on note switch, write it on change.
+	let asideIds = $state<string[]>([]);
+	$effect(() => {
+		const key = noteKey;
+		const user = userId;
+		if (!key || !user) {
+			asideIds = [];
+			return;
+		}
+		asideIds = readAsideIds(user, key, localStorage);
+	});
+	function persistAside(next: string[]) {
+		const key = noteKey;
+		const user = userId;
+		if (!key || !user) return;
+		asideIds = next;
+		writeAsideIds(user, key, next, localStorage);
+	}
+	function asideToggle(id: string) {
+		persistAside(asideIds.includes(id) ? asideIds.filter((value) => value !== id) : [...asideIds, id]);
+	}
+	function asideClear(id: string) {
+		if (!asideIds.includes(id)) return;
+		persistAside(asideIds.filter((value) => value !== id));
+	}
 
 	function read(identity: SourceIdentity) {
 		if (noteKey) { reading = { key: noteKey, identity }; tab = 'sources'; }
@@ -105,7 +134,7 @@
 		{/if}
 		{#if !kept?.sources.length && !versions.length}<p class="empty-copy">No sources attached. Keep a passage or article from the reading to bring it here.</p>{/if}
 	{:else if kept && (kept.marks.length > 0 || kept.sources.length > 0)}
-		<NotebookComments {noteKey} {kept} onRead={read} {onKeepMark} {onReleaseMark} />
+		<NotebookComments {noteKey} {kept} onRead={read} {onKeepMark} {onReleaseMark} asideIds={asideIds} onAside={asideToggle} onAsidePinned={asideClear} />
 	{:else}
 		<p class="empty-copy">Nothing kept yet. Keep a passage from the reading and it waits here.</p>
 	{/if}

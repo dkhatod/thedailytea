@@ -7,12 +7,17 @@
 	import CaptureCard from '../studies/notebook/CaptureCard.svelte';
 	import MarksList from '../studies/notebook/MarksList.svelte';
 
-	let { noteKey, kept, onRead, onKeepMark, onReleaseMark }: {
+	let { noteKey, kept, onRead, onKeepMark, onReleaseMark, asideIds, onAside, onAsidePinned }: {
 		noteKey: string | null;
 		kept: KeptMaterial;
 		onRead: (identity: SourceIdentity) => void;
 		onKeepMark?: (id: string) => Promise<boolean>;
 		onReleaseMark?: (id: string) => Promise<boolean>;
+		/** Set-aside judgments, owned by the margin (device storage). */
+		asideIds: string[];
+		onAside?: (id: string) => void;
+		/** A successful pin clears the judgment for that mark. */
+		onAsidePinned?: (id: string) => void;
 	} = $props();
 
 	type Source = { id: string; title: string; publication: string };
@@ -81,6 +86,7 @@
 		if (noteKey !== key) return;
 		busy[id] = false;
 		if (!changed) mutationProblem = 'The pin was not changed. Your kept reading is unchanged. Try again.';
+		else if (!release) onAsidePinned?.(id);
 	}
 
 	function inspect(mark: StudyMark, title: string) {
@@ -111,7 +117,7 @@
 	</section>
 {/if}
 {#if ready?.sources.length}
-	<MarksList sources={ready.sources} marks={ready.marks} kept={pinnedIds} setAside={[]} {pending} onKeep={togglePin} onInspect={(mark) => inspect(mark, ready?.sources.find((source) => source.id === mark.sourceId)?.title ?? 'A story')} onOpenArticle={(id) => onRead({ kind: 'version', id, title: ready?.sources.find((source) => source.id === id)?.title ?? 'A story' })} />
+	<MarksList sources={ready.sources} marks={ready.marks} kept={pinnedIds} setAside={asideIds} {pending} onKeep={togglePin} onSetAside={onAside} onInspect={(mark) => inspect(mark, ready?.sources.find((source) => source.id === mark.sourceId)?.title ?? 'A story')} onOpenArticle={(id) => onRead({ kind: 'version', id, title: ready?.sources.find((source) => source.id === id)?.title ?? 'A story' })} />
 {:else if ready && !kept.sources.length}
 	<p class="empty-copy">Add a source to browse its comments. Pinned material stays here.</p>
 {/if}
