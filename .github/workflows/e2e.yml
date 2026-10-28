@@ -1,10 +1,7 @@
-# The full end-to-end suite, kept out of the PR path.
-#
-# PRs run only the @smoke subset (verify.yml): the full suite is what
-# `make verify-full` runs locally, and the task gate refuses READY_FOR_REVIEW
-# without it. This job is the backstop for the cases a local run cannot cover —
-# a skipped gate, or a suite that quietly stopped passing — so it runs the whole
-# suite nightly and on main.
+# CI-eligible full Playwright suite. PRs also retain the @smoke subset in
+# verify.yml for fast signal; this job adds full browser-flow coverage. The
+# geometry-sensitive reader/gesture cases remain local-only (see testIgnore in
+# frontend/playwright.config.ts). The suite also runs nightly and on main.
 #
 # "Whole suite" means everything CI can hold. The reader, gesture and geometry
 # suites stay local-only, because they measure printed-page geometry and that
@@ -14,6 +11,7 @@
 name: e2e
 
 on:
+  pull_request:
   schedule:
     # 05:17 UTC: off the hour, so it is not queued behind every other nightly.
     - cron: '17 5 * * *'

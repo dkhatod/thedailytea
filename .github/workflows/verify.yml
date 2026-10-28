@@ -5,10 +5,9 @@
 #                Postgres 17 (never SQLite — queue/lock/retention are
 #                Postgres-only). Slow tests run here, against a service
 #                container, and can block a merge.
-#   frontend     svelte-check, Vitest, and a Playwright *smoke* subset.
-#                The full end-to-end suite is `make verify-full`, which the
-#                task gate requires before READY_FOR_REVIEW, and it also runs
-#                nightly on main (e2e.yml). PRs only need early signal.
+#   frontend     svelte-check, Vitest, and a Playwright *smoke* subset for
+#                early signal. The full CI-eligible Playwright suite also runs
+#                on PRs, nightly and on main (e2e.yml).
 #   docker-boot  build the images, `compose up --profile app`, assert
 #                /readyz on the api container.
 #   security     workflow lint (zizmor) and a secret scan of full history.
@@ -162,10 +161,8 @@ jobs:
         run: npm run test:unit -- --run
       - name: Playwright (smoke subset)
         run: |
-          # chromium is the only browser our e2e suite drives. The full suite is
-          # `make verify-full` locally (the task gate requires it) and the
-          # scheduled e2e.yml run on main; this only has to catch a broken build
-          # early. Tests tagged @smoke cover one flow per surface.
+          # Keep one fast smoke flow per surface here. The e2e.yml workflow runs
+          # the full CI-eligible suite on PRs, nightly and pushes to main.
           npx playwright install --with-deps chromium
           npm run test:e2e:smoke
 

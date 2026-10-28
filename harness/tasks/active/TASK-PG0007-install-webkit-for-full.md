@@ -39,6 +39,7 @@ No application, assertion, runner-version, or unrelated action upgrades.
 ## Recall
 ### 2026-10-28T19:48:56+00:00 testing: RULE-007, RULE-005, INBOX, INBOX, INBOX
 ### 2026-10-28T19:48:56+00:00 frontend: RULE-009, INBOX, INBOX, INBOX, INBOX
+### 2026-10-28T21:23:44+00:00 ci: RULE-004, INBOX
 - Recalled ci domain before editing.
 
 ## Artifacts
