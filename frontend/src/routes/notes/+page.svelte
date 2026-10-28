@@ -7,7 +7,7 @@
 	 * page only debounces typing and asks for a flush.
 	 */
 	import { untrack } from 'svelte';
-	import { loadKept, unkeepMark, unkeepSource } from '../../lib/api/notes';
+	import { loadKept, keepMark, unkeepMark, unkeepSource } from '../../lib/api/notes';
 	import type { KeptMaterial } from '../../lib/api/notes';
 	import NotebookPanel from '../../lib/notes/NotebookSurface.svelte';
 	// The study's own stylesheet: the notebook's design lives there, and a second
@@ -90,14 +90,14 @@
 		timer = setTimeout(() => void store.save(), 400);
 	}
 
-	async function releaseMark(highlightId: string): Promise<void> {
+	async function changePin(highlightId: string, release: boolean): Promise<boolean> {
 		const key = activeKey;
 		const id = selectedServerId;
-		if (!id) return;
-		const released = await unkeepMark(id, highlightId);
-		if (activeKey !== key || selectedServerId !== id) return;
-		if (released) refreshKept();
-		else keptProblem = 'The passage was not released. Your kept reading is unchanged.';
+		if (!id) return false;
+		const changed = await (release ? unkeepMark(id, highlightId) : keepMark(id, highlightId));
+		if (activeKey !== key || selectedServerId !== id) return false;
+		if (changed) refreshKept();
+		return changed;
 	}
 
 	async function releaseSource(itemId: string): Promise<void> {
@@ -134,7 +134,8 @@
 	onCreate={create}
 	onDelete={remove}
 	onChange={change}
-	onReleaseMark={releaseMark}
+	onKeepMark={(id) => changePin(id, false)}
+	onReleaseMark={(id) => changePin(id, true)}
 	onReleaseSource={releaseSource}
 	backHref="/home"
 />

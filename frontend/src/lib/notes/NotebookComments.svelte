@@ -1,0 +1,121 @@
+<script lang="ts">
+	import type { KeptMaterial } from '../api/notes';
+	import { loadSource, type SourceIdentity } from '../api/itemVersions';
+	import { loadMarksResult } from '../api/highlights';
+	import type { Mark } from '../reader/marks';
+	import type { StudyMark } from '../studies/notebook/fixtures';
+	import CaptureCard from '../studies/notebook/CaptureCard.svelte';
+	import MarksList from '../studies/notebook/MarksList.svelte';
+
+	let { noteKey, kept, onRead, onKeepMark, onReleaseMark }: {
+		noteKey: string | null;
+		kept: KeptMaterial;
+		onRead: (identity: SourceIdentity) => void;
+		onKeepMark?: (id: string) => Promise<boolean>;
+		onReleaseMark?: (id: string) => Promise<boolean>;
+	} = $props();
+
+	type Source = { id: string; title: string; publication: string };
+	type Result = { key: string | null; sources: Source[]; marks: StudyMark[]; failures: string[] };
+	let result = $state.raw<Result | null>(null);
+	let revision = $state(0);
+	let mutationProblem = $state('');
+	let busy = $state<Record<string, boolean>>({});
+	const ready = $derived(result?.key === noteKey ? result : null);
+	const byId = $derived(new Map((ready?.marks ?? []).map((mark) => [mark.id, mark])));
+	const pinnedIds = $derived(kept.marks.map((mark) => mark.highlightId));
+	const pending = $derived(Object.keys(busy).filter((id) => busy[id]));
+	const pinned = $derived(kept.marks.filter((mark) => !byId.has(mark.highlightId) || !!byId.get(mark.highlightId)?.note));
+	const count = $derived((ready?.marks ?? []).filter((mark) => mark.note && (pinnedIds.includes(mark.id) || ready?.sources.some((source) => source.id === mark.sourceId))).length);
+	const incomplete = $derived(!!ready?.failures.length || kept.marks.some((mark) => !byId.has(mark.highlightId)));
+
+	$effect(() => {
+		const material = kept;
+		const key = noteKey;
+		const requestRevision = revision;
+		let current = true;
+		result = null;
+		mutationProblem = '';
+		busy = {};
+		// An attached latest version and a historical pin can name the same version.
+		// One request per version in this load; never borrow another note's cache.
+		const loads = new Map<string, Promise<Mark[] | null>>();
+		function annotations(id: string) {
+			if (!loads.has(id)) loads.set(id, loadMarksResult(id));
+			return loads.get(id)!;
+		}
+		void (async () => {
+			const failures = new Map<string, string>();
+			const attached = material.sources.map(async (entry) => {
+				const content = await loadSource({ kind: 'item', id: entry.itemId, title: entry.itemTitle ?? 'A story' });
+				if (!content) {
+					failures.set(`item:${entry.itemId}`, entry.itemTitle ?? 'A story');
+					return null;
+				}
+				const marks = await annotations(content.id);
+				if (marks === null) { failures.set(content.id, content.item.title ?? 'A story'); return null; }
+				return { source: { id: content.id, title: content.item.title ?? 'A story', publication: content.item.source ?? '' }, marks: marks.map((mark) => ({ ...mark, sourceId: content.id })) };
+			});
+			const versions = [...new Map(material.marks.map((mark) => [mark.itemVersionId, mark])).values()];
+			const pins = versions.map(async (entry) => {
+				const marks = await annotations(entry.itemVersionId);
+				if (marks === null) { failures.set(entry.itemVersionId, entry.itemTitle ?? 'A story'); return []; }
+				return marks.map((mark) => ({ ...mark, sourceId: entry.itemVersionId }));
+			});
+			const [groups, pinMarks] = await Promise.all([Promise.all(attached), Promise.all(pins)]);
+			if (!current || requestRevision !== revision) return;
+			const sources = groups.flatMap((group) => group ? [group.source] : []);
+			const marks = [...new Map([...groups.flatMap((group) => group?.marks ?? []), ...pinMarks.flat()].map((mark) => [mark.id, mark])).values()];
+			result = { key, sources, marks, failures: [...failures.values()] };
+		})();
+		return () => { current = false; };
+	});
+
+	async function togglePin(id: string) {
+		if (busy[id]) return;
+		const key = noteKey;
+		const release = pinnedIds.includes(id);
+		busy[id] = true;
+		mutationProblem = '';
+		const changed = await (release ? onReleaseMark?.(id) : onKeepMark?.(id));
+		if (noteKey !== key) return;
+		busy[id] = false;
+		if (!changed) mutationProblem = 'The pin was not changed. Your kept reading is unchanged. Try again.';
+	}
+
+	function inspect(mark: StudyMark, title: string) {
+		onRead({ kind: 'version', id: mark.sourceId, title, blockIndex: mark.blockIndex });
+	}
+</script>
+
+{#if !ready}
+	<p class="empty-copy" role="status">Loading comments…</p>
+{:else}
+	<p class="comments-count" role="status">{count} {incomplete ? 'loaded ' : ''}{count === 1 ? 'comment' : 'comments'}</p>
+	{#if mutationProblem}<p class="empty-copy" role="status">{mutationProblem}</p>{/if}
+	{#if ready.failures.length}
+		<div class="comment-problems">
+			{#each ready.failures as title, i (i)}<p class="empty-copy" role="status">Comments from {title} could not be loaded. Other reading is unchanged.</p>{/each}
+			<button class="quiet" onclick={() => revision++}>Retry comments</button>
+		</div>
+	{/if}
+{/if}
+{#if pinned.length}
+	<section class="kept-material" aria-label="Kept from the reading">
+		<p class="pinned-heading">Pinned for this note</p>
+		{#each pinned as entry (entry.highlightId)}
+			{@const mark = byId.get(entry.highlightId) ?? { id: entry.highlightId, sourceId: entry.itemVersionId, blockIndex: entry.blockIndex, startOffset: 0, endOffset: entry.quote.length, quote: entry.quote, colour: entry.colour, note: null }}
+			<CaptureCard {mark} sourceTitle={entry.itemTitle ?? 'A story'} inspectLabel="Read passage from {entry.itemTitle ?? 'A story'}" kept pinned busy={busy[mark.id] === true} onKeep={() => togglePin(mark.id)} onInspect={() => inspect(mark, entry.itemTitle ?? 'A story')} />
+			{#if ready && !byId.has(entry.highlightId)}<p class="empty-copy" role="status">Annotation details are unavailable. Your kept passage is unchanged.</p>{/if}
+		{/each}
+	</section>
+{/if}
+{#if ready?.sources.length}
+	<MarksList sources={ready.sources} marks={ready.marks} kept={pinnedIds} setAside={[]} {pending} onKeep={togglePin} onInspect={(mark) => inspect(mark, ready?.sources.find((source) => source.id === mark.sourceId)?.title ?? 'A story')} onOpenArticle={(id) => onRead({ kind: 'version', id, title: ready?.sources.find((source) => source.id === id)?.title ?? 'A story' })} />
+{:else if ready && !kept.sources.length}
+	<p class="empty-copy">Add a source to browse its comments. Pinned material stays here.</p>
+{/if}
+
+<style>
+	.comment-problems { margin-bottom: 20px; }
+</style>

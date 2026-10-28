@@ -2,15 +2,17 @@
 	import type { KeptMaterial } from '../api/notes';
 	import type { SourceIdentity } from '../api/itemVersions';
 	import NotebookSource from './NotebookSource.svelte';
+	import NotebookComments from './NotebookComments.svelte';
 
-	let { noteKey, kept, loading = false, problem = null, onRetry, onClose, onReleaseMark, onReleaseSource, onChanged }: {
+	let { noteKey, kept, loading = false, problem = null, onRetry, onClose, onKeepMark, onReleaseMark, onReleaseSource, onChanged }: {
 		noteKey: string | null;
 		kept: KeptMaterial | null;
 		loading?: boolean;
 		problem?: string | null;
 		onRetry?: () => void;
 		onClose: () => void;
-		onReleaseMark?: (id: string) => void;
+		onKeepMark?: (id: string) => Promise<boolean>;
+		onReleaseMark?: (id: string) => Promise<boolean>;
 		onReleaseSource?: (id: string) => void;
 		onChanged?: () => void;
 	} = $props();
@@ -71,22 +73,7 @@
 		{/if}
 		{#if !kept?.sources.length && !versions.length}<p class="empty-copy">No sources attached. Keep a passage or article from the reading to bring it here.</p>{/if}
 	{:else if kept && (kept.marks.length > 0 || kept.sources.length > 0)}
-		<section class="kept-material" aria-label="Kept from the reading">
-			{#each kept.marks as mark (mark.highlightId)}
-				<article class="capture">
-					<p class="capture-origin">{mark.itemTitle ?? 'A story'}</p>
-					<blockquote class="capture-quote"><button class="passage-link" aria-label="Read passage from {mark.itemTitle ?? 'A story'}" onclick={() => read({ kind: 'version', id: mark.itemVersionId, title: mark.itemTitle ?? 'A story', blockIndex: mark.blockIndex })}>{mark.quote}</button></blockquote>
-					{#if onReleaseMark}<button class="quiet" onclick={() => onReleaseMark?.(mark.highlightId)}>Let go</button>{/if}
-				</article>
-			{/each}
-			{#if kept.sources.length}
-				<div class="links-pane"><p class="link-heading">Reading from</p>
-					{#each kept.sources as source (source.itemId)}
-						<div class="kept-other"><button onclick={() => read({ kind: 'item', id: source.itemId, title: source.itemTitle ?? 'A story' })}>{source.itemTitle ?? 'A story'}</button>{#if onReleaseSource}<button onclick={() => onReleaseSource?.(source.itemId)}>Let go</button>{/if}</div>
-					{/each}
-				</div>
-			{/if}
-		</section>
+		<NotebookComments {noteKey} {kept} onRead={read} {onKeepMark} {onReleaseMark} />
 	{:else}
 		<p class="empty-copy">Nothing kept yet. Keep a passage from the reading and it waits here.</p>
 	{/if}
@@ -95,8 +82,8 @@
 <style>
 	.margin-close { margin-left: auto; }
 	.margin-body.reading-source { padding: 0; overflow: hidden; }
-	.passage-link, .source-link { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-	.passage-link:hover, .source-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+	.source-link { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+	.source-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 	.source-row { margin-bottom: 18px; }
 	.source-link { font: 600 17px/1.4 'Source Serif 4', Georgia, serif; }
 	.source-version { margin: 4px 0; color: var(--n-muted); font: 11px/1.6 system-ui, sans-serif; }

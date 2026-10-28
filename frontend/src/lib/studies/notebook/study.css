@@ -44,12 +44,10 @@
 .bar-icon[aria-pressed='true'] { border-color:var(--n-fg); background:var(--n-fg); color:var(--n-note); }
 .bar-icon svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 .view-menu { position:relative; }
-.view-menu > summary { display:grid; place-items:center; width:30px; height:30px; padding:0; border:1px solid var(--n-line); border-radius:8px; list-style:none; color:var(--n-muted); }
+.view-menu > summary { display:grid; place-items:center; width:30px; height:30px; padding:0; border:1px solid var(--n-line); border-radius:8px; list-style:none; color:var(--n-muted); cursor:pointer; }
 .view-menu > summary::-webkit-details-marker { display:none; }
 .view-menu > summary:hover { background:var(--n-soft); color:var(--n-fg); }
 .view-menu > summary svg { display:block; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
-.view-menu summary { display:grid; place-items:center; min-height:32px; padding:0 12px; border:1px solid var(--n-line); border-radius:10px; list-style:none; font:500 12px system-ui, sans-serif; cursor:pointer; }
-.view-menu summary::-webkit-details-marker { display:none; }
 .view-menu[open] summary { background:var(--n-soft); }
 .view-menu > div { position:absolute; right:0; top:40px; z-index:45; width:250px; padding:12px 13px 14px; border:1px solid var(--n-line); border-radius:10px; background:var(--n-note); box-shadow:0 12px 32px #211e1922; }
 .view-menu .eyebrow { margin:10px 0 6px; }

@@ -55,7 +55,7 @@ describe('the notebook surface', () => {
 				onCreate: noop,
 				onDelete: noop,
 				onChange: noop,
-				onReleaseMark: noop
+				onReleaseMark: async () => true
 			}
 		}).body;
 
@@ -66,7 +66,7 @@ describe('the notebook surface', () => {
 		// The kept passage, attributed.
 		expect(body).toContain('A stopping point is permission to do something.');
 		expect(body).toContain('Attention needs an ending');
-		expect(body).toContain('Let go');
+		expect(body).toContain('Unpin');
 	});
 
 	it('reports unsaved work in the ribbon, not only in the footer', () => {

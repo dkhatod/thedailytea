@@ -44,7 +44,8 @@
 		onCreate: () => void;
 		onDelete: (key: string) => void;
 		onChange: (key: string, patch: { title?: string; body?: string }) => void;
-		onReleaseMark?: (highlightId: string) => void;
+		onKeepMark?: (highlightId: string) => Promise<boolean>;
+		onReleaseMark?: (highlightId: string) => Promise<boolean>;
 		onReleaseSource?: (itemId: string) => void;
 	}
 
@@ -64,6 +65,7 @@
 		onCreate,
 		onDelete,
 		onChange,
+		onKeepMark,
 		onReleaseMark,
 		onReleaseSource
 	}: Props = $props();
@@ -629,7 +631,7 @@
 				onkeydown={resizeMargin}
 				onpointerdown={startDrag}
 			></div>
-			<NotebookMargin noteKey={activeKey} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onReleaseMark} {onReleaseSource} />
+			<NotebookMargin noteKey={activeKey} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} />
 		</aside>
 		{/if}
 	</div>

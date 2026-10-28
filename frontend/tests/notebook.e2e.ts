@@ -106,9 +106,9 @@ test('a passage kept from the reader is waiting in the notebook', async ({ page,
 	await page.goto('/notes', { waitUntil: 'networkidle' });
 	await expect(page.getByRole('button', { name: 'Open Attention' })).toBeVisible();
 	const kept = page.getByRole('region', { name: 'Kept from the reading' });
-	await expect(kept.locator('blockquote').first()).toContainText('The Town Council voted 5–2');
+	await expect(kept.locator('.capture-quote').first()).toContainText('The Town Council voted 5–2');
 
-	await kept.getByRole('button', { name: 'Let go' }).first().click();
+	await kept.getByRole('button', { name: 'Unpin' }).first().click();
 	await expect(kept).toHaveCount(0);
 });
 
@@ -703,6 +703,214 @@ test.describe('touch source controls', () => {
 		await page.screenshot({ path: testInfo.outputPath('source-touch.png'), fullPage: true });
 	});
 });
+
+async function openCommentNotebook(page: Page, baseURL: string | undefined, request: APIRequestContext, river = false) {
+	const headers = { cookie: 'tdt_session=x', 'content-type': 'application/json' };
+	const response = await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Comment desk', body: 'My writing stays here.' } });
+	const note = await response.json();
+	await request.put(`${FAKE_API}/v1/notes/${note.id}/marks/mark-1`, { headers });
+	await request.put(`${FAKE_API}/v1/notes/${note.id}/sources/town-article`, { headers });
+	const marked = await request.post(`${FAKE_API}/v1/highlights`, { headers, data: { item_version_id: '22222222-2222-4222-8222-222222222222', block_index: 0, start_offset: 0, end_offset: 22, quote: 'Revised saved wording.', colour: 'amber', note: 'A thought about the revision.' } });
+	const comment = await marked.json();
+	await request.post(`${FAKE_API}/v1/highlights`, { headers, data: { item_version_id: '22222222-2222-4222-8222-222222222222', block_index: 0, start_offset: 0, end_offset: 7, quote: 'Revised', colour: 'sage', note: null } });
+	if (river) {
+		await request.put(`${FAKE_API}/v1/notes/${note.id}/sources/river-article`, { headers });
+		await request.post(`${FAKE_API}/v1/highlights`, { headers, data: { item_version_id: '33333333-3333-4333-8333-333333333333', block_index: 0, start_offset: 0, end_offset: 23, quote: 'The river path is open.', colour: 'sage', note: 'A second source thought.' } });
+	}
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	if (!await page.getByRole('region', { name: 'Reference margin', exact: true }).isVisible()) await page.getByRole('button', { name: 'Reference margin', exact: true }).click();
+	return { note, comment, headers };
+}
+
+test('Comments groups current sources, retains historical pins and persists pin changes without changing the draft', async ({ page, baseURL, request }) => {
+	const { note, comment, headers } = await openCommentNotebook(page, baseURL, request);
+	const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
+	await expect(group).toContainText('A thought about the revision.');
+	await expect(group.locator('.capture')).toHaveCount(1);
+	const pinned = page.getByRole('region', { name: 'Kept from the reading' });
+	await expect(pinned).toContainText('A saved comment.');
+	await expect(pinned).not.toContainText('A thought about the revision.');
+	await group.getByRole('button', { name: 'Pin for this note', exact: true }).click();
+	await expect(pinned).toContainText('A thought about the revision.');
+	await expect(group.locator('.capture')).toHaveCount(0);
+	await expect(page.locator('.capture-note').filter({ hasText: 'A thought about the revision.' })).toHaveCount(1);
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(pinned).toContainText('A thought about the revision.');
+	const saved = await request.get(`${FAKE_API}/v1/notes/${note.id}/kept`, { headers });
+	const row = (await saved.json()).marks.find((mark: { highlight_id: string }) => mark.highlight_id === comment.id);
+	expect(row.item_version_id).toBe('22222222-2222-4222-8222-222222222222');
+	expect(row.quote).toBe('Revised saved wording.');
+	await pinned.locator('.capture').filter({ hasText: 'A thought about the revision.' }).getByRole('button', { name: 'Unpin', exact: true }).click();
+	await expect(group).toContainText('A thought about the revision.');
+	await expect(pinned).not.toContainText('A thought about the revision.');
+	await expect(page.getByLabel('Markdown note')).toContainText('My writing stays here.');
+	const annotations = await request.get(`${FAKE_API}/v1/items/22222222-2222-4222-8222-222222222222/highlights`, { headers });
+	expect((await annotations.json()).items.some((mark: { id: string }) => mark.id === comment.id)).toBe(true);
+});
+
+test('Comments pin failures keep the card available and unpin failures retain the pin', async ({ page, baseURL, request }) => {
+	await openCommentNotebook(page, baseURL, request);
+	const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
+	await expect(group).toContainText('A thought about the revision.');
+	await page.route('**/api/notes/*/kept?mark=*', (route) => route.fulfill({ status: 503, json: { code: 'unavailable' } }));
+	await group.getByRole('button', { name: 'Pin for this note', exact: true }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'The pin was not changed.' })).toBeVisible();
+	await expect(group).toContainText('A thought about the revision.');
+	await page.unroute('**/api/notes/*/kept?mark=*');
+	await group.getByRole('button', { name: 'Pin for this note', exact: true }).click();
+	const pinned = page.getByRole('region', { name: 'Kept from the reading' });
+	await expect(pinned).toContainText('A thought about the revision.');
+	await page.route('**/api/notes/*/kept?mark=*', (route) => route.fulfill({ status: 503, json: { code: 'unavailable' } }));
+	const card = pinned.locator('.capture').filter({ hasText: 'A thought about the revision.' });
+	await card.getByRole('button', { name: 'Unpin', exact: true }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'The pin was not changed.' })).toBeVisible();
+	await expect(card).toBeVisible();
+	await expect(page.getByLabel('Markdown note')).toContainText('My writing stays here.');
+});
+
+test('Comments preserves a loaded source when another fails and retries without pretending it is empty', async ({ page, baseURL, request }) => {
+	await page.route('**/api/highlights/33333333-3333-4333-8333-333333333333', (route) => route.fulfill({ status: 503, json: { code: 'unavailable' } }));
+	await openCommentNotebook(page, baseURL, request, true);
+	await expect(page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' })).toContainText('A thought about the revision.');
+	await expect(page.getByRole('status').filter({ hasText: 'The river path' })).toContainText('could not be loaded');
+	await expect(page.getByText('No comments in this source yet.', { exact: true })).toHaveCount(0);
+	await page.unroute('**/api/highlights/33333333-3333-4333-8333-333333333333');
+	await page.getByRole('button', { name: 'Retry comments', exact: true }).click();
+	await expect(page.getByRole('region', { name: 'Comments from The river path', exact: true })).toContainText('A second source thought.');
+	await page.getByLabel('Find attached sources').fill('river');
+	await expect(page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' })).toHaveCount(0);
+	await expect(page.getByRole('region', { name: 'Comments from The river path', exact: true })).toBeVisible();
+});
+
+test('Comments pending pins cannot double-submit or replace another note’s kept material', async ({ page, baseURL, request }) => {
+	const { note, comment, headers } = await openCommentNotebook(page, baseURL, request);
+	const other = await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Separate desk', body: 'Other writing.' } });
+	const otherNote = await other.json();
+	await page.reload({ waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Open Comment desk', exact: true }).click();
+	const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
+	await expect(group).toContainText('A thought about the revision.');
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => { release = resolve; });
+	let writes = 0;
+	const path = `**/api/notes/${note.id}/kept?mark=${comment.id}`;
+	await page.route(path, async (route) => { writes++; await held; await route.continue(); });
+	const finished = page.waitForResponse((response) => response.url().includes(`/api/notes/${note.id}/kept?mark=${comment.id}`));
+	try {
+		const button = group.getByRole('button', { name: 'Pin for this note', exact: true });
+		await button.evaluate((node: HTMLButtonElement) => { node.click(); node.click(); });
+		await expect(button).toBeDisabled();
+		await expect.poll(() => writes).toBe(1);
+		await page.getByRole('button', { name: 'Open Separate desk', exact: true }).click();
+	} finally { release(); }
+	await finished;
+	await expect(page.getByLabel('Note title', { exact: true })).toHaveValue('Separate desk');
+	await expect(page.getByLabel('Markdown note')).toContainText('Other writing.');
+	await expect(group).toHaveCount(0);
+	await expect(page.getByRole('region', { name: 'Kept from the reading' })).toHaveCount(0);
+	const oldKept = await request.get(`${FAKE_API}/v1/notes/${note.id}/kept`, { headers });
+	expect((await oldKept.json()).marks.some((mark: { highlight_id: string }) => mark.highlight_id === comment.id)).toBe(true);
+	const newKept = await request.get(`${FAKE_API}/v1/notes/${otherNote.id}/kept`, { headers });
+	expect((await newKept.json()).marks).toEqual([]);
+});
+
+test('Comments ignores a late source list after changing the writing target', async ({ page, baseURL, request }) => {
+	const { headers } = await openCommentNotebook(page, baseURL, request);
+	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Separate desk', body: 'Other writing.' } });
+	await page.reload({ waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Open Comment desk', exact: true }).click();
+	const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
+	await expect(group).toContainText('A thought about the revision.');
+	await page.getByRole('tab', { name: 'Sources', exact: true }).click();
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => { release = resolve; });
+	await page.route('**/api/highlights/22222222-2222-4222-8222-222222222222', async (route) => { await held; await route.continue(); });
+	const finished = page.waitForResponse((response) => response.url().includes('/api/highlights/22222222-2222-4222-8222-222222222222'));
+	try {
+		await page.getByRole('tab', { name: 'Comments', exact: true }).click();
+		await expect(page.getByText('Loading comments…', { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Open Separate desk', exact: true }).click();
+	} finally { release(); }
+	await finished;
+	await expect(group).toHaveCount(0);
+	await expect(page.getByLabel('Note title', { exact: true })).toHaveValue('Separate desk');
+	await expect(page.getByLabel('Markdown note')).toContainText('Other writing.');
+});
+
+test('Comments opens the comment’s exact version and shows source edits on return', async ({ page, baseURL, request }, testInfo) => {
+	await openCommentNotebook(page, baseURL, request);
+	const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
+	await expect(group).toContainText('A thought about the revision.');
+	await group.locator('.capture-quote').click();
+	const source = page.getByRole('region', { name: 'Article reader' });
+	await expect(source).toContainText('Revised saved wording.');
+	await expect(source).not.toContainText('Original saved wording.');
+	await source.getByRole('button', { name: 'Edit comment', exact: true }).click();
+	await source.getByRole('textbox', { name: 'Edit comment', exact: true }).fill('Reconsidered beside my draft.');
+	await source.getByRole('button', { name: 'Save comment', exact: true }).click();
+	await expect(source).toContainText('Reconsidered beside my draft.');
+	await page.getByRole('button', { name: 'Back to sources', exact: true }).click();
+	await page.getByRole('tab', { name: 'Comments', exact: true }).click();
+	await expect(group).toContainText('Reconsidered beside my draft.');
+	await expect(group).not.toContainText('A thought about the revision.');
+	await expect(page.getByLabel('Markdown note')).toContainText('My writing stays here.');
+	await page.screenshot({ path: testInfo.outputPath('comments-desktop.png'), fullPage: true });
+});
+
+test('Comments excludes kept bare highlights without deleting their saved relationship', async ({ page, baseURL, request }) => {
+	const { note, headers } = await openCommentNotebook(page, baseURL, request);
+	const response = await request.get(`${FAKE_API}/v1/items/22222222-2222-4222-8222-222222222222/highlights`, { headers });
+	const bare = (await response.json()).items.find((mark: { note: string | null }) => mark.note === null);
+	await request.put(`${FAKE_API}/v1/notes/${note.id}/marks/${bare.id}`, { headers });
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(page.locator('.comments-count')).toHaveText('2 comments');
+	await expect(page.getByRole('region', { name: 'Kept from the reading' }).locator('.capture')).toHaveCount(1);
+	const stored = await request.get(`${FAKE_API}/v1/notes/${note.id}/kept`, { headers });
+	expect((await stored.json()).marks.some((mark: { highlight_id: string }) => mark.highlight_id === bare.id)).toBe(true);
+	await page.getByRole('tab', { name: 'Sources', exact: true }).click();
+	await expect(page.getByRole('region', { name: 'Kept passage versions', exact: true }).locator('.source-row')).toHaveCount(2);
+});
+
+test.describe('touch Comments controls', () => {
+	test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+	test('Comments pins and source groups have touch-sized controls', async ({ page, baseURL, request }, testInfo) => {
+		await openCommentNotebook(page, baseURL, request);
+		const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
+		await expect(group).toContainText('A thought about the revision.');
+		await expect(group.getByRole('button', { name: /^Hide comments from/ })).toHaveCSS('height', '44px');
+		await expect(group.getByRole('button', { name: 'Pin for this note', exact: true })).toHaveCSS('min-height', '44px');
+		await group.getByRole('button', { name: 'Pin for this note', exact: true }).tap();
+		const pinned = page.getByRole('region', { name: 'Kept from the reading' });
+		await expect(pinned).toContainText('A thought about the revision.');
+		await expect(pinned.getByRole('button', { name: 'Unpin', exact: true }).first()).toHaveCSS('min-height', '44px');
+		await page.screenshot({ path: testInfo.outputPath('comments-touch.png'), fullPage: true });
+	});
+});
+
+for (const width of [390, 900, 1440]) {
+	test(`the settings gear is centered inside its square control at ${width}px`, async ({ page, baseURL }, testInfo) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+		await page.goto('/notes', { waitUntil: 'networkidle' });
+		const settings = page.getByLabel('Settings', { exact: true });
+		const geometry = () => settings.evaluate((element) => {
+			const box = element.getBoundingClientRect();
+			const icon = element.querySelector('svg')!.getBoundingClientRect();
+			return { x: icon.x + icon.width / 2 - box.x - box.width / 2, y: icon.y + icon.height / 2 - box.y - box.height / 2, width: box.width, height: box.height, padding: getComputedStyle(element).padding };
+		});
+		const closed = await geometry();
+		expect(Math.abs(closed.x), JSON.stringify(closed)).toBeLessThanOrEqual(0.5);
+		expect(Math.abs(closed.y), JSON.stringify(closed)).toBeLessThanOrEqual(0.5);
+		expect(Math.abs(closed.width - closed.height), JSON.stringify(closed)).toBeLessThanOrEqual(0.5);
+		await settings.click();
+		await expect(page.getByRole('group', { name: 'Account appearance', exact: true })).toBeVisible();
+		const opened = await geometry();
+		expect(Math.abs(opened.x)).toBeLessThanOrEqual(0.5);
+		expect(Math.abs(opened.y)).toBeLessThanOrEqual(0.5);
+		await page.screenshot({ path: testInfo.outputPath(`settings-${width}.png`), fullPage: true });
+	});
+}
 
 test('read mode opens the note a [[link]] names', async ({ page, baseURL, request }) => {
 	const headers = { cookie: 'tdt_session=x', 'content-type': 'application/json' };

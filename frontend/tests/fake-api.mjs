@@ -55,6 +55,8 @@ const MARK_QUOTES = { 'mark-1': 'The Town Council voted 5–2' };
 const ARTICLE_TITLE = 'Town approves Main Street bike corridor after two-year debate';
 const OLD_VERSION = '11111111-1111-4111-8111-111111111111';
 const NEW_VERSION = '22222222-2222-4222-8222-222222222222';
+const RIVER_VERSION = '33333333-3333-4333-8333-333333333333';
+const latestVersions = new Map([['town-article', NEW_VERSION], ['river-article', RIVER_VERSION]]);
 const savedVersion = (id, body) => ({ item_version_id: id, item_id: 'town-article', type: 'article', title: ARTICLE_TITLE, url: null, published_at: null, payload: { body } });
 const savedVersions = new Map([
 	[OLD_VERSION, savedVersion(OLD_VERSION, [
@@ -64,7 +66,8 @@ const savedVersions = new Map([
 		{ kind: 'paragraph', text: 'The third text block keeps its index.' },
 		{ kind: 'code', text: 'first line\nsecond line' }
 	])],
-	[NEW_VERSION, savedVersion(NEW_VERSION, [{ kind: 'paragraph', text: 'Revised saved wording.' }])]
+	[NEW_VERSION, savedVersion(NEW_VERSION, [{ kind: 'paragraph', text: 'Revised saved wording.' }])],
+	[RIVER_VERSION, { ...savedVersion(RIVER_VERSION, [{ kind: 'paragraph', text: 'The river path is open.' }]), item_id: 'river-article', title: 'The river path' }]
 ]);
 const initialAnnotation = { id: 'mark-1', item_version_id: OLD_VERSION, block_index: 0, start_offset: 0, end_offset: MARK_QUOTES['mark-1'].length, quote: MARK_QUOTES['mark-1'], colour: 'amber', note: 'A saved comment.' };
 const annotations = new Map();
@@ -233,7 +236,7 @@ const server = http.createServer(async (req, res) => {
 	const exactVersion = url.pathname.match(/^\/v1\/item-versions\/([^/]+)$/);
 	const latestVersion = url.pathname.match(/^\/v1\/items\/([^/]+)\/latest-version$/);
 	if (req.method === 'GET' && (exactVersion || latestVersion)) {
-		const row = exactVersion ? savedVersions.get(exactVersion[1]) : latestVersion[1] === 'town-article' ? savedVersions.get(NEW_VERSION) : null;
+		const row = exactVersion ? savedVersions.get(exactVersion[1]) : savedVersions.get(latestVersions.get(latestVersion[1]));
 		return send(res, row ? 200 : 404, row ?? { code: 'not_found' });
 	}
 	const versionMarks = url.pathname.match(/^\/v1\/items\/([^/]+)\/highlights$/);
@@ -288,18 +291,22 @@ const server = http.createServer(async (req, res) => {
 		const noteId = noteKept[1];
 		if (!notes.has(noteId)) return send(res, 404, { code: 'not_found' });
 		return send(res, 200, {
-			marks: [...keptFor(keptMarks, noteId)].map((highlightId) => ({
-				highlight_id: highlightId,
-				item_version_id: '11111111-1111-4111-8111-111111111111',
-				block_index: 0,
-				quote: MARK_QUOTES[highlightId] ?? 'A kept passage',
-				colour: 'amber',
-				item_title: ARTICLE_TITLE,
-				item_url: null
-			})),
+			marks: [...keptFor(keptMarks, noteId)].map((highlightId) => {
+				const mark = annotations.get(highlightId);
+				const version = savedVersions.get(mark?.item_version_id);
+				return {
+					highlight_id: highlightId,
+					item_version_id: mark?.item_version_id ?? OLD_VERSION,
+					block_index: mark?.block_index ?? 0,
+					quote: mark?.quote ?? MARK_QUOTES[highlightId] ?? 'A kept passage',
+					colour: mark?.colour ?? 'amber',
+					item_title: version?.title ?? ARTICLE_TITLE,
+					item_url: version?.url ?? null
+				};
+			}),
 			sources: [...keptFor(keptSources, noteId)].map((itemId) => ({
 				item_id: itemId,
-				item_title: ARTICLE_TITLE,
+				item_title: savedVersions.get(latestVersions.get(itemId))?.title ?? ARTICLE_TITLE,
 				item_url: null
 			}))
 		});

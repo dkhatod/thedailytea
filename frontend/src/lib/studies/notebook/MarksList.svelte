@@ -11,6 +11,7 @@
 		marks,
 		kept,
 		setAside,
+		pending = [],
 		onOpenArticle,
 		onInspect,
 		onKeep,
@@ -20,10 +21,11 @@
 		marks: StudyMark[];
 		kept: string[];
 		setAside: string[];
+		pending?: string[];
 		onOpenArticle: (sourceId: string, blockIndex?: number) => void;
 		onInspect: (mark: StudyMark) => void;
 		onKeep: (id: string) => void;
-		onSetAside: (id: string) => void;
+		onSetAside?: (id: string) => void;
 	} = $props();
 
 	let collapsed = $state<Record<string, boolean>>({});
@@ -58,7 +60,7 @@
 			{#if open}
 				{#if sources.length > 1}<p class="group-count">{marks_.length} {marks_.length === 1 ? 'comment' : 'comments'}</p>{/if}
 				{#each marks_.filter((mark) => !setAside.includes(mark.id) && !kept.includes(mark.id)) as mark (mark.id)}
-					<CaptureCard {mark} kept={kept.includes(mark.id)} onKeep={() => onKeep(mark.id)} onSetAside={() => onSetAside(mark.id)} onInspect={() => onInspect(mark)} />
+					<CaptureCard {mark} sourceTitle={source.title} kept={kept.includes(mark.id)} busy={pending.includes(mark.id)} onKeep={() => onKeep(mark.id)} onSetAside={onSetAside ? () => onSetAside?.(mark.id) : undefined} onInspect={() => onInspect(mark)} />
 				{:else}
 					<p class="empty-copy">{marks_.some((mark) => kept.includes(mark.id)) ? 'Pinned above.' : marks_.some((mark) => setAside.includes(mark.id)) ? 'Comments are set aside below.' : 'No comments in this source yet.'}</p>
 				{/each}
@@ -70,7 +72,7 @@
 					{#if asideOpen[source.id]}
 						<div class="aside-marks">
 							{#each parked as mark (mark.id)}
-								<CaptureCard {mark} kept={kept.includes(mark.id)} setAside onKeep={() => onKeep(mark.id)} onSetAside={() => onSetAside(mark.id)} onInspect={() => onInspect(mark)} />
+								<CaptureCard {mark} sourceTitle={source.title} kept={kept.includes(mark.id)} setAside busy={pending.includes(mark.id)} onKeep={() => onKeep(mark.id)} onSetAside={onSetAside ? () => onSetAside?.(mark.id) : undefined} onInspect={() => onInspect(mark)} />
 							{/each}
 						</div>
 					{/if}
@@ -96,4 +98,8 @@
 	.aside-toggle { margin-top: 6px; padding: 4px 0; border: 0; background: transparent; color: var(--n-muted); font: 11px/1.6 system-ui, sans-serif; text-decoration: underline; text-decoration-color: var(--n-line); cursor: pointer; }
 	.aside-marks { margin-top: 8px; opacity: 0.62; }
 	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	@media (hover: none), (pointer: coarse) {
+		.group-toggle { flex-shrink: 0; width: 44px; height: 44px; margin-top: 0; }
+		.find-source input { min-height: 44px; }
+	}
 </style>

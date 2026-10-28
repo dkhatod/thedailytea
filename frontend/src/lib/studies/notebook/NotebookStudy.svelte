@@ -1030,7 +1030,7 @@
 										ondragover={(event) => { event.preventDefault(); reorderKept(id); }}
 										ondragend={() => (dragKeep = null)}
 									>
-										{#if mark}<CaptureCard {mark} kept pinned onKeep={() => keep(id)} onSetAside={() => setAside(id)} onInspect={() => inspectMark(mark)} />
+										{#if mark}<CaptureCard {mark} sourceTitle={studySources.find((source) => source.id === mark.sourceId)?.item.title ?? ''} kept pinned onKeep={() => keep(id)} onSetAside={() => setAside(id)} onInspect={() => inspectMark(mark)} />
 										{:else}<div class="kept-other"><button onclick={() => note ? openAsReference(id) : keptSource && openInMargin(keptSource.id)}>{note?.title || keptSource?.item.title || 'Unavailable reference'}</button><button aria-label="Unpin" onclick={() => keep(id)}>×</button></div>{/if}
 									</div>
 								{/each}
