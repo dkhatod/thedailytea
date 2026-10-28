@@ -5,8 +5,10 @@
 	let { data, form }: PageProps = $props();
 	let uploadError = $state('');
 	let uploading = $state(false);
+	let avatarBusy = $state(false);
 	let avatarVersion = $state(0);
 	const convertAvatar: SubmitFunction = async ({ formData, cancel }) => {
+		if (avatarBusy) { cancel(); return; }
 		uploadError = '';
 		const file = formData.get('avatar');
 		if (!(file instanceof File) || !file.size) { uploadError = 'Choose an image first.'; cancel(); return; }
@@ -14,6 +16,7 @@
 			uploadError = 'Choose a PNG, JPEG or WebP image smaller than 20 MiB.'; cancel(); return;
 		}
 		uploading = true;
+		avatarBusy = true;
 		try {
 			const image = await createImageBitmap(file);
 			try {
@@ -30,10 +33,17 @@
 			} finally { image.close(); }
 		} catch {
 			uploadError = 'This image could not be prepared. Try a smaller PNG, no larger than 1024 × 1024 pixels.';
-			uploading = false; cancel(); return;
+			uploading = false; avatarBusy = false; cancel(); return;
 		}
 		return async ({ update }) => {
-			try { await update(); avatarVersion += 1; } finally { uploading = false; }
+			try { await update(); avatarVersion += 1; } finally { uploading = false; avatarBusy = false; }
+		};
+	};
+	const removeAvatar: SubmitFunction = ({ cancel }) => {
+		if (avatarBusy) { cancel(); return; }
+		avatarBusy = true;
+		return async ({ update }) => {
+			try { await update(); } finally { avatarBusy = false; }
 		};
 	};
 </script>
@@ -57,9 +67,9 @@
 					<p id="avatar-help" class="hint">PNG, JPEG or WebP. Images are resized and converted to PNG in your browser. Stored PNG: up to 1024 × 1024 pixels and 2 MiB.</p>
 					<noscript><p class="hint">Without JavaScript, choose a non-interlaced, 8-bit RGB or RGBA PNG within those limits.</p></noscript>
 					{#if uploadError}<p role="alert">{uploadError}</p>{/if}
-					<button disabled={uploading}>{uploading ? 'Preparing & uploading…' : 'Save picture'}</button>
+					<button disabled={avatarBusy}>{uploading ? 'Preparing & uploading…' : 'Save picture'}</button>
 				</form>
-				{#if data.account.avatar_url}<form method="POST" action="?/removeAvatar" use:enhance><button class="quiet">Remove picture</button></form>{/if}
+				{#if data.account.avatar_url}<form method="POST" action="?/removeAvatar" use:enhance={removeAvatar}><button class="quiet" disabled={avatarBusy}>Remove picture</button></form>{/if}
 			</div>
 		</section>
 		<section aria-labelledby="details-heading">

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // Real SvelteKit loads/actions against the shared fake API, never mocked page data.
 test.beforeEach(async ({ context }, testInfo) => {
-	await context.addCookies([{ name: 'tdt_session', value: `profile-${testInfo.testId}`, domain: 'localhost', path: '/' }]);
+	await context.addCookies([{ name: 'tdt_session', value: `profile-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`, domain: 'localhost', path: '/' }]);
 });
 
 test('profile details and password actions @smoke', async ({ page }) => {
@@ -42,12 +42,17 @@ test('converts and resizes JPEG in browser, replaces and removes private avatar'
 		canvas.getContext('2d')!.fillRect(0, 0, 1400, 700);
 		return canvas.toDataURL('image/jpeg').split(',')[1];
 	});
+	let previousAvatarSrc: string | null = null;
 	for (let version = 0; version < 2; version++) {
 		await page.getByLabel('Upload or replace picture').setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') });
 		await page.getByRole('button', { name: 'Save picture' }).click();
+		await expect(page.getByRole('button', { name: 'Save picture' })).toBeEnabled();
 		await expect(page.getByRole('status')).toHaveText('Profile picture saved.');
 		const avatar = page.getByRole('img', { name: 'Your avatar' });
 		await expect(avatar).toBeVisible();
+		const avatarSrc = await avatar.getAttribute('src');
+		if (version > 0) expect(avatarSrc).not.toBe(previousAvatarSrc);
+		previousAvatarSrc = avatarSrc;
 		await expect.poll(() => avatar.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(1024);
 		const response = await page.request.get(await avatar.getAttribute('src') as string);
 		expect(response.headers()['cache-control']).toBe('private, no-store');

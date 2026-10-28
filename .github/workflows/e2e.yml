@@ -51,7 +51,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Playwright (full suite)
         run: |
-          npx playwright install --with-deps chromium
+          # Archive tests explicitly launch both engines, even without projects.
+          npx playwright install --with-deps chromium webkit
           # test:e2e:local is a bare `playwright test`: browser install is the
           # step above, and CI=true (set by Actions) makes the config apply its
           # testIgnore list and the 4-worker cap.
