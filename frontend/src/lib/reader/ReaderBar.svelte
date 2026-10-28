@@ -208,7 +208,7 @@
 		{#if notebookHref}
 			<a class="notebook" href={notebookHref} title="Open the notebook">
 				{@render notebookIcon()}
-				<span class="sr-only">Notebook</span>
+				<span>Notebook</span>
 			</a>
 		{/if}
 
@@ -405,13 +405,21 @@
 	}
 
 	.notebook {
-		display: grid;
-		place-items: center;
-		width: 30px;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
 		height: 27px;
+		padding: 0 9px 0 7px;
 		border-radius: 7px;
-		color: rgb(244 236 217 / 0.62);
+		color: rgb(244 236 217 / 0.72);
+		font-family: var(--bar-label, system-ui, sans-serif);
+		font-size: 10px;
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 		text-decoration: none;
+		white-space: nowrap;
 		transition: color 120ms ease, background 120ms ease;
 	}
 
@@ -426,17 +434,6 @@
 		height: 17px;
 	}
 
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		margin: -1px;
-		padding: 0;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
-		border: 0;
-	}
 	.return {
 		display: inline-flex;
 		align-items: center;

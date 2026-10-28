@@ -208,6 +208,11 @@ test('a passage kept from the reader is waiting in the notebook', async ({ page,
 	await page.locator('.placed-sheet .story-headline').first().click();
 	await expect(page.locator('.article-surface')).toBeVisible();
 
+	// The notebook is reachable from the reading surface itself, not only from the
+	// paper's bar: a reader who is mid-story should not have to back out to file
+	// something.
+	await expect(page.locator('.article-bar').getByRole('link', { name: 'Notebook' })).toBeVisible();
+
 	// The reader's comments UI is the notes panel, so that is where keeping starts.
 	// (The `CommentCard` with its own Keep button is the annotation study's card.)
 	await page.getByRole('button', { name: /^Notes/ }).click();

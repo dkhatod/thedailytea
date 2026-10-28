@@ -148,6 +148,7 @@
 		onFont={(font) => reader.setFont(font)}
 		onCreate={(mark) => reader.createMark(mark)}
 		onNote={(id, note) => reader.noteMark(id, note)}
+		notebookHref="/notes"
 		onDelete={(id) => reader.deleteMark(id)}
 	/>
 {:else if !reader.mounted || reader.pages.length === 0 || reader.grid === null}

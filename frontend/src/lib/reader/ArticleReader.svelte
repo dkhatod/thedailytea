@@ -34,6 +34,8 @@
 		headerTools?: Snippet<[close: () => void]>;
 		backLabel?: string;
 		/** Study-only comment presentation; production keeps its existing notes UI. */
+		/** When present, the reading bar offers the notebook. */
+		notebookHref?: string | null;
 		annotationStudy?: boolean;
 		/**
 		 * How loud a mark is inside the article. Quiet draws an underline and shows
@@ -72,6 +74,7 @@
 		onClose,
 		headerTools,
 		backLabel = 'Paper',
+		notebookHref = null,
 		annotationStudy = false,
 		intensity = 'visible',
 		onIntensity,
@@ -629,6 +632,9 @@
 		<span class="bar-title">{item.title ?? 'Full article'}</span>
 		<span class="bar-space"></span>
 		{@render headerTools?.(closeAndPop)}
+		{#if notebookHref}
+			<a class="bar-button notebook-link" href={notebookHref} title="Open the notebook">Notebook</a>
+		{/if}
 		{#if notebookNavigation}
 			<button type="button" class="bar-button notebook-toggle" disabled={!navigationReady} bind:this={backButton} onclick={closeAndPop} aria-label={backLabel} title={backLabel}>
 				<svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -957,6 +963,28 @@
 </div>
 
 <style>
+	/* A word, not a glyph: the reading bar already carries four small icons, and a
+	   fifth would be one more thing to hunt for. */
+	.notebook-link {
+		display: inline-flex;
+		align-items: center;
+		height: 28px;
+		padding: 0 12px;
+		border: 1px solid rgb(255 255 255 / 0.16);
+		border-radius: 999px;
+		color: inherit;
+		font: 500 11px/1 system-ui, sans-serif;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.notebook-link:hover,
+	.notebook-link:focus-visible {
+		background: rgb(255 255 255 / 0.1);
+	}
+
 	.keep-layer {
 		position: fixed;
 		right: clamp(16px, 4vw, 48px);
