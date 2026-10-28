@@ -1353,6 +1353,64 @@ test('note actions work by keyboard and Escape restores the trigger', async ({ p
 	await expect(trigger).toBeFocused();
 });
 
+test('note tabs keep their order and support keyboard movement and adjacent close', async ({ page, baseURL, request }) => {
+	for (const title of ['First tab', 'Second tab', 'Third tab']) {
+		await request.post(`${FAKE_API}/v1/notes`, { headers: { cookie: 'tdt_session=x' }, data: { title, body: `${title} writing.` } });
+		await new Promise((resolve) => setTimeout(resolve, 5)); // Distinct creation times establish the initial tab.
+	}
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Open First tab', exact: true }).click();
+	await page.getByRole('button', { name: 'Open Second tab', exact: true }).click();
+	const tabs = page.getByRole('tablist', { name: 'Open notes' });
+	await expect(tabs.getByRole('tab')).toHaveText(['Third tab', 'First tab', 'Second tab']);
+	await tabs.getByRole('tab', { name: 'Second tab', exact: true }).focus();
+	await page.keyboard.press('ArrowLeft');
+	await expect(tabs.getByRole('tab', { name: 'First tab', exact: true })).toBeFocused();
+	await expect(page.getByLabel('Note title')).toHaveValue('First tab');
+	await expect(tabs.getByRole('tab')).toHaveText(['Third tab', 'First tab', 'Second tab']);
+	await page.keyboard.press('Home');
+	await expect(tabs.getByRole('tab', { name: 'Third tab', exact: true })).toBeFocused();
+	await page.keyboard.press('End');
+	await expect(tabs.getByRole('tab', { name: 'Second tab', exact: true })).toBeFocused();
+	await page.keyboard.press('ArrowLeft');
+	await tabs.getByRole('button', { name: 'Close First tab tab', exact: true }).click();
+	await expect(tabs.getByRole('tab', { name: 'Third tab', exact: true })).toBeFocused();
+	await expect(page.getByLabel('Note title')).toHaveValue('Third tab');
+	await expect(tabs.getByRole('tab')).toHaveText(['Third tab', 'Second tab']);
+	await tabs.getByRole('button', { name: 'Close Second tab tab', exact: true }).click();
+	await expect(tabs.getByRole('button', { name: 'Close Third tab tab', exact: true })).toBeDisabled();
+	await expect(page.locator('.library-row')).toHaveCount(3); // Closing is not deleting.
+});
+
+test('switching and creating notes clears the previous link fragment and read mode', async ({ page, baseURL, request }) => {
+	for (const [title, body] of [['Fragment owner', 'Owner writing.'], ['Unchanged target', 'Target writing stays exactly here.']]) {
+		await request.post(`${FAKE_API}/v1/notes`, { headers: { cookie: 'tdt_session=x' }, data: { title, body } });
+	}
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Open Fragment owner', exact: true }).click();
+	const editor = page.getByLabel('Markdown note');
+	await editor.click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.type(' [[Unc');
+	await expect(page.getByLabel('Link a note')).toBeVisible();
+	await page.getByRole('button', { name: 'Open Unchanged target', exact: true }).click();
+	await expect(page.getByLabel('Link a note')).toHaveCount(0);
+	await expect(editor).toHaveText('Target writing stays exactly here.');
+	await page.getByRole('button', { name: 'Read note', exact: true }).click();
+	await page.getByRole('button', { name: 'Open Fragment owner', exact: true }).click();
+	await expect(page.getByLabel('Note title')).toHaveValue('Fragment owner');
+	await expect(editor).toContainText('Owner writing. [[Unc');
+	await editor.click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.type('h');
+	await expect(page.getByLabel('Link a note')).toBeVisible();
+	await page.getByRole('navigation', { name: 'Note library' }).getByRole('button', { name: 'New note', exact: true }).click();
+	await expect(page.getByLabel('Note title')).toHaveValue('Untitled note');
+	await expect(page.getByLabel('Link a note')).toHaveCount(0);
+});
+
 test.describe('touch library actions', () => {
 	test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 	test('note actions and sorting have touch-sized controls', async ({ page, baseURL, request }, testInfo) => {

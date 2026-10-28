@@ -90,6 +90,7 @@
 	const density = $derived(view.density);
 	const sourceMode = $derived(view.sourceMode);
 	let rendered = $state(false);
+	let readingTarget: string | null = null;
 	let paletteOpen = $state(false);
 	let paletteReturnFocus: HTMLElement | null = null;
 	let editor = $state<NoteEditorHandle>();
@@ -234,17 +235,30 @@
 	const canGoBack = $derived(past.length > 1);
 	const canGoForward = $derived(future.length > 0);
 
-	/** Open tabs, with the active note always among them. */
+	/** Selection never reorders the desk; discard tabs only when their note is gone. */
 	const tabs = $derived.by(() => {
-		const keys = activeKey ? [activeKey, ...openKeys.filter((key) => key !== activeKey)] : [...openKeys];
+		const known = new Set(notes.map((note) => note.key));
+		const keys = openKeys.filter((key) => known.has(key));
+		if (activeKey && !keys.includes(activeKey)) keys.push(activeKey);
 		return keys;
+	});
+
+	// Link offsets and Read mode belong to one writing target. Create/delete can
+	// change that target without calling open(), so reset at the identity boundary.
+	$effect(() => {
+		const key = activeKey;
+		untrack(() => {
+			if (referenceTrail?.owner !== key) referenceTrail = null;
+			wiki = null;
+			rendered = key !== null && readingTarget === key;
+			readingTarget = null;
+		});
 	});
 
 	// The page opens the newest note on load, so history starts from it rather than
 	// from an empty stack that would disable Back on the first note a reader sees.
 	$effect(() => {
 		const key = activeKey;
-		untrack(() => { if (referenceTrail && referenceTrail.owner !== key) referenceTrail = null; });
 		if (!key) return;
 		if (past[past.length - 1] !== key) past = [...past, key];
 		if (!openKeys.includes(key)) openKeys = [...openKeys, key];
@@ -362,8 +376,11 @@
 		return () => document.removeEventListener('click', dismiss);
 	});
 
-	function open(key: string, record = true): void {
+	function open(key: string, record = true, read = false): void {
 		referenceTrail = null;
+		wiki = null;
+		readingTarget = read ? key : null;
+		rendered = read;
 		if (record && key !== activeKey) {
 			past = [...past, key];
 			future = [];
@@ -377,11 +394,29 @@
 	}
 
 	function closeTab(key: string): void {
-		openKeys = openKeys.filter((open) => open !== key);
-		if (key === activeKey) {
-			const next = openKeys[openKeys.length - 1];
-			if (next) open(next, false);
-		}
+		if (tabs.length <= 1) return; // Keep one writing target; closing is not deleting.
+		const index = tabs.indexOf(key);
+		const remaining = tabs.filter((open) => open !== key);
+		openKeys = remaining;
+		if (key === activeKey) open(remaining[Math.max(0, index - 1)], false);
+		void focusActiveTab();
+	}
+
+	async function focusActiveTab(): Promise<void> {
+		await tick();
+		document.querySelector<HTMLButtonElement>('.note-tabs [aria-selected="true"]')?.focus();
+	}
+
+	function tabKeys(event: KeyboardEvent, key: string): void {
+		if (event.altKey || event.ctrlKey || event.metaKey) return;
+		const index = tabs.indexOf(key);
+		const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+			: event.key === 'ArrowLeft' ? Math.max(0, index - 1)
+				: event.key === 'ArrowRight' ? Math.min(tabs.length - 1, index + 1) : null;
+		if (next === null) return;
+		event.preventDefault();
+		open(tabs[next]);
+		void focusActiveTab();
 	}
 
 	function back(): void {
@@ -664,6 +699,7 @@
 										role="tab"
 										aria-selected={key === activeKey}
 										tabindex={key === activeKey ? 0 : -1}
+										onkeydown={(event) => tabKeys(event, key)}
 										onclick={() => open(key)}
 									>
 										<span>{tab.title || 'Untitled note'}</span>
@@ -671,7 +707,8 @@
 									<button
 										class="tab-close"
 										aria-label="Close {tab.title || 'Untitled note'} tab"
-										title="Close tab"
+										title={tabs.length <= 1 ? 'Keep one note open' : 'Close tab'}
+										disabled={tabs.length <= 1}
 										onclick={() => closeTab(key)}>×</button
 									>
 								</div>
@@ -705,7 +742,7 @@
 							<NoteText
 								body={active.body || 'Your thoughts will appear here.'}
 								notes={studyNotes}
-								onOpen={(id) => open(id)}
+								onOpen={(id) => open(id, true, true)}
 							/>
 						</div>
 					{:else}
