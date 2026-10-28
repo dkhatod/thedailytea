@@ -53,15 +53,15 @@ def test_readyz_reports_503_without_a_database(client: TestClient) -> None:
 
 
 def _db_url() -> str | None:
-    """conftest strips DATABASE_* from the environment (by design), so read .env."""
-    url = os.environ.get("DATABASE_URL")
+    """Use only the disposable local Postgres test database, never .env DATABASE_URL."""
+    url = os.environ.get("TEST_DATABASE_URL")
     if url:
         return url
     env = Path(__file__).resolve().parents[2] / ".env"
     if not env.exists():
         return None
     for line in env.read_text(encoding="utf-8").splitlines():
-        if line.startswith("DATABASE_URL="):
+        if line.startswith("TEST_DATABASE_URL="):
             return line.split("=", 1)[1].strip()
     return None
 
