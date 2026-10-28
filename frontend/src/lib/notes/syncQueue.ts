@@ -43,11 +43,16 @@ export interface NoteDraft extends NoteContent {
 	pending: boolean;
 	/** Why the last attempt failed, or null. Cleared by a success. */
 	error: string | null;
+	/** Server timestamps, optimistic while a create or edit is pending. */
+	createdAt?: string;
+	updatedAt?: string;
 }
 
+type NoteTimestamps = Pick<NoteDraft, 'createdAt' | 'updatedAt'>;
+
 export interface NoteTransport {
-	create(input: NoteContent): Promise<{ id: string } | null>;
-	edit(id: string, patch: Partial<NoteContent>): Promise<boolean>;
+	create(input: NoteContent): Promise<({ id: string } & NoteTimestamps) | null>;
+	edit(id: string, patch: Partial<NoteContent>): Promise<boolean | NoteTimestamps>;
 	remove(id: string): Promise<boolean>;
 }
 
@@ -88,7 +93,7 @@ export class NoteQueue {
 	}
 
 	/** Replace the local list with server truth. Pending work is left alone. */
-	hydrate(records: { id: string; title: string; body: string; properties: Record<string, unknown>[] }[]): void {
+	hydrate(records: { id: string; title: string; body: string; properties: Record<string, unknown>[]; createdAt?: string; updatedAt?: string }[]): void {
 		this.drafts.length = 0;
 		for (const record of records) {
 			this.drafts.push({
@@ -98,19 +103,24 @@ export class NoteQueue {
 				body: record.body,
 				properties: record.properties ?? [],
 				pending: false,
-				error: null
+				error: null,
+				createdAt: record.createdAt,
+				updatedAt: record.updatedAt
 			});
 		}
 	}
 
 	add(input: Partial<NoteContent> & { title: string }): NoteDraft {
 		this.counter += 1;
+		const now = new Date().toISOString();
 		const draft: NoteDraft = {
 			key: `draft-${this.counter}`,
 			id: null,
 			title: input.title,
 			body: input.body ?? '',
 			properties: input.properties ?? [],
+			createdAt: now,
+			updatedAt: now,
 			pending: true,
 			error: null
 		};
@@ -124,6 +134,7 @@ export class NoteQueue {
 		const draft = this.draft(key);
 		if (!draft) return;
 		Object.assign(draft, patch);
+		draft.updatedAt = new Date().toISOString();
 		draft.error = null;
 		if (draft.id === null) {
 			// The queued create reads the draft when it runs, so there is nothing to add.
@@ -197,6 +208,8 @@ export class NoteQueue {
 				return true;
 			}
 			draft.id = created.id;
+			if (created.createdAt) draft.createdAt = created.createdAt;
+			if (same(sent, draft) && created.updatedAt) draft.updatedAt = created.updatedAt;
 			draft.pending = false;
 			draft.error = null;
 			const current: NoteContent = {
@@ -217,7 +230,9 @@ export class NoteQueue {
 			if (!draft || draft.id === null) return true;
 			const ok = await this.transport.edit(draft.id, op.patch);
 			if (!ok) return false;
-			draft.pending = false;
+			const pending = this.ops.some((next) => next.kind === 'edit' && next.key === op.key);
+			if (!pending && typeof ok === 'object' && ok.updatedAt) draft.updatedAt = ok.updatedAt;
+			draft.pending = pending;
 			draft.error = null;
 			return true;
 		}

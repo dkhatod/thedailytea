@@ -26,7 +26,19 @@
 	// without pretending the notebook is empty.
 	// `untrack`: the first paint takes the server's list once. Later reads are the
 	// queue's business, so a navigation must not quietly replace a draft.
-	store.adopt(untrack(() => data.notes), untrack(() => data.problem !== null));
+	store.adopt(
+		untrack(() =>
+			data.notes.map((row) => ({
+				id: row.id,
+				title: row.title,
+				body: row.body,
+				properties: row.properties ?? [],
+				createdAt: row.created_at ?? undefined,
+				updatedAt: row.updated_at ?? undefined
+			}))
+		),
+		untrack(() => data.problem !== null)
+	);
 
 	let activeKey = $state<string | null>(null);
 	let kept = $state<KeptMaterial | null>(null);

@@ -10,10 +10,12 @@ export interface NotebookView {
 	libraryOpen: boolean | null;
 	marginOpen: boolean | null;
 	marginWidth: number;
+	/** The library's sort; null is "last edited", the server's own order. */
+	sortBy: 'edited' | 'created' | 'title' | null;
 }
 
 export function defaultView(): NotebookView {
-	return { theme: 'light', density: 'comfortable', accent: 'default', font: 'serif', size: 19, width: 'focused', sourceMode: false, libraryOpen: null, marginOpen: null, marginWidth: 380 };
+	return { theme: 'light', density: 'comfortable', accent: 'default', font: 'serif', size: 19, width: 'focused', sourceMode: false, libraryOpen: null, marginOpen: null, marginWidth: 380, sortBy: null };
 }
 
 /** Whitelist each field: old, corrupt or denied storage must never block the editor. */
@@ -32,14 +34,15 @@ export function readView(raw: string | null): NotebookView {
 		if ('libraryOpen' in value && typeof value.libraryOpen === 'boolean') view.libraryOpen = value.libraryOpen;
 		if ('marginOpen' in value && typeof value.marginOpen === 'boolean') view.marginOpen = value.marginOpen;
 		if ('marginWidth' in value && typeof value.marginWidth === 'number' && Number.isFinite(value.marginWidth) && value.marginWidth >= 240 && value.marginWidth <= 560) view.marginWidth = value.marginWidth;
+		if ('sortBy' in value && (value.sortBy === 'edited' || value.sortBy === 'created' || value.sortBy === 'title')) view.sortBy = value.sortBy;
 	} catch {
 		// Invalid JSON is an optional preference failure, not a note failure.
 	}
 	return view;
 }
 
-export type AccountAppearance = Omit<NotebookView, 'libraryOpen' | 'marginOpen' | 'marginWidth'>;
-export type DeviceLayout = Pick<NotebookView, 'libraryOpen' | 'marginOpen' | 'marginWidth'>;
+export type AccountAppearance = Omit<NotebookView, 'libraryOpen' | 'marginOpen' | 'marginWidth' | 'sortBy'>;
+export type DeviceLayout = Pick<NotebookView, 'libraryOpen' | 'marginOpen' | 'marginWidth' | 'sortBy'>;
 
 export interface PreferenceRecord {
 	userId: string;
@@ -54,7 +57,7 @@ export function accountAppearance(view: AccountAppearance): AccountAppearance {
 }
 
 export function deviceLayout(view: DeviceLayout): DeviceLayout {
-	return { libraryOpen: view.libraryOpen, marginOpen: view.marginOpen, marginWidth: view.marginWidth };
+	return { libraryOpen: view.libraryOpen, marginOpen: view.marginOpen, marginWidth: view.marginWidth, sortBy: view.sortBy };
 }
 
 export function deviceStorageKey(userId: string): string {

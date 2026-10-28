@@ -333,7 +333,8 @@ const server = http.createServer(async (req, res) => {
 		}
 	}
 	if (url.pathname === '/v1/notes') {
-		if (req.method === 'GET') return send(res, 200, { items: [...notes.values()] });
+		// The contract is newest-edited first (lib/api/notes.ts); Map order is creation order.
+		if (req.method === 'GET') return send(res, 200, { items: [...notes.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at)) });
 		if (req.method === 'POST') {
 			const body = (await readJson(req)) ?? {};
 			if (!body.title) return send(res, 422, { code: 'validation_error' });

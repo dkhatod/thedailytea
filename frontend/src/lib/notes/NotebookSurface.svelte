@@ -74,6 +74,16 @@
 
 	let query = $state('');
 	let remembered = $state(deviceLayout(defaultView()));
+	let searchInput = $state<HTMLInputElement>();
+	let searchFocused = $state(false);
+	let searchArea = $state<HTMLDivElement>();
+	// Blur precedes click. Keep inline help stable until a pointer action lands.
+	let pointerSelecting = false;
+	let contextTrigger: HTMLElement | null = null;
+	let contextMenuElement = $state<HTMLDivElement>();
+	let actionProblem = $state('');
+	let contextMenu = $state<{ x: number; y: number; key: string } | null>(null);
+	let sortBy = $state<'edited' | 'created' | 'title'>('edited');
 	const view = $derived({ ...preferences.appearance, ...remembered });
 	let legacy = $state<AccountAppearance | null>(null);
 	const theme = $derived(view.theme);
@@ -113,6 +123,7 @@
 			libraryOpen = window.innerWidth >= 1280 && (remembered.libraryOpen ?? true);
 			marginOpen = window.innerWidth > 900 && (remembered.marginOpen ?? true);
 			marginWidth = remembered.marginWidth;
+			sortBy = remembered.sortBy ?? 'edited';
 			preferencesLoaded = userId !== null;
 		});
 	});
@@ -124,7 +135,8 @@
 			localStorage.setItem(deviceStorageKey(userId), JSON.stringify({
 				libraryOpen: libraryOverlay ? remembered.libraryOpen : libraryOpen,
 				marginOpen: marginOverlay ? remembered.marginOpen : marginOpen,
-				marginWidth
+				marginWidth,
+				sortBy
 			}));
 		} catch {
 			// Optional geometry cannot stop note content or account appearance saving.
@@ -199,12 +211,25 @@
 	 * The library list: the study's own query language (`title:`, `tag:`,
 	 * `[property:value]`), run over the study's shape and mapped back to product notes
 	 * by key. One matcher, so the library and the palette cannot disagree.
+	 * Sort server timestamps and optimistic edits alike, so order stays live.
 	 */
-	const visible = $derived.by(() => {
-		if (!query.trim()) return notes;
-		const matched = new Set(searchNotes(studyNotes, query).map((note) => note.id));
-		return notes.filter((note) => matched.has(note.key));
+	const matched = $derived.by(() => {
+		let list = notes;
+		if (query.trim()) {
+			const hit = new Set(searchNotes(studyNotes, query).map((note) => note.id));
+			list = list.filter((note) => hit.has(note.key));
+		}
+		if (sortBy === 'title') return [...list].sort((a, b) => a.title.localeCompare(b.title));
+		if (sortBy === 'created') return [...list].sort((a, b) => (Date.parse(b.createdAt ?? '') || 0) - (Date.parse(a.createdAt ?? '') || 0));
+		return [...list].sort((a, b) => (Date.parse(b.updatedAt ?? '') || 0) - (Date.parse(a.updatedAt ?? '') || 0));
 	});
+	let visibleLimit = $state(50);
+	const visible = $derived(matched.slice(0, visibleLimit));
+	const propertyNames = $derived(
+		[...new Set(notes.flatMap((note) => note.properties.map((property) => (typeof property.name === 'string' ? property.name : '')).filter((name) => name)))].sort()
+	);
+	const tagHint = $derived(/#([^\s#]*)$/.exec(query));
+	const tagSuggestions = $derived(tagHint ? allTags.filter((tag) => tag.toLocaleLowerCase().startsWith(tagHint[1].toLocaleLowerCase())).slice(0, 6) : []);
 
 	const canGoBack = $derived(past.length > 1);
 	const canGoForward = $derived(future.length > 0);
@@ -265,6 +290,78 @@
 	}
 
 	/** Open a note, recording the walk so back and forward mean something. */
+	async function openContextMenu(event: MouseEvent, key: string): Promise<void> {
+		event.preventDefault();
+		event.stopPropagation();
+		const target = event.currentTarget as HTMLElement;
+		contextTrigger = target.matches('button') ? target : target.querySelector<HTMLElement>('button');
+		const rect = target.getBoundingClientRect();
+		contextMenu = {
+			x: Math.max(8, Math.min(event.clientX || rect.left, window.innerWidth - 210)),
+			y: Math.max(8, Math.min(event.clientY || rect.bottom, window.innerHeight - 260)),
+			key
+		};
+		await tick();
+		contextMenuElement?.querySelector<HTMLElement>('button')?.focus();
+	}
+	async function closeContextMenu(restore = false): Promise<void> {
+		contextMenu = null;
+		if (!restore) return;
+		await tick();
+		if (contextTrigger?.isConnected && !contextTrigger.closest('[inert]')) contextTrigger.focus();
+		else void focusWriting();
+	}
+	function menuKeydown(event: KeyboardEvent): void {
+		const buttons = [...(contextMenuElement?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+		const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+		const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+			: event.key === 'ArrowDown' ? (current + 1) % buttons.length
+				: event.key === 'ArrowUp' ? (current - 1 + buttons.length) % buttons.length : null;
+		if (index === null) return;
+		event.preventDefault();
+		buttons[index]?.focus();
+	}
+	function settleSearchFocus(): void {
+		pointerSelecting = false;
+		if (!searchArea?.contains(document.activeElement)) searchFocused = false;
+	}
+	/** A tab without switching: the active note stays where it is. */
+	function openTab(key: string): void {
+		if (!openKeys.includes(key)) openKeys = [...openKeys, key];
+	}
+	async function copyLink(key: string): Promise<void> {
+		const note = notes.find((candidate) => candidate.key === key);
+		contextMenu = null;
+		if (!note) return;
+		try {
+			if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+			await navigator.clipboard.writeText(`[[${note.title || 'Untitled note'}]]`);
+			actionProblem = '';
+		} catch {
+			actionProblem = 'Could not copy the link. Clipboard access is unavailable.';
+		}
+		void closeContextMenu(true);
+	}
+	function insertBracketPair(): void {
+		const start = searchInput?.selectionStart ?? query.length;
+		const end = searchInput?.selectionEnd ?? start;
+		query = `${query.slice(0, start)}[]${query.slice(end)}`;
+		void tick().then(() => { searchInput?.focus(); searchInput?.setSelectionRange(start + 1, start + 1); });
+	}
+	function completeProperty(name: string): void {
+		query = query.replace(/\[[^\]:]*\]?$/, `[${name}:]`);
+		const caret = query.length - 1;
+		void tick().then(() => { searchInput?.focus(); searchInput?.setSelectionRange(caret, caret); });
+	}
+	$effect(() => {
+		if (!contextMenu) return;
+		function dismiss(event: MouseEvent): void {
+			if (!(event.target instanceof Element) || !event.target.closest('.context-menu')) contextMenu = null;
+		}
+		document.addEventListener('click', dismiss);
+		return () => document.removeEventListener('click', dismiss);
+	});
+
 	function open(key: string, record = true): void {
 		referenceTrail = null;
 		if (record && key !== activeKey) {
@@ -360,6 +457,11 @@
 	function onWindowKeydown(event: KeyboardEvent): void {
 		// The palette/editor owns keys it handled; Escape dismisses only one layer.
 		if (event.defaultPrevented) return;
+		if (contextMenu && (event.key === 'Escape' || event.key === 'Tab')) {
+			event.preventDefault();
+			void closeContextMenu(true);
+			return;
+		}
 		if (event.key === 'Escape') {
 			if (viewMenu?.open) {
 				viewMenu.open = false;
@@ -387,7 +489,7 @@
 	}
 </script>
 
-<svelte:window bind:innerWidth={viewportWidth} onkeydown={onWindowKeydown} onpointerdown={closeViewMenu} />
+<svelte:window bind:innerWidth={viewportWidth} onkeydown={onWindowKeydown} onpointerdown={(event) => { pointerSelecting = true; closeViewMenu(event); }} onpointerup={() => (pointerSelecting = false)} onpointercancel={settleSearchFocus} onclick={settleSearchFocus} />
 
 <div
 	class="notebook-study"
@@ -467,25 +569,53 @@
 		<nav class="library-panel" aria-label="Note library" inert={marginOpen && marginOverlay}>
 			<div class="panel-heading">
 				<div>
-					<h2>All notes <span>{visible.length}</span></h2>
+					<h2>All notes <span>{notes.length}</span></h2>
 				</div>
 				<button class="icon-button" aria-label="Close library" onclick={() => closePane('library')}>×</button>
 			</div>
-			<div class="search-area">
+			<div class="search-area" bind:this={searchArea} onfocusin={() => (searchFocused = true)} onfocusout={(event) => { if (!pointerSelecting && !searchArea?.contains(event.relatedTarget as Node)) searchFocused = false; }}>
 				<div class="search-row">
 					<label class="search-field">
 						<span class="sr-only">Search all notes</span>
-						<input type="search" bind:value={query} placeholder="Search notes…" autocomplete="off" />
+						<input type="search" bind:this={searchInput} bind:value={query} placeholder="Search notes…" autocomplete="off" onkeydown={(event) => { if (event.key === '[') { event.preventDefault(); insertBracketPair(); } }} />
+						<kbd>⌘K</kbd>
 					</label>
 				</div>
+				{#if searchFocused && !query.trim()}
+					<div class="search-hints" role="group" aria-label="Search syntax">
+						<p class="search-hints-title">Search by field</p>
+						<button type="button" onclick={() => (query = `${query}title:`)}><strong>title:</strong><span>Match the note name</span></button>
+						<button type="button" onclick={() => (query = `${query}tag:`)}><strong>tag:</strong><span>Match an exact tag</span></button>
+						<button type="button" onclick={insertBracketPair}><strong>[property]</strong><span>Match a property name</span></button>
+						<button type="button" onclick={insertBracketPair}><strong>[property:value]</strong><span>Match a property value</span></button>
+						<p class="search-hints-note">Type # to see your tags.</p>
+					</div>
+				{/if}
+			{#if searchFocused && /\[[^\]:]*\]?$/.test(query) && propertyNames.length}
+				<div class="property-hints" role="group" aria-label="Property names">{#each propertyNames.slice(0, 6) as name (name)}<button type="button" onclick={() => completeProperty(name)}>{name}</button>{/each}</div>
+			{/if}
+			{#if tagHint && tagSuggestions.length}
+				<div class="tag-hints" role="group" aria-label="Matching tags">{#each tagSuggestions as tag (tag)}<button onclick={() => (query = query.replace(/#[^\s#]*$/, `tag:${/[\s\[\]]/.test(tag) ? `"${tag}"` : tag} `))}>#{tag}</button>{/each}</div>
+			{/if}
 			</div>
 			{#if searchProblem}
 				<p class="search-error" role="alert">{searchProblem}</p>
 			{/if}
+			<div class="library-meta">
+				<span role="status">{visible.length} of {matched.length}</span>
+				<label class="library-sort"><span class="sr-only">Sort notes</span>
+					<select bind:value={sortBy}>
+						<option value="edited">Last edited</option>
+						<option value="created">Newest</option>
+						<option value="title">Title</option>
+					</select>
+				</label>
+			</div>
+			{#if actionProblem}<p class="search-error" role="alert">{actionProblem}</p>{/if}
 			<button class="new-note" aria-label="New note" onclick={createNote}>＋ New note</button>
 			<div class="library-list">
 				{#each visible as note (note.key)}
-					<div class="library-row" class:selected={note.key === activeKey}>
+					<div class="library-row" class:selected={note.key === activeKey} role="presentation" oncontextmenu={(event) => openContextMenu(event, note.key)}>
 						<button
 							class="library-note"
 							aria-label="Open {note.title || 'Untitled note'}"
@@ -497,16 +627,20 @@
 								<span class="note-tags">{chips(note).join('  ')}</span>
 							{/if}
 						</button>
+						<button class="reference-jump note-actions" aria-label="Actions for {note.title || 'Untitled note'}" aria-haspopup="menu" aria-expanded={contextMenu?.key === note.key} onclick={(event) => void openContextMenu(event, note.key)}>⋯</button>
 						<button class="reference-jump" aria-label="Read {note.title || 'Untitled note'} in the margin" title="Read in the margin" onclick={() => readReference(note.key)}>
 							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14" /></svg>
 						</button>
 					</div>
 				{:else}
 					<p class="empty-copy">
-						{loading ? 'Loading…' : query ? 'No notes match. Try another phrase.' : 'No notes yet.'}
+						{loading ? 'Loading…' : query ? 'No notes match. Try another phrase or tag.' : 'No notes yet.'}
 					</p>
 				{/each}
 			</div>
+			{#if matched.length > visibleLimit}
+				<button class="new-note" aria-label="Show more notes" onclick={() => (visibleLimit += 50)}>Show more · {matched.length - visibleLimit} remaining</button>
+			{/if}
 		</nav>
 		{/if}
 
@@ -525,7 +659,7 @@
 						{#each tabs as key (key)}
 							{@const tab = notes.find((note) => note.key === key)}
 							{#if tab}
-								<div class="note-tab" class:active={key === activeKey} role="presentation">
+								<div class="note-tab" class:active={key === activeKey} role="presentation" oncontextmenu={(event) => openContextMenu(event, key)}>
 									<button
 										role="tab"
 										aria-selected={key === activeKey}
@@ -670,6 +804,17 @@
 		{/if}
 	</div>
 
+	{#if contextMenu}
+		{@const menu = contextMenu}
+		<div class="context-menu" bind:this={contextMenuElement} role="menu" tabindex="-1" aria-label="Note actions" onkeydown={menuKeydown} onfocusout={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) contextMenu = null; }} style:left="{menu.x}px" style:top="{menu.y}px">
+			<button role="menuitem" onclick={() => { open(menu.key); contextMenu = null; }}>Open</button>
+			<button role="menuitem" onclick={() => { openTab(menu.key); contextMenu = null; }}>Open in a tab</button>
+			<button role="menuitem" onclick={() => { readReference(menu.key); contextMenu = null; }}>Read in the margin</button>
+			<button role="menuitem" onclick={() => void copyLink(menu.key)}>Copy link</button>
+			<button role="menuitem" class="danger" onclick={() => { onDelete(menu.key); contextMenu = null; }}>Delete note</button>
+		</div>
+	{/if}
+
 	{#if popOut}
 	<PopOutReader
 		identity={popOut}
@@ -707,9 +852,15 @@
 	.writing-document { width: 100%; max-width: var(--notebook-page-width); margin-inline: auto; }
 	.writing-document > h1 { margin: 0 0 24px; font: 600 clamp(27px, 2.6vw, 42px)/1.14 var(--notebook-writing-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
 	.writing-document .editable-title { font-family: var(--notebook-writing-font); }
-	.library-note { padding-inline-end: 46px; }
+	.notebook-study .library-row .library-note { padding-inline-end: 80px; }
+	.reference-jump.note-actions { right: 39px; font: 18px/1 system-ui, sans-serif; }
+	.property-hints { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+	.property-hints button { padding: 4px 8px; border: 1px solid var(--n-line); border-radius: 6px; background: var(--n-note); color: var(--n-fg); font: 11px/1.4 system-ui, sans-serif; }
 	@media (hover: none), (pointer: coarse) {
 		.reference-jump { width: 44px; height: 44px; top: 5px; }
-		.library-note { padding-inline-end: 58px; }
+		.notebook-study .library-row .library-note { padding-inline-end: 106px; }
+		.reference-jump.note-actions { right: 53px; }
+		.search-area button, .search-field input, .library-sort select, .context-menu button, .new-note { min-width: 44px; min-height: 44px; }
+		.library-sort select { height: 44px; }
 	}
 </style>

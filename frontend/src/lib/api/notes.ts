@@ -17,6 +17,9 @@ export interface NoteRecord {
 	title: string;
 	body: string;
 	properties: Record<string, unknown>[];
+	/** The server's timestamps, for the library's sort; absent on device-only drafts. */
+	createdAt?: string;
+	updatedAt?: string;
 }
 
 export interface NoteInput {
@@ -59,6 +62,8 @@ interface NoteDto {
 	title: string;
 	body: string;
 	properties: Record<string, unknown>[];
+	created_at?: string | null;
+	updated_at?: string | null;
 }
 
 interface KeptMarkDto {
@@ -78,7 +83,14 @@ interface KeptSourceDto {
 }
 
 function asNote(dto: NoteDto): NoteRecord {
-	return { id: dto.id, title: dto.title, body: dto.body, properties: dto.properties ?? [] };
+	return {
+		id: dto.id,
+		title: dto.title,
+		body: dto.body,
+		properties: dto.properties ?? [],
+		createdAt: dto.created_at ?? undefined,
+		updatedAt: dto.updated_at ?? undefined
+	};
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json' };

@@ -69,6 +69,14 @@ describe('the notebook surface', () => {
 		expect(body).toContain('Unpin');
 	});
 
+	it('offers a sort control and a count in the library', () => {
+		const body = render(NotebookSurface, { props: { preferences: preferences(), notes: [draft()], activeKey: 'k1', onSelect: noop, onCreate: noop, onDelete: noop, onChange: noop } }).body;
+		expect(body).toContain('Sort notes');
+		expect(body).toContain('Last edited');
+		expect(body).toContain('Newest');
+		expect(body).toContain('Title');
+	});
+
 	it('reports unsaved work in the ribbon, not only in the footer', () => {
 		const body = render(NotebookSurface, {
 			props: {

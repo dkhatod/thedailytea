@@ -16,13 +16,14 @@ import type { NoteContent, NoteDraft } from './syncQueue';
 /** The shape `/v1/notes` sends, mapped by `lib/api/notes.ts`. */
 export interface HydratedNote extends NoteContent {
 	id: string;
+	createdAt?: string;
+	updatedAt?: string;
 }
 
 export class NotebookStore {
 	private readonly queue = new NoteQueue({
 		create: (input) => createNote(input),
-		// `editNote` answers the stored note or null; the queue only wants a verdict.
-		edit: async (id, patch) => (await editNote(id, patch)) !== null,
+		edit: async (id, patch) => (await editNote(id, patch)) ?? false,
 		remove: (id) => deleteNote(id)
 	});
 

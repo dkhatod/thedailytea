@@ -19,6 +19,8 @@ interface NoteDto {
 	title: string;
 	body: string;
 	properties: Record<string, unknown>[];
+	created_at?: string | null;
+	updated_at?: string | null;
 }
 
 export const load: PageServerLoad = async (event) => {

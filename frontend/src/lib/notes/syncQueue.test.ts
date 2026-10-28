@@ -31,6 +31,26 @@ function fakeTransport(overrides: Partial<NoteTransport> = {}) {
 }
 
 describe('NoteQueue', () => {
+	it('carries server timestamps through create and edit without replacing local content', async () => {
+		const createdAt = '2026-01-01T00:00:00Z';
+		const updatedAt = '2026-01-02T00:00:00Z';
+		const { transport } = fakeTransport({
+			create: async () => ({ id: 'server-1', createdAt, updatedAt: createdAt }),
+			edit: async () => ({ updatedAt })
+		});
+		const queue = new NoteQueue(transport);
+		const draft = queue.add({ title: 'New note' });
+		expect(Number.isFinite(Date.parse(draft.createdAt ?? ''))).toBe(true);
+		await queue.flush();
+		expect(draft.createdAt).toBe(createdAt);
+		queue.edit(draft.key, { body: 'Fresh words' });
+		expect(Date.parse(draft.updatedAt ?? '')).toBeGreaterThan(Date.parse(createdAt));
+		await queue.flush();
+		expect(draft.updatedAt).toBe(updatedAt);
+		expect(draft.createdAt).toBe(createdAt);
+		expect(draft.body).toBe('Fresh words');
+	});
+
 	it('shows the note at once and adopts the server id when the save lands', async () => {
 		const { transport, calls } = fakeTransport();
 		const queue = new NoteQueue(transport);

@@ -5,7 +5,13 @@ describe('account appearance and device layout', () => {
 	it('sends exactly seven appearance fields, never geometry or note content', () => {
 		const view = { ...defaultView(), theme: 'night' as const, marginWidth: 500, body: 'private words' };
 		expect(toPayload(accountAppearance(view))).toEqual({ theme: 'night', density: 'comfortable', accent: 'default', font: 'serif', size: 19, width: 'focused', source_mode: false });
-		expect(deviceLayout(view)).toEqual({ libraryOpen: null, marginOpen: null, marginWidth: 500 });
+		expect(deviceLayout(view)).toEqual({ libraryOpen: null, marginOpen: null, marginWidth: 500, sortBy: null });
+	});
+
+	it('round-trips the library sort through the device cache, rejecting anything else', () => {
+		expect(readDeviceLayout(JSON.stringify({ sortBy: 'title' })).sortBy).toBe('title');
+		expect(readDeviceLayout(JSON.stringify({ sortBy: 'newest' })).sortBy).toBeNull();
+		expect(readDeviceLayout(JSON.stringify({ sortBy: 7 })).sortBy).toBeNull();
 	});
 
 	it('uses distinct device keys for accounts, with no session token', () => {
@@ -14,7 +20,7 @@ describe('account appearance and device layout', () => {
 	});
 
 	it('reads only device geometry from the scoped cache', () => {
-		expect(readDeviceLayout(JSON.stringify({ ...defaultView(), theme: 'night', marginWidth: 450 }))).toEqual({ libraryOpen: null, marginOpen: null, marginWidth: 450 });
+		expect(readDeviceLayout(JSON.stringify({ ...defaultView(), theme: 'night', marginWidth: 450 }))).toEqual({ libraryOpen: null, marginOpen: null, marginWidth: 450, sortBy: null });
 	});
 
 	it('offers only recognisable legacy appearance, without silently adopting it', () => {
