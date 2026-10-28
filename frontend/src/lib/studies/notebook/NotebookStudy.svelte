@@ -13,6 +13,7 @@
 	import { findMerge, forget, mergeMark, park, parkedIds, pin, validParking } from './annotations';
 	import { initialNotes, sameTitle, searchNotes, matchesQuery, queryError, rankForLink, sourceNoteId, type StudyNote } from './model';
 	import NoteText from './NoteText.svelte';
+	import { backlinks as notesLinkingTo } from './noteLinks';
 	import CommandPalette from './CommandPalette.svelte';
 	import './study.css';
 
@@ -132,14 +133,7 @@
 	const referenceNote = $derived(notes.find((n) => n.id === referenceId));
 	const attachedSources = $derived(studySources.filter((s) => active.sources.includes(s.item.title!)));
 	const related = $derived(notes.filter((n) => n.saved && n.id !== activeId && active.sources.some((s) => n.sources.includes(s))));
-	const backlinks = $derived(
-		notes.filter(
-			(n) =>
-				n.saved &&
-				n.id !== activeId &&
-				[...n.body.matchAll(/\[\[([^\]\n]+)\]\]/g)].some((match) => sameTitle(match[1].split('|')[0], active.title))
-		)
-	);
+	const backlinks = $derived(notesLinkingTo(notes, activeId).filter(note => note.saved));
 	const splitSource = $derived(studySources.find((s) => s.id === splitSourceId) ?? studySources[0]);
 	const splitMarks = $derived(marks.filter((m) => m.sourceId === splitSourceId));
 	const readerSource = $derived(studySources.find((s) => s.id === readerSourceId)!);

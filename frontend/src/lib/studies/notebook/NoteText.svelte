@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { sameTitle, type StudyNote } from './model';
+	import type { StudyNote } from './model';
+	import { inlineParts, resolveNoteLink } from './noteLinks';
 	let { body, notes, onOpen }: { body: string; notes: StudyNote[]; onOpen: (id: string, event?: MouseEvent) => void } = $props();
 	let hover = $state<StudyNote | null>(null);
 	let point = $state({ x: 0, y: 0 });
@@ -11,12 +12,6 @@
 	function aliasOf(link: string): string | undefined {
 		const label = link.slice(2, -2).split('|')[1]?.trim();
 		return label ? label : undefined;
-	}
-	function find(link: string) {
-		const target = link.slice(2, -2).split('|')[0].trim();
-		if (target.startsWith('id:')) return notes.find((n) => n.id === target.slice(3));
-		const matches = notes.filter((n) => sameTitle(n.title, target));
-		return matches.length === 1 ? matches[0] : undefined;
 	}
 	function preview(note: StudyNote, element: HTMLElement) {
 		clearTimeout(timer);
@@ -30,8 +25,8 @@
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape') hover = null; }} />
 
 {#snippet inline(text: string)}
-	{#each text.split(/(\[\[[^\]\n]+\]\]|\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`)/g) as part, index (index)}
-		{@const note = part.startsWith('[[') ? find(part) : undefined}
+	{#each inlineParts(text) as part, index (index)}
+		{@const note = part.startsWith('[[') ? resolveNoteLink(part, notes) : undefined}
 		{#if note}
 			<a href="#note-{note.id}" onclick={(event) => { event.preventDefault(); hover = null; onOpen(note.id, event); }} onpointerenter={(event) => preview(note, event.currentTarget)} onpointerleave={leave}>{aliasOf(part) ?? note.title}</a>
 		{:else if part.startsWith('**') && part.endsWith('**') && part.length > 4}<strong>{part.slice(2, -2)}</strong>

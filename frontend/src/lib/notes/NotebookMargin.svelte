@@ -3,9 +3,18 @@
 	import type { SourceIdentity } from '../api/itemVersions';
 	import NotebookSource from './NotebookSource.svelte';
 	import NotebookComments from './NotebookComments.svelte';
+	import NotebookLinks from './NotebookLinks.svelte';
+	import NoteText from '../studies/notebook/NoteText.svelte';
+	import type { NoteDraft } from './syncQueue';
+	import { asStudyNote } from './adapter';
 
-	let { noteKey, kept, loading = false, problem = null, onRetry, onClose, onKeepMark, onReleaseMark, onReleaseSource, onChanged }: {
+	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, loading = false, problem = null, onRetry, onClose, onKeepMark, onReleaseMark, onReleaseSource, onChanged }: {
 		noteKey: string | null;
+		notes: NoteDraft[];
+		referenceKey?: string | null;
+		onReadNote: (key: string) => void;
+		onBackReference: () => void;
+		onEditReference: (key: string) => void;
 		kept: KeptMaterial | null;
 		loading?: boolean;
 		problem?: string | null;
@@ -16,7 +25,10 @@
 		onReleaseSource?: (id: string) => void;
 		onChanged?: () => void;
 	} = $props();
-	let tab = $state<'comments' | 'sources'>('comments');
+	const sections = ['comments', 'sources', 'links'] as const;
+	let tab = $state<typeof sections[number]>('comments');
+	const studyNotes = $derived(notes.map(note => asStudyNote(note, null)));
+	const reference = $derived(studyNotes.find(note => note.id === referenceKey));
 	let tabs = $state<HTMLDivElement>();
 	let reading = $state<{ key: string; identity: SourceIdentity } | null>(null);
 	const opened = $derived(reading?.key === noteKey ? reading?.identity : null);
@@ -28,21 +40,41 @@
 	function navigateTabs(event: KeyboardEvent) {
 		if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
 		event.preventDefault();
-		tab = event.key === 'Home' ? 'comments' : event.key === 'End' ? 'sources' : tab === 'comments' ? 'sources' : 'comments';
+		tab = event.key === 'Home' ? sections[0] : event.key === 'End' ? sections.at(-1)! : sections[(sections.indexOf(tab) + (event.key === 'ArrowRight' ? 1 : sections.length - 1)) % sections.length];
 		reading = null;
 		tabs?.querySelector<HTMLButtonElement>(`#margin-${tab}`)?.focus();
 	}
 </script>
 
+{#if referenceKey !== null}
+	<div class="reference-heading">
+		<button class="quiet" aria-label="Back to references" onclick={onBackReference}>← Back</button>
+		<h2>Note reference</h2>
+		<button class="icon-button margin-close" aria-label="Close reference margin" onclick={onClose}>×</button>
+	</div>
+	<div class="margin-body" role="region" aria-label="Note reference">
+		{#if reference}
+			<div class="note-preview">
+				<h3 tabindex="-1">{reference.title || 'Untitled note'}</h3>
+				<NoteText body={reference.body || 'This note has no writing yet.'} notes={studyNotes} onOpen={onReadNote} />
+				<div class="note-preview-actions"><button class="quiet" onclick={() => onEditReference(reference.id)}>Edit this note</button></div>
+			</div>
+		{:else}<p class="empty-copy" role="status" tabindex="-1">This note is no longer available.</p>{/if}
+	</div>
+{/if}
+<!-- Keep source-reader drafts mounted while another note is being previewed. -->
+<div class="margin-current" hidden={referenceKey !== null} inert={referenceKey !== null}>
 <div class="margin-tabs" role="tablist" aria-label="Margin sections" bind:this={tabs}>
-	{#each ['comments', 'sources'] as name (name)}
-		<button id="margin-{name}" role="tab" aria-selected={tab === name} aria-controls="notebook-{name}" tabindex={tab === name ? 0 : -1} onclick={() => { tab = name as typeof tab; reading = null; }} onkeydown={navigateTabs}>{name === 'comments' ? 'Comments' : 'Sources'}</button>
+	{#each sections as name (name)}
+		<button id="margin-{name}" role="tab" aria-selected={tab === name} aria-controls="notebook-{name}" tabindex={tab === name ? 0 : -1} onclick={() => { tab = name; reading = null; }} onkeydown={navigateTabs}>{name === 'comments' ? 'Comments' : name === 'sources' ? 'Sources' : 'Links'}</button>
 	{/each}
 	<button class="icon-button margin-close" aria-label="Close reference margin" onclick={onClose}>×</button>
 </div>
 <div class={['margin-body', { 'reading-source': Boolean(opened) }]} id="notebook-{tab}" role="tabpanel" aria-labelledby="margin-{tab}" tabindex="0">
 	{#if opened}
 		<NotebookSource identity={opened} onClose={() => reading = null} onDeleted={onChanged} />
+	{:else if tab === 'links'}
+		<NotebookLinks {noteKey} {notes} {kept} {loading} {problem} onRetryKept={onRetry} onRead={onReadNote} />
 	{:else if loading}
 		<p class="empty-copy" role="status">Loading kept reading…</p>
 	{:else if problem}
@@ -78,9 +110,15 @@
 		<p class="empty-copy">Nothing kept yet. Keep a passage from the reading and it waits here.</p>
 	{/if}
 </div>
+</div>
 
 <style>
+	.margin-current { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+	.margin-current[hidden] { display: none; }
 	.margin-close { margin-left: auto; }
+	@media (hover: none), (pointer: coarse) {
+		.reference-heading button, .note-preview-actions button { min-width: 44px; min-height: 44px; }
+	}
 	.margin-body.reading-source { padding: 0; overflow: hidden; }
 	.source-link { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 	.source-link:hover { text-decoration: underline; text-underline-offset: 3px; }

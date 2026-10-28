@@ -140,7 +140,7 @@
 
 	async function closePane(pane: 'library' | 'margin'): Promise<void> {
 		if (pane === 'library') libraryOpen = false;
-		else marginOpen = false;
+		else { marginOpen = false; referenceTrail = null; }
 		await tick();
 		document.querySelector<HTMLButtonElement>(`button[aria-label="${pane === 'library' ? 'Notes library' : 'Reference margin'}"]`)?.focus();
 	}
@@ -151,6 +151,7 @@
 	}
 
 	function createNote(): void {
+		referenceTrail = null;
 		onCreate();
 		if (libraryOverlay) libraryOpen = false;
 		void focusWriting();
@@ -175,13 +176,15 @@
 	let future = $state<string[]>([]);
 	/** An open `[[` and the words typed after it, or null. */
 	let wiki = $state<{ query: string; start: number; caret: number } | null>(null);
+	let referenceTrail = $state<{ owner: string; keys: string[] } | null>(null);
+	const referenceKey = $derived(referenceTrail?.owner === activeKey ? referenceTrail?.keys.at(-1) ?? null : null);
 	/** The margin's width, dragged from its edge (the study's `--margin-width`). */
 	let marginWidth = $state(380);
 
 	const active = $derived(notes.find((note) => note.key === activeKey) ?? null);
 	const unsaved = $derived(notes.filter((note) => note.pending || note.error).length);
 
-	const studyNotes = $derived(notes.map((note) => asStudyNote(note, kept)));
+	const studyNotes = $derived(notes.map((note) => asStudyNote(note, note.key === activeKey ? kept : null)));
 	const activeStudy = $derived(active ? asStudyNote(active, kept) : null);
 	const allTags = $derived([...new Set(notes.flatMap((note) => tagsOf(note.properties)))].sort());
 	const linkSuggestions = $derived(
@@ -213,6 +216,7 @@
 	// from an empty stack that would disable Back on the first note a reader sees.
 	$effect(() => {
 		const key = activeKey;
+		untrack(() => { if (referenceTrail && referenceTrail.owner !== key) referenceTrail = null; });
 		if (!key) return;
 		if (past[past.length - 1] !== key) past = [...past, key];
 		if (!openKeys.includes(key)) openKeys = [...openKeys, key];
@@ -234,8 +238,32 @@
 			.slice(0, 3);
 	}
 
+	async function readReference(key: string): Promise<void> {
+		if (!activeKey || !notes.some(note => note.key === key)) return;
+		const previous = referenceTrail?.owner === activeKey ? referenceTrail.keys : [];
+		if (previous.at(-1) !== key) referenceTrail = { owner: activeKey, keys: [...previous, key] };
+		marginOpen = true;
+		if (libraryOverlay) libraryOpen = false;
+		wiki = null;
+		await tick();
+		document.querySelector<HTMLElement>('.margin-pane .note-preview > h3')?.focus({ preventScroll: true });
+	}
+
+	async function backReference(): Promise<void> {
+		if (referenceTrail) referenceTrail = { ...referenceTrail, keys: referenceTrail.keys.slice(0, -1) };
+		await tick();
+		document.querySelector<HTMLElement>(referenceKey ? '.margin-pane .note-preview > h3' : '.margin-tabs [aria-selected="true"]')?.focus({ preventScroll: true });
+	}
+
+	function editReference(key: string): void {
+		open(key);
+		if (marginOverlay) marginOpen = false;
+		void focusWriting();
+	}
+
 	/** Open a note, recording the walk so back and forward mean something. */
 	function open(key: string, record = true): void {
+		referenceTrail = null;
 		if (record && key !== activeKey) {
 			past = [...past, key];
 			future = [];
@@ -466,6 +494,9 @@
 								<span class="note-tags">{chips(note).join('  ')}</span>
 							{/if}
 						</button>
+						<button class="reference-jump" aria-label="Read {note.title || 'Untitled note'} in the margin" title="Read in the margin" onclick={() => readReference(note.key)}>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14" /></svg>
+						</button>
 					</div>
 				{:else}
 					<p class="empty-copy">
@@ -631,7 +662,7 @@
 				onkeydown={resizeMargin}
 				onpointerdown={startDrag}
 			></div>
-			<NotebookMargin noteKey={activeKey} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} />
+			<NotebookMargin noteKey={activeKey} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} />
 		</aside>
 		{/if}
 	</div>
@@ -660,4 +691,9 @@
 	.writing-document { width: 100%; max-width: var(--notebook-page-width); margin-inline: auto; }
 	.writing-document > h1 { margin: 0 0 24px; font: 600 clamp(27px, 2.6vw, 42px)/1.14 var(--notebook-writing-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
 	.writing-document .editable-title { font-family: var(--notebook-writing-font); }
+	.library-note { padding-inline-end: 46px; }
+	@media (hover: none), (pointer: coarse) {
+		.reference-jump { width: 44px; height: 44px; top: 5px; }
+		.library-note { padding-inline-end: 58px; }
+	}
 </style>
