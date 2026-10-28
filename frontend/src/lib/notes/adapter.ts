@@ -44,6 +44,19 @@ function propertyValue(properties: Record<string, unknown>[], name: string): str
 	return typeof found.value === 'string' ? found.value : String(found.value ?? '');
 }
 
+/**
+ * The records the properties editor draws.
+ *
+ * Tags are excluded: the study's editor gives them their own token field, and showing
+ * the record as a second row named "tags" duplicated the same field twice on screen.
+ * Reads still see it (`tagsOf`), and writes put it back (`patchFromStudy`).
+ */
+export function asEditableProperties(properties: Record<string, unknown>[]): StudyProperty[] {
+	return asStudyProperties(properties).filter(
+		(property) => property.name.toLowerCase() !== TAGS_PROPERTY
+	);
+}
+
 /** A note's tags, read from the property that carries them. */
 export function tagsOf(properties: Record<string, unknown>[]): string[] {
 	const raw = propertyValue(properties, TAGS_PROPERTY);
@@ -82,7 +95,7 @@ export function asStudyNote(note: NoteDraft, kept: KeptMaterial | null): StudyNo
 		// exactly what the queue reports.
 		saved: !note.pending && note.error === null,
 		kept: (kept?.marks ?? []).map((mark) => mark.highlightId),
-		properties: asStudyProperties(note.properties)
+		properties: asEditableProperties(note.properties)
 	};
 }
 
@@ -93,7 +106,10 @@ export function asStudyNote(note: NoteDraft, kept: KeptMaterial | null): StudyNo
  * into their property, and `sources` are the server's business: they are kept rows,
  * not a field a reader edits by hand.
  */
-export function patchFromStudy(patch: Partial<StudyNote>): {
+export function patchFromStudy(
+	patch: Partial<StudyNote>,
+	previous: Record<string, unknown>[] = []
+): {
 	title?: string;
 	body?: string;
 	properties?: Record<string, unknown>[];
@@ -102,29 +118,22 @@ export function patchFromStudy(patch: Partial<StudyNote>): {
 	if (typeof patch.title === 'string') out.title = patch.title;
 	if (typeof patch.body === 'string') out.body = patch.body;
 
-	if (patch.properties) {
-		const records = patch.properties.map((property) => ({
+	// Rebuild the stored list from whichever side changed, then always put the tags
+	// back: the editor never sees that record, so it must never be able to drop it.
+	const others = (patch.properties ?? asStudyProperties(previous))
+		.filter((property) => property.name.toLowerCase() !== TAGS_PROPERTY)
+		.map((property) => ({
 			id: property.id,
 			name: property.name,
 			type: property.type,
 			value: property.value
 		}));
-		// A tag edit arrives as `tags`, not as properties, so merge it in.
-		if (patch.tags) {
-			if (patch.tags.length === 0) {
-				out.properties = records.filter(
-					(record) => String(record.name).toLowerCase() !== TAGS_PROPERTY
-				);
-			} else {
-				out.properties = [...records, { id: 'tags', name: TAGS_PROPERTY, type: 'list', value: patch.tags.join(', ') }];
-			}
-		} else {
-			out.properties = records;
-		}
-	} else if (patch.tags) {
-		out.properties = [
-			{ id: 'tags', name: TAGS_PROPERTY, type: 'list', value: patch.tags.join(', ') }
-		];
+	const tags = patch.tags ?? tagsOf(previous);
+
+	if (patch.properties || patch.tags) {
+		out.properties = tags.length
+			? [...others, { id: 'tags', name: TAGS_PROPERTY, type: 'list', value: tags.join(', ') }]
+			: others;
 	}
 	return out;
 }

@@ -15,6 +15,7 @@
 	import NoteEditor from '../studies/notebook/NoteEditor.svelte';
 	import type { NoteEditorHandle } from '../studies/notebook/editorTypes';
 	import CommandPalette from '../studies/notebook/CommandPalette.svelte';
+	import NoteText from '../studies/notebook/NoteText.svelte';
 	import PropertiesEditor from '../studies/notebook/PropertiesEditor.svelte';
 	import { queryError, rankForLink, searchNotes } from '../studies/notebook/model';
 	import type { KeptMaterial } from '../api/notes';
@@ -378,7 +379,13 @@
 						<h1 id="writing-title" tabindex="-1">{active.title || 'Untitled note'}</h1>
 						<div class="note-preview">
 							<h3>{active.title || 'Untitled note'}</h3>
-							<p>{active.body}</p>
+							<!-- The study's reader: inline marks, and `[[links]]` that open the
+							     note they name, with a preview on hover. -->
+							<NoteText
+								body={active.body || 'Your thoughts will appear here.'}
+								notes={studyNotes}
+								onOpen={(id) => open(id)}
+							/>
 						</div>
 					{:else}
 						<label class="sr-only" for="writing-title">Note title</label>
@@ -403,7 +410,8 @@
 								note={activeStudy}
 								suggestions={allTags}
 								showSources={false}
-								onChange={(patch) => onChange(active.key, patchFromStudy(patch))}
+								onChange={(patch) =>
+									onChange(active.key, patchFromStudy(patch, active.properties))}
 								onOpen={() => {}}
 							/>
 						</div>

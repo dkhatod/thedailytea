@@ -197,3 +197,26 @@ test('typing [[ offers the reader their own notes', async ({ page, baseURL, requ
 	const stored = await request.get(`${FAKE_API}/v1/notes/note-1`, { headers });
 	expect((await stored.json()).body).toContain('[[Walking makes room for thought]]');
 });
+
+test('read mode opens the note a [[link]] names', async ({ page, baseURL, request }) => {
+	const headers = { cookie: 'tdt_session=x', 'content-type': 'application/json' };
+	await request.post(`${FAKE_API}/v1/notes`, {
+		headers,
+		data: { title: 'Attention needs an ending', body: 'Compare with [[Walking makes room for thought]].' }
+	});
+	await request.post(`${FAKE_API}/v1/notes`, {
+		headers,
+		data: { title: 'Walking makes room for thought' }
+	});
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Open Attention needs an ending' }).click();
+	await page.getByRole('button', { name: 'Read note' }).click();
+
+	// In read mode the link is a link, not body text.
+	await page.getByRole('link', { name: 'Walking makes room for thought' }).click();
+	await expect(page.getByRole('tab', { name: 'Walking makes room for thought' })).toBeVisible();
+	// Reading is not writing: the editor comes back with the pencil.
+	await expect(page.getByRole('button', { name: 'Edit note' })).toBeVisible();
+});
