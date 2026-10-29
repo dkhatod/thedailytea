@@ -30,6 +30,8 @@ Run `--help` or read `harness/README.md` when you need detail. Do not guess flag
 - Keep state ownership explicit and interfaces narrow and typed. Reuse existing
   code and native platform features; do not add speculative abstractions,
   global mutable state, dependencies or generic frameworks to make a split.
+- Prefer the same live implementation subagent for related stages to reuse
+  context; use a fresh agent for independent review, not every small step.
 - Every implementation subagent brief must name module boundaries, state and
   lifetime constraints, and behavioral verification. Preserve the product's
   interaction and appearance contracts during structural changes.
