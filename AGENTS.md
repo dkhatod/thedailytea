@@ -19,7 +19,23 @@ Run `--help` or read `harness/README.md` when you need detail. Do not guess flag
 5. **Ask and discuss.** Ask clarifying questions. Present tradeoffs. Use short
    sentences, active voice, and consistent terms (ASD-STE100 as a guide).
    Keep technical precision and state uncertainty.
-6. **Keep modules small and single-purpose.** import-linter is the judge.
+6. **Keep modules small and single-purpose.** import-linter checks Python
+   boundaries; review frontend component and state boundaries explicitly too.
+
+## Production code and delegation
+- Production-quality code is an acceptance requirement, not later cleanup.
+- Before extending a module, inspect its responsibilities and callers. Do not
+  keep adding unrelated concerns to an oversized file. Split by responsibility,
+  not arbitrary line counts or a replacement monolith in a utility file.
+- Keep state ownership explicit and interfaces narrow and typed. Reuse existing
+  code and native platform features; do not add speculative abstractions,
+  global mutable state, dependencies or generic frameworks to make a split.
+- Every implementation subagent brief must name module boundaries, state and
+  lifetime constraints, and behavioral verification. Preserve the product's
+  interaction and appearance contracts during structural changes.
+- Review the actual diff for cohesion, coupling and maintainability as well as
+  correctness. Green tests or a lower line count alone do not establish
+  production readiness; oversized multi-responsibility modules block acceptance.
 
 ## Hard invariants
 When a file and this list disagree, the file wins.
