@@ -22,6 +22,8 @@ export interface StudyNote {
 	createdAt?: string;
 	updatedAt?: string;
 	id: string;
+	/** Persisted link identity; absent for study notes whose id is already stable. */
+	linkId?: string | null;
 	title: string;
 	body: string;
 	tags: string[];

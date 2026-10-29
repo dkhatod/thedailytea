@@ -19,6 +19,7 @@
 	import NoteText from '../studies/notebook/NoteText.svelte';
 	import PropertiesEditor from '../studies/notebook/PropertiesEditor.svelte';
 	import { queryError, rankForLink, searchNotes } from '../studies/notebook/model';
+	import { noteLink } from '../studies/notebook/noteLinks';
 	import type { KeptMaterial } from '../api/notes';
 	import { asStudyNote, patchFromStudy, tagsOf } from './adapter';
 	import type { NoteDraft } from './syncQueue';
@@ -204,7 +205,7 @@
 	const activeStudy = $derived(active ? asStudyNote(active, kept) : null);
 	const allTags = $derived([...new Set(notes.flatMap((note) => tagsOf(note.properties)))].sort());
 	const linkSuggestions = $derived(
-		wiki ? rankForLink(studyNotes, wiki.query, 4).filter((note) => note.id !== activeKey) : []
+		wiki ? rankForLink(studyNotes.filter((note) => note.id !== activeKey && note.linkId), wiki.query, 4) : []
 	);
 	const searchProblem = $derived(query.trim() ? queryError(query) : '');
 
@@ -346,10 +347,10 @@
 	async function copyLink(key: string): Promise<void> {
 		const note = notes.find((candidate) => candidate.key === key);
 		contextMenu = null;
-		if (!note) return;
+		if (!note?.id) return;
 		try {
 			if (!navigator.clipboard) throw new Error('Clipboard unavailable');
-			await navigator.clipboard.writeText(`[[${note.title || 'Untitled note'}]]`);
+			await navigator.clipboard.writeText(noteLink(note.id, note.title));
 			actionProblem = '';
 		} catch {
 			actionProblem = 'Could not copy the link. Clipboard access is unavailable.';
@@ -437,8 +438,8 @@
 
 	/**
 	 * Typing `[[` starts a link. The picker offers notes by title; choosing one
-	 * replaces the typed fragment with `[[Title]]`, which the editor already renders
-	 * as a link. Offsets come from the editor's own caret, never from a guess.
+	 * replaces the typed fragment with a persisted-ID link. Offsets come from the
+	 * editor's own caret, never from a guess.
 	 */
 	function onChangeBody(key: string, value: string): void {
 		onChange(key, { body: value });
@@ -449,15 +450,21 @@
 		wiki = open > closed ? { query: before.slice(open + 2), start: open, caret } : null;
 	}
 
-	function insertLink(title: string): void {
-		if (!wiki || !active) return;
+	async function insertLink(key: string): Promise<void> {
+		const target = notes.find((note) => note.key === key);
+		if (!wiki || !active || !target?.id) return;
 		const body = active.body;
-		const next = `${body.slice(0, wiki.start)}[[${title}]]${body.slice(wiki.caret)}`;
-		const caret = wiki.start + title.length + 4;
+		const link = noteLink(target.id, target.title);
+		const next = `${body.slice(0, wiki.start)}${link}${body.slice(wiki.caret)}`;
+		const caret = wiki.start + link.length;
 		wiki = null;
 		onChange(active.key, { body: next });
-		// Let the editor take the new value before moving the caret inside it.
-		queueMicrotask(() => editor?.setSelectionRange(caret, caret));
+		// Wait for the editor's value synchronization before restoring its selection.
+		const owner = active.key;
+		await tick();
+		if (activeKey !== owner) return;
+		editor?.focus();
+		editor?.setSelectionRange(caret, caret);
 	}
 
 	function resizeMargin(event: KeyboardEvent): void {
@@ -823,7 +830,7 @@
 						{#if wiki && linkSuggestions.length}
 							<div class="wiki-picker" aria-label="Link a note">
 								{#each linkSuggestions as note (note.id)}
-									<button aria-label="Link {note.title}" onclick={() => insertLink(note.title)}>
+									<button aria-label="Link {note.title}" onclick={() => insertLink(note.id)}>
 										{note.title}
 									</button>
 								{:else}
@@ -882,7 +889,7 @@
 			<button role="menuitem" onclick={() => { open(menu.key); contextMenu = null; }}>Open</button>
 			<button role="menuitem" onclick={() => { openTab(menu.key); contextMenu = null; }}>Open in a tab</button>
 			<button role="menuitem" onclick={() => { readReference(menu.key); contextMenu = null; }}>Read in the margin</button>
-			<button role="menuitem" onclick={() => void copyLink(menu.key)}>Copy link</button>
+			<button role="menuitem" disabled={!notes.find(note => note.key === menu.key)?.id} onclick={() => void copyLink(menu.key)}>Copy link</button>
 			<button role="menuitem" class="danger" onclick={() => { onDelete(menu.key); contextMenu = null; }}>Delete note</button>
 		</div>
 	{/if}

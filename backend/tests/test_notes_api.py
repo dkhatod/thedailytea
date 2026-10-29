@@ -232,6 +232,65 @@ async def test_a_source_is_kept_and_released(
     assert (await client.get(f"/v1/notes/{note['id']}/kept")).json()["sources"] == []
 
 
+async def test_kept_source_matches_catalog_and_latest_version_when_fetch_times_tie(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await _reader(client, session)
+    source_id = await seed_source(session, user_id=user_id, alias="Tie journal")
+    item_id, _ = await seed_item(
+        session,
+        user_id=user_id,
+        source_id=source_id,
+        external_id="tied-versions",
+        title="Older fetch",
+        url="https://example.invalid/older",
+        published_at=None,
+    )
+    timestamp = datetime.now(UTC) + timedelta(days=1)
+    for version_id, title, url in [
+        (uuid.UUID(int=1), "First tied version", "https://example.invalid/first"),
+        (uuid.UUID(int=2), "Latest tied version", "https://example.invalid/latest"),
+    ]:
+        await session.execute(
+            text(
+                "INSERT INTO item_versions"
+                " (id, item_id, user_id, type, schema_version, title, url, payload,"
+                " content_hash, content_hash_version, fetched_at)"
+                " VALUES (:id, :item, :user, 'article', 1, :title, :url, '{}'::jsonb,"
+                " :hash, 1, :fetched_at)"
+            ),
+            {
+                "id": version_id,
+                "item": item_id,
+                "user": user_id,
+                "title": title,
+                "url": url,
+                "hash": version_id.bytes * 2,
+                "fetched_at": timestamp,
+            },
+        )
+    await session.commit()
+
+    catalog = await client.post("/v1/items/search", json={})
+    assert catalog.status_code == 200
+    result = catalog.json()["items"][0]
+    assert result["item_version_id"] == str(uuid.UUID(int=2))
+    assert result["title"] == "Latest tied version"
+    latest = await client.get(f"/v1/items/{item_id}/latest-version")
+    assert latest.status_code == 200
+    assert latest.json()["item_version_id"] == result["item_version_id"]
+    assert latest.json()["title"] == result["title"]
+    assert latest.json()["url"] == result["url"]
+
+    note = (await client.post("/v1/notes", json={"title": "Tied source"})).json()
+    assert (await client.put(f"/v1/notes/{note['id']}/sources/{item_id}")).status_code == 204
+    kept = await client.get(f"/v1/notes/{note['id']}/kept")
+    assert kept.status_code == 200
+    assert kept.json()["sources"] == [
+        {"item_id": str(item_id), "item_title": result["title"], "item_url": result["url"]}
+    ]
+
+
 async def test_keeping_into_another_readers_note_is_404(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

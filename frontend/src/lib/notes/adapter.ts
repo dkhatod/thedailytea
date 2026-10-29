@@ -86,6 +86,7 @@ export function sourcesOf(properties: Record<string, unknown>[], kept: KeptMater
 export function asStudyNote(note: NoteDraft, kept: KeptMaterial | null): StudyNote {
 	return {
 		id: note.key,
+		linkId: note.id,
 		title: note.title,
 		body: note.body,
 		tags: tagsOf(note.properties),

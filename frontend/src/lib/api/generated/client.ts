@@ -349,6 +349,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/items/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Items */
+        post: operations["search_items_v1_items_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notes": {
         parameters: {
             query?: never;
@@ -737,6 +754,61 @@ export interface components {
             colour?: ("amber" | "sky" | "rose" | "sage") | null;
             /** Note */
             note?: string | null;
+        };
+        /** ItemSearchRequest */
+        ItemSearchRequest: {
+            /**
+             * Query
+             * @default
+             */
+            query: string;
+            /**
+             * Limit
+             * @default 20
+             */
+            limit: number;
+            /** Cursor */
+            cursor?: string | null;
+        };
+        /** ItemSearchResponse */
+        ItemSearchResponse: {
+            /** Items */
+            items: components["schemas"]["ItemSearchResult"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** ItemSearchResult */
+        ItemSearchResult: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Item Version Id
+             * Format: uuid
+             */
+            item_version_id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Name */
+            source_name: string;
+            /** Type */
+            type: string;
+            /** Title */
+            title: string | null;
+            /** Url */
+            url: string | null;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
         };
         /** ItemVersionOut */
         ItemVersionOut: {
@@ -2001,6 +2073,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemVersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_items_v1_items_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemSearchResponse"];
                 };
             };
             /** @description Validation Error */

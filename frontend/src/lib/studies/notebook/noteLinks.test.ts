@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backlinks, resolveNoteLink } from './noteLinks';
+import { backlinks, noteLink, resolveNoteLink } from './noteLinks';
 
 const notes = [
 	{ id: 'a', title: 'A stopping point', body: '' },
@@ -8,6 +8,21 @@ const notes = [
 ];
 
 describe('existing notebook links', () => {
+	it('resolves persisted ids to local navigation keys before reload, including backlinks', () => {
+		const local = [{ id: 'draft-1', linkId: 'server-1', title: 'Renamed', body: '' },
+			{ id: 'owner', linkId: 'server-2', title: 'Owner', body: '[[id:server-1|Old name]]' }];
+		expect(resolveNoteLink('[[id:server-1|Old name]]', local)?.id).toBe('draft-1');
+		expect(resolveNoteLink('[[id:draft-1]]', local)).toBeUndefined();
+		expect(resolveNoteLink('[[id:server-1|Old name]]', [...local, { id: 'other', linkId: 'server-3', title: 'Renamed', body: '' }])?.id).toBe('draft-1');
+		expect(resolveNoteLink('[[Renamed]]', [...local, { id: 'other', linkId: 'server-3', title: 'Renamed', body: '' }])).toBeUndefined();
+		expect(backlinks(local, 'draft-1').map(note => note.id)).toEqual(['owner']);
+	});
+	it('makes a stable readable link without inventing an escaping grammar', () => {
+		expect(noteLink('server-1', 'A title')).toBe('[[id:server-1|A title]]');
+		expect(noteLink('server-1', 'A | title')).toBe('[[id:server-1]]');
+		expect(noteLink('server-1', 'A ] title')).toBe('[[id:server-1]]');
+		expect(noteLink('server-1', 'A\ntitle')).toBe('[[id:server-1]]');
+	});
 	it('resolves normalized titles and aliases', () => {
 		expect(resolveNoteLink('[[  Ａ stopping   point |A thought]]', notes)?.id).toBe('a');
 	});

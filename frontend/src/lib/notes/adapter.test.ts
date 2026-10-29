@@ -19,6 +19,15 @@ const TAGS = { id: 'tags', name: 'tags', type: 'list', value: 'attention, design
 const STATUS = { id: 'p2', name: 'Status', type: 'text', value: 'seedling' };
 
 describe('the study adapter', () => {
+	it('keeps the local navigation key and exposes only a persisted identity for links', () => {
+		const saved = asStudyNote(draft(), null);
+		expect(saved.id).toBe('k1');
+		expect(saved.linkId).toBe('server-1');
+		const pending = asStudyNote({ ...draft(), id: null, pending: true }, null);
+		expect(pending.id).toBe('k1');
+		expect(pending.linkId).toBeNull();
+	});
+
 	it('reads tags out of the property that carries them', () => {
 		expect(tagsOf([TAGS, STATUS])).toEqual(['attention', 'design']);
 		expect(tagsOf([STATUS])).toEqual([]);

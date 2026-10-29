@@ -128,7 +128,7 @@ _SOURCES_SQL = text(
         SELECT title, url
         FROM item_versions
         WHERE item_id = i.id AND user_id = :user_id
-        ORDER BY fetched_at DESC
+        ORDER BY fetched_at DESC, id DESC
         LIMIT 1
     ) v ON true
     WHERE s.note_id = :note_id AND s.user_id = :user_id
