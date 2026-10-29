@@ -1,7 +1,8 @@
 # ADR-0026: Notebook appearance belongs to the account; layout belongs to the device
 
-- **Status:** proposed (account/device split approved by the requester; schema/API draft for review)
+- **Status:** accepted
 - **Date:** 2026-10-28
+- **Deciders:** requester, through in-session approval on 2026-10-29
 - **Related:** TASK-DK0061, ADR-0014, ADR-0025
 
 ## Context

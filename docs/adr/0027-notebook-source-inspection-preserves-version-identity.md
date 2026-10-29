@@ -1,8 +1,8 @@
 # ADR-0027: Notebook source inspection preserves version identity
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-10-28
-- **Deciders:** pending human review
+- **Deciders:** requester, through in-session approval on 2026-10-29
 - **Related:** TASK-DK0061, ADR-0014, ADR-0025, `docs/reading-notebook-design.md`
 
 ## Context
@@ -57,7 +57,9 @@ All asynchronous loads/mutations retain note/version identity. A stale response
 cannot replace a newly selected note or article. Failures preserve the central
 draft and offer retry. Account appearance and device geometry retain ADR-0026.
 No extra dependency, schema migration, local-vault connector or reserved extension
-seam is introduced. This draft requires human review before merge.
+seam is introduced. The requester accepted this bounded contract through
+in-session review on 2026-10-29. This approval does not extend to a local-vault
+connector, a new relationship schema or changed retention guarantees.
 
 ## Proof
 
