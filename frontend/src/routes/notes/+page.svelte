@@ -7,7 +7,7 @@
 	 * page only debounces typing and asks for a flush.
 	 */
 	import { untrack } from 'svelte';
-	import { loadKept, keepMark, unkeepMark, unkeepSource } from '../../lib/api/notes';
+	import { loadKept, keepMark, unkeepMark, keepSource, unkeepSource } from '../../lib/api/notes';
 	import type { KeptMaterial } from '../../lib/api/notes';
 	import NotebookPanel from '../../lib/notes/NotebookSurface.svelte';
 	// The study's own stylesheet: the notebook's design lives there, and a second
@@ -45,6 +45,7 @@
 	let keptLoading = $state(false);
 	let keptProblem = $state<string | null>(null);
 	let keptRevision = $state(0);
+	let keptOwner: { key: string | null; id: string | null } | null = null;
 	const selectedServerId = $derived(store.notes.find((row) => row.key === activeKey)?.id ?? null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -66,7 +67,8 @@
 		const id = selectedServerId;
 		const revision = keptRevision;
 		let current = true;
-		kept = null;
+		if (keptOwner?.key !== key || keptOwner?.id !== id) kept = null;
+		keptOwner = { key, id };
 		keptProblem = null;
 		keptLoading = id !== null;
 		if (id !== null) void loadKept(id).then((material) => {
@@ -112,6 +114,17 @@
 		return changed;
 	}
 
+	async function attachSource(itemId: string): Promise<boolean> {
+		const key = activeKey;
+		const id = selectedServerId;
+		const user = preferences.userId;
+		if (!key || !id || !user) return false;
+		const attached = await keepSource(id, itemId);
+		if (activeKey !== key || selectedServerId !== id || preferences.userId !== user || !store.notes.some(note => note.key === key && note.id === id)) return false;
+		if (attached) refreshKept();
+		return attached;
+	}
+
 	async function releaseSource(itemId: string): Promise<void> {
 		const key = activeKey;
 		const id = selectedServerId;
@@ -149,6 +162,7 @@
 	onKeepMark={(id) => changePin(id, false)}
 	onReleaseMark={(id) => changePin(id, true)}
 	onReleaseSource={releaseSource}
+	onKeepSource={attachSource}
 	backHref="/home"
 />
 

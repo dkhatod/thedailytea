@@ -50,6 +50,7 @@
 		onKeepMark?: (highlightId: string) => Promise<boolean>;
 		onReleaseMark?: (highlightId: string) => Promise<boolean>;
 		onReleaseSource?: (itemId: string) => void;
+		onKeepSource?: (itemId: string) => Promise<boolean>;
 	}
 
 	let {
@@ -70,7 +71,8 @@
 		onChange,
 		onKeepMark,
 		onReleaseMark,
-		onReleaseSource
+		onReleaseSource,
+		onKeepSource
 	}: Props = $props();
 
 	let query = $state('');
@@ -95,6 +97,7 @@
 	let paletteOpen = $state(false);
 	let paletteReturnFocus: HTMLElement | null = null;
 	let editor = $state<NoteEditorHandle>();
+	let margin = $state<NotebookMargin>();
 	let viewMenu = $state<HTMLDetailsElement>();
 	let libraryOpen = $state(true);
 	let marginOpen = $state(true);
@@ -148,6 +151,14 @@
 	function toggleLibrary(): void {
 		libraryOpen = !libraryOpen;
 		if (libraryOpen && marginOverlay) marginOpen = false;
+	}
+
+	async function discoverSources(invoker: HTMLElement): Promise<void> {
+		referenceTrail = null;
+		marginOpen = true;
+		if (marginOverlay) libraryOpen = false;
+		await tick();
+		await margin?.openDiscovery(invoker);
 	}
 
 	function toggleMargin(): void {
@@ -508,7 +519,8 @@
 			if (viewMenu?.open) {
 				viewMenu.open = false;
 				viewMenu.querySelector('summary')?.focus();
-			} else if (marginOpen && marginOverlay) void closePane('margin');
+			} else if (marginOpen && margin?.handleEscape(event)) { event.preventDefault(); return; }
+			else if (marginOpen && marginOverlay) void closePane('margin');
 			else if (libraryOpen && libraryOverlay) void closePane('library');
 		}
 		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -805,6 +817,11 @@
 					{/if}
 
 					{#if activeStudy}
+						<details class="writing-sources">
+							<summary>Sources</summary>
+							{#if kept?.sources.length}<p>{kept.sources.length} attached {kept.sources.length === 1 ? 'source' : 'sources'}</p>{/if}
+							<button class="quiet" onclick={(event) => discoverSources(event.currentTarget)}>Add source</button>
+						</details>
 						<div class="properties-host">
 							<PropertiesEditor
 								note={activeStudy}
@@ -878,7 +895,7 @@
 				onpointerdown={startDrag}
 			></div>
 			{#key preferences.userId}
-				<NotebookMargin noteKey={activeKey} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} />
+				<NotebookMargin bind:this={margin} noteKey={activeKey} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} {onKeepSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} />
 			{/key}
 		</aside>
 	</div>
@@ -929,6 +946,11 @@
 
 <style>
 	.margin-pane[hidden] { display: none; }
+	.writing-sources { margin: 8px 0 16px; color: var(--n-muted); font: 13px/1.5 system-ui, sans-serif; }
+	.writing-sources summary { cursor: pointer; font-weight: 500; }
+	.writing-sources p { margin: 8px 0; }
+	.writing-sources button { margin-top: 6px; }
+	@media (hover: none), (pointer: coarse) { .writing-sources button { min-height: 44px; } }
 	.writing-document { width: 100%; max-width: var(--notebook-page-width); margin-inline: auto; }
 	.writing-document > h1 { margin: 0 0 24px; font: 600 clamp(27px, 2.6vw, 42px)/1.14 var(--notebook-writing-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
 	.writing-document .editable-title { font-family: var(--notebook-writing-font); }

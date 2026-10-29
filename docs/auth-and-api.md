@@ -118,6 +118,15 @@ An unavailable annotation list or failed deletion retains its non-success status
 not a successful empty list/deletion. The notebook offers retry without replacing
 the current writing or silently substituting another source version.
 
+Saved-reading discovery uses the authenticated JSON `POST /api/items/search`
+proxy (ADR-0028), forwarding the session, browser Origin and public host to the
+internal read-only search. Search terms stay out of URLs and appearance storage.
+Non-success and malformed upstream responses remain failures, never empty results.
+Both writing-side Sources and the margin open the same bounded discovery view.
+Preview does not attach; explicit item attachments use the existing kept-material
+API and preserve the writing target and search context. Initial kept loading is
+not an outage; known attached state remains usable while a refresh waits.
+
 ## 6. Instance configuration
 
 One typed settings object from environment variables: `DATABASE_URL`, optional

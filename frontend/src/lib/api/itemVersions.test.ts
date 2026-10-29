@@ -13,6 +13,11 @@ describe('notebook source recovery', () => {
 		expect(source?.id).toBe('old');
 		expect(source?.item.body).toEqual(version.payload.body);
 	});
+	it('does not label an exact discovery candidate as a marked version', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(version)));
+		const source = await loadSource({ kind: 'version', id: 'old', title: 'Same title', provenance: 'preview' });
+		expect(source?.item.sectionKey).toBe('Saved version');
+	});
 	it('uses an explicit latest-saved door only for item-level attachments', async () => {
 		const fetch = vi.fn().mockResolvedValue(Response.json(version)); vi.stubGlobal('fetch', fetch);
 		expect((await loadSource({ kind: 'item', id: 'item', title: 'Same title' }))?.id).toBe('old');

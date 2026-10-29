@@ -56,7 +56,9 @@ const ARTICLE_TITLE = 'Town approves Main Street bike corridor after two-year de
 const OLD_VERSION = '11111111-1111-4111-8111-111111111111';
 const NEW_VERSION = '22222222-2222-4222-8222-222222222222';
 const RIVER_VERSION = '33333333-3333-4333-8333-333333333333';
-const latestVersions = new Map([['town-article', NEW_VERSION], ['river-article', RIVER_VERSION]]);
+const FOREST_VERSION = '44444444-4444-4444-8444-444444444444';
+const WETLAND_VERSION = '55555555-5555-4555-8555-555555555555';
+const latestVersions = new Map([['town-article', NEW_VERSION], ['river-article', RIVER_VERSION], ['forest-article', FOREST_VERSION], ['wetland-article', WETLAND_VERSION]]);
 const savedVersion = (id, body) => ({ item_version_id: id, item_id: 'town-article', type: 'article', title: ARTICLE_TITLE, url: null, published_at: null, payload: { body } });
 const savedVersions = new Map([
 	[OLD_VERSION, savedVersion(OLD_VERSION, [
@@ -67,8 +69,24 @@ const savedVersions = new Map([
 		{ kind: 'code', text: 'first line\nsecond line' }
 	])],
 	[NEW_VERSION, savedVersion(NEW_VERSION, [{ kind: 'paragraph', text: 'Revised saved wording.' }])],
-	[RIVER_VERSION, { ...savedVersion(RIVER_VERSION, [{ kind: 'paragraph', text: 'The river path is open.' }]), item_id: 'river-article', title: 'The river path' }]
+	[RIVER_VERSION, { ...savedVersion(RIVER_VERSION, [{ kind: 'paragraph', text: 'The river path is open.' }]), item_id: 'river-article', title: 'The river path' }],
+	[FOREST_VERSION, { ...savedVersion(FOREST_VERSION, [{ kind: 'paragraph', text: 'Forest ecosystem recovery takes time.' }]), item_id: 'forest-article', title: 'Forest recovery' }],
+	[WETLAND_VERSION, { ...savedVersion(WETLAND_VERSION, [{ kind: 'paragraph', text: 'Wetland ecosystem recovery supports wildlife.' }]), item_id: 'wetland-article', title: 'Wetland recovery' }]
 ]);
+// The saved pool exists independently of edition placements and note relationships.
+const catalog = [
+	['forest-article', 'Woodland Journal', '2026-10-20T10:00:00Z'],
+	['wetland-article', 'Water Review', '2026-10-19T10:00:00Z'],
+	['town-article', 'Town Gazette', '2026-10-18T10:00:00Z'],
+	['river-article', 'River Dispatch', '2026-10-17T10:00:00Z']
+];
+for (let n = 0; n < 22; n++) {
+	const id = `archive-${n}`;
+	const version = `archive-version-${n}`;
+	latestVersions.set(id, version);
+	savedVersions.set(version, { ...savedVersion(version, [{ kind: 'paragraph', text: `Archive reading ${n}.` }]), item_id: id, title: `Archive reading ${n}` });
+	catalog.push([id, 'Archive Press', '2026-01-01T10:00:00Z']);
+}
 const initialAnnotation = { id: 'mark-1', item_version_id: OLD_VERSION, block_index: 0, start_offset: 0, end_offset: MARK_QUOTES['mark-1'].length, quote: MARK_QUOTES['mark-1'], colour: 'amber', note: 'A saved comment.' };
 const annotations = new Map();
 let annotationSeq = 0;
@@ -232,6 +250,29 @@ const server = http.createServer(async (req, res) => {
 			if (url.searchParams.get('only_if_unset') !== 'true' || !notebookPreferences.has(user_id)) notebookPreferences.set(user_id, body);
 			return send(res, 200, { user_id, saved: true, preferences: notebookPreferences.get(user_id) });
 		}
+	}
+	if (url.pathname === '/v1/items/search' && req.method === 'POST') {
+		const body = await readJson(req);
+		if (!body || typeof body.query !== 'string' || body.query.length > 200 || body.query.trim().split(/\s+/).filter(Boolean).length > 12 || !Number.isInteger(body.limit) || body.limit < 1 || body.limit > 50) return send(res, 422, { code: 'validation_error' });
+		const query = body.query.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+		let offset = 0;
+		if (body.cursor) {
+			try {
+				const cursor = JSON.parse(Buffer.from(body.cursor, 'base64url').toString());
+				if (cursor.query !== query || !Number.isInteger(cursor.offset) || cursor.offset < 0) throw new Error();
+				offset = cursor.offset;
+			} catch { return send(res, 400, { code: 'invalid_cursor' }); }
+		}
+		const matches = catalog.filter(([id, name]) => {
+			const version = savedVersions.get(latestVersions.get(id));
+			const text = [version.title, name, version.payload.summary, ...version.payload.body.flatMap(block => [block.text, ...(block.items ?? [])])].filter(value => typeof value === 'string').join(' ').toLocaleLowerCase();
+			return query.split(' ').filter(Boolean).every(term => text.includes(term));
+		});
+		const rows = matches.slice(offset, offset + body.limit);
+		return send(res, 200, { items: rows.map(([id, name, fetched]) => {
+			const version = savedVersions.get(latestVersions.get(id));
+			return { item_id: id, item_version_id: version.item_version_id, source_id: name, source_name: name, type: version.type, title: version.title, url: version.url, published_at: version.published_at, fetched_at: fetched };
+		}), next_cursor: offset + rows.length < matches.length ? Buffer.from(JSON.stringify({ query, offset: offset + rows.length })).toString('base64url') : null });
 	}
 	const exactVersion = url.pathname.match(/^\/v1\/item-versions\/([^/]+)$/);
 	const latestVersion = url.pathname.match(/^\/v1\/items\/([^/]+)\/latest-version$/);

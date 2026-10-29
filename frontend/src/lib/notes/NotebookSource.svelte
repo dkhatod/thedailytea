@@ -5,7 +5,7 @@
 	import SourceReader from '../studies/notebook/SourceReader.svelte';
 	import type { SourceDraft } from '../studies/notebook/sourceDraft';
 
-	let { identity, sourceDraft, onClose, onDeleted, onPopOut }: { identity: SourceIdentity; sourceDraft: (versionId: string) => SourceDraft; onClose: () => void; onDeleted?: () => void; onPopOut?: () => void } = $props();
+	let { identity, sourceDraft, onClose, onDeleted, onPopOut, backLabel = 'Back to sources' }: { identity: SourceIdentity; sourceDraft: (versionId: string) => SourceDraft; onClose: () => void; onDeleted?: () => void; onPopOut?: () => void; backLabel?: string } = $props();
 	let source = $state.raw<NotebookSource | null>(null);
 	let marks = $state.raw<Mark[]>([]);
 	let draft = $state.raw<SourceDraft | null>(null);
@@ -85,7 +85,7 @@
 </script>
 
 <div class="saved-source">
-	<div class="source-navigation"><button class="quiet" onclick={onClose}>Back to sources</button></div>
+	<div class="source-navigation"><button class="quiet" onclick={onClose}>{backLabel}</button></div>
 	{#if loading}<p class="source-message" role="status">Loading saved source…</p>
 	{:else if loadProblem}<div class="source-message" role="status"><p>{loadProblem}</p><button class="quiet" onclick={() => revision++}>Retry source</button></div>
 	{:else if source && draft}
