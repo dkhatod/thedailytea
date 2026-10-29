@@ -200,6 +200,10 @@
 	// Which notes are open as tabs, and how the reader walked between them. The study
 	// keeps both; a notebook that forgets where you were reads as a viewer, not a desk.
 	let openKeys = $state<string[]>([]);
+	let dragging = $state<string | null>(null);
+	let dragOriginal: string[] = [];
+	let dragCommitted = false;
+	let tabAnnouncement = $state('');
 	let past = $state<string[]>([]);
 	let future = $state<string[]>([]);
 	/** An open `[[` and the words typed after it, or null. */
@@ -419,8 +423,55 @@
 		document.querySelector<HTMLButtonElement>('.note-tabs [aria-selected="true"]')?.focus();
 	}
 
+	function moveTab(key: string, target: number): void {
+		const from = tabs.indexOf(key);
+		if (from < 0 || target < 0 || target >= tabs.length || from === target) return;
+		const next = [...tabs];
+		next.splice(from, 1);
+		next.splice(target, 0, key);
+		openKeys = next;
+	}
+
+	function startTabDrag(event: DragEvent, key: string): void {
+		if (!(event.target instanceof Element) || event.target.closest('.tab-close') || !event.dataTransfer) {
+			event.preventDefault();
+			return;
+		}
+		dragging = key;
+		dragOriginal = [...tabs];
+		dragCommitted = false;
+		event.dataTransfer.effectAllowed = 'move';
+		event.dataTransfer.setData('text/plain', key);
+	}
+
+	function hoverTab(event: DragEvent, key: string): void {
+		if (!dragging || !event.dataTransfer || !tabs.includes(dragging)) return;
+		event.preventDefault();
+		event.dataTransfer.dropEffect = 'move';
+		moveTab(dragging, tabs.indexOf(key));
+	}
+
+	function finishTabDrag(): void {
+		if (dragging && !dragCommitted) {
+			const current = tabs;
+			openKeys = [...dragOriginal.filter((key) => current.includes(key)), ...current.filter((key) => !dragOriginal.includes(key))];
+		}
+		dragging = null;
+	}
+
 	function tabKeys(event: KeyboardEvent, key: string): void {
-		if (event.altKey || event.ctrlKey || event.metaKey) return;
+		if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+			event.preventDefault();
+			const target = tabs.indexOf(key) + (event.key === 'ArrowLeft' ? -1 : 1);
+			if (target >= 0 && target < tabs.length) {
+				const tab = event.currentTarget as HTMLElement;
+				moveTab(key, target);
+				tabAnnouncement = `${notes.find((note) => note.key === key)?.title || 'Untitled note'} moved to position ${target + 1} of ${tabs.length}.`;
+				void tick().then(() => tab.focus());
+			}
+			return;
+		}
+		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 		const index = tabs.indexOf(key);
 		const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
 			: event.key === 'ArrowLeft' ? Math.max(0, index - 1)
@@ -739,14 +790,19 @@
 							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
 						</button>
 					</div>
-					<div class="note-tabs" role="tablist" aria-label="Open notes">
+					<div class="note-tabs" role="tablist" aria-label="Open notes" aria-describedby="tab-move-help">
+						<span id="tab-move-help" class="sr-only">Drag tabs to rearrange. On a focused tab, press Alt Shift and left or right arrow to move it.</span>
+						<span class="sr-only" role="status" aria-live="polite">{tabAnnouncement}</span>
 						{#each tabs as key (key)}
 							{@const tab = notes.find((note) => note.key === key)}
 							{#if tab}
-								<div class="note-tab" class:active={key === activeKey} role="presentation" oncontextmenu={(event) => openContextMenu(event, key)}>
+								<div class="note-tab" class:active={key === activeKey} class:dragging={key === dragging} role="presentation" oncontextmenu={(event) => openContextMenu(event, key)}
+									draggable="true" ondragstart={(event) => startTabDrag(event, key)} ondragover={(event) => hoverTab(event, key)}
+									ondrop={(event) => { if (dragging && event.dataTransfer?.getData('text/plain') === dragging) { event.preventDefault(); dragCommitted = true; } }} ondragend={finishTabDrag}>
 									<button
 										role="tab"
 										aria-selected={key === activeKey}
+										title="Drag to rearrange; Alt Shift + arrow moves this tab"
 										tabindex={key === activeKey ? 0 : -1}
 										onkeydown={(event) => tabKeys(event, key)}
 										onclick={() => open(key)}
@@ -953,6 +1009,7 @@
 	@media (hover: none), (pointer: coarse) { .writing-sources button { min-height: 44px; } }
 	.writing-document { width: 100%; max-width: var(--notebook-page-width); margin-inline: auto; }
 	.writing-document > h1 { margin: 0 0 24px; font: 600 clamp(27px, 2.6vw, 42px)/1.14 var(--notebook-writing-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
+	.note-tab.dragging { opacity: 0.55; }
 	.writing-document .editable-title { font-family: var(--notebook-writing-font); }
 	.notebook-study .library-row .library-note { padding-inline-end: 80px; }
 	.reference-jump.note-actions { right: 39px; font: 18px/1 system-ui, sans-serif; }
