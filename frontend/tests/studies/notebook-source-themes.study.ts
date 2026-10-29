@@ -64,16 +64,16 @@ for (const palette of ['Paper', 'Sepia', 'Slate']) {
       await expect(page.locator('.split-reader')).toHaveAttribute('data-intensity', intensity.toLowerCase());
       for (const colour of colours) {
         const mark = page.locator(`.split-body mark[data-colour="${colour}"]`);
-        const text = mark.locator('button');
-        expect(await contrast(text), `${palette}/${intensity}/${colour}`).toBeGreaterThanOrEqual(4.5);
+        const action = mark.locator('..');
+        expect(await contrast(mark), `${palette}/${intensity}/${colour}`).toBeGreaterThanOrEqual(4.5);
         if (intensity === 'Quiet') {
           await expect(mark).toHaveCSS('border-bottom-width', '2px');
           expect(await contrast(mark, 'border-bottom-color'), `${palette}/${colour}/quiet indicator`).toBeGreaterThanOrEqual(3);
         }
-        await text.hover({ force: true });
-        expect(await contrast(text), `${palette}/${intensity}/${colour}/hover`).toBeGreaterThanOrEqual(4.5);
+        await action.hover({ force: true });
+        expect(await contrast(mark), `${palette}/${intensity}/${colour}/hover`).toBeGreaterThanOrEqual(4.5);
         await mark.evaluate(node => node.classList.add('flash'));
-        expect(await contrast(text), `${palette}/${intensity}/${colour}/flash`).toBeGreaterThanOrEqual(4.5);
+        expect(await contrast(mark), `${palette}/${intensity}/${colour}/flash`).toBeGreaterThanOrEqual(4.5);
         await mark.evaluate(node => node.classList.remove('flash'));
       }
     }

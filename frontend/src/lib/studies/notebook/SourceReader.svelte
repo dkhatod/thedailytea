@@ -260,14 +260,11 @@
 				<svelte:element this={block.kind === 'heading' ? 'h3' : block.kind === 'code' ? 'pre' : 'p'} data-block-index={index} tabindex="0" aria-keyshortcuts="H N" class={block.kind === 'quote' ? 'quote' : ''}>
 					{#each segmentBlock(block.text, marks.filter((m) => m.blockIndex === index)) as segment, i (i)}
 						{#if segment.markId}
-							<mark data-mark-id={segment.markId} data-colour={segment.colour} class:commented={!!marks.find((m) => m.id === segment.markId)?.note} class:flash={flashId === segment.markId}
-								><button
-									class="mark-text"
-									aria-label={marks.find((m) => m.id === segment.markId)?.note ? 'Open comment' : 'Open highlight'}
-									onclick={() => reveal(marks.find((m) => m.id === segment.markId)!)}
-								>{segment.text}</button
-								></mark
-							>
+							<button
+								class="mark-text"
+								aria-label={marks.find((m) => m.id === segment.markId)?.note ? 'Open comment' : 'Open highlight'}
+								onclick={() => reveal(marks.find((m) => m.id === segment.markId)!)}
+							><mark data-mark-id={segment.markId} data-colour={segment.colour} class:commented={!!marks.find((m) => m.id === segment.markId)?.note} class:flash={flashId === segment.markId}>{segment.text}</mark></button>
 						{:else}{segment.text}{/if}
 					{/each}
 				</svelte:element>
