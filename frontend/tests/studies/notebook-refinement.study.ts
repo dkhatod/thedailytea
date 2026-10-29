@@ -54,6 +54,45 @@ async function openWorking(page: Page) {
   await expect(page.locator('#writing-title')).toHaveValue('Working note');
 }
 
+test('shortcut study routes focused editor keys without changing writing', async ({ page }) => {
+  await openWorking(page);
+  const writing = editor(page);
+  await writing.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  const body = await writing.innerText();
+  for (const modifier of ['Control', 'Meta']) {
+    for (const [key, name] of [['o', 'Switch to a note'], ['k', 'Search all notes'], ['Shift+p', 'Search notes and commands']]) {
+      await writing.focus();
+      await page.keyboard.press('ControlOrMeta+Home');
+      await expect(writing).toBeFocused();
+      await page.keyboard.press(`${modifier}+${key}`);
+      await expect(page.getByRole(key === 'k' ? 'searchbox' : 'combobox', { name })).toBeFocused();
+      await expect(writing).toHaveText(body);
+      if (key !== 'k') await page.keyboard.press('Escape');
+    }
+  }
+});
+
+test('shortcut study command, quick switch and creation use the selected action', async ({ page }) => {
+  await openWorking(page);
+  await page.keyboard.press('Control+o');
+  const field = page.getByRole('combobox', { name: 'Switch to a note' });
+  await field.fill('Reading MOC');
+  await field.press('Enter');
+  await expect(page.locator('#writing-title')).toHaveValue('Reading MOC');
+  await page.keyboard.press('Control+o');
+  await field.fill('Fresh study thought');
+  await field.press('Enter');
+  await expect(page.locator('#writing-title')).toHaveValue('Fresh study thought');
+  await page.keyboard.press('Control+Shift+p');
+  const command = page.getByRole('combobox', { name: 'Search notes and commands' });
+  await command.fill('Working note');
+  await command.press('Enter');
+  await expect(page.locator('#writing-title')).toHaveValue('Working note');
+  await page.keyboard.press('Control+k');
+  await expect(library(page).getByRole('searchbox')).toBeFocused();
+});
+
 test('reader empty state offers plain New note and creates editable article writing', async ({ page }) => {
   const start = page.locator('.start-writing');
   await expect(start.locator('.eyebrow')).toHaveCount(0);

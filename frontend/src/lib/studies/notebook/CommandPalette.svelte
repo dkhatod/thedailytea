@@ -1,11 +1,10 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import type { StudyNote } from './model';
+	import { sameTitle, type StudyNote } from './model';
 
 	/**
-	 * One field for everything: notes, operators and commands. It replaces
-	 * hunting through panels, so the chrome stays out of the way. Not a second
-	 * search engine — it runs the same query as the library.
+	 * Switch notes by title or find commands here. The full library search has
+	 * its own richer query grammar for tags, properties and operators.
 	 */
 	let {
 		open = false,
@@ -21,7 +20,7 @@
 		mode?: 'all' | 'notes';
 		notes: StudyNote[];
 		commands: { label: string; hint?: string; run: () => void }[];
-		onClose: () => void;
+		onClose: (accepted?: boolean) => void;
 		onOpenNote: (id: string) => void;
 		onCreate?: (title: string) => void;
 	} = $props();
@@ -29,10 +28,12 @@
 	let query = $state('');
 	let index = $state(0);
 	let field = $state<HTMLInputElement>();
+	let panel = $state<HTMLDivElement>();
 
 	type Item = { key: string; label: string; hint: string; run: () => void };
 	const items = $derived.by<Item[]>(() => {
-		const q = query.trim().toLocaleLowerCase();
+		const title = query.trim().replace(/\s+/g, ' ');
+		const q = title.normalize('NFKC').toLocaleLowerCase();
 		const noteItems: Item[] = notes.map((note) => ({
 			key: `note:${note.id}`,
 			label: note.title,
@@ -45,14 +46,20 @@
 			hint: command.hint ?? 'Command',
 			run: command.run
 		}));
-		const all = [...commandItems, ...noteItems];
-		const filtered = q ? all.filter((item) => `${item.label} ${item.hint}`.toLocaleLowerCase().includes(q)) : all;
-		if (mode === 'notes' && query.trim() && onCreate && !notes.some((note) => note.title.toLocaleLowerCase() === q)) {
-			filtered.unshift({
+		const all = mode === 'notes' ? noteItems : [...commandItems, ...noteItems];
+		const filtered = q ? all.filter((item) => (mode === 'notes' ? item.label : `${item.label} ${item.hint}`).normalize('NFKC').replace(/\s+/g, ' ').toLocaleLowerCase().includes(q)) : all;
+		if (mode === 'notes' && title && title.length <= 200 && onCreate && !notes.some((note) => sameTitle(note.title, title))) {
+			filtered.push({
 				key: 'create',
-				label: `Create “${query.trim()}”`,
+				label: `Create “${title}”`,
 				hint: 'New note',
-				run: () => onCreate(query.trim())
+				run: () => {
+					const current = query.trim().replace(/\s+/g, ' ');
+					if (!current || current.length > 200) return;
+					const duplicate = notes.find((note) => sameTitle(note.title, current));
+					if (duplicate) onOpenNote(duplicate.id);
+					else onCreate(current);
+				}
 			});
 		}
 		return filtered;
@@ -60,38 +67,57 @@
 
 	$effect(() => {
 		if (!open) return;
+		mode; // A switch while open starts a fresh search.
 		query = '';
 		index = 0;
 		void tick().then(() => field?.focus());
 	});
 
+	$effect(() => {
+		if (index >= items.length) index = Math.max(0, items.length - 1);
+	});
+
+	function revealSelection() {
+		void tick().then(() => panel?.querySelector<HTMLElement>(`#palette-${index}`)?.scrollIntoView({ block: 'nearest' }));
+	}
+
 	function move(delta: number) {
 		if (!items.length) return;
 		index = (index + delta + items.length) % items.length;
+		revealSelection();
 	}
 
 	function run(item: Item | undefined) {
 		if (!item) return;
+		onClose(true);
 		item.run();
-		onClose();
 	}
 
 	function keydown(event: KeyboardEvent) {
-		if (event.key === 'ArrowDown') { event.preventDefault(); move(1); }
+		if (event.isComposing || event.keyCode === 229) return;
+		if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
+		if (event.target !== field && event.key !== 'Tab') return;
+		if (event.key === 'Tab') {
+			const focusable = [...(panel?.querySelectorAll<HTMLElement>('input, button:not([disabled])') ?? [])];
+			const current = focusable.indexOf(document.activeElement as HTMLElement);
+			if (focusable.length) {
+				event.preventDefault();
+				focusable[(current + (event.shiftKey ? -1 : 1) + focusable.length) % focusable.length]?.focus();
+			}
+		} else if (event.key === 'ArrowDown') { event.preventDefault(); move(1); }
 		else if (event.key === 'ArrowUp') { event.preventDefault(); move(-1); }
 		else if (event.key === 'Enter') { event.preventDefault(); run(items[index]); }
-		else if (event.key === 'Escape') { event.preventDefault(); onClose(); }
 	}
 </script>
 
 {#if open}
-	<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
-		<button class="palette-scrim" tabindex="-1" aria-label="Close command palette" onclick={onClose}></button>
-		<div class="palette-panel">
+	<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette" tabindex="-1" onkeydown={keydown}>
+		<button class="palette-scrim" tabindex="-1" aria-label="Close command palette" onclick={() => onClose()}></button>
+		<div class="palette-panel" bind:this={panel}>
 			<input
 				bind:this={field}
 				bind:value={query}
-				onkeydown={keydown}
+				oninput={() => { index = 0; revealSelection(); }}
 				aria-label={mode === 'notes' ? 'Switch to a note' : 'Search notes and commands'}
 				placeholder={mode === 'notes' ? 'Go to a note, or type a new name…' : 'Search notes, or type a command…'}
 				autocomplete="off"
@@ -103,7 +129,7 @@
 			<ul id="palette-list" role="listbox" aria-label="Results">
 				{#each items as item, i (item.key)}
 					<li id="palette-{i}" role="option" aria-selected={i === index} class:chosen={i === index}>
-						<button type="button" onclick={() => run(item)} onpointerenter={() => (index = i)}>
+						<button type="button" onclick={() => run(items.find((candidate) => candidate.key === item.key))} onpointerenter={() => (index = i)}>
 							<span>{item.label}</span>
 							<small>{item.hint}</small>
 						</button>

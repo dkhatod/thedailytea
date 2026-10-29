@@ -44,7 +44,7 @@
 		/** Where the reader came from. Absent in hosts that are not the paper. */
 		backHref?: string | null;
 		onSelect: (key: string) => void;
-		onCreate: () => void;
+		onCreate: (title?: string) => void;
 		onDelete: (key: string) => void;
 		onChange: (key: string, patch: { title?: string; body?: string }) => void;
 		onKeepMark?: (highlightId: string) => Promise<boolean>;
@@ -95,6 +95,7 @@
 	let rendered = $state(false);
 	let readingTarget: string | null = null;
 	let paletteOpen = $state(false);
+	let paletteMode = $state<'all' | 'notes'>('all');
 	let paletteReturnFocus: HTMLElement | null = null;
 	let editor = $state<NoteEditorHandle>();
 	let margin = $state<NotebookMargin>();
@@ -178,15 +179,17 @@
 		document.getElementById('writing-title')?.focus();
 	}
 
-	function createNote(): void {
+	function createNote(title?: string): void {
 		referenceTrail = null;
-		onCreate();
+		onCreate(title);
 		if (libraryOverlay) libraryOpen = false;
+		if (marginOverlay) marginOpen = false;
 		void focusWriting();
 	}
 
-	async function closePalette(): Promise<void> {
+	async function closePalette(accepted = false): Promise<void> {
 		paletteOpen = false;
+		if (accepted) { paletteReturnFocus = null; return; }
 		await tick();
 		if (paletteReturnFocus?.isConnected && !paletteReturnFocus.closest('[inert]')) paletteReturnFocus.focus();
 		else void focusWriting();
@@ -557,7 +560,26 @@
 		target.addEventListener('pointercancel', end);
 	}
 
-	/** ⌘K, or Ctrl-K, opens the palette: one field for notes and commands. */
+	/** Capture only notebook shortcuts before editor keymaps can edit the note. */
+	function onWindowShortcut(event: KeyboardEvent): void {
+		if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.getModifierState('AltGraph')) return;
+		if (!(event.metaKey || event.ctrlKey)) return;
+		const key = event.key.toLowerCase();
+		if (key === 'k' && !event.shiftKey) {
+			event.preventDefault();
+			paletteOpen = false;
+			paletteReturnFocus = null;
+			libraryOpen = true;
+			if (marginOverlay) marginOpen = false;
+			void tick().then(() => searchInput?.focus());
+		} else if ((key === 'p' && event.shiftKey) || (key === 'o' && !event.shiftKey)) {
+			event.preventDefault();
+			if (!paletteOpen) paletteReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+			paletteMode = key === 'o' ? 'notes' : 'all';
+			paletteOpen = true;
+		}
+	}
+
 	function onWindowKeydown(event: KeyboardEvent): void {
 		// The palette/editor owns keys it handled; Escape dismisses only one layer.
 		if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
@@ -573,11 +595,6 @@
 			} else if (marginOpen && margin?.handleEscape(event)) { event.preventDefault(); return; }
 			else if (marginOpen && marginOverlay) void closePane('margin');
 			else if (libraryOpen && libraryOverlay) void closePane('library');
-		}
-		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-			event.preventDefault();
-			if (!paletteOpen) paletteReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-			paletteOpen = true;
 		}
 	}
 
@@ -624,7 +641,7 @@
 	}
 </script>
 
-<svelte:window bind:innerWidth={viewportWidth} onkeydown={onWindowKeydown} onpointerdown={(event) => { pointerSelecting = true; closeViewMenu(event); }} onpointerup={() => { pointerSelecting = false; setTimeout(flushPendingTitle, 0); }} onpointercancel={() => { settleSearchFocus(); flushPendingTitle(); }} onclick={() => { settleSearchFocus(); flushPendingTitle(); }} />
+<svelte:window bind:innerWidth={viewportWidth} onkeydowncapture={onWindowShortcut} onkeydown={onWindowKeydown} onpointerdown={(event) => { pointerSelecting = true; closeViewMenu(event); }} onpointerup={() => { pointerSelecting = false; setTimeout(flushPendingTitle, 0); }} onpointercancel={() => { settleSearchFocus(); flushPendingTitle(); }} onclick={() => { settleSearchFocus(); flushPendingTitle(); }} />
 
 <div
 	class="notebook-study"
@@ -747,7 +764,7 @@
 				</label>
 			</div>
 			{#if actionProblem}<p class="search-error" role="alert">{actionProblem}</p>{/if}
-			<button class="new-note" aria-label="New note" onclick={createNote}>＋ New note</button>
+			<button class="new-note" aria-label="New note" onclick={() => createNote()}>＋ New note</button>
 			<div class="library-list">
 				{#each visible as note (note.key)}
 					<div class="library-row" class:selected={note.key === activeKey} role="presentation" oncontextmenu={(event) => openContextMenu(event, note.key)}>
@@ -819,7 +836,7 @@
 								</div>
 							{/if}
 						{/each}
-						<button class="note-tab-add" aria-label="New note" title="New note" onclick={createNote}
+						<button class="note-tab-add" aria-label="New note" title="New note" onclick={() => createNote()}
 							>＋</button
 						>
 					</div>
@@ -982,9 +999,10 @@
 
 	<CommandPalette
 		open={paletteOpen}
+		mode={paletteMode}
 		notes={studyNotes}
 		commands={[
-			{ label: 'New note', hint: 'Command', run: createNote },
+			{ label: 'New note', hint: 'Command', run: () => createNote() },
 			{ label: libraryOpen ? 'Hide notes library' : 'Show notes library', hint: 'Panel', run: toggleLibrary },
 			{ label: marginOpen ? 'Hide reference margin' : 'Show reference margin', hint: 'Panel', run: toggleMargin },
 			...(preferences.ready ? [
@@ -996,7 +1014,8 @@
 			{ label: rendered ? 'Edit the note' : 'Read the note', hint: 'Command', run: () => (rendered = !rendered) }
 		]}
 		onClose={closePalette}
-		onOpenNote={open}
+		onOpenNote={(key) => { open(key); if (marginOverlay) marginOpen = false; void focusWriting(); }}
+		onCreate={createNote}
 	/>
 </div>
 

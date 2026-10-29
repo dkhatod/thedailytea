@@ -88,8 +88,8 @@
 		activeKey = key;
 	}
 
-	function create(): void {
-		const draft = store.create();
+	function create(title?: string): void {
+		const draft = store.create(title);
 		activeKey = draft.key;
 	}
 
