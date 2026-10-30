@@ -167,3 +167,76 @@ async def test_onboarding_rejects_unapproved_catalog_override(
         "/v1/onboarding", json={"skip_setup": True, "sources": ["politics.example"]}
     )
     assert response.status_code == 422
+
+
+async def _source_names(api: httpx.AsyncClient, profile_id: str) -> list[str]:
+    return [s["name"] for s in (await api.get(f"/v1/profiles/{profile_id}/sources")).json()]
+
+
+async def test_setup_opens_on_the_default_paper_with_the_starters_already_followed(
+    api: httpx.AsyncClient, session: AsyncSession, users: list[str]
+) -> None:
+    user_id = await sign_up(api, users)
+
+    r = await api.get("/v1/onboarding/paper")
+    assert r.status_code == 200, r.text
+    profile_id = r.json()["profile_id"]
+    assert len(await _source_names(api, profile_id)) == 6
+
+    # Opening it builds nothing: no job, and the user is not onboarded yet.
+    jobs = await session.execute(
+        text("SELECT count(*) FROM jobs WHERE user_id = :u"), {"u": user_id}
+    )
+    assert jobs.scalar_one() == 0
+    onboarded = await session.execute(
+        text("SELECT onboarded_at FROM users WHERE id = :u"), {"u": user_id}
+    )
+    assert onboarded.scalar_one() is None
+
+    # Again: the same paper, the same six.
+    again = await api.get("/v1/onboarding/paper")
+    assert again.json()["profile_id"] == profile_id
+    assert len(await _source_names(api, profile_id)) == 6
+
+
+async def test_a_starter_removed_during_setup_stays_removed(
+    api: httpx.AsyncClient, session: AsyncSession, users: list[str]
+) -> None:
+    user_id = await sign_up(api, users)
+    profile_id = (await api.get("/v1/onboarding/paper")).json()["profile_id"]
+    listed = (await api.get(f"/v1/profiles/{profile_id}/sources")).json()
+    doomed = next(s for s in listed if s["name"] == "Doomberg")
+    assert (await api.delete(f"/v1/sources/{doomed['id']}")).status_code == 204
+
+    # Coming back to setup, or building the paper, does not bring it back.
+    assert (await api.get("/v1/onboarding/paper")).status_code == 200
+    assert "Doomberg" not in await _source_names(api, profile_id)
+
+    built = await api.post("/v1/onboarding", json={"skip_setup": True})
+    assert built.status_code == 202, built.text
+    assert built.json()["profile_id"] == profile_id
+    names = await _source_names(api, profile_id)
+    assert len(names) == 5
+    assert "Doomberg" not in names
+    onboarded = await session.execute(
+        text("SELECT onboarded_at FROM users WHERE id = :u"), {"u": user_id}
+    )
+    assert onboarded.scalar_one() is not None
+
+
+async def test_a_source_added_during_setup_is_in_the_paper_that_gets_built(
+    api: httpx.AsyncClient, users: list[str]
+) -> None:
+    await sign_up(api, users)
+    profile_id = (await api.get("/v1/onboarding/paper")).json()["profile_id"]
+    added = await api.post("/v1/sources/feed", json={"url": "https://hnrss.org/frontpage"})
+    assert added.status_code == 201, added.text
+
+    await api.post("/v1/onboarding", json={"skip_setup": True})
+    names = await _source_names(api, profile_id)
+    assert len(names) == 7
+    assert "hnrss" in names
+
+
+async def test_setup_paper_requires_authentication(api: httpx.AsyncClient) -> None:
+    assert (await api.get("/v1/onboarding/paper")).status_code == 401
