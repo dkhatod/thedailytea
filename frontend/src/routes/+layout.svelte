@@ -50,12 +50,14 @@
 
 	/* Reserve space inside the route surface so its background also paints
 	   behind the transparent masthead, including Home's weather effects. */
-	.app-content:has(> :global(.newsstand, .archive, .profile-desk)) {
+	.app-content:has(> :global(.newsstand, .archive, .profile-desk, .sources-desk, .paper-screen)) {
 		padding-top: 0;
 	}
 
 	.app-content > :global(.newsstand),
-	.app-content > :global(.archive) {
+	.app-content > :global(.archive),
+	.app-content > :global(.sources-desk),
+	.app-content > :global(.paper-screen) {
 		padding-top: var(--masthead-space);
 	}
 

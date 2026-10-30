@@ -10,12 +10,14 @@ const SOURCE: Source = {
 	alias: 'platformer',
 	name: 'Platformer',
 	plugin_id: 'rss',
+	tags: ['substack'],
 	feed_url: 'https://platformer.news/feed',
 	health: 'unknown',
 	last_run_status: null,
 	last_run_error: null,
 	last_run_at: null,
-	last_success_at: null
+	last_success_at: null,
+	last_run_items: null
 };
 
 const CATALOG: StarterSource[] = [
@@ -23,6 +25,7 @@ const CATALOG: StarterSource[] = [
 		alias: 'platformer',
 		name: 'Platformer',
 		genre: 'technology',
+		description: 'Technology and the platforms that shape it.',
 		feed_url: 'https://platformer.news/feed'
 	}
 ];
@@ -49,7 +52,7 @@ describe('setup, before the first edition', () => {
 		expect(body).toContain('action="?/addSource"');
 		expect(body).toContain('action="?/removeSource"');
 		expect(body).toContain('action="?/fetchNow"');
-		expect(body).toContain('list="starter-sources"');
+		expect(body).toContain('Paste a link');
 	});
 
 	it('builds the first edition from a single button', () => {

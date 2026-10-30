@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { buttonClass, labelClass, linkClass } from '#lib';
 	import SourceManager from '../../lib/paper/SourceManager.svelte';
-	import { readerPath, settingsPath } from '../../lib/paper/routes';
+	import { readerPath } from '../../lib/paper/routes';
 	import type { PaperOverview } from '../../lib/paper/types';
 
 	/**
@@ -43,102 +42,196 @@
 	const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' });
 </script>
 
-<main class="paper-screen font-serif">
-<div class="paper-card">
-	<header class="border-b-4 border-double border-(--pp-ink) pb-5 text-center">
-		<h1 class="font-display text-4xl font-black tracking-tight">
-			{data.paper?.name ?? 'Your paper'}
-		</h1>
-	</header>
+<main class="sources-desk font-serif">
+	<div class="wrap">
+		<header class="head">
+			<div>
+				<p class="eyebrow">{data.paper?.name ?? 'Your paper'}</p>
+				<h1>Your sources</h1>
+			</div>
 
-
-	{#if data.paper}
-		<p class="mt-3 text-right text-sm">
-			<a href={settingsPath(data.paper.id)} class={linkClass}>Schedule and settings</a>
-		</p>
-	{/if}
-
-	{#if data.error}
-		<p role="alert" class="mt-8 rounded-md border border-(--pp-red) p-3 text-(--pp-red)">
-			{data.error}
-		</p>
-	{:else}
-		<section aria-labelledby="controls" class="mt-6">
-			<h2 id="controls" class="sr-only">Paper controls</h2>
-
-			<form method="POST" action="/sources?/generate" class="flex flex-col justify-end gap-2">
-				<p class={labelClass}>Generate now</p>
-				<button disabled={working} class={buttonClass}>
-					{working ? 'Composing your paper…' : 'Generate my paper'}
-				</button>
-				{#if working}
-					<p role="status" class="text-sm text-(--pp-ink-2)">
-						Fetching your sources and composing. This page updates by itself.
-					</p>
-				{:else if jobFailed}
-					<p role="alert" class="text-sm text-(--pp-red)">
-						Your paper could not be composed. Try again.
-					</p>
-				{:else if generateError}
-					<p role="alert" class="text-sm text-(--pp-red)">{generateError.message}</p>
-				{/if}
-			</form>
-		</section>
-
-		<SourceManager
-			sources={data.sources}
-			catalog={data.catalog}
-			{form}
-			actionPath="/sources"
-			{onsettings}
-			{onsettingsdown}
-			{onsettinghover}
-			{onsettinghoverleave}
-		/>
-
-		<section aria-labelledby="latest" class="mt-8">
-			<h2 id="latest" class="border-b border-(--pp-edge-2) pb-2 font-display text-2xl font-bold">
-				Latest edition
-			</h2>
-			{#if data.latest}
-				<p class="mt-2 text-sm">
-					{#if latestHref}
-						<a class={linkClass} href={latestHref}>No. {data.latest.number}</a>
-					{:else}
-						No. {data.latest.number}
+			{#if !data.error}
+				<form method="POST" action="/sources?/generate" class="generate">
+					<button class="btn" disabled={working}>
+						{working ? 'Composing your paper…' : 'Generate my paper'}
+					</button>
+					{#if working}
+						<p role="status">Fetching your sources and composing. This page updates by itself.</p>
+					{:else if jobFailed}
+						<p role="alert" class="err">Your paper could not be composed. Try again.</p>
+					{:else if generateError}
+						<p role="alert" class="err">{generateError.message}</p>
 					{/if}
-					{#if data.latest.composed_at}
-						· composed {timeFormat.format(new Date(data.latest.composed_at))}
-					{/if}
-					{#if data.latest.item_count !== undefined}
-						· {data.latest.item_count} item{data.latest.item_count === 1 ? '' : 's'}
-					{/if}
-				</p>
-				{#if latestHref}
-					<a class={`${linkClass} mt-1 inline-block text-sm`} href={latestHref}>
-						Read it
-					</a>
-				{/if}
-
-			{:else if !working}
-				<p class="mt-2 text-sm text-(--pp-ink-3)">No editions yet. Generate your paper.</p>
+				</form>
 			{/if}
-		</section>
-	{/if}
+		</header>
 
-	<form
-		method="POST"
-		action="/sources?/logout"
-		class="mt-12 border-t border-(--pp-edge) pt-4 text-center"
-		use:enhance={() => {
-			leaving = true;
-			return async ({ update }) => {
-				await update();
-				leaving = false;
-			};
-		}}
-	>
-		<button disabled={leaving} class={`${linkClass} text-sm`}>Log out</button>
-	</form>
-</div>
+		{#if data.error}
+			<p role="alert" class="banner">{data.error}</p>
+		{:else}
+			<SourceManager
+				sources={data.sources}
+				catalog={data.catalog}
+				{form}
+				actionPath="/sources"
+				showHeading={false}
+				{onsettings}
+				{onsettingsdown}
+				{onsettinghover}
+				{onsettinghoverleave}
+			/>
+
+			<section aria-labelledby="latest" class="latest">
+				<h2 id="latest">Latest edition</h2>
+				{#if data.latest}
+					<p>
+						{#if latestHref}
+							<a class="link" href={latestHref}>No. {data.latest.number}</a>
+						{:else}
+							No. {data.latest.number}
+						{/if}
+						{#if data.latest.composed_at}
+							· composed {timeFormat.format(new Date(data.latest.composed_at))}
+						{/if}
+						{#if data.latest.item_count !== undefined}
+							· {data.latest.item_count} item{data.latest.item_count === 1 ? '' : 's'}
+						{/if}
+					</p>
+					{#if latestHref}
+						<a class="btn ghost" href={latestHref}>Read it</a>
+					{/if}
+				{:else if !working}
+					<p class="quiet">No editions yet. Generate your paper.</p>
+				{/if}
+			</section>
+		{/if}
+
+		<form
+			method="POST"
+			action="/sources?/logout"
+			class="logout"
+			use:enhance={() => {
+				leaving = true;
+				return async ({ update }) => {
+					await update();
+					leaving = false;
+				};
+			}}
+		>
+			<button disabled={leaving} class="link">Log out</button>
+		</form>
+	</div>
 </main>
+
+<style>
+	.wrap {
+		max-width: 62rem;
+		margin: 0 auto;
+		padding: 0 4px 24px;
+		color: #2a1a10;
+	}
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 16px 24px;
+		padding-top: 6px;
+	}
+	.eyebrow {
+		margin: 0 0 6px;
+		font: 600 11px 'Inter', system-ui, sans-serif;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		color: #6b5848;
+	}
+	h1 {
+		margin: 0;
+		font: 800 clamp(34px, 6vw, 48px) / 1.05 'Playfair Display', Georgia, serif;
+	}
+	.generate {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 8px;
+		font-size: 14px;
+		color: #5c4a3d;
+	}
+	.generate p {
+		margin: 0;
+	}
+	.btn {
+		display: inline-block;
+		cursor: pointer;
+		border: 0;
+		border-radius: 6px;
+		background: #3f2417;
+		color: #f6f2ea;
+		padding: 13px 18px;
+		font: 600 11px/1 'Inter', system-ui, sans-serif;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		text-decoration: none;
+		transition: background-color 0.2s;
+	}
+	.btn:hover {
+		background: #8e5f2e;
+	}
+	.btn:disabled {
+		opacity: 0.55;
+		cursor: default;
+	}
+	.btn.ghost {
+		background: transparent;
+		color: #3f2417;
+		border: 1.5px solid #3f2417;
+	}
+	.btn.ghost:hover {
+		background: #3f2417;
+		color: #f6f2ea;
+	}
+	.err {
+		color: #a4472d;
+		font-weight: 700;
+	}
+	.banner {
+		margin-top: 28px;
+		padding: 12px 14px;
+		border: 1px solid #a4472d;
+		border-radius: 8px;
+		color: #a4472d;
+	}
+	.latest {
+		margin-top: 36px;
+		padding-top: 14px;
+		border-top: 1px solid #d9cdb9;
+	}
+	.latest h2 {
+		margin: 0 0 8px;
+		font: 700 24px/1.1 'Playfair Display', Georgia, serif;
+	}
+	.latest p {
+		margin: 0 0 12px;
+		color: #5c4a3d;
+	}
+	.quiet {
+		font-style: italic;
+	}
+	.link {
+		cursor: pointer;
+		border: 0;
+		background: none;
+		padding: 0;
+		font: 600 14px 'Source Serif 4', Georgia, serif;
+		color: #3f2417;
+		text-decoration: underline;
+		text-decoration-color: #8e5f2e;
+		text-underline-offset: 4px;
+	}
+	.logout {
+		margin-top: 40px;
+		padding-top: 14px;
+		border-top: 1px solid #d9cdb9;
+		text-align: center;
+	}
+</style>

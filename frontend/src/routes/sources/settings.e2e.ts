@@ -197,7 +197,8 @@ test('home popup preserves the original DOM, scroll, draft and focus; saves stay
 	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
 	await page.setViewportSize({ width: 540, height: 360 });
 	await page.goto('/sources?job=popup-working');
-	await page.getByLabel('Add', { exact: true }).fill('keep this draft');
+	await page.getByText('Add a source', { exact: true }).click();
+	await page.getByLabel('Paste a link').fill('keep this draft');
 	const trigger = page.locator(`a[href="${path(JS_SOURCE)}"]`);
 	await trigger.scrollIntoViewIfNeeded();
 	await page.evaluate(() => { (window as any).originalHome = document.querySelector('main'); });
@@ -222,7 +223,7 @@ test('home popup preserves the original DOM, scroll, draft and focus; saves stay
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await expect(trigger).toBeFocused();
-	await expect(page.getByLabel('Add', { exact: true })).toHaveValue('keep this draft');
+	await expect(page.getByLabel('Paste a link')).toHaveValue('keep this draft');
 	expect(await page.evaluate(() => scrollY)).toBe(scroll);
 	await expect(page.locator('meta[http-equiv="refresh"]')).toHaveCount(1);
 	const freshRead = page.waitForResponse((response) => response.request().method() === 'GET' && response.url().includes(`/api/sources/${JS_SOURCE}/settings`));
@@ -378,7 +379,8 @@ test('starts the settings read on hover intent; the press opens without a second
 	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
 	await page.goto('/sources');
 	// Wait for hydration before controlling timers: SSR links are visible first.
-	await page.getByLabel('Add', { exact: true }).fill('hover regression');
+	await page.getByText('Add a source', { exact: true }).click();
+	await page.getByLabel('Paste a link').fill('hover regression');
 	await page.clock.install();
 	const gear = page.locator(`a[href="${path(JS_SOURCE)}"]`);
 	let settingsReads = 0;

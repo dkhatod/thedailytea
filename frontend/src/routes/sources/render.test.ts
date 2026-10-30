@@ -10,6 +10,7 @@ const CATALOG: StarterSource[] = [
 		alias: 'platformer',
 		name: 'Platformer',
 		genre: 'technology',
+		description: 'Technology and the platforms that shape it.',
 		feed_url: 'https://platformer.news/feed'
 	}
 ];
@@ -19,12 +20,14 @@ const SOURCE: Source = {
 	alias: 'platformer',
 	name: 'Platformer',
 	plugin_id: 'rss',
+	tags: ['substack'],
 	feed_url: 'https://platformer.news/feed',
 	health: 'ok',
 	last_run_status: 'ok',
 	last_run_error: null,
 	last_run_at: '2026-10-23T10:00:00Z',
-	last_success_at: '2026-10-23T10:00:00Z'
+	last_success_at: '2026-10-23T10:00:00Z',
+	last_run_items: 5
 };
 
 /** The server-rendered HTML of home: what a reader without JavaScript gets. */
@@ -97,6 +100,12 @@ describe('the source manager', () => {
 		expect(body).not.toContain('Last error');
 	});
 
+	it('tells you when a feed reads fine but adds nothing to the paper', () => {
+		const body = html(null, [{ ...SOURCE, last_run_items: 0 }]);
+		expect(body).toContain('No full articles in this feed, so it adds nothing to your paper.');
+		expect(html(null, [SOURCE])).not.toContain('No full articles');
+	});
+
 	it('explains a failure under its row and keeps the last success', () => {
 		const body = html(null, [
 			{
@@ -107,8 +116,9 @@ describe('the source manager', () => {
 			}
 		]);
 		expect(body).toContain('Retrying');
-		expect(body).toContain(
-			'Last error: Timed out. It will be tried again before your next edition.'
+		// The line says when it failed, then why, in plain words.
+		expect(body).toMatch(
+			/Last error \([^)]+\): Timed out\. It will be tried again before your next edition\./
 		);
 	});
 
@@ -118,29 +128,49 @@ describe('the source manager', () => {
 		expect(body).toContain('Editions you already have are not changed.');
 	});
 
-	it('offers a From choice and a searchable Add field with the catalog', () => {
+	it('puts sources in a container per platform', () => {
+		const body = html(null, [SOURCE, { ...SOURCE, id: 's-2', name: 'HN', tags: [] }]);
+		expect(body).toContain('>Substack<');
+		expect(body).toContain('>Website feeds<');
+		expect(body).toContain('1 creator');
+	});
+
+	it('offers a link field and a card for each starter, with no From choice', () => {
 		const body = html(null);
-		expect(body).toContain('<option value="substack"');
-		expect(body).toContain('<option value="feed"');
-		expect(body).toContain('list="starter-sources"');
-		expect(body).toContain('<option value="Platformer">technology</option>');
+		expect(body).toContain('Paste a link');
+		expect(body).toContain('name="source"');
+		expect(body).not.toContain('name="from"');
+		expect(body).toContain('Technology and the platforms that shape it.');
+		expect(body).toContain('Showing 1 source');
+	});
+
+	it('marks a starter the reader already follows as added', () => {
+		const body = html(null, [SOURCE]);
+		expect(body).toContain('>Added<');
 	});
 
 	it('shows the add error and keeps what was typed', () => {
 		const body = html(null, [], {
 			action: 'addSource',
 			message: 'That is not a source we can follow.',
-			from: 'feed',
 			source: 'ftp://nope'
 		});
 		expect(body).toContain('That is not a source we can follow.');
 		expect(body).toContain('value="ftp://nope"');
 	});
 
+	it('says Following for a new add and Already following when nothing changed', () => {
+		const fresh = html(null, [], { action: 'addSource', added: 'Doomberg', already: false });
+		expect(fresh).toMatch(/Following <strong[^>]*>Doomberg<\/strong>/);
+		expect(fresh).not.toContain('Already following');
+		const same = html(null, [], { action: 'addSource', added: 'Doomberg', already: true });
+		expect(same).toMatch(/Already following <strong[^>]*>Doomberg<\/strong>/);
+	});
+
 	it('adds no extra row after a fetch that finished on a healthy source', () => {
 		const body = html(null, [SOURCE], { action: 'fetchNow', id: 's-1', finished: true });
 		expect(body).not.toContain('Still fetching.');
-		expect(body).not.toContain('colspan="4"');
+		expect(body).not.toContain('Last error');
 	});
 
 	it('shows a message under the row whose Fetch now did not finish', () => {

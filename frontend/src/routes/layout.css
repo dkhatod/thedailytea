@@ -59,10 +59,14 @@
 	--pp-red: #b3322b;
 }
 
-.paper-screen {
+.paper-screen,
+.sources-desk {
 	min-height: 100vh;
 	padding: 40px 16px 64px;
-	background: var(--pp-deep);
+	/* The newsstand's own surface, so every page after sign-in shares one paper. */
+	background:
+		radial-gradient(ellipse at 20% 0%, #fffaf0, transparent 60%),
+		radial-gradient(ellipse at 100% 100%, #e9dfcc, transparent 55%), #f6f2ea;
 	color: var(--pp-ink);
 	-webkit-font-smoothing: antialiased;
 }
