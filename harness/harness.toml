@@ -60,6 +60,7 @@ schema      = ["backend/app/repositories/", "backend/migrations/"]
 # The gate the CLI runs before allowing a status change into `gate_statuses`.
 fast          = "make verify-fast"
 full          = "make verify-full"
+docs          = "make verify-docs"
 gate_statuses = ["READY_FOR_REVIEW"]
 
 [digest]

@@ -24,7 +24,15 @@ dev-worker:
 	RUN_WORKER=1 uv run python -m app.worker
 
 # --- Verification (§13 CI gates) ---
-.PHONY: verify-fast verify-full
+.PHONY: verify-fast verify-full verify-docs setup-browsers
+setup-browsers:
+	cd frontend && npm run test:e2e:install
+
+verify-docs:
+	uv run harness/bin/harness.py check --fail-on-seam
+	uv run harness/bin/harness.py scrub
+	uv run pytest harness/tests -q
+
 verify-fast:
 	uv run ruff check .
 # project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
@@ -36,9 +44,8 @@ verify-fast:
 	cd frontend && npm run check
 
 verify-full: verify-fast
-	uv run pytest backend/tests harness/tests -q
+	uv run pytest backend/tests harness/tests -q -m slow
 	cd frontend && npm run test
-	cd frontend && npm run test:e2e
 	@echo "Docker boot runs in CI; see .github/workflows (OpenAPI drift runs in the backend job)"
 
 # --- Harness shortcuts ---

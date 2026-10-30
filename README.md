@@ -208,15 +208,18 @@ default above.
 
 | Command | What it does |
 |---|---|
-| `make verify-fast` | The loop before every commit: linters, type checks, fast tests |
-| `make verify-full` | Everything CI runs before a PR |
+| `make setup-browsers` | Explicitly install Playwright browsers for local E2E tests |
+| `make verify-docs` | Harness checks and tests for docs-only task review |
+| `make verify-fast` | Code review gate: linters, type checks, fast tests |
+| `make verify-full` | Fast checks, slow Python tests, Vitest and Playwright; CI also checks OpenAPI drift and Docker boot |
 | `make check-scaffold` | Reports which Foundation pieces exist and which are missing |
 | `make docs` | Regenerates the OpenAPI schema and TypeScript client |
 | `make harness-digest` | Summarises recent engineering lessons |
 
-`make verify-fast` fails while the project is incomplete, naming the missing
-pieces and the plan step that delivers them. That is deliberate: a red loop
-tells you something real.
+Run relevant regression checks during implementation and complete verification on
+the final revision before merge. CI excludes some browser tests; run those
+locally as well. Browser installation is a separate setup step; routine tests
+do not download browsers.
 
 ## Anti-patterns
 

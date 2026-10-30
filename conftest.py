@@ -10,7 +10,7 @@ collide with either.
 
 import pytest
 
-IDENTITY = "[user]\n\tname = Harness Test\n\temail = harness@test.invalid\n"
+IDENTITY = "[user]\n\tname = Harness Test\n\temail = harness@example.com\n"
 
 
 @pytest.fixture(autouse=True, scope="session")
