@@ -1486,6 +1486,14 @@ def _place_story(
             )
             state.dropped.extend(tail_dropped)
             block_rows = 0
+            if len(state.pages) >= EDITION_PAGES_MAX:
+                # The previous item's tail consumed the paper's ceiling: the
+                # drain stopped at the last page, so there is no page left for
+                # this item. It is cut, not printed; the tail's foot line says
+                # where the rest went. Opening a page here would overflow the
+                # ceiling and fail the contract.
+                state.dropped.append(item.item_version_id)
+                continue
             sheet = state.next_page(letter)
             sheet.col = 0
         cont_rows = (

@@ -33,6 +33,7 @@ from app.composition.page_contract import (
     BRIEF_HEADLINE_LINES,
     BRIEF_ROWS_MAX,
     BRIEF_SOURCE_ROWS,
+    EDITION_PAGES_MAX,
     ROLE_TYPE_PX,
 )
 from app.composition.typography import TypeSpec, lines_of
@@ -551,3 +552,33 @@ def test_filler_rows_are_reserved_in_the_objective() -> None:
     # The bottom strip is the slice-6 filler target; the solve must know it
     # exists so it never treats a 3-6 row gap as a failure.
     assert 3 <= STRIP_ROWS <= 6
+
+
+def test_the_ceiling_cuts_the_next_story_when_a_tail_fills_the_last_page() -> None:
+    # A story's continuation drains to the edition's page ceiling; the next
+    # item in the same block would then need a fresh page. Before the fix that
+    # page was the 25th and failed the page contract; now the item is cut and
+    # the edition prints exactly the ceiling. (compose ceiling regression)
+    #
+    # `first` is a normal story: many short paragraphs, so its tail splits and
+    # drains page by page (a lone block taller than a page would be dropped
+    # whole, not drained). It is long enough that the drain reaches the ceiling.
+    first = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="x",
+        blocks=tuple(
+            {"kind": "paragraph", "text": " ".join(["word"] * 100)} for _ in range(200)
+        ),
+    )
+    second = _item(words=200)
+    plan = _place_one(
+        [_block("story", first, second)],
+        [12],
+        pages=None,
+        masthead=False,
+    )
+    assert plan.page_count == EDITION_PAGES_MAX
+    # The draining story is cut at the ceiling (printed, not dropped); the next
+    # item, which had no page left, is the one that is dropped.
+    assert second.item_version_id in plan.dropped
+    assert first.item_version_id not in plan.dropped

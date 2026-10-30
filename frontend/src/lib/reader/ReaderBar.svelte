@@ -28,6 +28,7 @@
 		onSettings: () => void;
 		/** Present when the reader has a notebook to open. Absent, no link is shown. */
 		notebookHref?: string | null;
+		onNotebook?: () => void;
 		onReturn?: () => void;
 	}
 
@@ -49,6 +50,7 @@
 		onZoom,
 		onSettings,
 		notebookHref = null,
+		onNotebook,
 		onReturn
 	}: Props = $props();
 
@@ -206,7 +208,7 @@
 		<span class="hair" aria-hidden="true"></span>
 
 		{#if notebookHref}
-			<a class="notebook" href={notebookHref} title="Open the notebook">
+			<a class="notebook" href={notebookHref} onclick={onNotebook} title="Open the notebook">
 				{@render notebookIcon()}
 				<span>Notebook</span>
 			</a>

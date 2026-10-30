@@ -28,6 +28,7 @@
 	let composing = false;
 	let live = true;
 	let focusItem: string | null = null;
+	let timer: ReturnType<typeof setTimeout> | undefined;
 	let pendingText = '';
 	let pendingIndex = 0;
 	let pendingHistory: (string | null)[] = [null];
@@ -35,7 +36,7 @@
 	onMount(() => {
 		input?.focus();
 		void load('', 0, [null]);
-		return () => { live = false; revision++; };
+		return () => { live = false; revision++; clearTimeout(timer); };
 	});
 
 	async function load(text: string, target: number, history: (string | null)[]) {
@@ -53,13 +54,14 @@
 		index = target;
 		status = 'ready';
 	}
-	function search() { void load(query, 0, [null]); }
-	function retry() { void load(pendingText, pendingIndex, pendingHistory); }
-	function editQuery() {
-		// A response for the old input cannot replace what the person is typing.
+	function search(text: string) {
+		// Invalidate immediately, including while composition or debounce is pending.
 		revision++;
-		if (status === 'loading') status = 'ready';
+		clearTimeout(timer);
+		status = 'loading';
+		if (!composing) timer = setTimeout(() => void load(text, 0, [null]), 300);
 	}
+	function retry() { void load(pendingText, pendingIndex, pendingHistory); }
 	function next() {
 		if (!page?.next_cursor) return;
 		void load(submitted, index + 1, [...cursors.slice(0, index + 1), page.next_cursor]);
@@ -99,9 +101,9 @@
 <svelte:window onkeydown={keyboard} />
 <div class="discovery" bind:this={root} role="region" aria-label="Find saved reading">
 	<div class="discovery-heading"><button class="quiet" onclick={onClose}>Back to sources</button></div>
-	<form onsubmit={(event) => { event.preventDefault(); if (!composing) search(); }}>
+	<form onsubmit={(event) => event.preventDefault()}>
 		<label for="saved-reading-search">Find saved reading</label>
-		<div class="search-controls"><input id="saved-reading-search" type="search" bind:this={input} bind:value={query} oninput={editQuery} maxlength="200" autocomplete="off" oncompositionstart={() => composing = true} oncompositionend={() => composing = false} onkeydown={(event) => { if ((event.isComposing || event.keyCode === 229) && event.key === 'Enter') event.preventDefault(); }} /><button type="submit">Search</button></div>
+		<div class="search-controls"><input id="saved-reading-search" type="search" bind:this={input} bind:value={query} oninput={(event) => search(event.currentTarget.value)} maxlength="200" autocomplete="off" oncompositionstart={() => composing = true} oncompositionend={(event) => { composing = false; search(event.currentTarget.value); }} /></div>
 	</form>
 	<p class="hint">Search your stored reading. Attachments follow the latest saved version.</p>
 	{#if !canAttach}<p role="status" class="message">Save this note before attaching a source.</p>

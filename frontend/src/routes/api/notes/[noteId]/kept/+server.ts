@@ -8,6 +8,7 @@
  * shape for two kinds of kept thing.
  */
 import { error, json } from '@sveltejs/kit';
+import { notebookMutationHeaders } from '../../../../../lib/server/notebookMutationHeaders';
 import type { RequestHandler } from './$types';
 
 const SESSION_COOKIE = 'tdt_session';
@@ -38,22 +39,22 @@ export const GET: RequestHandler = async ({ params, fetch, cookies }) => {
 	return json(await response.json(), { status: response.status });
 };
 
-export const PUT: RequestHandler = async ({ params, url, fetch, cookies }) => {
+export const PUT: RequestHandler = async ({ params, url, request, fetch, cookies }) => {
 	const auth = headers(cookies);
 	if (!auth) error(401, 'authentication required');
 	const path = target(params.noteId, url);
 	if (!path) error(400, 'mark or source required');
-	const response = await fetch(`${apiBase()}${path}`, { method: 'PUT', headers: auth });
+	const response = await fetch(`${apiBase()}${path}`, { method: 'PUT', headers: { ...auth, ...notebookMutationHeaders({ url, request }) } });
 	if (response.status === 204) return new Response(null, { status: 204 });
 	return json(await response.json(), { status: response.status });
 };
 
-export const DELETE: RequestHandler = async ({ params, url, fetch, cookies }) => {
+export const DELETE: RequestHandler = async ({ params, url, request, fetch, cookies }) => {
 	const auth = headers(cookies);
 	if (!auth) error(401, 'authentication required');
 	const path = target(params.noteId, url);
 	if (!path) error(400, 'mark or source required');
-	const response = await fetch(`${apiBase()}${path}`, { method: 'DELETE', headers: auth });
+	const response = await fetch(`${apiBase()}${path}`, { method: 'DELETE', headers: { ...auth, ...notebookMutationHeaders({ url, request }) } });
 	if (response.status === 204) return new Response(null, { status: 204 });
 	return json(await response.json(), { status: response.status });
 };

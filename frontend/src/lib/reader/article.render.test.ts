@@ -73,6 +73,14 @@ describe('the article reader', () => {
 		expect(body.match(/opening/g)?.length).toBeGreaterThan(0);
 	});
 
+	it('offers anchored production comments without turning selected prose into a button', () => {
+		const body = render(ArticleReader, { props: { ...props, anchoredComments: true } }).body;
+		expect(body).toContain('data-annotation-study="false"');
+		expect(body).toMatch(/<mark[^>]*data-mark-id="mark-1"[^>]*>opening<\/mark>/);
+		expect(body).toContain('aria-label="Open comment"');
+		expect(body).toContain('Worth remembering.');
+	});
+
 	it('keeps the source link real and its address out of the body text', () => {
 		const body = render(ArticleReader, { props }).body;
 		expect(body).toContain('href="https://example.com/story"');

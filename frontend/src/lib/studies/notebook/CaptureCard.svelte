@@ -19,7 +19,8 @@
 
 <article class={['capture', { 'pinned-capture': pinned, 'set-aside': setAside }]} data-testid={pinned ? 'kept-capture' : 'capture'}>
 	{#if pinned}<p class="capture-origin">{sourceTitle}</p>{/if}
-	<button class="capture-quote" aria-label={inspectLabel} onclick={onInspect} title="Open this passage beside your writing">“{mark.quote}”</button>
+	<p class="capture-quote">“{mark.quote}”</p>
+	<button class="capture-reveal" aria-label={inspectLabel} onclick={onInspect}>Show passage</button>
 	{#if showComment && mark.note}<p class="capture-note">{#each mark.note.split('\n\n') as paragraph, i (i)}<span>{paragraph}</span>{/each}</p>{/if}
 	<div class="capture-actions">
 		<button class={{ kept }} disabled={busy} aria-busy={busy} aria-pressed={kept} aria-label={kept ? 'Unpin' : 'Pin for this note'} title={kept ? 'Unpin' : 'Pin for this note'} onclick={onKeep}>
@@ -32,6 +33,8 @@
 </article>
 
 <style>
+	.capture-quote { margin: 0; }
+	.capture-reveal { padding: 2px 0; border: 0; background: transparent; color: var(--n-accent); font: 11px/1.5 system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; }
 	@media (hover: none), (pointer: coarse) {
 		.capture-actions { position: static; justify-content: flex-end; margin-top: 8px; }
 		.capture-actions button { min-width: 44px; min-height: 44px; }

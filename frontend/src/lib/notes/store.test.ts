@@ -85,6 +85,27 @@ describe('NotebookStore', () => {
 		expect(store.unsaved).toBe(0);
 	});
 
+	it('retains a failed body edit and saves it when a later edit retries', async () => {
+		let attempts = 0;
+		let savedBody = '';
+		stubFetch((_url, init) => {
+			attempts += 1;
+			if (attempts === 1) return json({ code: 'unavailable' }, 503);
+			savedBody = (JSON.parse(String(init?.body)) as { body: string }).body;
+			return json({ id: 'n1' });
+		});
+		const store = new NotebookStore();
+		store.adopt([{ id: 'n1', title: 'Draft', body: '', properties: [] }], false);
+		store.edit('n1', { body: 'First words' });
+		await store.save();
+		expect(store.notes[0]).toMatchObject({ body: 'First words', pending: true });
+		expect(store.notes[0].error).toContain('Your words are still here');
+		store.edit('n1', { body: 'First words, continued' });
+		await store.save();
+		expect(savedBody).toBe('First words, continued');
+		expect(store.notes[0]).toMatchObject({ pending: false, error: null });
+	});
+
 	it('marks a note as not saved when the server refuses it, and keeps the words', async () => {
 		stubFetch((url, init) => {
 			if (url === '/api/notes' && init?.method === 'POST') return json({ code: 'title_taken' }, 409);

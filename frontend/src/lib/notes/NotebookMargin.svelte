@@ -1,7 +1,8 @@
 <script lang="ts">
 	import type { KeptMaterial } from '../api/notes';
 	import type { SourceIdentity } from '../api/itemVersions';
-	import { tick } from 'svelte';
+	import type { ReadingContext } from './readingContext';
+	import { tick, untrack } from 'svelte';
 	import NotebookSource from './NotebookSource.svelte';
 	import SourceDiscovery from './SourceDiscovery.svelte';
 	import NotebookComments from './NotebookComments.svelte';
@@ -12,7 +13,7 @@
 	import { readAsideIds, writeAsideIds } from './aside';
 	import { emptySourceDraft, type SourceDraft } from '../studies/notebook/sourceDraft';
 
-	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, loading = false, problem = null, onRetry, onClose, onKeepMark, onReleaseMark, onReleaseSource, onKeepSource, onChanged, userId = null, onPopOut }: {
+	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, loading = false, problem = null, onRetry, onClose, onKeepMark, onReleaseMark, onReleaseSource, onKeepSource, onChanged, userId = null, onPopOut, readingContext = null }: {
 		noteKey: string | null;
 		notes: NoteDraft[];
 		referenceKey?: string | null;
@@ -33,6 +34,7 @@
 		userId?: string | null;
 		/** Opens the saved source in the full reader over the writing. */
 		onPopOut?: (identity: SourceIdentity) => void;
+		readingContext?: ReadingContext | null;
 	} = $props();
 	const sections = ['comments', 'sources', 'links'] as const;
 	let tab = $state<typeof sections[number]>('comments');
@@ -40,6 +42,8 @@
 	const reference = $derived(studyNotes.find(note => note.id === referenceKey));
 	let tabs = $state<HTMLDivElement>();
 	let reading = $state<{ key: string; identity: SourceIdentity; preview?: boolean } | null>(null);
+	// One attached article expands inline at a time; the rest stay listed.
+	let expandedItem = $state<string | null>(null);
 	let discoveryKey = $state<string | null>(null);
 	let discovery = $state<SourceDiscovery>();
 	let discoveryReturn: HTMLElement | null = null;
@@ -50,6 +54,8 @@
 	$effect(() => {
 		const current = noteKey;
 		if (discoveryKey !== null && discoveryKey !== current) { discoveryKey = null; reading = null; }
+		// Untrack: only reset on note change, not when the reader toggles a row.
+		if (untrack(() => expandedItem) !== null) expandedItem = null;
 	});
 
 	export async function openDiscovery(invoker?: HTMLElement) {
@@ -181,10 +187,25 @@
 			<section aria-label="Attached articles">
 				<p class="link-heading">Attached articles</p>
 				{#each kept.sources as source (source.itemId)}
-					<div class="source-row">
-						<button class="source-link" aria-label="Read latest saved version of {source.itemTitle ?? 'A story'}" onclick={() => read({ kind: 'item', id: source.itemId, title: source.itemTitle ?? 'A story' })}>{source.itemTitle ?? 'A story'}</button>
+					{@const title = source.itemTitle ?? 'A story'}
+					{@const identity: SourceIdentity = { kind: 'item', id: source.itemId, title }}
+					{@const open = expandedItem === source.itemId}
+					<div class="source-card">
+						<div class="source-head">
+							<button type="button" class="source-toggle" aria-label={`Read latest saved version of ${title}`} aria-expanded={open} aria-controls={`source-inline-${source.itemId}`} onclick={() => (expandedItem = open ? null : source.itemId)}>
+								<svg class="chevron" class:open viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
+								<span class="source-title">{title}</span>
+							</button>
+							{#if onReleaseSource}
+								<button type="button" class="quiet detach" title="Detach this article from the note" aria-label="Detach {title}" onclick={() => { if (open) expandedItem = null; void onReleaseSource?.(source.itemId); }}>Detach</button>
+							{/if}
+						</div>
 						<p class="source-version">Latest saved version</p>
-						{#if onReleaseSource}<button class="quiet" onclick={() => onReleaseSource?.(source.itemId)}>Let go</button>{/if}
+						{#if open}
+							<div id={`source-inline-${source.itemId}`} class="source-inline-host">
+								<NotebookSource identity={identity} {sourceDraft} onClose={() => (expandedItem = null)} backLabel="Back to sources" onDeleted={onChanged} onPopOut={onPopOut ? () => onPopOut(identity) : undefined} />
+							</div>
+						{/if}
 					</div>
 				{/each}
 			</section>
@@ -206,7 +227,7 @@
 	{:else if problem}
 		<div role="status"><p class="empty-copy">{problem}</p>{#if onRetry}<button class="quiet" onclick={onRetry}>Retry kept reading</button>{/if}</div>
 	{:else if kept && (kept.marks.length > 0 || kept.sources.length > 0)}
-		<NotebookComments {noteKey} {kept} onRead={read} {onKeepMark} {onReleaseMark} asideIds={asideIds} onAside={asideToggle} onAsidePinned={asideClear} />
+		<NotebookComments {noteKey} {kept} {readingContext} onRead={read} {onKeepMark} {onReleaseMark} asideIds={asideIds} onAside={asideToggle} onAsidePinned={asideClear} />
 	{:else}
 		<p class="empty-copy">Nothing kept yet. Keep a passage from the reading and it waits here.</p>
 	{/if}
@@ -231,4 +252,22 @@
 	.source-row { margin-bottom: 18px; }
 	.source-link { font: 600 17px/1.4 'Source Serif 4', Georgia, serif; }
 	.source-version { margin: 4px 0; color: var(--n-muted); font: 11px/1.6 system-ui, sans-serif; }
+
+	/* Attached articles are a list that expands in place: the source text and
+	   its comments open below the row, so the list never disappears. */
+	.source-card { border: 1px solid var(--n-line); border-radius: 8px; margin-bottom: 14px; overflow: hidden; background: var(--n-bg); }
+	.source-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 0; }
+	.source-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 0; border: 0; background: transparent; cursor: pointer; text-align: left; color: inherit; }
+	.source-toggle .source-title { font: 600 16px/1.4 'Source Serif 4', Georgia, serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.source-toggle:hover .source-title { color: var(--n-accent); }
+	.chevron { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--n-muted); transition: transform 120ms ease; }
+	.chevron.open { transform: rotate(90deg); }
+	.detach { flex: none; }
+	.source-card .source-version { margin: 0 12px 12px 34px; }
+	.source-inline-host { height: min(56vh, 460px); min-height: 240px; border-top: 1px solid var(--n-line); background: var(--n-note); }
+	@media (hover: none), (pointer: coarse) {
+		.source-toggle { min-height: 44px; }
+		.detach { min-width: 44px; min-height: 44px; }
+	}
+	@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
 </style>

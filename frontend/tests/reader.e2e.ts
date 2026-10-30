@@ -207,18 +207,42 @@ test('article appearance, notes and keyboard marking', async ({ page, baseURL })
 	await page.getByRole('button', { name: 'Reading appearance' }).click();
 	await expect(page.getByRole('dialog', { name: 'Reading appearance' })).toHaveCount(0);
 
-	await page.getByRole('button', { name: /Notes/ }).click();
-	await expect(page.locator('#article-notes')).toBeVisible();
-	await expect(page.getByText('Nothing marked yet')).toBeVisible();
+	await page.getByRole('button', { name: 'Hide comments' }).click();
+	await expect(page.getByRole('button', { name: 'Show comments' })).toBeVisible();
 
 	await page.locator('[data-block-index="0"]').focus();
 	await page.keyboard.press('n');
-	await expect(page.locator('.note-form')).toBeVisible();
-	await expect(page.locator('#new-note')).toBeEditable();
+	await expect(page.getByRole('textbox', { name: 'Add comment' })).toBeEditable();
 
 	await page.keyboard.press('Escape');
-	await expect(page.locator('#article-notes')).toHaveCount(0);
+	await expect(page.getByRole('textbox', { name: 'Add comment' })).toHaveCount(0);
 	await expect(page.locator('.article-surface')).toBeVisible();
+});
+
+// The comment composer must sit beside the block it was opened on, not pinned
+// to the top of the gutter. Regression: the gutter composer lacked the
+// `card-slot` (position:absolute) rule, so its computed `top` was ignored and it
+// rendered at the top of the gutter for every block (the "top-right" report).
+test('the comment composer sits beside its block, not at the top of the gutter', async ({
+	page,
+	baseURL
+}) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	await expect(page.locator('.article-surface')).toBeVisible();
+	await page.locator('[data-block-index="3"]').focus();
+	await page.keyboard.press('n');
+	await expect(page.getByRole('textbox', { name: 'Add comment' })).toBeEditable();
+	await page.waitForTimeout(300); // placeInline runs after first paint
+	const offset = await page.evaluate(() => {
+		const composer = document.querySelector('[data-inline-card="__composer"]');
+		const block = document.querySelector('[data-block-index="3"]');
+		if (!composer || !block) return null;
+		return Math.abs(composer.getBoundingClientRect().top - block.getBoundingClientRect().top);
+	});
+	expect(offset).not.toBeNull();
+	expect(offset!).toBeLessThan(40);
 });
 
 test('magazine: folds back to its cover, and opens on the title leaf', async ({ page, baseURL }) => {

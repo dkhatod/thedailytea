@@ -6,7 +6,9 @@
 	 * `/api/notes/{id}/kept`. Saves are optimistic — the store queues them — so this
 	 * page only debounces typing and asks for a flush.
 	 */
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { beforeNavigate } from '$app/navigation';
+	import { readReadingContext, type ReadingContext } from '../../lib/notes/readingContext';
 	import { loadKept, keepMark, unkeepMark, keepSource, unkeepSource } from '../../lib/api/notes';
 	import type { KeptMaterial } from '../../lib/api/notes';
 	import NotebookPanel from '../../lib/notes/NotebookSurface.svelte';
@@ -18,6 +20,8 @@
 	import { NotebookPreferences } from '../../lib/notes/preferencesStore.svelte';
 
 	let { data }: PageProps = $props();
+	let readingContext = $state<ReadingContext | null>(null);
+	onMount(() => { try { readingContext = readReadingContext(sessionStorage); } catch { /* Storage is optional. */ } });
 
 	const store = new NotebookStore();
 	const preferences = new NotebookPreferences(untrack(() => data.preferences));
@@ -48,6 +52,26 @@
 	let keptOwner: { key: string | null; id: string | null } | null = null;
 	const selectedServerId = $derived(store.notes.find((row) => row.key === activeKey)?.id ?? null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	let navigationNotice = $state('');
+	let titleDirty = false;
+	beforeNavigate((navigation) => {
+		if (store.unsaved === 0 && !titleDirty) return;
+		// For unload, cancel invokes the browser's confirmation. Async saving is
+		// not reliable during unload; keep the current document when cancelled.
+		if (navigation.willUnload) { navigation.cancel(); return; }
+		navigation.cancel();
+		if (titleDirty) {
+			navigationNotice = 'Finish or cancel the title before leaving.';
+			return;
+		}
+		clearTimeout(timer);
+		navigationNotice = 'Saving before leaving…';
+		void store.save().then(() => {
+			navigationNotice = store.unsaved === 0
+				? 'Saved. You can leave now.'
+				: 'Could not save before leaving. Keep writing or try again.';
+		});
+	});
 
 	// Open the newest note once there is one, and keep the selection valid after a
 	// delete moves the list.
@@ -98,6 +122,7 @@
 	}
 
 	function change(key: string, patch: { title?: string; body?: string }): void {
+		navigationNotice = '';
 		store.edit(key, patch);
 		// One save per pause in typing; the queue merges whatever arrives together.
 		clearTimeout(timer);
@@ -139,6 +164,7 @@
 {#if data.problem}
 	<p class="problem" role="status">{data.problem} Your notes are still on the server.</p>
 {/if}
+{#if navigationNotice}<p class="problem" role="status">{navigationNotice}</p>{/if}
 
 <svelte:head>
 	<title>Notebook · The Daily Tea</title>
@@ -159,11 +185,13 @@
 	onCreate={create}
 	onDelete={remove}
 	onChange={change}
+	onTitleDirtyChange={(dirty) => { titleDirty = dirty; if (!dirty && navigationNotice.startsWith('Finish or cancel')) navigationNotice = ''; }}
 	onKeepMark={(id) => changePin(id, false)}
 	onReleaseMark={(id) => changePin(id, true)}
 	onReleaseSource={releaseSource}
 	onKeepSource={attachSource}
-	backHref="/home"
+	{readingContext}
+	backHref={readingContext ? `${readingContext.path}${readingContext.versionId ? '?resumeReading=1' : ''}` : '/home'}
 />
 
 <style>

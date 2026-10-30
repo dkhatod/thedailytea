@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { KeptMaterial } from '../api/notes';
+	import type { ReadingContext } from './readingContext';
 	import { loadSource, type SourceIdentity } from '../api/itemVersions';
 	import { loadMarksResult } from '../api/highlights';
 	import type { Mark } from '../reader/marks';
@@ -7,9 +8,10 @@
 	import CaptureCard from '../studies/notebook/CaptureCard.svelte';
 	import MarksList from '../studies/notebook/MarksList.svelte';
 
-	let { noteKey, kept, onRead, onKeepMark, onReleaseMark, asideIds, onAside, onAsidePinned }: {
+	let { noteKey, kept, onRead, onKeepMark, onReleaseMark, asideIds, onAside, onAsidePinned, readingContext = null }: {
 		noteKey: string | null;
 		kept: KeptMaterial;
+		readingContext?: ReadingContext | null;
 		onRead: (identity: SourceIdentity) => void;
 		onKeepMark?: (id: string) => Promise<boolean>;
 		onReleaseMark?: (id: string) => Promise<boolean>;
@@ -38,6 +40,7 @@
 		const material = kept;
 		const key = noteKey;
 		const requestRevision = revision;
+		const reading = readingContext;
 		let current = true;
 		result = null;
 		mutationProblem = '';
@@ -68,9 +71,22 @@
 				return marks.map((mark) => ({ ...mark, sourceId: entry.itemVersionId }));
 			});
 			const [groups, pinMarks] = await Promise.all([Promise.all(attached), Promise.all(pins)]);
-			if (!current || requestRevision !== revision) return;
 			const sources = groups.flatMap((group) => group ? [group.source] : []);
-			const marks = [...new Map([...groups.flatMap((group) => group?.marks ?? []), ...pinMarks.flat()].map((mark) => [mark.id, mark])).values()];
+			let readingMarks: StudyMark[] = [];
+			// The article just read may be older than its latest-version attachment.
+			if (reading?.versionId && material.sources.some((entry) => entry.itemId === reading.itemId) && !sources.some((source) => source.id === reading.versionId)) {
+				const content = await loadSource({ kind: 'version', id: reading.versionId, title: 'Reading version' });
+				if (content && content.itemId === reading.itemId) {
+					const marks = await annotations(content.id);
+					if (marks === null) failures.set(content.id, 'the article you read');
+					else {
+						sources.push({ id: content.id, title: `${content.item.title ?? 'A story'} (reading version)`, publication: content.item.source ?? '' });
+						readingMarks = marks.map((mark) => ({ ...mark, sourceId: content.id }));
+					}
+				}
+			}
+			if (!current || requestRevision !== revision) return;
+			const marks = [...new Map([...groups.flatMap((group) => group?.marks ?? []), ...pinMarks.flat(), ...readingMarks].map((mark) => [mark.id, mark])).values()];
 			result = { key, sources, marks, failures: [...failures.values()] };
 		})();
 		return () => { current = false; };

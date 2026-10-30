@@ -258,3 +258,5 @@ backups/
 .pi/subagents/
 .pi/run-registry/
 .pi/subagent-logs/
+.pi/npm/
+.pi

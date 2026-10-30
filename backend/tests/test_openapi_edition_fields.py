@@ -40,6 +40,19 @@ PLACEMENT_FIELDS = (
 
 EDITION_PLACEMENT_FIELDS = ("page_count", "geometry", "type_spec", "composer_version")
 
+# Identity the reader needs: attach the story (item_id) and anchor marks to the
+# immutable version it prints (item_version_id). Losing either silently breaks
+# commenting and the reader-to-notebook return context.
+IDENTITY_FIELDS = ("item_id", "item_version_id")
+
+
+def test_edition_item_entry_exposes_the_identity_fields() -> None:
+    app = create_app(make_settings())
+    spec = app.openapi()
+    props = spec["components"]["schemas"]["EditionItemEntry"]["properties"]
+    for field in IDENTITY_FIELDS:
+        assert field in props, f"EditionItemEntry lost the {field!r} field"
+
 
 def test_edition_item_entry_exposes_the_reading_fields() -> None:
     app = create_app(make_settings())

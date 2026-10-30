@@ -625,6 +625,8 @@ export interface components {
             position: number;
             /** Item Id */
             item_id?: string | null;
+            /** Item Version Id */
+            item_version_id?: string | null;
             /** Type */
             type?: string | null;
             /** Title */

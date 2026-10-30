@@ -15,6 +15,7 @@
 	import type { EditionPageData } from '../layout/types';
 	import EditionPage from '../layout/EditionPage.svelte';
 	import ArticleReader from './ArticleReader.svelte';
+	import { readReadingContext, writeReadingContext } from '../notes/readingContext';
 	import MagazineBook from './MagazineBook.svelte';
 	import SheetGallery from './SheetGallery.svelte';
 	import ReaderBar from './ReaderBar.svelte';
@@ -58,6 +59,13 @@
 		const onSystemMotion = (event: MediaQueryListEvent) => (reader.systemStill = event.matches);
 		media.addEventListener('change', onSystemMotion);
 		reader.load(media, window.innerWidth);
+		try {
+			const context = readReadingContext(sessionStorage);
+			if (new URL(location.href).searchParams.get('resumeReading') === '1' && context?.path === location.pathname) {
+				const item = reader.edition.items.find((entry) => entry.itemVersionId === context.versionId && entry.itemId === context.itemId);
+				if (item) void reader.openArticle(item);
+			}
+		} catch { /* Storage is optional; return to the edition instead. */ }
 		return () => {
 			media.removeEventListener('change', onSystemMotion);
 			reader.stopMotion();
@@ -135,6 +143,7 @@
 
 {#if reader.openItem}
 	<ArticleReader
+		anchoredComments
 		item={reader.openItem}
 		marks={reader.marks}
 		textSize={reader.settings.textSize}
@@ -149,6 +158,11 @@
 		onCreate={(mark) => reader.createMark(mark)}
 		onNote={(id, note) => reader.noteMark(id, note)}
 		notebookHref="/notes"
+		onNotebook={() => {
+			const item = reader.openItem;
+			if (!item?.itemId || !item.itemVersionId) return;
+			try { writeReadingContext(sessionStorage, { path: location.pathname, itemId: item.itemId, versionId: item.itemVersionId }); } catch { /* Storage is optional. */ }
+		}}
 		onDelete={(id) => reader.deleteMark(id)}
 	/>
 {:else if !reader.mounted || reader.pages.length === 0 || reader.grid === null}
@@ -182,6 +196,7 @@
 				onZoom={(direction) => zoom(reader, direction)}
 				onSettings={() => (reader.settingsOpen = !reader.settingsOpen)}
 				notebookHref="/notes"
+				onNotebook={() => { try { writeReadingContext(sessionStorage, { path: location.pathname, itemId: '', versionId: '' }); } catch { /* Storage is optional. */ } }}
 				onReturn={() => returnJump(reader)}
 			/>
 		</div>

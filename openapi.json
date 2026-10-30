@@ -2648,6 +2648,17 @@
             ],
             "title": "Item Id"
           },
+          "item_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Version Id"
+          },
           "type": {
             "anyOf": [
               {

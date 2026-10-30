@@ -6,6 +6,7 @@
  * route passes that answer through rather than inventing one.
  */
 import { error, json } from '@sveltejs/kit';
+import { notebookMutationHeaders } from '../../../lib/server/notebookMutationHeaders';
 import type { RequestHandler } from './$types';
 
 const SESSION_COOKIE = 'tdt_session';
@@ -28,12 +29,12 @@ export const GET: RequestHandler = async ({ fetch, cookies }) => {
 	return json(await response.json());
 };
 
-export const POST: RequestHandler = async ({ request, fetch, cookies }) => {
+export const POST: RequestHandler = async ({ request, url, fetch, cookies }) => {
 	const auth = headers(cookies);
 	if (!auth) error(401, 'authentication required');
 	const response = await fetch(`${apiBase()}/v1/notes`, {
 		method: 'POST',
-		headers: auth,
+		headers: { ...auth, ...notebookMutationHeaders({ url, request }) },
 		body: JSON.stringify(await request.json())
 	});
 	return json(await response.json(), { status: response.status });

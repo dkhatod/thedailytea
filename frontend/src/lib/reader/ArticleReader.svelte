@@ -36,7 +36,10 @@
 		/** Study-only comment presentation; production keeps its existing notes UI. */
 		/** When present, the reading bar offers the notebook. */
 		notebookHref?: string | null;
+		onNotebook?: () => void;
 		annotationStudy?: boolean;
+		/** Show existing anchored comment presentation without study mutation semantics. */
+		anchoredComments?: boolean;
 		/**
 		 * How loud a mark is inside the article. Quiet draws an underline and shows
 		 * the tint only on hover or when a comment opens; balanced washes plain
@@ -75,7 +78,9 @@
 		headerTools,
 		backLabel = 'Paper',
 		notebookHref = null,
+		onNotebook,
 		annotationStudy = false,
+		anchoredComments = false,
 		intensity = 'visible',
 		onIntensity,
 		navigationReady = true,
@@ -113,10 +118,11 @@
 	/** A comment has words to point at; a bare highlight does not. */
 	const notebookNavigation = $derived(annotationStudy && (backLabel === 'Notebook' || backLabel === 'Back to notebook'));
 	const commented = $derived(marks.filter((mark) => mark.note));
-	const inlineComments = $derived(annotationStudy && wide);
+	const anchoredPresentation = $derived(annotationStudy || anchoredComments);
+	const inlineComments = $derived(anchoredPresentation && wide);
 	const showInline = $derived(inlineComments && commentsVisible);
 	/** No room for a gutter: the comments follow the article instead of vanishing. */
-	const belowComments = $derived(annotationStudy && !wide && commentsVisible);
+	const belowComments = $derived(anchoredPresentation && !wide && commentsVisible);
 	let appearanceOpen = $state(false);
 	let pending = $state<(Pending & { x: number; y: number }) | null>(null);
 	let pendingNote = $state<Pending | null>(null);
@@ -325,6 +331,7 @@
 		};
 		noteText = '';
 		clearSelection();
+		if (anchoredPresentation) commentsVisible = true;
 		notesOpen = true;
 	}
 
@@ -362,7 +369,7 @@
 	async function beginEdit(mark: Mark) {
 		editingId = mark.id;
 		editText = mark.note ?? '';
-		if (annotationStudy) {
+		if (anchoredPresentation) {
 			await tick();
 			surface?.querySelector<HTMLTextAreaElement>(`[data-comment-id="${mark.id}"] textarea`)?.focus();
 		}
@@ -577,7 +584,7 @@
 
 	$effect(() => {
 		// Re-place when the article, its comments or the composer change.
-		void [item.title, commented.length, editingId, pendingNote?.blockIndex, wide];
+		void [item.title, commented.length, editingId, pendingNote?.blockIndex, wide, commentsVisible];
 		void tick().then(() => {
 			placeInline();
 			// Images and webfonts move the text after first paint.
@@ -614,8 +621,9 @@
 	}
 
 	/** A commented underline takes you to what you wrote about it. */
-	function scrollToComment(id: string): void {
-		const card = document.querySelector<HTMLElement>(`[data-comment-id="${id}"]`);
+	async function scrollToComment(id: string): Promise<void> {
+		if (anchoredPresentation && !commentsVisible) { commentsVisible = true; await tick(); }
+		const card = surface?.querySelector<HTMLElement>(`[data-comment-id="${id}"]`);
 		if (!card) {
 			void openComment(id);
 			return;
@@ -670,7 +678,7 @@
 		<span class="bar-space"></span>
 		{@render headerTools?.(closeAndPop)}
 		{#if notebookHref}
-			<a class="bar-button notebook-link" href={notebookHref} title="Open the notebook">Notebook</a>
+			<a class="bar-button notebook-link" href={notebookHref} onclick={onNotebook} title="Open the notebook">Notebook</a>
 		{/if}
 		{#if notebookNavigation}
 			<button type="button" class="bar-button notebook-toggle" disabled={!navigationReady} bind:this={backButton} onclick={closeAndPop} aria-label={backLabel} title={backLabel}>
@@ -690,7 +698,7 @@
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
 			</button>
 		{/if}
-		{#if inlineComments}
+		{#if anchoredPresentation}
 			<button
 				type="button"
 				class="bar-button notes-toggle comments-toggle"
@@ -705,7 +713,7 @@
 		<button
 			type="button"
 			class="bar-button notes-toggle"
-			class:hidden={inlineComments || belowComments}
+			class:hidden={anchoredPresentation}
 			aria-expanded={notesOpen}
 			aria-controls="article-notes"
 			onclick={() => {
@@ -714,7 +722,7 @@
 				else setTimeout(() => noteField?.focus(), 0);
 			}}
 		>
-			{annotationStudy ? 'Comments' : 'Notes'}
+			Comments
 			<span class="count" aria-label="{marks.length} marks">{marks.length}</span>
 		</button>
 		<button
@@ -784,7 +792,8 @@
 			bind:editText
 			onQuote={() => scrollToMark(mark.id)}
 			onEdit={() => beginEdit(mark)}
-			onDelete={() => void removeComment(mark)}
+			deleteLabel={annotationStudy ? 'Delete comment' : 'Remove highlight and comment'}
+			onDelete={() => void (annotationStudy ? removeComment(mark) : remove(mark.id))}
 			onKeep={() => void beginKeep(mark)}
 			onSave={() => void saveEdit(mark.id)}
 			onCancel={() => (editingId = null)}
@@ -815,7 +824,7 @@
 		/>
 	</div>
 {/if}
-<div class="article-layout" class:notes-open={notesOpen && !inlineComments} class:inline-comments={inlineComments}>
+<div class="article-layout" class:notes-open={notesOpen && !anchoredPresentation} class:inline-comments={inlineComments}>
 		<div class="reading-wrap" bind:this={readingWrap}>
 		<article class="reading" bind:this={article}>
 			{#if kicker}
@@ -852,6 +861,8 @@
 											onclick={() => scrollToComment(segment.markId!)}
 											onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); scrollToComment(segment.markId!); } }}
 										>{segment.text}</span></mark>
+									{:else if anchoredComments && marks.find((mark) => mark.id === segment.markId)?.note}
+										<mark data-mark-id={segment.markId} class:flash={flashId === segment.markId} data-colour={segment.colour} data-commented="true">{segment.text}</mark><button type="button" class="comment-reveal" disabled={!navigationReady} aria-label="Open comment" title="Open comment" onclick={() => void scrollToComment(segment.markId!)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v10H8l-4 3v-3H3z" /></svg></button>
 									{:else}
 										<mark data-mark-id={segment.markId} class:flash={flashId === segment.markId} data-colour={segment.colour}>{segment.text}</mark>
 									{/if}
@@ -890,10 +901,10 @@
 						}}
 					>
 						<blockquote>{pendingNote.quote}</blockquote>
-						<textarea bind:value={noteText} placeholder="Add a comment…" rows="2" onkeydown={composerKeys}></textarea>
+						<textarea bind:this={inlineField} bind:value={noteText} aria-label="Add comment" placeholder="Add a comment…" rows="2" onkeydown={composerKeys}></textarea>
 						<div class="note-actions">
 							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
-							<button type="submit" class="solid">{annotationStudy ? 'Save comment' : 'Save note'}</button>
+							<button type="submit" class="solid">Save comment</button>
 						</div>
 					</form>
 				{/if}
@@ -907,17 +918,19 @@
 			<div class="inline-notes" aria-label="Comments beside the text">
 				<p class="inline-notes-head" style:top="{inlineHeadingTop}px">Comments<span>{commented.length}</span></p>
 				{#if pendingNote}
-					<form class="inline-note inline-composer" data-inline-card="__composer" style:top="{inlineTops['__composer'] ?? 0}px"
+					<!-- card-slot makes it position:absolute so the computed top places it
+						side by side with its block; the cards below get the same from this class. -->
+					<form class="card-slot inline-note inline-composer" data-inline-card="__composer" style:top="{inlineTops['__composer'] ?? 0}px"
 						onsubmit={(event) => {
 							event.preventDefault();
 							void savePendingNote();
 						}}
 					>
 						<blockquote>{pendingNote.quote}</blockquote>
-						<textarea id="new-note-inline" bind:this={inlineField} bind:value={noteText} placeholder="Add a comment…" rows="2" onkeydown={composerKeys}></textarea>
+						<textarea id="new-note-inline" bind:this={inlineField} bind:value={noteText} aria-label="Add comment" placeholder="Add a comment…" rows="2" onkeydown={composerKeys}></textarea>
 						<div class="note-actions">
 							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
-							<button type="submit" class="solid">{annotationStudy ? 'Save comment' : 'Save note'}</button>
+							<button type="submit" class="solid">Save comment</button>
 						</div>
 					</form>
 				{/if}
@@ -928,14 +941,14 @@
 		{/if}
 		</div>
 
-		{#if notesOpen && !inlineComments}
-			<aside class="notes" id="article-notes" aria-label={annotationStudy ? 'Highlights and comments' : 'Highlights and notes'}>
+		{#if notesOpen && !anchoredPresentation}
+			<aside class="notes" id="article-notes" aria-label="Highlights and comments">
 				<div class="notes-head">
 					<div>
 						<p class="notes-kicker">Your reading</p>
-						<h2>{annotationStudy ? 'Comments' : 'Notes'} <span>{marks.length}</span></h2>
+						<h2>Comments and highlights <span>{marks.length}</span></h2>
 					</div>
-					<button type="button" class="close-notes" aria-label={annotationStudy ? 'Close comments' : 'Close notes'} onclick={() => (notesOpen = false)}>×</button>
+					<button type="button" class="close-notes" aria-label="Close comments" onclick={() => (notesOpen = false)}>×</button>
 				</div>
 
 				{#if pendingNote}
@@ -947,7 +960,7 @@
 						}}
 					>
 						<blockquote>{pendingNote.quote}</blockquote>
-						<label for="new-note">{annotationStudy ? 'Add comment' : 'Add a thought'}</label>
+						<label for="new-note">Add comment</label>
 						<textarea
 							id="new-note"
 							bind:this={noteField}
@@ -957,7 +970,7 @@
 						></textarea>
 						<div class="note-actions">
 							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
-							<button type="submit" class="solid">{annotationStudy ? 'Save comment' : 'Save note'}</button>
+							<button type="submit" class="solid">Save comment</button>
 						</div>
 					</form>
 				{/if}
@@ -965,7 +978,7 @@
 				{#if marks.length === 0 && !pendingNote}
 					<div class="empty">
 						<p class="empty-title">Nothing marked yet</p>
-						<p>Select a passage to highlight it or add {annotationStudy ? 'a comment' : 'a note'}. Only you can see your marks.</p>
+						<p>Select a passage to highlight it or add a comment. Only you can see your marks.</p>
 					</div>
 				{/if}
 
@@ -1014,7 +1027,7 @@
 			<button type="button" class="mark-button" onpointerdown={(event) => event.preventDefault()} onclick={() => void highlightSelected()}>
 				<span class="mark-dot" aria-hidden="true"></span>Highlight
 			</button>
-			<button type="button" onpointerdown={(event) => event.preventDefault()} onclick={noteSelected}>{annotationStudy ? 'Add comment' : 'Add note'}</button>
+			<button type="button" onpointerdown={(event) => event.preventDefault()} onclick={noteSelected}>Add comment</button>
 		</div>
 	{/if}
 
@@ -1051,6 +1064,9 @@
 		z-index: 40;
 	}
 	.article-surface[data-annotation-study='true'] mark[data-colour='comment'] { background: transparent; }
+	.comment-reveal { display: inline-grid; place-items: center; vertical-align: baseline; margin-left: 2px; padding: 2px; border: 0; border-radius: 3px; background: transparent; color: var(--r-accent); cursor: pointer; }
+	.comment-reveal svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+	.comment-reveal:focus-visible { outline: 2px solid var(--r-accent); outline-offset: 2px; }
 	.comment-indicator[aria-disabled='true'] { cursor: progress; }
 	.comment-indicator {
 		cursor: pointer;
@@ -1301,6 +1317,7 @@
 	.bar-button.comments-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 	.bar-button.comments-toggle[aria-pressed='true'] { background: var(--r-fg); color: var(--r-bg); }
 	.reading-wrap { position: relative; width: min(720px, 100%); margin-inline: auto; }
+	.article-layout.inline-comments .reading-wrap { margin-left: max(20px, calc((100% - 1006px) / 2)); margin-right: auto; }
 	.inline-notes { position: absolute; top: 0; left: calc(100% + 22px); width: 264px; }
 	/* Same card as the notebook margin, so a comment reads the same in both. */
 	.card-slot.inline-note { position: absolute; left: 0; width: 100%; }

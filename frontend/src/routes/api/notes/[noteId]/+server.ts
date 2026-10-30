@@ -5,6 +5,7 @@
  * not own without the backend answering 404.
  */
 import { error, json } from '@sveltejs/kit';
+import { notebookMutationHeaders } from '../../../../lib/server/notebookMutationHeaders';
 import type { RequestHandler } from './$types';
 
 const SESSION_COOKIE = 'tdt_session';
@@ -26,23 +27,23 @@ export const GET: RequestHandler = async ({ params, fetch, cookies }) => {
 	return json(await response.json(), { status: response.status });
 };
 
-export const PATCH: RequestHandler = async ({ params, request, fetch, cookies }) => {
+export const PATCH: RequestHandler = async ({ params, request, url, fetch, cookies }) => {
 	const auth = headers(cookies);
 	if (!auth) error(401, 'authentication required');
 	const response = await fetch(`${apiBase()}/v1/notes/${params.noteId}`, {
 		method: 'PATCH',
-		headers: auth,
+		headers: { ...auth, ...notebookMutationHeaders({ url, request }) },
 		body: JSON.stringify(await request.json())
 	});
 	return json(await response.json(), { status: response.status });
 };
 
-export const DELETE: RequestHandler = async ({ params, fetch, cookies }) => {
+export const DELETE: RequestHandler = async ({ params, request, url, fetch, cookies }) => {
 	const auth = headers(cookies);
 	if (!auth) error(401, 'authentication required');
 	const response = await fetch(`${apiBase()}/v1/notes/${params.noteId}`, {
 		method: 'DELETE',
-		headers: auth
+		headers: { ...auth, ...notebookMutationHeaders({ url, request }) }
 	});
 	if (response.status === 204) return new Response(null, { status: 204 });
 	return json(await response.json(), { status: response.status });
