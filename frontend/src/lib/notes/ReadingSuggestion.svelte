@@ -31,7 +31,7 @@
 	}
 </script>
 
-{#if title && !dismissed && !attached}
+{#if ready && title && !dismissed && !attached}
 	<aside class="suggestion" aria-label="From your reading">
 		<div><span>From your reading</span><strong>{title}</strong><small>Attach the latest saved version to browse its comments.</small></div>
 		<div class="actions"><button disabled={!ready || status === 'pending'} onclick={attach}>{status === 'pending' ? 'Attaching…' : 'Attach'}</button><button aria-label="Dismiss article suggestion" onclick={() => dismissed = true}>×</button></div>

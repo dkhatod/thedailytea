@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { KeptMaterial } from '../api/notes';
 	import type { ReadingContext } from './readingContext';
 	import { loadSource, type SourceIdentity } from '../api/itemVersions';
@@ -45,9 +46,14 @@
 		const requestRevision = revision;
 		const reading = readingContext;
 		let current = true;
-		result = null;
-		mutationProblem = '';
-		busy = {};
+		// Keep the last reading on screen while this one reconciles. Only a different
+		// note clears it; a pin or a refresh must not flash the margin back to a
+		// loading state and pull the reader out of the flow.
+		if (untrack(() => result?.key) !== key) {
+			result = null;
+			mutationProblem = '';
+			busy = {};
+		}
 		// An attached latest version and a historical pin can name the same version.
 		// One request per version in this load; never borrow another note's cache.
 		const loads = new Map<string, Promise<Mark[] | null>>();

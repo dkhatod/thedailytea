@@ -18,6 +18,15 @@ describe('the capture card', () => {
 		expect(body).toContain('Unpin');
 	});
 
+	it('makes the passage itself the control instead of a separate Show passage button', () => {
+		const body = render(CaptureCard, {
+			props: { mark, kept: false, onKeep: noop, onInspect: noop }
+		}).body;
+
+		expect(body).toContain('capture-quote');
+		expect(body).not.toContain('Show passage');
+	});
+
 	it('omits the magnifier where finding the mark is not useful', () => {
 		const body = render(CaptureCard, {
 			props: { mark, kept: false, onKeep: noop, onInspect: noop }

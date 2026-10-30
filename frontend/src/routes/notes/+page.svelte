@@ -11,7 +11,8 @@
 	import { readReadingContext, type ReadingContext } from '../../lib/notes/readingContext';
 	import { loadKept, keepMark, unkeepMark, keepSource, unkeepSource } from '../../lib/api/notes';
 	import type { KeptMaterial } from '../../lib/api/notes';
-	import { keptByNote, once } from '../../lib/notes/readingCache';
+	import { loadSource } from '../../lib/api/itemVersions';
+	import { keptByNote, once, sourceByIdentity } from '../../lib/notes/readingCache';
 	import NotebookPanel from '../../lib/notes/NotebookSurface.svelte';
 	// The study's own stylesheet: the notebook's design lives there, and a second
 	// copy of it would drift the moment either changed.
@@ -114,9 +115,22 @@
 		}
 		const hit = keptByNote.get(id);
 		apply(hit ?? null, hit === undefined ? 'loading' : 'stale');
-		void once(`kept:${id}`, keptByNote, () => loadKept(id)).then((fresh) => apply(fresh, 'fresh'));
+		void once(`kept:${id}`, keptByNote, () => loadKept(id)).then((fresh) => {
+			apply(fresh, 'fresh');
+			warmSources(fresh);
+		});
 		return () => { current = false; };
 	});
+
+	/** Warm each attached source before the margin asks, so its comments appear with
+	 *  the kept material rather than a beat later. Shares the margin's cache keys. */
+	function warmSources(material: KeptMaterial | null): void {
+		for (const source of material?.sources ?? []) {
+			void once(`source:item:${source.itemId}`, sourceByIdentity, () =>
+				loadSource({ kind: 'item', id: source.itemId, title: source.itemTitle ?? 'A story' })
+			);
+		}
+	}
 
 	function refreshKept(): void { keptRevision++; }
 

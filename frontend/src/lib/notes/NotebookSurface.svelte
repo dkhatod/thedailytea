@@ -692,7 +692,7 @@
 
 				<div class="writing-scroll">
 					<div class="writing-document">
-					{#if readingContext?.versionId}<ReadingSuggestion context={readingContext} noteKey={active.key} ready={Boolean(active.id && kept && !keptProblem && preferences.userId)} {kept} onAttach={onKeepSource} />{/if}
+					{#if !rendered && readingContext?.versionId}<ReadingSuggestion context={readingContext} noteKey={active.key} ready={Boolean(active.id && kept && !keptProblem && preferences.userId)} {kept} onAttach={onKeepSource} />{/if}
 					{#if rendered}
 						<h1 id="writing-title" tabindex="-1">{active.title || 'Untitled note'}</h1>
 						<div class="note-preview">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backlinks, noteLink, resolveNoteLink } from './noteLinks';
+import { backlinks, collapsibleLinks, noteLink, resolveNoteLink } from './noteLinks';
 
 const notes = [
 	{ id: 'a', title: 'A stopping point', body: '' },
@@ -38,5 +38,26 @@ describe('existing notebook links', () => {
 	});
 	it('does not report a self-reference or an ambiguous title as a backlink', () => {
 		expect(backlinks([{ ...notes[0], body: '[[id:a]]' }, { ...notes[0], id: 'd' }, { ...notes[1], body: '[[A stopping point]]' }], 'a')).toEqual([]);
+	});
+});
+
+describe('collapsing a link to its label in the editor', () => {
+	it('shows only the label of a link the caret is not inside', () => {
+		const text = 'omae [[id:d413910c|wa]] shinderu';
+		const [link] = collapsibleLinks(text, 0, 0);
+		// The raw token starts at 5; `[[id:d413910c|` is hidden, `wa` is the label.
+		expect(link).toEqual({ start: 5, labelStart: 19, labelEnd: 21, end: 23 });
+		expect(text.slice(link.labelStart, link.labelEnd)).toBe('wa');
+	});
+
+	it('leaves the link raw while the caret is inside it', () => {
+		const text = 'omae [[id:d413910c|wa]] shinderu';
+		expect(collapsibleLinks(text, 10, 10)).toEqual([]);
+	});
+
+	it('collapses a plain [[title]] link to just the title', () => {
+		const text = 'see [[A stopping point]] now';
+		const [link] = collapsibleLinks(text, 0, 0);
+		expect(text.slice(link.labelStart, link.labelEnd)).toBe('A stopping point');
 	});
 });

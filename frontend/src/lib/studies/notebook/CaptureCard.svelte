@@ -21,8 +21,7 @@
 
 <article class={['capture', { 'pinned-capture': pinned, 'set-aside': setAside }]} data-testid={pinned ? 'kept-capture' : 'capture'}>
 	{#if pinned}<p class="capture-origin">{sourceTitle}</p>{/if}
-	<p class="capture-quote">“{mark.quote}”</p>
-	<button class="capture-reveal" aria-label={inspectLabel} onclick={onInspect}>Show passage</button>
+	<button class="capture-quote" aria-label={inspectLabel ?? `Read the passage “${mark.quote}”`} title="Read the passage" onclick={onInspect}>“{mark.quote}”</button>
 	{#if showComment && mark.note}<p class="capture-note">{#each mark.note.split('\n\n') as paragraph, i (i)}<span>{paragraph}</span>{/each}</p>{/if}
 	<div class="capture-actions">
 		<button class={{ kept }} disabled={busy} aria-busy={busy} aria-pressed={kept} aria-label={kept ? 'Unpin' : 'Pin for this note'} title={kept ? 'Unpin' : 'Pin for this note'} onclick={onKeep}>
@@ -38,11 +37,12 @@
 </article>
 
 <style>
-	.capture-quote { margin: 0; }
-	.capture-reveal { padding: 2px 0; border: 0; background: transparent; color: var(--n-accent); font: 11px/1.5 system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; }
+	.capture-quote { margin: 0; padding: 0; border: 0; width: 100%; text-align: left; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+	.capture-quote:hover { color: var(--n-accent); }
+	.capture-quote:focus-visible { outline: 2px solid var(--n-accent); outline-offset: 2px; border-radius: 4px; }
 	@media (hover: none), (pointer: coarse) {
 		.capture-actions { position: static; justify-content: flex-end; margin-top: 8px; }
 		.capture-actions button { min-width: 44px; min-height: 44px; }
-		.capture-quote { padding-right: 0; }
+		.capture-quote { min-height: 44px; }
 	}
 </style>

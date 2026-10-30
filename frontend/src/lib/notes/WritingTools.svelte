@@ -14,7 +14,13 @@
 
 <div class="writing-tools" role="group" aria-label="Writing controls">
 	<button class="mode-toggle" aria-pressed={rendered} aria-label={rendered ? 'Edit note' : 'Read note'} title={rendered ? 'Edit note' : 'Read note'} onclick={onRead}>
-		<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-1L20 7l-3-3L5 16zM14 7l3 3" /></svg>
+		{#if rendered}
+			<!-- Reading: a pencil offers the writing view. -->
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-1L20 7l-3-3L5 16zM14 7l3 3" /></svg>
+		{:else}
+			<!-- Writing: an open book offers the reading view. -->
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10.5 5 8.4 4.4 5.5 4.6A1 1 0 0 0 4.6 5.6v11a1 1 0 0 0 1 1c2.6-.1 4.5.4 6.4 1.9 1.9-1.5 3.8-2 6.4-1.9a1 1 0 0 0 1-1v-11a1 1 0 0 0-.9-1c-2.9-.2-5 .4-6.5 1.9zM12 6.5v13" /></svg>
+		{/if}
 	</button>
 	<button class="mode-toggle" aria-pressed={sourceMode} aria-label="Markdown source" title={sourceMode ? 'Back to Live Preview' : 'Show Markdown source'} disabled={rendered || !ready} onclick={onSource}>
 		<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16" /></svg>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { Compartment, EditorState, Transaction, type Extension } from '@codemirror/state';
-	import { Decoration, EditorView, keymap, MatchDecorator, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+	import { Compartment, EditorState, StateField, Transaction, type Extension, type Range } from '@codemirror/state';
+	import { Decoration, EditorView, keymap, type DecorationSet } from '@codemirror/view';
 	import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 	import { markdown, markdownKeymap } from '@codemirror/lang-markdown';
 	import {
@@ -9,6 +9,7 @@
 		mouseSelectingField, setMouseSelecting
 	} from 'codemirror-live-markdown';
 	import { calloutPreview } from './calloutPreview';
+	import { collapsibleLinks } from './noteLinks';
 	import type { NoteEditorHandle } from './editorTypes';
 
 	let { noteId, value, sourceMode, onChange, onKeyDown, onReady }: {
@@ -26,23 +27,28 @@
 	let currentSourceMode: boolean;
 	let syncing = false;
 	// The package's markdown rule treats [[Title]] as [Title] plus a stray bracket,
-	// so underline only the inner part. This marks the whole link instead.
-	const wikilinkMatcher = new MatchDecorator({
-		regexp: /\[\[[^\]\n]+\]\]/g,
-		decoration: Decoration.mark({ class: 'cm-wikilink' })
+	// so it neither styles nor collapses a wikilink. Collapse a link to its label
+	// when the caret is outside it (as the package does for **bold**), and show the
+	// raw `[[id:…|label]]` source only while the reader is editing inside the token.
+	function wikilinkDecorations(state: EditorState): DecorationSet {
+		const ranges: Range<Decoration>[] = [];
+		const text = state.doc.toString();
+		const selection = state.selection.main;
+		for (const link of collapsibleLinks(text, selection.from, selection.to)) {
+			ranges.push(Decoration.replace({}).range(link.start, link.labelStart));
+			ranges.push(Decoration.replace({}).range(link.labelEnd, link.end));
+			if (link.labelEnd > link.labelStart) {
+				ranges.push(Decoration.mark({ class: 'cm-wikilink' }).range(link.labelStart, link.labelEnd));
+			}
+		}
+		return Decoration.set(ranges, true);
+	}
+	const wikilinkField = StateField.define<DecorationSet>({
+		create: (state) => wikilinkDecorations(state),
+		// Recompute on typing and on caret moves, so entering a link reveals its source.
+		update: (deco, tr) => (tr.docChanged || tr.selection ? wikilinkDecorations(tr.state) : deco),
+		provide: (field) => EditorView.decorations.from(field)
 	});
-	const wikilinkPlugin = ViewPlugin.fromClass(
-		class {
-			decorations: DecorationSet;
-			constructor(view: EditorView) {
-				this.decorations = wikilinkMatcher.createDeco(view);
-			}
-			update(update: ViewUpdate) {
-				this.decorations = wikilinkMatcher.updateDeco(update, this.decorations);
-			}
-		},
-		{ decorations: (plugin) => plugin.decorations }
-	);
 
 	const preview = new Compartment();
 	// Tab-lifetime only: state (including undo) never crosses component/SSR boundaries.
@@ -55,7 +61,7 @@
 		return EditorState.create({ doc, extensions: [
 			markdown(), history(), mouseSelectingField,
 			keymap.of([...historyKeymap, ...markdownKeymap, ...defaultKeymap]),
-			EditorView.lineWrapping, wikilinkPlugin,
+			EditorView.lineWrapping, wikilinkField,
 			EditorView.contentAttributes.of({ 'aria-label': 'Markdown note', 'aria-multiline': 'true' }),
 			preview.of(sourceMode ? [] : previewExtensions),
 			EditorView.domEventHandlers({

@@ -47,6 +47,8 @@ No schema or API seam change: set-aside/archived is NOT moved into the database 
 - 2026-10-30: Fixed the `[[` link picker floating away from the caret: `.wiki-picker` is `position: fixed` and the notebook surface set no `top`/`left`, so it fell back to static flow. Now positioned from `editor.caretRect()` like the study variant.
 - 2026-10-30: Sources are one editable list inside Properties (no separate block above it). Attached items keep their identity: removing a title that is a real attachment detaches it via `onReleaseSource`, and only typed titles go into the `sources` list property (`editSources` in `adapter.ts`). The study's own Sources row is untouched.
 
+- 2026-10-30: Editor/reading polish: resolved `[[id:…|label]]` links collapse to their label in the editor preview (raw while the caret is inside); the comment quote is itself the read control (no separate "Show passage"); the margin keeps its last reading while a pin reconciles (no reload flash); attached sources are warmed on kept load; the reading suggestion waits for kept material and only shows in writing mode; the read/edit toggle is a book (read) / pencil (edit).
+
 ## Recall
 ### 2026-10-30T16:24:30+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX
 ### 2026-10-30T16:24:30+00:00 testing: RULE-012, RULE-007, RULE-005, INBOX, INBOX
@@ -93,6 +95,9 @@ No schema or API seam change: set-aside/archived is NOT moved into the database 
 - kind: criterion_met
   criterion: The `[[` picker hangs under the caret.
   evidence: `NotebookSurface` sets `style:left`/`style:top` from `editor.caretRect()`, matching the study variant; svelte-check green. Visual confirmation pending from the user.
+- kind: criterion_met
+  criterion: Resolved links read as their label in the editor, and pins do not flash the margin.
+  evidence: `noteLinks.test.ts` (3 `collapsibleLinks` cases) + `NotebookComments` keeps its last reading unless the note key changes; 834 Vitest, svelte-check 0 errors.
 - kind: criterion_met
   criterion: Sources is one field inside Properties without losing attachment identity.
   evidence: `adapter.test.ts` (3 `editSources` cases) and the `one Sources field` render test assert a typed title becomes a `sources` list property while a removed attachment becomes a release, and the standalone block is gone.
