@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from app.core.sources import InvalidSourceError
+from app.core.sources import InvalidSourceError, ensure_supported_host
 from app.core.sources.substack import HOST_RE, alias_from
 
 
@@ -41,6 +41,7 @@ def normalize_feed(raw: str) -> FeedSource:
     host = (parts.hostname or "").lower()
     if not HOST_RE.match(host):
         raise InvalidSourceError("that does not look like a feed link")
+    ensure_supported_host(host.removeprefix("www."), path_and_query=f"{parts.path}?{parts.query}")
     label = host.removeprefix("www.").split(".")[0]
     clean = parts._replace(netloc=host, fragment="").geturl()
     return FeedSource(feed_url=clean, alias=alias_from(label), name=label)

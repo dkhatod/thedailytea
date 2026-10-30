@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.sources import InvalidSourceError, config_hash, identity_config
+from app.core.sources import InvalidSourceError, NoPluginError, config_hash, identity_config
 from app.core.sources.canonical import canonical_url
 from app.core.sources.substack import normalize_substack
 
@@ -129,3 +129,59 @@ def test_a_feed_link_that_cannot_be_public_is_rejected(raw: str) -> None:
 
     with pytest.raises(InvalidSourceError):
         normalize_feed(raw)
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://www.youtube.com/@someone",
+        "youtu.be/abc",
+        "https://open.spotify.com/show/1",
+        "vimeo.com/123",
+        "https://www.facebook.com/somepage",
+        "https://www.facebook.com/feed",  # a page called "feed", not a feed
+        "instagram.com/someone",
+        "https://www.linkedin.com/in/someone",
+        "https://x.com/someone/rss",
+        "https://www.amazon.com/dp/B000",
+        "https://www.google.com/search?q=rss",
+        "https://discord.gg/abc",
+    ],
+)
+def test_a_link_to_a_platform_with_no_plugin_is_refused_as_a_feed_and_as_a_substack(
+    link: str,
+) -> None:
+    from app.core.sources.feed import normalize_feed
+
+    with pytest.raises(NoPluginError) as feed_error:
+        normalize_feed(link)
+    assert "No plugin found for" in str(feed_error.value)
+    with pytest.raises(NoPluginError):
+        normalize_substack(link)
+
+
+def test_a_look_alike_host_is_not_mistaken_for_a_blocked_platform() -> None:
+    from app.core.sources.feed import normalize_feed
+
+    # "notyoutube.com" is not a subdomain of youtube.com.
+    assert normalize_feed("https://notyoutube.com/feed").feed_url == "https://notyoutube.com/feed"
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://www.youtube.com/feeds/videos.xml?channel_id=UCabc123",
+        "https://news.google.com/rss",
+        "https://vimeo.com/channels/staffpicks/videos/rss",
+    ],
+)
+def test_a_blocked_site_that_serves_feeds_is_tried_when_the_address_is_a_feed(link: str) -> None:
+    from app.core.sources.feed import normalize_feed
+
+    assert normalize_feed(link).feed_url.startswith("https://")
+
+
+def test_the_same_sites_are_still_refused_as_a_substack() -> None:
+    # A Substack is always `https://<host>/feed`, so a feed address earns nothing here.
+    with pytest.raises(NoPluginError):
+        normalize_substack("https://www.youtube.com/feeds/videos.xml?channel_id=UCabc123")

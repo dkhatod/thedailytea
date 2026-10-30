@@ -21,7 +21,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from app.core.sources import InvalidSourceError
+from app.core.sources import InvalidSourceError, ensure_supported_host
 
 _HANDLE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 # A DNS host name: labels of letters, digits and hyphens, at least one dot.
@@ -77,6 +77,7 @@ def normalize_substack(raw: str) -> SubstackSource:
         if not HOST_RE.match(host):
             raise InvalidSourceError("that does not look like a Substack handle or URL")
 
+    ensure_supported_host(host.removeprefix("www."))
     if host.endswith(_SUBSTACK_SUFFIX):
         label = host[: -len(_SUBSTACK_SUFFIX)]
         if label.startswith("www."):
