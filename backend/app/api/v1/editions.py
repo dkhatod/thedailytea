@@ -195,7 +195,7 @@ async def get_edition(
             " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
             " ei.block_start, ei.block_end, ei.lines, ei.display"
             " FROM edition_items ei"
-            " JOIN item_versions v ON v.id = ei.item_version_id"
+            " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = :u"
             " WHERE ei.edition_id = :id AND ei.user_id = :u"
             " ORDER BY ei.section_key, ei.position"
         ),
