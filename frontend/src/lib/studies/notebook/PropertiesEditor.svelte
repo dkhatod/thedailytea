@@ -1,10 +1,11 @@
 <script lang="ts">
+ import type { Snippet } from 'svelte';
  import { SOURCE_FIELDS } from './sourceSchema';
  import type { StudyNote } from './model';
  import type { StudyProperty } from './propertiesTypes';
  import SourcesProperty from './SourcesProperty.svelte';
  import TokenField from './TokenField.svelte';
- let { note, articleTitle = '', showSources = true, suggestions = [], onChange, onOpen }: { note: StudyNote; articleTitle?: string; showSources?: boolean; suggestions?: string[]; onChange: (patch: Partial<StudyNote>) => void; onOpen: (sourceId: string) => void } = $props();
+ let { note, articleTitle = '', showSources = true, sourcesSlot, suggestions = [], onChange, onOpen }: { note: StudyNote; articleTitle?: string; showSources?: boolean; sourcesSlot?: Snippet; suggestions?: string[]; onChange: (patch: Partial<StudyNote>) => void; onOpen: (sourceId: string) => void } = $props();
  let message = $state('');
  /** A note started from an article is bound to it: the binding is a fact, not a field. */
  const boundToArticle = $derived(!!note.articleId);
@@ -48,8 +49,8 @@
 {#if boundToArticle}
  <div class="property-row"><span>Article</span><span class="property-fixed">{articleTitle || note.sources[0] || 'None'}</span></div>
 {/if}
-{#if showSources}<div class="property-row"><span>Sources</span><SourcesProperty sources={note.sources} onChange={(sources) => onChange({ sources })} {onOpen} /></div>{/if}
- {#each note.properties ?? [] as property (property.id)}
+{#if sourcesSlot}<div class="property-row"><span>Sources</span>{@render sourcesSlot()}</div>{:else if showSources}<div class="property-row"><span>Sources</span><SourcesProperty sources={note.sources} onChange={(sources) => onChange({ sources })} {onOpen} /></div>{/if}
+ {#each (note.properties ?? []).filter((property) => !sourcesSlot || property.name.toLowerCase() !== 'sources') as property (property.id)}
   <div class="custom-property" data-property-id={property.id}>
    <input aria-label="Property name" value={property.name} onchange={(e) => patch(property.id, { name: e.currentTarget.value })} />
    <select aria-label="Type for {property.name}" value={property.type} onchange={(e) => changeType(property, e.currentTarget.value as StudyProperty['type'], e.currentTarget)}>{#each types as type (type)}<option value={type}>{type}</option>{/each}</select>

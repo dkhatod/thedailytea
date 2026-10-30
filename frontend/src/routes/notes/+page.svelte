@@ -135,7 +135,7 @@
 		store.remove(key);
 	}
 
-	function change(key: string, patch: { title?: string; body?: string }): void {
+	function change(key: string, patch: { title?: string; body?: string; properties?: Record<string, unknown>[] }): void {
 		navigationNotice = '';
 		store.edit(key, patch);
 		// One save per pause in typing; the queue merges whatever arrives together.

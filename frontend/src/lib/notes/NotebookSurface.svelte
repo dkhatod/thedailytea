@@ -18,13 +18,14 @@
 	import CommandPalette from '../studies/notebook/CommandPalette.svelte';
 	import NoteText from '../studies/notebook/NoteText.svelte';
 	import PropertiesEditor from '../studies/notebook/PropertiesEditor.svelte';
+	import TokenField from '../studies/notebook/TokenField.svelte';
 	import { rankForLink } from '../studies/notebook/model';
 	import { noteLink } from '../studies/notebook/noteLinks';
 	import type { KeptMaterial } from '../api/notes';
 	import { loadKept } from '../api/notes';
 	import { keptByNote, once } from './readingCache';
 	import { notesKeepingMark } from './keptSearch';
-	import { asStudyNote, patchFromStudy, tagsOf } from './adapter';
+	import { asStudyNote, editSources, patchFromStudy, tagsOf } from './adapter';
 	import type { NoteDraft } from './syncQueue';
 	import NotebookAppearance from './NotebookAppearance.svelte';
 	import NotebookMargin from './NotebookMargin.svelte';
@@ -55,7 +56,7 @@
 		onSelect: (key: string) => void;
 		onCreate: (title?: string) => void;
 		onDelete: (key: string) => void;
-		onChange: (key: string, patch: { title?: string; body?: string }) => void;
+		onChange: (key: string, patch: { title?: string; body?: string; properties?: Record<string, unknown>[] }) => void;
 		onTitleDirtyChange?: (dirty: boolean) => void;
 		onKeepMark?: (highlightId: string) => Promise<boolean>;
 		onReleaseMark?: (highlightId: string) => Promise<boolean>;
@@ -601,9 +602,33 @@
 			field.blur();
 		}
 	}
+
+	/**
+	 * Sources are one editable list. A title that is a real attachment is detached on
+	 * the server; the rest live in the `sources` property, so the reader can type a
+	 * source the catalog does not have. Attachment identity is never lost.
+	 */
+	function changeSources(next: string[]): void {
+		if (!active || !activeStudy) return;
+		const { release, properties } = editSources(
+			next,
+			kept?.sources ?? [],
+			activeStudy.sources,
+			activeStudy.properties ?? []
+		);
+		for (const itemId of release) onReleaseSource?.(itemId);
+		onChange(active.key, patchFromStudy({ properties }, active.properties));
+	}
 </script>
 
 <svelte:window bind:innerWidth={viewportWidth} onkeydowncapture={onWindowShortcut} onkeydown={onWindowKeydown} onpointerdown={(event) => { pointerSelecting = true; closeViewMenu(event); }} onpointerup={() => { pointerSelecting = false; setTimeout(flushPendingTitle, 0); }} onpointercancel={() => { settleSearchFocus(); flushPendingTitle(); }} onclick={() => { settleSearchFocus(); flushPendingTitle(); }} />
+
+{#snippet sourcesSlot()}
+	<div class="sources-row">
+		<TokenField values={activeStudy?.sources ?? []} label="Sources" placeholder="Add source…" onChange={changeSources} />
+		<button class="quiet sources-add" onclick={(event) => discoverSources(event.currentTarget)}>Add source…</button>
+	</div>
+{/snippet}
 
 <div
 	class="notebook-study"
@@ -702,16 +727,12 @@
 					{/if}
 
 					{#if activeStudy}
-						<details class="writing-sources">
-							<summary>Sources</summary>
-							{#if kept?.sources.length}<p>{kept.sources.length} attached {kept.sources.length === 1 ? 'source' : 'sources'}</p>{/if}
-							<button class="quiet" onclick={(event) => discoverSources(event.currentTarget)}>Add source</button>
-						</details>
 						<div class="properties-host">
 							<PropertiesEditor
 								note={activeStudy}
 								suggestions={allTags}
 								showSources={false}
+								sourcesSlot={sourcesSlot}
 								onChange={(patch) =>
 									onChange(active.key, patchFromStudy(patch, active.properties))}
 								onOpen={() => {}}
@@ -833,12 +854,9 @@
 
 <style>
 	.margin-pane[hidden] { display: none; }
-	.writing-sources { margin: 8px 0 16px; color: var(--n-muted); font: 13px/1.5 system-ui, sans-serif; }
-	.writing-sources summary { cursor: pointer; font-weight: 500; }
-	.writing-sources p { margin: 8px 0; }
-	.writing-sources button { margin-top: 6px; }
-	@media (hover: none), (pointer: coarse) { .writing-sources button { min-height: 44px; } }
-	.writing-document { width: 100%; max-width: var(--notebook-page-width); margin-inline: auto; }
+	.sources-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+	.sources-add { padding: 2px 8px; }
+	@media (hover: none), (pointer: coarse) { .sources-add { min-height: 44px; } }	.writing-document { width: 100%; max-width: var(--notebook-page-width); margin-inline: auto; }
 	.writing-document > h1 { margin: 0 0 24px; font: 600 clamp(27px, 2.6vw, 42px)/1.14 var(--notebook-writing-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
 	.writing-document .editable-title { font-family: var(--notebook-writing-font); }
 	@media (hover: none), (pointer: coarse) {

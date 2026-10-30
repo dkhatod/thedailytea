@@ -112,3 +112,36 @@ describe('the notebook surface', () => {
 		expect(body).toContain('No notes yet.');
 	});
 });
+
+describe('one Sources field', () => {
+	const props = () => ({
+		preferences: preferences(),
+		notes: [draft()],
+		activeKey: 'k1',
+		kept: { marks: [], sources: [{ itemId: 'i1', itemTitle: 'Town approves Main Street', itemUrl: null }], aside: [] },
+		onSelect: noop,
+		onCreate: noop,
+		onDelete: noop,
+		onChange: noop
+	});
+
+	it('does not render a second, custom row for the carried sources property', () => {
+		const body = render(NotebookSurface, {
+			props: {
+				...props(),
+				notes: [draft({ properties: [{ id: 'sources', name: 'sources', type: 'list', value: 'A book I am reading' }] })]
+			}
+		}).body;
+		// The value shows in the Sources field, not as a "sources" custom-property input.
+		expect(body).toContain('A book I am reading');
+		expect(body).not.toContain('value="sources"');
+	});
+
+	it('draws Sources inside Properties, not as a separate block above it', () => {
+		const body = render(NotebookSurface, { props: props() }).body;
+		expect(body).toContain('Town approves Main Street');
+		expect(body).toContain('Add source…');
+		// The old standalone disclosure is gone; the row lives in the Properties panel.
+		expect(body).not.toContain('writing-sources');
+	});
+});

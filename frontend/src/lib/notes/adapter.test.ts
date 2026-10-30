@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { asStudyNote, patchFromStudy, tagsOf } from './adapter';
+import { asStudyNote, editSources, patchFromStudy, tagsOf } from './adapter';
 import type { NoteDraft } from './syncQueue';
 
 function draft(properties: Record<string, unknown>[] = []): NoteDraft {
@@ -75,5 +75,37 @@ describe('the study adapter', () => {
 		});
 
 		expect(study.sources).toEqual(['Town approves Main Street']);
+	});
+});
+
+describe('editing the one Sources list', () => {
+	const attached = [{ itemId: 'i1', itemTitle: 'Town approves Main Street', itemUrl: null }];
+
+	it('detaches a real attachment instead of writing its title into the property', () => {
+		const { release, properties } = editSources([], attached, ['Town approves Main Street'], []);
+		expect(release).toEqual(['i1']);
+		expect(properties).toEqual([]);
+	});
+
+	it('carries a typed title the catalog does not have as a list property', () => {
+		const { release, properties } = editSources(['A book I am reading'], [], [], []);
+		expect(release).toEqual([]);
+		expect(properties).toEqual([
+			{ id: 'sources', name: 'sources', type: 'list', value: 'A book I am reading' }
+		]);
+	});
+
+	it('keeps attachments out of the carried property', () => {
+		const { release, properties } = editSources(
+			['Town approves Main Street', 'A book I am reading'],
+			attached,
+			['Town approves Main Street'],
+			[]
+		);
+		expect(release).toEqual([]);
+		// Only the typed title is carried; the attachment stands on its own row.
+		expect(properties).toEqual([
+			{ id: 'sources', name: 'sources', type: 'list', value: 'A book I am reading' }
+		]);
 	});
 });

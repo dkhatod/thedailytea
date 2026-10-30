@@ -82,6 +82,38 @@ export function sourcesOf(properties: Record<string, unknown>[], kept: KeptMater
 	return [...new Set([...fromKept, ...fromProperty])];
 }
 
+/**
+ * Apply an edit to the one visible Sources list.
+ *
+ * A title the reader removed that is a real attachment becomes a `release` (the
+ * caller detaches it on the server); everything else is carried as the `sources`
+ * list property. This is what keeps attachment identity while showing a single
+ * editable list: attached titles are never written into the property, so they are
+ * never lost to a text edit.
+ */
+export function editSources(
+	next: string[],
+	attached: KeptMaterial['sources'],
+	current: string[],
+	properties: StudyProperty[]
+): { release: string[]; properties: StudyProperty[] } {
+	const release: string[] = [];
+	for (const title of current) {
+		if (next.includes(title)) continue;
+		const match = attached.find((source) => source.itemTitle === title);
+		if (match) release.push(match.itemId);
+	}
+	const attachedTitles = new Set(
+		attached.map((source) => source.itemTitle).filter((title): title is string => Boolean(title))
+	);
+	const carried = next.filter((title) => !attachedTitles.has(title));
+	const remaining = properties.filter((property) => property.name.toLowerCase() !== SOURCES_PROPERTY);
+	if (carried.length) {
+		remaining.push({ id: SOURCES_PROPERTY, name: SOURCES_PROPERTY, type: 'list', value: carried.join(', ') });
+	}
+	return { release, properties: remaining };
+}
+
 /** One product note as the study's components expect it. */
 export function asStudyNote(note: NoteDraft, kept: KeptMaterial | null): StudyNote {
 	return {

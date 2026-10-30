@@ -45,6 +45,7 @@ No schema or API seam change: set-aside/archived is NOT moved into the database 
 - 2026-10-30: Removed the redundant ribbon; status now shows in the notebook bar. Added `swr` + comment skeleton. Added `kept:` token, `notesKeepingMark` fan-out, magnifier wiring. Verified: svelte-check 0 errors, 823 Vitest tests pass, `make verify-fast` green.
 - 2026-10-30: Persisted set-aside to the database (ADR-0030): migration `0014` `note_aside_marks` with composite user-scoped keys, `PUT/DELETE /v1/notes/{id}/aside/{highlight_id}`, `kept.aside` in the response. Applied the migration to the cloud DB (user-approved) and to the local `dailytea_test`. Frontend reads `kept.aside` for saved notes and keeps `localStorage` only for device-only notes; optimistic toggle reverts on failure. 33 slow notes API/repository tests pass.
 - 2026-10-30: Fixed the `[[` link picker floating away from the caret: `.wiki-picker` is `position: fixed` and the notebook surface set no `top`/`left`, so it fell back to static flow. Now positioned from `editor.caretRect()` like the study variant.
+- 2026-10-30: Sources are one editable list inside Properties (no separate block above it). Attached items keep their identity: removing a title that is a real attachment detaches it via `onReleaseSource`, and only typed titles go into the `sources` list property (`editSources` in `adapter.ts`). The study's own Sources row is untouched.
 
 ## Recall
 ### 2026-10-30T16:24:30+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX
@@ -92,6 +93,9 @@ No schema or API seam change: set-aside/archived is NOT moved into the database 
 - kind: criterion_met
   criterion: The `[[` picker hangs under the caret.
   evidence: `NotebookSurface` sets `style:left`/`style:top` from `editor.caretRect()`, matching the study variant; svelte-check green. Visual confirmation pending from the user.
+- kind: criterion_met
+  criterion: Sources is one field inside Properties without losing attachment identity.
+  evidence: `adapter.test.ts` (3 `editSources` cases) and the `one Sources field` render test assert a typed title becomes a `sources` list property while a removed attachment becomes a release, and the standalone block is gone.
 
 ## Blockers
 - Firefox was not exercised for this change (Playwright Firefox cannot launch here); no Firefox claim is made.
