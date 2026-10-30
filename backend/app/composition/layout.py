@@ -544,12 +544,18 @@ def _place_story(
 
 def _walk_section(
     walk: _Walk, section: Section, pattern: Sequence[int], *, opens_paper: bool
-) -> None:
-    """Place one section on the paper, in its authored block order."""
+) -> _Walk:
+    """Place one section on the paper, in its authored block order.
+
+    The walk works on a fork, so the caller gets the section's paper back and
+    never loses the one it had: a section that does not fit its budget is laid
+    out again without the caller unwinding anything.
+    """
+    walk = walk.fork()
     if not any(block.items for block in section.blocks):
         # Nothing to print: leave the sheet where it is for the next section
         # rather than charging it for a band nobody sees.
-        return
+        return walk
 
     started = walk.paper.start_section(letter_for(walk.paper.printed), walk.geometry, walk.leading)
     if started is None:
@@ -562,7 +568,7 @@ def _walk_section(
                     block=block.key,
                     reason="ceiling",
                 )
-        return
+        return walk
     walk.paper = started
 
     narrowest = min_reading_span(
@@ -596,6 +602,114 @@ def _walk_section(
 
     if deferred:
         _drain_parts(walk, deferred, section=section)
+    return walk
+
+
+def _fit_section(
+    walk: _Walk, section: Section, pattern: Sequence[int], *, opens_paper: bool
+) -> _Walk:
+    """Lay one section out inside the pages it was given §9.
+
+    `Section.pages` is a budget, not a label: a section may start new reading
+    units on that many pages, and the rest of it is cut for space. Two kinds of
+    page do not count against it, and neither is the section's to spend:
+
+    - a page it only shares with the section above (ADR-0018), because it borrows
+      rather than spends;
+    - a page a story continues onto (ADR-0019), because a story finishes inside
+      the paper and its ink is the story's, not the section's greed. So a long
+      lead keeps its continuation pages and the briefs beside it still print.
+
+    What gives way is the weakest item, and the layout says which that is: order
+    is the only priority lever, so the last block sheds before the first, and
+    the last item in a block before the first. The item that opens the section
+    is never shed.
+    """
+    budget = section.pages
+    if budget is None or not any(block.items for block in section.blocks):
+        return _walk_section(walk, section, pattern, opens_paper=opens_paper)
+
+    squeeze = _squeeze_order(section)
+    shed: list[tuple[int, int]] = []
+    start = len(walk.placed)
+    while True:
+        paper = _walk_section(walk, _without(section, shed), pattern, opens_paper=opens_paper)
+        over = _over_budget(paper.placed[start:], budget)
+        if over == 0 or not squeeze:
+            break
+        # Every item that could not start a page names one item to give up. They
+        # come off in squeeze order, so the ones that did not fit are the ones
+        # that go, and one walk usually settles it.
+        take = min(over, len(squeeze))
+        shed.extend(squeeze[:take])
+        squeeze = squeeze[take:]
+
+    for block_index, item_index in shed:
+        block = section.blocks[block_index]
+        paper.cut(
+            block.items[item_index],
+            CUT_MOVED_FOR_SPACE,
+            section=section.key,
+            block=block.key,
+            reason="budget",
+        )
+    return paper
+
+
+def _over_budget(placements: Sequence[Placement], budget: int) -> int:
+    """How many reading units start on a page past the section's budget.
+
+    A section spends a page by starting something on it: a story's first part, a
+    brief, a panel tile. A story's continuation has a body-block cursor above
+    zero, so its page is the story's own and is not counted (ADR-0019); a page
+    the section only shares with the one above costs nothing either, because
+    sharing it starts nothing new (ADR-0018).
+    """
+    spent: list[str] = []
+    for placement in placements:
+        if placement.block_start in (0, None) and placement.page not in spent:
+            spent.append(placement.page)
+    allowed = set(spent[:budget])
+    return sum(
+        1
+        for placement in placements
+        if placement.block_start in (0, None) and placement.page not in allowed
+    )
+
+
+def _squeeze_order(section: Section) -> list[tuple[int, int]]:
+    """The section's items, weakest first: never the one that opens it."""
+    head = next(
+        ((index, 0) for index, block in enumerate(section.blocks) if block.items),
+        None,
+    )
+    order: list[tuple[int, int]] = []
+    for block_index in range(len(section.blocks) - 1, -1, -1):
+        for item_index in range(len(section.blocks[block_index].items) - 1, -1, -1):
+            if (block_index, item_index) != head:
+                order.append((block_index, item_index))
+    return order
+
+
+def _without(section: Section, shed: Sequence[tuple[int, int]]) -> Section:
+    """The section minus the shed items; its blocks and spans stay in place."""
+    if not shed:
+        return section
+    drop = set(shed)
+    return replace(
+        section,
+        blocks=tuple(
+            replace(
+                block,
+                items=tuple(
+                    item
+                    for item_index, item in enumerate(block.items)
+                    if (block_index, item_index) not in drop
+                ),
+            )
+            for block_index, block in enumerate(section.blocks)
+        ),
+    )
 
 
 # --- Plan assembly ---------------------------------------------------------
@@ -766,7 +880,7 @@ def place(
         measurer=Measurer(geometry, type_spec),
     )
     for index, (section, pattern) in enumerate(zip(sections, spans, strict=True)):
-        _walk_section(walk, section, pattern, opens_paper=index == 0)
+        walk = _fit_section(walk, section, pattern, opens_paper=index == 0)
     plan = _plan(walk)
     _enforce_contract(plan, sections=sections, geometry=geometry, type_spec=type_spec)
     return plan
@@ -789,8 +903,8 @@ def solve(
     runs once, on the winner.
 
     Keeping content outranks a prettier page: a candidate that drops items only
-    wins when every candidate drops some. Slice 5 replaces dropping with
-    shrink-by-priority, so this rule disappears rather than becoming permanent.
+    wins when every candidate drops some. A section sheds to its budget either
+    way (§9), so the term now compares like with like: fewer sheds, better page.
     """
     measurer = Measurer(geometry, type_spec)
     names: list[str] = []
@@ -812,8 +926,7 @@ def solve(
                 # A block authored as a brief or a rail keeps a narrow column: a
                 # rail is something beside a story, not a full-width band.
                 continue
-            trial = walk.fork()
-            _walk_section(trial, section, pattern, opens_paper=index == 0)
+            trial = _fit_section(walk, section, pattern, opens_paper=index == 0)
             key = (
                 len(trial.dropped),
                 score(

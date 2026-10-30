@@ -247,9 +247,11 @@ note and a documentary go stale at different speeds:
 | news (`article`, `release`, `status_event`) | 7 days, or 3 editions of that paper after the one that cut it |
 | evergreen (`longform`, `video`, `audio`) | 30 days, or 8 editions |
 
-Whatever the limit, the item stays on its own edition's Left out page forever.
-Ageing out of the holdover pool only removes it from competition; it never
-removes the record. Quality still decides order inside the pool, through the
+Whatever the limit, the item stays on its own edition's Left out page for as
+long as the record lives: `cut_retention_days` keeps cut records for six months
+by default, and a record whose item the reader saved is kept while the save
+exists. Ageing out of the holdover pool only removes it from competition; it
+never removes the record. Quality still decides order inside the pool, through the
 section's ranker.
 
 **Filler.** Two sources, in order:
@@ -338,16 +340,37 @@ When an item finds no page, it is **cut for space, and the cut says which**:
    line. Its cut is recorded with `params.partial = true`; it is not on the Left
    out page, because it printed.
 2. An item with no placement at all is `cut_moved_for_space`, with `params.block`
-   and `params.reason` (`"ceiling"` when the paper is full, `"front_page"` when it
-   cannot start under the nameplate). The item stays unseen, so a later edition
-   may print it.
+   and `params.reason`: `"budget"` when its section has spent its pages,
+   `"ceiling"` when the paper is full, `"front_page"` when it cannot start under
+   the nameplate. The item stays unseen, so a later edition may print it.
 3. One indivisible body block taller than a whole page is `cut_unplaceable`
    (ADR-0016); no page could hold it.
 
-Shrink-by-priority — shedding the lowest-priority block's items until the
-section fits — is still the intended way to *avoid* arriving at the ceiling, and
-it is not built. Until it is, the ceiling is the bound and the cut is the honest
-explanation: "it did not fit the paper that day".
+### The section's budget
+
+`pages` is a budget the section honours, not a label (ADR-0033). A section may
+**start new reading units on that many pages**; the rest of it is cut for space.
+Two pages do not count, and neither is the section's to spend:
+
+- a page it only shares with the section above (ADR-0018), because it borrows
+  rather than spends;
+- a page a story continues onto (ADR-0019), because the story finishes inside the
+  paper and its ink is the story's, not the section's greed. A long lead keeps its
+  continuation pages and the briefs beside it still print.
+
+What gives way is the weakest item, and the layout already says which that is:
+**order is the only priority lever**. The last block sheds before the first, and
+the last item in a block before the first, until the section fits its budget or
+nothing is left to give. The item that opens the section is never shed: a
+section always prints the story it leads with.
+
+The solver settles it by walking, not by guessing: it lays the section out, counts
+the reading units that started past the budget, gives up that many items and walks
+again. One walk usually settles it, and the count strictly falls, so it
+terminates.
+
+A section whose budget is `null` — the last section, by the schema rule — grows
+with its content, and only the paper's ceiling bounds it.
 
 ## 10. Filler and the soft bottom
 
@@ -541,6 +564,8 @@ still renders the sentence from a template.
 | `test_no_jump_home_cuts` | a homeless tail cuts the item, visible on Left out |
 | `test_continuation_page_cap` | a section appends at most one page |
 | `test_shrink_lowest_priority_first` | the last block sheds before the first |
+| `test_a_section_honours_the_pages_it_was_given` | a section's `pages` is a cap: what it cannot start is cut `reason: "budget"` |
+| `test_a_section_never_sheds_the_story_that_opens_it` | a lead's continuation pages are the story's, not the budget's |
 | `test_holdover_can_lead` | a quiet day promotes a holdover to lead, dated |
 | `test_archive_filler_labeled` | every archive filler carries the block label |
 | `test_no_text_rewritten` | every rendered string is a source substring |

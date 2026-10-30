@@ -273,3 +273,131 @@ def test_a_section_below_another_keeps_the_furniture_budget(sections: int) -> No
         allowance = 9 if page == "A1" else 3
         assert head <= allowance, f"{page} starts at row {head}, past {allowance}"
     assert FIRST_PAGE_ROWS < PAGE_ROWS
+
+
+# --- E. a section's pages are a budget -------------------------------------
+#
+# `Section.pages` is authored (schema 3) and the walk used to ignore it: a
+# greedy section took pages from the ones after it, and only the paper's
+# ceiling stopped it. The budget is now a cap the section honours by shedding
+# its weakest items — the last block first, then the last item in it — and the
+# section's opening item is never shed, so a lead that needs a continuation
+# page still prints (docs/composer-design.md §9).
+
+
+def _pages_of(plan, key: str) -> list[str]:  # type: ignore[no-untyped-def]
+    return sorted({placement.page for placement in plan.placements if placement.section_key == key})
+
+
+def _shed(plan) -> set[uuid.UUID]:  # type: ignore[no-untyped-def]
+    return {
+        cut.item_version_id
+        for cut in getattr(plan, "cuts", ())
+        if cut.code == "cut_moved_for_space" and cut.params.get("reason") == "budget"
+    }
+
+
+def test_a_section_honours_the_pages_it_was_given() -> None:
+    """A one-page section prints one page and names the rest as cut for space."""
+    items = tuple(_distinct() for _ in range(8))
+    plan = place(
+        sections=[Section(key="culture", pages=1, blocks=(Block(key="all", items=items),))],
+        geometry=GEOM,
+        type_spec=SPEC,
+        spans=[[GEOM.columns]],
+        masthead=True,
+    )
+
+    assert len(_pages_of(plan, "culture")) == 1, "the section must not grow past its budget"
+    assert plan.dropped, "the rest of the section is cut, not printed"
+    assert _shed(plan) == set(plan.dropped), "every dropped item says it lost its page"
+    assert all(
+        cut.params.get("block") == "all" and cut.params.get("section") == "culture"
+        for cut in plan.cuts
+        if cut.item_version_id in _shed(plan)
+    )
+
+
+def test_the_last_block_sheds_before_the_first() -> None:
+    """Order is the only priority lever: the lowest block gives way first."""
+    lead = tuple(_distinct() for _ in range(2))
+    tail = tuple(_distinct() for _ in range(2))
+    plan = place(
+        sections=[
+            Section(
+                key="front",
+                pages=1,
+                blocks=(Block(key="lead", items=lead), Block(key="tail", items=tail)),
+            )
+        ],
+        geometry=GEOM,
+        type_spec=SPEC,
+        spans=[[GEOM.columns, GEOM.columns]],
+        masthead=True,
+    )
+
+    shed = _shed(plan)
+    assert shed, "a two-block section on one page sheds something"
+    assert shed & {item.item_version_id for item in tail}, "the lower block sheds"
+    assert lead[0].item_version_id not in shed, "the section's opening item is safe"
+    assert not any(
+        cut.params.get("block") == "lead" and cut.item_version_id == lead[0].item_version_id
+        for cut in plan.cuts
+    )
+
+
+def test_a_section_never_sheds_the_story_that_opens_it() -> None:
+    """A lead that needs a continuation page keeps it; the rest gives way."""
+    lead = _story(60, 60, 60)
+    others = tuple(_distinct() for _ in range(4))
+    plan = place(
+        sections=[
+            Section(key="front", pages=1, blocks=(Block(key="lead", items=(lead, *others)),))
+        ],
+        geometry=GEOM,
+        type_spec=SPEC,
+        spans=[[GEOM.columns]],
+        masthead=True,
+    )
+
+    printed = [p for p in plan.placements if p.item_version_id == lead.item_version_id]
+    assert printed, "the paper's opening story prints"
+    assert {item.item_version_id for item in others} <= _shed(plan), (
+        "the items after the lead are what gave way"
+    )
+    assert lead.item_version_id not in plan.dropped
+
+
+def test_a_dynamic_section_grows_with_its_content() -> None:
+    """`pages: null` is the last section's promise: no budget, ceiling only."""
+    items = tuple(_distinct() for _ in range(6))
+    plan = place(
+        sections=[Section(key="wire", pages=None, blocks=(Block(key="all", items=items),))],
+        geometry=GEOM,
+        type_spec=SPEC,
+        spans=[[GEOM.columns]],
+        masthead=True,
+    )
+
+    assert len(_pages_of(plan, "wire")) > 1, "a dynamic section spends the pages it needs"
+    assert not plan.dropped
+
+
+def test_a_greedy_section_does_not_take_the_next_section_s_page() -> None:
+    """The budget stops an early section from starving the one after it."""
+    news = tuple(_distinct() for _ in range(6))
+    sport = _distinct()
+    plan = place(
+        sections=[
+            Section(key="news", pages=1, blocks=(Block(key="news", items=news),)),
+            Section(key="sport", pages=1, blocks=(Block(key="sport", items=(sport,)),)),
+        ],
+        geometry=GEOM,
+        type_spec=SPEC,
+        spans=[[GEOM.columns], [GEOM.columns]],
+        masthead=True,
+    )
+
+    assert len(_pages_of(plan, "news")) == 1
+    assert [p for p in plan.placements if p.section_key == "sport"], "sport still prints"
+    assert sport.item_version_id not in plan.dropped

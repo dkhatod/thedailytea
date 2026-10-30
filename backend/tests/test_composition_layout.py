@@ -440,13 +440,20 @@ def test_a_section_that_needs_a_new_page_takes_its_own_letter() -> None:
     assert plan.page_count == 2
 
 
-def test_a_declared_page_count_is_a_floor_not_a_ceiling() -> None:
-    # A section finishes its stories (ADR-0019): `pages` is a floor, so a
-    # section that declares one page prints as many as its lead needs, and the
-    # lead is not marked as cut.
+def test_a_declared_page_count_is_a_budget_not_a_floor() -> None:
+    # `pages` is a cap the section honours (ADR-0033; composer-design §9). Thirty
+    # stories and one page: the section prints one page, keeps the story it opens
+    # with, and cuts the rest for space by name.
     blocks = [_block("lead", *[_item(40) for _ in range(30)])]
     plan = _place_one(blocks, [12], pages=1)
-    assert plan.page_count > 2
+    assert len({p.page for p in plan.placements}) == 1
+    assert plan.dropped, "the stories that did not fit are cut, not printed"
+    assert plan.placements[0].item_version_id not in plan.dropped
+    assert all(
+        cut.params.get("reason") == "budget"
+        for cut in plan.cuts
+        if cut.item_version_id in plan.dropped
+    )
     assert all(p.display.get("truncated") is None for p in plan.placements)
 
 

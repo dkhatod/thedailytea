@@ -196,11 +196,14 @@ class Settings(BaseSettings):
 
     # --- Retention (§7) -----------------------------------------------------
     cut_retention_days: int = Field(
-        default=30,
+        default=180,
         ge=1,
         description=(
-            "How long cut records are kept. Older editions lose their "
-            "'Left out' list; included items and reasons remain (§7, §16)."
+            "How long cut records are kept, in days: six months. An older "
+            "edition keeps its printed items and their reasons but loses its "
+            "'Left out' list. A cut record for an article the reader saved is "
+            "kept while the save exists, because it is the reader's own record "
+            "of why that story was not in the paper that day (§7, §16)."
         ),
     )
 

@@ -198,8 +198,11 @@ so a future ranker needs no schema change.
   fetch updates only the narrow row, so it does not rewrite the wide config row
   or make `sources.updated_at` mean two different things.
   `consecutive_failures` is authoritative; `health` is derived for display.
-- **Retention** (defaults configurable, 30 days): prune cut records, and prune
-  `item_versions` that no edition references. **Item identity rows and
+- **Retention** (defaults configurable): prune cut records after six months
+  (`cut_retention_days = 180`), and prune `item_versions` that no edition
+  references. A cut record for an article the reader **saved** is kept while the
+  save exists: the reader's own library is their record, and "why this story was
+  not in the paper that day" belongs to it. **Item identity rows and
   `profile_item_seen` rows are kept**, so a feed that re-emits an old article
   cannot make it look new. Included items live as long as their edition.
   - **A version that is the latest for its item is never pruned.** The composer
@@ -218,7 +221,7 @@ so a future ranker needs no schema change.
     | Table | Policy |
     | --- | --- |
     | `item_versions` | prune when no edition references it; never the latest version |
-    | `edition_cuts` | prune rows older than the retention window (default 30 days) |
+    | `edition_cuts` | prune rows older than the retention window (default 180 days); keep a row whose item the reader saved |
     | `jobs` | prune terminal rows (`succeeded`, `dead`) older than the dedupe window |
     | `source_runs` | prune older runs; keep the most recent run per source |
     | `worker_heartbeat` | delete rows whose `last_beat_at` is older than a few intervals |

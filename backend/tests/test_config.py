@@ -187,9 +187,9 @@ def test_lead_time_defaults_to_15_minutes() -> None:
     assert make_settings().ingest_lead_time_minutes == 15
 
 
-def test_cut_retention_defaults_to_30_days() -> None:
-    """§7 / §16: cut records are retained 30 days."""
-    assert make_settings().cut_retention_days == 30
+def test_cut_retention_defaults_to_six_months() -> None:
+    """§7 / §16: cut records are retained six months (ADR-0033)."""
+    assert make_settings().cut_retention_days == 180
 
 
 @pytest.mark.parametrize(
