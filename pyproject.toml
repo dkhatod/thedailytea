@@ -129,6 +129,8 @@ ignore = [
 # S112 is `try/except: continue` when skipping a malformed JSON file.
 "harness/bin/harness.py" = ["T20", "S112", "S602", "S603", "S607"]
 "scripts/**" = ["T20"]
+# Frontend hand-run scripts (font subsetting) are the same: stdout is the output.
+"frontend/scripts/**" = ["T20"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]

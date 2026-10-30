@@ -54,9 +54,11 @@ def test_frontend_scripts_run_each_suite_once_without_install() -> None:
     assert scripts["test"] == "npm run test:unit -- --run && npm run test:e2e"
     assert scripts["test:e2e"] == "playwright test"
     assert "playwright install" in scripts["test:e2e:install"]
+    # e2e is local-only: the private repo's CI is too slow, so the workflow
+    # does not run the Playwright suite. Browsers + the suite run locally via
+    # `make setup-browsers` then `npm run test:e2e`.
     ci = (ROOT / ".github/workflows/verify.yml").read_text()
-    assert "npx playwright install --with-deps chromium" in ci
-    assert "npm run test:e2e" in ci
+    assert "npm run test:e2e" not in ci
 
 
 def test_explicit_browser_setup_calls_install(tmp_path: Path) -> None:

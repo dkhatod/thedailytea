@@ -36,9 +36,10 @@ verify-docs:
 verify-fast:
 	uv run ruff check .
 # project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
-# (facebook/pyrefly#1389). harness-local/ is gitignored scratch and holds probes
-# that run under a separate interpreter, so it is not project source.
-	uv run pyrefly check . --project-excludes 'harness-local/**'
+# (facebook/pyrefly#1389). harness-local/ is gitignored scratch holding probes that
+# run under a separate interpreter; frontend/scripts/ is hand-run tooling (font
+# subsetting) that imports build-time-only deps not in the project env.
+	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
 	uv run lint-imports
 	uv run pytest backend/tests harness/tests -x -q -m "not slow"
 	cd frontend && npm run check

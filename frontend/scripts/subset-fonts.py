@@ -57,8 +57,17 @@ OUT = os.path.join(FRONTEND, "static", "fonts", "subset")
 
 # font-slug -> (font-family the app uses, [(weight, style), ...])
 FONTS = {
-    "source-serif-4": ("Source Serif 4", [(400, "normal"), (400, "italic"), (600, "normal"), (700, "normal")]),
-    "playfair-display": ("Playfair Display", [(400, "normal"), (600, "normal"), (700, "normal"), (800, "normal"), (900, "normal"), (400, "italic")]),
+    "source-serif-4": (
+        "Source Serif 4",
+        [(400, "normal"), (400, "italic"), (600, "normal"), (700, "normal")],
+    ),
+    "playfair-display": (
+        "Playfair Display",
+        [
+            (400, "normal"), (600, "normal"), (700, "normal"),
+            (800, "normal"), (900, "normal"), (400, "italic"),
+        ],
+    ),
     "inter": ("Inter", [(400, "normal"), (500, "normal"), (600, "normal"), (700, "normal")]),
     "caveat": ("Caveat", [(500, "normal"), (600, "normal")]),
     "unifrakturmaguntia": ("UnifrakturMaguntia", [(400, "normal")]),
@@ -161,6 +170,7 @@ def main():
                 size = os.path.getsize(path)
                 total += size
                 halves.append((tag, size, len(cmap), ur))
+                src_href = f"/fonts/subset/{slug}/{weight}-{style}-{tag}.woff2"
                 rules.append(
                     f"/* {slug} {weight} {style} {tag} ({size}B, {len(cmap)} glyphs) */\n"
                     f"@font-face {{\n"
@@ -168,7 +178,7 @@ def main():
                     f"  font-style: {style_val};\n"
                     f"  font-weight: {weight};\n"
                     f"  font-display: swap;\n"
-                    f"  src: url('/fonts/subset/{slug}/{weight}-{style}-{tag}.woff2') format('woff2');\n"
+                    f"  src: url('{src_href}') format('woff2');\n"
                     f"  unicode-range: {ur};\n"
                     f"}}"
                 )
