@@ -29,6 +29,17 @@ describe('study note queries', () => {
   expect(results).toHaveLength(5000);
   expect(results.every(n => Number(n.id) % 2 === 0)).toBe(true);
  });
+ it('finds notes that pin the same mark with kept:, keeping the token out of the error paths', () => {
+  const pinned = { ...note, id: 'pinned', kept: ['mark-a', 'mark-b'] };
+  const other = { ...note, id: 'other', kept: ['mark-c'] };
+  expect(searchNotes([pinned, other], 'kept:mark-a').map(n => n.id)).toEqual(['pinned']);
+  expect(searchNotes([pinned, other], 'kept:MARK-A').map(n => n.id)).toEqual(['pinned']);
+  expect(searchNotes([pinned, other], 'kept:mark-z')).toEqual([]);
+  // A kept: token combines with the other fields like any term.
+  expect(searchNotes([pinned, other], 'tag:attention kept:mark-b').map(n => n.id)).toEqual(['pinned']);
+  expect(queryError('kept:mark-a')).toBe('');
+  expect(queryError('kept:')).not.toBe('');
+ });
 });
 
 // Retain the original boundary checks alongside the new query coverage.

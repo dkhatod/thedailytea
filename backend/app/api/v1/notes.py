@@ -121,6 +121,7 @@ async def kept_material(
     return KeptOut(
         marks=[KeptMarkOut.from_row(row) for row in kept.marks],
         sources=[KeptSourceOut.from_row(row) for row in kept.sources],
+        aside=kept.aside,
     )
 
 
@@ -181,4 +182,36 @@ async def unkeep_source(
 ) -> None:
     request.state.audit_user = str(user.id)
     await note_service.unkeep_source(session, user_id=user.id, note_id=note_id, item_id=item_id)
+    await session.commit()
+
+
+@router.put("/notes/{note_id}/aside/{highlight_id}", status_code=204)
+async def set_aside(
+    note_id: uuid.UUID,
+    highlight_id: uuid.UUID,
+    request: Request,
+    response: Response,
+    user: auth_service.AuthenticatedUser = Depends(require_user),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    request.state.audit_user = str(user.id)
+    await note_service.set_aside(
+        session, user_id=user.id, note_id=note_id, highlight_id=highlight_id
+    )
+    await session.commit()
+    response.headers["Location"] = f"/v1/notes/{note_id}/kept"
+
+
+@router.delete("/notes/{note_id}/aside/{highlight_id}", status_code=204)
+async def clear_aside(
+    note_id: uuid.UUID,
+    highlight_id: uuid.UUID,
+    request: Request,
+    user: auth_service.AuthenticatedUser = Depends(require_user),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    request.state.audit_user = str(user.id)
+    await note_service.clear_aside(
+        session, user_id=user.id, note_id=note_id, highlight_id=highlight_id
+    )
     await session.commit()

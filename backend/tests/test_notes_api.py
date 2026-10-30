@@ -305,3 +305,44 @@ async def test_keeping_into_another_readers_note_is_404(
     # from "not there".
     assert (await client.put(f"/v1/notes/{note['id']}/marks/{mark_id}")).status_code == 404
     assert (await client.put(f"/v1/notes/{note['id']}/sources/{item_id}")).status_code == 404
+
+
+async def test_a_comment_is_set_aside_and_brought_back(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Set-aside is PUT/DELETE beside the pins, and the kept read reports it."""
+    user_id = await _reader(client, session)
+    _item_id, mark_id = await _material(session, user_id)
+    note = (await client.post("/v1/notes", json={"title": "Aside over HTTP"})).json()
+
+    # Setting aside twice is one judgment.
+    for _ in range(2):
+        assert (
+            await client.put(f"/v1/notes/{note['id']}/aside/{mark_id}")
+        ).status_code == 204
+
+    body = (await client.get(f"/v1/notes/{note['id']}/kept")).json()
+    assert body["aside"] == [str(mark_id)]
+    # A set-aside comment is not a pin.
+    assert body["marks"] == []
+
+    assert (await client.delete(f"/v1/notes/{note['id']}/aside/{mark_id}")).status_code == 204
+    assert (await client.get(f"/v1/notes/{note['id']}/kept")).json()["aside"] == []
+    # Bringing back what is not set aside says so.
+    assert (await client.delete(f"/v1/notes/{note['id']}/aside/{mark_id}")).status_code == 404
+
+
+async def test_set_aside_into_another_readers_note_is_404(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    # My session stays in the cookie; the stranger's rows are seeded directly.
+    user_id = await _reader(client, session)
+    _item_id, _mark_id = await _material(session, user_id)
+    stranger = await make_user(session, username=f"t{uuid.uuid4().hex[:12]}", password="abcd")
+    _CREATED.append(stranger)
+    _other_item, other_mark = await _material(session, stranger)
+    note = (await client.post("/v1/notes", json={"title": "Mine aside"})).json()
+
+    # Another reader's mark may not enter my note; the database refuses it.
+    assert (await client.put(f"/v1/notes/{note['id']}/aside/{other_mark}")).status_code == 404
+    assert (await client.get(f"/v1/notes/{note['id']}/kept")).json()["aside"] == []

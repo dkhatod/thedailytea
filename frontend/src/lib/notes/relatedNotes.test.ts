@@ -4,7 +4,8 @@ import { relatedNotes } from './relatedNotes';
 
 const material = (items: string[] = [], versions: string[] = []): KeptMaterial => ({
 	sources: items.map(itemId => ({ itemId, itemTitle: 'The same title', itemUrl: null })),
-	marks: versions.map(itemVersionId => ({ highlightId: itemVersionId, itemVersionId, blockIndex: 0, quote: 'Saved.', colour: 'amber', itemTitle: 'The same title', itemUrl: null }))
+	marks: versions.map(itemVersionId => ({ highlightId: itemVersionId, itemVersionId, blockIndex: 0, quote: 'Saved.', colour: 'amber', itemTitle: 'The same title', itemUrl: null })),
+	aside: []
 });
 const candidates = ['b', 'c', 'd'].map(key => ({ key, id: 'server-' + key }));
 

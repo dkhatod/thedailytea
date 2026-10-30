@@ -21,6 +21,9 @@
 	import { rankForLink } from '../studies/notebook/model';
 	import { noteLink } from '../studies/notebook/noteLinks';
 	import type { KeptMaterial } from '../api/notes';
+	import { loadKept } from '../api/notes';
+	import { keptByNote, once } from './readingCache';
+	import { notesKeepingMark } from './keptSearch';
 	import { asStudyNote, patchFromStudy, tagsOf } from './adapter';
 	import type { NoteDraft } from './syncQueue';
 	import NotebookAppearance from './NotebookAppearance.svelte';
@@ -213,6 +216,8 @@
 	let future = $state<string[]>([]);
 	/** An open `[[` and the words typed after it, or null. */
 	let wiki = $state<{ query: string; start: number; caret: number } | null>(null);
+	/** Where the open `[[` caret sits, so the picker hangs under it and not mid-flow. */
+	let wikiAt = $state<{ left: number; top: number } | null>(null);
 	let referenceTrail = $state<{ owner: string; keys: string[] } | null>(null);
 	const referenceKey = $derived(referenceTrail?.owner === activeKey ? referenceTrail?.keys.at(-1) ?? null : null);
 	/** The margin's width, dragged from its edge (the study's `--margin-width`). */
@@ -220,10 +225,46 @@
 
 	const active = $derived(notes.find((note) => note.key === activeKey) ?? null);
 	const unsaved = $derived(notes.filter((note) => note.pending || note.error).length);
+	// The desk's save state, folded into the notebook bar (the thin top ribbon used to
+	// carry it, but it said nothing the bar below didn't already say). "Saved" — the
+	// quiet default — is the only state that needs no words.
+	const deskStatus = $derived(
+		unreachable ? 'Not connected · your words stay here'
+			: unsaved > 0 ? `Unsaved · ${unsaved}`
+				: active?.error
+					?? (preferences.status === 'load-error' ? 'Appearance unavailable'
+						: preferences.status === 'save-error' ? 'Appearance not saved'
+							: preferences.status === 'saving' ? 'Saving appearance…'
+								: '')
+	);
 
-	const studyNotes = $derived(notes.map((note) => asStudyNote(note, note.key === activeKey ? kept : null)));
+	/** Kept material warmed for other notes by a cross-note search, so `kept:` can match them. */
+	let keptIndex = $state.raw<Map<string, KeptMaterial>>(new Map());
+	const studyNotes = $derived(notes.map((note) => asStudyNote(note, note.key === activeKey ? kept : (note.id ? keptIndex.get(note.id) ?? null : null))));
 	const activeStudy = $derived(active ? asStudyNote(active, kept) : null);
 	const allTags = $derived([...new Set(notes.flatMap((note) => tagsOf(note.properties)))].sort());
+
+	/**
+	 * The magnifier on a comment: find the other notes that pinned that passage. Reads
+	 * each note's kept material once (bounded, session-cached), then runs a `kept:`
+	 * search in the library. A partial read still answers with what it could reach.
+	 */
+	async function findNotesKeeping(highlightId: string): Promise<void> {
+		const next = new Map(keptIndex);
+		await notesKeepingMark(
+			highlightId,
+			notes.map((note) => ({ key: note.key, id: note.id })),
+			async (id) => {
+				const material = await once(`kept:${id}`, keptByNote, () => loadKept(id));
+				if (material) next.set(id, material);
+				return material;
+			}
+		);
+		keptIndex = next;
+		if (!libraryOpen) libraryOpen = true;
+		await tick();
+		library?.searchFor(highlightId);
+	}
 	const linkSuggestions = $derived(
 		wiki ? rankForLink(studyNotes.filter((note) => note.id !== activeKey && note.linkId), wiki.query, 4) : []
 	);
@@ -246,6 +287,7 @@
 		untrack(() => {
 			if (referenceTrail?.owner !== key) referenceTrail = null;
 			wiki = null;
+			wikiAt = null;
 			rendered = key !== null && readingTarget === key;
 			readingTarget = null;
 		});
@@ -271,6 +313,7 @@
 		marginOpen = true;
 		if (libraryOverlay) libraryOpen = false;
 		wiki = null;
+		wikiAt = null;
 		await tick();
 		document.querySelector<HTMLElement>('.margin-pane .note-preview > h3')?.focus({ preventScroll: true });
 	}
@@ -352,6 +395,7 @@
 	function open(key: string, record = true, read = false): void {
 		referenceTrail = null;
 		wiki = null;
+		wikiAt = null;
 		readingTarget = read ? key : null;
 		rendered = read;
 		if (record && key !== activeKey) {
@@ -407,7 +451,20 @@
 		const before = value.slice(0, caret);
 		const open = before.lastIndexOf('[[');
 		const closed = before.lastIndexOf(']]');
-		wiki = open > closed ? { query: before.slice(open + 2), start: open, caret } : null;
+		const next = open > closed ? { query: before.slice(open + 2), start: open, caret } : null;
+		wiki = next;
+		wikiAt = next ? caretSpot() : null;
+	}
+
+	/** The caret's on-screen spot. The picker is `position: fixed`, so it must be told
+	 *  where to sit; otherwise it falls back to its static flow position and floats. */
+	function caretSpot(): { left: number; top: number } | null {
+		const rect = editor?.caretRect?.();
+		if (!rect) return null;
+		return {
+			left: Math.max(8, Math.min(rect.left, window.innerWidth - 308)),
+			top: rect.bottom + 6
+		};
 	}
 
 	async function insertLink(key: string): Promise<void> {
@@ -418,6 +475,7 @@
 		const next = `${body.slice(0, wiki.start)}${link}${body.slice(wiki.caret)}`;
 		const caret = wiki.start + link.length;
 		wiki = null;
+		wikiAt = null;
 		onChange(active.key, { body: next });
 		// Wait for the editor's value synchronization before restoring its selection.
 		const owner = active.key;
@@ -560,33 +618,16 @@
 	style:--notebook-page-width={view.width === 'focused' ? '720px' : 'none'}
 	style:--margin-width="{marginWidth}px"
 >
-	<div class="study-ribbon" data-unsaved={unsaved}>
-		<span>NOTEBOOK</span>
-		<span role="status">
-			{#if unsaved > 0}
-				Unsaved · {unsaved}
-			{:else if unreachable}
-				Not connected. Your words stay here.
-			{:else if active?.error}
-				{active.error}
-			{:else if preferences.status === 'load-error'}
-				Notes saved · Appearance unavailable. Open settings to retry.
-			{:else if preferences.status === 'save-error'}
-				Notes saved · Appearance not saved. Open settings to retry.
-			{:else if preferences.status === 'saving'}
-				Notes saved · Saving appearance…
-			{:else}
-				Saved
-			{/if}
-		</span>
-	</div>
-
-	<header class="notebook-bar">
+	<header class="notebook-bar" data-unsaved={unsaved}>
 		{#if backHref}<a class="quiet" href={backHref}>{readingContext?.versionId ? '← Return to article' : readingContext ? '← Return to paper' : '← Home'}</a>{/if}
 		<div class="bar-context">
 			<span class="brand">Notebook</span>
 			<span class="bar-divider" aria-hidden="true">|</span>
 			<span class="count">{notes.length} notes</span>
+			{#if deskStatus}
+				<span class="bar-divider" aria-hidden="true">|</span>
+				<span class="bar-status" role="status">{deskStatus}</span>
+			{/if}
 		</div>
 		<div class="bar-tools">
 			<button class="bar-icon" aria-pressed={libraryOpen} aria-label="Notes library" title="Notes library" onclick={toggleLibrary}>
@@ -689,7 +730,7 @@
 							/>
 						</div>
 						{#if wiki && linkSuggestions.length}
-							<div class="wiki-picker" aria-label="Link a note">
+							<div class="wiki-picker" aria-label="Link a note" style:left="{wikiAt?.left ?? 8}px" style:top="{wikiAt?.top ?? 0}px">
 								{#each linkSuggestions as note (note.id)}
 									<button aria-label="Link {note.title}" onclick={() => insertLink(note.id)}>
 										{note.title}
@@ -739,7 +780,7 @@
 				onpointerdown={startDrag}
 			></div>
 			{#key preferences.userId}
-				<NotebookMargin bind:this={margin} noteKey={activeKey} {readingContext} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} {onKeepSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} />
+				<NotebookMargin bind:this={margin} noteKey={activeKey} {readingContext} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} {onKeepSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} onFind={findNotesKeeping} />
 			{/key}
 		</aside>
 	</div>

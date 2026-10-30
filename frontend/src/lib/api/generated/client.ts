@@ -510,6 +510,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notes/{note_id}/aside/{highlight_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Aside */
+        put: operations["set_aside_v1_notes__note_id__aside__highlight_id__put"];
+        post?: never;
+        /** Clear Aside */
+        delete: operations["clear_aside_v1_notes__note_id__aside__highlight_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/editions/{edition_id}/reads": {
         parameters: {
             query?: never;
@@ -962,6 +980,8 @@ export interface components {
             marks: components["schemas"]["KeptMarkOut"][];
             /** Sources */
             sources: components["schemas"]["KeptSourceOut"][];
+            /** Aside */
+            aside: string[];
         };
         /**
          * KeptSourceOut
@@ -2710,6 +2730,70 @@ export interface operations {
             path: {
                 note_id: string;
                 item_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_aside_v1_notes__note_id__aside__highlight_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+                highlight_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_aside_v1_notes__note_id__aside__highlight_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+                highlight_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;

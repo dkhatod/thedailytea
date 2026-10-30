@@ -70,7 +70,8 @@ describe('the study adapter', () => {
 	it('takes sources from what the note keeps', () => {
 		const study = asStudyNote(draft([]), {
 			marks: [],
-			sources: [{ itemId: 'i1', itemTitle: 'Town approves Main Street', itemUrl: null }]
+			sources: [{ itemId: 'i1', itemTitle: 'Town approves Main Street', itemUrl: null }],
+			aside: []
 		});
 
 		expect(study.sources).toEqual(['Town approves Main Street']);

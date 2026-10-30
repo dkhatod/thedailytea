@@ -119,3 +119,6 @@ class KeptOut(BaseModel):
 
     marks: list[KeptMarkOut]
     sources: list[KeptSourceOut]
+    #: Highlights the reader set aside for this note. Ids only: the notebook
+    #: already holds the mark, so a second copy of its quote would be dead weight.
+    aside: list[uuid.UUID]

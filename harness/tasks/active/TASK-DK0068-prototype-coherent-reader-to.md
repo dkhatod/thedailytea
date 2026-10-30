@@ -4,7 +4,7 @@ title: "Prototype coherent reader to notebook writing flow"
 owner: "Dhruv Khatod"
 branch: ""
 base: "4a674feb50ec77657d39ac161e36821a20bc2e07"
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: ""
 depends_on: []
 created: "2026-10-30"
@@ -63,7 +63,7 @@ No data migrations, removal of stored legacy notes/comments, backend or API cont
 - Live synthetic-account narrow writing walkthrough timed out twice on pane controls; earlier live narrow sidebar screenshot exists, but no passing end-to-end narrow live writing claim. No isolated live article fixture was available; exact-article flow uses stand-in API. Manual device, accessibility and complete final verification remain open.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS; reversible spike implemented, pending Sol and user evaluation.
+- **Current state:** READY_FOR_REVIEW; reversible reader↔notebook spike complete — in-place switch, live comments/highlights, sources inline expand/detach, reading-context cue + return-to-article back link, itemVersionId identity (ADR-0029). `make verify-fast` green. Awaiting Sol/user review; no PR opened.
 - **Next action:** Review the walkthrough and rollback artifact; investigate the narrow live pane sequence before acceptance, then decide whether to retain or revert the design.
 - **PR:** not requested
 - **Merge commit:** none

@@ -14,6 +14,11 @@
 		const weather = $state<HomeWeather>({ theme: 'neutral', delivering: false });
 	provideHomeWeather(weather);
 
+	// A standalone desk (a notebook) renders its own chrome, not the paper's masthead,
+	// and fills the viewport. The reader keeps the masthead — it *is* the paper.
+	const DESK_PATHS = ['/notes', '/studies/notebook'];
+	const desk = $derived(DESK_PATHS.some((p) => page.url.pathname === p || page.url.pathname.startsWith(`${p}/`)));
+
 	let { children }: LayoutProps = $props();
 </script>
 
@@ -21,7 +26,7 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-{#if page.url.pathname !== '/login'}
+{#if !desk && page.url.pathname !== '/login'}
 <Mastbar inert={page.url.pathname === '/home' && weather.delivering}>
 	{#snippet weatherControl()}
 		{#if page.url.pathname === '/home'}
@@ -30,7 +35,7 @@
 	{/snippet}
 </Mastbar>
 {/if}
-<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'}>
+<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:desk={desk}>
 	{@render children()}
 </div>
 
@@ -69,6 +74,11 @@
 	}
 
 	.app-content.auth-route {
+		padding-top: 0;
+	}
+
+	/* A standalone desk owns the full viewport; reserve no masthead space for it. */
+	.app-content.desk {
 		padding-top: 0;
 	}
 

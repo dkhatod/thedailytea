@@ -779,7 +779,7 @@
 		</div>
 	{/if}
 
-	
+
 {#snippet commentCard(mark: Mark, mode: 'gutter' | 'below')}
 	<div
 		class="card-slot"
@@ -908,7 +908,7 @@
 						<textarea bind:this={inlineField} bind:value={noteText} aria-label="Add comment" placeholder="Add a comment…" rows="2" onkeydown={composerKeys}></textarea>
 						<div class="note-actions">
 							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
-							<button type="submit" class="solid">Save comment</button>
+							<button type="submit" class="solid">Save</button>
 						</div>
 					</form>
 				{/if}
@@ -934,7 +934,7 @@
 						<textarea id="new-note-inline" bind:this={inlineField} bind:value={noteText} aria-label="Add comment" placeholder="Add a comment…" rows="2" onkeydown={composerKeys}></textarea>
 						<div class="note-actions">
 							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
-							<button type="submit" class="solid">Save comment</button>
+							<button type="submit" class="solid">Save</button>
 						</div>
 					</form>
 				{/if}
@@ -974,7 +974,7 @@
 						></textarea>
 						<div class="note-actions">
 							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
-							<button type="submit" class="solid">Save comment</button>
+							<button type="submit" class="solid">Save</button>
 						</div>
 					</form>
 				{/if}

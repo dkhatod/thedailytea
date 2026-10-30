@@ -55,6 +55,8 @@ export interface KeptSource {
 export interface KeptMaterial {
 	marks: KeptMark[];
 	sources: KeptSource[];
+	/** Highlights this reader set aside for this note. Ids only. */
+	aside: string[];
 }
 
 interface NoteDto {
@@ -157,6 +159,7 @@ export async function loadKept(id: string): Promise<KeptMaterial | null> {
 		const body = (await response.json()) as {
 			marks?: KeptMarkDto[];
 			sources?: KeptSourceDto[];
+			aside?: string[];
 		};
 		return {
 			marks: (body.marks ?? []).map((dto) => ({
@@ -172,7 +175,8 @@ export async function loadKept(id: string): Promise<KeptMaterial | null> {
 				itemId: dto.item_id,
 				itemTitle: dto.item_title,
 				itemUrl: dto.item_url
-			}))
+			})),
+			aside: body.aside ?? []
 		};
 	} catch {
 		return null;
@@ -207,4 +211,13 @@ export function keepSource(noteId: string, itemId: string): Promise<boolean> {
 
 export function unkeepSource(noteId: string, itemId: string): Promise<boolean> {
 	return kept(noteId, 'DELETE', `source=${encodeURIComponent(itemId)}`);
+}
+
+/** Set-aside is idempotent, like keeping: the same call twice is the same state. */
+export function setAside(noteId: string, highlightId: string): Promise<boolean> {
+	return kept(noteId, 'PUT', `aside=${encodeURIComponent(highlightId)}`);
+}
+
+export function clearAside(noteId: string, highlightId: string): Promise<boolean> {
+	return kept(noteId, 'DELETE', `aside=${encodeURIComponent(highlightId)}`);
 }

@@ -4,7 +4,7 @@ title: "Edition composer overflowed the 24-page ceiling on large onboarding pape
 owner: "Dhruv Khatod"
 branch: ""
 base: "4a674feb50ec77657d39ac161e36821a20bc2e07"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []
 created: "2026-10-30"
@@ -96,7 +96,7 @@ item in the same block opens a 25th page.
 - none
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS — story-path ceiling fix done and verified; `_place_panel` follow-up tracked separately.
+- **Current state:** READY_FOR_REVIEW — story-path ceiling fix, reader composer placement, and the `_place_panel` loop/ceiling guard verified; `make verify-fast` green. Awaiting review; no PR opened.
 - **Next action:** Run `make verify-fast` on the final revision; open the follow-up task for the `_place_panel` infinite loop + ceiling guard.
 - **PR:**
 - **Merge commit:**

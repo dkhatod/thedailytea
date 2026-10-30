@@ -49,7 +49,8 @@ describe('the notebook surface', () => {
 							itemUrl: null
 						}
 					],
-					sources: []
+					sources: [],
+					aside: []
 				},
 				onSelect: noop,
 				onCreate: noop,
@@ -77,7 +78,7 @@ describe('the notebook surface', () => {
 		expect(body).toContain('Title');
 	});
 
-	it('reports unsaved work in the ribbon, not only in the footer', () => {
+	it('reports unsaved work in the notebook bar, not only in the footer', () => {
 		const body = render(NotebookSurface, {
 			props: {
 				preferences: preferences(),

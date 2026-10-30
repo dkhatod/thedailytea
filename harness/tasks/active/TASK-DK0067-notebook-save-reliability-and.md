@@ -4,7 +4,7 @@ title: "Notebook save reliability and remaining product acceptance"
 owner: "Dhruv Khatod"
 branch: ""
 base: "4a674feb50ec77657d39ac161e36821a20bc2e07"
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: ""
 depends_on: []
 created: "2026-10-30"
@@ -66,7 +66,7 @@ No speculative save fix, broad rewrite, new dependencies, logging note content o
 - Historical study failures/skips and manual accessibility/device checks are carried forward, not accepted as complete.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS; approved narrow fix and focused verification complete, pending Sol acceptance and review.
+- **Current state:** READY_FOR_REVIEW; narrow save-reliability fix verified (focused regressions + real API persistence/recovery), `make verify-fast` green. Awaiting Sol/user review; no PR opened.
 - **Next action:** Sol reviews the fix and evidence, preserves the owner's unsaved draft, and carries forward outstanding product acceptance and full verification.
 - **PR:** not requested
 - **Merge commit:** none

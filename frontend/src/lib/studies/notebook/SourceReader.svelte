@@ -291,7 +291,7 @@
 			<blockquote>“{draft.composer.range.quote}”</blockquote>
 			<textarea id="split-comment" bind:value={draft.composer.text} readonly={draft.busy} rows="1" aria-label="Comment" placeholder="What do you want to remember?" use:autogrow></textarea>
 			<div class="composer-actions">
-				<button type="submit" class="icon-action" aria-label="Save comment" title={draft.composer.text.trim() ? 'Save comment' : 'Write something first'} disabled={draft.busy || !draft.composer.text.trim()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
+				<button type="submit" class="icon-action" aria-label="Save" title={draft.composer.text.trim() ? 'Save comment' : 'Write something first'} disabled={draft.busy || !draft.composer.text.trim()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
 				<button type="button" class="icon-action" aria-label="Cancel" title="Cancel" disabled={draft.busy} onclick={() => (draft.composer = null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
 			</div>
 		</form>

@@ -64,7 +64,7 @@
 	{#if editing}
 		<textarea bind:this={field} bind:value={editText} readonly={busy} rows="2" aria-label="Edit comment" onkeydown={keys}></textarea>
 		<div class="actions">
-			<button type="button" class="icon" aria-label="Save comment" title={blank ? 'Write something first' : 'Save comment'} disabled={blank || busy} onclick={() => onSave?.()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
+			<button type="button" class="icon" aria-label="Save" title={blank ? 'Write something first' : 'Save comment'} disabled={blank || busy} onclick={() => onSave?.()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
 			<button type="button" class="icon" aria-label="Cancel editing" title="Cancel" disabled={busy} onclick={onCancel}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
 		</div>
 	{:else}

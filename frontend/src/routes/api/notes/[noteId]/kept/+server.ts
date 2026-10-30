@@ -29,6 +29,10 @@ function target(noteId: string, url: URL): string | null {
 	if (mark) return `/v1/notes/${noteId}/marks/${encodeURIComponent(mark)}`;
 	const source = url.searchParams.get('source');
 	if (source) return `/v1/notes/${noteId}/sources/${encodeURIComponent(source)}`;
+	// Set-aside is a third judgment on the same passage, so it rides the same
+	// query shape rather than inventing a second path.
+	const aside = url.searchParams.get('aside');
+	if (aside) return `/v1/notes/${noteId}/aside/${encodeURIComponent(aside)}`;
 	return null;
 }
 
@@ -43,7 +47,7 @@ export const PUT: RequestHandler = async ({ params, url, request, fetch, cookies
 	const auth = headers(cookies);
 	if (!auth) error(401, 'authentication required');
 	const path = target(params.noteId, url);
-	if (!path) error(400, 'mark or source required');
+	if (!path) error(400, 'mark, source or aside required');
 	const response = await fetch(`${apiBase()}${path}`, { method: 'PUT', headers: { ...auth, ...notebookMutationHeaders({ url, request }) } });
 	if (response.status === 204) return new Response(null, { status: 204 });
 	return json(await response.json(), { status: response.status });
@@ -53,7 +57,7 @@ export const DELETE: RequestHandler = async ({ params, url, request, fetch, cook
 	const auth = headers(cookies);
 	if (!auth) error(401, 'authentication required');
 	const path = target(params.noteId, url);
-	if (!path) error(400, 'mark or source required');
+	if (!path) error(400, 'mark, source or aside required');
 	const response = await fetch(`${apiBase()}${path}`, { method: 'DELETE', headers: { ...auth, ...notebookMutationHeaders({ url, request }) } });
 	if (response.status === 204) return new Response(null, { status: 204 });
 	return json(await response.json(), { status: response.status });

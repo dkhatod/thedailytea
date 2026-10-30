@@ -311,3 +311,97 @@ async def test_kept_material_of_another_readers_note_is_not_found(
     # answer the same way.
     with pytest.raises(NotFoundError):
         await note_service.kept_material(session, user_id=stranger, note_id=note.id)
+
+
+async def test_a_note_sets_a_comment_aside_and_brings_it_back(
+    session: AsyncSession, reader: uuid.UUID
+) -> None:
+    """Set-aside is per note, and it travels with the kept material."""
+    _, version_id = await _seed_material(session, reader)
+    mark_id = await _seed_mark(session, user_id=reader, item_version_id=version_id)
+    note = await note_service.create_note(session, user_id=reader, title="Set aside")
+
+    # Setting aside twice is one judgment, as keeping twice is one pin.
+    for _ in range(2):
+        await note_service.set_aside(
+            session, user_id=reader, note_id=note.id, highlight_id=mark_id
+        )
+    kept = await note_service.kept_material(session, user_id=reader, note_id=note.id)
+    assert kept.aside == [mark_id]
+    # A set-aside comment is not a pin: the two judgments stay independent.
+    assert kept.marks == []
+
+    await note_service.clear_aside(
+        session, user_id=reader, note_id=note.id, highlight_id=mark_id
+    )
+    assert (
+        await note_service.kept_material(session, user_id=reader, note_id=note.id)
+    ).aside == []
+
+    with pytest.raises(NotFoundError):
+        await note_service.clear_aside(
+            session, user_id=reader, note_id=note.id, highlight_id=mark_id
+        )
+
+
+async def test_set_aside_is_scoped_to_one_note(
+    session: AsyncSession, reader: uuid.UUID
+) -> None:
+    _, version_id = await _seed_material(session, reader)
+    mark_id = await _seed_mark(session, user_id=reader, item_version_id=version_id)
+    first = await note_service.create_note(session, user_id=reader, title="First")
+    second = await note_service.create_note(session, user_id=reader, title="Second")
+
+    await note_service.set_aside(
+        session, user_id=reader, note_id=first.id, highlight_id=mark_id
+    )
+
+    assert (
+        await note_service.kept_material(session, user_id=reader, note_id=first.id)
+    ).aside == [mark_id]
+    assert (
+        await note_service.kept_material(session, user_id=reader, note_id=second.id)
+    ).aside == []
+
+
+async def test_another_readers_comment_cannot_be_set_aside_here(
+    session: AsyncSession, reader: uuid.UUID, cleanup: list[uuid.UUID]
+) -> None:
+    stranger = await make_user(session)
+    cleanup.append(stranger)
+    _, _my_version = await _seed_material(session, reader)
+    _, their_version = await _seed_material(session, stranger)
+    their_mark = await _seed_mark(session, user_id=stranger, item_version_id=their_version)
+    my_note = await note_service.create_note(session, user_id=reader, title="Mine aside")
+
+    # The composite foreign key refuses it; the answer is the same 404 as a row
+    # that does not exist.
+    with pytest.raises(NotFoundError):
+        await note_service.set_aside(
+            session, user_id=reader, note_id=my_note.id, highlight_id=their_mark
+        )
+    assert (
+        await note_service.kept_material(session, user_id=reader, note_id=my_note.id)
+    ).aside == []
+
+
+async def test_deleting_a_mark_takes_its_aside_rows_with_it(
+    session: AsyncSession, reader: uuid.UUID
+) -> None:
+    """A deleted highlight must not leave a dangling set-aside row."""
+    _, version_id = await _seed_material(session, reader)
+    mark_id = await _seed_mark(session, user_id=reader, item_version_id=version_id)
+    note = await note_service.create_note(session, user_id=reader, title="Dangling")
+    await note_service.set_aside(
+        session, user_id=reader, note_id=note.id, highlight_id=mark_id
+    )
+
+    await session.execute(
+        text("DELETE FROM item_highlights WHERE id = :id AND user_id = :u"),
+        {"id": mark_id, "u": reader},
+    )
+
+    # The note remains, and it no longer claims to hide a mark that is gone.
+    assert (
+        await note_service.kept_material(session, user_id=reader, note_id=note.id)
+    ).aside == []

@@ -11,6 +11,7 @@
 	import { readReadingContext, type ReadingContext } from '../../lib/notes/readingContext';
 	import { loadKept, keepMark, unkeepMark, keepSource, unkeepSource } from '../../lib/api/notes';
 	import type { KeptMaterial } from '../../lib/api/notes';
+	import { keptByNote, once } from '../../lib/notes/readingCache';
 	import NotebookPanel from '../../lib/notes/NotebookSurface.svelte';
 	// The study's own stylesheet: the notebook's design lives there, and a second
 	// copy of it would drift the moment either changed.
@@ -49,7 +50,6 @@
 	let keptLoading = $state(false);
 	let keptProblem = $state<string | null>(null);
 	let keptRevision = $state(0);
-	let keptOwner: { key: string | null; id: string | null } | null = null;
 	const selectedServerId = $derived(store.notes.find((row) => row.key === activeKey)?.id ?? null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let navigationNotice = $state('');
@@ -84,23 +84,37 @@
 		if (activeKey === null || !keys.includes(activeKey)) activeKey = keys[0];
 	});
 
-	// An id change is external state; typing in the same note is not a reload.
-	// Clear the old material before the next read, and reject late responses.
+	// The kept material is a cloud round trip (100–250 ms). It is a session-cached,
+	// stale-while-revalidate read: the last-known material renders instantly and the
+	// server reconciles behind it, so switching notes feels local, not a reload.
 	$effect(() => {
 		const key = activeKey;
 		const id = selectedServerId;
 		const revision = keptRevision;
 		let current = true;
-		if (keptOwner?.key !== key || keptOwner?.id !== id) kept = null;
-		keptOwner = { key, id };
-		keptProblem = null;
-		keptLoading = id !== null;
-		if (id !== null) void loadKept(id).then((material) => {
+		const apply = (value: KeptMaterial | null, state: 'loading' | 'stale' | 'fresh'): void => {
 			if (!current || activeKey !== key || selectedServerId !== id || revision !== keptRevision) return;
-			kept = material;
+			if (state === 'loading') { kept = null; keptLoading = true; keptProblem = null; }
+			else if (state === 'stale') { kept = value; keptLoading = false; keptProblem = null; }
+			else {
+				keptLoading = false;
+				if (value !== null) { kept = value; keptProblem = null; }
+				else {
+					const cached = id !== null ? keptByNote.get(id) : undefined;
+					kept = cached ?? null;
+					keptProblem = cached ? null : 'Kept reading could not be loaded. Your writing is unchanged.';
+				}
+			}
+		};
+		if (id === null) {
+			kept = null;
 			keptLoading = false;
-			keptProblem = material === null ? 'Kept reading could not be loaded. Your writing is unchanged.' : null;
-		});
+			keptProblem = null;
+			return () => { current = false; };
+		}
+		const hit = keptByNote.get(id);
+		apply(hit ?? null, hit === undefined ? 'loading' : 'stale');
+		void once(`kept:${id}`, keptByNote, () => loadKept(id)).then((fresh) => apply(fresh, 'fresh'));
 		return () => { current = false; };
 	});
 

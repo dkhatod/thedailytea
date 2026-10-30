@@ -294,6 +294,7 @@ Shape (docs/schema.md §3.6):
 | `notes` | `user_id`, title, body, properties, timestamps | `id` (UUID), unique `(user_id, title)` |
 | `note_marks` | which mark a note keeps, and its order | `(note_id, highlight_id)` |
 | `note_sources` | which attached source a note works from | `(note_id, item_id)` |
+| `note_aside_marks` | which comment a note set aside (ADR-0030) | `(note_id, highlight_id)` |
 
 - **A note is identified by its `id`, never its title.** The title is a label a
   reader may change. Wiki links resolve by id and render as the current title,
@@ -304,6 +305,9 @@ Shape (docs/schema.md §3.6):
   attached source hides only its unkept browsing material. What the reader kept
   survives, with its quote and its source link, because the kept row is the
   note's own.
+- **Set-aside is its own judgment** (ADR-0030). `note_aside_marks` sinks a shared
+  comment out of one note's list. It is a link row, independent of a pin: a
+  comment can be set aside without being pinned, so the two never share a row.
 - **Deleting a mark cleans up its relationships.** A deleted highlight must not
   leave a dangling kept row in any note. The study proved this the hard way:
   undo that restores a mark under a new id loses every pin that pointed at the

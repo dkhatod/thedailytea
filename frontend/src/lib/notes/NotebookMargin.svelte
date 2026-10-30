@@ -11,9 +11,10 @@
 	import type { NoteDraft } from './syncQueue';
 	import { asStudyNote } from './adapter';
 	import { readAsideIds, writeAsideIds } from './aside';
+	import { clearAside, setAside } from '../api/notes';
 	import { emptySourceDraft, type SourceDraft } from '../studies/notebook/sourceDraft';
 
-	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, loading = false, problem = null, onRetry, onClose, onKeepMark, onReleaseMark, onReleaseSource, onKeepSource, onChanged, userId = null, onPopOut, readingContext = null }: {
+	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, loading = false, problem = null, onRetry, onClose, onKeepMark, onReleaseMark, onReleaseSource, onKeepSource, onChanged, userId = null, onPopOut, onFind, readingContext = null }: {
 		noteKey: string | null;
 		notes: NoteDraft[];
 		referenceKey?: string | null;
@@ -34,6 +35,8 @@
 		userId?: string | null;
 		/** Opens the saved source in the full reader over the writing. */
 		onPopOut?: (identity: SourceIdentity) => void;
+		/** Finds the other notes that pinned a mark. */
+		onFind?: (id: string) => void;
 		readingContext?: ReadingContext | null;
 	} = $props();
 	const sections = ['comments', 'sources', 'links'] as const;
@@ -103,30 +106,57 @@
 	const previewing = $derived(Boolean(opened && reading?.preview && discovering));
 	const versions = $derived([...new Map((kept?.marks ?? []).map((mark) => [mark.itemVersionId, mark])).values()]);
 
-	// Set aside is a device judgment per note: load it on note switch, write it on change.
-	let asideIds = $state<string[]>([]);
+	// Set aside is a per-note judgment. A saved note keeps it in the database beside
+	// its pins, so it follows the reader across devices; a device-only note has no
+	// server row to hold it, so it stays local.
+	const activeId = $derived(notes.find((note) => note.key === noteKey)?.id ?? null);
+	let deviceAside = $state<string[]>([]);
+	// An optimistic answer, shown until the server's kept read lands.
+	let pendingAside = $state<string[] | null>(null);
+
 	$effect(() => {
 		const key = noteKey;
 		const user = userId;
+		pendingAside = null;
 		if (!key || !user) {
-			asideIds = [];
+			deviceAside = [];
 			return;
 		}
-		asideIds = readAsideIds(user, key, localStorage);
+		deviceAside = readAsideIds(user, key, localStorage);
 	});
-	function persistAside(next: string[]) {
-		const key = noteKey;
-		const user = userId;
-		if (!key || !user) return;
-		asideIds = next;
-		writeAsideIds(user, key, next, localStorage);
-	}
-	function asideToggle(id: string) {
-		persistAside(asideIds.includes(id) ? asideIds.filter((value) => value !== id) : [...asideIds, id]);
+	// A refreshed kept read is the server's answer; let it win over the optimistic one.
+	$effect(() => {
+		kept;
+		pendingAside = null;
+	});
+
+	const asideIds = $derived(pendingAside ?? (activeId ? (kept?.aside ?? []) : deviceAside));
+
+	async function asideToggle(id: string) {
+		const next = asideIds.includes(id) ? asideIds.filter((value) => value !== id) : [...asideIds, id];
+		if (!activeId) {
+			persistDeviceAside(next);
+			return;
+		}
+		pendingAside = next;
+		const ok = next.includes(id) ? await setAside(activeId, id) : await clearAside(activeId, id);
+		// Fail small: keep the reader's view, but do not pretend the server agreed.
+		if (!ok) {
+			pendingAside = null;
+			return;
+		}
+		onChanged?.();
 	}
 	function asideClear(id: string) {
 		if (!asideIds.includes(id)) return;
-		persistAside(asideIds.filter((value) => value !== id));
+		void asideToggle(id);
+	}
+	function persistDeviceAside(next: string[]) {
+		const key = noteKey;
+		const user = userId;
+		if (!key || !user) return;
+		deviceAside = next;
+		writeAsideIds(user, key, next, localStorage);
 	}
 
 	function read(identity: SourceIdentity) {
@@ -181,7 +211,7 @@
 		<NotebookLinks {noteKey} {notes} {kept} {loading} {problem} onRetryKept={onRetry} onRead={onReadNote} />
 	{:else if tab === 'sources'}
 		{#if noteKey}<button class="quiet add-source" onclick={(event) => openDiscovery(event.currentTarget)}>Add source</button>{/if}
-		{#if loading}<p class="empty-copy" role="status">Loading kept reading…</p>{/if}
+		{#if loading}<div class="kept-skeleton" aria-hidden="true"><span class="sk-line" style="width:62%"></span><span class="sk-line" style="width:88%"></span><span class="sk-line" style="width:45%"></span></div>{/if}
 		{#if problem}<div role="status"><p class="empty-copy">{problem}</p>{#if onRetry}<button class="quiet" onclick={onRetry}>Retry kept reading</button>{/if}</div>{/if}
 		{#if kept?.sources.length}
 			<section aria-label="Attached articles">
@@ -223,11 +253,11 @@
 		{/if}
 		{#if !loading && !problem && !kept?.sources.length && !versions.length}<p class="empty-copy">No sources attached. Keep a passage or article from the reading to bring it here.</p>{/if}
 	{:else if loading}
-		<p class="empty-copy" role="status">Loading kept reading…</p>
+		<div class="kept-skeleton" aria-hidden="true"><span class="sk-line" style="width:62%"></span><span class="sk-line" style="width:88%"></span><span class="sk-line" style="width:45%"></span></div>
 	{:else if problem}
 		<div role="status"><p class="empty-copy">{problem}</p>{#if onRetry}<button class="quiet" onclick={onRetry}>Retry kept reading</button>{/if}</div>
 	{:else if kept && (kept.marks.length > 0 || kept.sources.length > 0)}
-		<NotebookComments {noteKey} {kept} {readingContext} onRead={read} {onKeepMark} {onReleaseMark} asideIds={asideIds} onAside={asideToggle} onAsidePinned={asideClear} />
+		<NotebookComments {noteKey} {kept} {readingContext} onRead={read} {onKeepMark} {onReleaseMark} asideIds={asideIds} onAside={asideToggle} onAsidePinned={asideClear} {onFind} />
 	{:else}
 		<p class="empty-copy">Nothing kept yet. Keep a passage from the reading and it waits here.</p>
 	{/if}
@@ -236,6 +266,16 @@
 
 <style>
 	.margin-current { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
+	/* First-load placeholder: a few shimmering lines, shown only while the kept
+	   material has no cached value yet. A cache hit renders real content instantly,
+	   so this is rare and never covers a re-visit. */
+	.kept-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 6px 0 14px; }
+	.sk-line { display: block; height: 11px; border-radius: 4px; background: var(--n-line); }
+	@media (prefers-reduced-motion: no-preference) {
+		.sk-line { background: linear-gradient(90deg, var(--n-line) 20%, var(--n-note) 50%, var(--n-line) 80%); background-size: 200% 100%; animation: sk-shimmer 1.1s ease-in-out infinite; }
+	}
+	@keyframes sk-shimmer { from { background-position: 130% 0; } to { background-position: -30% 0; } }
 	.discovery-host { height: 100%; overflow: auto; }
 	.source-navigation-host { height: 100%; min-height: 0; }
 	.discovery-host[hidden] { display: none; }

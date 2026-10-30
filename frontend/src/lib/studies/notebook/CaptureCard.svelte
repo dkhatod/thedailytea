@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { StudyMark } from './fixtures';
 
-	let { mark, kept, setAside = false, pinned = false, showComment = true, sourceTitle = '', inspectLabel, busy = false, onKeep, onSetAside, onInspect }: {
+	let { mark, kept, setAside = false, pinned = false, showComment = true, sourceTitle = '', inspectLabel, busy = false, onKeep, onSetAside, onFind, onInspect }: {
 		mark: StudyMark;
 		kept: boolean;
 		setAside?: boolean;
@@ -14,6 +14,8 @@
 		onSetAside?: () => void;
 		/** Opens the passage in the split reader. */
 		onInspect: () => void;
+		/** Finds the other notes that pinned this mark. Omitted where it is not useful. */
+		onFind?: () => void;
 	} = $props();
 </script>
 
@@ -28,6 +30,9 @@
 		</button>
 		{#if onSetAside}<button class="set-aside-action" aria-pressed={setAside} aria-label={setAside ? 'Bring back' : 'Set aside'} title={setAside ? 'Bring back into the list' : 'Set aside'} onclick={onSetAside}>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M6 8v11h12V8M9 4h6l1 4H8zM10 12h4" /></svg>
+		</button>{/if}
+		{#if onFind}<button class="find-action" aria-label="Find notes keeping this comment" title="Find notes keeping this comment" onclick={onFind}>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="m20 20-3.5-3.5" /></svg>
 		</button>{/if}
 	</div>
 </article>

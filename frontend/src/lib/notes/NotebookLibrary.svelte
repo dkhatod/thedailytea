@@ -84,6 +84,14 @@
 		searchInput?.focus();
 	}
 
+	/** Insert a system query (e.g. `kept:<mark>`) and focus it, so the magnifier on a
+	 *  comment shows the notes that pinned the same passage. */
+	export function searchFor(markId: string): void {
+		query = `kept:${markId}`;
+		visibleLimit = 50;
+		void tick().then(() => searchInput?.focus());
+	}
+
 	export function settleSearchFocus(): void {
 		if (!searchArea?.contains(document.activeElement)) searchFocused = false;
 	}

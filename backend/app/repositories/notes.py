@@ -117,6 +117,32 @@ _UNKEEP_MARK_SQL = text(
     """
 )
 
+_ASIDE_SQL = text(
+    """
+    SELECT highlight_id
+    FROM note_aside_marks
+    WHERE note_id = :note_id AND user_id = :user_id
+    ORDER BY created_at, highlight_id
+    """
+)
+
+# `ON CONFLICT DO NOTHING` for the same reason `_KEEP_MARK_SQL` has it: setting the
+# same comment aside twice is one judgment, not two.
+_SET_ASIDE_SQL = text(
+    """
+    INSERT INTO note_aside_marks (note_id, user_id, highlight_id)
+    VALUES (:note_id, :user_id, :highlight_id)
+    ON CONFLICT (note_id, highlight_id) DO NOTHING
+    """
+)
+
+_CLEAR_ASIDE_SQL = text(
+    """
+    DELETE FROM note_aside_marks
+    WHERE note_id = :note_id AND user_id = :user_id AND highlight_id = :highlight_id
+    """
+)
+
 _SOURCES_SQL = text(
     """
     SELECT s.item_id,
@@ -171,6 +197,8 @@ _KEPT_MISSING = {
     "note_marks_highlight_id_user_fkey": "highlight",
     "note_sources_note_id_user_fkey": "note",
     "note_sources_item_id_user_fkey": "item",
+    "note_aside_marks_note_id_user_fkey": "note",
+    "note_aside_marks_highlight_id_user_fkey": "highlight",
 }
 
 
@@ -302,6 +330,28 @@ class NoteRepository(BaseRepository):
             _SOURCES_SQL, {"note_id": note_id, "user_id": self._user_id}
         )
         return [_kept_source(record) for record in rows.mappings().all()]
+
+    async def aside_marks(self, note_id: uuid.UUID) -> list[uuid.UUID]:
+        await self.get(note_id)
+        rows = await self.session.execute(
+            _ASIDE_SQL, {"note_id": note_id, "user_id": self._user_id}
+        )
+        return [record["highlight_id"] for record in rows.mappings().all()]
+
+    async def set_aside(self, note_id: uuid.UUID, highlight_id: uuid.UUID) -> None:
+        """Sink a comment out of this note's list. Idempotent, as `keep_mark` is."""
+        await self._keep(
+            _SET_ASIDE_SQL,
+            {"note_id": note_id, "user_id": self._user_id, "highlight_id": highlight_id},
+        )
+
+    async def clear_aside(self, note_id: uuid.UUID, highlight_id: uuid.UUID) -> None:
+        result = await self.session.execute(
+            _CLEAR_ASIDE_SQL,
+            {"note_id": note_id, "user_id": self._user_id, "highlight_id": highlight_id},
+        )
+        if rowcount(result) == 0:
+            raise NotFoundError("mark")
 
     async def keep_mark(self, note_id: uuid.UUID, highlight_id: uuid.UUID) -> None:
         """Pin a mark to a note. Idempotent: keeping it again changes nothing."""

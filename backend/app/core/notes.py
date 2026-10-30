@@ -80,3 +80,6 @@ class Kept:
 
     marks: list[KeptMark]
     sources: list[KeptSource]
+    #: Highlights this reader set aside for this note. Ids only: the notebook
+    #: already holds the mark it hides, so a copy of the quote would be dead weight.
+    aside: list[uuid.UUID]

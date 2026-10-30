@@ -65,6 +65,7 @@ async def kept_material(session: AsyncSession, *, user_id: uuid.UUID, note_id: u
     return Kept(
         marks=await repository.kept_marks(note_id),
         sources=await repository.kept_sources(note_id),
+        aside=await repository.aside_marks(note_id),
     )
 
 
@@ -78,6 +79,18 @@ async def unkeep_mark(
     session: AsyncSession, *, user_id: uuid.UUID, note_id: uuid.UUID, highlight_id: uuid.UUID
 ) -> None:
     await NoteRepository(session, user_id=user_id).unkeep_mark(note_id, highlight_id)
+
+
+async def set_aside(
+    session: AsyncSession, *, user_id: uuid.UUID, note_id: uuid.UUID, highlight_id: uuid.UUID
+) -> None:
+    await NoteRepository(session, user_id=user_id).set_aside(note_id, highlight_id)
+
+
+async def clear_aside(
+    session: AsyncSession, *, user_id: uuid.UUID, note_id: uuid.UUID, highlight_id: uuid.UUID
+) -> None:
+    await NoteRepository(session, user_id=user_id).clear_aside(note_id, highlight_id)
 
 
 async def keep_source(

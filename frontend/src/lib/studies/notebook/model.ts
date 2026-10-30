@@ -61,7 +61,7 @@ function parseQuery(query: string): { terms: QueryTerm[]; error: string } {
 		const colon = raw.indexOf(':');
 		const field = colon < 0 ? (property ? raw : '') : raw.slice(0, colon);
 		const value = colon < 0 ? (property ? '' : raw) : raw.slice(colon + 1);
-		if ((!property && field && !['title', 'tag'].includes(field)) || (colon >= 0 && !value) || (property && !field.trim())) return { terms, error: 'Use plain text, title:, tag:, [property] or [property:value]. Path, file, line and section filters are not supported.' };
+		if ((!property && field && !['title', 'tag', 'kept'].includes(field)) || (colon >= 0 && !value) || (property && !field.trim())) return { terms, error: 'Use plain text, title:, tag:, [property] or [property:value]. Path, file, line and section filters are not supported.' };
 		terms.push({ field: property ? `property:${normalise(field)}` : field, value: normalise(value.replace(/^"|"$/g, '')) });
 	}
 	return { terms, error: '' };
@@ -75,6 +75,10 @@ function matchesTerms(note: StudyNote, terms: QueryTerm[]): boolean {
 	return terms.every(({ field, value }) => {
 		if (field === 'title') return normalise(note.title).includes(value);
 		if (field === 'tag') return note.tags.some(tag => normalise(tag) === value);
+		// `kept:` holds a mark (highlight) id. The magnifier on a comment inserts it, so
+		// the search finds the other notes that pinned the same passage. It is a system
+		// token, not something to type, so it stays out of the search hints.
+		if (field === 'kept') return note.kept.some((id) => normalise(id) === value);
 		if (field.startsWith('property:')) {
 			const name = field.slice(9);
 			if (name === 'tags') return !value || note.tags.some(tag => normalise(tag) === value);

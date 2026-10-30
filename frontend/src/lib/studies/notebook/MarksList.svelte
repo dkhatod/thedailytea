@@ -15,7 +15,8 @@
 		onOpenArticle,
 		onInspect,
 		onKeep,
-		onSetAside
+		onSetAside,
+		onFind
 	}: {
 		sources: { id: string; title: string; publication: string }[];
 		marks: StudyMark[];
@@ -26,6 +27,8 @@
 		onInspect: (mark: StudyMark) => void;
 		onKeep: (id: string) => void;
 		onSetAside?: (id: string) => void;
+		/** Finds the other notes that pinned this mark. */
+		onFind?: (id: string) => void;
 	} = $props();
 
 	let collapsed = $state<Record<string, boolean>>({});
@@ -69,7 +72,7 @@
 			{#if open}
 				{#if sources.length > 1}<p class="group-count">{marks_.length} {marks_.length === 1 ? 'comment' : 'comments'}</p>{/if}
 				{#each marks_.filter((mark) => !setAside.includes(mark.id) && !kept.includes(mark.id)) as mark (mark.id)}
-					<CaptureCard {mark} sourceTitle={source.title} kept={kept.includes(mark.id)} busy={pending.includes(mark.id)} onKeep={() => onKeep(mark.id)} onSetAside={onSetAside ? () => onSetAside?.(mark.id) : undefined} onInspect={() => onInspect(mark)} />
+					<CaptureCard {mark} sourceTitle={source.title} kept={kept.includes(mark.id)} busy={pending.includes(mark.id)} onKeep={() => onKeep(mark.id)} onSetAside={onSetAside ? () => onSetAside?.(mark.id) : undefined} onFind={onFind ? () => onFind(mark.id) : undefined} onInspect={() => onInspect(mark)} />
 				{:else}
 					<p class="empty-copy">{marks_.some((mark) => kept.includes(mark.id)) ? 'Pinned above.' : marks_.some((mark) => setAside.includes(mark.id)) ? 'Comments are set aside below.' : 'No comments in this source yet.'}</p>
 				{/each}
@@ -81,7 +84,7 @@
 					{#if asideOpen[source.id]}
 						<div class="aside-marks">
 							{#each parked as mark (mark.id)}
-								<CaptureCard {mark} sourceTitle={source.title} kept={kept.includes(mark.id)} setAside busy={pending.includes(mark.id)} onKeep={() => onKeep(mark.id)} onSetAside={onSetAside ? () => onSetAside?.(mark.id) : undefined} onInspect={() => onInspect(mark)} />
+								<CaptureCard {mark} sourceTitle={source.title} kept={kept.includes(mark.id)} setAside busy={pending.includes(mark.id)} onKeep={() => onKeep(mark.id)} onSetAside={onSetAside ? () => onSetAside?.(mark.id) : undefined} onFind={onFind ? () => onFind(mark.id) : undefined} onInspect={() => onInspect(mark)} />
 							{/each}
 						</div>
 					{/if}
