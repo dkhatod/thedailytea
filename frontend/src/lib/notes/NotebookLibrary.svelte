@@ -20,16 +20,31 @@
 		onReadReference: (key: string) => void;
 		onContextMenu: (event: MouseEvent, key: string) => void;
 		isPointerSelecting: () => boolean;
+		/** Warm a note's kept material before the reader opens it. */
+		onPrefetch?: (id: string | null) => void;
 	}
 
 	let { notes, studyNotes, activeKey, allTags, open, inert, loading, actionProblem, menuKey,
 		sortBy = $bindable(), onClose, onCreate, onOpen, onReadReference, onContextMenu,
-		isPointerSelecting }: Props = $props();
+		isPointerSelecting, onPrefetch }: Props = $props();
 
 	let query = $state('');
 	let searchInput = $state<HTMLInputElement>();
 	let searchFocused = $state(false);
 	let searchArea = $state<HTMLDivElement>();
+
+	// Prefetch on intent, not on every pointer move: a short rest over a row warms
+	// it, and leaving cancels. Keyboard focus prefetches at once.
+	let prefetchTimer: ReturnType<typeof setTimeout> | undefined;
+	function prefetchSoon(id: string | null): void {
+		if (!id) return;
+		clearTimeout(prefetchTimer);
+		prefetchTimer = setTimeout(() => onPrefetch?.(id), 150);
+	}
+	function cancelPrefetch(): void {
+		clearTimeout(prefetchTimer);
+	}
+	$effect(() => () => clearTimeout(prefetchTimer));
 
 	const searchProblem = $derived(query.trim() ? queryError(query) : '');
 
@@ -151,6 +166,9 @@
 						<button
 							class="library-note"
 							aria-label="Open {note.title || 'Untitled note'}"
+							onpointerenter={() => prefetchSoon(note.id)}
+							onpointerleave={cancelPrefetch}
+							onfocus={() => onPrefetch?.(note.id)}
 							onclick={() => onOpen(note.key)}
 						>
 							<strong>{note.title || 'Untitled note'}</strong>

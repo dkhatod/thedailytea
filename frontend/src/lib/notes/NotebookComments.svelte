@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { KeptMaterial } from '../api/notes';
+	import type { KeptMark, KeptMaterial } from '../api/notes';
 	import type { ReadingContext } from './readingContext';
 	import { loadSource, type SourceIdentity } from '../api/itemVersions';
 	import { loadMarksResult } from '../api/highlights';
@@ -34,11 +34,21 @@
 	let busy = $state<Record<string, boolean>>({});
 	const ready = $derived(result?.key === noteKey ? result : null);
 	const byId = $derived(new Map((ready?.marks ?? []).map((mark) => [mark.id, mark])));
-	const pinnedIds = $derived(kept.marks.map((mark) => mark.highlightId));
+	// A pin paints on click; the server reconciles behind it. Cleared when a fresh
+	// kept read arrives, so this overlay only ever covers one round trip.
+	let optimistic = $state.raw<KeptMark[] | null>(null);
+	const marks = $derived(optimistic ?? kept.marks);
+	const pinnedIds = $derived(marks.map((mark) => mark.highlightId));
 	const pending = $derived(Object.keys(busy).filter((id) => busy[id]));
-	const pinned = $derived(kept.marks.filter((mark) => !byId.has(mark.highlightId) || !!byId.get(mark.highlightId)?.note));
+	const pinned = $derived(marks.filter((mark) => !byId.has(mark.highlightId) || !!byId.get(mark.highlightId)?.note));
 	const count = $derived((ready?.marks ?? []).filter((mark) => mark.note && (pinnedIds.includes(mark.id) || ready?.sources.some((source) => source.id === mark.sourceId))).length);
-	const incomplete = $derived(!!ready?.failures.length || kept.marks.some((mark) => !byId.has(mark.highlightId)));
+	const incomplete = $derived(!!ready?.failures.length || marks.some((mark) => !byId.has(mark.highlightId)));
+
+	// The server's answer wins over the optimistic one.
+	$effect(() => {
+		kept;
+		optimistic = null;
+	});
 
 	$effect(() => {
 		const material = kept;
@@ -53,6 +63,7 @@
 			result = null;
 			mutationProblem = '';
 			busy = {};
+			optimistic = null;
 		}
 		// An attached latest version and a historical pin can name the same version.
 		// One request per version in this load; never borrow another note's cache.
@@ -101,17 +112,41 @@
 		return () => { current = false; };
 	});
 
+	/** The pin row the notebook would draw for a mark, so an optimistic pin reads
+	 *  like a server one until the refresh lands. */
+	function keptMarkFor(id: string): KeptMark | null {
+		const mark = byId.get(id);
+		if (!mark) return null;
+		const source = ready?.sources.find((entry) => entry.id === mark.sourceId);
+		return {
+			highlightId: id,
+			itemVersionId: mark.sourceId,
+			blockIndex: mark.blockIndex,
+			quote: mark.quote,
+			colour: mark.colour,
+			itemTitle: source?.title ?? null,
+			itemUrl: null
+		};
+	}
+
 	async function togglePin(id: string) {
 		if (busy[id]) return;
 		const key = noteKey;
 		const release = pinnedIds.includes(id);
 		busy[id] = true;
 		mutationProblem = '';
+		const previous = optimistic;
+		// Paint the new list now; revert only if the server refuses it.
+		const built = release ? null : keptMarkFor(id);
+		if (release) optimistic = marks.filter((mark) => mark.highlightId !== id);
+		else if (built) optimistic = [...marks, built];
 		const changed = await (release ? onReleaseMark?.(id) : onKeepMark?.(id));
 		if (noteKey !== key) return;
 		busy[id] = false;
-		if (!changed) mutationProblem = 'The pin was not changed. Your kept reading is unchanged. Try again.';
-		else if (!release) onAsidePinned?.(id);
+		if (!changed) {
+			optimistic = previous;
+			mutationProblem = 'The pin was not changed. Your kept reading is unchanged. Try again.';
+		} else if (!release) onAsidePinned?.(id);
 	}
 
 	function inspect(mark: StudyMark, title: string) {

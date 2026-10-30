@@ -49,6 +49,8 @@ No schema or API seam change: set-aside/archived is NOT moved into the database 
 
 - 2026-10-30: Editor/reading polish: resolved `[[id:…|label]]` links collapse to their label in the editor preview (raw while the caret is inside); the comment quote is itself the read control (no separate "Show passage"); the margin keeps its last reading while a pin reconciles (no reload flash); attached sources are warmed on kept load; the reading suggestion waits for kept material and only shows in writing mode; the read/edit toggle is a book (read) / pencil (edit).
 
+- 2026-10-30: Responsiveness: a pin paints on click (optimistic list, reverted on refusal) instead of waiting for the kept round trip; the library warms a note's kept material on a short hover rest or on keyboard focus, so switching reads as instant.
+
 ## Recall
 ### 2026-10-30T16:24:30+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX
 ### 2026-10-30T16:24:30+00:00 testing: RULE-012, RULE-007, RULE-005, INBOX, INBOX

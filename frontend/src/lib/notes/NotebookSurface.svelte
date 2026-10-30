@@ -62,6 +62,8 @@
 		onReleaseMark?: (highlightId: string) => Promise<boolean>;
 		onReleaseSource?: (itemId: string) => void;
 		onKeepSource?: (itemId: string) => Promise<boolean>;
+		/** Warm a note's kept material before the reader opens it. */
+		onPrefetchNote?: (id: string | null) => void;
 	}
 
 	let {
@@ -85,7 +87,8 @@
 		onKeepMark,
 		onReleaseMark,
 		onReleaseSource,
-		onKeepSource
+		onKeepSource,
+		onPrefetchNote
 	}: Props = $props();
 
 	let remembered = $state(deviceLayout(defaultView()));
@@ -679,6 +682,7 @@
 			open={libraryOpen} inert={marginOpen && marginOverlay} {loading} {actionProblem}
 			menuKey={contextMenu?.key ?? null} bind:sortBy onClose={() => closePane('library')}
 			onCreate={createNote} onOpen={open} onReadReference={readReference} onContextMenu={openContextMenu}
+			onPrefetch={onPrefetchNote}
 			isPointerSelecting={() => pointerSelecting} />
 
 		<main class="writing-panel" id="writing-panel" inert={(libraryOpen && libraryOverlay) || (marginOpen && marginOverlay)}>

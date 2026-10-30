@@ -132,6 +132,12 @@
 		}
 	}
 
+	/** Warm a note the reader is about to open, so switching reads as instant. */
+	function prefetchKept(id: string | null): void {
+		if (!id) return;
+		void once(`kept:${id}`, keptByNote, () => loadKept(id)).then(warmSources);
+	}
+
 	function refreshKept(): void { keptRevision++; }
 
 	$effect(() => () => clearTimeout(timer));
@@ -218,6 +224,7 @@
 	onReleaseMark={(id) => changePin(id, true)}
 	onReleaseSource={releaseSource}
 	onKeepSource={attachSource}
+	onPrefetchNote={prefetchKept}
 	{readingContext}
 	backHref={readingContext ? `${readingContext.path}${readingContext.versionId ? '?resumeReading=1' : ''}` : '/home'}
 />
