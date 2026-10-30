@@ -13,7 +13,9 @@ function html(latest: { id: string; number: number; item_count: number } | null)
 				sources: [],
 				job: null,
 				latest,
-				error: null
+				error: null,
+				openSettings: null,
+				settingsError: null
 			},
 			form: null,
 			params: {}
@@ -21,7 +23,14 @@ function html(latest: { id: string; number: number; item_count: number } | null)
 	}).body;
 }
 
-describe('the latest edition on home', () => {
+describe('the sources overview', () => {
+	it('keeps source-management actions on Sources', () => {
+		const body = html(null);
+		for (const action of ['addSubstack', 'generate', 'logout']) {
+			expect(body).toContain(`action="/sources?/${action}"`);
+		}
+		expect(body).not.toContain('action="/home');
+	});
 	it('links the edition to its reader page', () => {
 		const body = html({ id: 'e-1', number: 3, item_count: 5 });
 		expect(body).toContain(`href="/papers/${PAPER}/editions/3"`);

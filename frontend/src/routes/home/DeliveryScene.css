@@ -1,0 +1,155 @@
+/* Artwork, geometry and keyframes ported from docs/mockups/homepage/homepage.html. */
+/* ---------- Delivery scene ---------- */
+.delivery-scene{position:fixed;inset:0;z-index:50;overflow:hidden;background:linear-gradient(#f6edd9 0,#eadfc6 62%,#d8c9a8 62%,#cdbb97 100%);transition:opacity .7s,visibility .7s}
+.delivery-scene[data-wx="clear"]{background:linear-gradient(#fbe9bd 0,#f6dca4 62%,#d9c28f 62%,#cdb482 100%)}
+.delivery-scene[data-wx="cloudy"]{background:linear-gradient(#dcd8d0 0,#c9c4ba 62%,#b9b09d 62%,#aea48f 100%)}
+.delivery-scene[data-wx="rain"]{background:linear-gradient(#aab4bd 0,#97a2ad 62%,#8a8f8f 62%,#7d827f 100%)}
+.delivery-scene[data-wx="snow"]{background:linear-gradient(#e9eff5 0,#dde6ee 62%,#f4f7fa 62%,#fff 100%)}
+.delivery-scene.done{opacity:0;visibility:hidden;pointer-events:none}
+.delivery-scene .skyline{position:absolute;left:0;right:0;bottom:38%;width:100%;height:120px;opacity:.2}
+.delivery-scene .road{position:absolute;left:0;right:0;bottom:calc(24% - 3px);height:4px;background:var(--ink);opacity:.8}
+.delivery-scene .rider{position:absolute;bottom:calc(24% - 5px);left:0;width:250px;transform:translateX(-320px);will-change:transform}
+.delivery-scene.play .rider{animation:ride 4.3s ease-in-out forwards}
+@keyframes ride{0%{transform:translateX(-320px)}46%{transform:translateX(38vw)}60%{transform:translateX(41vw)}100%{transform:translateX(125vw)}}
+.delivery-scene .bobber{animation:bob .45s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-3px)}}
+.delivery-scene .wheel{transform-box:fill-box;transform-origin:center;animation:spin .55s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.delivery-scene .throw-arm{transform-box:view-box;transform-origin:140px 30px}
+.delivery-scene.play .throw-arm{animation:armthrow 4.3s linear forwards}
+@keyframes armthrow{0%,50%{transform:rotate(0)}54%{transform:rotate(70deg)}60%{transform:rotate(-85deg)}70%,100%{transform:rotate(0)}}
+.delivery-scene .cap{transform-box:fill-box;transform-origin:left bottom}
+@keyframes tip{0%,62%{transform:none}68%{transform:rotate(-24deg) translateY(-3px)}80%,100%{transform:none}}
+.delivery-scene .acc{display:none}
+.delivery-scene[data-wx="rain"] .acc-rain,.delivery-scene[data-wx="snow"] .acc-snow,.delivery-scene[data-wx="clear"] .acc-sun{display:inline}
+.delivery-scene .roll{position:absolute;left:calc(38vw + 150px);bottom:calc(24% + 98px);width:78px;height:22px;border-radius:11px;background:linear-gradient(#fbf9f4,#e3d8c0);border:1.5px solid var(--ink);opacity:0;--ox:0px;--rr:560deg}
+.delivery-scene .roll::before{content:"";position:absolute;left:22px;right:22px;top:0;bottom:0;border-left:2px solid var(--accent-r,#a4472d);border-right:2px solid var(--accent-r,#a4472d);opacity:.7}
+.delivery-scene .roll:nth-child(2){--ox:-46px;--rr:-480deg;--accent-r:#2f5d62}
+.delivery-scene .roll:nth-child(3){--ox:46px;--rr:700deg;--accent-r:#7a6a2c}
+.delivery-scene.play .roll{animation:throw 1.15s cubic-bezier(.3,.1,.35,1) forwards;animation-delay:calc(2.5s + var(--k) * .16s)}
+@keyframes throw{0%{opacity:1;transform:translate(0,0) scale(1) rotate(0)}
+ 75%{opacity:1;transform:translate(calc(12vw - 189px + var(--ox)),calc(-1 * (26vh - 109px))) scale(3.4) rotate(var(--rr))}
+ 100%{opacity:0;transform:translate(calc(12vw - 189px + var(--ox)),calc(-1 * (26vh - 109px))) scale(3.8) rotate(var(--rr))}}
+.delivery-scene .unfold{position:absolute;left:50%;top:50%;width:min(400px,78vw);height:min(520px,62vh);background:var(--sheet);border:1px solid var(--line);box-shadow:0 30px 60px -20px rgba(0,0,0,.5);transform:translate(-50%,-50%) scaleX(.03);opacity:0;padding:22px 24px;overflow:hidden;text-align:center}
+.delivery-scene .unfold .m{font-family:var(--serif-d);font-weight:800;font-size:34px;line-height:1}
+.delivery-scene .unfold .d{font-family:var(--sans);font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:8px 0 14px;font-weight:600;border-top:3px double var(--ink);padding-top:8px}
+.delivery-scene .unfold .ln{height:8px;background:var(--line);border-radius:2px;margin:9px 0;opacity:.7}
+.delivery-scene .unfold .ln:nth-child(odd){width:86%}.unfold .ln.h{height:22px;width:70%;background:var(--ink);opacity:.8;margin:14px auto}
+.delivery-scene.play .unfold{animation:unfoldsheet 1.7s linear 3.0s forwards}
+@keyframes unfoldsheet{0%{opacity:1;transform:translate(-50%,-50%) scaleX(.03) rotate(-6deg)}
+ 28%{opacity:1;transform:translate(-50%,-50%) scaleX(1.04) rotate(1deg)}
+ 38%{opacity:1;transform:translate(-50%,-50%) scaleX(1) rotate(0)}
+ 66%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+ 100%{opacity:0;transform:translate(-50%,-50%) scale(2.3)}}
+.delivery-scene .caption{position:absolute;left:0;right:0;bottom:9%;text-align:center;font-style:italic;font-size:clamp(17px,2.4vw,24px);color:var(--ink);opacity:0;padding:0 16px}
+.delivery-scene.play .caption{animation:cap .7s ease 1.6s forwards}
+@keyframes cap{to{opacity:.9}}
+.delivery-scene .skip{position:absolute;top:16px;right:16px;z-index:5;background:rgba(255,255,255,.55);border:1px solid var(--ink2);border-radius:99px;padding:8px 14px;font-family:var(--sans);font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}
+/* ---------- Delivery: rigs and weather decor ---------- */
+.delivery-scene .rig{display:none;width:100%;height:auto;overflow:visible}
+.delivery-scene .rig-bike{display:block}
+.delivery-scene[data-wx="blizzard"] .rig-bike,.delivery-scene[data-wx="thunder"] .rig-bike{display:none}
+.delivery-scene[data-wx="blizzard"] .rig-plow{display:block}
+.delivery-scene[data-wx="thunder"] .rig-raft{display:block}
+.delivery-scene[data-wx="heat"] .acc-heat,.delivery-scene[data-wx="heat"] .acc-sun,.delivery-scene[data-wx="fog"] .acc-fog{display:inline}
+.delivery-scene[data-wx="heat"]{background:linear-gradient(#ffd89a 0,#f9b95f 62%,#d9a35b 62%,#c78f4a 100%)}
+.delivery-scene[data-wx="thunder"]{background:linear-gradient(#3d4553 0,#586170 62%,#3f5568 62%,#334a5c 100%)}
+.delivery-scene[data-wx="blizzard"]{background:linear-gradient(#c3cdd7 0,#dce3ea 62%,#eef2f6 62%,#fff 100%)}
+.delivery-scene[data-wx="fog"]{background:linear-gradient(#d9d9d3 0,#cfcfc8 62%,#bdbbb0 62%,#b0aea2 100%)}
+.delivery-scene[data-wx="wind"]{background:linear-gradient(#e8ecef 0,#d6e0e6 62%,#cdbf9f 62%,#bfae88 100%)}
+.delivery-scene[data-wx="thunder"] .caption,.delivery-scene[data-wx="thunder"] .caption .c2{color:#f3ece0}
+.delivery-scene[data-wx="thunder"] .skip{color:#f3ece0;border-color:#d9cdb9;background:rgba(0,0,0,.25)}
+.delivery-scene .caption .c1{font-style:italic;font-size:clamp(18px,2.6vw,26px)}
+.delivery-scene .caption .c2{font-family:var(--sans);font-style:normal;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;margin-top:9px;color:var(--ink2);font-weight:600}
+.delivery-scene .sun{display:none;position:absolute;top:7%;right:9%;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#fff6cf 0,#ffd66e 55%,rgba(255,214,110,0) 72%);animation:pulse 3s ease-in-out infinite}
+.delivery-scene[data-wx="clear"] .sun{display:block}
+.delivery-scene[data-wx="heat"] .sun{display:block;width:230px;height:230px;top:3%;right:6%;background:radial-gradient(circle,#fff1c2 0,#ffb347 50%,rgba(255,150,40,0) 72%)}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.delivery-scene .heat{display:none;position:absolute;left:0;right:0;bottom:calc(24% - 2px);height:90px;background:linear-gradient(transparent,rgba(255,255,255,.28));filter:blur(3px);animation:shimmer 1.4s ease-in-out infinite alternate}
+.delivery-scene[data-wx="heat"] .heat{display:block}
+@keyframes shimmer{to{transform:translateY(-6px) scaleY(1.25);opacity:.6}}
+.delivery-scene .sweat{animation:sweat 1s ease-in infinite}
+@keyframes sweat{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(16px)}}
+.delivery-scene .bolt{display:none;position:absolute;left:28%;top:0;width:12%;height:62%;opacity:0;pointer-events:none}
+.delivery-scene .bolt svg{width:100%;height:100%}
+.delivery-scene[data-wx="thunder"] .bolt{display:block;opacity:.18}
+@keyframes strike{0%,86%,100%{opacity:0}88%{opacity:1}90%{opacity:.15}92%{opacity:.9}95%{opacity:0}}
+.delivery-scene .flood{display:none;position:absolute;left:0;right:0;bottom:0;height:calc(24% + 22px);background:linear-gradient(#5e8fae,#3d6a88);overflow:hidden}
+.delivery-scene[data-wx="thunder"] .flood{display:block}
+.delivery-scene[data-wx="thunder"] .road{display:none}
+.delivery-scene .flood i{position:absolute;left:-10%;right:-10%;top:-6px;height:14px;background:radial-gradient(circle at 10px 14px,transparent 9px,rgba(255,255,255,.45) 10px,rgba(255,255,255,.45) 12px,transparent 13px) 0 0/26px 14px;animation:ripple 1.6s linear infinite}
+.delivery-scene .flood i+i{top:24px;animation-duration:2.2s;opacity:.6}
+@keyframes ripple{to{transform:translateX(26px)}}
+.delivery-scene .fogs{display:none;position:absolute;inset:0;pointer-events:none}
+.delivery-scene[data-wx="fog"] .fogs{display:block}
+.delivery-scene .fogs i{position:absolute;left:-20%;width:140%;height:34%;background:rgba(245,245,240,.7);filter:blur(34px);animation:fogdrift 14s ease-in-out infinite alternate}
+.delivery-scene .fogs i:nth-child(1){top:30%}
+.delivery-scene .fogs i:nth-child(2){top:52%;animation-duration:19s;animation-direction:alternate-reverse}
+@keyframes fogdrift{to{transform:translateX(10%)}}
+.delivery-scene[data-wx="fog"] .rider{opacity:.88}
+.delivery-scene .drifts{display:none;position:absolute;left:0;bottom:0;width:100%;height:27%}
+.delivery-scene[data-wx="snow"] .drifts,.delivery-scene[data-wx="blizzard"] .drifts{display:block}
+.delivery-scene .beacon{opacity:.85}
+@keyframes blink{50%{opacity:.15}}
+.delivery-scene .shake{animation:shake .14s linear infinite alternate}
+@keyframes shake{to{transform:translateY(1.5px)}}
+.delivery-scene .spr{animation:spr .8s ease-out infinite}
+.delivery-scene .spr:nth-child(2){animation-delay:.25s}
+.delivery-scene .spr:nth-child(3){animation-delay:.5s}
+@keyframes spr{from{opacity:1;transform:translate(0,0)}to{opacity:0;transform:translate(12px,-28px)}}
+.delivery-scene .wave{animation:wavemove 1s linear infinite}
+@keyframes wavemove{to{transform:translateX(-24px)}}
+.delivery-scene[data-wx="wind"].play .cap{animation:blownoff 4.3s ease-in forwards}
+@keyframes blownoff{0%,52%{transform:none;opacity:1}100%{transform:translate(220px,-150px) rotate(520deg);opacity:0}}
+/* delivery polish */
+.delivery-scene .skip{background:rgba(255,255,255,.8);color:var(--brown);border-color:var(--brown)}
+.delivery-scene .caption{z-index:3}
+.delivery-scene .fogs i{background:rgba(245,245,240,.5)}
+/* --- blizzard: plow clears a real path --- */
+.delivery-scene .cleared{display:none;position:absolute;left:0;bottom:calc(24% - 18px);height:30px;width:0;background:linear-gradient(#8b959d,#6c7780);border-bottom:3px solid #e3ebf2}
+.delivery-scene .cleared::before{content:"";position:absolute;left:0;right:0;top:-13px;height:14px;background:radial-gradient(circle at 11px 14px,#fff 0 11px,transparent 12px) 0 0/22px 14px;filter:drop-shadow(0 -1px 1px rgba(120,140,160,.5))}
+.delivery-scene[data-wx="blizzard"] .cleared{display:block}
+.delivery-scene[data-wx="blizzard"] .road{display:none}
+.delivery-scene[data-wx="blizzard"].play .cleared{animation:clearp 4.3s ease-in-out forwards}
+@keyframes clearp{0%{width:0}46%{width:calc(38vw + 246px)}60%{width:calc(41vw + 246px)}100%{width:calc(125vw + 246px)}}
+/* --- thunderstorm: sharks --- */
+.delivery-scene .fin{animation:finbob .9s ease-in-out infinite alternate}
+.delivery-scene .fin.f2{animation-duration:1.15s;animation-delay:-.4s}
+@keyframes finbob{from{transform:translateY(0)}to{transform:translateY(3px)}}
+.delivery-scene .leap{animation:leap 2.6s linear infinite;animation-delay:-.3s}
+@keyframes leap{
+ 0%,52%{transform:translate(-26px,160px) rotate(-70deg)}
+ 66%{transform:translate(-12px,86px) rotate(-52deg)}
+ 76%{transform:translate(2px,66px) rotate(-8deg)}
+ 88%{transform:translate(18px,100px) rotate(42deg)}
+ 100%{transform:translate(30px,160px) rotate(70deg)}}
+
+/* --- fog: the goose --- */
+.delivery-scene .goose{display:none;position:absolute;bottom:calc(24% - 6px);left:66vw;z-index:1}
+.delivery-scene[data-wx="fog"] .goose{display:block}
+.delivery-scene .goose-i{transform-origin:50% 100%}
+.delivery-scene .honk{position:absolute;left:-6px;top:-30px;font-family:var(--sans);font-weight:700;font-size:15px;letter-spacing:.06em;color:#fff;background:#d04a2a;border:2px solid #2a1a10;border-radius:10px 10px 10px 2px;padding:3px 9px;white-space:nowrap;opacity:0;transform-origin:0 100%}
+.delivery-scene[data-wx="fog"].play .goose{animation:goosewalk 4.3s ease-in-out forwards}
+@keyframes goosewalk{0%,30%{opacity:0;transform:translateX(0)}44%{opacity:1;transform:translateX(0)}62%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(70vw)}}
+.delivery-scene[data-wx="fog"].play .goose-i{animation:gooseflip 4.3s linear forwards}
+@keyframes gooseflip{0%,60%{transform:scaleX(1) translateY(0)}64%{transform:scaleX(-1) translateY(-8px)}68%{transform:scaleX(-1) translateY(0)}72%{transform:scaleX(-1) translateY(-6px)}76%,100%{transform:scaleX(-1) translateY(0)}}
+.delivery-scene[data-wx="fog"].play .honk{animation:honk 4.3s linear forwards}
+@keyframes honk{0%,44%{opacity:0;transform:scale(.3)}48%{opacity:1;transform:scale(1.15)}52%,66%{opacity:1;transform:scale(1)}72%,100%{opacity:0;transform:scale(.8)}}
+.delivery-scene[data-wx="fog"].play .rig-bike{transform-origin:50% 100%;animation:swerve 4.3s linear forwards}
+@keyframes swerve{0%,42%{transform:none}47%{transform:translateY(-18px) rotate(-12deg)}53%{transform:translateY(0) rotate(5deg)}58%,100%{transform:none}}
+.delivery-scene .sharks{transform-box:view-box;transform-origin:60px 126px;transform:scale(1.6)}
+.delivery-scene .leap{animation-duration:2.2s;animation-delay:-.2s}
+@keyframes leap{
+ 0%,45%{transform:translate(-26px,160px) rotate(-70deg)}
+ 60%{transform:translate(-14px,78px) rotate(-55deg)}
+ 72%{transform:translate(0px,56px) rotate(-8deg)}
+ 86%{transform:translate(16px,92px) rotate(44deg)}
+ 100%{transform:translate(30px,160px) rotate(72deg)}}
+.delivery-scene { --sheet:#fbf9f4; --ink:#2a1a10; --ink2:#5c4a3d; --muted:#8c7b6c; --brown:#3f2417; --line:#d9cdb9; --serif-d:'Playfair Display',Georgia,serif; --serif:'Source Serif 4',Georgia,serif; --sans:'Inter',system-ui,sans-serif; display:none; z-index:1000; color:var(--ink); font-family:var(--serif); }
+.delivery-scene.play { display:block; }
+.delivery-scene, .delivery-scene * { box-sizing:border-box; }
+.delivery-scene .mug { opacity:0; }
+.delivery-scene .roll:nth-child(n+2) { display:none; }
+.delivery-scene .skip { top:auto; right:auto; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); padding:6px 12px; font-size:10px; cursor:pointer; }
+.delivery-scene .skip:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+@media (prefers-reduced-motion:reduce) { .delivery-scene { display:none; } }

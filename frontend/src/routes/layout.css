@@ -29,6 +29,9 @@
 	--rule-strong: #1f1a14;
 	--accent: #7a2a18;
 	--reader: #faf6ec;
+	/* One veil for every overlay, so a popup and a refreshed page dim to the
+	   same depth. Settings paints it in CSS; the popup uses it as ::backdrop. */
+	--veil: rgb(39 33 23 / 0.18);
 }
 
 @theme {

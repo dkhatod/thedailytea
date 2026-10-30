@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readerBase, readerPath, settingsPath } from './routes';
+import { readerBase, readerPath, settingsPath, sourceSettingsPath } from './routes';
 
 const PAPER = '3c865e07-e43b-4504-a476-47fec4ec9b8a';
 
@@ -18,5 +18,11 @@ describe('readerBase', () => {
 describe('settingsPath', () => {
 	it('is the paper settings page', () => {
 		expect(settingsPath(PAPER)).toBe(`/papers/${PAPER}/settings`);
+	});
+});
+
+describe('sourceSettingsPath', () => {
+	it('escapes the id and points at the sources route', () => {
+		expect(sourceSettingsPath('a/b')).toBe('/sources?settings=a%2Fb');
 	});
 });

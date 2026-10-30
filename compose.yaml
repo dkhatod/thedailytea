@@ -115,6 +115,9 @@ services:
       SIGNUP_MODE: ${SIGNUP_MODE:-open}
       ENVIRONMENT: ${ENVIRONMENT:-development}
       TIMEZONE: ${TIMEZONE:-UTC}
+      AVATARS_DIR: /var/lib/dailytea/avatars
+    volumes:
+      - avatar-data:/var/lib/dailytea/avatars
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -184,6 +187,8 @@ services:
       # *inside* the container and must match the mount below; native `npm run
       # dev` uses TDT_VAULT_PATH from .env instead (../harness-local/vault).
       TDT_VAULT_PATH: ${TDT_VAULT_PATH:-/vault}
+      # 2 MiB PNG plus multipart framing; retain the route's 2 MiB file cap.
+      BODY_SIZE_LIMIT: "3M"
     depends_on:
       api:
         condition: service_healthy
@@ -203,5 +208,6 @@ services:
     profiles: ["app"]
 
 volumes:
+  avatar-data:
   postgres-data:
     # Named volume managed by the runtime. Not committed (§13).

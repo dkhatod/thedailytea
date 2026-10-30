@@ -81,6 +81,7 @@
 				{grid}
 				focus={false}
 				activeKeys={[]}
+				readyKeys={face.keys}
 				labelVisible={false}
 				targetKey={null}
 				{sectionTitles}

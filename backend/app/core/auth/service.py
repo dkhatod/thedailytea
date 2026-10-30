@@ -36,7 +36,6 @@ from app.core.auth.passwords import hash_password, validate_password
 from app.core.auth.sessions import (
     VALID_ROLES,
     is_expired,
-    next_expiry,
     now_utc,
 )
 from app.repositories.base import rowcount
@@ -45,11 +44,18 @@ from app.repositories.sessions import SessionRepository, SessionSummary
 
 @dataclass(frozen=True)
 class AuthenticatedUser:
-    """The user behind a verified session. No password hash on this object."""
+    """The user behind a verified session. No password hash on this object.
+
+    `session_id` and `created_at` ride along only so the API dependency can
+    schedule the background touch (`app.core.auth.touch`); the request itself
+    no longer writes the slide.
+    """
 
     id: uuid.UUID
     username: str
     role: str
+    session_id: uuid.UUID | None = None
+    created_at: dt.datetime | None = None
 
 
 async def verify_session(session: AsyncSession, raw_token: str) -> AuthenticatedUser:
@@ -59,7 +65,8 @@ async def verify_session(session: AsyncSession, raw_token: str) -> Authenticated
     token, so a lookup by index needs no constant-time care on the *value*
     (there is no partial-match signal in an index probe) — but the comparison
     after the fetch uses `tokens.token_matches` anyway, so the code does not
-    depend on that argument holding.
+    depend on that argument holding. Validating the session no longer writes
+    anything; the sliding touch is a background task (`app.core.auth.touch`).
     """
     digest = tokens.hash_token(raw_token)
     row = await session.execute(
@@ -92,15 +99,17 @@ async def verify_session(session: AsyncSession, raw_token: str) -> Authenticated
     if record["disabled_at"] is not None:
         raise SessionRevokedError("user disabled")
 
-    await session.execute(
-        text("UPDATE sessions SET last_seen_at = :now, expires_at = :expires WHERE id = :id"),
-        {
-            "now": now,
-            "expires": next_expiry(created_at=record["created_at"], now=now),
-            "id": record["id"],
-        },
+    # The idle-expiry slide is no longer written here: it used to cost every
+    # authenticated request an `UPDATE` round-trip (plus a commit in the API
+    # dependency). The dependency schedules it as a background task instead
+    # (`app.core.auth.touch`), on its own connection.
+    return AuthenticatedUser(
+        id=record["user_id"],
+        username=record["username"],
+        role=record["role"],
+        session_id=record["id"],
+        created_at=record["created_at"],
     )
-    return AuthenticatedUser(id=record["user_id"], username=record["username"], role=record["role"])
 
 
 async def revoke_session(session: AsyncSession, raw_token: str) -> None:

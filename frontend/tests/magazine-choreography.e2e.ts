@@ -240,9 +240,18 @@ for (const dir of [-1, 1] as const) {
 				deltaX: dir * amount, deltaY: 0, bubbles: true, cancelable: true
 			}));
 		}, { dir, amount });
-		await wheel(120);
+		// The push and its tail must land inside the run's quiet window, or the
+		// tail is a fresh push that legitimately interrupts the scene. Keep
+		// them in one round-trip so CI latency cannot split them apart.
+		await page.evaluate(({ dir }) => {
+			const stage = document.querySelector('.stage')!;
+			const fire = (amount: number) => stage.dispatchEvent(new WheelEvent('wheel', {
+				deltaX: dir * amount, deltaY: 0, bubbles: true, cancelable: true
+			}));
+			fire(120);
+			for (let i = 0; i < 4; i++) fire(18);
+		}, { dir });
 		await expect(page.locator('html')).toHaveAttribute('data-scene-paused');
-		for (let i = 0; i < 4; i++) await wheel(18);
 		await expect(page.locator('html')).toHaveAttribute('data-scene-skips', '0');
 		await expect(page.locator('html')).toHaveAttribute('data-vt-magazine', dir < 0 ? 'close-back' : 'close-forward');
 		await expect(page.locator('.range')).toHaveText('Cover');

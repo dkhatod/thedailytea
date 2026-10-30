@@ -11,6 +11,7 @@ import {
 	edgeArmed,
 	feedRun,
 	pullFor,
+	spentWheelPulse,
 	DRAG_TRAVEL,
 	PULL_LIMIT,
 	QUIET_MS,
@@ -19,7 +20,7 @@ import {
 	type Direction
 } from './gestures';
 import { nextLabel, stepTarget } from './groups';
-import { anchorZoom, clampCamera, nearestTop, topAligned } from './camera';
+import { anchorZoom, clampCamera } from './camera';
 import * as readerModel from './readerModel';
 import { ZOOM_MAX, type ReaderState } from './state.svelte';
 import { beginZoomSession, panBy, setCamera, settleToFit } from './commands/camera';
@@ -172,12 +173,14 @@ export function onWheel(r: ReaderState, event: WheelEvent) {
 		if (r.zoomStop) return;
 	} else if (r.wheelRun?.spent) {
 		const delta = axisOfDelta(event.deltaX, event.deltaY);
-		if (!delta || (delta.axis === r.wheelRun.axis && delta.dir === r.wheelRun.dir)) {
-			// The tail of a page-turn run is not a new interruption either.
-			// Renew quiet before returning, so a long tail stays consumed.
+		const pulse = spentWheelPulse(r.wheelRun, delta?.amount ?? 0);
+		if (!pulse.fresh) {
+			r.wheelRun = pulse.run;
 			quietWheel(r);
 			return;
 		}
+		// A distinct push can turn another page before the old tail goes quiet.
+		r.wheelRun = null;
 	}
 	// Fresh input may interrupt a scene; the tail of a spent run must not.
 	r.settleHero();

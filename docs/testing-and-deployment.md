@@ -9,13 +9,20 @@
   a service container. Locally, use the compose Postgres with a separate test
   database, or testcontainers.
 - **CI gates:** `pytest`, `ruff`, `Pyrefly`, `import-linter`, `svelte-check`,
-  Vitest, Playwright, OpenAPI and client drift check, and a **Docker
-  build-and-boot check**. The build check builds the images, starts the stack,
-  and asserts `/readyz`. Additional gates: `harness check --fail-on-seam`
+  Vitest, a Playwright **smoke subset**, OpenAPI and client drift check, and a
+  **Docker build-and-boot check**. The build check builds the images, starts the
+  stack, and asserts `/readyz`. Additional gates: `harness check --fail-on-seam`
   (seam recall enforcement) and `harness scrub` (personal-identifier scan) in
   `verify-fast`; in CI only: `pip-audit` and `npm audit` (dependency
   vulnerabilities), `zizmor` (workflow lint), and `gitleaks` (secret scan of
   full history, complementing `scrub`).
+- **Where the full Playwright suite runs.** `make verify-full` is the proof, and
+  `harness task update --status READY_FOR_REVIEW` refuses without it, so the
+  suite runs on the machine making the change. PRs therefore run only the cases
+  tagged `@smoke` (one flow per surface) for early signal; the whole
+  CI-eligible suite runs nightly on `main`. The reader, gesture and geometry
+  suites stay local-only: they measure printed-page geometry, which differs
+  between Linux and macOS.
 - **Contract tests for every plugin and ranker.** Plugins must return valid
   items or a typed failure, and must touch the network only via `ctx.http`.
   Rankers must give a reason for every item.
@@ -29,7 +36,7 @@
 - **Schedule tests.** Cover timezones, DST gaps and overlaps, missed runs, and
   double ticks.
 - **Playwright flows.** Cover onboarding, login, reading an edition, history,
-  and print rendering.
+  and print rendering. One flow per surface carries `@smoke` for the PR gate.
 - **Plugin fixtures** are recorded responses. A live-network smoke test runs
   separately and cannot block a merge.
 
@@ -68,6 +75,25 @@
   the public reverse proxy (only `web` is exposed; an example config is
   provided), backups with `pg_dump`, and a separate backup of `SECRETS_KEY`.
   Without `SECRETS_KEY`, stored source secrets are unrecoverable.
+
+### Account avatar storage and upload limits
+
+Compose mounts the named `avatar-data` volume at `/var/lib/dailytea/avatars`
+in the API container and sets `AVATARS_DIR` to that directory. Native development
+defaults to `data/avatars`. Back up avatars separately from Postgres; database
+backups do not include these private files. Keep the directory writable by the
+API user and do not expose it through the public reverse proxy. Container
+recreation preserves the named volume; `docker compose down -v` deletes it.
+Multiple API replicas must share this storage to return consistent avatars.
+
+The web container sets adapter-node `BODY_SIZE_LIMIT=3M`: a 2 MiB avatar file
+needs extra room for multipart headers and boundaries. The profile action still
+rejects files over 2 MiB; the API independently enforces `MAX_AVATAR_BYTES`
+(default 2097152). Configure any public reverse proxy to allow at least 3 MiB
+request bodies too. Browser conversion happens before submission; its 20 MiB
+input cap does not require a 20 MiB server limit. If deploying web outside
+Compose, set the same adapter-node limit explicitly (its default is too small).
+See `docs/auth-and-api.md` §1 for accepted formats and account behavior.
 
 ## 3. Observability
 

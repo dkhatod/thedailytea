@@ -42,7 +42,7 @@
 
 <main class="mx-auto min-h-screen max-w-4xl px-5 py-10 font-serif text-stone-900 sm:py-16">
 	<header class="border-b-4 border-double border-stone-800 pb-5 text-center">
-		<p class="text-xs tracking-[0.3em] text-stone-500 uppercase">The Daily Tea</p>
+
 		<h1 class="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
 			{working ? 'Your first paper is on its way' : 'A paper to start with'}
 		</h1>
@@ -135,7 +135,7 @@
 			{:else}
 				<div class="mt-8 flex flex-col items-center gap-4">
 					<a class={buttonClass} href="/onboarding?confirm=skip">Skip setup and create my paper</a>
-					<a class="text-sm font-semibold underline" href="/home">Skip to full settings</a>
+					<a class="text-sm font-semibold underline" href="/sources">Skip to full settings</a>
 				</div>
 			{/if}
 		</div>

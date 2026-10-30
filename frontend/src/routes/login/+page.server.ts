@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { markDeliveryPending } from '../../lib/server/delivery';
 import { messageFor, postAuth } from '../../lib/server/api';
 import type { Actions } from './$types';
 
@@ -16,6 +17,8 @@ export const actions: Actions = {
 			});
 		}
 		// A user who has not finished onboarding goes back to it.
-		redirect(303, result.data?.onboarded === false ? '/onboarding' : '/home');
+		if (result.data?.onboarded === false) redirect(303, '/onboarding');
+				markDeliveryPending(event);
+				redirect(303, '/home');
 	}
 };

@@ -17,7 +17,7 @@ test.beforeEach(async ({ context }) => {
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
-	test('an edition is fully readable, in place', async ({ page }) => {
+	test('an edition is fully readable, in place @smoke', async ({ page }) => {
 		await page.goto('/papers/demo/editions/42');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText("flipersome's Daily Tea");
 		for (const name of ['Front Page', 'Writing', 'Watch', 'Games & Manga', 'Style']) {
@@ -100,7 +100,7 @@ test('opens the past-editions sidebar without leaving the reader', async ({ page
 
 test('the reader wordmark links to home', async ({ page }) => {
 	await page.goto('/papers/demo/editions/42');
-	await page.getByRole('link', { name: 'The Daily Tea' }).click();
+	await page.getByRole('navigation', { name: 'Edition tools' }).getByRole('link', { name: 'The Daily Tea' }).click();
 	await expect(page).toHaveURL('/home');
 });
 

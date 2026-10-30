@@ -5,7 +5,7 @@ export default defineConfig({
 		{
 			// A stand-in for the edition endpoints (see tests/fake-api.mjs).
 			command: 'node tests/fake-api.mjs',
-			url: 'http://localhost:4180/healthz',
+			url: `http://localhost:${process.env.FAKE_API_PORT ?? 4180}/healthz`,
 			reuseExistingServer: true
 		},
 		{
@@ -16,7 +16,7 @@ export default defineConfig({
 				// API does not return media or bylines yet.
 				SAMPLE_EDITIONS: '1',
 				// Any other slug is read from the stand-in API above.
-				INTERNAL_API_URL: 'http://localhost:4180'
+				INTERNAL_API_URL: `http://localhost:${process.env.FAKE_API_PORT ?? 4180}`
 			}
 		}
 	],
