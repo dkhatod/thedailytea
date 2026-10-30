@@ -548,6 +548,11 @@ export interface components {
             url: string;
             /** Profile Id */
             profile_id?: string | null;
+            /**
+             * Verify
+             * @default true
+             */
+            verify: boolean;
         };
         /** AddSubstackRequest */
         AddSubstackRequest: {
@@ -557,6 +562,11 @@ export interface components {
             profile_id?: string | null;
             /** Name */
             name?: string | null;
+            /**
+             * Verify
+             * @default true
+             */
+            verify: boolean;
         };
         /** AddSubstackResponse */
         AddSubstackResponse: {
@@ -578,6 +588,13 @@ export interface components {
             feed_url: string;
             /** Created */
             created: boolean;
+            /** Already Following */
+            already_following: boolean;
+            /**
+             * Checked
+             * @default false
+             */
+            checked: boolean;
         };
         /** EditionDetailResponse */
         EditionDetailResponse: {
@@ -953,6 +970,8 @@ export interface components {
             name: string;
             /** Plugin Id */
             plugin_id: string;
+            /** Tags */
+            tags: string[];
             /** Feed Url */
             feed_url: string | null;
             /** Health */
@@ -965,6 +984,8 @@ export interface components {
             last_run_at: string | null;
             /** Last Success At */
             last_success_at: string | null;
+            /** Last Run Items */
+            last_run_items: number | null;
         };
         /** SourceSettingsOut */
         SourceSettingsOut: {
@@ -1002,6 +1023,8 @@ export interface components {
             name: string;
             /** Genre */
             genre: string;
+            /** Description */
+            description: string;
             /** Feed Url */
             feed_url: string;
         };
