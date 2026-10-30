@@ -475,7 +475,7 @@
 		const target = notes.find((note) => note.key === key);
 		if (!wiki || !active || !target?.id) return;
 		const body = active.body;
-		const link = noteLink(target.id, target.title);
+		const link = noteLink(target.id, target.title, notes);
 		const next = `${body.slice(0, wiki.start)}${link}${body.slice(wiki.caret)}`;
 		const caret = wiki.start + link.length;
 		wiki = null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backlinks, collapsibleLinks, noteLink, resolveNoteLink } from './noteLinks';
+import { backlinks, collapsibleLinks, noteLink, resolveNoteLink, retargetLinks } from './noteLinks';
 
 const notes = [
 	{ id: 'a', title: 'A stopping point', body: '' },
@@ -17,11 +17,23 @@ describe('existing notebook links', () => {
 		expect(resolveNoteLink('[[Renamed]]', [...local, { id: 'other', linkId: 'server-3', title: 'Renamed', body: '' }])).toBeUndefined();
 		expect(backlinks(local, 'draft-1').map(note => note.id)).toEqual(['owner']);
 	});
-	it('makes a stable readable link without inventing an escaping grammar', () => {
-		expect(noteLink('server-1', 'A title')).toBe('[[id:server-1|A title]]');
+	it('writes a readable title link, and the id form only when a title cannot carry one', () => {
+		expect(noteLink('server-1', 'A title')).toBe('[[A title]]');
 		expect(noteLink('server-1', 'A | title')).toBe('[[id:server-1]]');
 		expect(noteLink('server-1', 'A ] title')).toBe('[[id:server-1]]');
 		expect(noteLink('server-1', 'A\ntitle')).toBe('[[id:server-1]]');
+		expect(noteLink('server-1', ' A title')).toBe('[[id:server-1]]');
+	});
+	it('keeps a link resolvable when a title is shared by two notes', () => {
+		const twins = [{ id: 'a', title: 'Notes', body: '' }, { id: 'b', title: 'Notes', body: '' }];
+		expect(noteLink('a', 'Notes', twins)).toBe('[[id:a|Notes]]');
+		expect(noteLink('a', 'Notes', [twins[0]])).toBe('[[Notes]]');
+	});
+	it('rewrites inbound links on a rename and leaves aliases and id links intact', () => {
+		expect(retargetLinks('see [[A stopping point]] and [[A stopping point|that idea]]', 'A stopping point', 'Field note'))
+			.toBe('see [[Field note]] and [[Field note|that idea]]');
+		expect(retargetLinks('[[id:a|Old name]] and [[Other note]]', 'A stopping point', 'Field note'))
+			.toBe('[[id:a|Old name]] and [[Other note]]');
 	});
 	it('resolves normalized titles and aliases', () => {
 		expect(resolveNoteLink('[[  Ａ stopping   point |A thought]]', notes)?.id).toBe('a');

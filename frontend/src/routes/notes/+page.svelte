@@ -20,6 +20,8 @@
 	import type { PageProps } from './$types';
 	import { NotebookStore } from '../../lib/notes/store.svelte';
 	import { NotebookPreferences } from '../../lib/notes/preferencesStore.svelte';
+	import { retargetLinks } from '../../lib/studies/notebook/noteLinks';
+	import { sameTitle } from '../../lib/studies/notebook/model';
 
 	let { data }: PageProps = $props();
 	let readingContext = $state<ReadingContext | null>(null);
@@ -48,6 +50,10 @@
 
 	let activeKey = $state<string | null>(null);
 	let kept = $state<KeptMaterial | null>(null);
+	// Which note `kept` describes. A mutation invalidates the cache, so a refresh can
+	// start with nothing cached; this lets it tell "no data at all" (show a skeleton)
+	// from "revalidating after a pin" (keep the last reading on screen).
+	let keptFor = $state<string | null>(null);
 	let keptLoading = $state(false);
 	let keptProblem = $state<string | null>(null);
 	let keptRevision = $state(0);
@@ -95,20 +101,32 @@
 		let current = true;
 		const apply = (value: KeptMaterial | null, state: 'loading' | 'stale' | 'fresh'): void => {
 			if (!current || activeKey !== key || selectedServerId !== id || revision !== keptRevision) return;
-			if (state === 'loading') { kept = null; keptLoading = true; keptProblem = null; }
-			else if (state === 'stale') { kept = value; keptLoading = false; keptProblem = null; }
+			if (state === 'loading') {
+				// A pin, attach, or release dropped the cache entry. Keep the material already
+				// on screen and revalidate behind it: flashing a skeleton over content the
+				// reader is looking at pulls them out of the flow, and remounting the margin
+				// would also throw away an in-flight optimistic pin.
+				const retained = untrack(() => (keptFor === id ? kept : null));
+				kept = retained;
+				keptFor = retained ? id : null;
+				keptLoading = retained === null;
+				keptProblem = null;
+			}
+			else if (state === 'stale') { kept = value; keptFor = value ? id : null; keptLoading = false; keptProblem = null; }
 			else {
 				keptLoading = false;
-				if (value !== null) { kept = value; keptProblem = null; }
+				if (value !== null) { kept = value; keptFor = id; keptProblem = null; }
 				else {
 					const cached = id !== null ? keptByNote.get(id) : undefined;
 					kept = cached ?? null;
+					keptFor = cached ? id : null;
 					keptProblem = cached ? null : 'Kept reading could not be loaded. Your writing is unchanged.';
 				}
 			}
 		};
 		if (id === null) {
 			kept = null;
+			keptFor = null;
 			keptLoading = false;
 			keptProblem = null;
 			return () => { current = false; };
@@ -157,10 +175,24 @@
 
 	function change(key: string, patch: { title?: string; body?: string; properties?: Record<string, unknown>[] }): void {
 		navigationNotice = '';
+		// Read the old title before the edit: the draft is mutated in place.
+		const oldTitle = patch.title === undefined ? '' : (store.notes.find((note) => note.key === key)?.title ?? '');
 		store.edit(key, patch);
+		if (patch.title !== undefined && oldTitle !== patch.title) retargetReferences(oldTitle, patch.title);
 		// One save per pause in typing; the queue merges whatever arrives together.
 		clearTimeout(timer);
 		timer = setTimeout(() => void store.save(), 400);
+	}
+
+	/** A rename keeps its inbound links, like Obsidian. Skip when the old title named
+	 *  more than one note — rewriting then would hijack another note's links. */
+	function retargetReferences(oldTitle: string, newTitle: string): void {
+		if (!oldTitle.trim()) return;
+		if (store.notes.filter((note) => sameTitle(note.title, oldTitle)).length !== 1) return;
+		for (const note of store.notes) {
+			const body = retargetLinks(note.body, oldTitle, newTitle);
+			if (body !== note.body) store.edit(note.key, { body });
+		}
 	}
 
 	async function changePin(highlightId: string, release: boolean): Promise<boolean> {

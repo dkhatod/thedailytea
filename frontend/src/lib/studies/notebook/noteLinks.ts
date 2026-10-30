@@ -3,10 +3,26 @@ import { sameTitle } from './model';
 
 type NamedNote = { id: string; linkId?: string | null; title: string };
 
-/** Aliases containing syntax delimiters cannot be represented faithfully. */
-export function noteLink(id: string, title: string): string {
-	const alias = title && title.trim() === title && !/[|\]\r\n]/.test(title) ? `|${title}` : '';
-	return `[[id:${id}${alias}]]`;
+/** A link as the document stores it. Title-first, like Obsidian, so the source reads
+ *  `[[A stopping point]]` rather than an id nobody can read. Fall back to the id form
+ *  only when the title cannot be expressed (delimiters, padding) or is not unique, so
+ *  the link stays resolvable. */
+export function noteLink(id: string, title: string, notes?: readonly { title: string }[]): string {
+	const representable = title && title.trim() === title && !/[|\]\r\n]/.test(title);
+	if (!representable) return `[[id:${id}]]`;
+	const shared = notes ? notes.filter(note => sameTitle(note.title, title)).length > 1 : false;
+	return shared ? `[[id:${id}|${title}]]` : `[[${title}]]`;
+}
+
+/** Point links that named `oldTarget` at `newTarget`, keeping any alias. A rename
+ *  keeps its inbound links, like Obsidian. Raw id links are left alone — they never
+ *  depend on a title. */
+export function retargetLinks(body: string, oldTarget: string, newTarget: string): string {
+	return body.replace(/\[\[([^\]|\n]+)(\|[^\]\n]*)?\]\]/g, (link, target: string, alias: string | undefined) => {
+		const wanted = target.trim();
+		if (wanted.startsWith('id:')) return link;
+		return sameTitle(wanted, oldTarget) ? `[[${newTarget}${alias ?? ''}]]` : link;
+	});
 }
 
 export function inlineParts(text: string): string[] {
