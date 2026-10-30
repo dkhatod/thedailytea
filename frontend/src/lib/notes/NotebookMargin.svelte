@@ -13,7 +13,7 @@
 	import { readAsideIds, writeAsideIds } from './aside';
 	import { emptySourceDraft, type SourceDraft } from '../studies/notebook/sourceDraft';
 
-	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, loading = false, problem = null, onRetry, onClose, onTogglePin, asideIds = [], onToggleAside, pinnedPending = [], onReleaseSource, onKeepSource, onChanged, userId = null, onPopOut, onFind, readingContext = null }: {
+	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, pinnedIds, loading = false, problem = null, onRetry, onClose, onTogglePin, asideIds = [], onToggleAside, pinnedPending = [], onReleaseSource, onKeepSource, onChanged, userId = null, onPopOut, onFind, readingContext = null }: {
 		noteKey: string | null;
 		notes: NoteDraft[];
 		referenceKey?: string | null;
@@ -21,6 +21,8 @@
 		onBackReference: () => void;
 		onEditReference: (key: string) => void;
 		kept: KeptMaterial | null;
+		/** Pinned ids as the controller folds them: server list + unconfirmed pins. */
+		pinnedIds?: string[];
 		loading?: boolean;
 		problem?: string | null;
 		onRetry?: () => void;
@@ -241,7 +243,7 @@
 	{:else if problem}
 		<div role="status"><p class="empty-copy">{problem}</p>{#if onRetry}<button class="quiet" onclick={onRetry}>Retry kept reading</button>{/if}</div>
 	{:else if kept && (kept.marks.length > 0 || kept.sources.length > 0)}
-		<NotebookComments {noteKey} {kept} {readingContext} onRead={read} {onTogglePin} {pinnedPending} asideIds={shownAside} onAside={asideToggle} onAsidePinned={asideClear} {onFind} />
+		<NotebookComments {noteKey} {kept} {pinnedIds} {readingContext} onRead={read} {onTogglePin} {pinnedPending} asideIds={shownAside} onAside={asideToggle} onAsidePinned={asideClear} {onFind} />
 	{:else}
 		<p class="empty-copy">Nothing kept yet. Keep a passage from the reading and it waits here.</p>
 	{/if}

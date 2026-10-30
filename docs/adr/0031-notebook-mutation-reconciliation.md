@@ -132,6 +132,27 @@ reader's actual click order — pin, unpin, then the kept read taken *before* th
 unpin landing *after* it. The old suite could only prove the fold; it could not
 say a word about ordering, which is where the bug lived.
 
+### What the second pass found
+
+Two claims in the paragraph above were still not proven, and one of them was
+false.
+
+- **The fence had no test.** The "lands out of order" case settled the *same*
+promise twice: `older` was a reference to the only pending read, so the second
+`settle` was a no-op on an already-resolved promise. Deleting the revision check
+left all eight tests green. The case now holds two reads open and lands them
+newer-first, and removing the fence fails it.
+- **The widget never received the fold.** `/notes/+page.svelte` passed
+`reading.kept` — the server base — while `NotebookComments` documented the prop
+as already folded. An added pin therefore painted only after a round trip. The
+page now passes the fold (`reading.pinned`), which is also what makes a browser
+test able to click Pin and Unpin before any read answers.
+
+The end-to-end proof is `tests/notebook.e2e.ts` ("…cannot put the pin back when
+it lands last"): it parks every kept read, clicks pin then unpin, then releases
+the unpin's read before the pin's. Response order is a decision, not a race, and
+removing the fence makes the row reappear.
+
 ## Where this applies across the notebook
 
 The principle is "the reader's unconfirmed work is a layer, reads are a base, and

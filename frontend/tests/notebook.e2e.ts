@@ -2412,6 +2412,51 @@ test('Comments groups current sources, retains historical pins and persists pin 
 	await expect(page.getByLabel('Markdown note')).toContainText('My writing stays here.');
 });
 
+test('a kept read taken before a fast unpin cannot put the pin back when it lands last', async ({ page, baseURL, request }) => {
+	const { note, comment, headers } = await openCommentNotebook(page, baseURL, request);
+	const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
+	const pinned = page.getByRole('region', { name: 'Kept from the reading' });
+	const card = pinned.locator('.capture').filter({ hasText: 'A thought about the revision.' });
+	await expect(group).toContainText('A thought about the revision.');
+
+	// Park every kept read, each carrying the body the server had when it was asked,
+	// and let this test choose the order they land in. That turns response order from
+	// a race into a decision — the thing the pinned-then-unpinned glitch depended on.
+	const parked: Array<() => void> = [];
+	await page.route('**/api/notes/*/kept', async (route) => {
+		if (route.request().method() !== 'GET') return route.continue();
+		const response = await route.fetch();
+		await new Promise<void>((resolve) => parked.push(resolve));
+		await route.fulfill({ response });
+	});
+
+	// The reader's clicks paint from the owner's fold, so neither needs a read to land.
+	await group.getByRole('button', { name: 'Pin for this note', exact: true }).click();
+	await expect(card).toBeVisible();
+	await card.getByRole('button', { name: 'Unpin', exact: true }).click();
+	await expect(pinned.locator('.capture')).toHaveCount(1);
+	await expect(group.locator('.capture')).toHaveCount(1);
+
+	// Two reads are now parked: the pin's, then the unpin's.
+	await expect.poll(() => parked.length).toBe(2);
+	parked[1]();
+	await expect(pinned.locator('.capture')).toHaveCount(1);
+	// The pin's read lands last, still describing the pinned list it was issued for.
+	parked[0]();
+	// A "no change" claim cannot be awaited, so the browser gets a beat to fold it,
+	// then the assertions below and the server check are the proof.
+	await page.waitForTimeout(250);
+	await expect(pinned.locator('.capture')).toHaveCount(1);
+	await expect(group.locator('.capture')).toHaveCount(1);
+
+	const saved = await request.get(`${FAKE_API}/v1/notes/${note.id}/kept`, { headers });
+	expect((await saved.json()).marks.some((mark: { highlight_id: string }) => mark.highlight_id === comment.id)).toBe(false);
+	await page.unroute('**/api/notes/*/kept');
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(group.locator('.capture')).toHaveCount(1);
+	await expect(pinned.locator('.capture')).toHaveCount(1);
+});
+
 test('Comments preserves a loaded source when another fails and retries without pretending it is empty', async ({ page, baseURL, request }) => {
 	await page.route('**/api/highlights/33333333-3333-4333-8333-333333333333', (route) => route.fulfill({ status: 503, json: { code: 'unavailable' } }));
 	await openCommentNotebook(page, baseURL, request, true);

@@ -10,9 +10,11 @@
 	import CaptureCard from '../studies/notebook/CaptureCard.svelte';
 	import MarksList from '../studies/notebook/MarksList.svelte';
 
-	let { noteKey, kept, onRead, onTogglePin, pinnedPending = [], asideIds, onAside, onAsidePinned, onFind, readingContext = null }: {
+	let { noteKey, kept, pinnedIds, onRead, onTogglePin, pinnedPending = [], asideIds, onAside, onAsidePinned, onFind, readingContext = null }: {
 		noteKey: string | null;
 		kept: KeptMaterial;
+		/** Pinned ids as one owner folds them: server list + the reader's unconfirmed pins. */
+		pinnedIds?: string[];
 		readingContext?: ReadingContext | null;
 		onRead: (identity: SourceIdentity) => void;
 		/** Paint a pin, or drop it. One call: the reader's intent, not a request. */
@@ -34,22 +36,23 @@
 	let revision = $state(0);
 	const ready = $derived(result?.key === noteKey ? result : null);
 	const byId = $derived(new Map((ready?.marks ?? []).map((mark) => [mark.id, mark])));
-	// `kept` is already (server list + the reader's unconfirmed pins), folded by the one
-	// owner that also orders the reads (ADR-0031). This component only draws it.
-	const pinnedIds = $derived(kept.marks.map((mark) => mark.highlightId));
+	// `pinnedIds` is the owner's fold (server list + the reader's unconfirmed pins), from
+	// the controller that also orders the reads (ADR-0031). This component only draws it;
+	// the fallback keeps the server list for callers that predate the fold.
+	const heldIds = $derived(pinnedIds ?? kept.marks.map((mark) => mark.highlightId));
 	const pendingIds = $derived(pinnedPending);
 	const pinned = $derived.by(() => {
-		const rows = kept.marks.filter((mark) => pinnedIds.includes(mark.highlightId));
+		const rows = kept.marks.filter((mark) => heldIds.includes(mark.highlightId));
 		const seen = new Set(rows.map((row) => row.highlightId));
-		for (const id of pinnedIds) {
+		for (const id of heldIds) {
 			if (seen.has(id)) continue;
 			const built = keptMarkFor(id);
 			if (built) rows.push(built);
 		}
 		return rows;
 	});
-	const count = $derived((ready?.marks ?? []).filter((mark) => mark.note && (pinnedIds.includes(mark.id) || ready?.sources.some((source) => source.id === mark.sourceId))).length);
-	const incomplete = $derived(!!ready?.failures.length || pinnedIds.some((id) => !byId.has(id)));
+	const count = $derived((ready?.marks ?? []).filter((mark) => mark.note && (heldIds.includes(mark.id) || ready?.sources.some((source) => source.id === mark.sourceId))).length);
+	const incomplete = $derived(!!ready?.failures.length || heldIds.some((id) => !byId.has(id)));
 
 	$effect(() => {
 		const material = kept;
@@ -129,7 +132,7 @@
 
 	/** The owner paints and sends; a pin that lands clears the mark's judgment. */
 	function togglePin(id: string): void {
-		if (!pinnedIds.includes(id)) onAsidePinned?.(id);
+		if (!heldIds.includes(id)) onAsidePinned?.(id);
 		onTogglePin?.(id);
 	}
 
@@ -165,7 +168,7 @@
 	</section>
 {/if}
 {#if ready?.sources.length}
-	<MarksList sources={ready.sources} marks={ready.marks} kept={pinnedIds} setAside={asideIds} pending={pendingIds} onKeep={togglePin} onSetAside={onAside} {onFind} onInspect={(mark) => inspect(mark, ready?.sources.find((source) => source.id === mark.sourceId)?.title ?? 'A story')} onOpenArticle={(id) => onRead({ kind: 'version', id, title: ready?.sources.find((source) => source.id === id)?.title ?? 'A story' })} />
+	<MarksList sources={ready.sources} marks={ready.marks} kept={heldIds} setAside={asideIds} pending={pendingIds} onKeep={togglePin} onSetAside={onAside} {onFind} onInspect={(mark) => inspect(mark, ready?.sources.find((source) => source.id === mark.sourceId)?.title ?? 'A story')} onOpenArticle={(id) => onRead({ kind: 'version', id, title: ready?.sources.find((source) => source.id === id)?.title ?? 'A story' })} />
 {:else if ready && !kept.sources.length}
 	<p class="empty-copy">Add a source to browse its comments. Pinned material stays here.</p>
 {/if}

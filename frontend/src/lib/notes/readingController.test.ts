@@ -99,16 +99,23 @@ describe('keeping reading: what the reader sees', () => {
 	it('cannot be walked backwards by a read that lands out of order', async () => {
 		const { controller, script } = rig();
 		controller.show('n1');
-		await script.answer('loadKept', { ...nothing(), marks: [mark('m1')] });
-
+		// Leave the first read unanswered, so two reads are out at once: the pin sends,
+		// and its refresh queues behind the read the first paint already asked for.
 		controller.togglePin('m1');
-		await script.answer('unkeepMark', true);
-		const older = script.calls[0];
-		await script.answer('loadKept', nothing());
-		expect(controller.pinned).toEqual([]);
-		// The stale read arrives last and describes the pinned state.
+		await script.answer('keepMark', true);
+		expect(script.kinds()).toEqual(['loadKept', 'loadKept']);
+		const [older, newer] = script.calls;
+		script.calls.length = 0;
+		// The newer read answers first, and says nothing is pinned. The reader's intent
+		// outlives that disagreement, so the fold still shows the pin.
+		await settle(newer, nothing());
+		expect(controller.kept?.marks).toEqual([]);
+		expect(controller.pinned).toEqual(['m1']);
+		// The older read lands last and describes the pinned state. `kept` must not move:
+		// the reader's last word and the newest read are the only two owners of it.
 		await settle(older, { ...nothing(), marks: [mark('m1')] });
-		expect(controller.pinned).toEqual([]);
+		expect(controller.kept?.marks).toEqual([]);
+		expect(controller.pinned).toEqual(['m1']);
 	});
 
 	it('keeps the last reading on screen while it reconciles, so a pin does not flash', async () => {

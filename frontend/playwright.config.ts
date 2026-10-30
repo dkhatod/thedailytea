@@ -1,4 +1,24 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+
+/**
+ * Gecko is the engine that repeatedly disagreed with Chromium here, so it is worth
+ * running. It needs one workaround on this machine: Firefox cannot create
+ * `~/Library/Application Support/Firefox` (the OS answers EPERM) and exits with
+ * "Could not find profile folder". Pointing Cocoa's home at a directory we own gets
+ * it launching, with no other change. Set `TDT_FIREFOX=1` to run the suite on Gecko.
+ */
+function firefoxProject() {
+	const home = '/tmp/tdt-firefox-home';
+	mkdirSync(`${home}/Library/Application Support/Firefox/Profiles`, { recursive: true });
+	return {
+		name: 'firefox',
+		use: {
+			...devices['Desktop Firefox'],
+			launchOptions: { env: { ...process.env, CFFIXED_USER_HOME: home } as Record<string, string> }
+		}
+	};
+}
 
 export default defineConfig({
 	webServer: [
@@ -31,6 +51,9 @@ export default defineConfig({
 	// With more than one webServer Playwright no longer infers the base URL, so
 	// relative `page.goto('/...')` and cookies need it set here.
 	use: { baseURL: 'http://localhost:4173' },
+	// No projects means one default Chromium run, which is what the scripts expect.
+	// Firefox is opt-in so a regression hunt on Gecko never doubles everyone's run.
+	projects: process.env.TDT_FIREFOX ? [firefoxProject()] : undefined,
 	testMatch: '**/*.e2e.{ts,js}',
 	// The reader suite drives gestures, animation frames and printed-page
 	// fitting. Those assertions are honest, and they are also the ones that

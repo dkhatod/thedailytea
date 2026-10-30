@@ -195,6 +195,7 @@
 	keptLoading={reading.loading}
 	keptProblem={reading.problem}
 	asideIds={reading.setAside}
+	pinnedIds={reading.pinned}
 	pinnedPending={[...reading.pins.inFlight]}
 	onRetryKept={refreshKept}
 	onKeptChange={refreshKept}

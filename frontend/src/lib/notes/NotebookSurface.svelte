@@ -44,6 +44,8 @@
 		notes: NoteDraft[];
 		activeKey: string | null;
 		kept?: KeptMaterial | null;
+		/** Pinned ids as the reader's controller folds them: server list + unconfirmed pins. */
+		pinnedIds?: string[];
 		keptLoading?: boolean;
 		keptProblem?: string | null;
 		onRetryKept?: () => void;
@@ -76,6 +78,7 @@
 		notes,
 		activeKey,
 		kept = null,
+		pinnedIds,
 		keptLoading = false,
 		keptProblem = null,
 		onRetryKept,
@@ -812,7 +815,7 @@
 				onpointerdown={startDrag}
 			></div>
 			{#key preferences.userId}
-				<NotebookMargin bind:this={margin} noteKey={activeKey} {readingContext} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onTogglePin} {asideIds} {onToggleAside} {pinnedPending} {onReleaseSource} {onKeepSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} onFind={findNotesKeeping} />
+				<NotebookMargin bind:this={margin} noteKey={activeKey} {readingContext} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} {pinnedIds} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onTogglePin} {asideIds} {onToggleAside} {pinnedPending} {onReleaseSource} {onKeepSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} onFind={findNotesKeeping} />
 			{/key}
 		</aside>
 	</div>

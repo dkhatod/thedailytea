@@ -142,10 +142,10 @@ so the gate runs it for you. `fast` is the hard floor; `full` is the proof.
 `recall` commands for the affected domains. It is advisory; it never blocks.
 Wire it into your pre-commit hook.
 
-CI runs the fast gates plus a Playwright **smoke** subset on every PR, and the
-full CI-eligible e2e suite nightly and on `main`. It is a backstop, not the
-proof: the local `make verify-full` above is what shows a change is right, and
-the e2e suite you should trust is the one you just ran.
+CI runs the fast gates; it does not run Playwright (`.github/workflows/verify.yml`
+has no e2e step), so the browser suites are yours to run. That makes e2e a local
+proof, not a backstop: the suite you should trust is the one you just ran.
+`make verify-full` is what shows a change is right.
 
 ## Browser support: build for Firefox too
 
@@ -170,9 +170,13 @@ frame, so an animation that looks free in Chrome can jitter there.
 - Prefer compositor-only properties (opacity, translate) over re-scaling live
   text. If a rung change must animate in Gecko, animate a cheap
   representation, not the whole desk.
-- A green Chromium or WebKit run is **not** Firefox evidence. Playwright
-  Firefox cannot launch in this environment (Firefox 157 exits with
-  `Could not find profile folder`). Ask for a manual Firefox check and say so.
+- A green Chromium or WebKit run is **not** Firefox evidence. Gecko is runnable
+  here: `npm run test:e2e:firefox` (sets `TDT_FIREFOX=1`). It needs one
+  workaround — Firefox cannot create `~/Library/Application Support/Firefox` on
+  this machine, so it exits with `Could not find profile folder`; the config
+  points `CFFIXED_USER_HOME` at a directory we own and it launches. Firefox
+  passes no verdict on motion by default — run the motion specs explicitly, and
+  say which engine you actually ran.
 - State the engine coverage in every motion claim (`harness recall --domain
   frontend`).
 

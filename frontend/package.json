@@ -15,7 +15,8 @@
 		"test:e2e:install": "playwright install",
 		"test:e2e": "playwright test",
 		"test:e2e:smoke": "playwright test --grep @smoke",
-		"test:e2e:local": "playwright test"
+		"test:e2e:local": "playwright test",
+		"test:e2e:firefox": "TDT_FIREFOX=1 playwright test"
 	},
 	"devDependencies": {
 		"@codemirror/commands": "^6.11.1",
