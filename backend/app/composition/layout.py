@@ -1379,7 +1379,13 @@ def _place_panel(
         room = capacity - (sheet.band_top + block_rows)
         fits = (room - PANEL_HEADER_ROWS - PANEL_FOOTER_ROWS) // tile_rows
         if fits < 1:
+            if len(state.pages) >= EDITION_PAGES_MAX:
+                # The paper is at its ceiling: the remaining tiles have no page,
+                # so they are cut, not printed.
+                state.dropped.extend(t.item_version_id for t in items[index:])
+                break
             sheet = state.next_page(letter)
+            block_rows = 0
             continue
         take = min(len(items) - index, fits * across)
         for offset, tile in enumerate(items[index : index + take]):
@@ -1410,9 +1416,16 @@ def _place_panel(
             block_rows += PANEL_FOOTER_ROWS
         sheet.band_height = max(sheet.band_height, block_rows)
         if index < len(items):
+            if len(state.pages) >= EDITION_PAGES_MAX:
+                # The paper is at its ceiling: the remaining tiles have no page,
+                # so they are cut, not printed.
+                state.dropped.extend(t.item_version_id for t in items[index:])
+                break
             # The panel continues whole on the next page, header and all: a
-            # tile is never cut in half (ADR-0017).
+            # tile is never cut in half (ADR-0017). A fresh page starts empty,
+            # so the row accumulator resets with it.
             sheet = state.next_page(letter)
+            block_rows = 0
     return sheet
 
 

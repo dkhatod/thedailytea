@@ -23,7 +23,7 @@ from app.composition.layout import (
     solve,
     text_columns,
 )
-from app.composition.page_contract import FIGURE_MAX_ROWS
+from app.composition.page_contract import EDITION_PAGES_MAX, FIGURE_MAX_ROWS
 from app.composition.typography import TypeSpec, lines_of
 
 _PARAGRAPH = "word " * 120
@@ -515,3 +515,41 @@ def test_a_media_panel_places_picture_tiles_with_a_header() -> None:
     assert {p.row for p in plan.placements} == {PANEL_HEADER_ROWS}
     assert sorted(p.col for p in plan.placements) == [0, 4, 8]
     assert all(p.col_span == 4 for p in plan.placements)
+
+
+def _video_plan(n_tiles: int):
+    tiles = tuple(
+        BlockItem(item_version_id=uuid.uuid4(), text="", title=f"Video {k}") for k in range(n_tiles)
+    )
+    return place(
+        sections=(
+            Section(
+                key="front",
+                blocks=(Block(key="watch", items=tiles, media="video"),),
+                pages=None,
+            ),
+        ),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(),
+        spans=[[12]],
+        masthead=False,
+    )
+
+
+def test_a_media_panel_continues_across_pages_without_hanging() -> None:
+    # Regression: a multi-page panel used to loop forever because the row
+    # accumulator was not reset on a fresh page. 30 tiles must place across
+    # pages, not hang.
+    plan = _video_plan(30)
+    assert len(plan.placements) == 30
+    assert plan.page_count >= 2
+    assert plan.dropped == ()
+
+
+def test_a_media_panel_stops_at_the_edition_ceiling_and_cuts_the_rest() -> None:
+    # Regression: a panel that would run past the edition ceiling must stop at
+    # the ceiling and cut the remaining tiles, not overflow or hang.
+    plan = _video_plan(500)
+    assert plan.page_count == EDITION_PAGES_MAX
+    assert len(plan.placements) < 500
+    assert len(plan.dropped) == 500 - len(plan.placements)
