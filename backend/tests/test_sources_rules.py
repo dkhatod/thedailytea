@@ -97,3 +97,35 @@ def test_differing_extraction_settings_do_not_change_identity() -> None:
     summary_only = {**base, "full_text": False, "include_images": False}
     assert config_hash(identity_config(full)) == config_hash(identity_config(summary_only))
     assert config_hash(identity_config(full)) == config_hash(identity_config(base))
+
+
+def test_a_feed_link_keeps_its_path_and_names_the_site() -> None:
+    from app.core.sources.feed import normalize_feed
+
+    result = normalize_feed("https://www.simonwillison.net/atom/everything/#top")
+    assert result.feed_url == "https://www.simonwillison.net/atom/everything/"
+    assert (result.alias, result.name) == ("simonwillison", "simonwillison")
+
+
+def test_a_feed_link_without_a_scheme_is_https() -> None:
+    from app.core.sources.feed import normalize_feed
+
+    assert normalize_feed("hnrss.org/frontpage").feed_url == "https://hnrss.org/frontpage"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "",
+        "   ",
+        "ftp://example.com/feed",
+        "https://user:pw@example.com/feed",
+        "not a link",
+        "localhost",
+    ],
+)
+def test_a_feed_link_that_cannot_be_public_is_rejected(raw: str) -> None:
+    from app.core.sources.feed import normalize_feed
+
+    with pytest.raises(InvalidSourceError):
+        normalize_feed(raw)

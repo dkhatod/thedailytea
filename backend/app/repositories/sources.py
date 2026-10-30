@@ -46,6 +46,7 @@ class LinkedSource:
     last_run_status: str | None
     last_run_error: str | None
     last_run_at: dt.datetime | None
+    last_success_at: dt.datetime | None
 
 
 class SourceRepository(BaseRepository):
@@ -168,7 +169,10 @@ class SourceRepository(BaseRepository):
                 " coalesce(st.health, 'unknown') AS health,"
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
                 " ps.alias, ps.priority, ps.muted,"
-                " r.status AS run_status, r.error_code AS run_error, r.started_at AS run_at"
+                " r.status AS run_status, r.error_code AS run_error, r.started_at AS run_at,"
+                " (SELECT max(started_at) FROM source_runs"
+                "   WHERE source_id = s.id AND user_id = :user_id"
+                "   AND status IN ('ok', 'partial')) AS success_at"
                 " FROM profile_sources ps"
                 " JOIN sources s ON s.id = ps.source_id AND s.user_id = ps.user_id"
                 " LEFT JOIN source_state st ON st.source_id = s.id"
@@ -192,9 +196,54 @@ class SourceRepository(BaseRepository):
                 last_run_status=record["run_status"],
                 last_run_error=record["run_error"],
                 last_run_at=record["run_at"],
+                last_success_at=record["success_at"],
             )
             for record in rows.mappings()
         ]
+
+    async def archive(self, source_id: uuid.UUID) -> None:
+        """Soft-delete a source (docs/data-model.md §4). Another user's is `NotFoundError`.
+
+        Items already fetched and editions already made keep their rows; the
+        composer, ingest and the paper's source list skip archived sources.
+        Following the same feed again un-archives it (`create_or_unarchive`).
+        """
+        result = await self._session.execute(
+            text(
+                "UPDATE sources SET archived_at = now(), updated_at = now()"
+                " WHERE id = :id AND user_id = :user_id AND archived_at IS NULL"
+            ),
+            {"id": source_id, "user_id": self.user_id},
+        )
+        if rowcount(result) == 0:
+            raise NotFoundError("source")
+
+    async def ever_linked(self, profile_id: uuid.UUID) -> bool:
+        """Whether the paper has ever had a source, a removed one included."""
+        row = await self._session.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM profile_sources"
+                " WHERE profile_id = :profile_id AND user_id = :user_id)"
+            ),
+            {"profile_id": profile_id, "user_id": self.user_id},
+        )
+        return bool(row.scalar_one())
+
+    async def paper_of(self, source_id: uuid.UUID) -> uuid.UUID:
+        """A paper this live source is linked to (the one an on-demand fetch is queued for)."""
+        row = await self._session.execute(
+            text(
+                "SELECT ps.profile_id FROM profile_sources ps"
+                " JOIN sources s ON s.id = ps.source_id AND s.user_id = ps.user_id"
+                " WHERE ps.source_id = :id AND ps.user_id = :user_id"
+                " AND s.archived_at IS NULL ORDER BY ps.created_at LIMIT 1"
+            ),
+            {"id": source_id, "user_id": self.user_id},
+        )
+        profile_id = row.scalar_one_or_none()
+        if profile_id is None:
+            raise NotFoundError("source")
+        return profile_id
 
     async def get_secrets(self, source_id: uuid.UUID) -> bytes | None:
         """The source's encrypted secrets (docs/adr/0014); `None` when it has none.

@@ -1,10 +1,14 @@
 """Source and paper routes (docs/auth-and-api.md §4).
 
 - `POST /v1/sources/substack` — follow a Substack in a paper.
+- `POST /v1/sources/feed` — follow any RSS or Atom feed by its link.
 - `GET /v1/sources/{id}/settings` — a source's config, its plugin's config
   schema, and which secrets are stored (never their values; docs/adr/0014).
 - `PUT /v1/sources/{id}/settings` — replace the config; set, keep or clear
   secrets.
+- `DELETE /v1/sources/{id}` — remove a source; editions already made are kept.
+- `POST /v1/sources/{id}/fetch` — fetch one source now (no edition); waits for
+  the worker and answers with the source's new status.
 - `GET /v1/profiles/default` — STAND-IN for onboarding: the user's paper,
   created on first call.
 - `GET /v1/profiles/{id}/sources` — the paper's sources with fetch health.
@@ -18,7 +22,7 @@ import datetime as dt
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,9 +31,13 @@ from app.config import Settings
 from app.core.auth.service import AuthenticatedUser
 from app.services.papers import get_or_create_default, list_paper_sources
 from app.services.sources import (
+    LinkedSource,
     SourceSettings,
+    add_feed,
     add_substack,
+    fetch_source_now,
     get_source_settings,
+    remove_source,
     update_source_settings,
 )
 
@@ -55,6 +63,14 @@ class SourceOut(BaseModel):
     last_run_status: str | None
     last_run_error: str | None
     last_run_at: dt.datetime | None
+    # The last run that worked (ok or partial), whatever the latest run was.
+    last_success_at: dt.datetime | None
+
+
+class FetchNowResponse(BaseModel):
+    # False: the worker has not finished yet; the fetch carries on in the background.
+    finished: bool
+    source: SourceOut
 
 
 class AddSubstackRequest(BaseModel):
@@ -62,6 +78,15 @@ class AddSubstackRequest(BaseModel):
 
     handle_or_url: str = Field(min_length=1, max_length=512)
     # Omitted: the user's default paper (created if they have none).
+    profile_id: uuid.UUID | None = None
+    # Omitted: the name is taken from the address. A catalog entry sends its own.
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+
+
+class AddFeedRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(min_length=1, max_length=2048)
     profile_id: uuid.UUID | None = None
 
 
@@ -121,6 +146,21 @@ def _settings_out(settings: SourceSettings) -> SourceSettingsOut:
     )
 
 
+def _source_out(ls: LinkedSource) -> SourceOut:
+    return SourceOut(
+        id=ls.source.id,
+        alias=ls.alias,
+        name=ls.source.name,
+        plugin_id=ls.source.plugin_id,
+        feed_url=url if isinstance(url := ls.source.config.get("url"), str) else None,
+        health=ls.source.health,
+        last_run_status=ls.last_run_status,
+        last_run_error=ls.last_run_error,
+        last_run_at=ls.last_run_at,
+        last_success_at=ls.last_success_at,
+    )
+
+
 @router.post("/sources/substack", status_code=201, response_model=AddSubstackResponse)
 async def post_substack(
     body: AddSubstackRequest,
@@ -128,8 +168,30 @@ async def post_substack(
     session: AsyncSession = Depends(get_session),
 ) -> AddSubstackResponse:
     result = await add_substack(
-        session, user_id=user.id, handle_or_url=body.handle_or_url, profile_id=body.profile_id
+        session,
+        user_id=user.id,
+        handle_or_url=body.handle_or_url,
+        profile_id=body.profile_id,
+        name=body.name,
     )
+    await session.commit()
+    return AddSubstackResponse(
+        source_id=result.source_id,
+        profile_id=result.profile_id,
+        alias=result.alias,
+        name=result.name,
+        feed_url=result.feed_url,
+        created=result.created,
+    )
+
+
+@router.post("/sources/feed", status_code=201, response_model=AddSubstackResponse)
+async def post_feed(
+    body: AddFeedRequest,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> AddSubstackResponse:
+    result = await add_feed(session, user_id=user.id, url=body.url, profile_id=body.profile_id)
     await session.commit()
     return AddSubstackResponse(
         source_id=result.source_id,
@@ -177,6 +239,27 @@ async def put_settings_route(
     return _settings_out(result)
 
 
+@router.delete("/sources/{source_id}", status_code=204)
+async def delete_source_route(
+    source_id: uuid.UUID,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    await remove_source(session, user_id=user.id, source_id=source_id)
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.post("/sources/{source_id}/fetch", response_model=FetchNowResponse)
+async def post_fetch_now(
+    source_id: uuid.UUID,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> FetchNowResponse:
+    result = await fetch_source_now(session, user_id=user.id, source_id=source_id)
+    return FetchNowResponse(finished=result.finished, source=_source_out(result.source))
+
+
 @router.get("/profiles/default", response_model=PaperOut)
 async def get_default_paper(
     user: AuthenticatedUser = Depends(current_user),
@@ -194,17 +277,4 @@ async def get_paper_sources(
     session: AsyncSession = Depends(get_session),
 ) -> list[SourceOut]:
     linked = await list_paper_sources(session, user_id=user.id, profile_id=profile_id)
-    return [
-        SourceOut(
-            id=ls.source.id,
-            alias=ls.alias,
-            name=ls.source.name,
-            plugin_id=ls.source.plugin_id,
-            feed_url=url if isinstance(url := ls.source.config.get("url"), str) else None,
-            health=ls.source.health,
-            last_run_status=ls.last_run_status,
-            last_run_error=ls.last_run_error,
-            last_run_at=ls.last_run_at,
-        )
-        for ls in linked
-    ]
+    return [_source_out(ls) for ls in linked]

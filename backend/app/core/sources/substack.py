@@ -25,7 +25,7 @@ from app.core.sources import InvalidSourceError
 
 _HANDLE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 # A DNS host name: labels of letters, digits and hyphens, at least one dot.
-_HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 _ALIAS_MAX = 32
 _SUBSTACK_SUFFIX = ".substack.com"
 
@@ -39,7 +39,7 @@ class SubstackSource:
     name: str
 
 
-def _alias_from(label: str) -> str:
+def alias_from(label: str) -> str:
     """A `profile_sources.alias`: `^[a-z0-9][a-z0-9-]{0,31}$`."""
     alias = re.sub(r"[^a-z0-9-]+", "-", label.lower()).strip("-")
     alias = alias[:_ALIAS_MAX].rstrip("-")
@@ -74,7 +74,7 @@ def normalize_substack(raw: str) -> SubstackSource:
         if parts.username or parts.password or port:
             raise InvalidSourceError("the URL must not carry credentials or a port")
         host = parts.hostname or ""
-        if not _HOST_RE.match(host):
+        if not HOST_RE.match(host):
             raise InvalidSourceError("that does not look like a Substack handle or URL")
 
     if host.endswith(_SUBSTACK_SUFFIX):
@@ -90,6 +90,6 @@ def normalize_substack(raw: str) -> SubstackSource:
 
     return SubstackSource(
         feed_url=f"https://{host}/feed",
-        alias=_alias_from(label),
+        alias=alias_from(label),
         name=label,
     )

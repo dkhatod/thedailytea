@@ -89,6 +89,15 @@ async def enqueue_compose(
     )
 
 
+async def job_state(session: AsyncSession, job_id: int, *, user_id: uuid.UUID) -> str | None:
+    """A job's state, or `None` if it is not this user's."""
+    row = await session.execute(
+        text("SELECT state FROM jobs WHERE id = :id AND user_id = :u"),
+        {"id": job_id, "u": user_id},
+    )
+    return row.scalar_one_or_none()
+
+
 async def claim_next(
     session: AsyncSession, *, user_id: uuid.UUID, worker: str, now: datetime
 ) -> int | None:
