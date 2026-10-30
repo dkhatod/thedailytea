@@ -4,6 +4,9 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<!-- Preload the reading-serif core (used on every page) so first paint sets in
+		     it fast; the extended halves load on demand via unicode-range. -->
+		<link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/subset/source-serif-4/400-normal-core.woff2" />
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

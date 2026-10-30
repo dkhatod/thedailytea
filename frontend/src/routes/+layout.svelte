@@ -1,5 +1,6 @@
 <script lang="ts">
 	import './layout.css';
+	import '#lib/fonts/fonts.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 	import Mastbar from '#lib/layout/Mastbar.svelte';

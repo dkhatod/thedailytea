@@ -4,7 +4,7 @@
 	import type { Snippet } from 'svelte';
 
 	let { weatherControl, inert = false }: { weatherControl?: Snippet; inert?: boolean } = $props();
-	import '@fontsource/playfair-display/800.css';
+	// Playfair Display is declared in src/lib/fonts/fonts.css (subset).
 
 	const links = [
 		{ href: '/home', label: 'Home', path: '/home' },

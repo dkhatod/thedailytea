@@ -10,18 +10,7 @@
 	import DemoPaper from './DemoPaper.svelte';
 	import { timezoneOptions } from './zones';
 	import type { Snippet } from 'svelte';
-	import '@fontsource/playfair-display/400.css';
-	import '@fontsource/playfair-display/700.css';
-	import '@fontsource/playfair-display/900.css';
-	import '@fontsource/playfair-display/400-italic.css';
-	import '@fontsource/source-serif-4/400.css';
-	import '@fontsource/source-serif-4/400-italic.css';
-	import '@fontsource/inter/400.css';
-	import '@fontsource/inter/500.css';
-	import '@fontsource/inter/600.css';
-	import '@fontsource/inter/700.css';
-	import '@fontsource/caveat/500.css';
-	import '@fontsource/caveat/600.css';
+	// Web fonts are declared globally in src/lib/fonts/fonts.css (subset).
 
 	export interface AuthFormState {
 		message?: string;
