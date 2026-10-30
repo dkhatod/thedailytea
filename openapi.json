@@ -206,6 +206,65 @@
         }
       }
     },
+    "/v1/sources/feed": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Post Feed",
+        "operationId": "post_feed_v1_sources_feed_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddFeedRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddSubstackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sources/{source_id}/settings": {
       "get": {
         "tags": [
@@ -315,6 +374,117 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SourceSettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sources/{source_id}": {
+      "delete": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Delete Source Route",
+        "operationId": "delete_source_route_v1_sources__source_id__delete",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sources/{source_id}/fetch": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Post Fetch Now",
+        "operationId": "post_fetch_now_v1_sources__source_id__fetch_post",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FetchNowResponse"
                 }
               }
             }
@@ -794,6 +964,56 @@
                     "$ref": "#/components/schemas/StarterSourceResponse"
                   },
                   "title": "Response Get Onboarding Catalog V1 Onboarding Catalog Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/onboarding/paper": {
+      "get": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Get Onboarding Paper",
+        "description": "The paper setup works on, with the starter sources already followed.\n\nIdempotent: the first call creates it, later calls return the same paper\nand never re-add a source the user removed. It builds no edition; that is\n`POST /v1/onboarding`. (A GET that writes, like `GET /v1/profiles/default`.)",
+        "operationId": "get_onboarding_paper_v1_onboarding_paper_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingPaperResponse"
                 }
               }
             }
@@ -1571,6 +1791,34 @@
   },
   "components": {
     "schemas": {
+      "AddFeedRequest": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "AddFeedRequest"
+      },
       "AddSubstackRequest": {
         "properties": {
           "handle_or_url": {
@@ -1590,6 +1838,19 @@
               }
             ],
             "title": "Profile Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           }
         },
         "additionalProperties": false,
@@ -2058,6 +2319,23 @@
         ],
         "title": "EditionItemEntry"
       },
+      "FetchNowResponse": {
+        "properties": {
+          "finished": {
+            "type": "boolean",
+            "title": "Finished"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "finished",
+          "source"
+        ],
+        "title": "FetchNowResponse"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2325,6 +2603,25 @@
           "onboarded"
         ],
         "title": "LoginResponse"
+      },
+      "OnboardingPaperResponse": {
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Profile Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "profile_id",
+          "name"
+        ],
+        "title": "OnboardingPaperResponse"
       },
       "OnboardingRequest": {
         "properties": {
@@ -2686,6 +2983,18 @@
               }
             ],
             "title": "Last Run At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
           }
         },
         "type": "object",
@@ -2698,7 +3007,8 @@
           "health",
           "last_run_status",
           "last_run_error",
-          "last_run_at"
+          "last_run_at",
+          "last_success_at"
         ],
         "title": "SourceOut"
       },

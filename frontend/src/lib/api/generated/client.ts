@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sources/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Feed */
+        post: operations["post_feed_v1_sources_feed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sources/{source_id}/settings": {
         parameters: {
             query?: never;
@@ -84,6 +101,40 @@ export interface paths {
         /** Put Settings Route */
         put: operations["put_settings_route_v1_sources__source_id__settings_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Source Route */
+        delete: operations["delete_source_route_v1_sources__source_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources/{source_id}/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Fetch Now */
+        post: operations["post_fetch_now_v1_sources__source_id__fetch_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -202,6 +253,30 @@ export interface paths {
         };
         /** Get Onboarding Catalog */
         get: operations["get_onboarding_catalog_v1_onboarding_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/onboarding/paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Onboarding Paper
+         * @description The paper setup works on, with the starter sources already followed.
+         *
+         *     Idempotent: the first call creates it, later calls return the same paper
+         *     and never re-add a source the user removed. It builds no edition; that is
+         *     `POST /v1/onboarding`. (A GET that writes, like `GET /v1/profiles/default`.)
+         */
+        get: operations["get_onboarding_paper_v1_onboarding_paper_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -388,12 +463,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AddFeedRequest */
+        AddFeedRequest: {
+            /** Url */
+            url: string;
+            /** Profile Id */
+            profile_id?: string | null;
+        };
         /** AddSubstackRequest */
         AddSubstackRequest: {
             /** Handle Or Url */
             handle_or_url: string;
             /** Profile Id */
             profile_id?: string | null;
+            /** Name */
+            name?: string | null;
         };
         /** AddSubstackResponse */
         AddSubstackResponse: {
@@ -525,6 +609,12 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** FetchNowResponse */
+        FetchNowResponse: {
+            /** Finished */
+            finished: boolean;
+            source: components["schemas"]["SourceOut"];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -628,6 +718,16 @@ export interface components {
             role: string;
             /** Onboarded */
             onboarded: boolean;
+        };
+        /** OnboardingPaperResponse */
+        OnboardingPaperResponse: {
+            /**
+             * Profile Id
+             * Format: uuid
+             */
+            profile_id: string;
+            /** Name */
+            name: string;
         };
         /** OnboardingRequest */
         OnboardingRequest: {
@@ -771,6 +871,8 @@ export interface components {
             last_run_error: string | null;
             /** Last Run At */
             last_run_at: string | null;
+            /** Last Success At */
+            last_success_at: string | null;
         };
         /** SourceSettingsOut */
         SourceSettingsOut: {
@@ -980,6 +1082,41 @@ export interface operations {
             };
         };
     };
+    post_feed_v1_sources_feed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddFeedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddSubstackResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_settings_route_v1_sources__source_id__settings_get: {
         parameters: {
             query?: never;
@@ -1037,6 +1174,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_source_route_v1_sources__source_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_fetch_now_v1_sources__source_id__fetch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchNowResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1300,6 +1501,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StarterSourceResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_onboarding_paper_v1_onboarding_paper_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingPaperResponse"];
                 };
             };
             /** @description Validation Error */
