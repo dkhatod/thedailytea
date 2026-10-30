@@ -8,6 +8,8 @@ Use that order to settle tradeoffs.
 Harness CLI: `uv run harness/bin/harness.py <cmd>` (written `harness` below).
 Run `--help` or read `harness/README.md` when you need detail. Do not guess flags.
 
+Read `harness-local/AGENTS.md` for personal workflow if it exists.
+
 ## How you work
 1. **Code over prompting.** If a step is deterministic (sort, filter, parse,
    calculate), write code. Use your reasoning for judgment, not execution.
@@ -22,22 +24,35 @@ Run `--help` or read `harness/README.md` when you need detail. Do not guess flag
 6. **Keep modules small and single-purpose.** import-linter checks Python
    boundaries; review frontend component and state boundaries explicitly too.
 
-## Production code and delegation
-- Production-quality code is an acceptance requirement, not later cleanup.
-- Before extending a module, inspect its responsibilities and callers. Do not
-  keep adding unrelated concerns to an oversized file. Split by responsibility,
-  not arbitrary line counts or a replacement monolith in a utility file.
-- Keep state ownership explicit and interfaces narrow and typed. Reuse existing
-  code and native platform features; do not add speculative abstractions,
-  global mutable state, dependencies or generic frameworks to make a split.
-- Prefer the same live implementation subagent for related stages to reuse
-  context; use a fresh agent for independent review, not every small step.
-- Every implementation subagent brief must name module boundaries, state and
-  lifetime constraints, and behavioral verification. Preserve the product's
-  interaction and appearance contracts during structural changes.
-- Review the actual diff for cohesion, coupling and maintainability as well as
-  correctness. Green tests or a lower line count alone do not establish
-  production readiness; oversized multi-responsibility modules block acceptance.
+## Production code
+Quality is an acceptance requirement, not later cleanup.
+- Before you extend a module, read its callers. If it already has more than one
+  responsibility, propose a split in the task's Plan before adding to it.
+- Keep interfaces narrow and typed. Reuse existing code and platform features.
+  Add no speculative abstraction, global mutable state, or dependency.
+- Review your own diff for cohesion and coupling, not only correctness. Green
+  tests do not prove either.
+- import-linter checks Python boundaries. Check frontend component and state
+  boundaries yourself.
+
+## Product design quality
+- Aim for high-end Apple-like polish with Notion-like coziness and
+  personalization. Take the qualities, not literal UI copies; preserve the
+  product's newspaper identity and ranked architecture principles.
+- Polish means precise typography, spacing and alignment, clear hierarchy,
+  restrained motion and predictable interactions. Give focus, loading, empty,
+  error and recovery states the same care as the happy path.
+- Coziness means a calm, welcoming reading and writing space: readable text,
+  subtle warmth and considerate copy, not decorative clutter or visual noise.
+- Personalization must be user-controlled, optional and reversible, with
+  thoughtful defaults. Let users make the space their own without making setup
+  a prerequisite or hiding essential controls.
+- Evaluate changes through concrete HCI personas and tasks: a first-time reader,
+  a daily reader scanning an edition, or a writer returning to unfinished work.
+  Explain which friction a change removes; do not justify it by taste alone.
+- Accessibility and performance are part of polish. Preserve keyboard and touch
+  access, visible focus, contrast and reduced-motion support; check affected
+  viewport sizes and interaction states. Never trade usability for decoration.
 
 ## Hard invariants
 When a file and this list disagree, the file wins.
@@ -66,9 +81,13 @@ When a file and this list disagree, the file wins.
 5. Before review: fill `Claims`, `Artifacts`, `Blockers`, `Terminal Status`.
    Capture what the work taught you (skip if it taught nothing; do not
    manufacture one). Then run
-   `harness task update <id> --status READY_FOR_REVIEW --full`.
-   It runs the gate and refuses on failure. `--skip-verify` is for genuine
-   emergencies; note any use in the task file.
+   `harness task update <id> --status READY_FOR_REVIEW` for code, plus
+   relevant regression checks. For a genuinely docs-only task, use `--docs-only`;
+   record the gate level and command in task evidence. Executable, configuration,
+   and test changes are not docs-only. This choice applies only to the task's
+   declared scope, not unrelated dirty work or branch readiness. The gate refuses
+   on failure. `--skip-verify` is for genuine emergencies; note any use in the task file.
+   Run complete verification on the final revision before merge, preferably in CI.
 6. When the user asks you to open a PR, the work is reviewed. Run it as one
    unit: gate each task to READY_FOR_REVIEW, `gh pr create`,
    `harness task done <id> --pr <URL>` for each task, commit the task
@@ -77,8 +96,11 @@ When a file and this list disagree, the file wins.
 ## Verification
 - `make verify-fast`: ruff, Pyrefly, import-linter, backend + harness fast
   tests, svelte-check, `check`, `scrub`.
-- `make verify-full`: adds Vitest, Playwright, OpenAPI drift, Docker boot.
-  `fast` is the floor; `full` is the proof.
+- `make verify-docs`: harness seam check, scrub, and harness tests for docs-only review.
+- `make verify-full`: fast checks, slow Python tests, Vitest and Playwright.
+  CI separately checks OpenAPI drift and Docker boot but excludes some browser
+  tests; run those locally on the final revision too. Install browsers explicitly
+  with `make setup-browsers`. A task review gate is not a merge gate.
 
 ## Doc triggers (`harness.toml`)
 When your diff touches certain paths:
@@ -87,22 +109,3 @@ When your diff touches certain paths:
 - **spec**: STOP. The diff touches a reserved seam
   (`docs/extension-seams.md`). It needs an accepted ADR and human review
   before you continue. Do not merge code in this tier without one.
-
-## Multi-agent routing (brl-subagent)
-
-Goal: minimize total cost per verified task, not cost per individual model call.
-
-- Default: work directly. Delegate only if a separate context or parallel investigation is valuable.
-- Small and obvious changes: implement without a plan or subagent.
-- Targeted lookup: delegate to `luna-scout` / `scout` template.
-- Complex read-only analysis: delegate to `terra-scout` / `investigate` template.
-- Implementation: delegate one bounded task to `terra-implementer` / `implement` template. Only one writer in a shared checkout; use separate worktrees for independent writers.
-- Critical architectural decisions or high-risk review: use Sol / `sol-reviewer` / `review` template. Do not review every trivial diff.
-- Prefer one concise follow-up to a *running* child via `steer_subagent` over launching another child. Completed `brl-subagent` child sessions are not documented as resumable; use a small current subsystem handoff instead.
-- Keep task prompts self-contained: goal, scope, acceptance, critical context, output expected.
-- After scouting, synthesize only durable project invariants in `docs/agent-context/<subsystem>.md`; do not dump raw transcripts.
-- Refresh stored findings if the related files changed; never treat cached findings as proof of current code behavior.
-- Default to `background: false` for short probes whose result is immediately required. Avoid automatic fan-out for dependent tasks.
-- Avoid redundant nested agents, giant grep outputs, unnecessary full test suites, or repeated planning.
-- Escalate after architectural disagreement, a security/concurrency concern, or repeated failed attempts—not ordinary lint/test fixes.
-- Before declaring done: verify acceptance criteria, show tests actually run, and report remaining risks.
