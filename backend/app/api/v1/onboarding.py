@@ -31,6 +31,7 @@ class StarterSourceResponse(BaseModel):
     alias: str
     name: str
     genre: str
+    description: str
     feed_url: str
 
 
@@ -43,6 +44,7 @@ async def get_onboarding_catalog(
             alias=source.alias,
             name=source.name,
             genre=source.genre,
+            description=source.description,
             feed_url=source.feed_url,
         )
         for source in starter_catalog()
