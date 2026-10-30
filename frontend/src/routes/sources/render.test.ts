@@ -41,7 +41,9 @@ function html(
 				catalog: CATALOG,
 				job: null,
 				latest,
-				error: null
+				error: null,
+				openSettings: null,
+				settingsError: null
 			},
 			form: form as never,
 			params: {}
@@ -49,7 +51,20 @@ function html(
 	}).body.replace(/\s+/g, ' ');
 }
 
-describe('the latest edition on home', () => {
+describe('the sources overview', () => {
+	it('keeps source-management actions on Sources', () => {
+		const body = html(null);
+		for (const action of ['addSource', 'generate', 'logout']) {
+			expect(body).toContain(`action="/sources?/${action}"`);
+		}
+		expect(body).not.toContain('action="/home');
+	});
+	it('keeps fetch now and remove on Sources too', () => {
+		const body = html(null, [SOURCE]);
+		for (const action of ['fetchNow', 'removeSource']) {
+			expect(body).toContain(`action="/sources?/${action}"`);
+		}
+	});
 	it('links the edition to its reader page', () => {
 		const body = html({ id: 'e-1', number: 3, item_count: 5 });
 		expect(body).toContain(`href="/papers/${PAPER}/editions/3"`);
@@ -64,8 +79,8 @@ describe('the source manager', () => {
 		expect(body).toContain('>OK<');
 		expect(body).toContain('Last successful fetch');
 		expect(body).toContain('Fetch now');
-		expect(body).toContain('/sources/s-1/settings');
-		expect(body).toContain('action="?/removeSource"');
+		expect(body).toContain('href="/sources?settings=s-1"');
+		expect(body).toContain('action="/sources?/removeSource"');
 	});
 
 	it('says Never and Not fetched for a source that has not worked yet', () => {

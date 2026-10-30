@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app import db
 from app.api.errors import install_error_handlers
+from app.api.v1.account import router as account_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.editions import router as editions_router
 from app.api.v1.highlights import router as highlights_router
@@ -35,6 +36,7 @@ from app.api.v1.reads import router as reads_router
 from app.api.v1.schedules import router as schedules_router
 from app.api.v1.sources import router as sources_router
 from app.config import Settings, load_settings
+from app.core.auth.touch import SessionToucher
 from app.migrations import alembic_config
 
 REDACTED = "[REDACTED]"
@@ -122,8 +124,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.settings = settings
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    # The off-path session touch (TASK-DK0064): one shared scheduler, and a
+    # set keeping the fire-and-forget tasks alive until they finish.
+    app.state.session_toucher = SessionToucher()
+    app.state.background_tasks = set()
     install_error_handlers(app)
     app.include_router(auth_router)
+    app.include_router(account_router)
     app.include_router(sources_router)
     app.include_router(editions_router)
     app.include_router(onboarding_router)

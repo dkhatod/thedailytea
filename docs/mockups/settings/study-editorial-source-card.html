@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>The Daily Tea · Compact settings popup</title>
+<style>
+  :root {
+    --desk:#f1efe8; --paper:#fffdf6; --band:#eeeade; --field:#f6f4eb;
+    --ink:#302c25; --muted:#6c6558; --line:#ded8c9; --edge:#c8c0ae;
+    --accent:#665332; --error:#a03228; --serif:Georgia,'Times New Roman',serif;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+    --row-pad:5px; --field-bg:var(--field); --field-border:#c9c2b0;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--desk); color:var(--ink); font:13px/1.5 var(--sans); }
+  button,input,select,textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  button:disabled { opacity:.55; cursor:default; }
+  [hidden] { display:none!important; }
+  :focus-visible { outline:2px solid #79603a; outline-offset:3px; }
+  .background { max-width:880px; margin:60px auto; padding:0 24px; }
+  .wordmark { font:bold 25px var(--serif); padding-bottom:16px; border-bottom:3px double var(--edge); }
+  .page-top { display:flex; align-items:center; justify-content:space-between; margin:34px 0 18px; gap:20px; }
+  h1 { font:30px var(--serif); margin:0; }
+  .background p { color:var(--muted); }
+  .source-preview { border-block:1px solid var(--line); padding:20px 0; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .source-preview strong { font:19px var(--serif); }
+  .source-preview small { display:block; color:var(--muted); font-size:11px; margin-top:4px; }
+  .button { background:var(--paper); border:1px solid var(--edge); border-radius:4px; padding:6px 10px; min-height:30px; font-size:12px; }
+  .button:hover:not(:disabled) { background:#ece8dc; }
+  .primary { background:var(--accent); border-color:var(--accent); color:#fffdf6; }
+  .primary:hover:not(:disabled) { background:#504025; }
+  .text-button { border:0; background:transparent; color:var(--muted); padding:5px 8px; min-height:30px; font-size:12px; }
+  .text-button:hover { color:var(--ink); text-decoration:underline; }
+  dialog { width:min(520px,calc(100% - 24px)); max-width:none; max-height:calc(100dvh - 24px); padding:0; border:0; background:transparent; color:var(--ink); overflow:auto; }
+  dialog::backdrop { background:rgb(39 33 23 / .25); }
+  /* The card is independent of the dialog. It can also sit in a panel or list. */
+  .settings-card { background:var(--paper); border:1px solid var(--edge); border-radius:8px; overflow:hidden; box-shadow:0 16px 54px #2f271c25,0 2px 6px #2f271c12; }
+  .card-header { display:flex; align-items:center; gap:8px; padding:12px 14px; border-bottom:1px solid var(--line); }
+  h2 { font:600 19px/1.25 var(--serif); margin:0; min-width:0; }
+  .health { width:7px; height:7px; border-radius:50%; background:#597344; flex:none; }
+  .plugin { font:10px var(--mono); color:var(--muted); padding:2px 5px; border:1px solid var(--line); border-radius:3px; }
+  .header-actions { display:flex; gap:7px; align-items:center; margin-left:auto; flex:none; }
+  .view-switch { display:flex; padding:2px; gap:1px; border:1px solid var(--line); border-radius:4px; }
+  .view-switch button { padding:3px 6px; min-height:25px; background:transparent; border:0; border-radius:2px; color:var(--muted); font-size:11px; }
+  .view-switch button[aria-pressed="true"] { background:#e9e4d6; color:var(--ink); }
+  .close { width:27px; height:29px; display:grid; place-items:center; border:0; background:transparent; border-radius:3px; color:var(--muted); font-size:21px; line-height:1; }
+  .close:hover { background:var(--band); color:var(--ink); }
+  .identity { background:var(--band); border-bottom:1px solid var(--line); padding:9px 14px; display:grid; grid-template-columns:16px 128px minmax(0,1fr); gap:9px; align-items:start; }
+  .identity svg,.row-icon svg { width:14px; height:14px; display:block; }
+  .identity svg { color:var(--muted); margin-top:3px; }
+  .identity-label { color:var(--muted); font-size:12px; padding-top:1px; }
+  .identity code { font:10.5px/1.7 var(--mono); overflow-wrap:anywhere; }
+  .property-list { padding:7px 8px; max-height:55dvh; overflow-y:auto; }
+  .property-row { display:grid; grid-template-columns:16px 128px minmax(0,1fr); gap:9px; align-items:center; padding:var(--row-pad) 6px; min-height:38px; border-radius:4px; }
+  .property-row:hover { background:#eeeadb55; }
+  .row-icon { color:#77705f; display:flex; justify-content:center; }
+  .field-label { color:#615a4d; font-size:12px; }
+  .control { min-width:0; }
+  input[type="text"],input[type="password"],input[type="number"],select { width:100%; min-width:0; min-height:29px; border:1px solid var(--field-border); border-radius:4px; background:var(--field-bg); padding:4px 7px; font-size:12px; }
+  input:hover,select:hover { border-color:#a99d85; }
+  input:focus,select:focus { background:#fffefa; }
+  input[aria-invalid="true"],textarea[aria-invalid="true"] { border-color:var(--error); }
+  .control-line { display:flex; align-items:center; gap:7px; }
+  .control-line select { width:115px; }
+  .control-line .number { width:66px; }
+  .origin { color:var(--muted); font-size:10px; white-space:nowrap; }
+  .reset { border:0; border-bottom:1px solid var(--edge); background:transparent; color:var(--accent); padding:0; font-size:10px; }
+  .check-control { display:inline-flex; align-items:center; min-height:28px; gap:7px; font-size:12px; }
+  input[type="checkbox"] { width:14px; height:14px; margin:0; accent-color:var(--accent); }
+  .secret-rest { display:flex; align-items:center; gap:9px; min-height:28px; }
+  .secret-dots { font:12px var(--mono); color:var(--muted); letter-spacing:1px; }
+  .secret-label { font-size:10px; color:var(--muted); }
+  .link-button { font-size:11px; color:var(--accent); border:0; background:transparent; padding:3px 0; text-decoration:underline; text-underline-offset:3px; }
+  .tiny-button { flex:none; min-height:28px; border:1px solid var(--line); border-radius:4px; background:transparent; font-size:11px; padding:3px 6px; }
+  .secret-actions { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:5px; }
+  .error { color:var(--error); font-size:11px; margin:5px 0 0; }
+  .card-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; border-top:1px solid var(--line); padding:10px 14px; background:#f9f7ee; }
+  .save-status { font-size:10.5px; color:var(--muted); margin:0; }
+  .footer-actions { display:flex; gap:6px; align-items:center; }
+  .json-panel { padding:11px 14px; }
+  .json-caption { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:9px; font-size:10px; color:var(--muted); }
+  .defaults { display:flex; gap:5px; align-items:center; }
+  .defaults input { width:12px; height:12px; }
+  #json-editor { display:block; width:100%; height:224px; max-height:45dvh; resize:vertical; padding:10px; border:1px solid var(--edge); border-radius:4px; background:var(--field-bg); font:11px/1.7 var(--mono); }
+  .json-bottom { margin-top:8px; display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:8px; }
+  #json-status { margin:0; font-size:10px; color:var(--muted); max-width:31ch; }
+  #json-status.error { color:var(--error); }
+  .study-tools { margin:9px 0 0; padding:0 10px; border:1px solid #c9c2b3; background:#f4f1e8; border-radius:5px; color:var(--muted); font-size:10px; }
+  .study-tools summary { cursor:pointer; padding:7px 0; }
+  .study-options { padding:2px 0 10px; display:flex; gap:8px 18px; align-items:center; flex-wrap:wrap; }
+  .study-options label { display:flex; align-items:center; gap:6px; }
+  .study-options select { width:auto; font-size:10px; min-height:25px; }
+  .study-note { margin:0 0 10px; font-size:10px; }
+  #copy-status { margin:0 0 8px; }
+  body[data-density="snug"] { --row-pad:3px; }
+  body[data-density="snug"] .property-row { min-height:33px; }
+  body[data-fields="outlined"] { --field-bg:#fffefa; --field-border:#a99d85; }
+  @media(max-width:420px) {
+    .card-header { gap:6px; padding:11px 10px; } h2 { font-size:18px; } .plugin { display:none; }
+    .identity { padding:9px 10px; grid-template-columns:14px minmax(0,1fr); gap:6px; }
+    .identity code { grid-column:2; font-size:10px; } .identity-label { font-size:10px; }
+    .property-list { padding:6px 4px; } .property-row { grid-template-columns:14px 112px minmax(0,1fr); gap:6px; padding-inline:6px; }
+    .field-label { font-size:11px; } .control-line { gap:5px; flex-wrap:wrap; } .control-line select { width:105px; }
+    .secret-rest { gap:6px; flex-wrap:wrap; } .secret-label { display:none; }
+    .card-footer { padding:9px 10px; } .json-panel { padding:10px; }
+  }
+  @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
+</style>
+</head>
+<body data-density="compact" data-fields="tinted">
+<main class="background">
+  <div class="wordmark">The Daily Tea</div>
+  <div class="page-top"><h1>Your sources</h1><span>Settings study · light</span></div>
+  <div class="source-preview"><div><strong>The Signal</strong><small>newsletter · healthy</small></div><button type="button" class="button" id="open-card">Source settings</button></div>
+  <p>A compact property card, presented as a popup. The card content is separate from the dialog shell.</p>
+  <p>Standalone prototype only. Saving stays in this tab; reloading resets it.</p>
+  <a href="source-card-analog.html">Analog reference ↗</a>
+</main>
+<dialog id="source-dialog" aria-labelledby="source-title">
+  <article class="settings-card" aria-label="Source settings card">
+    <header class="card-header">
+      <span class="health" role="img" aria-label="Healthy: recent fetches succeeded (demo)" title="Healthy · demo status"></span>
+      <h2 id="source-title">The Signal</h2><span class="plugin">newsletter</span>
+      <div class="header-actions"><div class="view-switch" role="group" aria-label="Configuration view"><button type="button" id="form-mode" aria-pressed="true" aria-controls="form-panel">Form</button><button type="button" id="json-mode" aria-pressed="false" aria-controls="json-panel">{ } JSON</button></div><button type="button" class="close" id="close-card" aria-label="Close source settings" autofocus>×</button></div>
+    </header>
+    <div class="identity"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg><span class="identity-label">Feed URL · read-only</span><code>https://signal.example.com/rss.xml</code></div>
+    <form id="settings-form" novalidate>
+      <div id="form-panel" class="property-list">
+        <div class="property-row"><span class="row-icon" aria-hidden="true">⚿</span><span class="field-label">API key</span><div class="control"><div class="secret-rest" id="secret-rest"><span class="secret-dots">••••••</span><span class="secret-label" id="key-state">configured</span><button type="button" class="link-button" id="replace-key">Replace</button></div><div id="secret-edit" hidden><label for="api-key" class="origin">Replacement key · demo only</label><input id="api-key" type="password" autocomplete="new-password" placeholder="Paste new key" aria-describedby="key-error"><div class="secret-actions"><button type="button" class="link-button" id="cancel-key">Cancel</button><button type="button" class="tiny-button" id="confirm-key">Use key</button></div><p class="error" id="key-error" role="status" hidden></p></div></div></div>
+        <div class="property-row"><span class="row-icon" aria-hidden="true">☑</span><label class="field-label" for="full-text">Full article text</label><label class="check-control"><input id="full-text" type="checkbox" checked aria-label="Full article text"><span id="full-state">On</span></label></div>
+        <div class="property-row"><span class="row-icon" aria-hidden="true">☑</span><label class="field-label" for="include-images">Include images</label><label class="check-control"><input id="include-images" type="checkbox" aria-label="Include images"><span id="images-state">Off</span></label></div>
+        <div class="property-row"><span class="row-icon" aria-hidden="true">≡</span><label class="field-label" for="refresh">Refresh</label><div class="control control-line"><select id="refresh" aria-describedby="refresh-provenance"><option value="auto">Automatic</option><option value="hourly">Hourly</option><option value="daily">Daily</option></select><span class="origin" id="refresh-provenance">Default</span><button type="button" class="reset" data-reset="refresh" hidden>Reset</button></div></div>
+        <div class="property-row"><span class="row-icon" aria-hidden="true">#</span><label class="field-label" for="max-items">Max items per fetch</label><div class="control"><div class="control-line"><input id="max-items" class="number" type="number" min="1" max="500" step="1" value="20" aria-describedby="max-provenance max-error"><span class="origin" id="max-provenance">Default</span><button type="button" class="reset" data-reset="max_items" hidden>Reset</button></div><p class="error" id="max-error" role="status" hidden>Use a whole number from 1 to 500.</p></div></div>
+        <div class="property-row"><span class="row-icon" aria-hidden="true">⌗</span><label class="field-label" for="filter-tag">Filter tag</label><div class="control control-line"><input id="filter-tag" type="text" value="tech" maxlength="80" autocomplete="off" spellcheck="false" placeholder="All stories"><button type="button" class="tiny-button" id="filter-json" aria-label="Edit filters in JSON">{ }</button></div></div>
+      </div>
+      <section id="json-panel" class="json-panel" aria-label="JSON configuration" hidden>
+        <div class="json-caption"><label for="json-editor">Configuration · secrets excluded</label><label class="defaults"><input id="show-defaults" type="checkbox" checked> Include defaults</label></div>
+        <textarea id="json-editor" spellcheck="false" autocomplete="off" aria-describedby="json-status"></textarea>
+        <div class="json-bottom"><p id="json-status" role="status">Valid configuration</p><div><button type="button" class="text-button" id="undo-json">Undo</button><button type="button" class="tiny-button" id="apply-json">Apply JSON</button></div></div>
+      </section>
+      <footer class="card-footer"><p class="save-status" id="save-status" role="status">No unsaved changes</p><div class="footer-actions"><button type="button" class="text-button" id="cancel-card">Cancel</button><button type="submit" class="button primary" id="save-changes" disabled>Save changes</button></div></footer>
+    </form>
+  </article>
+  <details class="study-tools"><summary>Study controls · not part of the card</summary><div class="study-options"><label>Density <select id="density"><option value="compact">Compact</option><option value="snug">Snug</option></select></label><label>Fields <select id="fields"><option value="tinted">Soft inset</option><option value="outlined">Crisp outline</option></select></label><button type="button" class="tiny-button" id="copy-picks">Copy my picks</button></div><p id="copy-status" role="status"></p><p class="study-note">Illustrative fields, not a plugin contract. Try 0 items, invalid JSON, or a changed URL for errors. Keys are discarded after staging; no credentials or settings leave this page.</p></details>
+</dialog>
+<script>
+  // Visual spike only: no requests, storage, dependencies, or HTML interpolation.
+  const $ = id => document.getElementById(id);
+  const URL_VALUE = 'https://signal.example.com/rss.xml';
+  const defaults = {full_text:true, include_images:true, refresh:'auto', max_items:20};
+  const keys = ['full_text','include_images','refresh','max_items','filters'];
+  const picks = {source:'signal', readonly:'band', values:'controls', showDefaults:true, theme:'light', density:'compact', fields:'tinted', presentation:'popup'};
+  let draft = {full_text:true, include_images:false, filters:{tag:'tech'}};
+  let saved = structuredClone(draft);
+  let mode = 'form', jsonPending = false, keyChanged = false, secretOpen = false;
+  const owns = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+  const value = key => owns(draft,key) ? draft[key] : defaults[key];
+  const canonical = object => JSON.stringify(keys.filter(key => owns(object,key)).map(key => [key,object[key]]));
+  const dirty = () => canonical(draft) !== canonical(saved) || keyChanged || jsonPending;
+
+  function status(message) {
+    $('save-status').textContent = message || (dirty() ? 'Unsaved changes' : 'No unsaved changes');
+    $('save-changes').disabled = !dirty();
+  }
+  function provenance(key, prefix) {
+    $(prefix+'-provenance').textContent = owns(draft,key) ? 'Custom' : 'Default';
+    document.querySelector('[data-reset="'+key+'"]').hidden = !owns(draft,key);
+  }
+  function paintForm() {
+    $('full-text').checked = value('full_text');
+    $('include-images').checked = value('include_images');
+    $('full-state').textContent = value('full_text') ? 'On' : 'Off';
+    $('images-state').textContent = value('include_images') ? 'On' : 'Off';
+    $('refresh').value = value('refresh');
+    $('max-items').value = value('max_items') ?? '';
+    $('filter-tag').value = draft.filters?.tag ?? '';
+    $('key-state').textContent = keyChanged ? 'staged' : 'configured';
+    provenance('refresh','refresh'); provenance('max_items','max');
+    $('max-items').removeAttribute('aria-invalid'); $('max-error').hidden = true;
+    status();
+  }
+  function config() {
+    const object = {url:URL_VALUE};
+    for (const key of keys) {
+      if (owns(draft,key)) object[key] = draft[key];
+      else if (picks.showDefaults && owns(defaults,key)) object[key] = defaults[key];
+    }
+    return object;
+  }
+  function jsonStatus(message, invalid=false) {
+    $('json-status').textContent = message;
+    $('json-status').classList.toggle('error',invalid);
+    $('json-editor').setAttribute('aria-invalid',String(invalid));
+  }
+  function paintJSON() {
+    $('json-editor').value = JSON.stringify(config(),null,2);
+    jsonPending = false;
+    jsonStatus('Valid configuration · secrets excluded'); status();
+  }
+  function validateConfig(object) {
+    if (!object || typeof object !== 'object' || Array.isArray(object)) return 'Use a JSON object.';
+    if (object.url !== URL_VALUE) return 'The feed URL is read-only. Restore the original URL.';
+    if (Object.keys(object).some(key => key !== 'url' && !keys.includes(key))) return 'Unknown field. Secrets do not belong in JSON.';
+    for (const key of ['full_text','include_images']) if (owns(object,key) && typeof object[key] !== 'boolean') return key+' must be true or false.';
+    if (owns(object,'refresh') && !['auto','hourly','daily'].includes(object.refresh)) return 'Refresh must be auto, hourly, or daily.';
+    if (owns(object,'max_items') && (!Number.isInteger(object.max_items) || object.max_items < 1 || object.max_items > 500)) return 'Use a whole number from 1 to 500.';
+    if (owns(object,'filters')) {
+      const filters = object.filters;
+      if (!filters || typeof filters !== 'object' || Array.isArray(filters)) return 'Filters must be an object.';
+      if (Object.keys(filters).some(key => key !== 'tag')) return 'This study supports only the tag filter.';
+      if (owns(filters,'tag') && (typeof filters.tag !== 'string' || !filters.tag.trim() || filters.tag.length > 80)) return 'Use a tag of 1–80 characters, or remove the tag.';
+    }
+    return null;
+  }
+  function applyJSON() {
+    if (!jsonPending) return true;
+    let object;
+    try { object = JSON.parse($('json-editor').value); }
+    catch { jsonStatus('Invalid JSON. Check commas, quotes, and braces.',true); $('json-editor').focus(); return false; }
+    const error = validateConfig(object);
+    if (error) { jsonStatus(error,true); $('json-editor').focus(); return false; }
+    const next = {};
+    for (const key of keys) {
+      if (!owns(object,key)) continue;
+      // Merged defaults are display values, not automatically new overrides.
+      if (!owns(draft,key) && owns(defaults,key) && object[key] === defaults[key]) continue;
+      next[key] = object[key];
+    }
+    draft = next; paintForm(); paintJSON();
+    jsonStatus('Applied · save to keep in this tab'); return true;
+  }
+  function validateForm() {
+    const input = $('max-items');
+    const valid = input.value !== '' && input.validity.valid && Number.isInteger(Number(input.value));
+    $('max-error').hidden = valid; input.setAttribute('aria-invalid',String(!valid));
+    if (!valid) input.focus();
+    return valid;
+  }
+  function showMode(next, focus=true) {
+    mode = next;
+    $('form-panel').hidden = next !== 'form'; $('json-panel').hidden = next !== 'json';
+    $('form-mode').setAttribute('aria-pressed',String(next === 'form'));
+    $('json-mode').setAttribute('aria-pressed',String(next === 'json'));
+    if (focus) $(next === 'json' ? 'json-editor' : 'form-mode').focus();
+  }
+  function changeMode(next) {
+    if (next === mode) return;
+    if (mode === 'form') {
+      if (!validateForm()) return;
+      if (secretOpen) { $('key-error').textContent = 'Use or cancel this key first.'; $('key-error').hidden = false; $('api-key').focus(); return; }
+      paintJSON();
+    } else if (!applyJSON()) return;
+    showMode(next);
+  }
+  function closeSecret(focus=true) {
+    secretOpen = false; $('api-key').value = ''; $('api-key').removeAttribute('aria-invalid');
+    $('key-error').hidden = true; $('secret-edit').hidden = true; $('secret-rest').hidden = false;
+    if (focus) $('replace-key').focus();
+  }
+  function confirmSecret() {
+    if (!$('api-key').value.trim()) {
+      $('key-error').textContent = 'Enter a non-empty key.'; $('key-error').hidden = false;
+      $('api-key').setAttribute('aria-invalid','true'); $('api-key').focus(); return false;
+    }
+    // Discard the actual credential immediately; only demo a staged replacement.
+    keyChanged = true; closeSecret(); paintForm(); return true;
+  }
+  function discard() { draft = structuredClone(saved); keyChanged = false; closeSecret(false); paintForm(); paintJSON(); showMode('form',false); }
+  function closeCard() { discard(); $('source-dialog').close(); }
+  $('open-card').onclick = () => { $('source-dialog').showModal(); };
+  $('close-card').onclick = closeCard; $('cancel-card').onclick = closeCard;
+  $('source-dialog').addEventListener('cancel',event => {
+    if (secretOpen) { event.preventDefault(); closeSecret(); } else discard();
+  });
+  $('source-dialog').addEventListener('close',() => $('open-card').focus());
+  $('form-mode').onclick = () => changeMode('form');
+  $('json-mode').onclick = () => changeMode('json');
+  $('filter-json').onclick = () => changeMode('json');
+  for (const [id,key,stateId] of [['full-text','full_text','full-state'],['include-images','include_images','images-state']]) {
+    $(id).onchange = event => { draft[key] = event.target.checked; $(stateId).textContent = event.target.checked ? 'On' : 'Off'; status(); };
+  }
+  $('refresh').onchange = event => { draft.refresh = event.target.value; provenance('refresh','refresh'); status(); };
+  $('max-items').oninput = event => {
+    draft.max_items = event.target.value === '' ? null : Number(event.target.value);
+    provenance('max_items','max');
+    const valid = event.target.value !== '' && event.target.validity.valid;
+    $('max-error').hidden = valid; event.target.setAttribute('aria-invalid',String(!valid)); status();
+  };
+  $('filter-tag').oninput = event => { const tag = event.target.value.trim(); if (tag) draft.filters = {tag}; else delete draft.filters; status(); };
+  document.querySelectorAll('[data-reset]').forEach(button => button.onclick = () => {
+    delete draft[button.dataset.reset]; paintForm(); $(button.dataset.reset === 'refresh' ? 'refresh' : 'max-items').focus();
+  });
+  $('replace-key').onclick = () => { secretOpen = true; $('secret-rest').hidden = true; $('secret-edit').hidden = false; $('api-key').focus(); };
+  $('cancel-key').onclick = () => closeSecret(); $('confirm-key').onclick = confirmSecret;
+  $('api-key').addEventListener('keydown',event => { if (event.key === 'Enter') { event.preventDefault(); confirmSecret(); } });
+  $('json-editor').oninput = () => { jsonPending = true; jsonStatus('Unapplied edits'); status(); };
+  $('apply-json').onclick = applyJSON; $('undo-json').onclick = paintJSON;
+  $('show-defaults').onchange = event => {
+    if (!applyJSON()) { event.target.checked = picks.showDefaults; return; }
+    picks.showDefaults = event.target.checked; paintJSON();
+  };
+  $('settings-form').onsubmit = event => {
+    event.preventDefault();
+    if (mode === 'json' && !applyJSON()) return;
+    if (!validateForm() || (secretOpen && !confirmSecret())) return;
+    saved = structuredClone(draft); keyChanged = false; paintForm(); status('Saved in this tab only');
+  };
+  for (const axis of ['density','fields']) $(axis).onchange = event => { picks[axis] = event.target.value; document.body.dataset[axis] = event.target.value; };
+  $('copy-picks').onclick = async () => {
+    const text = JSON.stringify({study:'compact-source-popup',...picks},null,2);
+    try { await navigator.clipboard.writeText(text); $('copy-status').textContent = 'Copied. Paste your picks into the conversation.'; }
+    catch {
+      $('copy-status').textContent = 'Clipboard blocked. Select and copy below.';
+      let fallback = $('copy-fallback');
+      if (!fallback) { fallback = document.createElement('textarea'); fallback.id = 'copy-fallback'; fallback.readOnly = true; fallback.setAttribute('aria-label','Design picks to copy'); fallback.style.cssText = 'width:100%;height:150px;font-size:11px'; $('copy-status').after(fallback); }
+      fallback.value = text; fallback.focus(); fallback.select();
+    }
+  };
+  paintForm(); paintJSON(); $('source-dialog').showModal();
+</script>
+</body>
+</html>

@@ -44,7 +44,6 @@
 <main class="paper-screen font-serif">
 <div class="paper-card">
 	<header class="border-b-4 border-double border-(--pp-ink) pb-5 text-center">
-		<p class={labelClass}>The Daily Tea</p>
 		<h1 class="mt-3 font-display text-4xl font-black tracking-tight sm:text-5xl">
 			{working ? 'Your first paper is on its way' : (data.paper?.name ?? 'Your paper')}
 		</h1>
@@ -112,7 +111,7 @@
 				{/if}
 				<form method="POST" action="?/createPaper" class="flex flex-col items-center gap-4">
 					<button class={buttonClass}>Create my paper</button>
-					<a class={`${linkClass} text-sm`} href="/home">Skip to full settings</a>
+					<a class={`${linkClass} text-sm`} href="/sources">Skip to full settings</a>
 				</form>
 			</section>
 		</div>

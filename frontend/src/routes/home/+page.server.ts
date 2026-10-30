@@ -1,104 +1,65 @@
-/**
- * Home: the signed-in user's paper controls.
- *
- * - The source manager: add a source (a Substack, or any feed link, by name from
- *   the starter catalog or pasted), see each source's status and last
- *   successful fetch, "Fetch now" (`POST /v1/sources/{id}/fetch`, which waits
- *   for the worker) and "Remove" (`DELETE /v1/sources/{id}`).
- * - "Generate my paper": `POST /v1/profiles/{id}/editions` (TASK-DK0003)
- *   queues a compose and answers with a job id. The page then reloads itself
- *   (meta refresh, so it works without JavaScript) until `GET /v1/jobs/{id}`
- *   is finished, and shows the newest edition from the edition list.
- *
- * Rendering the edition itself belongs to the reading story.
- */
-import { fail, isRedirect, redirect, type RequestEvent } from '@sveltejs/kit';
-import { apiFetch, messageFor, postAuth } from '../../lib/server/api';
-import {
-	editionRows,
-	type GenerateResponse,
-	type JobStatus,
-	type Paper,
-	type Source,
-	type StarterSource
-} from '../../lib/paper/types';
-import { sourceActions } from '../../lib/server/sourceActions';
-import type { Actions, PageServerLoad } from './$types';
+import { redirect } from '@sveltejs/kit';
+import { apiFetch, messageFor } from '../../lib/server/api';
+import { editionRows, type EditionSummary, type Paper } from '../../lib/paper/types';
+import { consumeDelivery } from '../../lib/server/delivery';
+import type { PageServerLoad } from './$types';
 
-type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
-
-async function defaultPaper(event: ApiEvent): Promise<Paper> {
+export const load = (async (event) => {
+	if (!event.cookies.get('tdt_session')) redirect(303, '/login');
+	// Preserve saved source-settings and in-flight generation bookmarks.
+	if (event.url.searchParams.has('settings') || event.url.searchParams.has('job')) {
+		redirect(303, `/sources${event.url.search}`);
+	}
+	const showDelivery = consumeDelivery(event);
+	const today = new Date().toISOString();
 	const paper = await apiFetch<Paper>(event, '/v1/profiles/default');
 	if (!paper.ok) {
 		if (paper.status === 401) redirect(303, '/login');
-		throw new Error(`default paper: ${paper.code ?? paper.status}`);
+		return { username: null, paper: null, latest: null, editions: null, error: messageFor(paper.code), today, showDelivery };
 	}
-	return paper.data;
-}
-
-export const load: PageServerLoad = async (event) => {
-	if (!event.cookies.get('tdt_session')) redirect(303, '/login');
-
-	let paper: Paper;
-	try {
-		paper = await defaultPaper(event);
-	} catch (e) {
-		// defaultPaper redirects to /login on 401; that redirect must win.
-		if (isRedirect(e)) throw e;
-		return {
-			paper: null,
-			sources: [],
-			catalog: [],
-			job: null,
-			latest: null,
-			error: messageFor('unavailable')
-		};
-	}
-
-	const jobId = event.url.searchParams.get('job');
-	const [sources, catalog, job, editions] = await Promise.all([
-		apiFetch<Source[]>(event, `/v1/profiles/${paper.id}/sources`),
-		apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
-		jobId && /^[\w-]{1,64}$/.test(jobId)
-			? apiFetch<JobStatus>(event, `/v1/jobs/${jobId}`)
-			: Promise.resolve(null),
-		apiFetch<unknown>(event, `/v1/profiles/${paper.id}/editions`)
-	]);
-
-	return {
-		paper,
-		sources: sources.ok ? sources.data : [],
-		// Suggestions are a convenience: without them the field still takes a link.
-		catalog: catalog.ok ? catalog.data : [],
-		job: job?.ok ? job.data : null,
-		latest: editions.ok ? (editionRows(editions.data)[0] ?? null) : null,
-		error: null
-	};
-};
-
-export const actions: Actions = {
-	...sourceActions,
-
-	generate: async (event) => {
-		const paper = await defaultPaper(event);
-		const result = await apiFetch<GenerateResponse>(event, `/v1/profiles/${paper.id}/editions`, {
-			method: 'POST'
-		});
-		if (!result.ok) {
-			if (result.status === 401) redirect(303, '/login');
-			return fail(result.status >= 500 ? 502 : result.status, {
-				action: 'generate' as const,
-				message: messageFor(result.code)
-			});
+	const path = `/v1/profiles/${encodeURIComponent(paper.data.id)}/editions`;
+	const editions = await apiFetch<unknown>(event, path);
+	if (!editions.ok && editions.status === 401) redirect(303, '/login');
+	let all: EditionSummary[] | null = null;
+	if (editions.ok) {
+		all = [];
+		let body: unknown = editions.data;
+		const cursors = new Set<string>();
+		while (true) {
+			if (!Array.isArray(body) && !(body && typeof body === 'object' && 'items' in body && Array.isArray(body.items))) {
+				all = null;
+				break;
+			}
+			all.push(...editionRows(body));
+			const cursor = !Array.isArray(body) && body && typeof body === 'object' && 'next_cursor' in body ? body.next_cursor : null;
+			if (cursor == null) break;
+			if (typeof cursor !== 'string' || !cursor || cursors.has(cursor)) {
+				all = null;
+				break;
+			}
+			cursors.add(cursor);
+			const next = await apiFetch<unknown>(event, `${path}?cursor=${encodeURIComponent(cursor)}`);
+			if (!next.ok) {
+				if (next.status === 401) redirect(303, '/login');
+				all = null;
+				break;
+			}
+			body = next.data;
 		}
-		redirect(303, `/home?job=${encodeURIComponent(String(result.data.job_id))}`);
-	},
-
-	logout: async (event) => {
-		// The API revokes the session and answers with a cookie that clears it.
-		await postAuth(event, '/v1/logout', null);
-		// Drop it here too, so an unreachable API does not leave the user looking signed in.
-		event.cookies.delete('tdt_session', { path: '/' });
-		redirect(303, '/login');
 	}
-};
+	const account = await apiFetch<{ username?: unknown } | null>(event, '/v1/me');
+	if (account && !account.ok && account.status === 401) redirect(303, '/login');
+	const username = account?.ok && typeof account.data?.username === 'string'
+		? account.data.username.trim() || null : null;
+	return {
+		username,
+		paper: paper.data,
+		editions: all,
+		latest: editions.ok ? (editionRows(editions.data)[0] ?? null) : null,
+		error: editions.ok ? null : messageFor(editions.code),
+		today,
+		showDelivery
+	};
+}) satisfies PageServerLoad;
+
+export type HomePageData = Awaited<ReturnType<typeof load>>;

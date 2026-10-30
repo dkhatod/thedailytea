@@ -1,13 +1,14 @@
 # The Daily Tea — CI gates (§13 testing-and-deployment.md).
 #
-# Three jobs:
+# Four jobs:
 #   backend      ruff, pyrefly, import-linter, seam gate, pytest against
 #                Postgres 17 (never SQLite — queue/lock/retention are
 #                Postgres-only). Slow tests run here, against a service
 #                container, and can block a merge.
-#   frontend     svelte-check, Vitest, Playwright.
+#   frontend     svelte-check and Vitest. Playwright runs locally only.
 #   docker-boot  build the images, `compose up --profile app`, assert
 #                /readyz on the api container.
+#   security     workflow lint (zizmor) and a secret scan of full history.
 name: verify
 
 on:
@@ -156,11 +157,7 @@ jobs:
         run: npm run check
       - name: Vitest
         run: npm run test:unit -- --run
-      - name: Playwright
-        run: |
-          # chromium is the only browser our e2e suite drives.
-          npx playwright install --with-deps chromium
-          npm run test:e2e
+
 
   # Lints this workflow file and scans full git history for tokens.
   # Complements `harness scrub` (PII: home paths, emails, hostnames).

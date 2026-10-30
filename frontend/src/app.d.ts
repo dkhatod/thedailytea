@@ -5,7 +5,11 @@ declare global {
 		// interface Error {}
 		// interface Locals {}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			sourceSettings?: import('./lib/settings/schemaForm').SourceSettings;
+			/** Set only by the in-place open; its close steps back instead of replacing. */
+			inPlace?: boolean;
+		}
 		// interface Platform {}
 	}
 }

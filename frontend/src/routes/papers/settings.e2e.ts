@@ -15,7 +15,7 @@ test.beforeEach(async ({ context }) => {
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
-	test('shows the schedule and the next edition', async ({ page }) => {
+	test('shows the schedule and the next edition @smoke', async ({ page }) => {
 		await page.goto(`/papers/${PROFILE}/settings`);
 		await expect(page.getByTestId('next-edition')).toHaveText(
 			'Next edition: Tuesday, October 13 at 7:00 AM'

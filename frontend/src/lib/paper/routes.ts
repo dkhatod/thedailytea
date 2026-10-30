@@ -18,3 +18,11 @@ export function readerPath(paperId: string, number: number): string {
 export function settingsPath(paperId: string): string {
 	return `/papers/${encodeURIComponent(paperId)}/settings`;
 }
+
+/** A source's settings card, shown over the sources page.
+ *
+ * Saving is that route's `save` action, so this is a URL on /sources and not a
+ * route of its own (the kind of drift this module exists to prevent). */
+export function sourceSettingsPath(sourceId: string): string {
+	return `/sources?settings=${encodeURIComponent(sourceId)}`;
+}

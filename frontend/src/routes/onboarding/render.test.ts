@@ -56,7 +56,7 @@ describe('setup, before the first edition', () => {
 		const body = html(welcome);
 		expect(body).toContain('action="?/createPaper"');
 		expect(body).toContain('Create my paper');
-		expect(body).toContain('href="/home"');
+		expect(body).toContain('href="/sources"');
 	});
 
 	it('says so when the first edition could not be started', () => {

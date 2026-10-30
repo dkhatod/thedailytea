@@ -5,6 +5,7 @@ Marked `slow`: sessions, throttle counters and expiry are Postgres behaviour.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import hashlib
 import uuid
@@ -304,9 +305,30 @@ async def test_session_expires_at_the_absolute_maximum_even_if_active(
 async def test_activity_slides_the_expiry_but_never_past_the_cap(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
+    """A click no longer pays for the slide: the touch runs off-path, then slides.
+
+    End-to-end: `verify_session` is read-only, the API dependency schedules
+    the touch as a background task, and that task — on its own connection —
+    slides the expiry, clamped to the absolute cap.
+    """
     token = await _login_token(client, await _user(session))
     await _age(session, token, created_at=dt.timedelta(days=28))
-    await verify_session(session, token)
+
+    # A second app instance so the test can watch its background tasks: the
+    # touch is fire-and-forget, and this asserts it actually ran.
+    app = create_app(app_settings())
+    c = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+    c.cookies["tdt_session"] = token
+    try:
+        # Any authenticated request does; the read 404s on a bogus source.
+        r = await c.get(f"/v1/sources/{uuid.uuid4()}/settings")
+        assert r.status_code == 404
+        while app.state.background_tasks:
+            await asyncio.gather(*list(app.state.background_tasks))
+    finally:
+        await c.aclose()
+        await app.state.engine.dispose()
+
     row = (
         (
             await session.execute(

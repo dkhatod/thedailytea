@@ -22,6 +22,9 @@ harness-local/
 .aider*
 .continue/
 .windsurf/
+# pi agent state: transcripts, run outputs, subagent logs. Same class as the
+# entries above — per-developer tool state, not shared configuration.
+.pi/
 
 # Per-developer tool state. Caches, not configuration: regenerated on demand,
 # and they differ per machine, so they create merge conflicts for no benefit.

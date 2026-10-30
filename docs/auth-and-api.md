@@ -22,6 +22,33 @@
 - **`AuthProvider` interface:** username and password is the only implementation.
   OAuth/OIDC or passkeys can be added behind it.
 
+### Account settings
+
+`/profile` is the account page, not a paper configuration page. It uses
+SvelteKit server loads/actions and the private `/profile/avatar` proxy. Account
+responses and profile pages use `Cache-Control: private, no-store`.
+
+- `GET /v1/me` returns the current user's id, username, timezone, role,
+  onboarding flag and optional private avatar URL; never a password hash.
+- `PATCH /v1/me` accepts only non-null username/timezone fields. Username
+  normalization and uniqueness follow signup rules. A timezone change updates
+  active paper schedule snapshots and next compose slots in the same transaction.
+- `POST /v1/me/password` requires the current password and a new password of
+  12–1024 characters. Guesses use login throttling. Argon2 verification and
+  hashing run off the event loop. Other sessions are revoked; this session stays.
+- `GET/PUT/DELETE /v1/me/avatar` reads, replaces or removes only the caller's
+  private avatar. PUT accepts raw PNG bytes, at most 2 MiB by default, with
+  non-interlaced 8-bit RGB/RGBA pixels up to 1024 × 1024. The API validates CRCs,
+  bounds decompression, strips metadata and rejects animation/trailing data.
+  Writes use atomic replacement. Avatar reads are not public file serving.
+- With JavaScript, the profile form resizes PNG/JPEG/WebP locally and converts
+  to PNG before upload. Without JavaScript, upload a PNG within the API limits.
+  Origin checks apply to mutations at both boundaries. No paper switcher is added.
+
+Storage and request-size configuration are owned by
+`docs/testing-and-deployment.md` §2. Reserved outbound email/reset and public
+sharing seams remain unimplemented.
+
 ## 2. Roles
 
 `users.role` is `user` or `admin`. The first admin is created **from a CLI

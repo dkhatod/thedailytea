@@ -21,7 +21,7 @@ function event(search: string, responses: Record<string, unknown>): Parameters<t
 	const url = new URL(`http://localhost/onboarding?${search}`);
 	return {
 		fetch: fetch as typeof fetch,
-		cookies: { get: () => 'session-token' },
+		cookies: { get: () => 'session-token', set: vi.fn() },
 		request: new Request(url),
 		url
 	} as unknown as Parameters<typeof load>[0];
@@ -38,18 +38,32 @@ async function thrown(fn: () => unknown): Promise<unknown> {
 }
 
 describe('onboarding load', () => {
-	it('opens the first edition reader when the job has succeeded', async () => {
-		const result = await thrown(() =>
-			load(
-				event(`profile=${PROFILE}&job=42`, {
+	it('opens home for delivery when the job has succeeded and the first edition exists', async () => {
+		const request = event(`profile=${PROFILE}&job=42`, {
 					'/v1/jobs/42': { status: 'succeeded', error: null },
 					[`/v1/profiles/${PROFILE}/editions`]: { items: [{ id: 'e-1', number: 3 }] }
-				})
-			)
-		);
+				});
+		const result = await thrown(() => load(request));
+		expect(request.cookies.set).toHaveBeenCalledWith('tdt_pending_delivery', '1', {
+			path: '/home', httpOnly: true, sameSite: 'lax', secure: false, maxAge: 300
+		});
 
 		expect(isRedirect(result)).toBe(true);
-		expect((result as { location: string }).location).toBe(`/papers/${PROFILE}/editions/3`);
+		expect(result).toMatchObject({ status: 303, location: '/home' });
+	});
+
+	it('does not open home when a succeeded job has no first edition', async () => {
+		const data = await load(
+			event(`profile=${PROFILE}&job=42`, {
+				'/v1/jobs/42': { status: 'succeeded', error: null },
+				[`/v1/profiles/${PROFILE}/editions`]: { items: [] }
+			})
+		);
+
+		expect(data).toMatchObject({
+			stage: 'error',
+			message: 'The job finished, but the first edition could not be found. Open your paper and try again.'
+		});
 	});
 
 	it('still shows progress while the job runs', async () => {

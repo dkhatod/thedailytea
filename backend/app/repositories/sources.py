@@ -49,6 +49,23 @@ class LinkedSource:
     last_success_at: dt.datetime | None
 
 
+@dataclass(frozen=True)
+class SourceSettingsBundle:
+    """Everything the settings card needs, from one round-trip.
+
+    `sources` row, its fetch health, its encrypted secrets and the loaded
+    plugin's config schema, in a single query (sources ⋈ source_state ⋈
+    plugins). `plugins` is instance-scoped — it carries no `user_id` — so the
+    join adds no cross-user surface. The ciphertext rides this bundle, not
+    `Source`, so an ordinary read still cannot leak it into a response by
+    accident.
+    """
+
+    source: Source
+    secrets_encrypted: bytes | None
+    config_schema: dict[str, Any] | None
+
+
 class SourceRepository(BaseRepository):
     async def create_or_unarchive(
         self,
@@ -118,6 +135,42 @@ class SourceRepository(BaseRepository):
         if record is None:
             raise NotFoundError("source")
         return _source(record)
+
+    async def get_settings_bundle(self, source_id: uuid.UUID) -> SourceSettingsBundle:
+        """One round-trip for the settings card: row + health + secrets + schema.
+
+        The settings read used to be three serial queries — `get`, `get_secrets`
+        (the same row again) and a plugins lookup — each a full round-trip to
+        the database. On a cloud connection that is the whole perceived cost
+        of opening the card. `plugin_id` comes from the source row, so the
+        three reads were dependent and could not simply run in parallel; one
+        joined query is the fix. Another user's source is `NotFoundError`, as
+        before.
+        """
+        row = await self._session.execute(
+            text(
+                "SELECT s.id, s.plugin_id, s.name, s.config, s.tags, s.enabled,"
+                " s.archived_at IS NOT NULL AS archived,"
+                " coalesce(st.health, 'unknown') AS health,"
+                " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
+                " s.secrets_encrypted,"
+                " p.manifest -> 'config_schema' AS config_schema"
+                " FROM sources s"
+                " LEFT JOIN source_state st ON st.source_id = s.id"
+                " LEFT JOIN plugins p ON p.id = s.plugin_id AND p.loaded"
+                " WHERE s.id = :id AND s.user_id = :user_id"
+            ),
+            {"id": source_id, "user_id": self.user_id},
+        )
+        record = row.mappings().first()
+        if record is None:
+            raise NotFoundError("source")
+        schema = record["config_schema"]
+        return SourceSettingsBundle(
+            _source(record),
+            record["secrets_encrypted"],
+            schema if isinstance(schema, dict) else None,
+        )
 
     async def link(self, *, profile_id: uuid.UUID, source_id: uuid.UUID, alias: str) -> str:
         """Link a source to a paper and return its alias in that paper.

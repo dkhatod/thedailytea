@@ -7,7 +7,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../lib/server/api';
 import { sourceActions } from '../../lib/server/sourceActions';
-import { readerPath } from '../../lib/paper/routes';
+import { markDeliveryPending } from '../../lib/server/delivery';
 import type { Source, StarterSource } from '../../lib/paper/types';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -85,7 +85,10 @@ export const load: PageServerLoad = async (event) => {
 
 	const latest = editions.data.items?.[0];
 	if (job.data.status === 'succeeded') {
-		if (latest) redirect(303, readerPath(profileId, latest.number));
+		if (latest) {
+			markDeliveryPending(event);
+			redirect(303, '/home');
+		}
 		return {
 			stage: 'error' as const,
 			message:

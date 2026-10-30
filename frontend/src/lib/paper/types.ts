@@ -32,6 +32,18 @@ export interface EditionSummary {
 	item_count?: number;
 }
 
+/** What the home page renders: the paper, its sources, the compose job and the
+ * newest edition. The route `load` composes it; the view reads it. */
+export interface PaperOverview {
+	paper: Paper | null;
+	sources: Source[];
+	/** The starter catalog, offered as suggestions when adding a source. */
+	catalog: StarterSource[];
+	job: JobStatus | null;
+	latest: EditionSummary | null;
+	error: string | null;
+}
+
 /** The list endpoint may return a bare array or a cursor page `{items}`. */
 export function editionRows(body: unknown): EditionSummary[] {
 	if (Array.isArray(body)) return body as EditionSummary[];

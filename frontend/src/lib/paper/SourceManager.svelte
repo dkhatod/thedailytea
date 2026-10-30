@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { buttonClass, inputClass, labelClass, linkClass } from '#lib';
-	import { sourceSettingsPath } from '../settings/schemaForm';
+	import { sourceSettingsPath } from './routes';
 	import {
 		asSourceResult,
 		errorNote,
@@ -21,8 +21,25 @@
 	let {
 		sources,
 		catalog,
-		form
-	}: { sources: Source[]; catalog: StarterSource[]; form?: ActionResultLike | null } = $props();
+		form,
+		actionPath = '',
+		onsettings,
+		onsettingsdown,
+		onsettinghover,
+		onsettinghoverleave
+	}: {
+		sources: Source[];
+		catalog: StarterSource[];
+		form?: ActionResultLike | null;
+		/** The route that owns the actions: '' for the current page, '/sources' from another. */
+		actionPath?: string;
+		/** Omit to leave the Settings links as plain navigation. */
+		onsettings?: (event: MouseEvent) => void;
+		/** Opens on press. A later click from the same pointer is ignored. */
+		onsettingsdown?: (event: PointerEvent) => void;
+		onsettinghover?: (event: PointerEvent) => void;
+		onsettinghoverleave?: (event: PointerEvent) => void;
+	} = $props();
 
 	let adding = $state(false);
 	/** The source whose "Fetch now" is waiting for the worker. */
@@ -31,6 +48,16 @@
 
 	const result = $derived(asSourceResult(form));
 	const addError = $derived(result?.action === 'addSource' && 'message' in result ? result : null);
+	// The draft is component state, not a re-applied value attribute: opening or
+	// closing the settings popup re-runs the load and re-renders this view, and
+	// the reader's unsaved text has to survive that. It starts from a rejected
+	// entry the server sent back, so a page without JavaScript keeps it too.
+	// svelte-ignore state_referenced_locally
+	let draft = $state(addError?.source ?? '');
+	// Later rejections restore the field the same way.
+	$effect(() => {
+		if (addError?.source) draft = addError.source;
+	});
 	const added = $derived(result?.action === 'addSource' && 'added' in result ? result : null);
 	const removed = $derived(result?.action === 'removeSource' && 'removed' in result ? result : null);
 	/** A fetch-now or remove message, shown under its own row. */
@@ -49,13 +76,14 @@
 
 	<form
 		method="POST"
-		action="?/addSource"
+		action={`${actionPath}?/addSource`}
 		class="mt-3 grid gap-x-3 gap-y-2 sm:grid-cols-[auto_12rem_auto_minmax(0,1fr)_auto] sm:items-center"
 		use:enhance={() => {
 			adding = true;
-			return async ({ update }) => {
+			return async ({ result, update }) => {
 				// Clears the field after an add; an error keeps what was typed.
 				await update();
+				if (result.type === 'success') draft = '';
 				adding = false;
 			};
 		}}
@@ -77,7 +105,7 @@
 			placeholder="Search sources, or paste a handle or link"
 			aria-invalid={addError !== null}
 			aria-describedby="add-help"
-			value={addError?.source ?? ''}
+			bind:value={draft}
 			class={inputClass}
 		/>
 		<datalist id="starter-sources">
@@ -111,7 +139,8 @@
 	</form>
 
 	{#if sources.length}
-		<div class="mt-4 overflow-x-auto">
+		<!-- `relative` keeps the screen-reader-only header text inside the scroll box. -->
+		<div class="relative mt-4 overflow-x-auto">
 			<table class="w-full min-w-[34rem] border-collapse text-left text-sm">
 				<thead>
 					<tr class="border-b border-(--pp-ink-3)">
@@ -141,7 +170,7 @@
 							<td class="py-2 text-right whitespace-nowrap">
 								<form
 									method="POST"
-									action="?/fetchNow"
+									action={`${actionPath}?/fetchNow`}
 									class="inline"
 									use:enhance={() => {
 										fetching = source.id;
@@ -157,7 +186,17 @@
 									</button>
 								</form>
 								<span aria-hidden="true"> · </span>
-								<a class={linkClass} href={sourceSettingsPath(source.id)}>
+								<!-- The settings-only prefetch owns this link; do not preload the whole route. -->
+								<a
+									class={linkClass}
+									href={sourceSettingsPath(source.id)}
+									data-sveltekit-preload-data="off"
+									onclick={onsettings}
+									onpointerdown={onsettingsdown}
+									onpointerenter={onsettinghover}
+									onpointerleave={onsettinghoverleave}
+									aria-label={`Settings for ${source.alias}`}
+								>
 									Settings
 								</a>
 								<span aria-hidden="true"> · </span>
@@ -165,7 +204,7 @@
 									<summary class={`${linkClass} inline cursor-pointer`}>Remove</summary>
 									<form
 										method="POST"
-										action="?/removeSource"
+										action={`${actionPath}?/removeSource`}
 										class="mt-2 w-72 max-w-full rounded-md border border-(--pp-edge-2) bg-(--pp-deep) p-3 text-left whitespace-normal"
 										use:enhance={() => {
 											removing = source.id;
