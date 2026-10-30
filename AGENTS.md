@@ -18,9 +18,11 @@ Read `harness-local/AGENTS.md` for personal workflow if it exists.
    Do not ask for file dumps. Bigger context means worse reasoning.
 4. **Externalize state.** Chat history is volatile. Git and `harness/tasks/`
    are durable. Set your task file's terminal status before you stop.
-5. **Ask and discuss.** Ask clarifying questions. Present tradeoffs. Use short
-   sentences, active voice, and consistent terms (ASD-STE100 as a guide).
-   Keep technical precision and state uncertainty.
+5. **Ask and discuss.** Ask clarifying questions. More than one plausible
+   design, or a moved seam, means writing the options and their tradeoffs in
+   the task file and putting the choice to the owner before you build; one
+   option is not a discussion. Use short sentences, active voice, and consistent
+   terms (ASD-STE100 as a guide). Keep technical precision and state uncertainty.
 6. **Keep modules small and single-purpose.** import-linter checks Python
    boundaries; review frontend component and state boundaries explicitly too.
 
@@ -52,6 +54,11 @@ Quality is an acceptance requirement, not later cleanup.
 - Personalization must be user-controlled, optional and reversible, with
   thoughtful defaults. Let users make the space their own without making setup
   a prerequisite or hiding essential controls.
+- **Give the user power, not only permission.** Every choice the composer or the
+  reader could reasonably want differently is a setting: paper length, density,
+  freshness, filler, arrangement. Each ships with a default that needs no setup,
+  is discoverable, and is reversible. Where the system decides, the reader can
+  see that it decided and change the rule.
 - Evaluate changes through concrete HCI personas and tasks: a first-time reader,
   a daily reader scanning an edition, or a writer returning to unfinished work.
   Explain which friction a change removes; do not justify it by taste alone.

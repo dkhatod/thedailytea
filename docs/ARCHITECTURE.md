@@ -38,7 +38,10 @@ Principles, in priority order when they conflict:
    the composer and frozen into the edition. The reader never re-paginates, so
    an edition composed last month renders exactly as it did.
 4. **User-configured.** Sources, schedule and layout are user-owned. Layout and
-   source definitions are shareable JSON.
+   source definitions are shareable JSON. Every decision the composer makes —
+   length, density, freshness, filler, arrangement — is a setting with a default
+   that needs no setup, so a reader can tune the paper without configuring it
+   first.
 5. **Fail small.** A failing source degrades its own slot. It never fails a
    run, an edition, or another user.
 6. **Self-hostable, no lock-in.** Plain Postgres, our own auth, no required
