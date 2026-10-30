@@ -87,3 +87,22 @@ When your diff touches certain paths:
 - **spec**: STOP. The diff touches a reserved seam
   (`docs/extension-seams.md`). It needs an accepted ADR and human review
   before you continue. Do not merge code in this tier without one.
+
+## Multi-agent routing (brl-subagent)
+
+Goal: minimize total cost per verified task, not cost per individual model call.
+
+- Default: work directly. Delegate only if a separate context or parallel investigation is valuable.
+- Small and obvious changes: implement without a plan or subagent.
+- Targeted lookup: delegate to `luna-scout` / `scout` template.
+- Complex read-only analysis: delegate to `terra-scout` / `investigate` template.
+- Implementation: delegate one bounded task to `terra-implementer` / `implement` template. Only one writer in a shared checkout; use separate worktrees for independent writers.
+- Critical architectural decisions or high-risk review: use Sol / `sol-reviewer` / `review` template. Do not review every trivial diff.
+- Prefer one concise follow-up to a *running* child via `steer_subagent` over launching another child. Completed `brl-subagent` child sessions are not documented as resumable; use a small current subsystem handoff instead.
+- Keep task prompts self-contained: goal, scope, acceptance, critical context, output expected.
+- After scouting, synthesize only durable project invariants in `docs/agent-context/<subsystem>.md`; do not dump raw transcripts.
+- Refresh stored findings if the related files changed; never treat cached findings as proof of current code behavior.
+- Default to `background: false` for short probes whose result is immediately required. Avoid automatic fan-out for dependent tasks.
+- Avoid redundant nested agents, giant grep outputs, unnecessary full test suites, or repeated planning.
+- Escalate after architectural disagreement, a security/concurrency concern, or repeated failed attempts—not ordinary lint/test fixes.
+- Before declaring done: verify acceptance criteria, show tests actually run, and report remaining risks.
