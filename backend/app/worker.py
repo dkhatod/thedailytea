@@ -37,6 +37,9 @@ RUN_WORKER_ENV = "RUN_WORKER"
 # Matches `Settings.ingest_lead_time_minutes`; `worker_main` passes the setting.
 DEFAULT_LEAD = timedelta(minutes=15)
 HEARTBEAT_INTERVAL_S = 15
+# How often the worker looks for a job to run, in seconds. Short, because people
+# wait on some jobs ("Fetch now", the check of a newly added source).
+WORK_POLL_S = 1
 
 logger = logging.getLogger("app.worker")
 
@@ -447,12 +450,18 @@ def worker_main() -> None:
     secrets_key = settings.secrets_key.get_secret_value()
     try:
         catalog_blocking(session_factory, loaded)
+        last_beat = float("-inf")
         while not stop["flag"]:
-            beat_once_blocking(engine, wid)
+            # Look for work every second, so a job someone is waiting on (a
+            # "Fetch now", the check of a new source) starts at once; the
+            # heartbeat keeps its own, slower beat.
+            if time.monotonic() - last_beat >= HEARTBEAT_INTERVAL_S:
+                beat_once_blocking(engine, wid)
+                last_beat = time.monotonic()
             work_tick_blocking(
                 session_factory, wid, plugins=plugins, lead=lead, secrets_key=secrets_key
             )
-            for _ in range(HEARTBEAT_INTERVAL_S):
+            for _ in range(WORK_POLL_S):
                 if stop["flag"]:
                     break
                 time.sleep(1)
