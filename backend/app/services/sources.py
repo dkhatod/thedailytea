@@ -10,6 +10,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import AppError
 from app.core.source_secrets import decrypt_secrets, encrypt_secrets
 from app.core.sources import config_hash, identity_config
 from app.core.sources.feed import normalize_feed
@@ -18,7 +19,7 @@ from app.core.sources.substack import normalize_substack
 from app.repositories.profiles import ProfileRepository
 from app.repositories.sources import LinkedSource as LinkedSource
 from app.repositories.sources import Source, SourceRepository
-from app.services.jobs import INGEST, enqueue, job_state
+from app.services.jobs import INGEST, enqueue, job_state, worker_is_alive
 from app.services.papers import get_or_create_default
 from app.services.plugins import SettingsUnavailableError
 
@@ -34,6 +35,8 @@ class FollowResult:
     name: str
     feed_url: str
     created: bool
+    # True only when the paper already followed it and nothing changed.
+    already_following: bool = False
 
 
 async def add_substack(
@@ -101,11 +104,15 @@ async def _follow(
 
     config = {"url": feed_url}
     sources = SourceRepository(session, user_id=user_id)
+    digest = config_hash(identity_config(config))
+    # Following a source the user removed earlier reuses its row (`created` is
+    # False) but is a fresh follow, not "already following".
+    was_removed = await sources.was_removed(plugin_id=RSS_PLUGIN, config_hash=digest)
     source_id, created = await sources.create_or_unarchive(
         plugin_id=RSS_PLUGIN,
         name=name,
         config=config,
-        config_hash=config_hash(identity_config(config)),
+        config_hash=digest,
         tags=tags,
     )
     linked_alias = await sources.link(profile_id=profile_id, source_id=source_id, alias=alias)
@@ -116,6 +123,7 @@ async def _follow(
         name=name,
         feed_url=feed_url,
         created=created,
+        already_following=not created and not was_removed,
     )
 
 
@@ -192,7 +200,7 @@ async def remove_source(session: AsyncSession, *, user_id: uuid.UUID, source_id:
 
 
 FETCH_WAIT_S = 30.0
-_POLL_S = 0.25
+_POLL_S = 0.1
 
 
 @dataclass(frozen=True)
@@ -239,3 +247,79 @@ async def fetch_source_now(
             linked = await sources.list_for_profile(profile_id)
             return FetchNowResult(finished, next(ls for ls in linked if ls.source.id == source_id))
         await asyncio.sleep(_POLL_S)
+
+
+VERIFY_WAIT_S = 25.0
+
+# What a failed first fetch means for the person who just pasted the link.
+_CHECK_CODES = {
+    "parse_error": "unsupported_source",
+    "schema_violation": "unsupported_source",
+    "auth_required": "unsupported_source",
+    "plugin_crash": "unsupported_source",
+    "not_found": "source_not_found",
+    "unreachable": "source_unreachable",
+    "timeout": "source_unreachable",
+    "rate_limited": "source_unreachable",
+}
+
+
+class SourceCheckError(AppError):
+    """The first fetch of a new source failed, so it was not kept.
+
+    The `code` says why, in the user's terms: the link is not something a plugin
+    can read (`unsupported_source`), the address does not exist
+    (`source_not_found`), or it could not be reached (`source_unreachable`).
+    """
+
+    http_status = 422
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def check_failure(run_error: str | None) -> SourceCheckError:
+    """The error for a first fetch that failed with this typed run error."""
+    code = _CHECK_CODES.get(run_error or "", "unsupported_source")
+    return SourceCheckError(code, f"the first fetch failed: {run_error or 'unknown'}")
+
+
+async def verify_new_source(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    source_id: uuid.UUID,
+    wait_s: float | None = None,
+) -> bool:
+    """Check a just-added source by fetching it once, through the worker.
+
+    The API never fetches (docs/adr/0009), so this queues the same one-source
+    job as "Fetch now" and waits for it. Returns True when the source read
+    fine, and False when the worker had not finished in time: the source is
+    kept, unchecked, and its status will say how the fetch went. When the fetch
+    failed, the source is removed and `SourceCheckError` says why, so a link
+    that cannot be supported is never accepted. The caller commits.
+    """
+    if not await worker_is_alive(session):
+        return False  # nothing would fetch it: keep it unchecked rather than wait
+    result = await fetch_source_now(
+        session,
+        user_id=user_id,
+        source_id=source_id,
+        wait_s=VERIFY_WAIT_S if wait_s is None else wait_s,
+    )
+    if not result.finished:
+        return False
+    if result.source.last_run_status == "failed":
+        await remove_source(session, user_id=user_id, source_id=source_id)
+        await session.commit()
+        raise check_failure(result.source.last_run_error)
+    if result.source.last_run_items == 0:
+        # It reads fine but holds nothing the paper can print: the plugin keeps
+        # only entries with full article text (ADR-0010), so a feed of headlines
+        # and links would be followed forever and add nothing.
+        await remove_source(session, user_id=user_id, source_id=source_id)
+        await session.commit()
+        raise SourceCheckError("source_empty", "the feed has no full articles")
+    return True

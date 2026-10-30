@@ -47,6 +47,9 @@ class LinkedSource:
     last_run_error: str | None
     last_run_at: dt.datetime | None
     last_success_at: dt.datetime | None
+    # Entries the latest run produced. 0 on an OK run: the feed read fine but held
+    # nothing the paper can print (no full article text).
+    last_run_items: int | None = None
 
 
 @dataclass(frozen=True)
@@ -118,6 +121,18 @@ class SourceRepository(BaseRepository):
                 {"id": record["id"], "user_id": self.user_id},
             )
         return record["id"], created
+
+    async def was_removed(self, *, plugin_id: str, config_hash: str) -> bool:
+        """Whether this user has this source and it is currently removed (archived)."""
+        row = await self._session.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM sources WHERE user_id = :user_id"
+                " AND plugin_id = :plugin_id AND config_hash = :hash"
+                " AND archived_at IS NOT NULL)"
+            ),
+            {"user_id": self.user_id, "plugin_id": plugin_id, "hash": config_hash},
+        )
+        return bool(row.scalar_one())
 
     async def get(self, source_id: uuid.UUID) -> Source:
         row = await self._session.execute(
@@ -223,6 +238,7 @@ class SourceRepository(BaseRepository):
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
                 " ps.alias, ps.priority, ps.muted,"
                 " r.status AS run_status, r.error_code AS run_error, r.started_at AS run_at,"
+                " r.items_seen AS run_items,"
                 " (SELECT max(started_at) FROM source_runs"
                 "   WHERE source_id = s.id AND user_id = :user_id"
                 "   AND status IN ('ok', 'partial')) AS success_at"
@@ -230,7 +246,7 @@ class SourceRepository(BaseRepository):
                 " JOIN sources s ON s.id = ps.source_id AND s.user_id = ps.user_id"
                 " LEFT JOIN source_state st ON st.source_id = s.id"
                 " LEFT JOIN LATERAL ("
-                "   SELECT status, error_code, started_at FROM source_runs"
+                "   SELECT status, error_code, started_at, items_seen FROM source_runs"
                 "   WHERE source_id = s.id AND user_id = :user_id"
                 "   ORDER BY started_at DESC LIMIT 1"
                 " ) r ON true"
@@ -250,6 +266,7 @@ class SourceRepository(BaseRepository):
                 last_run_error=record["run_error"],
                 last_run_at=record["run_at"],
                 last_success_at=record["success_at"],
+                last_run_items=record["run_items"],
             )
             for record in rows.mappings()
         ]

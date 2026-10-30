@@ -176,6 +176,9 @@ async def test_following_a_removed_source_again_brings_it_back(
     r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     assert r.status_code == 201, r.text
     assert r.json()["source_id"] == source_id
+    assert r.json()["already_following"] is False  # it was removed: a fresh follow
+    again = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    assert again.json()["already_following"] is True
     listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
     assert [s["id"] for s in listed] == [source_id]
 
@@ -227,3 +230,39 @@ async def test_a_substack_can_be_followed_under_a_chosen_name(
     paper = (await api.get("/v1/profiles/default")).json()["id"]
     listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
     assert [s["name"] for s in listed] == ["Platformer"]
+
+
+async def test_the_source_list_says_which_sources_are_substacks(
+    api: httpx.AsyncClient, users: list[str]
+) -> None:
+    await sign_up(api, users)
+    await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    await api.post("/v1/sources/feed", json={"url": "https://hnrss.org/frontpage"})
+    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    listed = {s["name"]: s["tags"] for s in (await api.get(f"/v1/profiles/{paper}/sources")).json()}
+    assert listed["demo"] == ["substack"]
+    assert listed["hnrss"] == []
+
+
+async def test_the_starter_catalog_carries_a_description_for_each_card(
+    api: httpx.AsyncClient, users: list[str]
+) -> None:
+    await sign_up(api, users)
+    catalog = (await api.get("/v1/onboarding/catalog")).json()
+    assert len(catalog) == 6
+    assert all(entry["description"] for entry in catalog)
+
+
+async def test_a_link_to_a_platform_with_no_plugin_is_refused_by_the_api(
+    api: httpx.AsyncClient, users: list[str]
+) -> None:
+    await sign_up(api, users)
+    for route, body in (
+        ("/v1/sources/feed", {"url": "https://www.youtube.com/@someone"}),
+        ("/v1/sources/substack", {"handle_or_url": "https://open.spotify.com/show/1"}),
+    ):
+        r = await api.post(route, json=body)
+        assert r.status_code == 422, r.text
+        assert r.json()["code"] == "no_plugin"
+    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    assert (await api.get(f"/v1/profiles/{paper}/sources")).json() == []

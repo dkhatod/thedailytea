@@ -31,6 +31,7 @@ from app.config import Settings
 from app.core.auth.service import AuthenticatedUser
 from app.services.papers import get_or_create_default, list_paper_sources
 from app.services.sources import (
+    FollowResult,
     LinkedSource,
     SourceSettings,
     add_feed,
@@ -39,6 +40,7 @@ from app.services.sources import (
     get_source_settings,
     remove_source,
     update_source_settings,
+    verify_new_source,
 )
 
 router = APIRouter(prefix="/v1", tags=["sources"], dependencies=[Depends(require_same_origin)])
@@ -57,6 +59,8 @@ class SourceOut(BaseModel):
     alias: str
     name: str
     plugin_id: str
+    # `substack` marks a Substack; the source manager groups by it.
+    tags: list[str]
     feed_url: str | None
     # unknown | ok | degraded | failed (docs/plugins.md §6)
     health: str
@@ -65,6 +69,9 @@ class SourceOut(BaseModel):
     last_run_at: dt.datetime | None
     # The last run that worked (ok or partial), whatever the latest run was.
     last_success_at: dt.datetime | None
+    # Entries the latest run produced. 0 with a health of ok means the feed reads
+    # fine but has no full articles, so it adds nothing to the paper.
+    last_run_items: int | None
 
 
 class FetchNowResponse(BaseModel):
@@ -81,6 +88,9 @@ class AddSubstackRequest(BaseModel):
     profile_id: uuid.UUID | None = None
     # Omitted: the name is taken from the address. A catalog entry sends its own.
     name: str | None = Field(default=None, min_length=1, max_length=100)
+    # Fetch it once before keeping it, so a link nothing can read is refused. A
+    # catalog entry is known to work and skips the wait.
+    verify: bool = True
 
 
 class AddFeedRequest(BaseModel):
@@ -88,6 +98,8 @@ class AddFeedRequest(BaseModel):
 
     url: str = Field(min_length=1, max_length=2048)
     profile_id: uuid.UUID | None = None
+    # Fetch it once before keeping it, so a link nothing can read is refused.
+    verify: bool = True
 
 
 class AddSubstackResponse(BaseModel):
@@ -98,6 +110,12 @@ class AddSubstackResponse(BaseModel):
     feed_url: str
     # False when the user already followed this publication (it is reused).
     created: bool
+    # True when the paper already followed it and nothing changed. A removed source
+    # that is followed again reuses its row (`created` is False) but is not this.
+    already_following: bool
+    # True when a first fetch read it fine. False when it was not checked (a catalog
+    # entry, an unchanged follow) or the worker had not finished in time.
+    checked: bool = False
 
 
 class SecretStatus(BaseModel):
@@ -152,12 +170,39 @@ def _source_out(ls: LinkedSource) -> SourceOut:
         alias=ls.alias,
         name=ls.source.name,
         plugin_id=ls.source.plugin_id,
+        tags=ls.source.tags,
         feed_url=url if isinstance(url := ls.source.config.get("url"), str) else None,
         health=ls.source.health,
         last_run_status=ls.last_run_status,
         last_run_error=ls.last_run_error,
         last_run_at=ls.last_run_at,
         last_success_at=ls.last_success_at,
+        last_run_items=ls.last_run_items,
+    )
+
+
+async def _followed(
+    session: AsyncSession, user: AuthenticatedUser, result: FollowResult, *, verify: bool
+) -> AddSubstackResponse:
+    """Commit a follow, check it with a first fetch when asked, and answer.
+
+    A source that is already followed is left alone. One that was just added
+    must read once: if the first fetch fails it is removed and the request is
+    refused, so a link nothing can read is never kept (`verify_new_source`).
+    """
+    await session.commit()
+    checked = False
+    if verify and not result.already_following:
+        checked = await verify_new_source(session, user_id=user.id, source_id=result.source_id)
+    return AddSubstackResponse(
+        source_id=result.source_id,
+        profile_id=result.profile_id,
+        alias=result.alias,
+        name=result.name,
+        feed_url=result.feed_url,
+        created=result.created,
+        already_following=result.already_following,
+        checked=checked,
     )
 
 
@@ -174,15 +219,7 @@ async def post_substack(
         profile_id=body.profile_id,
         name=body.name,
     )
-    await session.commit()
-    return AddSubstackResponse(
-        source_id=result.source_id,
-        profile_id=result.profile_id,
-        alias=result.alias,
-        name=result.name,
-        feed_url=result.feed_url,
-        created=result.created,
-    )
+    return await _followed(session, user, result, verify=body.verify)
 
 
 @router.post("/sources/feed", status_code=201, response_model=AddSubstackResponse)
@@ -192,15 +229,7 @@ async def post_feed(
     session: AsyncSession = Depends(get_session),
 ) -> AddSubstackResponse:
     result = await add_feed(session, user_id=user.id, url=body.url, profile_id=body.profile_id)
-    await session.commit()
-    return AddSubstackResponse(
-        source_id=result.source_id,
-        profile_id=result.profile_id,
-        alias=result.alias,
-        name=result.name,
-        feed_url=result.feed_url,
-        created=result.created,
-    )
+    return await _followed(session, user, result, verify=body.verify)
 
 
 @router.get("/sources/{source_id}/settings", response_model=SourceSettingsOut)
