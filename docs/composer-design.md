@@ -214,6 +214,19 @@ page that cannot be computed twice is not a page.
   (ADR-0018). A section that starts mid-sheet keeps the sheet's letter, prints a
   two-row department label, and does not spend its own page budget on the space it
   borrows. The masthead is still the single cross-section fact.
+- **The sheet is carried, not rebuilt (ADR-0032).** Arrangement is solved section
+  by section, on the sheet the previous section's winner left. A candidate is laid
+  out exactly as it would print, scored on *that* sheet, and thrown away if it
+  loses; the walk never re-places the whole paper to score one section, and an
+  item is measured once per solve rather than once per candidate.
+- **The page is a value.** A page number is minted when a placement lands on it, so
+  the paper prints `A1..An` with no gap, and the nameplate is charged to the first
+  page that prints. The paper's first page is never abandoned: an opening unit that
+  does not fit under the nameplate is measured once more without its picture, and is
+  cut for space if it still cannot start there.
+- **A page carries one department heading.** A section may start below another only
+  where that page's first band is inside the furniture budget; a brief group label
+  is charged where it does not push the page's first placement past it.
 
 ## 6. The three pools
 
@@ -314,20 +327,27 @@ mid-sentence.
 - A section with `pages: "dynamic"` (last section only) grows itself, so it
   never needs a continuation page.
 
-## 9. Overflow: shrink by priority
+## 9. Overflow: cut by name
 
-When a section's blocks do not fit its page budget:
+The paper is finite: `EDITION_PAGES_MAX = 24` (ADR-0019, restated by ADR-0032).
+When an item finds no page, it is **cut for space, and the cut says which**:
 
-1. The lowest-priority block sheds items, one at a time, until one remains.
-2. Then it vanishes, and the next-lowest block sheds.
-3. Shed items become holdovers, cut as `cut_moved_for_space` with the block key.
+1. A story that does not fit keeps the parts that print and continues onto the
+   next page of its section. A tail that stops at the paper's ceiling keeps its
+   printed parts and is marked `display.truncated`, so the page prints the foot
+   line. Its cut is recorded with `params.partial = true`; it is not on the Left
+   out page, because it printed.
+2. An item with no placement at all is `cut_moved_for_space`, with `params.block`
+   and `params.reason` (`"ceiling"` when the paper is full, `"front_page"` when it
+   cannot start under the nameplate). The item stays unseen, so a later edition
+   may print it.
+3. One indivisible body block taller than a whole page is `cut_unplaceable`
+   (ADR-0016); no page could hold it.
 
-The loop measures after each shed and stops when the section's pages are full
-or one block is left. It always terminates: each step removes one item or one
-block.
-
-The top of the section is always safe. The paper grows to fit its content up to
-`EDITION_PAGES_MAX = 24` (ADR-0019) and never silently drops it.
+Shrink-by-priority — shedding the lowest-priority block's items until the
+section fits — is still the intended way to *avoid* arriving at the ceiling, and
+it is not built. Until it is, the ceiling is the bound and the cut is the honest
+explanation: "it did not fit the paper that day".
 
 ## 10. Filler and the soft bottom
 
@@ -496,7 +516,7 @@ a second source of truth for "what was printed".
 | `holdover_promoted` | included | `params.cut_in` names the edition that cut it |
 | `filler_from_archive` | included | `params.first_seen_at` |
 | `cut_quality` | cut | `params.ranker`, `params.keep_fraction` |
-| `cut_moved_for_space` | cut | `params.block` |
+| `cut_moved_for_space` | cut | `params.block`, `params.reason`; `params.partial` when the item printed and its tail did not |
 | `cut_no_jump_home` | cut | the tail had nowhere to continue |
 
 `docs/composition.md` §5 gains these rows. Reason codes stay structured; the UI

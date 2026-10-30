@@ -74,6 +74,14 @@ item in the same block opens a 25th page.
   `block_rows` on a new page → a multi-page panel loops forever (verified: 30 video tiles hang), and it
   has no ceiling guard on its two `next_page` calls.
 
+- 2026-10-30 (TASK-DK0072): the guard added here is incomplete. It sets
+  `block_rows = 0` before testing `len(state.pages) >= EDITION_PAGES_MAX` and does
+  not advance the sheet, so the item *after* the dropped one printed at row 0 of a
+  full page (`A24: overlap`), which raises `PageContractError` — the edition is
+  still not written, now for a different reason. TASK-DK0072 replaces the guard
+  with `Paper.new_page()` returning `None` at the ceiling; this task's regression
+  test still passes under it and should be kept.
+
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0069` appends one `### ` line per domain. -->
 

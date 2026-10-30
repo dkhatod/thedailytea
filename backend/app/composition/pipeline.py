@@ -44,6 +44,9 @@ class CutReason(StrEnum):
     SEEN = "cut_seen"
     CAP = "cut_cap"
     UNPLACEABLE = "cut_unplaceable"
+    # The paper had no room for it that day (composer-design §9, §15). The item
+    # stays unseen, so a later edition can print it.
+    MOVED_FOR_SPACE = "cut_moved_for_space"
     CLAIMED_BY_SECTION = "cut_claimed_by_section"
     DUPLICATE_OF = "duplicate_of"
 

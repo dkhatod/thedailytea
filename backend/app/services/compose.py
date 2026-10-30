@@ -64,7 +64,7 @@ from app.repositories.editions import (
 
 logger = logging.getLogger("app.services.compose")
 
-COMPOSER_VERSION = "6"
+COMPOSER_VERSION = "7"
 
 # Global per-edition ceiling (docs/composition.md §2 step 7): editions stay
 # finite. Sections without a cap show everything eligible, up to this.
@@ -410,17 +410,23 @@ class ComposeService:
 
         cut_rows = [row for row in cut_rows if not spurious_claim(row)]
         # A geometry failure is not a section cap. The item stays unseen so a
-        # later edition can try again with a different page plan.
-        for version_id in plan.dropped:
-            ref, section_key, _ = pending_by_version[version_id]
+        # later edition can try again with a different page plan. The plan says
+        # *why* it did not print: `cut_moved_for_space` when the paper had no
+        # room for it, `cut_unplaceable` when no page could hold its block
+        # (ADR-0016). A partial cut means the item printed and its tail did not;
+        # the page carries the foot line, so it is not on the Left out page.
+        for cut in plan.cuts:
+            if cut.params.get("partial"):
+                continue
+            ref, section_key, _ = pending_by_version[cut.item_version_id]
             claimed.pop(ref.item_id, None)
             cut_rows.append(
                 self._cut_row(
                     edition_id=edition_id,
                     user_id=user_id,
                     section_key=section_key,
-                    cand=cand_by_version[version_id],
-                    reasons=(_reason(CutReason.UNPLACEABLE, section=section_key),),
+                    cand=cand_by_version[cut.item_version_id],
+                    reasons=(_reason(CutReason(cut.code), **cut.params),),
                 )
             )
 

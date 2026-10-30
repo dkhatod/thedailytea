@@ -16,13 +16,12 @@ from app.composition.layout import (
     BlockItem,
     PageGeometry,
     Section,
-    _part_runs,
-    _rows_per_block,
     item_blocks,
     place,
     solve,
     text_columns,
 )
+from app.composition.measure import part_runs, rows_of
 from app.composition.page_contract import EDITION_PAGES_MAX, FIGURE_MAX_ROWS
 from app.composition.typography import TypeSpec, lines_of
 
@@ -215,7 +214,7 @@ def test_a_picture_breaks_the_text_and_costs_its_box() -> None:
             {"kind": "paragraph", "text": _PARAGRAPH},
         ),
     )
-    rows = _rows_per_block(with_picture, span, geometry, spec, columns=columns)
+    rows = rows_of(with_picture, span, geometry, spec, columns=columns)
     measure = geometry.span_px(span)
     box = min(measure * 800 // 1200, FIGURE_MAX_ROWS * spec.leading_px)
     picture_rows = -(-box // spec.leading_px)
@@ -233,9 +232,9 @@ def test_a_divider_prints_as_a_line_not_a_photograph() -> None:
         text="",
         blocks=({"kind": "image", "url": "https://cdn.test/x_1503x65.png"},),
     )
-    rows = _rows_per_block(divider, 12, geometry, spec, columns=text_columns(12))
-    assert rows == [1], "a divider is one row"
-    runs = _part_runs(
+    rows = rows_of(divider, 12, geometry, spec, columns=text_columns(12))
+    assert tuple(rows) == (1,), "a divider is one row"
+    runs = part_runs(
         divider,
         0,
         0,
@@ -256,7 +255,7 @@ def test_a_small_picture_is_never_inflated() -> None:
         text="",
         blocks=({"kind": "image", "url": "https://cdn.test/logo-120x90.png"},),
     )
-    runs = _part_runs(
+    runs = part_runs(
         icon,
         0,
         0,
@@ -267,7 +266,7 @@ def test_a_small_picture_is_never_inflated() -> None:
         role=ROLES["story"],
     )
     assert [run["kind"] for run in runs] == ["inline"]
-    rows = _rows_per_block(icon, 12, geometry, spec, columns=text_columns(12))
+    rows = rows_of(icon, 12, geometry, spec, columns=text_columns(12))
     assert rows[0] <= 4, "an icon costs a few rows, not a box"
 
 
@@ -280,7 +279,7 @@ def test_a_picture_the_renderer_cannot_size_still_spans() -> None:
         text="",
         blocks=({"kind": "image", "url": "https://example.test/photo.jpg"},),
     )
-    runs = _part_runs(
+    runs = part_runs(
         unknown,
         0,
         0,
@@ -430,7 +429,7 @@ def test_a_rail_shares_the_band_with_the_lead() -> None:
 
 
 def test_a_jump_line_is_charged_only_when_a_story_splits() -> None:
-    def first_part(item: BlockItem) -> tuple[int, list[int], int]:
+    def first_part(item: BlockItem) -> tuple[int, tuple[int, ...], int]:
         plan = place(
             sections=(
                 Section(key="latest", blocks=(Block(key="lead", items=(item,)),), pages=None),
@@ -442,7 +441,7 @@ def test_a_jump_line_is_charged_only_when_a_story_splits() -> None:
         )
         part = plan.placements[0]
         # The item opens the paper, so it prints the lead role the solver used.
-        rows = _rows_per_block(
+        rows = rows_of(
             item, 12, PageGeometry(), TypeSpec(), columns=text_columns(12), role=ROLES["lead"]
         )
         return part.row_span, rows[part.block_start : part.block_end + 1], part.part
@@ -484,8 +483,8 @@ def test_a_heading_is_measured_in_the_bold_face_it_prints() -> None:
     body = BlockItem(
         item_version_id=uuid.uuid4(), text="", blocks=({"kind": "paragraph", "text": text},)
     )
-    heading_rows = sum(_rows_per_block(heading, rail, PageGeometry(), TypeSpec(), columns=1))
-    body_rows = sum(_rows_per_block(body, rail, PageGeometry(), TypeSpec(), columns=1))
+    heading_rows = sum(rows_of(heading, rail, PageGeometry(), TypeSpec(), columns=1))
+    body_rows = sum(rows_of(body, rail, PageGeometry(), TypeSpec(), columns=1))
     assert heading_rows > body_rows, "a heading is measured bold, not as running text"
 
 

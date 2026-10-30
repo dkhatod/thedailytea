@@ -148,6 +148,8 @@ sentence from a template.
 |---|---|
 | `cut_cap` | A cap removed the item. `params.source` names which: `"section"`, `"module"`, `"ceiling"`, or `"dangling_pointer"`. |
 | `cut_unplaceable` | The layout could not fit an indivisible body block; `params.section` names the attempted section. The item was not printed or marked seen. |
+| `cut_moved_for_space` | The paper had no room for the item that day: the edition reached its page ceiling (`EDITION_PAGES_MAX`), or a section could not open a page it was allowed. `params.block` names the block, `params.reason` the cause (`"ceiling"`, `"front_page"`). The item was not printed or marked seen, so a later edition may print it. |
+| `cut_moved_for_space` (`partial`) | The same code with `params.partial = true`: the item printed at least one part and the rest was cut for space. The page carries the foot line (`display.truncated`), so no Left out row is written. |
 | `cut_window` | The item is outside the section's time window. |
 | `cut_seen` | The paper already showed this item. |
 | `cut_claimed_by_section` | An earlier section already included the item as a full placement. |
