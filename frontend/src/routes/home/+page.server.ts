@@ -1,7 +1,10 @@
 /**
  * Home: the signed-in user's paper controls.
  *
- * - "Add a Substack" (`POST /v1/sources/substack`) and the source list.
+ * - The source manager: add a source (a Substack, or any feed link, by name from
+ *   the starter catalog or pasted), see each source's status and last
+ *   successful fetch, "Fetch now" (`POST /v1/sources/{id}/fetch`, which waits
+ *   for the worker) and "Remove" (`DELETE /v1/sources/{id}`).
  * - "Generate my paper": `POST /v1/profiles/{id}/editions` (TASK-DK0003)
  *   queues a compose and answers with a job id. The page then reloads itself
  *   (meta refresh, so it works without JavaScript) until `GET /v1/jobs/{id}`
@@ -13,12 +16,13 @@ import { fail, isRedirect, redirect, type RequestEvent } from '@sveltejs/kit';
 import { apiFetch, messageFor, postAuth } from '../../lib/server/api';
 import {
 	editionRows,
-	type AddSubstackResponse,
 	type GenerateResponse,
 	type JobStatus,
 	type Paper,
-	type Source
+	type Source,
+	type StarterSource
 } from '../../lib/paper/types';
+import { sourceActions } from '../../lib/server/sourceActions';
 import type { Actions, PageServerLoad } from './$types';
 
 type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
@@ -41,12 +45,20 @@ export const load: PageServerLoad = async (event) => {
 	} catch (e) {
 		// defaultPaper redirects to /login on 401; that redirect must win.
 		if (isRedirect(e)) throw e;
-		return { paper: null, sources: [], job: null, latest: null, error: messageFor('unavailable') };
+		return {
+			paper: null,
+			sources: [],
+			catalog: [],
+			job: null,
+			latest: null,
+			error: messageFor('unavailable')
+		};
 	}
 
 	const jobId = event.url.searchParams.get('job');
-	const [sources, job, editions] = await Promise.all([
+	const [sources, catalog, job, editions] = await Promise.all([
 		apiFetch<Source[]>(event, `/v1/profiles/${paper.id}/sources`),
+		apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
 		jobId && /^[\w-]{1,64}$/.test(jobId)
 			? apiFetch<JobStatus>(event, `/v1/jobs/${jobId}`)
 			: Promise.resolve(null),
@@ -56,6 +68,8 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		paper,
 		sources: sources.ok ? sources.data : [],
+		// Suggestions are a convenience: without them the field still takes a link.
+		catalog: catalog.ok ? catalog.data : [],
 		job: job?.ok ? job.data : null,
 		latest: editions.ok ? (editionRows(editions.data)[0] ?? null) : null,
 		error: null
@@ -63,35 +77,13 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions: Actions = {
-	addSubstack: async (event) => {
-		const form = await event.request.formData();
-		const handle = String(form.get('handle') ?? '').trim();
-		const result = await apiFetch<AddSubstackResponse>(event, '/v1/sources/substack', {
-			method: 'POST',
-			body: { handle_or_url: handle }
-		});
-		if (!result.ok) {
-			if (result.status === 401) redirect(303, '/login');
-			return fail(result.status >= 500 ? 502 : result.status, {
-				action: 'addSubstack' as const,
-				message: messageFor(result.code),
-				handle
-			});
-		}
-		return {
-			action: 'addSubstack' as const,
-			added: result.data.alias,
-			created: result.data.created
-		};
-	},
+	...sourceActions,
 
 	generate: async (event) => {
 		const paper = await defaultPaper(event);
-		const result = await apiFetch<GenerateResponse>(
-			event,
-			`/v1/profiles/${paper.id}/editions`,
-			{ method: 'POST' }
-		);
+		const result = await apiFetch<GenerateResponse>(event, `/v1/profiles/${paper.id}/editions`, {
+			method: 'POST'
+		});
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			return fail(result.status >= 500 ? 502 : result.status, {

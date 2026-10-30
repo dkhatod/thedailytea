@@ -82,10 +82,10 @@ URLs.
 | Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls); `GET /jobs/{id}` (poll; the caller's own jobs, 404 otherwise) |
 | History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts` |
 | Reader | `GET/PUT /reader/prefs`; `POST /editions/{id}/reads`, `DELETE /editions/{id}/reads/{item_id}`, `GET /editions/{id}/reads`; `GET /items/{item_version_id}/highlights`, `POST /highlights`, `PATCH /highlights/{id}`, `DELETE /highlights/{id}` |
-| Sources | CRUD on `/sources`; `POST /sources/substack` (handle or URL → `rss` source in a paper, ADR-0009); `GET`/`PUT /sources/{id}/settings` (schema-driven config, write-only secrets, ADR-0014); `GET /profiles/{id}/sources`; link to papers with alias, priority, mute; `POST /sources/{id}/fetch`; `GET /sources/{id}/runs` |
+| Sources | CRUD on `/sources`; `POST /sources/substack` (handle or URL → `rss` source in a paper, ADR-0009); `POST /sources/feed` (any RSS or Atom link); `DELETE /sources/{id}` (soft delete); `GET`/`PUT /sources/{id}/settings` (schema-driven config, write-only secrets, ADR-0014); `GET /profiles/{id}/sources`; link to papers with alias, priority, mute; `POST /sources/{id}/fetch`; `GET /sources/{id}/runs` |
 | Catalog and plugins | `GET /plugins` (manifests and config schemas), `GET /catalog`, `GET /presets` |
 | Sharing | `GET .../export`; `POST /profiles/import` with a `dry_run` flag |
-| Onboarding | `POST /onboarding` |
+| Onboarding | `GET /onboarding/paper` (prepare the paper with its starter sources; idempotent), `POST /onboarding` (build the first edition) |
 | Ops | `/healthz`, `/readyz` (unauthenticated); `/v1/admin/*` |
 
 ## 5. SvelteKit side

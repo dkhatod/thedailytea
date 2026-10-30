@@ -12,10 +12,7 @@ function json(body: unknown, status = 200): Response {
 }
 
 /** The onboarding load only needs these four fields from the SvelteKit event. */
-function event(
-	search: string,
-	responses: Record<string, unknown>
-): Parameters<typeof load>[0] {
+function event(search: string, responses: Record<string, unknown>): Parameters<typeof load>[0] {
 	const fetch = vi.fn(async (input: RequestInfo | URL) => {
 		const { pathname } = new URL(String(input));
 		const body = responses[pathname];
@@ -64,5 +61,43 @@ describe('onboarding load', () => {
 		)) as { stage: string };
 
 		expect(data.stage).toBe('progress');
+	});
+
+	it('opens on the default paper with its sources already followed', async () => {
+		const data = (await load(
+			event('', {
+				'/v1/onboarding/paper': { profile_id: PROFILE, name: 'Ada Daily Tea' },
+				[`/v1/profiles/${PROFILE}/sources`]: [{ id: 's-1', name: 'Platformer' }],
+				'/v1/onboarding/catalog': [{ alias: 'platformer', name: 'Platformer' }]
+			})
+		)) as {
+			stage: string;
+			paper: { id: string; name: string };
+			sources: unknown[];
+			catalog: unknown[];
+		};
+
+		expect(data.stage).toBe('welcome');
+		expect(data.paper).toEqual({ id: PROFILE, name: 'Ada Daily Tea' });
+		expect(data.sources).toHaveLength(1);
+		expect(data.catalog).toHaveLength(1);
+	});
+
+	it('still opens when the suggestions cannot be loaded', async () => {
+		const data = (await load(
+			event('', {
+				'/v1/onboarding/paper': { profile_id: PROFILE, name: 'Tea' },
+				[`/v1/profiles/${PROFILE}/sources`]: []
+			})
+		)) as { stage: string; catalog: unknown[] };
+
+		expect(data.stage).toBe('welcome');
+		expect(data.catalog).toEqual([]);
+	});
+
+	it('says so when the paper cannot be prepared', async () => {
+		const data = (await load(event('', {}))) as { stage: string; paper: unknown };
+		expect(data.stage).toBe('error');
+		expect(data.paper).toBeNull();
 	});
 });

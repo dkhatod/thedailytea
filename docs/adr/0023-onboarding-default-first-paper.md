@@ -77,3 +77,8 @@ The starter set is a curated genre mix, not a verified leaderboard ranking. Curr
 - `backend/app/core/sources/substack.py`
 - `https://substack.com/@velvetnoise`
 - `https://velvetnoise.substack.com/feed`
+
+## Amendment (2026-10-23): the paper is made when setup opens
+
+Points 2 and 5 above had the skip path create nothing until the user confirmed. The welcome screen now opens on the default paper, already made, with the starter set already followed, so the user can add or remove sources before building the first edition. `GET /v1/onboarding/paper` makes the paper and follows the starters once (a source the user removes stays removed); `POST /v1/onboarding` then builds the first edition. The confirmation step is gone, since nothing is being created at the button. Everything else in this ADR stands.
+
