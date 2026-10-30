@@ -108,6 +108,30 @@ Consequences of the split: no operation ids, no sequence numbers, no transform.
 The endpoints are already idempotent, which is precisely what makes a *desired
 state* sufficient and an *operation log* unnecessary.
 
+## What the first attempt missed
+
+The first fix put the intents in `NotebookComments` and left the server read in
+`/notes/+page.svelte`. The fold itself was right — `settlePending` already refused
+to clear an intent the server had not caught up with — and every unit test passed.
+The reader still saw the row flip back. The fold was never the problem:
+
+- The **read half did not know about the intents.** The page could re-seed `kept`
+  from the session cache on any refresh, and the components' `settle` then ran
+  against a snapshot that described a state the reader had already left.
+- The **intent half did not outlive its component.** Intents were component state,
+  so a remount discarded them while `kept` still held the pre-mutation value.
+
+Split ownership of one answer across two files is the defect. The reply is
+structural: `ReadingController` owns the base, the intents, the ordering, and the
+fold, and the components draw `pinned` / `setAside` from it. Nothing else writes
+kept state, so there is no second half to disagree.
+
+It is also the only way this is testable. The transport is injected, so
+`readingController.test.ts` releases each response **by hand** and replays the
+reader's actual click order — pin, unpin, then the kept read taken *before* the
+unpin landing *after* it. The old suite could only prove the fold; it could not
+say a word about ordering, which is where the bug lived.
+
 ## Where this applies across the notebook
 
 The principle is "the reader's unconfirmed work is a layer, reads are a base, and
@@ -117,8 +141,8 @@ notes, 637 KiB of body text, one simulated keystroke.
 
 | Path | Shape before | Verdict |
 |---|---|---|
-| Pin / unpin a mark | Local overlay cleared by *any* arriving read; `busy` dropped a click during the round trip | **Fixed.** Intents + fence; a click is never dropped and a stale read cannot undo it. |
-| Set aside a mark | Whole-list overlay cleared by *any* arriving read — the same race, one level up | **Fixed.** Same `IntentQueue`; a stale read no longer re-adds a mark the reader just set aside. |
+| Pin / unpin a mark | Local overlay cleared by *any* arriving read; `busy` dropped a click during the round trip; intents died with the component | **Fixed.** `ReadingController` owns base + intents + ordering. A click is never dropped and a stale read cannot undo it. |
+| Set aside a mark | Whole-list overlay cleared by *any* arriving read — the same race, one level up | **Fixed.** Same controller; a saved note's judgments go through it, a device-only note stays on this device with no server to race. |
 | Attach / detach a source | `SourceDiscovery` already paints a per-item `pending`/`attached` intent before the round trip; the Sources list catches up one read later (~150 ms) | **Left alone.** The control the reader is looking at already shows intent. Duplicating the fold in the list would add a second owner for one set. |
 | Create / edit / delete a note | `syncQueue` is local-truth-first: the draft list changes at once and a merged op queue drains to the server | **Already the intent model.** Nothing to reconcile — the server holds no list the client reads back. |
 | Read kept material | Deduplicated by key only, so a pre-mutation snapshot could be applied after the mutation | **Fixed.** Fenced by mutation revision. |
@@ -182,6 +206,8 @@ one interaction whose ordering was undefined.
 
 ## References
 
+- `frontend/src/lib/notes/readingController.svelte.ts` and `readingController.test.ts`
+  — the one owner, and the replay harness that drives response order by hand.
 - `frontend/src/lib/notes/pendingSet.ts` and `.test.ts` — the intent fold.
 - `frontend/src/lib/notes/intentQueue.svelte.ts` — paint, coalesce, send, settle.
 - `frontend/src/lib/notes/readingCache.ts` and `.test.ts` — the read fence.

@@ -11,12 +11,9 @@
 	import type { NoteDraft } from './syncQueue';
 	import { asStudyNote } from './adapter';
 	import { readAsideIds, writeAsideIds } from './aside';
-	import { clearAside, setAside } from '../api/notes';
-	import { intentFor, withPending, type MemberIntent } from './pendingSet';
-	import { IntentQueue } from './intentQueue.svelte';
 	import { emptySourceDraft, type SourceDraft } from '../studies/notebook/sourceDraft';
 
-	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, loading = false, problem = null, onRetry, onClose, onKeepMark, onReleaseMark, onReleaseSource, onKeepSource, onChanged, userId = null, onPopOut, onFind, readingContext = null }: {
+	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, loading = false, problem = null, onRetry, onClose, onTogglePin, asideIds = [], onToggleAside, pinnedPending = [], onReleaseSource, onKeepSource, onChanged, userId = null, onPopOut, onFind, readingContext = null }: {
 		noteKey: string | null;
 		notes: NoteDraft[];
 		referenceKey?: string | null;
@@ -28,8 +25,10 @@
 		problem?: string | null;
 		onRetry?: () => void;
 		onClose: () => void;
-		onKeepMark?: (id: string) => Promise<boolean>;
-		onReleaseMark?: (id: string) => Promise<boolean>;
+		onTogglePin?: (id: string) => void;
+		asideIds?: string[];
+		onToggleAside?: (id: string) => void;
+		pinnedPending?: string[];
 		onReleaseSource?: (id: string) => void;
 		onKeepSource?: (id: string) => Promise<boolean>;
 		onChanged?: () => void;
@@ -108,19 +107,15 @@
 	const previewing = $derived(Boolean(opened && reading?.preview && discovering));
 	const versions = $derived([...new Map((kept?.marks ?? []).map((mark) => [mark.itemVersionId, mark])).values()]);
 
-	// Set aside is a per-note judgment. A saved note keeps it in the database beside
-	// its pins, so it follows the reader across devices; a device-only note has no
-	// server row to hold it, so it stays local.
+	// Set aside is a per-note judgment. A saved note keeps it beside its pins, so the
+	// page's reading owner owns it (ADR-0031); a device-only note has no server row, so
+	// it stays on this device and needs no reconciliation.
 	const activeId = $derived(notes.find((note) => note.key === noteKey)?.id ?? null);
 	let deviceAside = $state<string[]>([]);
-	// Set-aside has the same shape as a pin: paint the reader's judgment, then let the
-	// server's list settle it. A read that has not caught up must not undo it.
-	const asideQueue = new IntentQueue();
 
 	$effect(() => {
 		const key = noteKey;
 		const user = userId;
-		asideQueue.reset();
 		if (!key || !user) {
 			deviceAside = [];
 			return;
@@ -128,27 +123,18 @@
 		deviceAside = readAsideIds(user, key, localStorage);
 	});
 
-	const asideServer = $derived(activeId ? (kept?.aside ?? []) : deviceAside);
-	const asideIds = $derived(withPending(asideServer, asideQueue.intents));
-	$effect(() => asideQueue.settle(asideServer));
+	const shownAside = $derived(activeId ? asideIds : deviceAside);
 
 	function asideToggle(id: string): void {
-		asideQueue.ask(id, intentFor(asideIds.includes(id)), sendAside);
+		if (activeId) {
+			onToggleAside?.(id);
+			return;
+		}
+		persistDeviceAside(shownAside.includes(id) ? shownAside.filter((value) => value !== id) : [...shownAside, id]);
 	}
 	function asideClear(id: string): void {
-		if (asideIds.includes(id)) asideToggle(id);
+		if (shownAside.includes(id)) asideToggle(id);
 	}
-	/** A device-only note has no server row, so its stored list is the answer. */
-	async function sendAside(id: string, intent: MemberIntent): Promise<boolean> {
-		if (!activeId) {
-			persistDeviceAside(asideIds);
-			return true;
-		}
-		const ok = intent === 'add' ? await setAside(activeId, id) : await clearAside(activeId, id);
-		if (ok) onChanged?.();
-		return ok;
-	}
-	/** The stored list already holds the intent, so `settle` clears it on the next read. */
 	function persistDeviceAside(next: string[]) {
 		const key = noteKey;
 		const user = userId;
@@ -255,7 +241,7 @@
 	{:else if problem}
 		<div role="status"><p class="empty-copy">{problem}</p>{#if onRetry}<button class="quiet" onclick={onRetry}>Retry kept reading</button>{/if}</div>
 	{:else if kept && (kept.marks.length > 0 || kept.sources.length > 0)}
-		<NotebookComments {noteKey} {kept} {readingContext} onRead={read} {onKeepMark} {onReleaseMark} asideIds={asideIds} onAside={asideToggle} onAsidePinned={asideClear} {onFind} />
+		<NotebookComments {noteKey} {kept} {readingContext} onRead={read} {onTogglePin} {pinnedPending} asideIds={shownAside} onAside={asideToggle} onAsidePinned={asideClear} {onFind} />
 	{:else}
 		<p class="empty-copy">Nothing kept yet. Keep a passage from the reading and it waits here.</p>
 	{/if}

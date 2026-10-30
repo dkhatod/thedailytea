@@ -56,7 +56,7 @@ describe('the notebook surface', () => {
 				onCreate: noop,
 				onDelete: noop,
 				onChange: noop,
-				onReleaseMark: async () => true
+				onTogglePin: noop
 			}
 		}).body;
 

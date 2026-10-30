@@ -34,6 +34,11 @@ Quality is an acceptance requirement, not later cleanup.
   tests do not prove either.
 - import-linter checks Python boundaries. Check frontend component and state
   boundaries yourself.
+- **Snappiness comes from architecture, not micro-optimisation.** Give each piece
+  of async state one owner (the read, the reader's unconfirmed intent, and the
+  ordering between them). Split ownership is where a stale read wins. Measure the
+  work one interaction causes before optimising it, and treat a regression in
+  responsiveness as a bug with evidence, not taste.
 
 ## Product design quality
 - Aim for high-end Apple-like polish with Notion-like coziness and

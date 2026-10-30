@@ -9,10 +9,11 @@
 	import { onMount, untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { readReadingContext, type ReadingContext } from '../../lib/notes/readingContext';
-	import { loadKept, keepMark, unkeepMark, keepSource, unkeepSource } from '../../lib/api/notes';
+	import { loadKept, keepMark, unkeepMark, keepSource, unkeepSource, setAside, clearAside } from '../../lib/api/notes';
 	import type { KeptMaterial } from '../../lib/api/notes';
 	import { loadSource } from '../../lib/api/itemVersions';
 	import { keptByNote, once, sourceByIdentity } from '../../lib/notes/readingCache';
+	import { ReadingController } from '../../lib/notes/readingController.svelte';
 	import NotebookPanel from '../../lib/notes/NotebookSurface.svelte';
 	// The study's own stylesheet: the notebook's design lives there, and a second
 	// copy of it would drift the moment either changed.
@@ -49,14 +50,15 @@
 	);
 
 	let activeKey = $state<string | null>(null);
-	let kept = $state<KeptMaterial | null>(null);
-	// Which note `kept` describes. A mutation invalidates the cache, so a refresh can
-	// start with nothing cached; this lets it tell "no data at all" (show a skeleton)
-	// from "revalidating after a pin" (keep the last reading on screen).
-	let keptFor = $state<string | null>(null);
-	let keptLoading = $state(false);
-	let keptProblem = $state<string | null>(null);
-	let keptRevision = $state(0);
+	// One owner for the note's kept reading and the reader's unconfirmed intents
+	// (ADR-0031): the page renders what it says, and nothing else writes it.
+	const reading = new ReadingController({
+		loadKept: (id) => loadKept(id),
+		keepMark: (id, highlightId) => keepMark(id, highlightId),
+		unkeepMark: (id, highlightId) => unkeepMark(id, highlightId),
+		setAside: (id, highlightId) => setAside(id, highlightId),
+		clearAside: (id, highlightId) => clearAside(id, highlightId)
+	});
 	const selectedServerId = $derived(store.notes.find((row) => row.key === activeKey)?.id ?? null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let navigationNotice = $state('');
@@ -91,53 +93,12 @@
 		if (activeKey === null || !keys.includes(activeKey)) activeKey = keys[0];
 	});
 
-	// The kept material is a cloud round trip (100–250 ms). It is a session-cached,
-	// stale-while-revalidate read: the last-known material renders instantly and the
-	// server reconciles behind it, so switching notes feels local, not a reload.
+	// One owner (ADR-0031): `show` seeds the first paint from the session cache, orders
+	// every read behind the latest mutation, and keeps the last reading on screen while
+	// it reconciles. The page never writes kept state itself.
 	$effect(() => {
-		const key = activeKey;
-		const id = selectedServerId;
-		const revision = keptRevision;
-		let current = true;
-		const apply = (value: KeptMaterial | null, state: 'loading' | 'stale' | 'fresh'): void => {
-			if (!current || activeKey !== key || selectedServerId !== id || revision !== keptRevision) return;
-			if (state === 'loading') {
-				// A pin, attach, or release dropped the cache entry. Keep the material already
-				// on screen and revalidate behind it: flashing a skeleton over content the
-				// reader is looking at pulls them out of the flow, and remounting the margin
-				// would also throw away an in-flight optimistic pin.
-				const retained = untrack(() => (keptFor === id ? kept : null));
-				kept = retained;
-				keptFor = retained ? id : null;
-				keptLoading = retained === null;
-				keptProblem = null;
-			}
-			else if (state === 'stale') { kept = value; keptFor = value ? id : null; keptLoading = false; keptProblem = null; }
-			else {
-				keptLoading = false;
-				if (value !== null) { kept = value; keptFor = id; keptProblem = null; }
-				else {
-					const cached = id !== null ? keptByNote.get(id) : undefined;
-					kept = cached ?? null;
-					keptFor = cached ? id : null;
-					keptProblem = cached ? null : 'Kept reading could not be loaded. Your writing is unchanged.';
-				}
-			}
-		};
-		if (id === null) {
-			kept = null;
-			keptFor = null;
-			keptLoading = false;
-			keptProblem = null;
-			return () => { current = false; };
-		}
-		const hit = keptByNote.get(id);
-		apply(hit ?? null, hit === undefined ? 'loading' : 'stale');
-		void once(`kept:${id}`, keptByNote, () => loadKept(id), revision).then((fresh) => {
-			apply(fresh, 'fresh');
-			warmSources(fresh);
-		});
-		return () => { current = false; };
+		reading.show(selectedServerId);
+		warmSources(reading.kept);
 	});
 
 	/** Warm each attached source before the margin asks, so its comments appear with
@@ -156,7 +117,7 @@
 		void once(`kept:${id}`, keptByNote, () => loadKept(id)).then(warmSources);
 	}
 
-	function refreshKept(): void { keptRevision++; }
+	const refreshKept = (): void => reading.refresh();
 
 	$effect(() => () => clearTimeout(timer));
 
@@ -195,16 +156,6 @@
 		}
 	}
 
-	async function changePin(highlightId: string, release: boolean): Promise<boolean> {
-		const key = activeKey;
-		const id = selectedServerId;
-		if (!id) return false;
-		const changed = await (release ? unkeepMark(id, highlightId) : keepMark(id, highlightId));
-		if (activeKey !== key || selectedServerId !== id) return false;
-		if (changed) refreshKept();
-		return changed;
-	}
-
 	async function attachSource(itemId: string): Promise<boolean> {
 		const key = activeKey;
 		const id = selectedServerId;
@@ -223,7 +174,7 @@
 		const released = await unkeepSource(id, itemId);
 		if (activeKey !== key || selectedServerId !== id) return;
 		if (released) refreshKept();
-		else keptProblem = 'The source was not released. Your kept reading is unchanged.';
+		else reading.say('The source was not released. Your kept reading is unchanged.');
 	}
 </script>
 
@@ -240,11 +191,15 @@
 	{preferences}
 	notes={store.notes}
 	activeKey={activeKey}
-	kept={kept}
-	{keptLoading}
-	{keptProblem}
+	kept={reading.kept}
+	keptLoading={reading.loading}
+	keptProblem={reading.problem}
+	asideIds={reading.setAside}
+	pinnedPending={[...reading.pins.inFlight]}
 	onRetryKept={refreshKept}
 	onKeptChange={refreshKept}
+	onTogglePin={(id) => reading.togglePin(id)}
+	onToggleAside={(id) => reading.toggleAside(id)}
 	loading={store.loading}
 	unreachable={store.unreachable}
 	onSelect={select}
@@ -252,8 +207,6 @@
 	onDelete={remove}
 	onChange={change}
 	onTitleDirtyChange={(dirty) => { titleDirty = dirty; if (!dirty && navigationNotice.startsWith('Finish or cancel')) navigationNotice = ''; }}
-	onKeepMark={(id) => changePin(id, false)}
-	onReleaseMark={(id) => changePin(id, true)}
 	onReleaseSource={releaseSource}
 	onKeepSource={attachSource}
 	onPrefetchNote={prefetchKept}

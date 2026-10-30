@@ -58,8 +58,13 @@
 		onDelete: (key: string) => void;
 		onChange: (key: string, patch: { title?: string; body?: string; properties?: Record<string, unknown>[] }) => void;
 		onTitleDirtyChange?: (dirty: boolean) => void;
-		onKeepMark?: (highlightId: string) => Promise<boolean>;
-		onReleaseMark?: (highlightId: string) => Promise<boolean>;
+		/** Paint a pin, or drop it. One call: the reader's intent, not a request. */
+		onTogglePin?: (highlightId: string) => void;
+		/** Highlights this note has set aside, as one owner sees them. */
+		asideIds?: string[];
+		onToggleAside?: (highlightId: string) => void;
+		/** Marks with a mutation out, for a quiet aria-busy. */
+		pinnedPending?: string[];
 		onReleaseSource?: (itemId: string) => void;
 		onKeepSource?: (itemId: string) => Promise<boolean>;
 		/** Warm a note's kept material before the reader opens it. */
@@ -84,8 +89,10 @@
 		onDelete,
 		onChange,
 		onTitleDirtyChange,
-		onKeepMark,
-		onReleaseMark,
+		onTogglePin,
+		asideIds = [],
+		onToggleAside,
+		pinnedPending = [],
 		onReleaseSource,
 		onKeepSource,
 		onPrefetchNote
@@ -805,7 +812,7 @@
 				onpointerdown={startDrag}
 			></div>
 			{#key preferences.userId}
-				<NotebookMargin bind:this={margin} noteKey={activeKey} {readingContext} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onKeepMark} {onReleaseMark} {onReleaseSource} {onKeepSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} onFind={findNotesKeeping} />
+				<NotebookMargin bind:this={margin} noteKey={activeKey} {readingContext} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onTogglePin} {asideIds} {onToggleAside} {pinnedPending} {onReleaseSource} {onKeepSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} onFind={findNotesKeeping} />
 			{/key}
 		</aside>
 	</div>

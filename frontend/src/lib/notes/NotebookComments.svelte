@@ -5,20 +5,20 @@
 	import { loadSource, type SourceIdentity } from '../api/itemVersions';
 	import { loadMarksResult } from '../api/highlights';
 	import { sourceByIdentity, marksByVersion, swr } from './readingCache';
-	import { intentFor, withPending, type MemberIntent } from './pendingSet';
-	import { IntentQueue } from './intentQueue.svelte';
 	import type { Mark } from '../reader/marks';
 	import type { StudyMark } from '../studies/notebook/fixtures';
 	import CaptureCard from '../studies/notebook/CaptureCard.svelte';
 	import MarksList from '../studies/notebook/MarksList.svelte';
 
-	let { noteKey, kept, onRead, onKeepMark, onReleaseMark, asideIds, onAside, onAsidePinned, onFind, readingContext = null }: {
+	let { noteKey, kept, onRead, onTogglePin, pinnedPending = [], asideIds, onAside, onAsidePinned, onFind, readingContext = null }: {
 		noteKey: string | null;
 		kept: KeptMaterial;
 		readingContext?: ReadingContext | null;
 		onRead: (identity: SourceIdentity) => void;
-		onKeepMark?: (id: string) => Promise<boolean>;
-		onReleaseMark?: (id: string) => Promise<boolean>;
+		/** Paint a pin, or drop it. One call: the reader's intent, not a request. */
+		onTogglePin?: (id: string) => void;
+		/** Marks with a mutation out, for a quiet aria-busy. */
+		pinnedPending?: string[];
 		/** Set-aside judgments, owned by the margin (device storage). */
 		asideIds: string[];
 		onAside?: (id: string) => void;
@@ -32,17 +32,12 @@
 	type Result = { key: string | null; sources: Source[]; marks: StudyMark[]; failures: string[] };
 	let result = $state.raw<Result | null>(null);
 	let revision = $state(0);
-	let mutationProblem = $state('');
 	const ready = $derived(result?.key === noteKey ? result : null);
 	const byId = $derived(new Map((ready?.marks ?? []).map((mark) => [mark.id, mark])));
-	// The reader's unconfirmed pin intents. The server's list is the base; these are the
-	// reader's last word, and only a read the server has already applied clears them.
-	const queue = new IntentQueue(() => {
-		mutationProblem = 'The pin was not changed. Your kept reading is unchanged. Try again.';
-	});
-	const serverIds = $derived(kept.marks.map((mark) => mark.highlightId));
-	const pinnedIds = $derived(withPending(serverIds, queue.intents));
-	const pendingIds = $derived([...queue.inFlight]);
+	// `kept` is already (server list + the reader's unconfirmed pins), folded by the one
+	// owner that also orders the reads (ADR-0031). This component only draws it.
+	const pinnedIds = $derived(kept.marks.map((mark) => mark.highlightId));
+	const pendingIds = $derived(pinnedPending);
 	const pinned = $derived.by(() => {
 		const rows = kept.marks.filter((mark) => pinnedIds.includes(mark.highlightId));
 		const seen = new Set(rows.map((row) => row.highlightId));
@@ -56,10 +51,6 @@
 	const count = $derived((ready?.marks ?? []).filter((mark) => mark.note && (pinnedIds.includes(mark.id) || ready?.sources.some((source) => source.id === mark.sourceId))).length);
 	const incomplete = $derived(!!ready?.failures.length || pinnedIds.some((id) => !byId.has(id)));
 
-	// A pin settles when the server list agrees with it. A read that has not caught up
-	// yet must not clear it, or the row would flip back under the reader's finger.
-	$effect(() => queue.settle(serverIds));
-
 	$effect(() => {
 		const material = kept;
 		const key = noteKey;
@@ -71,8 +62,6 @@
 		// loading state and pull the reader out of the flow.
 		if (untrack(() => result?.key) !== key) {
 			result = null;
-			mutationProblem = '';
-			queue.reset();
 		}
 		// An attached latest version and a historical pin can name the same version.
 		// One request per version in this load; never borrow another note's cache.
@@ -138,19 +127,10 @@
 		};
 	}
 
-	/** What the reader asked for; painted now, sent by the queue. */
+	/** The owner paints and sends; a pin that lands clears the mark's judgment. */
 	function togglePin(id: string): void {
-		mutationProblem = '';
-		queue.ask(id, intentFor(pinnedIds.includes(id)), sendPin);
-	}
-
-	/** One request for one intent. A note switch makes the answer irrelevant. */
-	async function sendPin(id: string, intent: MemberIntent): Promise<boolean> {
-		const key = noteKey;
-		const changed = await (intent === 'remove' ? onReleaseMark?.(id) : onKeepMark?.(id));
-		if (noteKey !== key) return true;
-		if (changed && intent === 'add') onAsidePinned?.(id);
-		return changed ?? false;
+		if (!pinnedIds.includes(id)) onAsidePinned?.(id);
+		onTogglePin?.(id);
 	}
 
 	function inspect(mark: StudyMark, title: string) {
@@ -167,7 +147,6 @@
 	</div>
 {:else}
 	<p class="comments-count" role="status">{count} {incomplete ? 'loaded ' : ''}{count === 1 ? 'comment' : 'comments'}</p>
-	{#if mutationProblem}<p class="empty-copy" role="status">{mutationProblem}</p>{/if}
 	{#if ready.failures.length}
 		<div class="comment-problems">
 			{#each ready.failures as title, i (i)}<p class="empty-copy" role="status">Comments from {title} could not be loaded. Other reading is unchanged.</p>{/each}
@@ -180,7 +159,7 @@
 		<p class="pinned-heading">Pinned for this note</p>
 		{#each pinned as entry (entry.highlightId)}
 			{@const mark = byId.get(entry.highlightId) ?? { id: entry.highlightId, sourceId: entry.itemVersionId, blockIndex: entry.blockIndex, startOffset: 0, endOffset: entry.quote.length, quote: entry.quote, colour: entry.colour, note: null }}
-			<CaptureCard {mark} sourceTitle={entry.itemTitle ?? 'A story'} inspectLabel="Read passage from {entry.itemTitle ?? 'A story'}" kept pinned busy={queue.inFlight.has(mark.id)} onKeep={() => togglePin(mark.id)} onFind={onFind ? () => onFind(mark.id) : undefined} onInspect={() => inspect(mark, entry.itemTitle ?? 'A story')} />
+			<CaptureCard {mark} sourceTitle={entry.itemTitle ?? 'A story'} inspectLabel="Read passage from {entry.itemTitle ?? 'A story'}" kept pinned busy={pendingIds.includes(mark.id)} onKeep={() => togglePin(mark.id)} onFind={onFind ? () => onFind(mark.id) : undefined} onInspect={() => inspect(mark, entry.itemTitle ?? 'A story')} />
 			{#if ready && !byId.has(entry.highlightId)}<p class="empty-copy" role="status">Annotation details are unavailable. Your kept passage is unchanged.</p>{/if}
 		{/each}
 	</section>
