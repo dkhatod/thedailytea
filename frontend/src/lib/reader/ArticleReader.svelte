@@ -338,6 +338,7 @@
 	async function savePendingNote() {
 		const chosen = pendingNote;
 		if (!chosen) return;
+		const scrollTop = surface?.scrollTop;
 		const text = noteText.trim();
 		if (text === '') {
 			noteField?.focus();
@@ -358,6 +359,9 @@
 		}
 		pendingNote = null;
 		noteText = '';
+		await tick();
+		await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+		if (surface && scrollTop !== undefined) surface.scrollTop = scrollTop;
 		status = annotationStudy ? 'Comment saved.' : 'Note saved.';
 	}
 
@@ -1321,15 +1325,53 @@
 	.inline-notes { position: absolute; top: 0; left: calc(100% + 22px); width: 264px; }
 	/* Same card as the notebook margin, so a comment reads the same in both. */
 	.card-slot.inline-note { position: absolute; left: 0; width: 100%; }
-	.composer { padding: 13px 14px; border: 1px solid var(--r-line); border-radius: 10px; background: var(--r-bg); }
-	.composer textarea { width: 100%; margin-top: 8px; padding: 7px 9px; border: 1px solid var(--r-line); border-radius: 8px; background: var(--r-bg); color: var(--r-fg); font: 12.5px/1.6 system-ui, sans-serif; resize: none; overflow: hidden; box-sizing: border-box; }
+	.composer,
+	.inline-composer {
+		box-sizing: border-box;
+		padding: 14px;
+		border: 1px solid var(--r-line);
+		border-radius: 12px;
+		background: var(--r-note);
+		box-shadow: 0 8px 24px rgb(20 15 10 / 0.08);
+	}
+	.composer textarea,
+	.inline-composer textarea {
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+		min-height: 68px;
+		margin: 0;
+		padding: 10px 12px;
+		border: 1px solid var(--r-line);
+		border-radius: 9px;
+		background: var(--r-bg);
+		color: var(--r-fg);
+		font: 13px/1.55 system-ui, sans-serif;
+		resize: none;
+	}
+	.composer textarea:focus-visible,
+	.inline-composer textarea:focus-visible {
+		border-color: var(--r-accent);
+		outline: 2px solid color-mix(in srgb, var(--r-accent) 28%, transparent);
+		outline-offset: 1px;
+	}
+	.composer blockquote,
+	.inline-composer blockquote {
+		margin: 0 0 10px;
+		padding-left: 10px;
+		border-left: 2px solid var(--r-accent);
+		color: var(--r-muted);
+	}
+	.composer .note-actions,
+	.inline-composer .note-actions { margin-top: 11px; }
+	.composer .note-actions button,
+	.inline-composer .note-actions button { height: 32px; padding-inline: 12px; font-size: 12px; }
 	.below-comments { display: grid; gap: 12px; margin: 34px 0 0; padding-top: 20px; border-top: 1px solid var(--r-line); }
 	.inline-notes-head.static { position: static; margin: 0 0 -2px; }
 	.inline-notes-head { position: absolute; top: 0; left: 0; margin: 0; color: var(--r-muted); font: 11px/1.4 system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
 	.inline-notes-head span { margin-left: 4px; }
 	.card-slot.active-comment > :global(.comment-card) { border-color: var(--r-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--r-accent) 30%, transparent); }
-	.below-comments blockquote, .inline-composer blockquote { margin: 0 0 7px; padding-right: 0; font: italic 12.5px/1.5 'Source Serif 4', Georgia, serif; color: var(--r-muted); }
-	.inline-composer textarea { margin-top: 0; }
+	.below-comments blockquote, .inline-composer blockquote { padding-right: 0; font: italic 13px/1.5 'Source Serif 4', Georgia, serif; }
 	.article-layout.notes-open {
 		grid-template-columns: minmax(0, 1fr) 350px;
 	}

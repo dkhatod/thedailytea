@@ -2741,6 +2741,8 @@ test('anchored production reader preserves annotation creation and removal seman
 	await expect(article.locator('mark[data-mark-id="mark-1"]')).toBeVisible();
 	await expect(article.locator('.inline-notes [data-comment-id="mark-1"]')).toBeVisible();
 	await page.screenshot({ path: testInfo.outputPath('anchored-desktop.png') });
+	await page.setViewportSize({ width: 676, height: 800 });
+	await expect(article.locator('.below-comments')).toBeVisible();
 	const mark = article.locator('mark[data-mark-id="mark-1"]');
 	expect(await mark.evaluate(element => {
 		const range = document.createRange(); range.selectNodeContents(element);
@@ -2749,13 +2751,20 @@ test('anchored production reader preserves annotation creation and removal seman
 	})).toBe(true);
 	await article.locator('[data-block-index="0"]').focus();
 	await page.keyboard.press('n');
+	const composer = article.locator('.below-comments .composer');
+	await expect(composer).toBeVisible();
+	expect(await composer.evaluate(element => getComputedStyle(element).borderRadius)).toBe('12px');
+	expect(await composer.evaluate(element => getComputedStyle(element).boxShadow)).not.toBe('none');
 	await article.getByRole('textbox', { name: 'Add comment' }).fill('Synthetic new comment');
+	await article.evaluate(element => { element.scrollTop = Math.floor(element.scrollHeight / 3); });
+	const scrollBeforeSave = await article.evaluate(element => element.scrollTop);
 	const created = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/api/highlights/'));
-	await article.getByRole('button', { name: 'Save comment' }).click();
+	await article.getByRole('button', { name: 'Save comment' }).evaluate(button => (button as HTMLButtonElement).click());
 	const response = await created;
 	expect(response.request().postDataJSON().colour).toBe('amber');
 	const card = article.locator('[data-comment-id]').filter({ hasText: 'Synthetic new comment' });
 	await expect(card).toBeVisible();
+	await expect.poll(() => article.evaluate(element => element.scrollTop)).toBe(scrollBeforeSave);
 	const deleted = page.waitForResponse(result => result.request().method() === 'DELETE' && result.url().includes('/api/highlights/'));
 	await card.getByRole('button', { name: 'Remove highlight and comment' }).click();
 	await deleted;
