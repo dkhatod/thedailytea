@@ -122,7 +122,9 @@ export function matchesQuery(note: StudyNote, query: string): boolean {
 	return !parsed.error && matchesTerms(note, parsed.terms);
 }
 
-function normalise(value: string): string {
+/** The comparison key for titles. Exported so an index and `sameTitle` cannot
+ *  disagree about what counts as the same title. */
+export function normalise(value: string): string {
 	return value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 }
 

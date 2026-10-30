@@ -24,7 +24,7 @@
 	<button class="capture-quote" aria-label={inspectLabel ?? `Read the passage “${mark.quote}”`} title="Read the passage" onclick={onInspect}>“{mark.quote}”</button>
 	{#if showComment && mark.note}<p class="capture-note">{#each mark.note.split('\n\n') as paragraph, i (i)}<span>{paragraph}</span>{/each}</p>{/if}
 	<div class="capture-actions">
-		<button class={{ kept }} disabled={busy} aria-busy={busy} aria-pressed={kept} aria-label={kept ? 'Unpin' : 'Pin for this note'} title={kept ? 'Unpin' : 'Pin for this note'} onclick={onKeep}>
+		<button class={{ kept }} aria-busy={busy} aria-pressed={kept} aria-label={kept ? 'Unpin' : 'Pin for this note'} title={kept ? 'Unpin' : 'Pin for this note'} onclick={onKeep}>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 5.5 3 3V15H7v-2.5l3-3zM12 15v5" /></svg>
 		</button>
 		{#if onSetAside}<button class="set-aside-action" aria-pressed={setAside} aria-label={setAside ? 'Bring back' : 'Set aside'} title={setAside ? 'Bring back into the list' : 'Set aside'} onclick={onSetAside}>

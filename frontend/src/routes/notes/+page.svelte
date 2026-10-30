@@ -133,7 +133,7 @@
 		}
 		const hit = keptByNote.get(id);
 		apply(hit ?? null, hit === undefined ? 'loading' : 'stale');
-		void once(`kept:${id}`, keptByNote, () => loadKept(id)).then((fresh) => {
+		void once(`kept:${id}`, keptByNote, () => loadKept(id), revision).then((fresh) => {
 			apply(fresh, 'fresh');
 			warmSources(fresh);
 		});

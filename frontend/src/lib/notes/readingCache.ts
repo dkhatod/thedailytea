@@ -25,32 +25,48 @@ export const sourceByIdentity = new Map<string, NotebookSource>();
 /** The marks under a version, by version id. */
 export const marksByVersion = new Map<string, Mark[]>();
 
-/** One in-flight read per key: concurrent callers share a single cloud round trip. */
+/** One in-flight read per key and fence: concurrent callers share a single cloud
+ *  round trip. */
 const inflight = new Map<string, Promise<unknown>>();
+/** The newest fence issued per key, so a superseded read cannot write the cache. */
+const newest = new Map<string, number>();
 
 /**
  * A deduplicated read. The first caller fires the fetch; callers for the same key
  * that arrive before it settles join the same promise instead of firing another
  * round trip. A non-`null` result is stored; `null` (the server did not answer) is
  * not cached, so the previous value stays authoritative.
+ *
+ * `fence` orders reads against mutations. Pass a monotonic token for the resource
+ * (a mutation revision) and a read issued before a mutation can neither join nor
+ * overwrite a read issued after it: without this, a refresh still in flight from
+ * before a pin can land after the unpin that followed and resurrect the pin. A
+ * superseded read returns the value already cached rather than a stale snapshot.
  */
 export function once<T>(
 	key: string,
 	cache: Map<string, T>,
-	fetcher: () => Promise<T | null>
+	fetcher: () => Promise<T | null>,
+	fence = 0
 ): Promise<T | null> {
-	const existing = inflight.get(key);
+	const newestFence = newest.get(key);
+	if (newestFence !== undefined && fence < newestFence) return Promise.resolve(cache.get(key) ?? null);
+	newest.set(key, fence);
+	const request = `${key}\u0000${fence}`;
+	const existing = inflight.get(request);
 	if (existing) return existing as Promise<T | null>;
 	const job = (async () => {
 		try {
 			const fresh = await fetcher();
-			if (fresh !== null) cache.set(key, fresh);
+			// A newer fence was issued while this one was in flight: the answer describes
+			// state the reader has already moved past.
+			if (fresh !== null && (newest.get(key) ?? fence) <= fence) cache.set(key, fresh);
 			return fresh;
 		} finally {
-			inflight.delete(key);
+			inflight.delete(request);
 		}
 	})();
-	inflight.set(key, job);
+	inflight.set(request, job);
 	return job;
 }
 

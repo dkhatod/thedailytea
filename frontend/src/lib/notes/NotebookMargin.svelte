@@ -12,6 +12,8 @@
 	import { asStudyNote } from './adapter';
 	import { readAsideIds, writeAsideIds } from './aside';
 	import { clearAside, setAside } from '../api/notes';
+	import { intentFor, withPending, type MemberIntent } from './pendingSet';
+	import { IntentQueue } from './intentQueue.svelte';
 	import { emptySourceDraft, type SourceDraft } from '../studies/notebook/sourceDraft';
 
 	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, loading = false, problem = null, onRetry, onClose, onKeepMark, onReleaseMark, onReleaseSource, onKeepSource, onChanged, userId = null, onPopOut, onFind, readingContext = null }: {
@@ -111,46 +113,42 @@
 	// server row to hold it, so it stays local.
 	const activeId = $derived(notes.find((note) => note.key === noteKey)?.id ?? null);
 	let deviceAside = $state<string[]>([]);
-	// An optimistic answer, shown until the server's kept read lands.
-	let pendingAside = $state<string[] | null>(null);
+	// Set-aside has the same shape as a pin: paint the reader's judgment, then let the
+	// server's list settle it. A read that has not caught up must not undo it.
+	const asideQueue = new IntentQueue();
 
 	$effect(() => {
 		const key = noteKey;
 		const user = userId;
-		pendingAside = null;
+		asideQueue.reset();
 		if (!key || !user) {
 			deviceAside = [];
 			return;
 		}
 		deviceAside = readAsideIds(user, key, localStorage);
 	});
-	// A refreshed kept read is the server's answer; let it win over the optimistic one.
-	$effect(() => {
-		kept;
-		pendingAside = null;
-	});
 
-	const asideIds = $derived(pendingAside ?? (activeId ? (kept?.aside ?? []) : deviceAside));
+	const asideServer = $derived(activeId ? (kept?.aside ?? []) : deviceAside);
+	const asideIds = $derived(withPending(asideServer, asideQueue.intents));
+	$effect(() => asideQueue.settle(asideServer));
 
-	async function asideToggle(id: string) {
-		const next = asideIds.includes(id) ? asideIds.filter((value) => value !== id) : [...asideIds, id];
+	function asideToggle(id: string): void {
+		asideQueue.ask(id, intentFor(asideIds.includes(id)), sendAside);
+	}
+	function asideClear(id: string): void {
+		if (asideIds.includes(id)) asideToggle(id);
+	}
+	/** A device-only note has no server row, so its stored list is the answer. */
+	async function sendAside(id: string, intent: MemberIntent): Promise<boolean> {
 		if (!activeId) {
-			persistDeviceAside(next);
-			return;
+			persistDeviceAside(asideIds);
+			return true;
 		}
-		pendingAside = next;
-		const ok = next.includes(id) ? await setAside(activeId, id) : await clearAside(activeId, id);
-		// Fail small: keep the reader's view, but do not pretend the server agreed.
-		if (!ok) {
-			pendingAside = null;
-			return;
-		}
-		onChanged?.();
+		const ok = intent === 'add' ? await setAside(activeId, id) : await clearAside(activeId, id);
+		if (ok) onChanged?.();
+		return ok;
 	}
-	function asideClear(id: string) {
-		if (!asideIds.includes(id)) return;
-		void asideToggle(id);
-	}
+	/** The stored list already holds the intent, so `settle` clears it on the next read. */
 	function persistDeviceAside(next: string[]) {
 		const key = noteKey;
 		const user = userId;

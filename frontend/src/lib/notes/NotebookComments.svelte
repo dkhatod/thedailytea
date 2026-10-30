@@ -5,6 +5,8 @@
 	import { loadSource, type SourceIdentity } from '../api/itemVersions';
 	import { loadMarksResult } from '../api/highlights';
 	import { sourceByIdentity, marksByVersion, swr } from './readingCache';
+	import { intentFor, withPending, type MemberIntent } from './pendingSet';
+	import { IntentQueue } from './intentQueue.svelte';
 	import type { Mark } from '../reader/marks';
 	import type { StudyMark } from '../studies/notebook/fixtures';
 	import CaptureCard from '../studies/notebook/CaptureCard.svelte';
@@ -31,24 +33,32 @@
 	let result = $state.raw<Result | null>(null);
 	let revision = $state(0);
 	let mutationProblem = $state('');
-	let busy = $state<Record<string, boolean>>({});
 	const ready = $derived(result?.key === noteKey ? result : null);
 	const byId = $derived(new Map((ready?.marks ?? []).map((mark) => [mark.id, mark])));
-	// A pin paints on click; the server reconciles behind it. Cleared when a fresh
-	// kept read arrives, so this overlay only ever covers one round trip.
-	let optimistic = $state.raw<KeptMark[] | null>(null);
-	const marks = $derived(optimistic ?? kept.marks);
-	const pinnedIds = $derived(marks.map((mark) => mark.highlightId));
-	const pending = $derived(Object.keys(busy).filter((id) => busy[id]));
-	const pinned = $derived(marks.filter((mark) => !byId.has(mark.highlightId) || !!byId.get(mark.highlightId)?.note));
-	const count = $derived((ready?.marks ?? []).filter((mark) => mark.note && (pinnedIds.includes(mark.id) || ready?.sources.some((source) => source.id === mark.sourceId))).length);
-	const incomplete = $derived(!!ready?.failures.length || marks.some((mark) => !byId.has(mark.highlightId)));
-
-	// The server's answer wins over the optimistic one.
-	$effect(() => {
-		kept;
-		optimistic = null;
+	// The reader's unconfirmed pin intents. The server's list is the base; these are the
+	// reader's last word, and only a read the server has already applied clears them.
+	const queue = new IntentQueue(() => {
+		mutationProblem = 'The pin was not changed. Your kept reading is unchanged. Try again.';
 	});
+	const serverIds = $derived(kept.marks.map((mark) => mark.highlightId));
+	const pinnedIds = $derived(withPending(serverIds, queue.intents));
+	const pendingIds = $derived([...queue.inFlight]);
+	const pinned = $derived.by(() => {
+		const rows = kept.marks.filter((mark) => pinnedIds.includes(mark.highlightId));
+		const seen = new Set(rows.map((row) => row.highlightId));
+		for (const id of pinnedIds) {
+			if (seen.has(id)) continue;
+			const built = keptMarkFor(id);
+			if (built) rows.push(built);
+		}
+		return rows;
+	});
+	const count = $derived((ready?.marks ?? []).filter((mark) => mark.note && (pinnedIds.includes(mark.id) || ready?.sources.some((source) => source.id === mark.sourceId))).length);
+	const incomplete = $derived(!!ready?.failures.length || pinnedIds.some((id) => !byId.has(id)));
+
+	// A pin settles when the server list agrees with it. A read that has not caught up
+	// yet must not clear it, or the row would flip back under the reader's finger.
+	$effect(() => queue.settle(serverIds));
 
 	$effect(() => {
 		const material = kept;
@@ -62,8 +72,7 @@
 		if (untrack(() => result?.key) !== key) {
 			result = null;
 			mutationProblem = '';
-			busy = {};
-			optimistic = null;
+			queue.reset();
 		}
 		// An attached latest version and a historical pin can name the same version.
 		// One request per version in this load; never borrow another note's cache.
@@ -129,24 +138,19 @@
 		};
 	}
 
-	async function togglePin(id: string) {
-		if (busy[id]) return;
-		const key = noteKey;
-		const release = pinnedIds.includes(id);
-		busy[id] = true;
+	/** What the reader asked for; painted now, sent by the queue. */
+	function togglePin(id: string): void {
 		mutationProblem = '';
-		const previous = optimistic;
-		// Paint the new list now; revert only if the server refuses it.
-		const built = release ? null : keptMarkFor(id);
-		if (release) optimistic = marks.filter((mark) => mark.highlightId !== id);
-		else if (built) optimistic = [...marks, built];
-		const changed = await (release ? onReleaseMark?.(id) : onKeepMark?.(id));
-		if (noteKey !== key) return;
-		busy[id] = false;
-		if (!changed) {
-			optimistic = previous;
-			mutationProblem = 'The pin was not changed. Your kept reading is unchanged. Try again.';
-		} else if (!release) onAsidePinned?.(id);
+		queue.ask(id, intentFor(pinnedIds.includes(id)), sendPin);
+	}
+
+	/** One request for one intent. A note switch makes the answer irrelevant. */
+	async function sendPin(id: string, intent: MemberIntent): Promise<boolean> {
+		const key = noteKey;
+		const changed = await (intent === 'remove' ? onReleaseMark?.(id) : onKeepMark?.(id));
+		if (noteKey !== key) return true;
+		if (changed && intent === 'add') onAsidePinned?.(id);
+		return changed ?? false;
 	}
 
 	function inspect(mark: StudyMark, title: string) {
@@ -176,13 +180,13 @@
 		<p class="pinned-heading">Pinned for this note</p>
 		{#each pinned as entry (entry.highlightId)}
 			{@const mark = byId.get(entry.highlightId) ?? { id: entry.highlightId, sourceId: entry.itemVersionId, blockIndex: entry.blockIndex, startOffset: 0, endOffset: entry.quote.length, quote: entry.quote, colour: entry.colour, note: null }}
-			<CaptureCard {mark} sourceTitle={entry.itemTitle ?? 'A story'} inspectLabel="Read passage from {entry.itemTitle ?? 'A story'}" kept pinned busy={busy[mark.id] === true} onKeep={() => togglePin(mark.id)} onFind={onFind ? () => onFind(mark.id) : undefined} onInspect={() => inspect(mark, entry.itemTitle ?? 'A story')} />
+			<CaptureCard {mark} sourceTitle={entry.itemTitle ?? 'A story'} inspectLabel="Read passage from {entry.itemTitle ?? 'A story'}" kept pinned busy={queue.inFlight.has(mark.id)} onKeep={() => togglePin(mark.id)} onFind={onFind ? () => onFind(mark.id) : undefined} onInspect={() => inspect(mark, entry.itemTitle ?? 'A story')} />
 			{#if ready && !byId.has(entry.highlightId)}<p class="empty-copy" role="status">Annotation details are unavailable. Your kept passage is unchanged.</p>{/if}
 		{/each}
 	</section>
 {/if}
 {#if ready?.sources.length}
-	<MarksList sources={ready.sources} marks={ready.marks} kept={pinnedIds} setAside={asideIds} {pending} onKeep={togglePin} onSetAside={onAside} {onFind} onInspect={(mark) => inspect(mark, ready?.sources.find((source) => source.id === mark.sourceId)?.title ?? 'A story')} onOpenArticle={(id) => onRead({ kind: 'version', id, title: ready?.sources.find((source) => source.id === id)?.title ?? 'A story' })} />
+	<MarksList sources={ready.sources} marks={ready.marks} kept={pinnedIds} setAside={asideIds} pending={pendingIds} onKeep={togglePin} onSetAside={onAside} {onFind} onInspect={(mark) => inspect(mark, ready?.sources.find((source) => source.id === mark.sourceId)?.title ?? 'A story')} onOpenArticle={(id) => onRead({ kind: 'version', id, title: ready?.sources.find((source) => source.id === id)?.title ?? 'A story' })} />
 {:else if ready && !kept.sources.length}
 	<p class="empty-copy">Add a source to browse its comments. Pinned material stays here.</p>
 {/if}
