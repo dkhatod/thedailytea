@@ -32,16 +32,13 @@ from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import TypedFailure
 from app.repositories.pool import PoolRepository
 from app.repositories.sources import SourceRepository
+from app.services.clock import utcnow
 
 logger = logging.getLogger("app.ingest")
 
 # `content_hash_version` on item_versions: bump when STABLE_FIELDS changes.
 CONTENT_HASH_VERSION = 1
 _DETAIL_MAX = 200
-
-
-def _utcnow() -> dt.datetime:
-    return dt.datetime.now(dt.UTC)
 
 
 def _no_log(*_: object, **__: object) -> None:
@@ -55,7 +52,7 @@ class HostContext:
     http: httpx.AsyncClient
     state: Mapping[str, object] = field(default_factory=dict)
     log: Callable[..., None] = _no_log
-    now: Callable[[], dt.datetime] = _utcnow
+    now: Callable[[], dt.datetime] = utcnow
 
 
 @dataclass(frozen=True)
@@ -138,7 +135,7 @@ async def run_ingest(
     source_id: uuid.UUID,
     plugins: Mapping[str, LoadedPlugin],
     http: httpx.AsyncClient,
-    now: Callable[[], dt.datetime] = _utcnow,
+    now: Callable[[], dt.datetime] = utcnow,
     secrets_key: str | None = None,
 ) -> IngestResult:
     """Fetch one source and write what changed. The caller commits.
