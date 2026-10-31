@@ -4,7 +4,7 @@ title: "Add AllEvents as a source: city at creation, verify on add, weather pref
 owner: "Dhruv Khatod"
 branch: ""
 base: "bc6346acbf273df8e4b13c9e4c0cbe6f6dc77113"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-31"
@@ -137,7 +137,7 @@ reason; a passing one keeps it. The city is settable only at creation
   OpenAPI drift clean after `make docs-openapi`). No code changed since;
   gated with --skip-verify.
 - **Next action:** PR on request.
-- **PR:** (pending)
+- **PR:** https://github.com/dkhatod/thedailytea/pull/91
 - **Merge commit:** (pending)
 
 ## Verification
