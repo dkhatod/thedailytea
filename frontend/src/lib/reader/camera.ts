@@ -75,6 +75,11 @@ export function clampZoom(camera: Camera, fitScale: number, factor = ZOOM_FACTOR
 	return { ...camera, s: Math.min(max, Math.max(fitScale, camera.s)) };
 }
 
+/**
+ * Shift the camera offset by dx/dy. A positive delta moves the *page* up and
+ * left, so content follows a pointer that moves down and right only when the
+ * caller negates the pointer delta (see commands/camera.ts).
+ */
 export function panBy(camera: Camera, dx: number, dy: number): Camera {
 	return { x: camera.x + dx, y: camera.y + dy, s: camera.s };
 }
