@@ -2687,6 +2687,37 @@ test('read mode opens the note a [[link]] names', async ({ page, baseURL, reques
 	await expect(page.getByRole('button', { name: 'Edit note' })).toBeVisible();
 });
 
+test('a [[link]] in the live editor opens its note, unless the caret is inside it', async ({ page, baseURL, request }) => {
+	const headers = { cookie: 'tdt_session=x', 'content-type': 'application/json' };
+	await request.post(`${FAKE_API}/v1/notes`, {
+		headers,
+		data: { title: 'Attention needs an ending', body: 'Compare with [[Walking makes room for thought]].' }
+	});
+	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Walking makes room for thought' } });
+	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Open Attention needs an ending' }).click();
+
+	const editor = page.getByLabel('Markdown note');
+	// The caret sits at the top, so the link shows its label and takes the pointer.
+	const collapsed = editor.locator('.cm-wikilink.clickable');
+	await expect(collapsed).toHaveText('Walking makes room for thought');
+	await collapsed.click();
+	await expect(page.getByLabel('Note title')).toHaveValue('Walking makes room for thought');
+	// Writing stays writing: the target opens in the editor, not in read mode.
+	await expect(page.getByRole('button', { name: 'Read note' })).toBeVisible();
+
+	await page.getByRole('tab', { name: 'Attention needs an ending' }).click();
+	// Below the only line, then back into `[[…]]`: the source shows so it can be edited.
+	await editor.click();
+	await page.keyboard.press('ArrowLeft');
+	await page.keyboard.press('ArrowLeft');
+	const source = editor.locator('.cm-wikilink').filter({ hasText: 'Walking' }).first();
+	await expect(editor).toContainText('[[Walking makes room for thought]]');
+	await source.click();
+	await expect(page.getByLabel('Note title')).toHaveValue('Attention needs an ending');
+});
+
 test('a margin source opens in the full reader and returns with the writing intact', async ({ page, baseURL, request }) => {
 	await openCommentNotebook(page, baseURL, request);
 	const editor = page.getByLabel('Markdown note');

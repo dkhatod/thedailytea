@@ -21,7 +21,7 @@
 	import PropertiesEditor from '../studies/notebook/PropertiesEditor.svelte';
 	import TokenField from '../studies/notebook/TokenField.svelte';
 	import { rankForLink } from '../studies/notebook/model';
-	import { noteLink } from '../studies/notebook/noteLinks';
+	import { noteLink, resolveNoteLink } from '../studies/notebook/noteLinks';
 	import type { KeptMaterial } from '../api/notes';
 	import { loadKept } from '../api/notes';
 	import { keptByNote, once } from './readingCache';
@@ -509,6 +509,15 @@
 		};
 	}
 
+	/** A `[[link]]` clicked in the live editor opens the note it names, in the writing
+	 *  surface the reader is already in. A link that names no note is left alone. */
+	function followLink(link: string): boolean {
+		const note = resolveNoteLink(link, studyNotes);
+		if (!note) return false;
+		open(note.id, true);
+		return true;
+	}
+
 	async function insertLink(key: string): Promise<void> {
 		const target = notes.find((note) => note.key === key);
 		if (!wiki || !active || !target?.id) return;
@@ -792,6 +801,7 @@
 								value={active.body}
 								{sourceMode}
 								onChange={(value) => onChangeBody(active.key, value)}
+								onLinkClick={followLink}
 								onReady={(handle) => (editor = handle)}
 							/>
 						</div>

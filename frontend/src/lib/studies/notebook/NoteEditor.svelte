@@ -9,16 +9,19 @@
 		mouseSelectingField, setMouseSelecting
 	} from 'codemirror-live-markdown';
 	import { calloutPreview } from './calloutPreview';
-	import { collapsibleLinks } from './noteLinks';
+	import { collapsibleLinks, isEditing, noteLinkTokens } from './noteLinks';
 	import type { NoteEditorHandle } from './editorTypes';
 
-	let { noteId, value, sourceMode, onChange, onKeyDown, onReady }: {
+	let { noteId, value, sourceMode, onChange, onKeyDown, onReady, onLinkClick }: {
 		noteId: string;
 		value: string;
 		sourceMode: boolean;
 		onChange: (value: string, caret: number) => void;
 		onKeyDown?: (event: KeyboardEvent) => void;
 		onReady: (handle: NoteEditorHandle | undefined) => void;
+		/** Told with the raw `[[…]]` token when the reader clicks a link, and answers
+		 *  whether it went anywhere. Without it, a click always places the caret. */
+		onLinkClick?: (link: string) => boolean;
 	} = $props();
 
 	let host: HTMLDivElement;
@@ -30,25 +33,54 @@
 	// so it neither styles nor collapses a wikilink. Collapse a link to its label
 	// when the caret is outside it (as the package does for **bold**), and show the
 	// raw `[[id:…|label]]` source only while the reader is editing inside the token.
+	// Every state colours the whole token, brackets included, so one link reads as
+	// one link. In Markdown source the token stays raw: colour only.
 	function wikilinkDecorations(state: EditorState): DecorationSet {
 		const ranges: Range<Decoration>[] = [];
 		const text = state.doc.toString();
 		const selection = state.selection.main;
-		for (const link of collapsibleLinks(text, selection.from, selection.to)) {
+		// The package clears this facet in source mode; it is the one place that knows.
+		const live = state.facet(collapseOnSelectionFacet);
+		for (const link of noteLinkTokens(text)) {
+			if (!live || isEditing(link, selection.from, selection.to)) {
+				ranges.push(Decoration.mark({ class: 'cm-wikilink' }).range(link.start, link.end));
+				continue;
+			}
 			ranges.push(Decoration.replace({}).range(link.start, link.labelStart));
 			ranges.push(Decoration.replace({}).range(link.labelEnd, link.end));
 			if (link.labelEnd > link.labelStart) {
-				ranges.push(Decoration.mark({ class: 'cm-wikilink' }).range(link.labelStart, link.labelEnd));
+				ranges.push(Decoration.mark({ class: 'cm-wikilink clickable' }).range(link.labelStart, link.labelEnd));
 			}
 		}
 		return Decoration.set(ranges, true);
 	}
 	const wikilinkField = StateField.define<DecorationSet>({
 		create: (state) => wikilinkDecorations(state),
-		// Recompute on typing and on caret moves, so entering a link reveals its source.
-		update: (deco, tr) => (tr.docChanged || tr.selection ? wikilinkDecorations(tr.state) : deco),
+		// Recompute on typing and caret moves, so entering a link reveals its source,
+		// and when the writing mode changes what the token should look like.
+		update: (deco, tr) => (
+			tr.docChanged || tr.selection || tr.startState.facet(collapseOnSelectionFacet) !== tr.state.facet(collapseOnSelectionFacet)
+				? wikilinkDecorations(tr.state)
+				: deco
+		),
 		provide: (field) => EditorView.decorations.from(field)
 	});
+
+	/** The `[[…]]` token under the pointer, but only while it reads as a link. A
+	 *  click inside raw source must place the caret, so the reader can still edit it. */
+	function linkAt(event: MouseEvent, editor: EditorView): string | undefined {
+		if (event.detail > 1 || !editor.state.facet(collapseOnSelectionFacet)) return undefined;
+		const position = editor.posAtCoords({ x: event.clientX, y: event.clientY });
+		if (position === null) return undefined;
+		const text = editor.state.doc.toString();
+		const selection = editor.state.selection.main;
+		// Only the label is on screen, so a click can only land on it: a click past the
+		// token must place the caret, not open a link the reader did not point at.
+		const hit = collapsibleLinks(text, selection.from, selection.to).find(
+			(link) => position >= link.labelStart && position <= link.labelEnd
+		);
+		return hit ? text.slice(hit.start, hit.end) : undefined;
+	}
 
 	const preview = new Compartment();
 	// Tab-lifetime only: state (including undo) never crosses component/SSR boundaries.
@@ -66,7 +98,17 @@
 			preview.of(sourceMode ? [] : previewExtensions),
 			EditorView.domEventHandlers({
 				keydown(event) { onKeyDown?.(event); return event.defaultPrevented; },
-				mousedown(_event, editor) { editor.dispatch({ effects: setMouseSelecting.of(true) }); }
+				mousedown(event, editor) {
+					const link = event.button === 0 && onLinkClick ? linkAt(event, editor) : undefined;
+					// Follow the link instead of moving the caret into it. A token that goes
+					// nowhere leaves the click to the editor, as any other text would.
+					if (link && onLinkClick?.(link)) {
+						event.preventDefault();
+						return true;
+					}
+					editor.dispatch({ effects: setMouseSelecting.of(true) });
+					return false;
+				}
 			}),
 			EditorView.updateListener.of((update) => {
 				if (!syncing && (update.docChanged || update.selectionSet)) {

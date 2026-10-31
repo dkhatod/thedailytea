@@ -116,14 +116,20 @@
 </script>
 
 <div class="saved-source">
-	<div class="source-navigation"><button class="quiet" onclick={onClose}>{backLabel}</button></div>
+	{#if loading || loadProblem}
+		<!-- The reader's own back button arrives with the article, so the loading and
+		     error states need a way out of their own. -->
+		<div class="source-navigation"><button type="button" class="back" aria-label={backLabel} title={backLabel} onclick={onClose}>
+			<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3.5 4.5 8l5 4.5" /></svg>
+		</button></div>
+	{/if}
 	{#if loading}<p class="source-message" role="status">Loading saved source…</p>
 	{:else if loadProblem}<div class="source-message" role="status"><p>{loadProblem}</p><button class="quiet" onclick={() => revision++}>Retry source</button></div>
 	{:else if source && draft}
 		{#key source.id}
 			{@const target = source}
 			<div class="source-reader-host">
-				<SourceReader source={{ id: target.id, item: target.item }} {draft} marks={visibleMarks.map((mark) => ({ ...mark, sourceId: target.id }))} focusBlock={identity.blockIndex} onCreate={create} onChangeNote={changeNote} onDelete={remove} deleteLabel="Delete annotation" {onClose} onPopOut={onPopOut} />
+				<SourceReader source={{ id: target.id, item: target.item }} {draft} marks={visibleMarks.map((mark) => ({ ...mark, sourceId: target.id }))} focusBlock={identity.blockIndex} onCreate={create} onChangeNote={changeNote} onDelete={remove} deleteLabel="Delete annotation" {onClose} {backLabel} onPopOut={onPopOut} />
 			</div>
 		{/key}
 	{/if}
@@ -131,7 +137,11 @@
 
 <style>
 	.saved-source { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-	.source-navigation { padding: 8px 12px; border-bottom: 1px solid var(--n-line); }
+	.source-navigation { padding: 8px 12px 0; }
+	.back { display: grid; place-items: center; min-width: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--n-muted); cursor: pointer; }
+	.back:hover { background: var(--n-soft); }
+	.back svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 	.source-message { padding: 12px 18px; color: var(--n-muted); font: 12px/1.6 system-ui, sans-serif; }
 	.source-reader-host { flex: 1; min-height: 0; overflow: hidden; }
+	@media (hover: none), (pointer: coarse) { .back { min-width: 44px; min-height: 44px; } }
 </style>

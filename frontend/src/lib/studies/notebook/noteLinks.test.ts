@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backlinks, collapsibleLinks, noteLink, resolveNoteLink, retargetLinks } from './noteLinks';
+import { backlinks, collapsibleLinks, isEditing, noteLink, noteLinkTokens, resolveNoteLink, retargetLinks } from './noteLinks';
 
 const notes = [
 	{ id: 'a', title: 'A stopping point', body: '' },
@@ -71,5 +71,19 @@ describe('collapsing a link to its label in the editor', () => {
 		const text = 'see [[A stopping point]] now';
 		const [link] = collapsibleLinks(text, 0, 0);
 		expect(text.slice(link.labelStart, link.labelEnd)).toBe('A stopping point');
+	});
+
+	it('names every token, so the editor can colour one the caret is inside', () => {
+		const text = 'omae [[id:d413910c|wa]] shinderu';
+		expect(noteLinkTokens(text)).toEqual([{ start: 5, labelStart: 19, labelEnd: 21, end: 23 }]);
+		expect(noteLinkTokens('no links here')).toEqual([]);
+	});
+
+	it('treats a selection that touches a token as editing it, and one that stops short as not', () => {
+		const [link] = noteLinkTokens('see [[A note]] now');
+		expect(isEditing(link, link.start, link.start)).toBe(true);
+		expect(isEditing(link, link.end, link.end)).toBe(true);
+		expect(isEditing(link, 0, link.start - 1)).toBe(false);
+		expect(isEditing(link, link.end + 1, link.end + 1)).toBe(false);
 	});
 });

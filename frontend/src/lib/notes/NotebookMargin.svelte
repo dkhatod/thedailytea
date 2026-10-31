@@ -222,7 +222,6 @@ const expanded = $derived.by((): SourceIdentity | null => {
 					<div class="source-card">
 						<div class="source-head">
 							<button type="button" class="source-toggle" aria-label={`Read latest saved version of ${title}`} onclick={() => (expandedItem = source.itemId)}>
-								<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
 								<span class="source-title">{title}</span>
 							</button>
 							{#if onReleaseSource}
@@ -303,12 +302,10 @@ const expanded = $derived.by((): SourceIdentity | null => {
 	.source-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 0; border: 0; background: transparent; cursor: pointer; text-align: left; color: inherit; }
 	.source-toggle .source-title { font: 600 16px/1.4 'Source Serif 4', Georgia, serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.source-toggle:hover .source-title { color: var(--n-accent); }
-	.chevron { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--n-muted); }
 	.detach { flex: none; }
-	.source-card .source-version { margin: 0 12px 12px 34px; }
+	.source-card .source-version { margin: 0 12px 12px; }
 	@media (hover: none), (pointer: coarse) {
 		.source-toggle { min-height: 44px; }
 		.detach { min-width: 44px; min-height: 44px; }
 	}
-	@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
 </style>

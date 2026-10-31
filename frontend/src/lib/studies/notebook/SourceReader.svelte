@@ -25,7 +25,8 @@
 		onFocusMode,
 		onPopOut,
 		focusBlock,
-		onClose
+		onClose,
+		backLabel
 	}: {
 		source: { id: string; item: EditionItem };
 		marks: StudyMark[];
@@ -40,6 +41,8 @@
 		onPopOut?: () => void;
 		focusBlock?: number;
 		onClose: () => void;
+		/** When set, the header carries a back button with this name. */
+		backLabel?: string;
 	} = $props();
 
 	let localDraft = $state(emptySourceDraft());
@@ -249,6 +252,9 @@
 <section class="split-reader" aria-label="Article reader" data-intensity={intensity} bind:this={container}>
 	{#if draft.problem}<p class="split-problem" role="status">{draft.problem}</p>{/if}
 	<header class="split-head">
+		{#if backLabel}<button type="button" class="back" aria-label={backLabel} title={backLabel} onclick={onClose}>
+			<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3.5 4.5 8l5 4.5" /></svg>
+		</button>{/if}
 		<p>
 			<span class="eyebrow">{source.item.sectionKey} · {source.item.source}</span>
 			<strong>{source.item.title}</strong>
@@ -381,6 +387,10 @@
 	.split-head strong { font: 600 14px/1.3 'Source Serif 4', Georgia, serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.pop-out { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; }
 	.pop-out svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+	/* Back sits on the title's row, so leaving the source costs no chrome of its own. */
+	.back { flex: none; display: grid; place-items: center; min-width: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--n-muted); cursor: pointer; }
+	.back:hover { background: var(--n-soft); }
+	.back svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 	.split-body { padding: 18px 20px 30px; font: 16px/1.75 'Source Serif 4', Georgia, serif; }
 	.split-body :global(p) { margin: 0 0 1.05em; }
 	.split-body :global(h3) { margin: 1.5em 0 0.55em; font-size: 1.1em; }
@@ -422,4 +432,5 @@
 		.split-head { padding: 10px 14px; }
 		.split-body { font-size: 17px; padding: 16px 16px 48px; }
 	}
+	@media (hover: none), (pointer: coarse) { .back { min-width: 44px; min-height: 44px; } }
 </style>

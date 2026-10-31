@@ -79,6 +79,27 @@ export interface LinkCollapse {
 	end: number;
 }
 
+/** Every `[[…]]` token in the text, with the bounds of the label it shows. */
+export function noteLinkTokens(text: string): LinkCollapse[] {
+	const links: LinkCollapse[] = [];
+	const pattern = /\[\[[^\]\n]+\]\]/g;
+	for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
+		const start = match.index;
+		const end = start + match[0].length;
+		const inner = match[0].slice(2, -2);
+		const bar = inner.indexOf('|');
+		// Hide the `[[` and, when present, the `id:<uuid>|` target before the label.
+		const labelStart = bar >= 0 ? start + 2 + bar + 1 : start + 2;
+		links.push({ start, labelStart, labelEnd: end - 2, end });
+	}
+	return links;
+}
+
+/** True when the selection touches the token, so the reader is editing it. */
+export function isEditing(link: LinkCollapse, from: number, to: number): boolean {
+	return from <= link.end && to >= link.start;
+}
+
 /**
  * Which links to collapse to their label, and where the label sits.
  *
@@ -87,17 +108,5 @@ export interface LinkCollapse {
  * `**bold**`. This is presentation only — the document keeps the full token.
  */
 export function collapsibleLinks(text: string, from: number, to: number): LinkCollapse[] {
-	const links: LinkCollapse[] = [];
-	const pattern = /\[\[[^\]\n]+\]\]/g;
-	for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
-		const start = match.index;
-		const end = start + match[0].length;
-		if (from <= end && to >= start) continue;
-		const inner = match[0].slice(2, -2);
-		const bar = inner.indexOf('|');
-		// Hide the `[[` and, when present, the `id:<uuid>|` target before the label.
-		const labelStart = bar >= 0 ? start + 2 + bar + 1 : start + 2;
-		links.push({ start, labelStart, labelEnd: end - 2, end });
-	}
-	return links;
+	return noteLinkTokens(text).filter(link => !isEditing(link, from, to));
 }

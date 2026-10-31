@@ -333,6 +333,8 @@
 /* The package treats [[Title]] as several adjacent spans. Theme all of them. */
 .notebook-study .cm-editor :is(.cm-wikilink,.cm-link) { color:var(--n-link); text-decoration:none; }
 .notebook-study .cm-editor .cm-wikilink { box-shadow:inset 0 -1px 0 var(--n-link); }
+/* A collapsed link reads as a link and behaves as one: clicking it opens the note. */
+.notebook-study .cm-editor .cm-wikilink.clickable { cursor:pointer; }
 
 .vault-review { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:0 16px 10px; padding:8px 10px; border:1px solid var(--n-line); border-left:3px solid #a5342a; border-radius:8px; background:var(--n-note); font:12px/1.4 system-ui, sans-serif; }
 .vault-review p { margin:0; }
