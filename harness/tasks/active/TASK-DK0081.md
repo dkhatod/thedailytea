@@ -79,6 +79,13 @@ the e2e suite (354 tests) stay green after every stage.
 
 ## Progress
 - 2026-10-31: survey script run; top files and dupe candidates identified.
+- 2026-10-31: survey recorded in harness-local/scratch/reorganize-survey.md.
+- 2026-10-31: composition/layout.py split into walk.py + plan.py + facade (1afd1cd).
+- 2026-10-31: composition/page_contract.py split into bounds/snapshot/measure/check + facade (d0ae68f).
+- 2026-10-31: _utcnow dupe merged into services/clock.py (37bcf19); textColumns
+  CSS-class function renamed textColumnClass (98c84bc).
+- 2026-10-31: big Svelte components reviewed and left whole with the reason
+  recorded in the survey; divergent dupes reported for owner review.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0081` appends one `### ` line per domain.
@@ -88,15 +95,31 @@ the e2e suite (354 tests) stay green after every stage.
 - harness-local/scratch/reorganize-survey.md (survey + dupe dispositions)
 
 ## Claims
-<!-- Structured, verifiable assertions. Fill in at terminal status.
-     Kinds: command_ran | file_exists | gate_passed | criterion_met -->
+- kind: command_ran
+  command: make verify-fast
+  result: pass (after every stage)
+- kind: command_ran
+  command: uv run pytest backend/tests (composition/layout/contract/ingest/schedule)
+  result: pass (190 + 47)
+- kind: command_ran
+  command: npm run test:unit -- --run
+  result: pass (865)
+- kind: command_ran
+  command: npx playwright test
+  result: pass (354, 137s)
+- kind: file_exists
+  path: harness-local/scratch/reorganize-survey.md
+- kind: criterion_met
+  criterion: layered modules split; true dupes merged; divergent dupes reported
+  evidence: commits 1afd1cd d0ae68f 37bcf19 98c84bc + survey file
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** DONE — all stages green; survey recorded.
+- **Next action:** owner reviews the divergent-dupe table in the survey
+  (notably compute_next_compose_at: two implementations of the same rule).
 - **PR:**
 - **Merge commit:**
 
