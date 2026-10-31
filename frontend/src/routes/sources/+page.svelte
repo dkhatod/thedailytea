@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { beforeNavigate, goto } from '$app/navigation';
+	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 	import { onDestroy } from 'svelte';
 	import { page } from '$app/state';
 	import HomeOverview from './HomeOverview.svelte';
@@ -26,6 +26,14 @@
 	);
 	const settingsOpen = $derived(Boolean(popupSettings) || data.settingsError !== null);
 	const working = $derived(data.job?.status === 'pending' || data.job?.status === 'running');
+	// The pour covers this page while it runs, so it must not reload the document
+	// under the sheet: it asks for fresh data instead, and the scene follows it.
+	const pouring = $derived(Boolean(data.reveal));
+	$effect(() => {
+		if (!pouring || !working) return;
+		const timer = setInterval(() => void invalidateAll(), 2000);
+		return () => clearInterval(timer);
+	});
 	// `form` carries every action on this route. Save results are the only ones
 	// with `saved` or `errors`, so detect them by field rather than by action name.
 	const saveResult = $derived(
@@ -133,8 +141,9 @@
 
 <svelte:head>
 	<title>Your paper · The Daily Tea</title>
-	{#if working && !loadingSettings && !settingsOpen}
-		<!-- Poll the generate job without JavaScript: reload until it finishes. -->
+	{#if working && !pouring && !loadingSettings && !settingsOpen}
+		<!-- Poll the generate job without JavaScript: reload until it finishes.
+		     The pour keeps its own beat (below) so the sheet never restarts. -->
 		<meta http-equiv="refresh" content="2" />
 	{/if}
 </svelte:head>

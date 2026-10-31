@@ -77,6 +77,8 @@ const ONBOARDING_CATALOG = [
 	{ alias: 'ft-technology', name: 'FT Technology', genre: 'business', feed_url: 'https://www.ft.com/rss/technology' }
 ];
 const ONBOARDING_JOB = 7;
+/** Job ids for the paper controls' Generate button (never 1, 2 or 3). */
+let generatedJobId = 500;
 const onboardingJobTicks = new Map();
 function onboardingJobStatus(id) {
 	if (id === 2) return { status: 'succeeded', error: null };
@@ -530,6 +532,12 @@ const server = http.createServer(async (req, res) => {
 		}
 	}
 	const list = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions$/);
+	if (list && req.method === 'POST') {
+		// "Generate my paper": a fresh job id per press, so the tick fixture gives
+		// it two `running` polls and then success, like a real compose.
+		if (list[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
+		return send(res, 201, { job_id: ++generatedJobId });
+	}
 	if (list && req.method === 'GET') {
 		if (list[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
 		const page = PAGES[url.searchParams.get('cursor') ?? ''];
