@@ -85,6 +85,11 @@ SWEEP_OWNED = (
     "DELETE FROM note_sources WHERE user_id = ANY(:ids)",
     "DELETE FROM notes WHERE user_id = ANY(:ids)",
     "DELETE FROM item_highlights WHERE user_id = ANY(:ids)",
+    # The seen-once record pins its item (ON DELETE RESTRICT), so it goes first.
+    "DELETE FROM profile_item_seen WHERE user_id = ANY(:ids)",
+    # Papers pin their sources and their owner, so they go before both.
+    "DELETE FROM profile_sources WHERE user_id = ANY(:ids)",
+    "DELETE FROM profiles WHERE user_id = ANY(:ids)",
     "DELETE FROM item_versions WHERE user_id = ANY(:ids)",
     "DELETE FROM items WHERE user_id = ANY(:ids)",
     "DELETE FROM sources WHERE user_id = ANY(:ids)",

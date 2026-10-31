@@ -975,6 +975,11 @@ export interface components {
             limit: number;
             /** Cursor */
             cursor?: string | null;
+            /**
+             * Seen Only
+             * @default true
+             */
+            seen_only: boolean;
         };
         /** ItemSearchResponse */
         ItemSearchResponse: {

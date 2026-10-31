@@ -1,4 +1,4 @@
-"""Account-wide saved-reading search (ADR-0028); real database and HTTP."""
+"""Saved-reading search (ADR-0028, ADR-0035); real database and HTTP."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.repositories.pool import PoolRepository
-from tests.compose_fixtures import seed_source
+from tests.compose_fixtures import seed_profile, seed_source
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -79,11 +79,11 @@ async def test_owned_unattached_archived_results_and_duplicate_identity(
     foreign = await reader(api, session, cleanup)
     foreign_source = await seed_source(session, user_id=foreign, alias="Foreign journal")
     await item(session, foreign, foreign_source)
-    response = await api.post("/v1/items/search", json={})
+    response = await api.post("/v1/items/search", json={"seen_only": False})
     assert response.status_code == 200
     assert len(response.json()["items"]) == 1
     await reader_for_owner(api, session, owner)
-    response = await api.post("/v1/items/search", json={})
+    response = await api.post("/v1/items/search", json={"seen_only": False})
     assert response.status_code == 200
     assert response.headers["cache-control"] == "private, no-store"
     rows = response.json()["items"]
@@ -113,6 +113,57 @@ async def reader_for_owner(
     )
     await session.commit()
     api.cookies.set("tdt_session", raw)
+
+
+async def mark_seen(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    profile_id: uuid.UUID,
+    item_id: uuid.UUID,
+) -> None:
+    """What the composer writes when it prints a piece (docs/data-model.md §6)."""
+    await session.execute(
+        text(
+            "INSERT INTO profile_item_seen (profile_id, item_id, user_id)"
+            " VALUES (:p, :i, :u) ON CONFLICT DO NOTHING"
+        ),
+        {"p": profile_id, "i": item_id, "u": user_id},
+    )
+    await session.commit()
+
+
+async def test_search_defaults_to_what_the_paper_printed(
+    api: httpx.AsyncClient, session: AsyncSession, cleanup: list[uuid.UUID]
+) -> None:
+    owner = await reader(api, session, cleanup)
+    profile = await seed_profile(session, user_id=owner)
+    source = await seed_source(session, user_id=owner, alias="Printed journal")
+    printed, _ = await item(session, owner, source, title="Alpine cobalt")
+    unprinted, _ = await item(session, owner, source, title="Alpine cobalt too")
+    await mark_seen(session, user_id=owner, profile_id=profile, item_id=printed)
+
+    # Default: printed reading only (ADR-0035).
+    default = await api.post("/v1/items/search", json={"query": "alpine"})
+    assert default.status_code == 200
+    assert [row["item_id"] for row in default.json()["items"]] == [str(printed)]
+
+    # The escape hatch is one explicit field away: the whole stored pool.
+    everything = await api.post("/v1/items/search", json={"query": "alpine", "seen_only": False})
+    assert {row["item_id"] for row in everything.json()["items"]} == {
+        str(printed),
+        str(unprinted),
+    }
+
+    # Discovery is account-wide: a second paper that printed the other piece
+    # makes it "seen" too, without the first paper having printed it.
+    second = await seed_profile(session, user_id=owner)
+    await mark_seen(session, user_id=owner, profile_id=second, item_id=unprinted)
+    again = await api.post("/v1/items/search", json={"query": "alpine"})
+    assert {row["item_id"] for row in again.json()["items"]} == {
+        str(printed),
+        str(unprinted),
+    }
 
 
 async def test_search_requires_session_and_same_origin(api: httpx.AsyncClient) -> None:
@@ -165,7 +216,9 @@ async def test_search_text_latest_and_literal_terms(
         ("hiddenneedle", set()),
         ("100XYmatch", set()),
     ]:
-        response = await api.post("/v1/items/search", json={"query": query})
+        response = await api.post(
+            "/v1/items/search", json={"query": query, "seen_only": False}
+        )
         assert response.status_code == 200
         assert {row["item_id"] for row in response.json()["items"]} == expected
 
@@ -176,12 +229,15 @@ async def test_search_cursor_limits_and_invalid_requests(
     owner = await reader(api, session, cleanup)
     source = await seed_source(session, user_id=owner, alias="Pagination")
     ids = {str((await item(session, owner, source, title="needle"))[0]) for _ in range(3)}
-    first = await api.post("/v1/items/search", json={"query": "needle", "limit": 1})
+    first = await api.post(
+        "/v1/items/search", json={"query": "needle", "limit": 1, "seen_only": False}
+    )
     assert first.status_code == 200
     cursor = first.json()["next_cursor"]
     assert cursor
     second = await api.post(
-        "/v1/items/search", json={"query": " needle ", "limit": 2, "cursor": cursor}
+        "/v1/items/search",
+        json={"query": " needle ", "limit": 2, "cursor": cursor, "seen_only": False},
     )
     assert second.status_code == 200
     assert second.json()["next_cursor"] is None
@@ -239,13 +295,17 @@ async def test_latest_ties_and_textual_blocks(
         )
     await session.commit()
     response = await api.post(
-        "/v1/items/search", json={"query": "paragraphword headingword quoteword codeword listword"}
+        "/v1/items/search",
+        json={
+            "query": "paragraphword headingword quoteword codeword listword",
+            "seen_only": False,
+        },
     )
     assert response.status_code == 200
     assert response.json()["items"][0]["item_version_id"] == str(max(versions))
-    assert (await api.post("/v1/items/search", json={"query": "objectneedle"})).json()[
-        "items"
-    ] == []
+    assert (
+        await api.post("/v1/items/search", json={"query": "objectneedle", "seen_only": False})
+    ).json()["items"] == []
 
 
 async def test_cursor_rejects_decodable_invalid_shapes(

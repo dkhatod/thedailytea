@@ -66,6 +66,31 @@ test('saved reading discovery keeps paging and focus through the writing Sources
 	await expect(page.getByLabel('Markdown note')).toContainText('Writing remains.');
 });
 
+test('the seen filter is on by default, says what it means, and one click removes it', async ({ page, baseURL, request }) => {
+	const headers = { cookie: `tdt_session=${session()}`, 'content-type': 'application/json' };
+	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Filter synthesis', body: 'Writing remains.' } });
+	await page.context().addCookies([{ name: 'tdt_session', value: session(), url: baseURL! }]);
+	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.getByRole('tab', { name: 'Sources', exact: true }).click();
+	await page.getByRole('button', { name: 'Add source', exact: true }).click();
+
+	// ADR-0035: the default is what the paper printed, and the chip says so.
+	const chip = page.getByRole('button', { name: 'Seen only' });
+	await expect(chip).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByText('Your paper has printed it', { exact: true })).toBeVisible();
+
+	const sent: string[] = [];
+	page.on('request', (req) => {
+		if (req.url().includes('/api/items/search')) sent.push(req.postData() ?? '');
+	});
+	await chip.click();
+	await expect(chip).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.getByText('Your whole stored pool', { exact: true })).toBeVisible();
+	await expect.poll(() => sent.some((body) => body.includes('"seen_only":false'))).toBe(true);
+	// The search field is the next thing to use, and it still holds the focus.
+	await expect(page.getByRole('searchbox', { name: 'Find saved reading' })).toBeVisible();
+});
+
 test('saved reading discovery restores the scrolled result and focus after preview', async ({ page, baseURL, request }) => {
 	const headers = { cookie: `tdt_session=${session()}`, 'content-type': 'application/json' };
 	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Scroll synthesis', body: 'Writing remains.' } });
@@ -241,6 +266,10 @@ test('saved reading discovery distinguishes empty, invalid and unavailable resul
 	await page.getByRole('button', { name: 'Add source', exact: true }).click();
 	const search = page.getByRole('searchbox', { name: 'Find saved reading' });
 	await search.fill('not-in-the-collection'); await search.press('Enter');
+	// The empty state names the active filter, so "nothing matches" never reads
+	// like "you have nothing saved" (ADR-0035).
+	await expect(page.getByText('No printed reading matches. Try another search, or include your whole stored pool.')).toBeVisible();
+	await page.getByRole('button', { name: 'Seen only' }).click();
 	await expect(page.getByText('No saved reading matches. Try another search.')).toBeVisible();
 	await search.fill('one two three four five six seven eight nine ten eleven twelve thirteen'); await search.press('Enter');
 	await expect(page.getByText('Search is invalid. Use up to 12 words and 200 characters.')).toBeVisible();

@@ -20,7 +20,10 @@ async def search(
         else None
     )
     rows = await ItemSearchRepository(session, user_id=user_id).search(
-        terms=request.query.split(), limit=request.limit + 1, cursor=cursor
+        terms=request.query.split(),
+        limit=request.limit + 1,
+        cursor=cursor,
+        seen_only=request.seen_only,
     )
     page = rows[: request.limit]
     next_cursor = None

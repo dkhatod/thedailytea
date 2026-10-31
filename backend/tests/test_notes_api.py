@@ -271,7 +271,8 @@ async def test_kept_source_matches_catalog_and_latest_version_when_fetch_times_t
         )
     await session.commit()
 
-    catalog = await client.post("/v1/items/search", json={})
+    # The pool, not the printed set: this case is about latest-version identity.
+    catalog = await client.post("/v1/items/search", json={"seen_only": False})
     assert catalog.status_code == 200
     result = catalog.json()["items"][0]
     assert result["item_version_id"] == str(uuid.UUID(int=2))

@@ -61,6 +61,9 @@ This is a structural sketch, not a new visual theme. On a phone, the same task u
 - Opening the picker focuses its search field; closing returns to the invoking control or a sensible surviving fallback.
 - Empty query shows a finite recent set, not an endless activity feed. No relevance claim is made for recency order.
 - Typed search is account-wide. Any later filter is explicit, removable and optional; edition is never a hidden prerequisite.
+- The first such filter is **Seen only** (ADR-0035), on by default: it keeps
+  items the system has printed for this account (`profile_item_seen`). Turning
+  it off searches the whole stored pool, as ADR-0028 defined it.
 - Results are bounded and paged by the server. The interface reports only counts it actually knows, with explicit further-page controls rather than infinite scroll.
 - Keep query, page and useful result position while previewing, attaching or returning from a source. A note/account change cannot carry an attachment target into another note.
 - A result shows title, a distinguishable publication/source label and date when known. Missing metadata is labelled or omitted, never invented. Stable IDs, not title equality, determine duplicate/attached state.

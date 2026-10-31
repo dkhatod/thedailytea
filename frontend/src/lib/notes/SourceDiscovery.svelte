@@ -16,6 +16,12 @@
 	} = $props();
 	let query = $state('');
 	let submitted = $state('');
+	/**
+	 * ADR-0035: search what the paper printed by default. The chip is visible and
+	 * one click removes it, which is the discovery contract's "explicit,
+	 * removable and optional"; turning it off reaches the whole stored pool.
+	 */
+	let seenOnly = $state(true);
 	let page = $state.raw<ItemSearchResponse | null>(null);
 	let cursors = $state<(string | null)[]>([null]);
 	let index = $state(0);
@@ -45,7 +51,12 @@
 		pendingIndex = target;
 		pendingHistory = history;
 		status = 'loading';
-		const outcome = await searchItems({ query: text, limit: 20, cursor: history[target] });
+		const outcome = await searchItems({
+			query: text,
+			limit: 20,
+			cursor: history[target],
+			seen_only: seenOnly
+		});
 		if (!live || request !== revision) return;
 		if (!outcome.ok) { status = outcome.kind; return; }
 		page = outcome.page;
@@ -67,6 +78,10 @@
 		void load(submitted, index + 1, [...cursors.slice(0, index + 1), page.next_cursor]);
 	}
 	function previous() { if (index > 0) void load(submitted, index - 1, cursors); }
+	function toggleSeen() {
+		seenOnly = !seenOnly;
+		void load(submitted, 0, [null]);
+	}
 	function attached(id: string): boolean { return actions[id] === 'attached' || (kept?.sources.some(source => source.itemId === id) ?? false); }
 	const attachBlocked = $derived(!canAttach || !kept || Boolean(keptProblem));
 	async function attach(item: ItemSearchResult) {
@@ -104,6 +119,16 @@
 	<form onsubmit={(event) => event.preventDefault()}>
 		<label for="saved-reading-search">Find saved reading</label>
 		<div class="search-controls"><input id="saved-reading-search" type="search" bind:this={input} bind:value={query} oninput={(event) => search(event.currentTarget.value)} maxlength="200" autocomplete="off" oncompositionstart={() => composing = true} oncompositionend={(event) => { composing = false; search(event.currentTarget.value); }} /></div>
+		<div class="filters">
+			<button
+				type="button"
+				class="filter"
+				class:on={seenOnly}
+				aria-pressed={seenOnly}
+				onclick={toggleSeen}
+			>Seen only</button>
+			<span class="filter-note">{seenOnly ? 'Your paper has printed it' : 'Your whole stored pool'}</span>
+		</div>
 	</form>
 	<p class="hint">Search your stored reading. Attachments follow the latest saved version.</p>
 	{#if !canAttach}<p role="status" class="message">Save this note before attaching a source.</p>
@@ -113,7 +138,7 @@
 	{:else if status === 'invalid'}<div role="status" class="message"><p>Search is invalid. Use up to 12 words and 200 characters.</p><button onclick={retry}>Try again</button></div>
 	{:else if status === 'unavailable'}<div role="status" class="message"><p>Saved reading could not be searched.</p><button onclick={retry}>Retry search</button></div>
 	{:else if page}
-		{#if !page.items.length}<p role="status" class="message">{submitted.trim() ? 'No saved reading matches. Try another search.' : 'No saved reading yet.'}</p>
+		{#if !page.items.length}<p role="status" class="message">{submitted.trim() ? (seenOnly ? 'No printed reading matches. Try another search, or include your whole stored pool.' : 'No saved reading matches. Try another search.') : (seenOnly ? 'Your paper has not printed anything yet.' : 'No saved reading yet.')}</p>
 		{:else}
 			<div bind:this={list}><ul>
 				{#each page.items as item (item.item_id)}
@@ -139,6 +164,10 @@
 	button:not(.quiet) { border: 1px solid var(--n-line); border-radius: 5px; background: var(--n-note); padding: 7px 9px; }
 	button:disabled { cursor: default; opacity: .6; }
 	button:focus-visible, input:focus-visible { outline: 2px solid var(--n-accent); outline-offset: 2px; }
+	.filters { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+	.filter { border: 1px solid var(--n-line); border-radius: 999px; padding: 4px 10px; background: transparent; font-size: 12px; }
+	.filter.on { background: var(--n-note); border-color: var(--n-accent); }
+	.filter-note { color: var(--n-muted); font-size: 12px; }
 	.hint, .message { color: var(--n-muted); font-size: 12px; }
 	.hint { margin: 12px 0; }
 	ul { list-style: none; padding: 0; margin: 0; }

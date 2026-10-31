@@ -3945,6 +3945,11 @@
               }
             ],
             "title": "Cursor"
+          },
+          "seen_only": {
+            "type": "boolean",
+            "title": "Seen Only",
+            "default": true
           }
         },
         "additionalProperties": false,
