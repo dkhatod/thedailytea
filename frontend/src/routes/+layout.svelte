@@ -4,124 +4,119 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 	import Mastbar from '#lib/layout/Mastbar.svelte';
-	import { afterNavigate } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import { page } from '$app/state';
 	import WeatherControl from '#lib/weather/WeatherControl.svelte';
 	import { provideHomeWeather, type HomeWeather } from '../lib/weather/context';
 
 	import { createDeliveryLifecycle, provideDeliveryLifecycle } from '../lib/delivery';
-	import {
-		HOLD_MS,
-		LIFT_MS,
-		initialReveal,
-		reducedMotion,
-		sendRevealEvent,
-		type Reveal,
-		type RevealEvent
-	} from '../lib/reveal';
+	import { HOLD_MS, LIFT_MS, reducedMotion, type RevealPhase } from '../lib/reveal';
+	import { sceneFrom, type SceneData } from '../lib/onboarding/work';
 	import RevealCurtain from '../lib/onboarding/RevealCurtain.svelte';
 	import { goto } from '$app/navigation';
 
-		provideDeliveryLifecycle(createDeliveryLifecycle(() => window.sessionStorage));
-		const weather = $state<HomeWeather>({ theme: 'neutral', delivering: false });
+	provideDeliveryLifecycle(createDeliveryLifecycle(() => window.sessionStorage));
+	const weather = $state<HomeWeather>({ theme: 'neutral', delivering: false });
 	provideHomeWeather(weather);
 
 	// The preparing scene lives here, not in the onboarding page: it has to
 	// survive the navigation it ends with (the layout outlives both pages).
-	// The onboarding page drives this state with `sendRevealEvent`; the
-	// listeners below are plain event handlers, and this is the layout's own
-	// `$state`, so the scene renders from the most reliable reactive path
-	// this version of Svelte has (a page effect and the layout's local
-	// state; the store and shared-object crossings are flaky under load).
-	const reveal = $state<Reveal>(initialReveal());
-	let departure: ReturnType<typeof setTimeout> | null = null;
+	//
+	// What the scene shows comes from the route's own data. `/onboarding` puts a
+	// `reveal` on it and the scene renders from that in the server HTML, so the
+	// first paint after "Create my paper" is the pour — not a progress card that
+	// hydration later replaces. Every other route has no `reveal`, which is how
+	// the scene leaves.
+	const scene = $derived(sceneFrom(page.data));
+
+	// The departure is the layout's own episode: a ready scene holds, navigates,
+	// lifts, and only then lets go. `held` freezes the ready snapshot, because
+	// the reader's data has no `reveal` and the scene must not vanish mid-lift.
+	type Departure = 'none' | 'holding' | 'navigating' | 'lifting' | 'done';
+	let departure = $state<Departure>('none');
+	let held = $state<SceneData | null>(null);
+
+	const shown = $derived(departure === 'none' ? scene : held);
+	const phase = $derived<RevealPhase>(
+		departure === 'lifting' ? 'lifting' : (shown?.phase ?? 'idle')
+	);
 
 	function stopDeparture() {
-		if (departure) clearTimeout(departure);
-		departure = null;
+		if (departureTimer) clearTimeout(departureTimer);
+		departureTimer = null;
 	}
 
-	function abortReveal() {
+	/** Drop the scene: the edition failed, the reader left, or the lift finished. */
+	function release() {
 		stopDeparture();
-		reveal.phase = 'idle';
-		reveal.target = null;
-		reveal.departing = false;
+		departure = 'done';
+		held = null;
 	}
 
-	function cancelReveal() {
-		if (reveal.phase === 'lifting') return;
-		abortReveal();
-	}
-
-	function scheduleDeparture() {
-		stopDeparture();
-		departure = setTimeout(() => void depart(), reducedMotion() ? 0 : HOLD_MS);
-	}
-
-	async function depart() {
-		const target = reveal.target;
-		if (!target) return;
-		// Arm the guard before navigating: the navigation's afterNavigate fires
-		// around the same time the reveal starts lifting.
-		reveal.departing = true;
+	async function depart(target: string) {
+		// Arm before navigating: the reader's data replaces this route's while the
+		// navigation is in flight, and the snapshot is what keeps the scene up.
+		departure = 'navigating';
 		try {
-			await goto(target);
-			reveal.phase = 'lifting';
+			// Replace, not push: the build URL (`?job=`/`?build=`) is consumed by
+			// the pour. Pushing would leave it in history, and going back would
+			// replay the ready sheet and navigate forward again.
+			await goto(target, { replaceState: true });
 		} catch {
-			// The paper could not be opened: drop the curtain so the error
-			// underneath is visible.
-			abortReveal();
+			// The paper could not be opened: let the scene go so the error under it
+			// is visible.
+			release();
 			return;
 		}
-		setTimeout(abortReveal, reducedMotion() ? 0 : LIFT_MS);
+		departure = 'lifting';
+		departureTimer = setTimeout(
+			() => {
+				departure = 'done';
+				held = null;
+			},
+			reducedMotion() ? 0 : LIFT_MS
+		);
 	}
 
-	onMount(() => {
-		const onReveal = (e: Event) => {
-			const detail = (e as CustomEvent).detail as RevealEvent;
-			if (detail.type === 'cancel') {
-				cancelReveal();
-				return;
-			}
-			if (reveal.phase === 'lifting') return;
-			if (detail.type === 'steep') {
-				reveal.phase = 'steeping';
-				reveal.status = detail.status ?? '';
-			} else if (detail.type === 'ready' && detail.target) {
-				reveal.phase = 'ready';
-				reveal.target = detail.target;
-				scheduleDeparture();
-			}
-		};
-		window.addEventListener('tdt:reveal', onReveal);
-		return () => {
-			window.removeEventListener('tdt:reveal', onReveal);
-			stopDeparture();
-		};
+	// The happy path: a ready scene holds so the pour can land, then departs.
+	// No cleanup here on purpose — this effect re-runs the moment it sets
+	// `departure`, and a cleanup would cancel the hold it just armed. The hold is
+	// cancelled by the effect below, which is the only case that needs it.
+	$effect(() => {
+		if (departure !== 'none' || scene?.phase !== 'ready' || !scene.target) return;
+		const ready = scene;
+		held = ready;
+		departure = 'holding';
+		departureTimer = setTimeout(() => {
+			departureTimer = null;
+			void depart(ready.target as string);
+		}, reducedMotion() ? 0 : HOLD_MS);
 	});
 
-	// The reveal's own navigation lands on the reader; any other navigation
-	// leaves the onboarding flow and drops the scene.
-	afterNavigate((nav) => {
-		const to = nav.to?.url.pathname;
-		if (!to) return;
-		if (reveal.phase === 'lifting') {
-			if (!reveal.target || to !== new URL(reveal.target, window.location.origin).pathname) {
-				abortReveal(); // the user moved away mid-lift
-			}
-			return;
-		}
-		if (reveal.departing) return;
-		if (!to.startsWith('/onboarding') && (reveal.phase === 'steeping' || reveal.phase === 'ready')) {
-			cancelReveal();
+	// The reader left, or the build failed, while the sheet was waiting.
+	$effect(() => {
+		if (departure === 'holding' && !scene) release();
+	});
+
+	// A finished episode is over, not forever: opening the build URL again (a
+	// retry, a refresh, a back navigation) starts a new one.
+	$effect(() => {
+		if (departure === 'done' && scene) {
+			departure = 'none';
+			held = null;
 		}
 	});
 
-	// A standalone desk (a notebook) renders its own chrome, not the paper's masthead,
-	// and fills the viewport. The reader keeps the masthead — it *is* the paper.
+	let departureTimer: ReturnType<typeof setTimeout> | null = null;
+	onDestroy(stopDeparture);
+
+	// A standalone desk (a notebook) renders its own chrome, not the paper's
+	// masthead, and fills the viewport. The reader keeps the masthead — it *is*
+	// the paper.
 	const DESK_PATHS = ['/notes'];
-	const desk = $derived(DESK_PATHS.some((p) => page.url.pathname === p || page.url.pathname.startsWith(`${p}/`)));
+	const desk = $derived(
+		DESK_PATHS.some((p) => page.url.pathname === p || page.url.pathname.startsWith(`${p}/`))
+	);
 
 	let { children }: LayoutProps = $props();
 </script>
@@ -131,7 +126,7 @@
 </svelte:head>
 
 {#if !desk && page.url.pathname !== '/login'}
-<Mastbar inert={(page.url.pathname === '/home' && weather.delivering) || reveal.phase !== 'idle'}>
+<Mastbar inert={(page.url.pathname === '/home' && weather.delivering) || phase !== 'idle'}>
 	{#snippet weatherControl()}
 		{#if page.url.pathname === '/home'}
 			<WeatherControl />
@@ -139,12 +134,12 @@
 	{/snippet}
 </Mastbar>
 {/if}
-<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:desk={desk} inert={reveal.phase !== 'idle'}>
+<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:desk={desk} inert={phase !== 'idle'}>
 	{@render children()}
 </div>
 
-{#if reveal.phase !== 'idle'}
-	<RevealCurtain {reveal} />
+{#if phase !== 'idle' && shown}
+	<RevealCurtain {phase} work={shown.work} target={shown.target} />
 {/if}
 
 <style>

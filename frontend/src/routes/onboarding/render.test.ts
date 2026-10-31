@@ -67,7 +67,10 @@ describe('setup, before the first edition', () => {
 		expect(body).toContain('Try again soon.');
 	});
 
-	it('shows progress, with no source manager, once the edition is being built', () => {
+	it('renders no progress card once the edition is being built', () => {
+		// The preparing scene lives in the root layout and polls on its own; the
+		// page used to paint a percent card here, and the reader saw that card for
+		// the whole document load before the scene replaced it.
 		const body = html({
 			stage: 'progress',
 			paper: null,
@@ -75,9 +78,42 @@ describe('setup, before the first edition', () => {
 			catalog: [],
 			profileId: PAPER.id,
 			jobId: '7',
-			job: { status: 'running', error: null }
+			job: { status: 'running', error: null },
+			reveal: { phase: 'steeping', target: null, work: { stage: 'queued' } }
 		});
-		expect(body).toContain('Your first paper is on its way');
+		expect(body).not.toContain('role="progressbar"');
+		expect(body).not.toContain('In progress');
+		expect(body).not.toContain('50%');
 		expect(body).not.toContain('action="?/addSource"');
+	});
+
+	it('renders no ready card either: the scene is the ready screen', () => {
+		const body = html({
+			stage: 'ready',
+			paper: null,
+			sources: [],
+			catalog: [],
+			profileId: PAPER.id,
+			jobId: '7',
+			job: { status: 'succeeded', error: null },
+			readerPath: `/papers/${PAPER.id}/editions/1`,
+			reveal: { phase: 'ready', target: `/papers/${PAPER.id}/editions/1`, work: { stage: 'ready' } }
+		});
+		expect(body).not.toContain('Go to your paper');
+		expect(body).not.toContain('role="progressbar"');
+	});
+
+	it('keeps a retry for a first edition that failed', () => {
+		const body = html({
+			stage: 'progress',
+			paper: null,
+			sources: [],
+			catalog: [],
+			profileId: PAPER.id,
+			jobId: '7',
+			job: { status: 'failed', error: null }
+		});
+		expect(body).toContain('couldn’t finish your first edition');
+		expect(body).toContain('action="?/createPaper"');
 	});
 });

@@ -120,18 +120,76 @@ export function roomAt(min: number): RoomPalette {
 
 // ---- the pour (world coordinates of the scene's 480x640 viewBox) -------------
 
-/** Spout mouth: where the stream leaves the kettle. */
-export const X1 = 291;
-export const Y1 = 46;
-/** Where the stream lands on the tea. */
-export const X2 = 300;
+/**
+ * The composition, in the sheet's own units (480 wide, 640 tall): the kettle
+ * cropped by the top-left corner, the cup from y=328 to 440, its saucer at 454,
+ * and the scene's caption under it. The cup stops high enough that the caption
+ * — whose text has a pixel floor for small screens — never collides with it.
+ */
+export const CX = 300;
 /** The cup's rim, its floor, and the first filled row. */
-export const RIM = 470;
-export const BOT = 574;
-export const TOP_FILL = 490;
-/** Half-width of the cup at rim and floor. */
+export const RIM = 328;
+export const BOT = 440;
+export const TOP_FILL = 352;
+/** Half-width of the cup at rim and floor, and the rim ellipse's vertical radius. */
 export const HW_TOP = 68;
 export const HW_BOT = 34;
+export const RY = 8;
+
+/**
+ * Spout mouth: the kettle's transform is
+ * `translate(106.8,94.8) rotate(17) scale(1.35)` and this is where that puts the
+ * spout's tip. The kettle breaks the sheet's top-left corner on purpose — a
+ * printed illustration cropped by the page, not a sticker centred on it.
+ */
+export const X1 = 291;
+export const Y1 = 120;
+/** Where the stream lands on the tea. */
+export const X2 = 300;
+
+/** The cup's silhouette, closed: one path for the outline and for its clip. */
+export function cupBody(): string {
+	const r = BOT - RIM;
+	const p1 = RIM + 0.42 * r;
+	const p2 = RIM + 0.78 * r;
+	const p3 = RIM + 0.88 * r;
+	const l = CX - HW_TOP;
+	const rt = CX + HW_TOP;
+	const bl = CX - HW_BOT;
+	const br = CX + HW_BOT;
+	return (
+		`M${l} ${RIM}` +
+		`C${l + 2} ${p1} ${l + 8} ${p2} ${l + 16} ${p3}` +
+		`C${l + 20} ${p3 + 8} ${bl - 8} ${BOT} ${bl} ${BOT}` +
+		`L${br} ${BOT}` +
+		`C${br + 8} ${BOT} ${rt - 20} ${p3 + 8} ${rt - 16} ${p3}` +
+		`C${rt - 8} ${p2} ${rt - 2} ${p1} ${rt} ${RIM}` +
+		'Z'
+	);
+}
+
+/**
+ * The same silhouette without its mouth: an open path from one rim to the other,
+ * down around the floor. Stroked after the tea, it is the cup's ink outline and
+ * it hides the stream behind the front lip.
+ */
+export function cupSides(): string {
+	const body = cupBody();
+	// `cupBody` opens at the left rim and closes with the straight mouth line:
+	// dropping only the `Z` leaves the sides and the floor.
+	return body.slice(0, -1);
+}
+
+/** The rim's far edge (`front: false`) or its near lip. */
+export function cupRim(front: boolean): string {
+	return `M${CX - HW_TOP} ${RIM}A${HW_TOP} ${RY} 0 0 ${front ? 0 : 1} ${CX + HW_TOP} ${RIM}`;
+}
+
+/** The ear on the cup's right side. */
+export function cupHandle(): string {
+	const x = CX + HW_TOP;
+	return `M${x} ${RIM + 20}C${x + 34} ${RIM + 22} ${x + 38} ${RIM + 56} ${x + 2} ${RIM + 62}`;
+}
 
 /** The tea surface for a fill fraction 0..1. */
 export function surfY(p: number): number {

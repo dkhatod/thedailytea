@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
 	BOT,
+	CX,
+	HW_BOT,
+	HW_TOP,
 	RIM,
 	TEA,
+	TOP_FILL,
+	cupBody,
+	cupHandle,
+	cupRim,
+	cupSides,
 	halfW,
 	pourStep,
 	ribbon,
@@ -62,15 +70,18 @@ describe('pour geometry', () => {
 	it('the surface rises from the floor to the first filled row', () => {
 		// An empty cup sits its surface at the floor; a full one near the rim.
 		expect(surfY(0)).toBe(BOT);
-		expect(surfY(1)).toBe(490);
+		expect(surfY(1)).toBe(TOP_FILL);
+		// A full cup stops short of its rim, so the pour never looks spilled.
+		expect(TOP_FILL).toBeGreaterThan(RIM);
+		expect(TOP_FILL).toBeLessThan(BOT);
 		expect(surfY(0.5)).toBeGreaterThan(surfY(1));
 		expect(surfY(0.5)).toBeLessThan(surfY(0));
 	});
 
 	it('the cup tapers from rim to floor', () => {
-		expect(halfW(RIM)).toBe(68);
-		expect(halfW(BOT)).toBe(34);
-		expect(halfW((RIM + BOT) / 2)).toBe(51);
+		expect(halfW(RIM)).toBe(HW_TOP);
+		expect(halfW(BOT)).toBe(HW_BOT);
+		expect(halfW((RIM + BOT) / 2)).toBeCloseTo((HW_TOP + HW_BOT) / 2, 6);
 	});
 
 	it('a story pulse widens the stream at its head', () => {
@@ -80,6 +91,24 @@ describe('pour geometry', () => {
 		const calm = topX(ribbon(surfY(0.5), 1, 1, 0, 0).d);
 		const pulsed = topX(ribbon(surfY(0.5), 1, 1, 1, 0).d);
 		expect(pulsed).toBeLessThan(calm);
+	});
+
+	it('draws the cup from the same numbers the pour uses', () => {
+		const body = cupBody();
+		// The silhouette opens at the rim and closes on it, and stays inside the
+		// cup's own bounds: no art drifting away from the maths.
+		expect(body.startsWith(`M${CX - HW_TOP} ${RIM}`)).toBe(true);
+		expect(body.endsWith('Z')).toBe(true);
+		for (const n of body.match(/-?\d+(?:\.\d+)?/g) ?? []) {
+			const v = Number(n);
+			expect(v).toBeGreaterThanOrEqual(0);
+			expect(v).toBeLessThanOrEqual(640);
+		}
+		expect(cupRim(false)).toContain('0 0 1');
+		expect(cupRim(true)).toContain('0 0 0');
+		expect(cupHandle()).toContain(`${CX + HW_TOP}`);
+		// The stroked outline is the same silhouette, open at the mouth.
+		expect(cupSides()).toBe(body.slice(0, -1));
 	});
 
 	it('the ribbon is deterministic: same inputs, same path', () => {

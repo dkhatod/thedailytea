@@ -1,23 +1,29 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import PreparingScene from './PreparingScene.svelte';
-	import type { Reveal } from '../reveal';
+	import type { RevealPhase } from '../reveal';
+	import type { Work } from './work';
 
 	/**
 	 * The preparing scene, held in the root layout so it survives the
-	 * navigation it ends with. This component is presentational: the phase
-	 * comes in as the reveal object, and the departure (hold → navigate →
-	 * lift) is armed by `ready` in the reveal module.
+	 * navigation it ends with. Presentational: the phase and the work come from
+	 * the route's data, the departure timers live in the layout.
 	 */
-	let { reveal }: { reveal: Reveal } = $props();
+	let {
+		phase,
+		work,
+		target = null
+	}: { phase: RevealPhase; work: Work; target?: string | null } = $props();
 
 	/** The scene honours the user's motion choice; the departure already did. */
 	let reduced = $state(false);
 	onMount(() => {
 		const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 		reduced = mq.matches;
-		mq.addEventListener('change', (e) => (reduced = e.matches));
+		const onChange = (e: MediaQueryListEvent) => (reduced = e.matches);
+		mq.addEventListener('change', onChange);
+		return () => mq.removeEventListener('change', onChange);
 	});
 </script>
 
-<PreparingScene phase={reveal.phase} status={reveal.status} {reduced} />
+<PreparingScene {phase} {work} {target} {reduced} />

@@ -20,14 +20,19 @@ test.describe('first paper reveal', () => {
 	test('pours while the edition composes, then lifts into the reader', async ({ context, page }) => {
 		await context.addCookies([{ name: 'tdt_session', value: 'x', url: 'http://localhost:4173' }]);
 
-		// Start mid-flow: the job is running and the scene is up.
+		// Start mid-flow: the job is running and the scene is up. The scene is in
+		// the server HTML, so nothing else can paint in front of it.
 		await page.goto(`/onboarding?profile=${PROFILE}&job=1`);
 		await expect(page.locator('.preparing-scene')).toBeVisible();
-		await expect(page.locator('.status')).toContainText('Steeping');
+		await expect(page.getByRole('progressbar')).toHaveCount(0);
+		await expect(page.locator('.done-line')).toHaveText('Steeping your first paper');
+		// The count is real and carries no invented percentage.
+		await expect(page.locator('.status')).toContainText('Fetching');
+		await expect(page.locator('.status')).not.toContainText('%');
 		await expect(page.locator('.sheet')).toBeVisible();
-		// The room follows the hour, the masthead the paper.
+		// The room follows the hour; the sheet's caption carries the paper.
 		await expect(page.locator('.lamp')).toBeVisible();
-		await expect(page.locator('.mast-name')).toContainText('The Daily Tea');
+		await expect(page.locator('.identity')).toContainText('The Daily Tea');
 
 		// The pour lands, the ready line holds, and the curtain lifts into
 		// the reader while the scene is still on screen.
@@ -38,16 +43,21 @@ test.describe('first paper reveal', () => {
 		await expect(page.locator('.preparing-scene')).toHaveCount(0, { timeout: 10_000 });
 	});
 
-	test('the ready page links to the reader without JavaScript', async ({ browser }) => {
+	test('the scene is server-rendered and links to the reader without JavaScript', async ({ browser }) => {
 		const context = await browser.newContext({ javaScriptEnabled: false });
 		const page = await context.newPage();
 		await context.addCookies([{ name: 'tdt_session', value: 'x', url: 'http://localhost:4173' }]);
 
-		// Job 2 is already done: the static ready page, no scene, a link.
+		// No scripting at all: the pour is already painted, not hydrated into place.
+		// Job 4 is a fresh counter, so it still answers `running` on this request.
+		await page.goto(`/onboarding?profile=${PROFILE}&job=4`);
+		await expect(page.locator('.preparing-scene')).toBeVisible();
+		await expect(page.locator('.done-line')).toHaveText('Steeping your first paper');
+
+		// Job 2 is already done: the same sheet lands and offers the way in.
 		await page.goto(`/onboarding?profile=${PROFILE}&job=2`);
-		await expect(page.getByRole('status')).toContainText('Your paper is ready.');
-		await expect(page.locator('.preparing-scene')).toHaveCount(0);
-		await page.getByRole('link', { name: 'Go to your paper' }).click();
+		await expect(page.getByRole('status')).toContainText('Opening your first edition');
+		await page.getByRole('link', { name: 'Open your paper' }).click();
 		await page.waitForURL(READER, { timeout: 15_000 });
 	});
 

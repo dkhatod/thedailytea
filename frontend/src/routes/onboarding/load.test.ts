@@ -64,11 +64,43 @@ describe('onboarding load', () => {
 		const data = (await load(
 			event(`profile=${PROFILE}&job=42`, {
 				'/v1/jobs/42': { status: 'running', error: null },
-				[`/v1/profiles/${PROFILE}/editions`]: { items: [] }
+				[`/v1/profiles/${PROFILE}/editions`]: { items: [] },
+				[`/v1/profiles/${PROFILE}/sources`]: [
+					{ id: 's-1', last_run_status: 'ok', last_run_at: '2026-10-31T07:00:00Z' },
+					{ id: 's-2', last_run_status: 'running', last_run_at: '2026-10-31T07:00:00Z' },
+					{ id: 's-3', last_run_status: null, last_run_at: null }
+				]
 			})
-		)) as { stage: string };
+		)) as { stage: string; reveal: { phase: string; work: { stage: string; done: number; total: number } } };
 
 		expect(data.stage).toBe('progress');
+		// The scene's data rides on the load, so it is server-rendered: no card.
+		expect(data.reveal.phase).toBe('steeping');
+		expect(data.reveal.work).toMatchObject({ stage: 'fetching', done: 1, total: 3 });
+	});
+
+	it('carries the scene on the ready stage so the first paint is the scene', async () => {
+		const data = (await load(
+			event(`profile=${PROFILE}&job=42`, {
+				'/v1/jobs/42': { status: 'succeeded', error: null },
+				[`/v1/profiles/${PROFILE}/editions`]: { items: [{ id: 'e-1', number: 3 }] }
+			})
+		)) as { reveal: { phase: string; target: string | null } };
+
+		expect(data.reveal.phase).toBe('ready');
+		expect(data.reveal.target).toBe(`/papers/${PROFILE}/editions/3`);
+	});
+
+	it('keeps pouring when the source list cannot be read, without inventing counts', async () => {
+		const data = (await load(
+			event(`profile=${PROFILE}&job=42`, {
+				'/v1/jobs/42': { status: 'running', error: null },
+				[`/v1/profiles/${PROFILE}/editions`]: { items: [] }
+			})
+		)) as { reveal: { work: { detail: string; fraction: number | null } } };
+
+		expect(data.reveal.work.detail).toBe('Working');
+		expect(data.reveal.work.fraction).toBeNull();
 	});
 
 	it('opens on the default paper with its sources already followed', async () => {

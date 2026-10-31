@@ -1,26 +1,48 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import type { RevealPhase } from '../reveal';
-	import { BOT, mixHex, pourStep, ribbon, roomAt, sm, surfY, TEA, themeFor, halfW } from './pour';
+	import {
+		BOT,
+		CX,
+		HW_TOP,
+		RIM,
+		cupBody,
+		cupHandle,
+		cupRim,
+		cupSides,
+		halfW,
+		mixHex,
+		pourStep,
+		ribbon,
+		roomAt,
+		sm,
+		surfY,
+		TEA,
+		themeFor
+	} from './pour';
+	import { aimFor, RIM_CAP, type Work } from './work';
 
 	/**
 	 * The preparing scene: a kettle fills a cup on the sheet while the first
 	 * edition is composed. The room follows the hour (the paper stays paper);
-	 * the pour eases toward the work. `phase` is owned by the reveal:
+	 * the pour follows the work the worker records.
 	 *
-	 * - `steeping` — the job runs; the pour chases the work, just short of full.
-	 * - `ready` — the edition is built; the pour lands, the steam rises, the
-	 *   ready line appears.
-	 * - `lifting` — the scene lifts out of the way of the reader.
+	 * - `steeping` — each source the worker finishes lifts the tea; the count is
+	 *   printed under the sheet's rule, and the tea creeps between counts so a
+	 *   wait never looks stalled.
+	 * - `ready` — the edition exists; the pour lands, the steam rises, the link
+	 *   appears (the way out for a reader without JavaScript).
+	 * - `lifting` — the sheet lifts out of the way of the reader.
 	 *
-	 * Reduced motion: no pour, no steam — a full cup and the line, nothing more.
-	 * The scene owns the status for assistive tech while it is on screen.
+	 * Reduced motion: no pour, no steam, no glide — the cup sits at the level the
+	 * count proves, and the words do the telling.
 	 */
 	let {
 		phase,
-		status = '',
+		work,
+		target = null,
 		reduced = false
-	}: { phase: RevealPhase; status?: string; reduced?: boolean } = $props();
+	}: { phase: RevealPhase; work: Work; target?: string | null; reduced?: boolean } = $props();
 
 	const now = new Date();
 	const minutes = now.getHours() * 60 + now.getMinutes();
@@ -28,15 +50,20 @@
 	const tea = TEA[themeFor(minutes)];
 	const paper2 = mixHex(room.paper, '#EFE6D6', 0.4);
 	const doy = Math.floor((now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / 864e5);
-	const dateLine = `Vol. I · No. ${doy} · ${now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`;
+	const identityLine = `The Daily Tea · No. ${doy} · ${now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`;
 
-	/** While the work runs the pour stays just short of the rim; after, it lands. */
-	const target = $derived(phase === 'steeping' ? 0.88 : 1);
-
-	let level = 0;
+	/**
+	 * The level at the first paint: what the count proves. The server renders the
+	 * cup at this level, so a reader without JavaScript still sees the truth, and
+	 * the animation starts from it rather than draining and refilling.
+	 */
+	const initial = untrack(() => (phase === 'ready' ? 1 : Math.min(RIM_CAP, work.target)));
+	let level = initial;
 	let pulse = 0;
+	let notch = untrack(() => work.done);
 	let raf = 0;
 	let last = 0;
+	let startedAt = 0;
 
 	let teaEl: SVGRectElement;
 	let surfEl: SVGElement;
@@ -47,6 +74,7 @@
 	let ringsEl: SVGGElement;
 
 	function paint(p: number, t: number) {
+		if (!teaEl) return;
 		const sy = surfY(p);
 		teaEl.setAttribute('y', sy.toFixed(1));
 		teaEl.setAttribute('height', Math.max(0, BOT - sy + 8).toFixed(1));
@@ -59,40 +87,68 @@
 			streamEl.setAttribute('d', '');
 			hiEl.setAttribute('d', '');
 		} else {
-			const r = ribbon(sy, t, wf, pulse);
+			// The cup is opaque: the stream meets the front lip, exactly as a pour
+			// into a real cup disappears behind its near wall.
+			const r = ribbon(Math.min(sy, RIM), t, wf, pulse);
 			streamEl.setAttribute('d', r.d);
 			hiEl.setAttribute('d', r.h);
 		}
-		spEl.style.opacity = p >= 0.98 ? '0' : '1';
-		ringsEl.style.display = p >= 0.98 ? 'none' : '';
+		spEl.style.opacity = p >= 0.95 ? '0' : '1';
+		ringsEl.style.display = p >= 0.95 ? 'none' : '';
 	}
 
 	function tick(nowMs: number) {
-		const step = pourStep(level, target, (nowMs - last) / 1000, pulse);
+		const step = pourStep(level, aimFor(work, level, (nowMs - startedAt) / 1000), (nowMs - last) / 1000, pulse);
 		last = nowMs;
+		if (work.done !== notch) {
+			// A source just landed: the stream widens for a beat, the tea takes it.
+			notch = work.done;
+			pulse = 1;
+		}
 		level = step.level;
 		pulse = step.pulse;
 		paint(level, nowMs / 1000);
-		// Once the pour has landed, the stream and splash are gone and the
-		// steam is CSS: stop the loop and let the page stop working.
-		if (target === 1 && level > 0.999) {
+		// Landed: the stream and splash are gone, the steam is CSS. Stop the loop
+		// so a finished scene costs no frames.
+		if (phase === 'ready' && level > 0.999) {
 			paint(1, nowMs / 1000);
 			return;
 		}
 		raf = requestAnimationFrame(tick);
 	}
 
-	onMount(() => {
-		if (reduced) {
-			paint(1, 0);
+	/** No-op on the server, where there is no frame to cancel (and no raf yet). */
+	function stop() {
+		if (raf) cancelAnimationFrame(raf);
+		raf = 0;
+	}
+
+	function run() {
+		stop();
+		startedAt = performance.now();
+		last = startedAt;
+		paint(level, startedAt / 1000);
+		raf = requestAnimationFrame(tick);
+	}
+
+	onMount(() => paint(level, 0));
+	onDestroy(stop);
+
+	// Motion is a preference, not a given: a reduced-motion reader gets a still,
+	// truthful cup that still moves when the work does.
+	$effect(() => {
+		const flat = reduced ? 1 : 0;
+		const aim = flat ? (phase === 'ready' ? 1 : Math.min(RIM_CAP, work.target)) : 0;
+		if (flat) {
+			stop();
+			notch = work.done;
+			level = aim;
+			paint(aim, 0);
 			return;
 		}
-		last = performance.now();
-		paint(0, 0);
-		raf = requestAnimationFrame(tick);
+		run();
+		return stop;
 	});
-
-	onDestroy(() => cancelAnimationFrame(raf));
 </script>
 
 <div
@@ -100,6 +156,7 @@
 	class:done={phase !== 'steeping'}
 	class:lifting={phase === 'lifting'}
 	class:reduced={reduced}
+	class:indeterminate={work.fraction === null}
 	style:--desk={room.desk}
 	style:--paper={room.paper}
 	style:--paper2={paper2}
@@ -109,6 +166,7 @@
 	style:--halo="rgba(255,190,110,{room.halo})"
 	style:--tea1={tea[0]}
 	style:--tea2={tea[1]}
+	style:--fill={work.fraction ?? 0}
 >
 	<!-- Sheet edges and the torn-paper grain are defined once, off-screen. -->
 	<svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -121,11 +179,12 @@
 		<div class="sheet">
 			<svg viewBox="0 0 480 640" aria-hidden="true">
 				<defs>
-					<clipPath id="pour-cup"><path d="M172 470 L308 470 C306 512 300 548 292 562 C288 570 282 574 274 574 L206 574 C198 574 192 570 188 562 C180 548 174 512 172 470 Z"/></clipPath>
+					<clipPath id="pour-cup"><path d={cupBody()}/></clipPath>
 					<linearGradient id="pour-tea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--tea1)"/><stop offset="1" style="stop-color:var(--tea2)"/></linearGradient>
 				</defs>
-				<!-- the kettle -->
-				<g transform="translate(58,6) rotate(17) scale(1.85)">
+				<!-- The kettle breaks the sheet's top-left corner, as a printed plate
+				     would. Its spout mouth is X1,Y1 in pour.ts. -->
+				<g transform="translate(106.8,94.8) rotate(17) scale(1.35)">
 					<path class="ln k-handle" d="M-64 -56 C-118 -74 -126 -6 -78 32"/>
 					<path class="ln f2" d="M60 -40 C102 -58 126 -40 136 -22 L118 -11 C109 -26 92 -34 62 -22 Z"/>
 					<path class="ln f2" d="M-72 -8 C-72 -62 -40 -88 0 -88 C40 -88 72 -62 72 -8 C72 44 42 66 0 66 C-42 66 -72 44 -72 -8 Z"/>
@@ -133,55 +192,70 @@
 					<ellipse class="ln f2" cx="0" cy="-112" rx="9" ry="8"/>
 				</g>
 				<!-- the cup, with the tea clipped inside it -->
-				<g transform="translate(60,0)">
-					<ellipse class="soft" cx="240" cy="584" rx="100" ry="12"/>
-					<path class="ln c-handle" d="M308 492 C342 494 346 528 312 534"/>
-					<path class="f2" d="M172 470 L308 470 C306 512 300 548 292 562 C288 570 282 574 274 574 L206 574 C198 574 192 570 188 562 C180 548 174 512 172 470 Z"/>
-					<g clip-path="url(#pour-cup)">
-						<rect id="pour-water" x="0" y="574" width="480" height="0" fill="url(#pour-tea)" bind:this={teaEl}/>
-						<ellipse cx="240" cy="574" rx="32" ry="5" style="fill:var(--tea1)" bind:this={surfEl}/>
-						<g bind:this={ringsEl}>
-							<ellipse class="splash" cx="240" cy="574" rx="10" ry="3" bind:this={ringEls[0]}/>
-							<ellipse class="splash" cx="240" cy="574" rx="10" ry="3" bind:this={ringEls[1]}/>
-							<ellipse class="splash" cx="240" cy="574" rx="10" ry="3" bind:this={ringEls[2]}/>
-						</g>
+				<ellipse class="soft" cx={CX} cy={BOT + 14} rx={HW_TOP + 36} ry="12"/>
+				<path class="ln c-handle" d={cupHandle()}/>
+				<path class="f2" d={cupBody()}/>
+				<g clip-path="url(#pour-cup)">
+					<rect
+						x="0"
+						width="480"
+						y={surfY(initial).toFixed(1)}
+						height={Math.max(0, BOT - surfY(initial) + 8).toFixed(1)}
+						fill="url(#pour-tea)"
+						bind:this={teaEl}
+					/>
+					<ellipse
+						cx={CX}
+						cy={surfY(initial).toFixed(1)}
+						rx={Math.max(4, halfW(surfY(initial)) - 2).toFixed(1)}
+						ry="4.5"
+						style="fill:var(--tea-surface)"
+						bind:this={surfEl}
+					/>
+					<g bind:this={ringsEl} style:display={initial >= 0.95 ? 'none' : ''}>
+						<ellipse class="splash" cx={CX} cy={surfY(initial).toFixed(1)} rx="10" ry="3" bind:this={ringEls[0]}/>
+						<ellipse class="splash" cx={CX} cy={surfY(initial).toFixed(1)} rx="10" ry="3" bind:this={ringEls[1]}/>
+						<ellipse class="splash" cx={CX} cy={surfY(initial).toFixed(1)} rx="10" ry="3" bind:this={ringEls[2]}/>
 					</g>
-					<path class="ln" d="M172 470 A68 8 0 0 1 308 470"/>
 				</g>
+				<!-- the rim's far edge shows over the liquid: the inside back wall -->
+				<path class="ln" d={cupRim(false)}/>
 				<!-- the stream passes behind the front lip -->
 				<path class="stream" bind:this={streamEl} d=""/>
 				<path class="hi" bind:this={hiEl} d=""/>
-				<g transform="translate(60,0)">
-					<path class="ln" d="M308 470 C306 512 300 548 292 562 C288 570 282 574 274 574 L206 574 C198 574 192 570 188 562 C180 548 174 512 172 470"/>
-					<path class="ln" d="M172 470 A68 8 0 0 0 308 470"/>
-				</g>
+				<path class="ln" d={cupSides()}/>
+				<path class="ln" d={cupRim(true)}/>
 				<!-- steam off the stream while it falls, off the cup once it lands -->
-				<g class="steam-pour" bind:this={spEl}>
-					<path class="wisp" d="M283,340 q-6,-16 2,-32 q4,-12 -2,-26"/>
-					<path class="wisp" d="M297,300 q-6,-16 2,-32 q4,-12 -2,-26"/>
-					<path class="wisp" d="M311,340 q-6,-16 2,-32 q4,-12 -2,-26"/>
+				<g class="steam-pour" bind:this={spEl} style:opacity={initial >= 0.95 ? '0' : '1'}>
+					<path class="wisp" d="M276,300 q-6,-16 2,-32 q4,-12 -2,-26"/>
+					<path class="wisp" d="M289,262 q-6,-16 2,-32 q4,-12 -2,-26"/>
+					<path class="wisp" d="M302,300 q-6,-16 2,-32 q4,-12 -2,-26"/>
 				</g>
 				<g class="steam-cup">
-					<path class="wisp" d="M274,452 q-10,-26 2,-48 q10,-20 -2,-38"/>
-					<path class="wisp" d="M300,448 q-10,-28 2,-52 q10,-22 -2,-40"/>
-					<path class="wisp" d="M326,452 q-10,-26 2,-48 q10,-20 -2,-38"/>
+					<path class="wisp" d={`M${CX - 24},${RIM - 14} q-9,-24 2,-44 q9,-19 -2,-35`}/>
+					<path class="wisp" d={`M${CX},${RIM - 18} q-9,-26 2,-48 q9,-20 -2,-38`}/>
+					<path class="wisp" d={`M${CX + 24},${RIM - 14} q-9,-24 2,-44 q9,-19 -2,-35`}/>
 				</g>
 			</svg>
-			<div class="mast" aria-hidden="true">
-				<div class="mast-name">The Daily Tea</div>
-				<div class="mast-rule"></div>
-				<div class="mast-date">{dateLine}</div>
+			<!-- The sheet's foot is the scene's only voice: the paper's name and
+			     date, then one calm sentence, the rule that says how far the count
+			     really goes, then the number itself. -->
+			<div class="foot">
+				<p class="identity" aria-hidden="true">{identityLine}</p>
+				<div class="foot-rule" aria-hidden="true"></div>
+				<p class="done-line">{work.headline}</p>
+				<div class="bar" aria-hidden="true"><div class="bar-fill"></div></div>
+				<p class="status" role="status" aria-live="polite">
+					{#if phase === 'ready'}Opening your first edition{:else}{work.detail}{/if}
+				</p>
+				{#if phase === 'ready' && target}
+					<a class="open" href={target}>Open your paper</a>
+				{:else}
+					<noscript>
+						<p class="nojs">Your paper is still being prepared. Reload this page in a moment.</p>
+					</noscript>
+				{/if}
 			</div>
-			<!-- Both lines stay mounted so the ready line can fade in over the status.
-			     The status carries the progress while the work runs and goes quiet after. -->
-			<p
-				class="status"
-				class:quiet={phase !== 'steeping'}
-				role={phase === 'steeping' ? 'progressbar' : 'presentation'}
-				aria-label={phase === 'steeping' ? 'Preparing your paper' : undefined}
-				aria-valuetext={phase === 'steeping' ? (status || 'Steeping') : undefined}
-			>{#if phase === 'steeping'}Steeping…{:else}{status}{/if}</p>
-			<div class="done-line" role={phase !== 'steeping' ? 'status' : 'presentation'}>Your paper is ready.</div>
 		</div>
 	</div>
 </div>
@@ -209,7 +283,7 @@
 
 	@keyframes lift {
 		to {
-			transform: scale(1.05) translateY(-1.6%);
+			transform: scale(1.04) translateY(-1.4%);
 			opacity: 0;
 		}
 	}
@@ -221,10 +295,11 @@
 		background: radial-gradient(72% 56% at var(--pos), var(--lamp), transparent 72%);
 	}
 
-	/* the sheet: paper stays paper in every theme */
+	/* A tall sheet on a wide desk, so the illustration has room to breathe.
+	   Paper stays paper in every theme. */
 	.stack {
 		position: relative;
-		width: min(92vw, calc(86vh * 0.75));
+		width: min(88vw, calc(82vh * 0.75));
 		aspect-ratio: 3 / 4;
 		container-type: inline-size;
 	}
@@ -233,13 +308,13 @@
 		position: absolute;
 		inset: 0;
 		isolation: isolate;
-		animation: rise 0.6s ease-out;
+		animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.3, 1);
 	}
 
 	@keyframes rise {
 		from {
 			opacity: 0;
-			transform: translateY(14px);
+			transform: translateY(10px);
 		}
 	}
 
@@ -424,77 +499,134 @@
 		}
 	}
 
-	.mast {
+	/* --- the foot: the paper's name, one sentence, one true rule, one count --- */
+	.foot {
 		position: absolute;
-		left: 5.4cqw;
-		top: 6.4cqw;
-		pointer-events: none;
+		left: 8cqw;
+		right: 8cqw;
+		bottom: 7.4cqw;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 1.5cqw;
+		text-align: center;
+	}
+
+	.identity {
 		font-family: 'Inter', system-ui, sans-serif;
+		font-size: clamp(7px, 1.45cqw, 10px);
 		font-weight: 600;
-		color: var(--ink-2);
-	}
-
-	.mast-name {
-		font-size: clamp(11px, 2.1cqw, 14px);
-		letter-spacing: 0.28em;
+		letter-spacing: 0.18em;
 		text-transform: uppercase;
-		color: var(--ink);
+		color: var(--ink-3);
+		margin: 0;
+		text-wrap: balance;
 	}
 
-	.mast-rule {
-		width: 5.4cqw;
+	.foot-rule {
+		width: 100%;
 		height: 1px;
 		background: var(--ink);
-		opacity: 0.45;
-		margin-top: 1.4cqw;
+		opacity: 0.16;
+		margin: 0.6cqw 0 0.4cqw;
 	}
 
-	.mast-date {
-		font-size: clamp(11px, 1.9cqw, 13px);
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		margin-top: 1.4cqw;
+	.done-line {
+		font-family: 'Playfair Display', Georgia, serif;
+		font-weight: 600;
+		font-size: clamp(15px, 3.4cqw, 23px);
+		line-height: 1.25;
+		letter-spacing: -0.005em;
+		color: var(--ink);
+		margin: 0;
+	}
+
+	.bar {
+		position: relative;
+		width: min(38cqw, 190px);
+		height: 2px;
+		border-radius: 1px;
+		background: color-mix(in srgb, var(--ink) 12%, transparent);
+		overflow: hidden;
+	}
+
+	.bar-fill {
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: calc(var(--fill, 0) * 100%);
+		border-radius: 1px;
+		background: var(--ink);
+		opacity: 0.5;
+		transition: width 0.7s cubic-bezier(0.32, 0.72, 0, 1);
+	}
+
+	/* Composing has no honest fraction: a short segment travels instead of a fill
+	   that would invent a percentage. */
+	.indeterminate .bar-fill {
+		width: 22%;
+		animation: glide 2.4s cubic-bezier(0.45, 0.05, 0.25, 0.95) infinite;
+	}
+
+	@keyframes glide {
+		0% {
+			transform: translateX(-110%);
+		}
+		100% {
+			transform: translateX(560%);
+		}
 	}
 
 	.status {
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 8.6cqw;
-		text-align: center;
-		font: 600 clamp(11px, 2.3cqw, 14px) 'Inter', system-ui, sans-serif;
+		font-family: 'Inter', system-ui, sans-serif;
+		font-size: clamp(9px, 1.9cqw, 12px);
+		font-weight: 600;
 		letter-spacing: 0.2em;
 		text-transform: uppercase;
 		color: var(--ink-2);
 		font-variant-numeric: tabular-nums;
+		margin: 0;
 	}
 
-	.done-line {
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 14.5cqw;
-		text-align: center;
-		font: 700 clamp(18px, 4.2cqw, 26px) 'Playfair Display', Georgia, serif;
+	.open {
+		margin-top: 1.4cqw;
+		font-family: 'Inter', system-ui, sans-serif;
+		font-size: clamp(10px, 2cqw, 13px);
+		font-weight: 600;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
 		color: var(--ink);
-		opacity: 0;
-		transition: opacity 0.6s;
+		text-decoration: none;
+		border-bottom: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+		padding-bottom: 0.5cqw;
+		animation: appear 0.6s 0.25s both;
 	}
 
-	.preparing-scene.done .done-line {
-		opacity: 1;
+	.open:hover {
+		border-bottom-color: var(--ink);
 	}
 
-	.status.quiet {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		white-space: nowrap;
+	.open:focus-visible {
+		outline: 2px solid var(--ink);
+		outline-offset: 4px;
+		border-radius: 1px;
 	}
 
-	/* Reduced motion: a full cup and the line, nothing that moves. */
+	@keyframes appear {
+		from {
+			opacity: 0;
+			transform: translateY(4px);
+		}
+	}
+
+	.nojs {
+		font-family: 'Inter', system-ui, sans-serif;
+		font-size: clamp(9px, 1.8cqw, 12px);
+		color: var(--ink-3);
+		margin: 0;
+		max-width: 30ch;
+	}
+
+	/* Reduced motion: a still cup at the level the count proves, and the words. */
 	.preparing-scene.reduced *,
 	.preparing-scene.reduced .sheet {
 		animation: none !important;
@@ -503,11 +635,12 @@
 
 	.preparing-scene.reduced .splash,
 	.preparing-scene.reduced .wisp,
-	.preparing-scene.reduced .steam-cup {
+	.preparing-scene.reduced .steam-cup,
+	.preparing-scene.reduced .steam-pour {
 		opacity: 0;
 	}
 
-	.preparing-scene.reduced .done-line {
-		opacity: 1;
+	.preparing-scene.reduced.indeterminate .bar-fill {
+		width: 0;
 	}
 </style>
