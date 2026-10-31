@@ -7,7 +7,7 @@
  * worker (`POST /v1/sources/{id}/fetch`); "Remove" is a soft delete.
  */
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
-import { detectSource, findStarter, type Detected } from '../paper/sources';
+import { cityName, citySlug, detectSource, findStarter, type Detected } from '../paper/sources';
 import type { AddSubstackResponse, FetchNowResponse, StarterSource } from '../paper/types';
 import { apiFetch, messageFor } from './api';
 
@@ -17,6 +17,39 @@ export const sourceActions = {
 	addSource: async (event: RequestEvent) => {
 		const form = await event.request.formData();
 		const typed = String(form.get('source') ?? '').trim();
+		// The AllEvents card posts its city field directly; everything else posts
+		// a link in `source`. The two shapes share one action and one error path.
+		const cardCity = form.has('city') ? String(form.get('city')).trim() : '';
+
+		if (cardCity) {
+			const city = citySlug(cardCity);
+			if (!city) {
+				return fail(422, {
+					action: 'addSource' as const,
+					message: 'Enter a city first.',
+					source: cardCity,
+					card: true
+				});
+			}
+			const result = await apiFetch<AddSubstackResponse>(event, '/v1/sources/plugin', {
+				method: 'POST',
+				body: { plugin_id: 'all_events', config: { city }, name: cityName(city) }
+			});
+			if (!result.ok) {
+				if (result.status === 401) redirect(303, '/login');
+				return fail(result.status >= 500 ? 502 : result.status, {
+					action: 'addSource' as const,
+					message: messageFor(result.code),
+					source: cardCity,
+					card: true
+				});
+			}
+			return {
+				action: 'addSource' as const,
+				added: result.data.name,
+				already: result.data.already_following
+			};
+		}
 
 		// A card from the starter catalog is followed by its feed. Anything else is
 		// a handle or a link, and the platform is read from it.
@@ -27,17 +60,26 @@ export const sourceActions = {
 			return fail(422, { action: 'addSource' as const, message: detected.error, source: typed });
 		}
 		const result =
-			detected.kind === 'feed'
-				? await apiFetch<AddSubstackResponse>(event, '/v1/sources/feed', {
+			detected.kind === 'allevents'
+				? await apiFetch<AddSubstackResponse>(event, '/v1/sources/plugin', {
 						method: 'POST',
-						body: { url: typed }
+						body: {
+							plugin_id: 'all_events',
+							config: { city: detected.city },
+							name: cityName(detected.city)
+						}
 					})
-				: await apiFetch<AddSubstackResponse>(event, '/v1/sources/substack', {
-						method: 'POST',
-						body: starter
-							? { handle_or_url: starter.feed_url, name: starter.name, verify: false }
-							: { handle_or_url: typed }
-					});
+				: detected.kind === 'feed'
+					? await apiFetch<AddSubstackResponse>(event, '/v1/sources/feed', {
+							method: 'POST',
+							body: { url: typed }
+						})
+					: await apiFetch<AddSubstackResponse>(event, '/v1/sources/substack', {
+							method: 'POST',
+							body: starter
+								? { handle_or_url: starter.feed_url, name: starter.name, verify: false }
+								: { handle_or_url: typed }
+						});
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			return fail(result.status >= 500 ? 502 : result.status, {

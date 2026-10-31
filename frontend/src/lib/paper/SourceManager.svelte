@@ -2,6 +2,8 @@
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
 	import { sourceSettingsPath } from './routes';
+	import { citySlug } from './sources';
+	import { loadLocation } from '../weather/storage';
 	import {
 		asSourceResult,
 		emptyNote,
@@ -52,11 +54,19 @@
 	let mounted = $state(false);
 	onMount(() => {
 		mounted = true;
+		try {
+			const saved = loadLocation(window.localStorage);
+			if (saved) cityPrefill = citySlug(saved.label);
+		} catch {
+			/* Storage is optional: the field stays empty and editable. */
+		}
 	});
 
 	let adding = $state(false);
 	/** The catalog card being added. */
 	let addingCard = $state<string | null>(null);
+	/** The AllEvents card's add is in flight. */
+	let addingEvents = $state(false);
 	/** The source whose "Fetch now" is waiting for the worker. */
 	let fetching = $state<string | null>(null);
 	let removing = $state<string | null>(null);
@@ -64,16 +74,21 @@
 	let browseQuery = $state('');
 	let onlyAdded = $state(false);
 	/** Which platform's sources the add panel is showing; null is the list of platforms. */
-	let platform = $state<'substack' | null>(null);
+	let platform = $state<'substack' | 'allevents' | null>(null);
 	/** Platforms people ask for. Only those with a plugin can be opened. */
 	const platforms = [
 		{ key: 'substack', label: 'Substack', ready: true },
+		{ key: 'allevents', label: 'Local events', ready: true },
 		{ key: 'youtube', label: 'YouTube', ready: false },
 		{ key: 'spotify', label: 'Spotify', ready: false }
 	] as const;
 
 	const result = $derived(asSourceResult(form));
-	const addError = $derived(result?.action === 'addSource' && 'message' in result ? result : null);
+	const addFail = $derived(
+		result?.action === 'addSource' && 'message' in result ? result : null
+	);
+	const addError = $derived(addFail && !addFail.card ? addFail : null);
+	const cardError = $derived(addFail?.card ? addFail : null);
 	const added = $derived(result?.action === 'addSource' && 'added' in result ? result : null);
 	const removed = $derived(
 		result?.action === 'removeSource' && 'removed' in result ? result : null
@@ -97,6 +112,17 @@
 	$effect(() => {
 		if (addError?.source) draft = addError.source;
 		if (addError) addOpen = true;
+	});
+
+	// The AllEvents card's city. It starts from the stored weather location —
+	// the browser's only copy of it until the city is a database value — and a
+	// rejected add keeps what was typed. Client-only: localStorage has no SSR.
+	// svelte-ignore state_referenced_locally
+	let cityDraft = $state(cardError?.source ?? '');
+	let cityPrefill = $state('');
+	$effect(() => {
+		if (cardError?.source) cityDraft = cardError.source;
+		if (!cityDraft && cityPrefill) cityDraft = cityPrefill;
 	});
 
 	const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' });
@@ -177,7 +203,7 @@
 										<button
 											type="button"
 											class="platform"
-											onclick={() => (platform = 'substack')}
+											onclick={() => (platform = option.key as 'substack' | 'allevents')}
 										>
 											<span class="p-name">{option.label}</span>
 										</button>
@@ -196,9 +222,61 @@
 								<button type="button" class="back" onclick={() => (platform = null)}>
 									All platforms
 								</button>
-								<h3>Substack</h3>
+								<h3>{platform === 'allevents' ? 'Local events' : 'Substack'}</h3>
 							</div>
 						{/if}
+					{#if platform === 'allevents'}
+						{#if mounted}
+							<ul class="cards">
+								<li class="card">
+									<form
+										method="POST"
+										action={`${actionPath}?/addSource`}
+										class="link"
+										use:enhance={() => {
+											addingEvents = true;
+											return async ({ result, update }) => {
+												await update();
+												if (result.type === 'success') cityDraft = '';
+												addingEvents = false;
+											};
+										}}
+									>
+										<div class="card-top">
+											<strong class="card-name">AllEvents</strong>
+										</div>
+										<span class="genre">Local events</span>
+										<span class="host" title="allevents.in">allevents.in</span>
+										<p class="desc">
+											What is on in a city, from allevents.in. One source per city; your weather
+											city is offered first.
+										</p>
+										<label for="sm-city" class="lbl">City</label>
+										<div class="link-row">
+											<input
+												id="sm-city"
+												name="city"
+												required
+												maxlength="63"
+												autocomplete="off"
+												autocapitalize="none"
+												placeholder="blacksburg"
+												bind:value={cityDraft}
+												aria-invalid={cardError !== null}
+												aria-describedby={cardError ? 'sm-city-error' : undefined}
+											/>
+										</div>
+										<button class="card-add" disabled={addingEvents || !cityDraft.trim()}>
+											{addingEvents ? 'Adding…' : 'Add'}
+										</button>
+										{#if cardError}
+											<p id="sm-city-error" role="alert" class="err">{cardError.message}</p>
+										{/if}
+									</form>
+								</li>
+							</ul>
+						{/if}
+					{:else}
 					<div class="browse-bar">
 						{#if mounted}
 							<input
@@ -251,6 +329,7 @@
 							<li class="none">No sources match.</li>
 						{/each}
 					</ul>
+					{/if}
 					{/if}
 				</div>
 			{/if}

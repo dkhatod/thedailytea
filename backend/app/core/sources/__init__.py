@@ -116,7 +116,15 @@ def identity_config(config: dict[str, Any]) -> dict[str, Any]:
     RSS extraction toggles) without that being "a different source" — a
     changed `config_hash` would fork the item pool under the
     `(user_id, plugin_id, config_hash)` dedup index, losing that feed's
-    history. RSS's identity is just its URL today. A second plugin needs its
-    own rule here, explicit, not inferred from whatever keys happen to exist.
+    history.
+
+    Each plugin has its own explicit rule here, not inferred from whatever
+    keys happen to exist: RSS's identity is its URL; AllEvents' is its city
+    (one source per city). A plugin with no rule is a programming error,
+    not a silent hash of whatever the caller sent.
     """
-    return {"url": config["url"]}
+    if "url" in config:
+        return {"url": config["url"]}
+    if "city" in config:
+        return {"city": config["city"]}
+    raise ValueError(f"no identity rule for config keys {sorted(config)!r}")

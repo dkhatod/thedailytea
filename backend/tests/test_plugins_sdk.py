@@ -7,7 +7,7 @@ database appears here, import-linter cannot stop a plugin from using it.
 from __future__ import annotations
 
 import typing
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import FrozenInstanceError
 from datetime import UTC, datetime
 
@@ -20,6 +20,7 @@ from app.plugins.sdk import (
     FetchResult,
     Item,
     PluginManifest,
+    RenderedPage,
     TypedFailure,
     failure_kinds,
 )
@@ -94,15 +95,15 @@ def test_fetch_result_is_items_or_failure() -> None:
     assert isinstance(fail, TypedFailure)
 
 
-def test_context_protocol_has_exactly_four_members() -> None:
-    """§2: ctx provides http, state, log and now — and nothing else.
+def test_context_protocol_has_exactly_five_members() -> None:
+    """§2: ctx provides http, render, state, log and now — and nothing else.
 
     This is the mechanical half of the plugin boundary invariant: no DB
-    handle anywhere in the type. A fifth member here would be a boundary
-    change requiring an ADR.
+    handle anywhere in the type. A new member here is a boundary change
+    requiring an ADR (ADR-0036 added `render`).
     """
     hints = typing.get_type_hints(FetchContext)
-    assert set(hints) == {"http", "state", "log", "now"}
+    assert set(hints) == {"http", "render", "state", "log", "now"}
 
 
 def test_context_members_have_no_database_type() -> None:
@@ -129,6 +130,13 @@ class FakeCtx:
         self.state: Mapping[str, object] = {"etag": "x"}
         self.log: Callable[..., None] = print
         self.now = lambda: datetime.now(UTC)
+        self.render: Callable[[str], Awaitable[RenderedPage]] = self.render_factory()
+
+    def render_factory(self) -> Callable[[str], Awaitable[RenderedPage]]:
+        async def render(url: str) -> RenderedPage:
+            return RenderedPage(html="", final_url=url, status=200)
+
+        return render
 
     def check(self, ctx: FetchContext) -> None:
         _ = ctx.state["etag"]

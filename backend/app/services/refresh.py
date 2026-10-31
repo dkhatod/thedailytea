@@ -25,12 +25,13 @@ import asyncio
 import datetime as dt
 import logging
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.plugins.host import LoadedPlugin
+from app.plugins.sdk import RenderedPage
 from app.repositories.sources import LinkedSource, SourceRepository
 from app.services.clock import utcnow
 from app.services.ingest import IngestResult, run_ingest
@@ -51,6 +52,7 @@ async def refresh_profile_sources(
     now: Callable[[], dt.datetime] = utcnow,
     fresh_since: dt.datetime | None = None,
     secrets_key: str | None = None,
+    render: Callable[[str], Awaitable[RenderedPage]] | None = None,
 ) -> list[IngestResult]:
     """Ingest every enabled, unmuted source linked to the paper. See module doc.
 
@@ -83,6 +85,7 @@ async def refresh_profile_sources(
                     http=http,
                     now=now,
                     secrets_key=secrets_key,
+                    render=render,
                 )
                 await session.commit()
                 return result

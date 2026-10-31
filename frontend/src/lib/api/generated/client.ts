@@ -143,6 +143,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sources/plugin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Plugin */
+        post: operations["post_plugin_v1_sources_plugin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sources/{source_id}/settings": {
         parameters: {
             query?: never;
@@ -731,6 +748,29 @@ export interface components {
              */
             verify: boolean;
         };
+        /**
+         * AddPluginRequest
+         * @description A plugin source whose identity is a config document (all_events: its city).
+         */
+        AddPluginRequest: {
+            /** Plugin Id */
+            plugin_id: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Profile Id */
+            profile_id?: string | null;
+            /** Alias */
+            alias?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Verify
+             * @default true
+             */
+            verify: boolean;
+        };
         /** AddSubstackRequest */
         AddSubstackRequest: {
             /** Handle Or Url */
@@ -762,7 +802,7 @@ export interface components {
             /** Name */
             name: string;
             /** Feed Url */
-            feed_url: string;
+            feed_url: string | null;
             /** Created */
             created: boolean;
             /** Already Following */
@@ -1821,6 +1861,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AddFeedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddSubstackResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_plugin_v1_sources_plugin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPluginRequest"];
             };
         };
         responses: {

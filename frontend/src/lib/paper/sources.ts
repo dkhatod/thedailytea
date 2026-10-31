@@ -11,20 +11,25 @@ export type SourceKind = 'substack' | 'feed';
 
 /** A container on the sources page: the sources on one platform. */
 export interface SourceGroup {
-	key: 'substack' | 'feeds';
+	key: 'substack' | 'feeds' | 'events';
 	label: string;
 	sources: Source[];
 }
 
 /**
- * Containers by platform. Only platforms with a plugin exist, so there are two:
- * Substack (the API tags it) and any other feed. An empty container is left out.
+ * Containers by platform. Substack sources are tagged by the API; all_events
+ * sources are recognized by plugin; everything else is a plain feed. An empty
+ * container is left out.
  */
 export function groupSources(sources: Source[]): SourceGroup[] {
 	const substack = sources.filter((source) => source.tags.includes('substack'));
-	const feeds = sources.filter((source) => !source.tags.includes('substack'));
+	const events = sources.filter((source) => source.plugin_id === 'all_events');
+	const feeds = sources.filter(
+		(source) => !source.tags.includes('substack') && source.plugin_id !== 'all_events'
+	);
 	const groups: SourceGroup[] = [
 		{ key: 'substack', label: 'Substack', sources: substack },
+		{ key: 'events', label: 'Local events', sources: events },
 		{ key: 'feeds', label: 'Website feeds', sources: feeds }
 	];
 	return groups.filter((group) => group.sources.length > 0);
@@ -89,13 +94,15 @@ export function looksLikeFeedAddress(pathAndQuery: string): boolean {
 	);
 }
 
-export type Detected = { kind: SourceKind } | { error: string };
+export type Detected = { kind: 'allevents'; city: string } | { kind: SourceKind } | { error: string };
 
 /**
  * Which plugin takes what was pasted, from the text alone: the API never
  * fetches (ADR-0009), so a link is never opened here. A handle or a
- * `*.substack.com` address is a Substack. Any other link is taken as a feed and
- * shows a failing status if it is not one. A platform with no plugin is named.
+ * `*.substack.com` address is a Substack. An `allevents.in/<city>` link is an
+ * AllEvents source, and the city is read from the path. Any other link is
+ * taken as a feed and shows a failing status if it is not one. A platform
+ * with no plugin is named.
  */
 export function detectSource(typed: string): Detected {
 	const value = typed.trim();
@@ -107,6 +114,18 @@ export function detectSource(typed: string): Detected {
 	const parts = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:www\.)?([^/?#:]+)(\S*)/i.exec(value);
 	const host = parts?.[1]?.toLowerCase();
 	if (!host || !host.includes('.')) return { error: 'That is not a link we can read.' };
+	if (host === 'allevents.in' || host.endsWith('.allevents.in')) {
+		// The city is the first path segment: https://allevents.in/blacksburg.
+		const city = (parts?.[2] ?? '')
+			.split(/[?#]/)[0]
+			.replace(/^\/+/, '')
+			.split('/')[0]
+			?.toLowerCase();
+		if (!city || !/^[a-z0-9][a-z0-9-]*$/.test(city)) {
+			return { error: 'That needs a city, like https://allevents.in/blacksburg.' };
+		}
+		return { kind: 'allevents', city };
+	}
 	if (
 		onList(host, UNSUPPORTED_HOSTS) &&
 		!(onList(host, SOME_FEEDS) && looksLikeFeedAddress(parts?.[2] ?? ''))
@@ -114,6 +133,28 @@ export function detectSource(typed: string): Detected {
 		return { error: `No plugin found for ${host}.` };
 	}
 	return { kind: host.endsWith('.substack.com') ? 'substack' : 'feed' };
+}
+
+/**
+ * A weather location label, or any city the user types, into the slug the
+ * allevents.in URL uses: lowercase, one run of dashes between words.
+ * `"Blacksburg"` -> `"blacksburg"`, `"Washington DC"` -> `"washington-dc"`.
+ */
+export function citySlug(label: string): string {
+	return label
+		.trim()
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+}
+
+/** The display name a city slug becomes: `"blacksburg"` -> `"Blacksburg"`. */
+export function cityName(slug: string): string {
+	return slug
+		.split('-')
+		.filter(Boolean)
+		.map((part) => part[0].toUpperCase() + part.slice(1))
+		.join(' ');
 }
 
 export function statusLabel(source: Pick<Source, 'health' | 'last_run_status'>): string {
@@ -193,7 +234,7 @@ export function findStarter(catalog: StarterSource[], typed: string): StarterSou
 
 /** What the add, fetch-now and remove actions answer with (`lib/server/sourceActions.ts`). */
 export type SourceFormResult =
-	| { action: 'addSource'; message: string; source: string }
+	| { action: 'addSource'; message: string; source: string; card?: boolean }
 	| { action: 'addSource'; added: string; already: boolean }
 	| { action: 'fetchNow'; id: string; message: string }
 	| { action: 'fetchNow'; id: string; finished: boolean }

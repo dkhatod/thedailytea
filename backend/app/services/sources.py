@@ -14,14 +14,19 @@ from app.core.errors import AppError
 from app.core.source_secrets import decrypt_secrets, encrypt_secrets
 from app.core.sources import config_hash, identity_config
 from app.core.sources.feed import normalize_feed
-from app.core.sources.settings import apply_update, secret_status
+from app.core.sources.settings import (
+    InvalidConfigError,
+    apply_update,
+    secret_status,
+    validate_config,
+)
 from app.core.sources.substack import normalize_substack
 from app.repositories.profiles import ProfileRepository
+from app.repositories.sources import ALIAS_MAX, Source, SourceRepository
 from app.repositories.sources import LinkedSource as LinkedSource
-from app.repositories.sources import Source, SourceRepository
 from app.services.jobs import INGEST, enqueue, job_state, worker_is_alive
 from app.services.papers import get_or_create_default
-from app.services.plugins import SettingsUnavailableError
+from app.services.plugins import SettingsUnavailableError, config_schema_for
 
 RSS_PLUGIN = "rss"
 SUBSTACK_TAG = "substack"
@@ -33,7 +38,8 @@ class FollowResult:
     profile_id: uuid.UUID
     alias: str
     name: str
-    feed_url: str
+    # None for a configured plugin source: its address is not a feed.
+    feed_url: str | None
     created: bool
     # True only when the paper already followed it and nothing changed.
     already_following: bool = False
@@ -60,10 +66,12 @@ async def add_substack(
         session,
         user_id=user_id,
         profile_id=profile_id,
-        feed_url=substack.feed_url,
+        plugin_id=RSS_PLUGIN,
+        config={"url": substack.feed_url},
         name=name or substack.name,
         alias=alias or substack.alias,
         tags=[SUBSTACK_TAG],
+        feed_url=substack.feed_url,
     )
 
 
@@ -80,10 +88,53 @@ async def add_feed(
         session,
         user_id=user_id,
         profile_id=profile_id,
-        feed_url=feed.feed_url,
+        plugin_id=RSS_PLUGIN,
+        config={"url": feed.feed_url},
         name=feed.name,
         alias=feed.alias,
         tags=[],
+        feed_url=feed.feed_url,
+    )
+
+
+async def add_configured(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    plugin_id: str,
+    config: dict[str, Any],
+    name: str,
+    profile_id: uuid.UUID | None = None,
+    alias: str | None = None,
+) -> FollowResult:
+    """Follow a plugin source whose identity lives in its config document.
+
+    `all_events` is the first: the config is `{"city": "blacksburg"}` and the
+    city is read-only afterwards (a different city is a different source), so
+    creation is the only place it can be set. The document is validated against
+    the plugin's `config.schema.json` — the same schema the settings card uses
+    — so a malformed one is refused before anything is written. Nothing is
+    fetched here: the API never fetches (ADR-0009). The caller commits.
+    """
+    schema = await config_schema_for(session, plugin_id)
+    errors = validate_config(schema, config)
+    if errors:
+        raise InvalidConfigError(errors)
+    if alias is None:
+        alias = (
+            "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")[:ALIAS_MAX]
+            or "source"
+        )
+    return await _follow(
+        session,
+        user_id=user_id,
+        profile_id=profile_id,
+        plugin_id=plugin_id,
+        config=config,
+        name=name,
+        alias=alias,
+        tags=[],
+        feed_url=None,
     )
 
 
@@ -92,24 +143,26 @@ async def _follow(
     *,
     user_id: uuid.UUID,
     profile_id: uuid.UUID | None,
-    feed_url: str,
+    plugin_id: str,
+    config: dict[str, Any],
     name: str,
     alias: str,
     tags: list[str],
+    feed_url: str | None,
 ) -> FollowResult:
     if profile_id is None:
         profile_id = (await get_or_create_default(session, user_id=user_id)).id
     else:
         await ProfileRepository(session, user_id=user_id).get(profile_id)  # 404 if not theirs
 
-    config = {"url": feed_url}
+    config = dict(config)
     sources = SourceRepository(session, user_id=user_id)
     digest = config_hash(identity_config(config))
     # Following a source the user removed earlier reuses its row (`created` is
     # False) but is a fresh follow, not "already following".
-    was_removed = await sources.was_removed(plugin_id=RSS_PLUGIN, config_hash=digest)
+    was_removed = await sources.was_removed(plugin_id=plugin_id, config_hash=digest)
     source_id, created = await sources.create_or_unarchive(
-        plugin_id=RSS_PLUGIN,
+        plugin_id=plugin_id,
         name=name,
         config=config,
         config_hash=digest,

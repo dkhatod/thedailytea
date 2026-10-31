@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	asSourceResult,
+	cityName,
+	citySlug,
 	detectSource,
 	emptyNote,
 	errorNote,
@@ -143,14 +145,16 @@ const src = (over: Partial<Source>): Source => ({
 });
 
 describe('containers by platform', () => {
-	it('puts Substacks in one container and other feeds in another', () => {
+	it('puts Substacks in one container, local events in their own, other feeds in another', () => {
 		const groups = groupSources([
 			src({ id: '1', tags: ['substack'] }),
-			src({ id: '2' }),
-			src({ id: '3', tags: ['substack'] })
+			src({ id: '2', plugin_id: 'all_events' }),
+			src({ id: '3' }),
+			src({ id: '4', tags: ['substack'] })
 		]);
 		expect(groups.map((g) => [g.label, g.sources.length])).toEqual([
 			['Substack', 2],
+			['Local events', 1],
 			['Website feeds', 1]
 		]);
 	});
@@ -179,7 +183,39 @@ describe('which catalog entries are already followed', () => {
 	});
 });
 
+describe('a city, as the allevents.in URL spells it', () => {
+	it('slugs a label the way the site does', () => {
+		expect(citySlug('Blacksburg')).toBe('blacksburg');
+		expect(citySlug('  washington DC ')).toBe('washington-dc');
+		expect(citySlug('St. Louis')).toBe('st-louis');
+		expect(citySlug('')).toBe('');
+	});
+
+	it('names a slug for the source list', () => {
+		expect(cityName('blacksburg')).toBe('Blacksburg');
+		expect(cityName('winston-salem')).toBe('Winston Salem');
+	});
+});
+
 describe('which plugin takes a pasted link', () => {
+	it('reads the city from an allevents.in link', () => {
+		expect(detectSource('https://allevents.in/blacksburg')).toEqual({
+			kind: 'allevents',
+			city: 'blacksburg'
+		});
+		expect(detectSource('allevents.in/winston-salem')).toEqual({
+			kind: 'allevents',
+			city: 'winston-salem'
+		});
+		// Tracking junk after the city is dropped, not mistaken for it.
+		expect(detectSource('https://allevents.in/blacksburg?fbclid=abc')).toEqual({
+			kind: 'allevents',
+			city: 'blacksburg'
+		});
+		expect(detectSource('https://allevents.in/')).toHaveProperty('error');
+		expect(detectSource('https://allevents.in/Black%20Burg')).toHaveProperty('error');
+	});
+
 	it('takes a bare handle and a substack address as a Substack', () => {
 		expect(detectSource('astralcodexten')).toEqual({ kind: 'substack' });
 		expect(detectSource('@astralcodexten')).toEqual({ kind: 'substack' });

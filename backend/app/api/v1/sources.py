@@ -34,6 +34,7 @@ from app.services.sources import (
     FollowResult,
     LinkedSource,
     SourceSettings,
+    add_configured,
     add_feed,
     add_substack,
     fetch_source_now,
@@ -102,12 +103,29 @@ class AddFeedRequest(BaseModel):
     verify: bool = True
 
 
+class AddPluginRequest(BaseModel):
+    """A plugin source whose identity is a config document (all_events: its city)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    plugin_id: str = Field(min_length=1, max_length=100)
+    config: dict[str, Any]
+    profile_id: uuid.UUID | None = None
+    # Omitted: the alias is derived from the name.
+    alias: str | None = Field(default=None, min_length=1, max_length=32)
+    # There is no address to take it from, so the caller names the source.
+    name: str = Field(min_length=1, max_length=100)
+    # Fetch it once before keeping it, so a city nothing can read is refused.
+    verify: bool = True
+
+
 class AddSubstackResponse(BaseModel):
     source_id: uuid.UUID
     profile_id: uuid.UUID
     alias: str
     name: str
-    feed_url: str
+    # None for a configured plugin source: its address is not a feed.
+    feed_url: str | None
     # False when the user already followed this publication (it is reused).
     created: bool
     # True when the paper already followed it and nothing changed. A removed source
@@ -229,6 +247,24 @@ async def post_feed(
     session: AsyncSession = Depends(get_session),
 ) -> AddSubstackResponse:
     result = await add_feed(session, user_id=user.id, url=body.url, profile_id=body.profile_id)
+    return await _followed(session, user, result, verify=body.verify)
+
+
+@router.post("/sources/plugin", status_code=201, response_model=AddSubstackResponse)
+async def post_plugin(
+    body: AddPluginRequest,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> AddSubstackResponse:
+    result = await add_configured(
+        session,
+        user_id=user.id,
+        plugin_id=body.plugin_id,
+        config=body.config,
+        profile_id=body.profile_id,
+        alias=body.alias,
+        name=body.name,
+    )
     return await _followed(session, user, result, verify=body.verify)
 
 

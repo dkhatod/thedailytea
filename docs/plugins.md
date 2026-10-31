@@ -40,6 +40,10 @@ One function, `async fetch(ctx, config) -> FetchResult`. A result is a list of
 items or a typed failure. `ctx` provides:
 
 - `ctx.http`: the shared fetch client.
+- `ctx.render(url)`: a stealth render of a walled page (ADR-0036). Returns
+  `RenderedPage {html, final_url, status}`. Worker-only; one call is one
+  browser launch (85–115s on Cloudflare-walled sites), so use it for
+  sources `ctx.http` cannot reach and keep it out of hot paths.
 - `ctx.state`: a small per-source value persisted between runs (ETag, cursor,
   last-seen ID), so fetches are incremental.
 - `ctx.log` and `ctx.now`.
@@ -110,6 +114,18 @@ validation errors never echo a value. Ingest decrypts them into the config
 of the plugin that declared them (docs/adr/0014). Export strips them. Declarative sources
 ("this RSS feed", "this CSS selector on this page") are just config for
 first-party plugins. Users never submit code.
+
+### 4.1 Adding a configured source
+
+`POST /v1/sources/plugin` takes a plugin ID, a config document and a name.
+The config is validated against the plugin's `config.schema.json` before any
+row is written. With `verify` (the default) the request queues one worker
+fetch and waits for it: a first fetch that fails removes the source and the
+request is refused with a typed reason — the same guarantee as adding a feed.
+Read-only identity fields (an all_events city slug) can only be set there:
+the settings card shows them read-only, so creating the source is the only
+place they can be set. `all_events` is the first configured plugin: one
+source per city, rendered through `ctx.render` (ADR-0036).
 
 ## 5. Shared fetch layer
 

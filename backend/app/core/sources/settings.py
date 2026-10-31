@@ -39,6 +39,21 @@ class InvalidSettingsError(AppError):
         self.errors = errors
 
 
+class InvalidConfigError(AppError):
+    """A source-creation config the plugin's schema refuses.
+
+    Creation is where read-only identity fields (a city, an address) are set,
+    so the same `{field, code}` list travels back to the form that typed it.
+    """
+
+    code = "invalid_config"
+    http_status = 422
+
+    def __init__(self, errors: list[dict[str, str]]) -> None:
+        super().__init__("the source settings are not valid")
+        self.errors = errors
+
+
 def _properties(schema: dict[str, Any]) -> dict[str, Any]:
     properties = schema.get("properties", {})
     return properties if isinstance(properties, dict) else {}

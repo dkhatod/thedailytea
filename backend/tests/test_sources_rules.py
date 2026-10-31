@@ -88,6 +88,22 @@ def test_identity_config_keeps_only_the_url() -> None:
     }
 
 
+def test_identity_config_keeps_only_the_city_for_all_events() -> None:
+    """One city is one source: everything else an all_events config holds is a
+    setting and must not fork the dedup index."""
+    assert identity_config({"city": "blacksburg"}) == {"city": "blacksburg"}
+    assert config_hash(identity_config({"city": "blacksburg"})) != config_hash(
+        identity_config({"city": "charlottesville"})
+    )
+
+
+def test_identity_config_refuses_a_plugin_with_no_rule() -> None:
+    import pytest
+
+    with pytest.raises(ValueError):
+        identity_config({"handle": "@someone"})
+
+
 def test_differing_extraction_settings_do_not_change_identity() -> None:
     """The whole point of docs/adr/0013: editing a setting must never look
     like a different source to the `(user_id, plugin_id, config_hash)` dedup
