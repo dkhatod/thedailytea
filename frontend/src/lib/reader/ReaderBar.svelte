@@ -208,7 +208,7 @@
 		<span class="hair" aria-hidden="true"></span>
 
 		{#if notebookHref}
-			<a class="notebook" href={notebookHref} onclick={onNotebook} title="Open the notebook">
+			<a class="notebook" href={notebookHref} data-sveltekit-preload-code="eager" onclick={onNotebook} title="Open the notebook">
 				{@render notebookIcon()}
 				<span>Notebook</span>
 			</a>

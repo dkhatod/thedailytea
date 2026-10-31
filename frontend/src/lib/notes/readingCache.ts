@@ -89,9 +89,12 @@ export function swr<T>(
 }
 
 /** A mutation (pin, keep, release, attach) changes what it touches; drop it so the
- *  next read is fresh instead of serving the pre-mutation value. */
+ *  next read is fresh instead of serving the pre-mutation value. `sourceKeys` are
+ *  full cache keys (`source:item:<id>` / `source:version:<id>`); a version id is
+ *  enough for the marks it holds, because `marksByVersion` has one writer and one
+ *  key shape. */
 export function invalidate(noteId?: string, sourceKeys: string[] = [], versionIds: string[] = []): void {
 	if (noteId) keptByNote.delete(noteId);
 	for (const key of sourceKeys) sourceByIdentity.delete(key);
-	for (const versionId of versionIds) marksByVersion.delete(versionId);
+	for (const versionId of versionIds) marksByVersion.delete(`marks:${versionId}`);
 }

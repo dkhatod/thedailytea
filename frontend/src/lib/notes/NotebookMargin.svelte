@@ -48,7 +48,7 @@
 	const reference = $derived(studyNotes.find(note => note.id === referenceKey));
 	let tabs = $state<HTMLDivElement>();
 	let reading = $state<{ key: string; identity: SourceIdentity; preview?: boolean } | null>(null);
-	// One attached article expands inline at a time; the rest stay listed.
+	// One attached article can be open at a time; it takes over the margin.
 	let expandedItem = $state<string | null>(null);
 	let discoveryKey = $state<string | null>(null);
 	let discovery = $state<SourceDiscovery>();
@@ -56,6 +56,13 @@
 	let sourceNavigation = $state<HTMLDivElement>();
 	let marginRoot = $state<HTMLDivElement>();
 	const discovering = $derived(discoveryKey !== null && discoveryKey === noteKey);
+// An expanded attached article takes over the whole margin at full height:
+// the old 460px card clipped the text and was hard to read.
+const expanded = $derived.by((): SourceIdentity | null => {
+	if (!expandedItem || tab !== 'sources' || discovering) return null;
+	const source = kept?.sources.find((row) => row.itemId === expandedItem);
+	return source ? { kind: 'item', id: source.itemId, title: source.itemTitle ?? 'A story' } : null;
+});
 	const canAttach = $derived(Boolean(noteKey && userId && notes.some(note => note.key === noteKey && note.id) && onKeepSource));
 	$effect(() => {
 		const current = noteKey;
@@ -183,45 +190,46 @@
 	{/each}
 	<button class="icon-button margin-close" aria-label="Close reference margin" onclick={onClose}>×</button>
 </div>
-<div class={['margin-body', { 'reading-source': Boolean(opened) || discovering }]} id="notebook-{tab}" role="tabpanel" aria-labelledby="margin-{tab}" tabindex="0">
+<div class={['margin-body', { 'reading-source': Boolean(opened || expanded) || discovering }]} id="notebook-{tab}" role="tabpanel" aria-labelledby="margin-{tab}" tabindex="0">
 	{#if discovering}
 		<div class="discovery-host" hidden={previewing} inert={previewing}>
 			{#key discoveryKey}<SourceDiscovery bind:this={discovery} {kept} keptLoading={loading} keptProblem={problem} onRetryKept={onRetry} {canAttach} onAttach={onKeepSource} onPreview={preview} onClose={closeDiscovery} />{/key}
 		</div>
 	{/if}
 	{#if opened}
-		<div class="source-navigation-host" bind:this={sourceNavigation}><NotebookSource identity={opened} {sourceDraft} onClose={backFromSource} backLabel={previewing ? 'Back to results' : 'Back to sources'} onDeleted={onChanged} onPopOut={onPopOut ? () => { if (opened && onPopOut) onPopOut(opened); } : undefined} /></div>
+		<div class="source-navigation-host" bind:this={sourceNavigation}><NotebookSource identity={opened} {sourceDraft} onClose={backFromSource} backLabel={previewing ? 'Back to results' : 'Back to sources'} onDeleted={onChanged} {onChanged} onPopOut={onPopOut ? () => { if (opened && onPopOut) onPopOut(opened); } : undefined} /></div>
 	{:else if discovering}
 		<!-- The discovery stays mounted during kept reload and source preview. -->
+	{:else if expanded}
+		<div class="source-navigation-host"><NotebookSource identity={expanded} {sourceDraft} onClose={() => (expandedItem = null)} backLabel="Back to sources" onDeleted={onChanged} {onChanged} onPopOut={onPopOut ? () => onPopOut(expanded) : undefined} /></div>
 	{:else if tab === 'links'}
 		<NotebookLinks {noteKey} {notes} {kept} {loading} {problem} onRetryKept={onRetry} onRead={onReadNote} />
 	{:else if tab === 'sources'}
-		{#if noteKey}<button class="quiet add-source" onclick={(event) => openDiscovery(event.currentTarget)}>Add source</button>{/if}
-		{#if loading}<div class="kept-skeleton" aria-hidden="true"><span class="sk-line" style="width:62%"></span><span class="sk-line" style="width:88%"></span><span class="sk-line" style="width:45%"></span></div>{/if}
+		{#if loading}<div class="kept-skeleton" aria-hidden="true"><span class="sk-line" style="width:62%"></span><span class="sk-line" style="width:88%"></span><span class="sk-line" style="width:45%"></span></div><span class="sr-only" role="status">Loading kept reading…</span>{/if}
 		{#if problem}<div role="status"><p class="empty-copy">{problem}</p>{#if onRetry}<button class="quiet" onclick={onRetry}>Retry kept reading</button>{/if}</div>{/if}
+		{#if noteKey}
+			<div class="attached-head">
+				<p class="link-heading">Attached articles</p>
+				<button type="button" class="icon-button" aria-label="Add source" title="Add source" onclick={(event) => openDiscovery(event.currentTarget)}>
+					<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>
+				</button>
+			</div>
+		{/if}
 		{#if kept?.sources.length}
 			<section aria-label="Attached articles">
-				<p class="link-heading">Attached articles</p>
 				{#each kept.sources as source (source.itemId)}
 					{@const title = source.itemTitle ?? 'A story'}
-					{@const identity: SourceIdentity = { kind: 'item', id: source.itemId, title }}
-					{@const open = expandedItem === source.itemId}
 					<div class="source-card">
 						<div class="source-head">
-							<button type="button" class="source-toggle" aria-label={`Read latest saved version of ${title}`} aria-expanded={open} aria-controls={`source-inline-${source.itemId}`} onclick={() => (expandedItem = open ? null : source.itemId)}>
-								<svg class="chevron" class:open viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
+							<button type="button" class="source-toggle" aria-label={`Read latest saved version of ${title}`} onclick={() => (expandedItem = source.itemId)}>
+								<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
 								<span class="source-title">{title}</span>
 							</button>
 							{#if onReleaseSource}
-								<button type="button" class="quiet detach" title="Detach this article from the note" aria-label="Detach {title}" onclick={() => { if (open) expandedItem = null; void onReleaseSource?.(source.itemId); }}>Detach</button>
+								<button type="button" class="quiet detach" title="Detach this article from the note" aria-label="Detach {title}" onclick={() => { void onReleaseSource?.(source.itemId); }}>Detach</button>
 							{/if}
 						</div>
 						<p class="source-version">Latest saved version</p>
-						{#if open}
-							<div id={`source-inline-${source.itemId}`} class="source-inline-host">
-								<NotebookSource identity={identity} {sourceDraft} onClose={() => (expandedItem = null)} backLabel="Back to sources" onDeleted={onChanged} onPopOut={onPopOut ? () => onPopOut(identity) : undefined} />
-							</div>
-						{/if}
 					</div>
 				{/each}
 			</section>
@@ -239,13 +247,17 @@
 		{/if}
 		{#if !loading && !problem && !kept?.sources.length && !versions.length}<p class="empty-copy">No sources attached. Keep a passage or article from the reading to bring it here.</p>{/if}
 	{:else if loading}
-		<div class="kept-skeleton" aria-hidden="true"><span class="sk-line" style="width:62%"></span><span class="sk-line" style="width:88%"></span><span class="sk-line" style="width:45%"></span></div>
-	{:else if problem}
-		<div role="status"><p class="empty-copy">{problem}</p>{#if onRetry}<button class="quiet" onclick={onRetry}>Retry kept reading</button>{/if}</div>
-	{:else if kept && (kept.marks.length > 0 || kept.sources.length > 0)}
-		<NotebookComments {noteKey} {kept} {pinnedIds} {readingContext} onRead={read} {onTogglePin} {pinnedPending} asideIds={shownAside} onAside={asideToggle} onAsidePinned={asideClear} {onFind} />
+		<div class="kept-skeleton" aria-hidden="true"><span class="sk-line" style="width:62%"></span><span class="sk-line" style="width:88%"></span><span class="sk-line" style="width:45%"></span></div><span class="sr-only" role="status">Loading kept reading…</span>
 	{:else}
-		<p class="empty-copy">Nothing kept yet. Keep a passage from the reading and it waits here.</p>
+		<!-- A notice is not a reason to hide the reading: a refused pin must leave
+		     the comment it names on screen. Only the absence of a reading empties
+		     this panel. -->
+		{#if problem}<div role="status"><p class="empty-copy">{problem}</p>{#if onRetry}<button class="quiet" onclick={onRetry}>Retry kept reading</button>{/if}</div>{/if}
+		{#if kept && (kept.marks.length > 0 || kept.sources.length > 0)}
+			<NotebookComments {noteKey} {kept} {pinnedIds} {readingContext} onRead={read} {onTogglePin} {pinnedPending} asideIds={shownAside} onAside={asideToggle} onAsidePinned={asideClear} {onFind} />
+		{:else if !problem}
+			<p class="empty-copy">Nothing kept yet. Keep a passage from the reading and it waits here.</p>
+		{/if}
 	{/if}
 </div>
 </div>
@@ -262,11 +274,16 @@
 		.sk-line { background: linear-gradient(90deg, var(--n-line) 20%, var(--n-note) 50%, var(--n-line) 80%); background-size: 200% 100%; animation: sk-shimmer 1.1s ease-in-out infinite; }
 	}
 	@keyframes sk-shimmer { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+	/* The skeleton is decorative, so the loading state is announced from here. */
+	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	.discovery-host { height: 100%; overflow: auto; }
 	.source-navigation-host { height: 100%; min-height: 0; }
 	.discovery-host[hidden] { display: none; }
-	.add-source { margin-bottom: 18px; }
-	@media (hover: none), (pointer: coarse) { .add-source { min-height: 44px; } }
+	.attached-head { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
+	.attached-head .link-heading { margin: 0; }
+	.attached-head .icon-button { margin-left: auto; }
+	.attached-head svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+	@media (hover: none), (pointer: coarse) { .attached-head .icon-button { min-width: 44px; min-height: 44px; } }
 	.margin-current[hidden] { display: none; }
 	.margin-close { margin-left: auto; }
 	@media (hover: none), (pointer: coarse) {
@@ -279,18 +296,16 @@
 	.source-link { font: 600 17px/1.4 'Source Serif 4', Georgia, serif; }
 	.source-version { margin: 4px 0; color: var(--n-muted); font: 11px/1.6 system-ui, sans-serif; }
 
-	/* Attached articles are a list that expands in place: the source text and
-	   its comments open below the row, so the list never disappears. */
+	/* Attached articles are a list; reading one takes over the margin at full
+	   height (the old 460px card clipped the text and was hard to read). */
 	.source-card { border: 1px solid var(--n-line); border-radius: 8px; margin-bottom: 14px; overflow: hidden; background: var(--n-bg); }
 	.source-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 0; }
 	.source-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 0; border: 0; background: transparent; cursor: pointer; text-align: left; color: inherit; }
 	.source-toggle .source-title { font: 600 16px/1.4 'Source Serif 4', Georgia, serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.source-toggle:hover .source-title { color: var(--n-accent); }
-	.chevron { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--n-muted); transition: transform 120ms ease; }
-	.chevron.open { transform: rotate(90deg); }
+	.chevron { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--n-muted); }
 	.detach { flex: none; }
 	.source-card .source-version { margin: 0 12px 12px 34px; }
-	.source-inline-host { height: min(56vh, 460px); min-height: 240px; border-top: 1px solid var(--n-line); background: var(--n-note); }
 	@media (hover: none), (pointer: coarse) {
 		.source-toggle { min-height: 44px; }
 		.detach { min-width: 44px; min-height: 44px; }

@@ -138,18 +138,21 @@
 		navigationNotice = '';
 		// Read the old title before the edit: the draft is mutated in place.
 		const oldTitle = patch.title === undefined ? '' : (store.notes.find((note) => note.key === key)?.title ?? '');
+		// Also decide, before the edit, whether that title named exactly one note. After
+		// the edit this note carries the new title, so counting then would find none and
+		// silently drop every reference to it.
+		const soleOwner = !!oldTitle.trim() && store.notes.filter((note) => sameTitle(note.title, oldTitle)).length === 1;
 		store.edit(key, patch);
-		if (patch.title !== undefined && oldTitle !== patch.title) retargetReferences(oldTitle, patch.title);
+		if (patch.title !== undefined && oldTitle !== patch.title && soleOwner) retargetReferences(oldTitle, patch.title);
 		// One save per pause in typing; the queue merges whatever arrives together.
 		clearTimeout(timer);
 		timer = setTimeout(() => void store.save(), 400);
 	}
 
-	/** A rename keeps its inbound links, like Obsidian. Skip when the old title named
-	 *  more than one note — rewriting then would hijack another note's links. */
+	/** A rename keeps its inbound links, like Obsidian. The caller has already checked
+	 *  that the old title named exactly one note; rewriting otherwise would hijack
+	 *  another note's links. */
 	function retargetReferences(oldTitle: string, newTitle: string): void {
-		if (!oldTitle.trim()) return;
-		if (store.notes.filter((note) => sameTitle(note.title, oldTitle)).length !== 1) return;
 		for (const note of store.notes) {
 			const body = retargetLinks(note.body, oldTitle, newTitle);
 			if (body !== note.body) store.edit(note.key, { body });

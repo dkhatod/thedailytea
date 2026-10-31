@@ -124,18 +124,23 @@
 		if (!composer || state.busy) return;
 		const text = composer.text.trim();
 		if (!text) return;
+		// The writer is done with the composer the moment they press save: the card
+		// shows immediately, so the box must not sit there waiting to be told.
+		state.composer = null;
 		state.busy = true;
 		state.problem = '';
+		clearSelection();
 		try {
 			const saved = await onCreate({ ...composer.range, colour: 'amber', note: text });
-			if (!saved) { state.problem = 'The comment was not saved. Try again.'; return; }
-			state.composer = null;
-			if (saved.note) {
-				state.editing = { id: saved.id, text: saved.note };
-				state.editText = saved.note;
+			if (!saved) {
+				// Nothing was kept, so give the words back instead of losing them.
+				state.problem = 'The comment was not saved. Try again.';
+				state.composer = composer;
 			}
-			clearSelection();
-		} catch { state.problem = 'The comment was not saved. Try again.'; }
+		} catch {
+			state.problem = 'The comment was not saved. Try again.';
+			state.composer = composer;
+		}
 		finally { state.busy = false; }
 	}
 
@@ -174,32 +179,32 @@
 		onFocusMode?.(open);
 	});
 
-	let highlightId = $state<string | null>(null);
+	/** The passage a run of comment cards belongs to. Two comments can name the same
+	 *  words, so a reveal is keyed by the range, not by one mark's id. */
+	type MarkRange = { blockIndex: number; startOffset: number; endOffset: number };
+	let revealedRange = $state<MarkRange | null>(null);
 
-	/** Clicking a dotted underline shows the comment, and only that. */
+	const sharesRange = (mark: StudyMark, range: MarkRange | null): boolean =>
+		!!range && mark.blockIndex === range.blockIndex && mark.startOffset === range.startOffset && mark.endOffset === range.endOffset;
+
+	/** The drawn passages that belong to the revealed words. */
+	const revealed = (id: string): boolean => {
+		const mark = marks.find((row) => row.id === id);
+		return mark ? sharesRange(mark, revealedRange) : false;
+	};
+
+	/** Clicking a dotted underline shows every comment written on those words. */
 	function reveal(mark: StudyMark): void {
+		const range = { blockIndex: mark.blockIndex, startOffset: mark.startOffset, endOffset: mark.endOffset };
 		void tick().then(() => {
 			const card = container?.querySelector<HTMLElement>(`[data-comment-id="${mark.id}"]`);
 			if (!card) return;
 			card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-			highlightId = mark.id;
+			revealedRange = range;
 			setTimeout(() => {
-				if (highlightId === mark.id) highlightId = null;
+				if (sharesRange(mark, revealedRange)) revealedRange = null;
 			}, 1600);
 		});
-	}
-
-	let flashId = $state<string | null>(null);
-
-	/** The quote on a card takes you to the words it came from. */
-	function scrollToPassage(mark: StudyMark): void {
-		const target = article?.querySelector<HTMLElement>(`[data-mark-id="${mark.id}"]`);
-		if (!target) return;
-		target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-		flashId = mark.id;
-		setTimeout(() => {
-			if (flashId === mark.id) flashId = null;
-		}, 1400);
 	}
 
 	function open(mark: StudyMark) {
@@ -264,7 +269,7 @@
 								class="mark-text"
 								aria-label={marks.find((m) => m.id === segment.markId)?.note ? 'Open comment' : 'Open highlight'}
 								onclick={() => reveal(marks.find((m) => m.id === segment.markId)!)}
-							><mark data-mark-id={segment.markId} data-colour={segment.colour} class:commented={!!marks.find((m) => m.id === segment.markId)?.note} class:flash={flashId === segment.markId}>{segment.text}</mark></button>
+							><mark data-mark-id={segment.markId} data-colour={segment.colour} class:commented={!!marks.find((m) => m.id === segment.markId)?.note} class:flash={revealed(segment.markId)}>{segment.text}</mark></button>
 						{:else}{segment.text}{/if}
 					{/each}
 				</svelte:element>
@@ -291,23 +296,21 @@
 			<blockquote>“{draft.composer.range.quote}”</blockquote>
 			<textarea id="split-comment" bind:value={draft.composer.text} readonly={draft.busy} rows="1" aria-label="Comment" placeholder="What do you want to remember?" use:autogrow></textarea>
 			<div class="composer-actions">
-				<button type="submit" class="icon-action" aria-label="Save" title={draft.composer.text.trim() ? 'Save comment' : 'Write something first'} disabled={draft.busy || !draft.composer.text.trim()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
+				<button type="submit" class="icon-action" aria-label="Save comment" title={draft.composer.text.trim() ? 'Save comment' : 'Write something first'} disabled={draft.busy || !draft.composer.text.trim()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg></button>
 				<button type="button" class="icon-action" aria-label="Cancel" title="Cancel" disabled={draft.busy} onclick={() => (draft.composer = null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
 			</div>
 		</form>
 	{/if}
 
 		{#each commented as mark (mark.id)}
-			<div class="card-slot" class:revealed={highlightId === mark.id} data-comment-id={mark.id}>
+			<div class="card-slot" class:revealed={sharesRange(mark, revealedRange)} data-comment-id={mark.id}>
 				<CommentCard
 					label="Comment"
 					busy={draft.busy}
 					{deleteLabel}
-					quote={mark.quote}
 					note={mark.note ?? ''}
 					editing={draft.editing?.id === mark.id}
 					bind:editText={draft.editText}
-					onQuote={() => scrollToPassage(mark)}
 					onEdit={() => open(mark)}
 					onDelete={() => void removeMark(mark.id)}
 					onSave={() => void saveEdit()}

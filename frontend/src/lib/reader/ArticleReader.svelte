@@ -18,7 +18,7 @@
 	import KeepPicker from '../notes/KeepPicker.svelte';
 	import CommentCard from './CommentCard.svelte';
 	import { layoutMargin } from './marginLayout';
-	import { segmentBlock, type Mark } from './marks';
+	import { segmentBlock, type Mark, type MarkColour } from './marks';
 	import { readBlockSelection, selectBlockContents } from './selection';
 	import type { ArticleFont, ArticleTheme } from './settings';
 
@@ -132,6 +132,15 @@
 	let deletedMark = $state<Mark | null>(null);
 	let deletedComment = $state<{ id: string; text: string } | null>(null);
 	let activeComment = $state<string | null>(null);
+	/** Two comments can name the same words, so a reveal follows the range too. */
+	const activeRange = $derived.by(() => {
+		const mark = marks.find((row) => row.id === activeComment);
+		return mark ? { blockIndex: mark.blockIndex, startOffset: mark.startOffset, endOffset: mark.endOffset } : null;
+	});
+	const onActiveRange = (mark: Mark): boolean => !!activeRange
+		&& mark.blockIndex === activeRange.blockIndex
+		&& mark.startOffset === activeRange.startOffset
+		&& mark.endOffset === activeRange.endOffset;
 
 	// Keeping a passage is a deliberate act on one comment, so it opens a picker
 	// over the reading rather than living in the card's small tool row.
@@ -216,7 +225,7 @@
 		await tick();
 		const card = surface?.querySelector<HTMLElement>(`[data-comment-id="${id}"]`);
 		card?.scrollIntoView({ block: 'nearest' });
-		card?.querySelector<HTMLButtonElement>('.quote')?.focus();
+		card?.querySelector<HTMLElement>('.note')?.focus();
 	}
 
 	async function undoRemove() {
@@ -281,7 +290,9 @@
 	});
 
 	$effect(() => {
-		if (pendingNote && notesOpen) noteField?.focus();
+		// The writer is looking at the passage they just selected, so the field
+		// appears in view; focusing it must not steal their place.
+		if (pendingNote && notesOpen) noteField?.focus({ preventScroll: true });
 	});
 
 	/** Read a selection as a block index and two offsets inside that block. */
@@ -305,7 +316,15 @@
 		window.getSelection()?.removeAllRanges();
 	}
 
-	async function highlightSelected() {
+	/** The four colours the API keeps, in the reader's own inks. */
+	const markColours = [
+		{ value: 'amber', label: 'Amber' },
+		{ value: 'sage', label: 'Sage' },
+		{ value: 'sky', label: 'Sky' },
+		{ value: 'rose', label: 'Rose' }
+	] as const;
+
+	async function highlightSelected(colour: MarkColour = 'amber') {
 		const chosen = pending;
 		if (!chosen) return;
 		clearSelection();
@@ -314,7 +333,7 @@
 			startOffset: chosen.startOffset,
 			endOffset: chosen.endOffset,
 			quote: chosen.quote,
-			colour: 'amber',
+			colour,
 			note: null
 		});
 		status = saved ? 'Highlighted.' : 'The highlight could not be saved.';
@@ -682,7 +701,7 @@
 		<span class="bar-space"></span>
 		{@render headerTools?.(closeAndPop)}
 		{#if notebookHref}
-			<a class="bar-button notebook-link" href={notebookHref} onclick={onNotebook} title="Open the notebook">Notebook</a>
+			<a class="bar-button notebook-link" href={notebookHref} data-sveltekit-preload-code="eager" onclick={onNotebook} title="Open the notebook">Notebook</a>
 		{/if}
 		{#if notebookNavigation}
 			<button type="button" class="bar-button notebook-toggle" disabled={!navigationReady} bind:this={backButton} onclick={closeAndPop} aria-label={backLabel} title={backLabel}>
@@ -731,13 +750,16 @@
 		</button>
 		<button
 			type="button"
-			class="bar-button aa"
+			class="bar-button icon-only"
 			aria-expanded={appearanceOpen}
 			aria-label="Reading appearance"
 			title="Reading appearance"
 			onclick={() => (appearanceOpen = !appearanceOpen)}
 		>
-			Aa
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+				<circle cx="12" cy="12" r="3.1" />
+				<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+			</svg>
 		</button>
 	</header>
 
@@ -784,17 +806,15 @@
 	<div
 		class="card-slot"
 		class:inline-note={mode === 'gutter'}
-		class:active-comment={activeComment === mark.id}
+		class:active-comment={activeComment === mark.id || onActiveRange(mark)}
 		data-comment-id={mark.id}
 		data-inline-card={mode === 'gutter' ? mark.id : undefined}
 		style:top={mode === 'gutter' ? `${inlineTops[mark.id] ?? 0}px` : undefined}
 	>
 		<CommentCard
-			quote={mark.quote}
 			note={mark.note ?? ''}
 			editing={editingId === mark.id}
 			bind:editText
-			onQuote={() => scrollToMark(mark.id)}
 			onEdit={() => beginEdit(mark)}
 			deleteLabel={annotationStudy ? 'Delete comment' : 'Remove highlight and comment'}
 			onDelete={() => void (annotationStudy ? removeComment(mark) : remove(mark.id))}
@@ -908,7 +928,7 @@
 						<textarea bind:this={inlineField} bind:value={noteText} aria-label="Add comment" placeholder="Add a comment…" rows="2" onkeydown={composerKeys}></textarea>
 						<div class="note-actions">
 							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
-							<button type="submit" class="solid">Save</button>
+							<button type="submit" class="solid">Save comment</button>
 						</div>
 					</form>
 				{/if}
@@ -934,7 +954,7 @@
 						<textarea id="new-note-inline" bind:this={inlineField} bind:value={noteText} aria-label="Add comment" placeholder="Add a comment…" rows="2" onkeydown={composerKeys}></textarea>
 						<div class="note-actions">
 							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
-							<button type="submit" class="solid">Save</button>
+							<button type="submit" class="solid">Save comment</button>
 						</div>
 					</form>
 				{/if}
@@ -974,7 +994,7 @@
 						></textarea>
 						<div class="note-actions">
 							<button type="button" class="quiet" onclick={cancelPendingNote}>Cancel</button>
-							<button type="submit" class="solid">Save</button>
+							<button type="submit" class="solid">Save comment</button>
 						</div>
 					</form>
 				{/if}
@@ -1028,10 +1048,28 @@
 
 	{#if pending}
 		<div class="selection-menu" style="left: {pending.x}px; top: {pending.y}px" role="toolbar" aria-label="Selected passage">
-			<button type="button" class="mark-button" onpointerdown={(event) => event.preventDefault()} onclick={() => void highlightSelected()}>
-				<span class="mark-dot" aria-hidden="true"></span>Highlight
+			{#each markColours as colour (colour.value)}
+				<button
+					type="button"
+					class="ink"
+					aria-label="Highlight {colour.label}"
+					title="Highlight {colour.label}"
+					data-colour={colour.value}
+					onpointerdown={(event) => event.preventDefault()}
+					onclick={() => void highlightSelected(colour.value)}
+				><span aria-hidden="true"></span></button>
+			{/each}
+			<span class="hair" aria-hidden="true"></span>
+			<button
+				type="button"
+				class="comment-control"
+				aria-label="Add comment"
+				title="Add comment"
+				onpointerdown={(event) => event.preventDefault()}
+				onclick={noteSelected}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
 			</button>
-			<button type="button" onpointerdown={(event) => event.preventDefault()} onclick={noteSelected}>Add comment</button>
 		</div>
 	{/if}
 
@@ -1198,9 +1236,14 @@
 		font-size: 10px;
 		font-variant-numeric: tabular-nums;
 	}
-	.aa {
-		font-family: 'Source Serif 4', Georgia, serif;
-		font-size: 14px;
+	.icon-only {
+		width: 32px;
+		padding: 0;
+		justify-content: center;
+	}
+	.icon-only svg {
+		width: 16px;
+		height: 16px;
 	}
 
 	.popover-scrim {
@@ -1364,8 +1407,9 @@
 	}
 	.composer .note-actions,
 	.inline-composer .note-actions { margin-top: 11px; }
+	/* Small, quiet controls: the words are the content, not the buttons. */
 	.composer .note-actions button,
-	.inline-composer .note-actions button { height: 32px; padding-inline: 12px; font-size: 12px; }
+	.inline-composer .note-actions button { height: 25px; padding-inline: 9px; font-size: 11px; }
 	.below-comments { display: grid; gap: 12px; margin: 34px 0 0; padding-top: 20px; border-top: 1px solid var(--r-line); }
 	.inline-notes-head.static { position: static; margin: 0 0 -2px; }
 	.inline-notes-head { position: absolute; top: 0; left: 0; margin: 0; color: var(--r-muted); font: 11px/1.4 system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -1610,14 +1654,40 @@
 	.selection-menu button:hover {
 		background: var(--r-soft);
 	}
-	.mark-button {
-		background: var(--r-mark) !important;
+	/* The ink itself is the control: a reader picks a colour, not a word. */
+	.selection-menu .ink {
+		width: 28px;
+		padding: 0;
+		justify-content: center;
 	}
-	.mark-dot {
-		width: 7px;
-		height: 7px;
-		border-radius: 2px;
-		background: var(--r-accent);
+	.selection-menu .ink > span {
+		width: 15px;
+		height: 15px;
+		border-radius: 50%;
+		border: 1px solid rgb(28 26 23 / 0.22);
+	}
+	.ink[data-colour='amber'] > span { background: #f2e0a4; }
+	.ink[data-colour='sage'] > span { background: #cfe0bd; }
+	.ink[data-colour='sky'] > span { background: #b8dcf2; }
+	.ink[data-colour='rose'] > span { background: #f3bfc9; }
+	.selection-menu .comment-control {
+		width: 30px;
+		padding: 0;
+		justify-content: center;
+	}
+	.comment-control svg {
+		width: 15px;
+		height: 15px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.6;
+		stroke-linejoin: round;
+	}
+	.selection-menu .hair {
+		width: 1px;
+		height: 18px;
+		align-self: center;
+		background: var(--r-line);
 	}
 
 	.reading mark.flash { animation: mark-flash 1200ms ease-out; }

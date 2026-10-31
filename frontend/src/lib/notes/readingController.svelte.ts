@@ -108,8 +108,9 @@ export class ReadingController {
 			if (revision !== this.#revision || this.#noteId !== noteId) return;
 			this.loading = false;
 			if (fresh === null) {
-				// Fail small: keep what the reader is looking at and say so.
-				this.problem = this.kept ? null : 'Kept reading could not be loaded. Your writing is unchanged.';
+				// Fail small: keep what the reader is looking at, and say so — a stale
+				// read is not the same as a current one.
+				this.problem = 'Kept reading could not be loaded. Your writing is unchanged.';
 				return;
 			}
 		this.problem = null;

@@ -78,6 +78,8 @@ let preferenceGetStatus = 200;
 const notes = new Map();
 const keptMarks = new Map();
 const keptSources = new Map();
+/** Set-aside judgments, by note id: the account's third judgment on a passage. */
+const asideMarks = new Map();
 let noteSeq = 0;
 
 const MARK_QUOTES = { 'mark-1': 'The Town Council voted 5–2' };
@@ -126,6 +128,7 @@ function resetNotebook() {
 	notes.clear();
 	keptMarks.clear();
 	keptSources.clear();
+	asideMarks.clear();
 	annotations.clear();
 	annotations.set(initialAnnotation.id, { ...initialAnnotation });
 	annotationSeq = 0;
@@ -339,11 +342,11 @@ const server = http.createServer(async (req, res) => {
 			return res.end();
 		}
 	}
-	const noteMark = url.pathname.match(/^\/v1\/notes\/([^/]+)\/(marks|sources)\/([^/]+)$/);
+	const noteMark = url.pathname.match(/^\/v1\/notes\/([^/]+)\/(marks|sources|aside)\/([^/]+)$/);
 	if (noteMark) {
 		const [noteId, kind, target] = [noteMark[1], noteMark[2], noteMark[3]];
 		if (!notes.has(noteId)) return send(res, 404, { code: 'not_found' });
-		const map = kind === 'marks' ? keptMarks : keptSources;
+		const map = kind === 'marks' ? keptMarks : kind === 'sources' ? keptSources : asideMarks;
 		const set = keptFor(map, noteId);
 		if (req.method === 'PUT') {
 			set.add(target);
@@ -380,7 +383,8 @@ const server = http.createServer(async (req, res) => {
 				item_id: itemId,
 				item_title: savedVersions.get(latestVersions.get(itemId))?.title ?? ARTICLE_TITLE,
 				item_url: null
-			}))
+			})),
+			aside: [...keptFor(asideMarks, noteId)]
 		});
 	}
 	const noteOne = url.pathname.match(/^\/v1\/notes\/([^/]+)$/);

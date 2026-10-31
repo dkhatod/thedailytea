@@ -1,9 +1,15 @@
 <script lang="ts">
-	import { accountAppearance, defaultView, type AccountAppearance } from './preferences';
+	import { accentColor, accountAppearance, defaultView, type AccountAppearance } from './preferences';
 	import type { NotebookPreferences } from './preferencesStore.svelte';
 
 	let { preferences, legacy = null }: { preferences: NotebookPreferences; legacy?: AccountAppearance | null } = $props();
 	const view = $derived(preferences.appearance);
+
+	/** The paper each theme paints, so the choice is a colour and not a word. */
+	const themeColours = { light: '#f4f4f1', sepia: '#f8efdb', night: '#1c1a17' } as const;
+	/** "Theme" keeps the study's own accent, so it shows that accent. */
+	const accentSwatch = (accent: AccountAppearance['accent']): string =>
+		accent === 'default' ? 'var(--n-accent)' : accentColor({ ...defaultView(), ...view, accent }) ?? 'var(--n-accent)';
 </script>
 
 <div class="appearance-panel">
@@ -30,17 +36,29 @@
 		<legend class="sr-only">Account appearance</legend>
 		<fieldset>
 			<legend>Theme</legend>
-			<div class="view-row">
+			<div class="swatch-row" role="group" aria-label="Theme">
 				{#each [['light', 'Paper'], ['sepia', 'Sepia'], ['night', 'Slate']] as [value, label] (value)}
-					<button aria-pressed={view.theme === value} onclick={() => preferences.edit({ theme: value as AccountAppearance['theme'] })}>{label}</button>
+					<button
+						class="swatch paper-{value}"
+						aria-pressed={view.theme === value}
+						aria-label={label}
+						title={label}
+						onclick={() => preferences.edit({ theme: value as AccountAppearance['theme'] })}
+					><span aria-hidden="true" style:background={themeColours[value as AccountAppearance['theme']]}></span></button>
 				{/each}
 			</div>
 		</fieldset>
 		<fieldset>
 			<legend>Accent</legend>
-			<div class="view-row">
+			<div class="swatch-row" role="group" aria-label="Accent">
 				{#each [['default', 'Theme'], ['blue', 'Blue'], ['sage', 'Sage'], ['plum', 'Plum']] as [value, label] (value)}
-					<button aria-pressed={view.accent === value} onclick={() => preferences.edit({ accent: value as AccountAppearance['accent'] })}>{label}</button>
+					<button
+						class="swatch"
+						aria-pressed={view.accent === value}
+						aria-label={label}
+						title={label}
+						onclick={() => preferences.edit({ accent: value as AccountAppearance['accent'] })}
+					><span aria-hidden="true" style:background={accentSwatch(value as AccountAppearance['accent'])}></span></button>
 				{/each}
 			</div>
 		</fieldset>
@@ -106,6 +124,26 @@
 	legend, .size-row { font-size: 12px; color: var(--n-muted); }
 	legend { margin-bottom: 7px; }
 	.view-row button { min-height: 34px; font-size: 12px; border-radius: 7px; }
+	/* Colour, not a word: a swatch shows the paper or accent it will apply. */
+	.swatch-row { display: flex; gap: 7px; }
+	.swatch {
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		padding: 0;
+		border: 1px solid var(--n-line);
+		border-radius: 9px;
+		background: var(--n-bg);
+		cursor: pointer;
+		transition: border-color 120ms ease, box-shadow 120ms ease;
+	}
+	.swatch > span { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14); }
+	.swatch:hover { border-color: var(--n-muted); }
+	.swatch[aria-pressed='true'] { border-color: var(--n-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--n-accent) 22%, transparent); }
+	.swatch:focus-visible { outline: 2px solid var(--n-accent); outline-offset: 2px; }
+	@media (hover: none), (pointer: coarse) { .swatch { width: 44px; height: 44px; } }
+	@media (prefers-reduced-motion: reduce) { .swatch { transition: none; } }
 	.size-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 	select { min-height: 32px; padding: 4px 8px; border: 1px solid var(--n-line); border-radius: 7px; background: var(--n-bg); color: var(--n-fg); font-size: 12px; }
 	footer { border-top: 1px solid var(--n-line); padding-top: 10px; }

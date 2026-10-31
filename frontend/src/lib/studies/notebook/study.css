@@ -69,6 +69,32 @@
 .rail svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 
 /* Library ---------------------------------------------------------------- */
+/* Collapsed, the library is a tab on the left edge. One control brings it back,
+   so the panel never disappears without a trace. */
+.library-spine {
+	/* Above the writing footer, so the word count keeps its corner. */
+	position: fixed;
+	left: 0;
+	bottom: calc(46px + env(safe-area-inset-bottom, 0px));
+	z-index: 31;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 7px;
+	padding: 9px 5px 10px;
+	border: 1px solid var(--n-line);
+	border-left: 0;
+	border-radius: 0 9px 9px 0;
+	background: var(--n-note);
+	color: var(--n-muted);
+	box-shadow: 2px 2px 10px var(--n-hover);
+	transition: color 120ms ease, background 120ms ease, padding 120ms ease;
+}
+.library-spine:hover { color: var(--n-fg); background: var(--n-bg); }
+.library-spine svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.library-spine .spine-copy { writing-mode: vertical-rl; rotate: 180deg; font: 600 9.5px/1 system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; }
+@media (hover: none), (pointer: coarse) { .library-spine { padding: 14px 8px; } }
+@media (prefers-reduced-motion: reduce) { .library-spine { transition: none; } }
 .library-panel { display:flex; flex-direction:column; min-height:0; overflow:visible; padding:22px 15px 12px; border-right:1px solid var(--n-line); background:var(--n-note); }
 .panel-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:16px; }
 .notebook-study .eyebrow { margin:0 0 9px; color:var(--n-muted); font-size:12px; font-weight:600; line-height:1.6; }

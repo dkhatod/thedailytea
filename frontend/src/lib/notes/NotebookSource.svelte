@@ -2,10 +2,11 @@
 	import { loadSource, type NotebookSource, type SourceIdentity } from '../api/itemVersions';
 	import { createMark, deleteMark, loadMarksResult, noteMark } from '../api/highlights';
 	import type { Mark } from '../reader/marks';
+	import { invalidate } from './readingCache';
 	import SourceReader from '../studies/notebook/SourceReader.svelte';
 	import type { SourceDraft } from '../studies/notebook/sourceDraft';
 
-	let { identity, sourceDraft, onClose, onDeleted, onPopOut, backLabel = 'Back to sources' }: { identity: SourceIdentity; sourceDraft: (versionId: string) => SourceDraft; onClose: () => void; onDeleted?: () => void; onPopOut?: () => void; backLabel?: string } = $props();
+	let { identity, sourceDraft, onClose, onDeleted, onChanged, onPopOut, backLabel = 'Back to sources' }: { identity: SourceIdentity; sourceDraft: (versionId: string) => SourceDraft; onClose: () => void; onDeleted?: () => void; /** Told after any annotation mutation, so the margin re-reads the marks it lists. */ onChanged?: () => void; onPopOut?: () => void; backLabel?: string } = $props();
 	let source = $state.raw<NotebookSource | null>(null);
 	let marks = $state.raw<Mark[]>([]);
 	let draft = $state.raw<SourceDraft | null>(null);
@@ -38,7 +39,9 @@
 			if (!current) return;
 			if (annotations === null) loadProblem = 'Annotations could not be loaded. Retry to read this source with its marks.';
 			else {
-				state.saved = state.saved.filter(row => !beforeLoad.includes(row));
+				// A comment the writer just made has no server row yet, so the reload
+				// cannot speak for it: keep it until its own response lands.
+				state.saved = state.saved.filter(row => isProvisional(row.id) || !beforeLoad.includes(row));
 				state.removed = state.removed.filter(id => !removedBeforeLoad.includes(id));
 				draft = state; source = content; marks = annotations;
 			}
@@ -47,16 +50,42 @@
 		return () => { current = false; };
 	});
 
+	/** A saved annotation changes the marks this version holds, so the session cache
+	 *  and the margin's list must not keep the version it was read with. */
+	function changed(target: NotebookSource): void {
+		invalidate(undefined, [], [target.id]);
+		onChanged?.();
+	}
+
+	/** A mark the writer just made, on screen before the round trip finishes. The
+	 *  response replaces it, so nothing double-draws. A provisional id is a local
+	 *  name, never something the server issued. */
+	let provisional = 0;
+	const isProvisional = (id: string): boolean => id.startsWith('pending-');
+
 	async function create(mark: Omit<Mark, 'id'>) {
 		const target = source;
 		const state = draft;
 		if (!target || !state) return null;
+		// The writer's act is instant: show the comment now, reconcile after. The
+		// read (marks), the writer's unconfirmed intent (this row) and the ordering
+		// between them stay in this one function.
+		const pending: Mark = { ...mark, id: `pending-${++provisional}` };
+		state.saved = [...state.saved, pending];
+		if (source === target) marks = [...marks, pending];
 		const saved = await createMark(target.id, mark);
-		if (saved) state.saved = [...state.saved.filter(row => row.id !== saved.id), saved];
+		// The response is the only authority for the stored row: drop both the
+		// provisional copy and any stale duplicate of the real one.
+		state.saved = [...state.saved.filter(row => row.id !== pending.id && row.id !== saved?.id), ...(saved ? [saved] : [])];
 		if (source === target) {
-			if (saved) marks = [...marks.filter((row) => row.id !== saved.id), saved];
+			marks = [...marks.filter((row) => row.id !== pending.id && row.id !== saved?.id), ...(saved ? [saved] : [])];
 		}
-		return saved ? { ...saved, sourceId: target.id } : null;
+		if (!saved) {
+			onChanged?.();
+			return null;
+		}
+		changed(target);
+		return { ...saved, sourceId: target.id };
 	}
 
 	async function changeNote(id: string, text: string): Promise<boolean> {
@@ -66,6 +95,7 @@
 		const saved = await noteMark(target.id, id, text);
 		if (saved) state.saved = [...state.saved.filter(row => row.id !== saved.id), saved];
 		if (source === target && saved) marks = marks.map((row) => row.id === id ? saved : row);
+		if (saved) changed(target);
 		return saved !== null;
 	}
 
@@ -78,6 +108,7 @@
 			state.saved = state.saved.filter(row => row.id !== id);
 			state.removed = [...state.removed.filter(row => row !== id), id];
 			if (source === target) marks = marks.filter(row => row.id !== id);
+			changed(target);
 			onDeleted?.();
 		}
 		return deleted;

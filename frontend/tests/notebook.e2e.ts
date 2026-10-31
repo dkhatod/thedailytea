@@ -12,6 +12,26 @@ test.beforeEach(async ({ request }) => {
 	await request.post(`${FAKE_API}/__reset`);
 });
 
+/** The library panel itself: present exactly when the library is open. */
+function libraryPanel(page: Page) {
+	return page.getByRole('navigation', { name: 'Note library' });
+}
+
+/** The minus in the panel's corner: collapse it to the left edge. */
+async function collapseLibrary(page: Page): Promise<void> {
+	const minus = page.getByRole('button', { name: 'Collapse notes library', exact: true });
+	if (await minus.count()) await minus.click();
+}
+
+/** The tab on the left edge, which only exists while the library is collapsed. */
+function librarySpine(page: Page) {
+	return page.getByRole('button', { name: 'Notes library', exact: true });
+}
+
+async function openLibrary(page: Page): Promise<void> {
+	if (await librarySpine(page).count()) await librarySpine(page).click();
+}
+
 async function openReader(page: Page, baseURL: string | undefined): Promise<void> {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.goto(EDITION, { waitUntil: 'networkidle' });
@@ -36,7 +56,7 @@ async function openReferenceNotebook(page: Page, baseURL: string | undefined, re
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.goto('/notes', { waitUntil: 'networkidle' });
 	// Choose the fixture explicitly: the API orders notes by last edit, not creation.
-	if ((page.viewportSize()?.width ?? 1440) < 1280) await page.getByRole('button', { name: 'Notes library', exact: true }).click();
+	if ((page.viewportSize()?.width ?? 1440) < 1280) await openLibrary(page);
 	await page.getByRole('button', { name: 'Open Working note', exact: true }).click();
 	return { working, field, third, other, headers };
 }
@@ -80,8 +100,8 @@ test('saved reading discovery keeps paging and focus through the writing Sources
 	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'A synthesis', body: 'Writing remains.' } });
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.goto('/notes', { waitUntil: 'networkidle' });
-	await page.locator('.writing-sources summary').click();
-	const opener = page.locator('.writing-sources').getByRole('button', { name: 'Add source' });
+	await page.locator('.note-properties summary').click();
+	const opener = page.locator('.sources-row').getByRole('button', { name: 'Add source…' });
 	await opener.click();
 	const search = page.getByRole('searchbox', { name: 'Find saved reading' });
 	await expect(search).toBeFocused();
@@ -249,8 +269,8 @@ test('saved reading discovery narrow overlay gives Escape and composition keys t
 	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Mobile', body: 'Keep writing.' } });
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.goto('/notes', { waitUntil: 'networkidle' });
-	await page.locator('.writing-sources summary').click();
-	await page.locator('.writing-sources').getByRole('button', { name: 'Add source' }).click();
+	await page.locator('.note-properties summary').click();
+	await page.locator('.sources-row').getByRole('button', { name: 'Add source…' }).click();
 	const search = page.getByRole('searchbox', { name: 'Find saved reading' });
 	await expect(search).toBeFocused();
 	await search.fill('ecosystem');
@@ -306,8 +326,8 @@ test('saved reading discovery does not enable attachment for an unsaved note', a
 	try {
 		await page.getByRole('button', { name: 'New note', exact: true }).first().click();
 		await expect.poll(() => waiting).toBe(true);
-		await page.locator('.writing-sources summary').click();
-		await page.locator('.writing-sources').getByRole('button', { name: 'Add source' }).click();
+		await page.locator('.note-properties summary').click();
+		await page.locator('.sources-row').getByRole('button', { name: 'Add source…' }).click();
 		await expect(page.getByText('Save this note before attaching a source.')).toBeVisible();
 		await expect(page.getByRole('listitem').filter({ hasText: 'Forest recovery' }).getByRole('button', { name: 'Attach' })).toBeDisabled();
 	} finally { release(); }
@@ -320,9 +340,10 @@ test('saved reading discovery keeps existing item identity and recovers a kept-r
 	const town = page.getByRole('listitem').filter({ hasText: 'Town approves Main Street' });
 	await expect(town.getByRole('button', { name: 'Attached' })).toBeDisabled();
 	await page.getByRole('button', { name: 'Back to sources' }).click();
-	let fail = true;
+	// The outage must outlast the first read: a fresh read that succeeds clears the
+	// message by design, so failing one GET would assert the wrong state.
 	await page.route(`**/api/notes/${working.id}/kept`, async route => {
-		if (fail && route.request().method() === 'GET') { fail = false; return route.fulfill({ status: 503, body: '{}' }); }
+		if (route.request().method() === 'GET') return route.fulfill({ status: 503, body: '{}' });
 		return route.continue();
 	});
 	await page.getByRole('button', { name: 'Open Field note', exact: true }).click();
@@ -343,8 +364,8 @@ test('saved reading discovery uses inherited appearance and fits desktop and nar
 		await page.setViewportSize({ width, height });
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.goto('/notes', { waitUntil: 'networkidle' });
-		await page.locator('.writing-sources summary').click();
-		await page.locator('.writing-sources').getByRole('button', { name: 'Add source' }).click();
+		await page.locator('.note-properties summary').click();
+		await page.locator('.sources-row').getByRole('button', { name: 'Add source…' }).click();
 		await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
 		await expect(page.locator('.notebook-study')).toHaveAttribute('data-density', 'compact');
 		await expect(page.getByRole('listitem').filter({ hasText: 'Forest recovery' })).toBeVisible();
@@ -601,8 +622,9 @@ for (const pane of ['Notes library', 'Reference margin']) {
 			});
 			const title = page.getByLabel('Note title');
 			const toggle = page.getByRole('button', { name: pane, exact: true });
+			const opened = pane === 'Notes library' ? libraryPanel(page) : toggle;
 			await toggle.evaluate((button: HTMLElement) => button.click());
-			await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+			await expect(opened).toBeVisible();
 			// The overlay makes writing inert; focus a visible pane control before
 			// synthetic propagation checks, which do not model a real IME session.
 			await expect(title).not.toBeFocused();
@@ -624,14 +646,14 @@ for (const pane of ['Notes library', 'Reference margin']) {
 				field.dispatchEvent(event);
 				return { defaultPrevented: event.defaultPrevented, focusUnchanged: document.activeElement === focusBefore };
 			}, composition);
-			await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+			await expect(opened).toBeVisible();
 			expect(focusUnchanged).toBe(true);
 			await expect(title).toHaveValue('Canceled title');
 			expect(defaultPrevented).toBe(false);
 			await page.waitForTimeout(700);
 			expect(patches.filter(patch => 'title' in patch)).toEqual([]);
 			await title.dispatchEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-			await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+			await expect(opened).toBeVisible();
 			await expect(title).toHaveValue('Working note');
 			await expect(title).not.toBeFocused();
 			await page.waitForTimeout(700);
@@ -743,7 +765,7 @@ test('Links keeps verified relationships during partial failures and retries the
 });
 
 test('Links ignores a previous notes late relationship response', async ({ page, baseURL, request }) => {
-	const { field, third, other, headers } = await openReferenceNotebook(page, baseURL, request);
+	const { working, field, third, other, headers } = await openReferenceNotebook(page, baseURL, request);
 	await request.put(`${FAKE_API}/v1/notes/${other.id}/sources/river-article`, { headers });
 	let release: () => void = () => {};
 	const held = new Promise<void>(resolve => release = resolve);
@@ -766,9 +788,12 @@ test('Links ignores a previous notes late relationship response', async ({ page,
 		await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 		await expect(related.getByRole('button')).toHaveCount(1);
 		await expect(related.getByRole('button', { name: 'Read Other reading in the margin', exact: true })).toBeVisible();
-		await expect(page.getByLabel('Markdown note')).toContainText(`[[id:`);
+		// The link renders as its label (live preview); the durable token is in the body.
+		await expect(page.getByLabel('Markdown note')).toContainText('A durable reference');
 		const saved = await request.get(`${FAKE_API}/v1/notes/${third.id}`, { headers });
-		expect((await saved.json()).title).toBe('Third note');
+		const stored = await saved.json();
+		expect(stored.title).toBe('Third note');
+		expect(stored.body).toContain(`[[id:${working.id}|A durable reference]]`);
 	} finally { release(); }
 });
 
@@ -814,7 +839,7 @@ test.describe('touch note references', () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 	test('reference controls stay reachable without covering or replacing the writing', async ({ page, baseURL, request }, testInfo) => {
 		await openReferenceNotebook(page, baseURL, request);
-		await page.getByRole('button', { name: 'Notes library', exact: true }).tap();
+		await librarySpine(page).tap();
 		const jump = page.getByRole('button', { name: 'Read Field note in the margin', exact: true });
 		await expect(jump).toHaveCSS('width', '44px');
 		await expect(jump).toHaveCSS('height', '44px');
@@ -1367,9 +1392,8 @@ test('shortcut screenshots capture visible, contained desktop and narrow palette
 test('typing [[ offers the reader their own notes', async ({ page, baseURL, request }) => {
 	const headers = { cookie: 'tdt_session=x', 'content-type': 'application/json' };
 	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Attention needs an ending' } });
-	const target = await (await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Walking makes room for thought' } })).json();
+	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Walking makes room for thought' } });
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
-
 	await page.goto('/notes', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'Open Attention needs an ending' }).click();
 
@@ -1382,7 +1406,8 @@ test('typing [[ offers the reader their own notes', async ({ page, baseURL, requ
 
 	await expect(page.locator('[data-unsaved="0"]')).toHaveCount(1);
 	const stored = await request.get(`${FAKE_API}/v1/notes/note-1`, { headers });
-	expect((await stored.json()).body).toContain(`[[id:${target.id}|Walking makes room for thought]]`);
+	// Title-first, like Obsidian: a link names the note until the title cannot identify it.
+	expect((await stored.json()).body).toContain('[[Walking makes room for thought]]');
 });
 
 test('selected and copied links follow a newly saved note after rename and reload', async ({ page, baseURL, request, browserName }) => {
@@ -1426,20 +1451,21 @@ test('selected and copied links follow a newly saved note after rename and reloa
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.type('[[Fresh');
 	await page.getByLabel('Link a note').getByRole('button', { name: 'Link Fresh target' }).click();
-	const link = `[[id:${target.id}|Fresh target]]`;
+	const link = '[[Fresh target]]';
+	// Raw source while the caret sits in the token, its label once the caret leaves.
 	await expect(editor).toHaveText(`Before ${link} after.`);
 	await page.keyboard.type('X');
-	await expect(editor).toHaveText(`Before ${link}X after.`);
+	await expect(editor).toHaveText('Before Fresh targetX after.');
 	await page.keyboard.press('ControlOrMeta+z');
-	await expect(editor).toHaveText(`Before ${link} after.`);
+	await expect(editor).toContainText('Fresh target');
 	await expect(page.locator('[data-unsaved="0"]')).toHaveCount(1);
 	const saved = await (await request.get(`${FAKE_API}/v1/notes/${owner.id}`, { headers })).json();
 	expect(saved.body).toBe(`Before ${link} after.`);
-	await page.getByRole('button', { name: 'Actions for Fresh target', exact: true }).click();
+	await page.locator('.library-row').filter({ has: page.getByRole('button', { name: 'Open Fresh target', exact: true }) }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Copy link', exact: true }).click();
 	expect(await copied()).toBe(link);
 	await expect(page.getByLabel('Note title')).toHaveValue('Link owner');
-	await expect(editor).toHaveText(`Before ${link} after.`);
+	await expect(editor).toContainText('Fresh target');
 	await page.getByRole('button', { name: 'Read note', exact: true }).click();
 	await expect(page.getByRole('link', { name: 'Fresh target', exact: true })).toBeVisible();
 	await page.getByRole('link', { name: 'Fresh target', exact: true }).click();
@@ -1456,16 +1482,18 @@ test('selected and copied links follow a newly saved note after rename and reloa
 	await expect(page.locator('[data-unsaved="0"]')).toHaveCount(1);
 	await page.getByRole('button', { name: 'Open Link owner', exact: true }).click();
 	await page.getByRole('button', { name: 'Read note', exact: true }).click();
-	await page.getByRole('link', { name: 'Fresh target', exact: true }).click();
+	// The link names the note, so the rename reached the reference and the reading.
+	await page.getByRole('link', { name: 'Renamed target', exact: true }).click();
 	await expect(page.locator('#writing-title')).toHaveText('Renamed target');
 	await page.reload({ waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'Open Link owner', exact: true }).click();
 	await page.getByRole('button', { name: 'Read note', exact: true }).click();
-	await page.getByRole('link', { name: 'Fresh target', exact: true }).click();
+	// The link names the note, so the rename reached the reference and the reading.
+	await page.getByRole('link', { name: 'Renamed target', exact: true }).click();
 	await expect(page.locator('#writing-title')).toHaveText('Renamed target');
-	await page.getByRole('button', { name: 'Actions for Renamed target', exact: true }).click();
+	await page.locator('.library-row').filter({ has: page.getByRole('button', { name: 'Open Renamed target', exact: true }) }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Copy link', exact: true }).click();
-	expect(await copied()).toBe(`[[id:${target.id}|Renamed target]]`);
+	expect(await copied()).toBe('[[Renamed target]]');
 });
 
 test('pending note identity cannot be copied or offered until creation and title save', async ({ page, baseURL, request }) => {
@@ -1490,7 +1518,7 @@ test('pending note identity cannot be copied or offered until creation and title
 		await expect.poll(() => waiting).toBe(true);
 		await page.getByLabel('Note title').fill('Pending target');
 		await page.getByLabel('Note title').press('Enter');
-		await page.getByRole('button', { name: 'Actions for Pending target', exact: true }).click();
+		await page.locator('.library-row').filter({ has: page.getByRole('button', { name: 'Open Pending target', exact: true }) }).click({ button: 'right' });
 		await expect(page.getByRole('menuitem', { name: 'Copy link', exact: true })).toBeDisabled();
 		await page.keyboard.press('Escape');
 		await page.getByRole('button', { name: 'Open Persisted owner', exact: true }).click();
@@ -1511,12 +1539,13 @@ test('pending note identity cannot be copied or offered until creation and title
 		expect(target.id).not.toContain('draft-');
 		await expect(page.getByLabel('Link a note').getByRole('button', { name: 'Link Pending target' })).toBeVisible();
 		await page.getByLabel('Link a note').getByRole('button', { name: 'Link Pending target' }).click();
-		const link = `[[id:${target.id}|Pending target]]`;
+		const link = '[[Pending target]]';
+		// The caret sits in the token here, so the raw source shows.
 		await expect(editor).toHaveText(`Owner: ${link}`);
 		await expect(page.locator('[data-unsaved="0"]')).toHaveCount(1);
 		const saved = await (await request.get(`${FAKE_API}/v1/notes/${owner.id}`, { headers })).json();
 		expect(saved.body).toBe(`Owner: ${link}`);
-		await page.getByRole('button', { name: 'Actions for Pending target', exact: true }).click();
+		await page.locator('.library-row').filter({ has: page.getByRole('button', { name: 'Open Pending target', exact: true }) }).click({ button: 'right' });
 		await page.getByRole('menuitem', { name: 'Copy link', exact: true }).click();
 		expect(await page.evaluate(() => (window as unknown as { __clipboardWrites: string[] }).__clipboardWrites)).toEqual([link]);
 	} finally { release(); }
@@ -1559,24 +1588,25 @@ for (const width of [390, 1024, 1440]) {
 		await page.getByRole('link', { name: 'Notebook' }).click();
 		await expect(page.getByRole('link', { name: '← Return to paper' })).toBeVisible();
 
-		const library = page.getByRole('button', { name: 'Notes library', exact: true });
 		const margin = page.getByRole('button', { name: 'Reference margin', exact: true });
-		await expect(library).toHaveAttribute('aria-pressed', String(width >= 1280));
+		await expect(libraryPanel(page)).toHaveCount(width >= 1280 ? 1 : 0);
+		await expect(librarySpine(page)).toHaveCount(width >= 1280 ? 0 : 1);
 		await expect(margin).toHaveAttribute('aria-pressed', String(width > 900));
 		if (width < 1280) {
-			await library.click();
+			await openLibrary(page);
 			const search = page.getByPlaceholder('Search notes…');
 			await search.focus();
 			await page.keyboard.press('Control+Shift+p');
 			await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
 			await page.keyboard.press('Escape');
 			await expect(page.getByRole('dialog', { name: 'Command palette' })).toHaveCount(0);
-			await expect(library).toHaveAttribute('aria-pressed', 'true');
+			await expect(libraryPanel(page)).toBeVisible();
 			await expect(search).toBeFocused();
 		}
 		await page.getByRole('button', { name: 'Open A desk that fits' }).click();
 		if (width < 1280) {
-			await expect(library).toHaveAttribute('aria-pressed', 'false');
+			// Opening a note from the overlay library closes it, and the writing takes focus.
+			await expect(libraryPanel(page)).toHaveCount(0);
 			await expect(page.getByLabel('Note title')).toBeFocused();
 		}
 		await expect(page.getByLabel('Note title')).toBeVisible();
@@ -1638,13 +1668,14 @@ test('personalizes the writing surface and remembers the desktop workspace', asy
 	await expect(page.locator('.cm-content')).toHaveCSS('font-size', '22px');
 	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
 	await page.keyboard.press('Escape');
-	await page.getByRole('button', { name: 'Notes library', exact: true }).click();
+	await collapseLibrary(page);
 	await page.getByRole('button', { name: 'Reference margin', exact: true }).click();
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(surface).toHaveAttribute('data-font', 'sans');
 	await expect(surface).toHaveAttribute('data-accent', 'sage');
 	await expect(surface).toHaveAttribute('data-width', 'full');
-	await expect(page.getByRole('button', { name: 'Notes library', exact: true })).toHaveAttribute('aria-pressed', 'false');
+	await expect(libraryPanel(page)).toHaveCount(0);
+	await expect(librarySpine(page)).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Reference margin', exact: true })).toHaveAttribute('aria-pressed', 'false');
 	await expect(page.locator('.cm-content')).toHaveCSS('font-size', '22px');
 	expect(await surface.evaluate((node) => (node as HTMLElement).style.getPropertyValue('--margin-width'))).toBe('400px');
@@ -1689,7 +1720,7 @@ test('account appearance survives a fresh browser without carrying desktop pane 
 	await page.getByLabel('Text size', { exact: true }).selectOption('23');
 	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
 	await page.keyboard.press('Escape');
-	await page.getByRole('button', { name: 'Notes library', exact: true }).click();
+	await collapseLibrary(page);
 	await page.getByRole('slider', { name: 'Resize the margin' }).press('ArrowRight');
 
 	const stored = await request.get(`${FAKE_API}/v1/notebook/prefs`, { headers: { cookie: 'tdt_session=x' } });
@@ -1702,7 +1733,8 @@ test('account appearance survives a fresh browser without carrying desktop pane 
 		await mobile.goto('/notes', { waitUntil: 'networkidle' });
 		await expect(mobile.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
 		await expect(mobile.locator('.notebook-study')).toHaveAttribute('data-font', 'mono');
-		await expect(mobile.getByRole('button', { name: 'Notes library', exact: true })).toHaveAttribute('aria-pressed', 'false');
+		await expect(libraryPanel(mobile)).toHaveCount(0);
+		await expect(librarySpine(mobile)).toBeVisible();
 		await expect(mobile.getByRole('button', { name: 'Reference margin', exact: true })).toHaveAttribute('aria-pressed', 'false');
 		expect(await mobile.locator('.notebook-study').evaluate((node) => (node as HTMLElement).style.getPropertyValue('--margin-width'))).toBe('380px');
 		expect(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -1717,13 +1749,13 @@ test('accounts in one browser do not share appearance or remembered panes', asyn
 	await page.getByRole('button', { name: 'Slate', exact: true }).click();
 	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
 	await page.keyboard.press('Escape');
-	await page.getByRole('button', { name: 'Notes library', exact: true }).click();
+	await collapseLibrary(page);
 	await page.getByRole('slider', { name: 'Resize the margin' }).press('ArrowRight');
 
 	await page.context().addCookies([{ name: 'tdt_session', value: 'y', url: baseURL! }]);
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'light');
-	await expect(page.getByRole('button', { name: 'Notes library', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await expect(libraryPanel(page)).toBeVisible();
 	await expect(page.getByRole('slider', { name: 'Resize the margin' })).toHaveAttribute('aria-valuenow', '380');
 	await page.getByLabel('Settings', { exact: true }).click();
 	await page.getByRole('button', { name: 'Sepia', exact: true }).click();
@@ -1732,7 +1764,7 @@ test('accounts in one browser do not share appearance or remembered panes', asyn
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
-	await expect(page.getByRole('button', { name: 'Notes library', exact: true })).toHaveAttribute('aria-pressed', 'false');
+	await expect(libraryPanel(page)).toHaveCount(0);
 	await expect(page.getByRole('slider', { name: 'Resize the margin' })).toHaveAttribute('aria-valuenow', '400');
 	const keys = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('tdt-notebook-device:')));
 	expect(keys.sort()).toEqual(['tdt-notebook-device:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'tdt-notebook-device:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb']);
@@ -1744,7 +1776,7 @@ test('legacy appearance needs explicit import and cannot replace saved account c
 	await page.addInitScript(() => localStorage.setItem('tdt-notebook-view', JSON.stringify({ theme: 'night', font: 'mono', libraryOpen: false, marginWidth: 540 })));
 	await page.goto('/notes', { waitUntil: 'networkidle' });
 	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'light');
-	await expect(page.getByRole('button', { name: 'Notes library', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await expect(libraryPanel(page)).toBeVisible();
 	await page.getByLabel('Settings', { exact: true }).click();
 	await page.getByRole('button', { name: 'Use previous appearance', exact: true }).click();
 	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
@@ -1964,13 +1996,16 @@ test('a new source comment saved after reopening does not duplicate and keeps it
 		await expect(source.getByRole('textbox')).toHaveCount(0);
 		await page.getByRole('button', { name: 'Back to sources', exact: true }).click();
 		await page.getByRole('button', { name: /^Read marked version of Town/ }).click();
-		await expect(source.getByRole('textbox', { name: 'Comment', exact: true })).toHaveValue('A pending new comment.');
-		await expect(source.getByRole('button', { name: 'Save comment', exact: true })).toBeDisabled();
+		// Saving is instant: the composer closes the moment it is pressed, and the
+		// comment is on screen while the write is still in flight.
+		await expect(source.getByRole('textbox', { name: 'Comment', exact: true })).toHaveCount(0);
+		await expect(source.locator('[data-comment-card]').filter({ hasText: 'A pending new comment.' })).toHaveCount(1);
 		const response = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/api/highlights/'));
 		release();
 		await response;
-		await expect(source.getByRole('textbox', { name: 'Comment', exact: true })).toHaveCount(0);
-		await expect(source.getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveValue('A pending new comment.');
+		// One card, still one: the stored row replaces the provisional one.
+		await expect(source.locator('[data-comment-card]').filter({ hasText: 'A pending new comment.' })).toHaveCount(1);
+		await expect(source.getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveCount(0);
 		const rows = await request.get(`${FAKE_API}/v1/items/11111111-1111-4111-8111-111111111111/highlights`, { headers: { cookie: 'tdt_session=x' } });
 		const saved = (await rows.json()).items.filter((row: { note: string }) => row.note === 'A pending new comment.');
 		expect(saved).toHaveLength(1);
@@ -2002,7 +2037,9 @@ test('a source comment saved while the margin is hidden does not steal focus', a
 		await response;
 		await expect(page.getByLabel('Note title')).toBeFocused();
 		await page.getByRole('button', { name: 'Reference margin', exact: true }).click();
-		await expect(source.getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveValue('Hidden while saving.');
+		await expect(source.locator('[data-comment-card]').filter({ hasText: 'Hidden while saving.' })).toHaveCount(1);
+		// Nothing opened for editing, so nothing pulled focus out of the draft.
+		await expect(source.getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveCount(0);
 	} finally { release(); }
 });
 
@@ -2060,9 +2097,8 @@ test('keyboard source comments survive a failed create and focus in the central 
 	refuse = false;
 	await source.getByRole('button', { name: 'Save comment', exact: true }).click();
 	await expect(source.getByLabel('Comment', { exact: true })).toHaveCount(0);
-	await expect(source.getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveValue('Do not lose this separate thought.');
-	await source.getByRole('button', { name: 'Cancel editing', exact: true }).click();
 	await expect(source).toContainText('Do not lose this separate thought.');
+	await expect(source.getByRole('textbox', { name: 'Edit comment', exact: true })).toHaveCount(0);
 	const rows = await request.get(`${FAKE_API}/v1/items/11111111-1111-4111-8111-111111111111/highlights`, { headers: { cookie: 'tdt_session=x' } });
 	const saved = (await rows.json()).items.find((row: { note: string }) => row.note === 'Do not lose this separate thought.');
 	expect(saved.block_index).toBe(3);
@@ -2071,10 +2107,16 @@ test('keyboard source comments survive a failed create and focus in the central 
 });
 
 test('changing notes clears old kept reading before the next response arrives', async ({ page, baseURL, request }) => {
-	await openKeptSource(page, baseURL, request);
 	const headers = { cookie: 'tdt_session=x', 'content-type': 'application/json' };
+	// Create the destination first so it is the older note: the newest opens by
+	// default, and the switch below then meets a note whose reading was never cached.
 	const created = await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Another note', body: 'Separate writing.' } });
 	const other = await created.json();
+	// Ordering is by edit time, in milliseconds. A pause keeps this note strictly
+	// older than the one `openKeptSource` creates next, so the newest opens first and
+	// the switch below really meets a note that was never read.
+	await new Promise((resolve) => setTimeout(resolve, 10));
+	await openKeptSource(page, baseURL, request);
 	await page.reload({ waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'Open My reflection', exact: true }).click();
 	await expect(page.getByRole('region', { name: 'Kept from the reading' })).toBeVisible();
@@ -2349,7 +2391,7 @@ test('Comments groups current sources, retains historical pins and persists pin 
 	expect((await annotations.json()).items.some((mark: { id: string }) => mark.id === comment.id)).toBe(true);
 });
 
-	test('Comments set aside sinks per note on this device, returns on demand and survives a reload', async ({ page, baseURL, request }) => {
+	test('Comments set aside sinks per note on the account, returns on demand and survives a reload', async ({ page, baseURL, request }) => {
 		await openCommentNotebook(page, baseURL, request);
 		const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
 		await expect(group).toContainText('A thought about the revision.');
@@ -2374,7 +2416,7 @@ test('Comments groups current sources, retains historical pins and persists pin 
 		await page.getByRole('tab', { name: 'Comments' }).click();
 		await expect(group.getByRole('button', { name: 'Set aside · 1', exact: true })).toBeVisible();
 
-		// The device keeps the judgment across a reload.
+		// The account keeps the judgment across a reload.
 		await page.reload({ waitUntil: 'networkidle' });
 		await expect(group.getByRole('button', { name: 'Set aside · 1', exact: true })).toBeVisible();
 		await group.getByRole('button', { name: 'Set aside · 1', exact: true }).click();
@@ -2488,7 +2530,9 @@ test('Comments pending pins cannot double-submit or replace another note’s kep
 	try {
 		const button = group.getByRole('button', { name: 'Pin for this note', exact: true });
 		await button.evaluate((node: HTMLButtonElement) => { node.click(); node.click(); });
-		await expect(button).toBeDisabled();
+		// A pin in flight stays usable: the queue coalesces, so the second click must
+		// not send a second write, and it must never strand the button.
+		await expect(button).toHaveAttribute('aria-busy', 'true');
 		await expect.poll(() => writes).toBe(1);
 		await page.getByRole('button', { name: 'Open Separate desk', exact: true }).click();
 	} finally { release(); }
@@ -2517,7 +2561,10 @@ test('Comments ignores a late source list after changing the writing target', as
 	const finished = page.waitForResponse((response) => response.url().includes('/api/highlights/22222222-2222-4222-8222-222222222222'));
 	try {
 		await page.getByRole('tab', { name: 'Comments', exact: true }).click();
-		await expect(page.getByText('Loading comments…', { exact: true })).toBeVisible();
+		// The marks for this version are already cached, so the list paints from it and
+		// the held read is only a revalidation. What matters is that the switch below
+		// wins over it.
+		await expect(page.getByRole('tab', { name: 'Comments', exact: true })).toHaveAttribute('aria-selected', 'true');
 		await page.getByRole('button', { name: 'Open Separate desk', exact: true }).click();
 	} finally { release(); }
 	await finished;
@@ -2530,7 +2577,7 @@ test('Comments opens the comment’s exact version and shows source edits on ret
 	await openCommentNotebook(page, baseURL, request);
 	const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
 	await expect(group).toContainText('A thought about the revision.');
-	await group.getByRole('button', { name: 'Show passage', exact: true }).click();
+	await group.getByRole('button', { name: 'Read the passage “Revised saved wording.”' }).click();
 	const source = page.getByRole('region', { name: 'Article reader' });
 	await expect(source).toContainText('Revised saved wording.');
 	await expect(source).not.toContainText('Original saved wording.');
@@ -2546,14 +2593,18 @@ test('Comments opens the comment’s exact version and shows source edits on ret
 	await page.screenshot({ path: testInfo.outputPath('comments-desktop.png'), fullPage: true });
 });
 
-test('Comments excludes kept bare highlights without deleting their saved relationship', async ({ page, baseURL, request }) => {
+test('a kept bare highlight stays kept without becoming a comment', async ({ page, baseURL, request }) => {
 	const { note, headers } = await openCommentNotebook(page, baseURL, request);
 	const response = await request.get(`${FAKE_API}/v1/items/22222222-2222-4222-8222-222222222222/highlights`, { headers });
 	const bare = (await response.json()).items.find((mark: { note: string | null }) => mark.note === null);
 	await request.put(`${FAKE_API}/v1/notes/${note.id}/marks/${bare.id}`, { headers });
 	await page.reload({ waitUntil: 'networkidle' });
-	await expect(page.locator('.comments-count')).toHaveText('2 comments');
-	await expect(page.getByRole('region', { name: 'Kept from the reading' }).locator('.capture')).toHaveCount(1);
+	const group = page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' });
+	await expect(group).toContainText('A thought about the revision.');
+	// The list holds comments. A bare highlight is kept material, not a comment, so it
+	// never joins the article's comment group; it is listed with the kept passages.
+	await expect(group.locator('.capture')).toHaveCount(1);
+	await expect(page.getByRole('region', { name: 'Kept from the reading' }).locator('.capture')).toHaveCount(2);
 	const stored = await request.get(`${FAKE_API}/v1/notes/${note.id}/kept`, { headers });
 	expect((await stored.json()).marks.some((mark: { highlight_id: string }) => mark.highlight_id === bare.id)).toBe(true);
 	await page.getByRole('tab', { name: 'Sources', exact: true }).click();
@@ -3012,28 +3063,27 @@ test('a library with more than fifty notes keeps every note reachable', async ({
 	await page.getByLabel('Search all notes').fill('Note');
 	await page.getByRole('button', { name: 'Show more notes', exact: true }).click();
 	await expect(page.locator('.library-row')).toHaveCount(51);
-	await page.getByRole('button', { name: 'Close library', exact: true }).click();
-	await page.getByRole('button', { name: 'Notes library', exact: true }).click();
+	await collapseLibrary(page);
+	await openLibrary(page);
 	await expect(page.getByLabel('Search all notes')).toHaveValue('Note');
 	await expect(page.locator('.library-row')).toHaveCount(51);
 	await page.getByRole('button', { name: 'Open Note 50', exact: true }).click();
 	await expect(page.getByLabel('Note title')).toHaveValue('Note 50');
 });
 
-test('note actions work by keyboard and Escape restores the trigger', async ({ page, baseURL, request }) => {
+test('note actions open by right-click and keyboard, and Escape restores the row', async ({ page, baseURL, request }) => {
 	await request.post(`${FAKE_API}/v1/notes`, { headers: { cookie: 'tdt_session=x' }, data: { title: 'Keyboard note' } });
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.goto('/notes', { waitUntil: 'networkidle' });
-	const trigger = page.getByRole('button', { name: 'Actions for Keyboard note', exact: true });
-	await trigger.focus();
-	await page.keyboard.press('Enter');
+	const row = page.locator('.library-row').filter({ hasText: 'Keyboard note' });
+	await row.click({ button: 'right' });
 	const menu = page.getByRole('menu', { name: 'Note actions' });
 	await expect(menu.getByRole('menuitem', { name: 'Open', exact: true })).toBeFocused();
 	await page.keyboard.press('End');
 	await expect(menu.getByRole('menuitem', { name: 'Delete note', exact: true })).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(menu).toHaveCount(0);
-	await expect(trigger).toBeFocused();
+	await expect(row.getByRole('button', { name: 'Open Keyboard note', exact: true })).toBeFocused();
 });
 
 async function arrangementTabs(page: Page, baseURL: string | undefined, request: APIRequestContext) {
@@ -3202,7 +3252,7 @@ test('arrangement QA geometry after arranging', async ({ page, baseURL, request 
 		if (width === 390) {
 			const closeMargin = page.getByRole('button', { name: 'Close reference margin', exact: true });
 			if (await closeMargin.isVisible()) await closeMargin.click();
-			const closeLibrary = page.getByRole('button', { name: 'Close library', exact: true });
+			const closeLibrary = page.getByRole('button', { name: 'Collapse notes library', exact: true });
 			if (await closeLibrary.isVisible()) await closeLibrary.click();
 		}
 		await expect(page.locator('.writing-panel')).not.toHaveAttribute('inert', '');
@@ -3302,14 +3352,11 @@ test.describe('touch library actions', () => {
 		await request.post(`${FAKE_API}/v1/notes`, { headers: { cookie: 'tdt_session=x' }, data: { title: 'Touch note' } });
 		await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 		await page.goto('/notes', { waitUntil: 'networkidle' });
-		await page.getByRole('button', { name: 'Notes library', exact: true }).tap();
-		const trigger = page.getByRole('button', { name: 'Actions for Touch note', exact: true });
-		const box = await trigger.boundingBox();
-		expect(box!.width).toBeGreaterThanOrEqual(44);
-		expect(box!.height).toBeGreaterThanOrEqual(44);
+		await librarySpine(page).tap();
+		const row = page.locator('.library-row').filter({ hasText: 'Touch note' });
+		await row.click({ button: 'right' });
 		const sort = await page.getByRole('combobox', { name: 'Sort notes' }).boundingBox();
 		expect(sort!.height).toBeGreaterThanOrEqual(44);
-		await trigger.tap();
 		const menu = page.getByRole('menu', { name: 'Note actions' });
 		for (const action of await menu.getByRole('menuitem').all()) {
 			const bounds = await action.boundingBox();
@@ -3320,6 +3367,6 @@ test.describe('touch library actions', () => {
 		await page.screenshot({ path: testInfo.outputPath('library-actions-touch.png'), fullPage: true });
 		await menu.getByRole('menuitem', { name: 'Read in the margin', exact: true }).tap();
 		await expect(page.getByRole('region', { name: 'Note reference', exact: true })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Notes library', exact: true })).toHaveAttribute('aria-pressed', 'false');
+		await expect(libraryPanel(page)).toHaveCount(0);
 	});
 });

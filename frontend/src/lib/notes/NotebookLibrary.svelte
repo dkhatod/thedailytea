@@ -12,7 +12,6 @@
 		inert: boolean;
 		loading: boolean;
 		actionProblem: string;
-		menuKey: string | null;
 		sortBy: 'edited' | 'created' | 'title';
 		onClose: () => void;
 		onCreate: () => void;
@@ -24,7 +23,7 @@
 		onPrefetch?: (id: string | null) => void;
 	}
 
-	let { notes, studyNotes, activeKey, allTags, open, inert, loading, actionProblem, menuKey,
+	let { notes, studyNotes, activeKey, allTags, open, inert, loading, actionProblem,
 		sortBy = $bindable(), onClose, onCreate, onOpen, onReadReference, onContextMenu,
 		isPointerSelecting, onPrefetch }: Props = $props();
 
@@ -116,9 +115,9 @@
 		<nav class="library-panel" aria-label="Note library" inert={inert}>
 			<div class="panel-heading">
 				<div>
-					<h2>All notes <span>{notes.length}</span></h2>
+					<h2>All notes</h2>
 				</div>
-				<button class="icon-button" aria-label="Close library" onclick={() => onClose()}>×</button>
+				<button class="icon-button" aria-label="Collapse notes library" title="Collapse to the corner" onclick={() => onClose()}>−</button>
 			</div>
 			<div class="search-area" bind:this={searchArea} onfocusin={() => (searchFocused = true)} onfocusout={(event) => { if (!isPointerSelecting() && !searchArea?.contains(event.relatedTarget as Node)) searchFocused = false; }}>
 				<div class="search-row">
@@ -177,7 +176,6 @@
 								<span class="note-tags">{chips(note).join('  ')}</span>
 							{/if}
 						</button>
-						<button class="reference-jump note-actions" aria-label="Actions for {note.title || 'Untitled note'}" aria-haspopup="menu" aria-expanded={menuKey === note.key} onclick={(event) => void onContextMenu(event, note.key)}>⋯</button>
 						<button class="reference-jump" aria-label="Read {note.title || 'Untitled note'} in the margin" title="Read in the margin" onclick={() => onReadReference(note.key)}>
 							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14" /></svg>
 						</button>
@@ -195,14 +193,13 @@
 {/if}
 
 <style>
-	:global(.notebook-study) .library-row .library-note { padding-inline-end: 80px; }
-	.reference-jump.note-actions { right: 39px; font: 18px/1 system-ui, sans-serif; }
+	/* Room for the read-in-margin button that floats at the row's corner. */
+	:global(.notebook-study) .library-row .library-note { padding-inline-end: 46px; }
 	.property-hints { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 	.property-hints button { padding: 4px 8px; border: 1px solid var(--n-line); border-radius: 6px; background: var(--n-note); color: var(--n-fg); font: 11px/1.4 system-ui, sans-serif; }
 	@media (hover: none), (pointer: coarse) {
 		.reference-jump { width: 44px; height: 44px; top: 5px; }
-		:global(.notebook-study) .library-row .library-note { padding-inline-end: 106px; }
-		.reference-jump.note-actions { right: 53px; }
+		:global(.notebook-study) .library-row .library-note { padding-inline-end: 62px; }
 		.search-area button, .search-field input, .library-sort select, .new-note { min-width: 44px; min-height: 44px; }
 		.library-sort select { height: 44px; }
 	}

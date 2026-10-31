@@ -51,8 +51,6 @@
 		}
 		return rows;
 	});
-	const count = $derived((ready?.marks ?? []).filter((mark) => mark.note && (heldIds.includes(mark.id) || ready?.sources.some((source) => source.id === mark.sourceId))).length);
-	const incomplete = $derived(!!ready?.failures.length || heldIds.some((id) => !byId.has(id)));
 
 	$effect(() => {
 		const material = kept;
@@ -148,14 +146,11 @@
 		<div class="n-skel" style="height:64px"></div>
 		<div class="n-skel" style="height:64px; width:82%"></div>
 	</div>
-{:else}
-	<p class="comments-count" role="status">{count} {incomplete ? 'loaded ' : ''}{count === 1 ? 'comment' : 'comments'}</p>
-	{#if ready.failures.length}
-		<div class="comment-problems">
-			{#each ready.failures as title, i (i)}<p class="empty-copy" role="status">Comments from {title} could not be loaded. Other reading is unchanged.</p>{/each}
-			<button class="quiet" onclick={() => revision++}>Retry comments</button>
-		</div>
-	{/if}
+{:else if ready.failures.length}
+	<div class="comment-problems">
+		{#each ready.failures as title, i (i)}<p class="empty-copy" role="status">Comments from {title} could not be loaded. Other reading is unchanged.</p>{/each}
+		<button class="quiet" onclick={() => revision++}>Retry comments</button>
+	</div>
 {/if}
 {#if pinned.length}
 	<section class="kept-material" aria-label="Kept from the reading">

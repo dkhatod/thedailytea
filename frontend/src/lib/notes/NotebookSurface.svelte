@@ -13,6 +13,7 @@
 	 * responsive device geometry is stored here. Note content never is.
 	 */
 	import { tick, untrack } from 'svelte';
+	import { warmRoute } from '../nav/preload';
 	import NoteEditor from '../studies/notebook/NoteEditor.svelte';
 	import type { NoteEditorHandle } from '../studies/notebook/editorTypes';
 	import CommandPalette from '../studies/notebook/CommandPalette.svelte';
@@ -157,6 +158,14 @@
 		});
 	});
 
+	// The reader's way back is a route load of its own (the edition, its pages and
+	// the reading position). Warm it while the writer is writing, so returning to
+	// the paper is instant too.
+	$effect(() => {
+		// Only the way back to reading: a list of notes does not need `/home` fetched.
+		if (readingContext && backHref) warmRoute(backHref);
+	});
+
 	$effect(() => {
 		const userId = preferences.userId;
 		if (!preferencesLoaded || !userId) return;
@@ -238,6 +247,25 @@
 	let marginWidth = $state(380);
 
 	const active = $derived(notes.find((note) => note.key === activeKey) ?? null);
+
+	/** The desk greets by the hour, so an empty desk feels like a place, not a gap. */
+	const partOfDay = $derived.by(() => {
+		const hour = new Date().getHours();
+		if (hour < 5) return 'Still up';
+		if (hour < 12) return 'Good morning';
+		if (hour < 18) return 'Good afternoon';
+		return 'Good evening';
+	});
+	/** The three notes worth reopening, newest edit first. */
+	const recentNotes = $derived(
+		[...notes]
+			.sort((a, b) => (Date.parse(b.updatedAt ?? '') || 0) - (Date.parse(a.updatedAt ?? '') || 0))
+			.slice(0, 3)
+	);
+	/** First lines of a note, for the desk's short list. */
+	const firstLine = (body: string): string =>
+		body.replace(/[#>*_[\]]/g, '').split('\n').map((line) => line.trim()).find(Boolean) ?? 'No words yet.';
+
 	const unsaved = $derived(notes.filter((note) => note.pending || note.error).length);
 	// The desk's save state, folded into the notebook bar (the thin top ribbon used to
 	// carry it, but it said nothing the bar below didn't already say). "Saved" — the
@@ -657,7 +685,7 @@
 	style:--margin-width="{marginWidth}px"
 >
 	<header class="notebook-bar" data-unsaved={unsaved}>
-		{#if backHref}<a class="quiet" href={backHref}>{readingContext?.versionId ? '← Return to article' : readingContext ? '← Return to paper' : '← Home'}</a>{/if}
+		{#if backHref}<a class="quiet" href={backHref} data-sveltekit-preload-code="eager">{readingContext?.versionId ? '← Return to article' : readingContext ? '← Return to paper' : '← Home'}</a>{/if}
 		<div class="bar-context">
 			<span class="brand">Notebook</span>
 			<span class="bar-divider" aria-hidden="true">|</span>
@@ -668,9 +696,6 @@
 			{/if}
 		</div>
 		<div class="bar-tools">
-			<button class="bar-icon" aria-pressed={libraryOpen} aria-label="Notes library" title="Notes library" onclick={toggleLibrary}>
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v15H4zM13 5h7v15h-7z" /></svg>
-			</button>
 			<button class="bar-icon" aria-pressed={marginOpen} aria-label="Reference margin" title="Reference margin" onclick={toggleMargin}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14" /></svg>
 			</button>
@@ -688,9 +713,15 @@
 	</header>
 
 	<div class={['notebook-workspace', { 'library-open': libraryOpen, 'margin-open': marginOpen }]}>
+		{#if !libraryOpen}
+			<button class="library-spine" aria-label="Notes library" title="Open all notes" onclick={toggleLibrary}>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v15H4zM13 5h7v15h-7z" /></svg>
+				<span class="spine-copy" aria-hidden="true">All notes</span>
+			</button>
+		{/if}
 		<NotebookLibrary bind:this={library} {notes} {studyNotes} {activeKey} {allTags}
 			open={libraryOpen} inert={marginOpen && marginOverlay} {loading} {actionProblem}
-			menuKey={contextMenu?.key ?? null} bind:sortBy onClose={() => closePane('library')}
+			bind:sortBy onClose={() => closePane('library')}
 			onCreate={createNote} onOpen={open} onReadReference={readReference} onContextMenu={openContextMenu}
 			onPrefetch={onPrefetchNote}
 			isPointerSelecting={() => pointerSelecting} />
@@ -792,11 +823,29 @@
 					</span>
 				</footer>
 			{:else}
-				<div class="start-writing">
-					<h1 id="writing-title" tabindex="-1">Nothing open</h1>
+				<div class="start-writing desk-start">
+					<p class="desk-greeting">{partOfDay}</p>
+					<h1 id="writing-title" tabindex="-1">A quiet desk</h1>
+					<p class="desk-copy">Somewhere to keep what you notice. Nothing here is public.</p>
 					<!-- One "New note" control, in the library: two of them made the same
 					     action ambiguous to a reader and to a test. -->
-					<p>Pick a note from the library, or start a new one with ＋ New note.</p>
+					<button class="desk-new" aria-label="Start a note" onclick={() => createNote()}>＋ New note</button>
+					{#if recentNotes.length}
+						<section class="desk-recent" aria-label="Pick up where you left off">
+							<h2>Pick up where you left off</h2>
+							{#each recentNotes as note (note.key)}
+								<button class="desk-recent-row" onclick={() => open(note.key)}>
+									<strong>{note.title || 'Untitled note'}</strong>
+									<span>{firstLine(note.body)}</span>
+								</button>
+							{/each}
+						</section>
+					{:else}
+						<p class="desk-keys">
+							<span><kbd>⌘K</kbd> search your notes</span>
+							<span><kbd>⌘N</kbd> start a new note</span>
+						</p>
+					{/if}
 				</div>
 			{/if}
 		</main>
@@ -870,7 +919,85 @@
 	.margin-pane[hidden] { display: none; }
 	.sources-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 	.sources-add { padding: 2px 8px; }
-	@media (hover: none), (pointer: coarse) { .sources-add { min-height: 44px; } }	.writing-document { width: 100%; max-width: var(--notebook-page-width); margin-inline: auto; }
+	@media (hover: none), (pointer: coarse) { .sources-add { min-height: 44px; } }	/* An empty desk is a state, so it gets the same care as a written page:
+	   centred on the writing column, one warm line, one primary action, and
+	   either where you left off or the two keys that start anything. */
+	.desk-start {
+		flex: 1;
+		display: grid;
+		justify-items: center;
+		align-content: center;
+		gap: 0;
+		min-height: 100%;
+		padding: 40px 24px 72px;
+		text-align: center;
+	}
+	.desk-greeting {
+		margin: 0 0 10px;
+		color: var(--n-accent);
+		font: 600 11px/1 system-ui, sans-serif;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+	}
+	.desk-start h1 {
+		margin: 0 0 12px;
+		font: 600 clamp(30px, 3vw, 40px)/1.15 var(--notebook-writing-font, 'Source Serif 4', Georgia, serif);
+		letter-spacing: -0.02em;
+	}
+	.desk-copy {
+		max-width: 34ch;
+		margin: 0 0 26px;
+		color: var(--n-muted);
+		font: 400 14.5px/1.65 var(--notebook-writing-font, 'Source Serif 4', Georgia, serif);
+		text-wrap: pretty;
+	}
+	.desk-new {
+		height: 38px;
+		padding: 0 20px;
+		border: 1px solid var(--n-line);
+		border-radius: 9px;
+		background: var(--n-bg);
+		color: var(--n-fg);
+		font: 550 13px/1 system-ui, sans-serif;
+		transition: border-color 120ms ease, background 120ms ease;
+	}
+	.desk-new:hover { border-color: var(--n-accent); color: var(--n-accent); background: var(--n-note); }
+	.desk-recent, .desk-keys { width: min(340px, 100%); margin-top: 34px; }
+	.desk-recent h2 {
+		margin: 0 0 10px;
+		color: var(--n-muted);
+		font: 600 10px/1 system-ui, sans-serif;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+	}
+	.desk-recent-row {
+		display: grid;
+		gap: 2px;
+		width: 100%;
+		padding: 9px 10px;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--n-fg);
+		text-align: left;
+		transition: background 110ms ease;
+	}
+	.desk-recent-row:hover { background: var(--n-hover); }
+	.desk-recent-row strong { font: 550 13.5px/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+	.desk-recent-row span { color: var(--n-muted); font: 400 11.5px/1.5 system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.desk-keys { display: grid; gap: 7px; color: var(--n-muted); font: 400 11.5px/1.5 system-ui, sans-serif; }
+	.desk-keys span { display: flex; align-items: center; justify-content: center; gap: 7px; }
+	.desk-keys kbd {
+		padding: 2px 6px;
+		border: 1px solid var(--n-line);
+		border-radius: 5px;
+		background: var(--n-bg);
+		color: var(--n-fg);
+		font: 550 10.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+	}
+	@media (hover: none), (pointer: coarse) { .desk-new { min-height: 44px; } }
+	@media (prefers-reduced-motion: reduce) { .desk-new, .desk-recent-row { transition: none; } }
+	.writing-document { width: 100%; max-width: var(--notebook-page-width); margin-inline: auto; }
 	.writing-document > h1 { margin: 0 0 24px; font: 600 clamp(27px, 2.6vw, 42px)/1.14 var(--notebook-writing-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
 	.writing-document .editable-title { font-family: var(--notebook-writing-font); }
 	@media (hover: none), (pointer: coarse) {

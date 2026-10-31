@@ -9,13 +9,16 @@
  * the one failure a reader would notice immediately.
  */
 
+/** The four inks the API keeps; anything else is a bug in the caller. */
+export type MarkColour = 'amber' | 'sage' | 'sky' | 'rose';
+
 export interface Mark {
 	id: string;
 	blockIndex: number;
 	startOffset: number;
 	endOffset: number;
 	quote: string;
-	colour: string;
+	colour: MarkColour | string;
 	note: string | null;
 }
 

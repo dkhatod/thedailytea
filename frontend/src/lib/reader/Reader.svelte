@@ -12,6 +12,7 @@
 	 * `commands/` and `input.ts`.
 	 */
 	import { onMount, untrack } from 'svelte';
+	import { warmRoute } from '../nav/preload';
 	import type { EditionPageData } from '../layout/types';
 	import EditionPage from '../layout/EditionPage.svelte';
 	import ArticleReader from './ArticleReader.svelte';
@@ -59,6 +60,9 @@
 
 	// ---- lifecycle ----------------------------------------------------------
 
+	/** The one place the notebook route is named. */
+	const notebookHref = '/notes';
+
 	onMount(() => {
 		// The system's stillness preference is live: a reader who turns Reduce
 		// Motion on in the OS should not have to reload the paper.
@@ -73,6 +77,9 @@
 				if (item) void reader.openArticle(item);
 			}
 		} catch { /* Storage is optional; return to the edition instead. */ }
+		// The notebook is one click away and has its own route load; fetch its code
+		// and data now so the switch is a paint, not a round trip.
+		warmRoute(notebookHref);
 		return () => {
 			media.removeEventListener('change', onSystemMotion);
 			reader.stopMotion();
@@ -164,7 +171,7 @@
 		onFont={(font) => reader.setFont(font)}
 		onCreate={(mark) => reader.createMark(mark)}
 		onNote={(id, note) => reader.noteMark(id, note)}
-		notebookHref="/notes"
+		notebookHref={notebookHref}
 		onNotebook={() => {
 			const item = reader.openItem;
 			if (!item?.itemId || !item.itemVersionId) return;
@@ -202,7 +209,7 @@
 				onGallery={() => onGallery(reader)}
 				onZoom={(direction) => zoom(reader, direction)}
 				onSettings={() => (reader.settingsOpen = !reader.settingsOpen)}
-				notebookHref="/notes"
+				notebookHref={notebookHref}
 				onNotebook={() => { try { writeReadingContext(sessionStorage, { path: location.pathname, itemId: '', versionId: '' }); } catch { /* Storage is optional. */ } }}
 				onReturn={() => returnJump(reader)}
 			/>
