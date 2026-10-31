@@ -3,7 +3,6 @@
 	import { onMount } from 'svelte';
 	import { sourceSettingsPath } from './routes';
 	import { citySlug } from './sources';
-	import { loadLocation } from '../weather/storage';
 	import {
 		asSourceResult,
 		emptyNote,
@@ -54,13 +53,6 @@
 	let mounted = $state(false);
 	onMount(() => {
 		mounted = true;
-		try {
-			const saved = loadLocation(window.localStorage);
-			// The geolocation label names an area, not a city (WeatherPanel.svelte).
-			if (saved && saved.label !== 'Your selected area') cityPrefill = citySlug(saved.label);
-		} catch {
-			/* Storage is optional: the field stays empty and editable. */
-		}
 	});
 
 	let adding = $state(false);
@@ -115,15 +107,13 @@
 		if (addError) addOpen = true;
 	});
 
-	// The AllEvents card's city. It starts from the stored weather location —
-	// the browser's only copy of it until the city is a database value — and a
-	// rejected add keeps what was typed. Client-only: localStorage has no SSR.
+	// The AllEvents card's city. It starts empty — the city is the source's
+	// identity, so the reader types it — and a rejected add keeps what was
+	// typed.
 	// svelte-ignore state_referenced_locally
 	let cityDraft = $state(cardError?.source ?? '');
-	let cityPrefill = $state('');
 	$effect(() => {
 		if (cardError?.source) cityDraft = cardError.source;
-		if (!cityDraft && cityPrefill) cityDraft = cityPrefill;
 	});
 
 	const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' });
@@ -249,8 +239,8 @@
 										<span class="genre">Local events</span>
 										<span class="host" title="allevents.in">allevents.in</span>
 										<p class="desc">
-											What is on in a city, from allevents.in. One source per city; your weather
-											city is offered first.
+											What is on in a city, from allevents.in. One source per city; the city
+											is the part after the slash, like "blacksburg".
 										</p>
 										<label for="sm-city" class="lbl">City</label>
 										<div class="link-row">

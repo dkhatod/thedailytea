@@ -53,7 +53,9 @@ test('the local events platform opens the AllEvents card with a city field', asy
 	await expect(card.getByLabel('City')).toHaveValue('');
 });
 
-test('the AllEvents city field starts from the stored weather city', async ({ page }) => {
+test('the AllEvents city field stays empty even with a stored weather city', async ({ page }) => {
+	// Deliberate: the weather city is not a default — allevents.in slugs
+	// differ from state names, and a wrong guess fails the verify fetch.
 	// The seed lands after the beforeEach navigation, so reload: the panel then
 	// opens from a page that starts with the stored city.
 	await page.evaluate(() =>
@@ -68,7 +70,7 @@ test('the AllEvents city field starts from the stored weather city', async ({ pa
 	await menu.getByRole('button', { name: 'Local events' }).click();
 	const card = menu.locator('.card', { hasText: 'AllEvents' });
 	await card.getByLabel('City').waitFor();
-	await expect(card.getByLabel('City')).toHaveValue('blacksburg');
+	await expect(card.getByLabel('City')).toHaveValue('');
 });
 
 test('an allevents.in link without a city is refused before anything is fetched', async ({
