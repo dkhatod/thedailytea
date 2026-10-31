@@ -80,9 +80,13 @@ export default defineConfig({
 	// nothing about the diff, on a private repo where each push costs billed
 	// minutes.
 	//
+	// This list is the definition of *CI-eligible*: the `e2e` job in
+	// `verify.yml` runs the `@smoke` subset, `nightly.yml` runs everything this
+	// list leaves in, and a file here runs only on a developer machine (where
+	// that developer can read the screenshot).
+	//
 	// They are not deleted: `npm run test:e2e:local` runs the whole suite,
-	// including these, on the machine where you can read the screenshot. To put
-	// one back into CI, delete its line here.
+	// including these. To put one back into CI, delete its line here.
 	testIgnore: process.env.CI
 		? [
 				'**/reader.e2e.ts',

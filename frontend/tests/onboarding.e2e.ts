@@ -59,7 +59,7 @@ test.describe('first paper reveal', () => {
 		await expect(page.locator('.preparing-scene')).toHaveCount(0);
 	});
 
-	test('the whole journey: skip the setup, watch the pour, land in the reader', async ({ context, page }) => {
+	test('the whole journey: skip the setup, watch the pour, land in the reader @smoke', async ({ context, page }) => {
 		await context.addCookies([{ name: 'tdt_session', value: 'x', url: 'http://localhost:4173' }]);
 
 		// The welcome page offers the starter set and the skip path.

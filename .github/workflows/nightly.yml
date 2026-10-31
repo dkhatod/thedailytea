@@ -1,0 +1,57 @@
+# The browser layer's full CI-eligible suite, on a schedule.
+#
+# `make verify-full` is the proof for a change, and it runs on the machine
+# making the change. This workflow is the other half: it keeps the ~300 tests
+# that are not `@smoke` honest in a second environment, so "green on my
+# machine" is checked by a runner instead of by a reviewer.
+#
+# "CI-eligible" is defined in `frontend/playwright.config.ts`: its `testIgnore`
+# list (reader, gestures, page geometry) measures the font's line box and
+# disagrees between Linux and macOS, so those files stay local-only by design.
+# Actions sets CI=true, which is what turns that list on.
+#
+# A failure here is a report, not a merge gate. Nothing waits on it.
+name: nightly
+
+on:
+  schedule:
+    # 08:17 UTC: off-peak, and off the hour, where GitHub's scheduler is
+    # busiest and a delayed start is the normal outcome.
+    - cron: "17 8 * * *"
+  # The useful second half of a schedule: a red nightly can be re-run after the
+  # fix instead of waiting a day.
+  workflow_dispatch:
+
+# A re-run supersedes an older one on the same ref.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Nothing here writes: checkout and a read-only token.
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      # No `--grep`: everything the config leaves in, including the files whose
+      # assertions the smoke subset only samples.
+      - name: Playwright, CI-eligible suite
+        run: npm run test:e2e

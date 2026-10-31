@@ -53,12 +53,33 @@ def test_frontend_scripts_run_each_suite_once_without_install() -> None:
     scripts = json.loads((ROOT / "frontend/package.json").read_text())["scripts"]
     assert scripts["test"] == "npm run test:unit -- --run && npm run test:e2e"
     assert scripts["test:e2e"] == "playwright test"
+    assert scripts["test:e2e:smoke"] == "playwright test --grep @smoke"
     assert "playwright install" in scripts["test:e2e:install"]
-    # e2e is local-only: the private repo's CI is too slow, so the workflow
-    # does not run the Playwright suite. Browsers + the suite run locally via
-    # `make setup-browsers` then `npm run test:e2e`.
-    ci = (ROOT / ".github/workflows/verify.yml").read_text()
-    assert "npm run test:e2e" not in ci
+
+
+def _run_commands(workflow: Path) -> list[str]:
+    """The single-line `run:` commands of a workflow (a `run: |` block reads `|`)."""
+    return [
+        line.split("run:", 1)[1].strip()
+        for line in workflow.read_text().splitlines()
+        if line.strip().startswith("run:")
+    ]
+
+
+def test_push_runs_the_smoke_subset_and_the_nightly_runs_the_rest() -> None:
+    # ADR-0034: `make verify-full` is the proof for a change. CI's job is an
+    # early signal on a push and a second environment at night, so neither
+    # workflow may run the other's selection — two selectors is one definition
+    # too many, and `test:e2e:smoke` contains `test:e2e` as a prefix.
+    verify = ROOT / ".github/workflows/verify.yml"
+    assert "npm run test:e2e:smoke" in _run_commands(verify)
+    assert "npm run test:e2e\n" not in verify.read_text()
+
+    nightly = ROOT / ".github/workflows/nightly.yml"
+    assert "npm run test:e2e" in _run_commands(nightly)
+    assert "npm run test:e2e:smoke" not in _run_commands(nightly)
+    assert "cron:" in nightly.read_text()
+    assert "workflow_dispatch:" in nightly.read_text()
 
 
 def test_explicit_browser_setup_calls_install(tmp_path: Path) -> None:

@@ -6,7 +6,7 @@ test.beforeEach(async ({ request }, testInfo) => {
 	await resetFakeApi(request);
 });
 
-test('a note written in the notebook survives a reload', async ({ page, baseURL, request }) => {
+test('a note written in the notebook survives a reload @smoke', async ({ page, baseURL, request }) => {
 	await page.context().addCookies([{ name: 'tdt_session', value: session(), url: baseURL! }]);
 
 	// The reader bar's link carries a visible label, so the test walks the road a
