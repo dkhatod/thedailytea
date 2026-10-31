@@ -137,11 +137,14 @@ export function detectSource(typed: string): Detected {
 
 /**
  * A weather location label, or any city the user types, into the slug the
- * allevents.in URL uses: lowercase, one run of dashes between words.
- * `"Blacksburg"` -> `"blacksburg"`, `"Washington DC"` -> `"washington-dc"`.
+ * allevents.in URL uses: lowercase, one run of dashes between words. A
+ * weather label is `"City, State, Country"` and only the city part is used.
+ * `"Blacksburg, Virginia, United States"` -> `"blacksburg"`,
+ * `"Washington DC"` -> `"washington-dc"`.
  */
 export function citySlug(label: string): string {
 	return label
+		.split(',')[0]
 		.trim()
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '-')

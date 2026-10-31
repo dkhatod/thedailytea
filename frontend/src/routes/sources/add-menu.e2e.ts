@@ -59,7 +59,7 @@ test('the AllEvents city field starts from the stored weather city', async ({ pa
 	await page.evaluate(() =>
 		window.localStorage.setItem(
 			'dailytea.weather.location.v1',
-			JSON.stringify({ version: 1, label: 'Blacksburg', latitude: 37.23, longitude: -80.42 })
+			JSON.stringify({ version: 1, label: 'Blacksburg, Virginia, United States', latitude: 37.23, longitude: -80.42 })
 		)
 	);
 	await page.reload();

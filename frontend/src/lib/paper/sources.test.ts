@@ -188,6 +188,7 @@ describe('a city, as the allevents.in URL spells it', () => {
 		expect(citySlug('Blacksburg')).toBe('blacksburg');
 		expect(citySlug('  washington DC ')).toBe('washington-dc');
 		expect(citySlug('St. Louis')).toBe('st-louis');
+		expect(citySlug('Blacksburg, Virginia, United States')).toBe('blacksburg');
 		expect(citySlug('')).toBe('');
 	});
 

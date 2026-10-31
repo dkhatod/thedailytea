@@ -56,7 +56,8 @@
 		mounted = true;
 		try {
 			const saved = loadLocation(window.localStorage);
-			if (saved) cityPrefill = citySlug(saved.label);
+			// The geolocation label names an area, not a city (WeatherPanel.svelte).
+			if (saved && saved.label !== 'Your selected area') cityPrefill = citySlug(saved.label);
 		} catch {
 			/* Storage is optional: the field stays empty and editable. */
 		}
