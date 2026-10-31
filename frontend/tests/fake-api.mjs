@@ -65,6 +65,27 @@ const schedules = {
 // What a PUT answers with: Saturday 2026-10-17 09:30 in New York.
 const NEXT_AFTER_PUT = '2026-10-17T13:30:00Z';
 
+// The onboarding first-paper flow: a starter catalog, one job to create, and
+// jobs to poll. Job 1 stays `running` for two polls before it succeeds, so the
+// preparing scene's pour is on screen; job 2 succeeds at once; job 3 fails.
+const ONBOARDING_CATALOG = [
+	{ alias: 'the-verge', name: 'The Verge', genre: 'technology', feed_url: 'https://www.theverge.com/rss/index.xml' },
+	{ alias: 'wired', name: 'Wired', genre: 'technology', feed_url: 'https://www.wired.com/feed/rss' },
+	{ alias: 'nautil-us', name: 'Nautilus', genre: 'science', feed_url: 'https://nautil.us/rss' },
+	{ alias: 'stratechery', name: 'Stratechery', genre: 'business', feed_url: 'https://stratechery.com/feed/' },
+	{ alias: 'hacker-news', name: 'Hacker News', genre: 'technology', feed_url: 'https://hnrss.org/frontpage' },
+	{ alias: 'ft-technology', name: 'FT Technology', genre: 'business', feed_url: 'https://www.ft.com/rss/technology' }
+];
+const ONBOARDING_JOB = 7;
+const onboardingJobTicks = new Map();
+function onboardingJobStatus(id) {
+	if (id === 2) return { status: 'succeeded', error: null };
+	if (id === 3) return { status: 'failed', error: 'the worker stopped' };
+	const tick = (onboardingJobTicks.get(id) ?? 0) + 1;
+	onboardingJobTicks.set(id, tick);
+	return tick < 3 ? { status: 'running', error: null } : { status: 'succeeded', error: null };
+}
+
 /**
  * The notebook (ADR-0025), in memory.
  *
@@ -275,6 +296,9 @@ const server = http.createServer(async (req, res) => {
 	// session that asked for it: parallel files cannot wipe one another's fixtures.
 	if (url.pathname === '/__reset' && req.method === 'POST') {
 		notebooks.set(storeKeyOf(sessionOf(req)), emptyNotebook());
+		// The onboarding job counter is the one global fixture; the spec that
+		// owns it resets it here so a run never inherits a finished job.
+		onboardingJobTicks.clear();
 		return send(res, 200, { reset: true });
 	}
 	// Test-only fault switch: browser routing cannot intercept the SSR load.
@@ -532,6 +556,17 @@ const server = http.createServer(async (req, res) => {
 	if (detail && req.method === 'GET') {
 		const found = DETAILS[detail[1]];
 		return found ? send(res, 200, found) : send(res, 404, { code: 'not_found' });
+	}
+	if (url.pathname === '/v1/onboarding/catalog' && req.method === 'GET') {
+		return send(res, 200, ONBOARDING_CATALOG);
+	}
+	if (url.pathname === '/v1/onboarding' && req.method === 'POST') {
+		await readJson(req);
+		return send(res, 201, { profile_id: PROFILE, job_id: ONBOARDING_JOB });
+	}
+	const job = url.pathname.match(/^\/v1\/jobs\/(\d+)$/);
+	if (job && req.method === 'GET') {
+		return send(res, 200, onboardingJobStatus(Number(job[1])));
 	}
 	return send(res, 404, { code: 'not_found' });
 });

@@ -3,9 +3,11 @@
 	import { onMount } from 'svelte';
 	import { buttonClass } from '#lib';
 	import { onboardingProgress } from '../../lib/onboarding-progress';
+	import { sendRevealEvent } from '../../lib/reveal';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
 	const working = $derived(
 		data.stage === 'progress' && ['pending', 'running'].includes(data.job.status)
 	);
@@ -13,6 +15,21 @@
 		data.stage === 'progress' && ['failed', 'dead'].includes(data.job.status)
 	);
 	const progress = $derived(data.stage === 'progress' ? onboardingProgress(data.job.status) : null);
+
+	// The preparing scene (in the root layout) is this page's UI while the job
+	// runs and the moment it lands; the ready section in the template is the
+	// fallback without JavaScript.
+	// The preparing scene lives in the root layout; this effect is the page's
+	// voice to it.
+	$effect(() => {
+		if (data.stage === 'progress' && working) {
+			sendRevealEvent({ type: 'steep', status: progress?.detail ?? '' });
+		} else if (data.stage === 'progress' && failed) {
+			sendRevealEvent({ type: 'cancel' });
+		} else if (data.stage === 'ready' && data.readerPath) {
+			sendRevealEvent({ type: 'ready', target: data.readerPath });
+		}
+	});
 
 	onMount(() => {
 		let refreshing = false;
@@ -87,12 +104,14 @@
 						<button class={buttonClass}>Try again</button>
 					</form>
 				</div>
-			{:else}
-				<div class="rounded border border-stone-300 bg-stone-50 p-6" role="status">
-					<p>Your edition is ready. Opening it now…</p>
-					<a class="mt-3 inline-block underline" href="/home">Go to your paper</a>
-				</div>
 			{/if}
+		</section>
+	{:else if data.stage === 'ready'}
+		<section class="mx-auto mt-10 max-w-2xl" aria-live="polite">
+			<div class="rounded border border-stone-300 bg-stone-50 p-6" role="status">
+				<p>Your paper is ready.</p>
+				<a class="mt-3 inline-block underline" href={data.readerPath}>Go to your paper</a>
+			</div>
 		</section>
 	{:else}
 		<div class="mx-auto mt-8 max-w-3xl">

@@ -4,7 +4,7 @@ title: "Organize the codebase: split large files, dedupe, log divergent dupes"
 owner: "Dhruv Khatod"
 branch: "cyan-moss"
 base: "9c9cf951594c3420e300520c026818226606e8a8"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "foundation"
 depends_on: []
 created: "2026-10-31"
@@ -22,6 +22,9 @@ the e2e suite (354 tests) stay green after every stage.
 ## Non-goals
 
 - No new features, no behavior changes, no visual changes.
+  **Owner extension (2026-10-31):** the owner then asked for the first-paper
+  reveal (onboarding loading scene -> reader) and for product feedback; that
+  scope is recorded in Progress and verified with the onboarding e2e.
 - Plugins under `plugins/` are a reserved seam (`docs/extension-seams.md`);
   they are surveyed and reported, not edited.
 - No renaming of public API routes, OpenAPI surface, or DB schema.
@@ -86,6 +89,15 @@ the e2e suite (354 tests) stay green after every stage.
   CSS-class function renamed textColumnClass (98c84bc).
 - 2026-10-31: big Svelte components reviewed and left whole with the reason
   recorded in the survey; divergent dupes reported for owner review.
+- 2026-10-31: panBy merged onto the pure camera math (3cddaef); schedule rule
+  moved to core/schedule, caller-less compute_next_compose_at deleted
+  (66b12e9); compose service perf patch (section cut index).
+- 2026-10-31: first-paper reveal built per owner request: PreparingScene
+  (tea pour) + RevealCurtain in the root layout, onboarding ready payload,
+  onboarding e2e + fake-api fixtures. Cross-component reactivity design
+  settled after Svelte 5.57 dropped store/child-effect updates under
+  full-suite load (capture, lesson); shipped design is a page effect ->
+  window event -> layout local state. Full suite 358/358 twice.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0081` appends one `### ` line per domain.
@@ -93,6 +105,9 @@ the e2e suite (354 tests) stay green after every stage.
 
 ## Artifacts
 - harness-local/scratch/reorganize-survey.md (survey + dupe dispositions)
+- harness-local/scratch/perf-debloat-review.md (perf/debloat review)
+- frontend/src/lib/reveal.ts, frontend/src/lib/onboarding/{PreparingScene,RevealCurtain,pour.*}.svelte/ts
+- frontend/tests/onboarding.e2e.ts (first-paper reveal, 4 tests)
 
 ## Claims
 - kind: command_ran
@@ -107,6 +122,15 @@ the e2e suite (354 tests) stay green after every stage.
 - kind: command_ran
   command: npx playwright test
   result: pass (354, 137s)
+- kind: command_ran
+  command: npm run test:unit -- --run
+  result: pass (878, after reveal + load contract change)
+- kind: command_ran
+  command: npx svelte-check
+  result: pass (0 errors, 0 warnings)
+- kind: command_ran
+  command: npx playwright test (full suite, twice)
+  result: pass (358/358, 358/358)
 - kind: file_exists
   path: harness-local/scratch/reorganize-survey.md
 - kind: criterion_met
@@ -117,9 +141,12 @@ the e2e suite (354 tests) stay green after every stage.
 - none
 
 ## Terminal Status
-- **Current state:** DONE — all stages green; survey recorded.
+- **Current state:** DONE — all stages green; survey recorded; reveal built
+  and verified (solo + full suite x2).
 - **Next action:** owner reviews the divergent-dupe table in the survey
-  (notably compute_next_compose_at: two implementations of the same rule).
+  (notably compute_next_compose_at: two implementations of the same rule)
+  and the perf/debloat review in harness-local/scratch/
+  (perf-debloat-review.md).
 - **PR:**
 - **Merge commit:**
 

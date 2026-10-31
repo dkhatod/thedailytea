@@ -10,9 +10,12 @@ A newspaper-style aggregator. Design: `docs/ARCHITECTURE.md`.
 
 ## Communication
 Use ASD-STE100 as a writing guide: short sentences, active voice, and
-consistent terms. Prefer plain language over jargon, but relax the guide when it
-makes an explanation awkward. Preserve technical precision and state
-uncertainty.
+consistent terms.
+
+- Think before coding. State assumptions explicitly — If uncertain, ask rather than guess
+- Present multiple interpretations — Don't pick silently when ambiguity exists
+- Push back when warranted — If a simpler approach exists, say so
+- Stop when confused — Name what's unclear and ask for clarification
 
 ## Work with the owner
 

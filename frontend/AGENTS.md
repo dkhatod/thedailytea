@@ -17,6 +17,7 @@ coziness. Take the qualities, not UI copies.
 - Keep keyboard and touch access, visible focus, contrast, and reduced-motion
   support. Check the affected viewport sizes and interaction states. Never trade
   usability for decoration.
+- Prefer showing over telling on the UI.
 
 ## Responsiveness
 Snappiness comes from architecture, not micro-optimisation. Give async state

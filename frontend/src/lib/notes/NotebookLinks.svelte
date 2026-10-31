@@ -51,7 +51,6 @@
 	</section>
 	<section aria-label="Built from the same reading">
 		<p class="link-heading">Built from the same reading</p>
-		<p class="link-note">Notes that share saved articles or passages.</p>
 		{#each related as note (note.key)}
 			<button class="link-row" aria-label="Read {note.title || 'Untitled note'} in the margin" onclick={() => onRead(note.key)}>{note.title || 'Untitled note'}<span aria-hidden="true">↗</span></button>
 		{/each}
