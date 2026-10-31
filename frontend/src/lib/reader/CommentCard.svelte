@@ -2,27 +2,29 @@
 	/**
 	 * One comment on a passage, beside the article it belongs to.
 	 *
-	 * It shows the comment, not the words: the passage is on screen next to the card,
-	 * and clicking those words is what calls a comment up. A second copy of the quote
-	 * here would only repeat what the reader can already see.
+	 * The quote comes first and is the way back to the words: the reader clicked
+	 * dots under a passage, and this shows what passage the comment is about. A
+	 * host that cannot scroll to the words shows the quote as plain text.
 	 *
 	 * Colours come from the host through `--card-*`, because the reader and the
 	 * notebook use different palettes. The shape, the icon tools and the keyboard
 	 * behaviour are defined here once, so they cannot drift.
 	 */
 	let {
+		quote = '',
 		note,
 		label = '',
 		editing = false,
 		busy = false,
 		deleteLabel = 'Delete comment',
 		editText = $bindable(''),
+		onQuote,
 		onEdit,
 		onDelete,
-		onKeep,
 		onSave,
 		onCancel
 	}: {
+		quote?: string;
 		note: string;
 		/** A quiet label above the comment, e.g. "Comment". */
 		label?: string;
@@ -30,10 +32,10 @@
 		busy?: boolean;
 		deleteLabel?: string;
 		editText?: string;
+		/** Absent in hosts that cannot scroll to the passage. */
+		onQuote?: () => void;
 		onEdit?: () => void;
 		onDelete?: () => void;
-		/** Absent in hosts that have no notebook, so no dead button appears. */
-		onKeep?: () => void;
 		onSave?: () => void;
 		onCancel?: () => void;
 	} = $props();
@@ -61,6 +63,13 @@
 
 <article class="comment-card" class:editing data-comment-card>
 	{#if label}<p class="kind">{label}</p>{/if}
+	{#if quote}
+		{#if onQuote}
+			<button type="button" class="quote" title="Show this passage" onclick={onQuote}>“{quote}”</button>
+		{:else}
+			<p class="quote">“{quote}”</p>
+		{/if}
+	{/if}
 	{#if editing}
 		<textarea bind:this={field} bind:value={editText} readonly={busy} rows="2" aria-label="Edit comment" onkeydown={keys}></textarea>
 		<div class="actions">
@@ -70,9 +79,6 @@
 	{:else}
 		<p class="note" tabindex="-1">{note}</p>
 		<div class="tools">
-			{#if onKeep}
-				<button type="button" aria-label="Keep in a note" title="Keep in a note" onclick={onKeep}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg></button>
-			{/if}
 			<button type="button" aria-label="Edit comment" title="Edit comment" disabled={busy} onclick={onEdit}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg></button>
 			<button type="button" aria-label={deleteLabel} title={deleteLabel} disabled={busy} onclick={onDelete}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></svg></button>
 		</div>
@@ -98,6 +104,30 @@
 		font: 10px/1 system-ui, sans-serif;
 		letter-spacing: 0.09em;
 		text-transform: uppercase;
+	}
+	.quote {
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		margin: 0;
+		padding: 0 0 0 9px;
+		border: 0;
+		border-left: 2px solid var(--card-accent, #c5a85d);
+		background: none;
+		color: var(--card-muted, #6f6353);
+		font: italic 12.5px/1.55 'Source Serif 4', Georgia, serif;
+		text-align: left;
+		text-wrap: pretty;
+		overflow-wrap: anywhere;
+		cursor: default;
+	}
+	button.quote {
+		cursor: pointer;
+	}
+	button.quote:hover,
+	button.quote:focus-visible {
+		color: var(--card-fg, #211e19);
 	}
 	.note {
 		margin: 9px 0 0;

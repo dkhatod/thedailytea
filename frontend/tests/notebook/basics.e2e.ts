@@ -39,64 +39,6 @@ test('a note written in the notebook survives a reload @smoke', async ({ page, b
 	expect((await stored.json()).body).toBe('Parking moves behind the library in January.');
 });
 
-test('a passage kept from the reader is waiting in the notebook', async ({ page, baseURL }) => {
-	// One commented mark on the story the sample paper opens, so the reader's own
-	// notes panel has a row to keep. Marks are the one thing the stand-in API does
-	// not model, so this is the only mock in the file.
-	await page.route('**/api/highlights/**', (route) =>
-		route.fulfill({
-			status: 200,
-			contentType: 'application/json',
-			body: JSON.stringify({
-				items: [
-					{
-						id: 'mark-1',
-						block_index: 0,
-						start_offset: 0,
-						end_offset: 28,
-						quote: 'The Town Council voted 5–2',
-						colour: 'amber',
-						note: 'An ending might be a cue to think.'
-					}
-				]
-			})
-		})
-	);
-
-	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
-	await expect(page.locator('.article-surface')).toBeVisible();
-
-	// The notebook is reachable from the reading surface itself, not only from the
-	// paper's bar: a reader who is mid-story should not have to back out to file
-	// something.
-	await expect(
-		page.locator('.article-bar').getByRole('link', { name: 'Notebook' })
-	).toBeVisible();
-
-	// The reading comment stays attached to its passage in the gutter.
-	const panel = page.locator('.inline-notes');
-	await expect(panel).toContainText('An ending might be a cue to think.');
-
-	await panel.getByRole('button', { name: 'Keep in a note' }).first().click();
-	const picker = page.getByRole('dialog', { name: 'Keep in a note' });
-	await expect(picker).toBeVisible();
-
-	await picker.getByLabel('New note title').fill('Attention');
-	await picker.getByRole('button', { name: 'Create and keep' }).click();
-	await expect(picker).toHaveCount(0);
-
-	// The notebook is rendered from the server's copy of the same store the picker
-	// wrote to, so the kept quote has to be there on the first paint.
-	await page.goto('/notes', { waitUntil: 'networkidle' });
-	await expect(page.getByRole('button', { name: 'Open Attention' })).toBeVisible();
-	const kept = page.getByRole('region', { name: 'Kept from the reading' });
-	await expect(kept.locator('.capture-quote').first()).toContainText('The Town Council voted 5–2');
-
-	await kept.getByRole('button', { name: 'Unpin' }).first().click();
-	await expect(kept).toHaveCount(0);
-});
-
 test('the notebook asks a visitor to sign in instead of looking empty', async ({ page }) => {
 	// Before the server load existed, `/notes` answered 401 from the proxy and the
 	// page said "not connected" — indistinguishable from a broken notebook.

@@ -169,6 +169,8 @@ test('pending note identity cannot be copied or offered until creation and title
 });
 
 test('anchored production reader preserves annotation creation and removal semantics', async ({ page, baseURL }, testInfo) => {
+	// The comment gutter needs a centred column with room beside it.
+	await page.setViewportSize({ width: 1440, height: 900 });
 	await openReader(page, baseURL);
 	await page.locator('.placed-sheet .story-headline').first().click();
 	const article = page.locator('.article-surface');
@@ -259,29 +261,11 @@ test('reading context is explicit, preserves exact-version comments and returns 
 	expect(kept.marks).toHaveLength(1);
 	await page.getByRole('link', { name: 'Return to article' }).click();
 	await expect(page.locator('.article-surface')).toBeVisible();
+	// The return is spent once the article opens: a reload must show the paper, not
+	// reopen the story.
+	await expect.poll(() => page.url()).not.toContain('resumeReading');
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(page.locator('.article-surface')).toHaveCount(0);
+	await expect(page.locator('.reader-bar')).toBeVisible();
 });
 
-test('the reader keeps the article into a note, which lists it until let go', async ({ page, baseURL, request }) => {
-	const headers = { cookie: `tdt_session=${session()}`, 'content-type': 'application/json' };
-	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Reading desk', body: 'Desk writing stays here.' } });
-	// The sample lead names the stand-in API's town article, so the attach
-	// round trip resolves against the same source the notebook journeys use.
-	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
-	await expect(page.locator('.article-bar')).toBeVisible();
-	await page.getByRole('button', { name: 'Keep article in a note', exact: true }).click();
-	const picker = page.getByRole('dialog', { name: 'Keep in a note' });
-	await picker.getByRole('button', { name: 'Reading desk' }).click();
-	await expect(picker).toBeHidden();
-	// The notebook lists the source and its comments; letting go detaches it.
-	await page.goto('/notes', { waitUntil: 'networkidle' });
-	await page.getByRole('button', { name: 'Open Reading desk' }).click();
-	await page.getByRole('tab', { name: 'Sources', exact: true }).click();
-	const attached = page.getByRole('region', { name: 'Attached articles' });
-	await expect(attached).toContainText('Town approves Main Street bike corridor after two-year debate');
-	await page.getByRole('tab', { name: 'Comments', exact: true }).click();
-	await expect(page.getByRole('region', { name: 'Comments from Town approves Main Street bike corridor after two-year debate' })).toBeVisible();
-	await page.getByRole('tab', { name: 'Sources', exact: true }).click();
-	await attached.getByRole('button', { name: /^Detach/ }).click();
-	await expect(attached).toHaveCount(0);
-});

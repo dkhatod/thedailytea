@@ -13,9 +13,6 @@
 	import Media from '../renderers/Media.svelte';
 	import { adBlockIndexes } from './adFilter';
 	import { axisOfDelta, feedRun, TURN_TRAVEL, type GestureRun } from './gestures';
-	import { createNote, keepMark, keepSource, loadNotes } from '../api/notes';
-	import type { NoteRecord } from '../api/notes';
-	import KeepPicker from '../notes/KeepPicker.svelte';
 	import CommentCard from './CommentCard.svelte';
 	import { layoutMargin } from './marginLayout';
 	import { segmentBlock, type Mark, type MarkColour } from './marks';
@@ -113,19 +110,20 @@
 	let inlineTops = $state<Record<string, number>>({});
 	let inlineHeadingTop = $state(0);
 	let wide = $state(true);
-	let commentsVisible = $state(true);
 	let inlineField = $state<HTMLTextAreaElement>();
 	/** A comment has words to point at; a bare highlight does not. */
 	const notebookNavigation = $derived(annotationStudy && (backLabel === 'Notebook' || backLabel === 'Back to notebook'));
 	const commented = $derived(marks.filter((mark) => mark.note));
 	const anchoredPresentation = $derived(annotationStudy || anchoredComments);
 	const inlineComments = $derived(anchoredPresentation && wide);
-	const showInline = $derived(inlineComments && commentsVisible);
-	/** No room for a gutter: the comments follow the article instead of vanishing. */
-	const belowComments = $derived(anchoredPresentation && !wide && commentsVisible);
 	let appearanceOpen = $state(false);
 	let pending = $state<(Pending & { x: number; y: number }) | null>(null);
 	let pendingNote = $state<Pending | null>(null);
+	/** Nothing to show means no gutter, and the reading column stays centred. */
+	const hasComments = $derived(commented.length > 0 || pendingNote !== null);
+	const showInline = $derived(inlineComments && hasComments);
+	/** No room for a gutter: the comments follow the article instead of vanishing. */
+	const belowComments = $derived(anchoredPresentation && !wide && hasComments);
 	let noteText = $state('');
 	let editingId = $state<string | null>(null);
 	let editText = $state('');
@@ -141,82 +139,6 @@
 		&& mark.blockIndex === activeRange.blockIndex
 		&& mark.startOffset === activeRange.startOffset
 		&& mark.endOffset === activeRange.endOffset;
-
-	// Keeping a passage is a deliberate act on one comment, so it opens a picker
-	// over the reading rather than living in the card's small tool row.
-	let keepFor = $state<Mark | null>(null);
-	let keepNotes = $state<NoteRecord[] | null>(null);
-	let keepError = $state('');
-	let keeping = $state(false);
-	// Keeping the whole article names the source in the note. Only an item
-	// that names itself offers it, so the study and saved-version readers
-	// keep their bars unchanged.
-	let attachOpen = $state(false);
-
-	async function beginKeep(mark: Mark): Promise<void> {
-		keepFor = mark;
-		keepError = '';
-		keepNotes = await loadNotes();
-	}
-
-	async function keepIn(noteId: string): Promise<void> {
-		const mark = keepFor;
-		if (!mark || keeping) return;
-		keeping = true;
-		const ok = await keepMark(noteId, mark.id);
-		keeping = false;
-		if (!ok) {
-			keepError = 'Could not keep it. Try again.';
-			return;
-		}
-		keepFor = null;
-	}
-
-	async function keepInNewNote(title: string): Promise<void> {
-		if (keeping) return;
-		keeping = true;
-		const note = await createNote({ title });
-		keeping = false;
-		if (!note) {
-			keepError = 'Could not create the note.';
-			return;
-		}
-		keepNotes = [...(keepNotes ?? []), note];
-		await keepIn(note.id);
-	}
-
-	async function beginAttach(): Promise<void> {
-		attachOpen = true;
-		keepError = '';
-		keepNotes = await loadNotes();
-	}
-
-	async function attachIn(noteId: string): Promise<void> {
-		const itemId = item.itemId;
-		if (!itemId || keeping) return;
-		keeping = true;
-		const ok = await keepSource(noteId, itemId);
-		keeping = false;
-		if (!ok) {
-			keepError = 'Could not keep the article. Try again.';
-			return;
-		}
-		attachOpen = false;
-	}
-
-	async function attachInNewNote(title: string): Promise<void> {
-		const itemId = item.itemId;
-		if (!itemId || keeping) return;
-		keeping = true;
-		const note = await createNote({ title });
-		keeping = false;
-		if (!note) {
-			keepError = 'Could not create the note.';
-			return;
-		}
-		keepNotes = [...(keepNotes ?? []), note];
-		await attachIn(note.id);
-	}
 
 	async function openComment(id: string) {
 		if (!navigationReady || window.getSelection()?.toString()) return;
@@ -350,7 +272,6 @@
 		};
 		noteText = '';
 		clearSelection();
-		if (anchoredPresentation) commentsVisible = true;
 		notesOpen = true;
 	}
 
@@ -595,10 +516,16 @@
 		inlineHeadingTop = placed.length ? Math.max(0, Math.min(...placed.map((card) => card.top)) - 24) : 0;
 	}
 
+	/* A wide window keeps the reading column centred and puts comments in the
+	   margin beside it, so the text never moves when a comment appears. Below
+	   this width the margin cannot hold a card without crowding the text, so the
+	   comments follow the article instead. */
+	const GUTTER_MIN_WIDTH = 1332;
+
 	$effect(() => {
-		wide = window.innerWidth >= 1180;
+		wide = window.innerWidth >= GUTTER_MIN_WIDTH;
 		const onResize = () => {
-			wide = window.innerWidth >= 1180;
+			wide = window.innerWidth >= GUTTER_MIN_WIDTH;
 			void tick().then(placeInline);
 		};
 		window.addEventListener('resize', onResize);
@@ -607,7 +534,7 @@
 
 	$effect(() => {
 		// Re-place when the article, its comments or the composer change.
-		void [item.title, commented.length, editingId, pendingNote?.blockIndex, wide, commentsVisible];
+		void [item.title, commented.length, editingId, pendingNote?.blockIndex, wide, hasComments];
 		void tick().then(() => {
 			placeInline();
 			// Images and webfonts move the text after first paint.
@@ -616,8 +543,14 @@
 	});
 
 	$effect(() => {
-		void pendingNote;
-		if (pendingNote) void tick().then(() => inlineField?.focus());
+		// Place the composer beside its block before it takes focus. Focus on a card
+		// still at the top of the column scrolls the reading there, and the writer
+		// loses the passage they marked (TASK-DK0083).
+		if (!pendingNote) return;
+		void tick().then(() => {
+			placeInline();
+			inlineField?.focus({ preventScroll: true });
+		});
 	});
 
 	/**
@@ -645,7 +578,6 @@
 
 	/** A commented underline takes you to what you wrote about it. */
 	async function scrollToComment(id: string): Promise<void> {
-		if (anchoredPresentation && !commentsVisible) { commentsVisible = true; await tick(); }
 		const card = surface?.querySelector<HTMLElement>(`[data-comment-id="${id}"]`);
 		if (!card) {
 			void openComment(id);
@@ -656,6 +588,15 @@
 		setTimeout(() => {
 			if (activeComment === id) activeComment = null;
 		}, 1600);
+	}
+
+	/**
+	 * A click on the dotted words opens their comment. A drag that selected those
+	 * words is a reader marking a new passage, not asking to read an old comment.
+	 */
+	function openCommented(id: string): void {
+		if (window.getSelection()?.toString()) return;
+		void scrollToComment(id);
 	}
 
 	/** Clicking a comment's quote shows you the words, not just where they are. */
@@ -708,29 +649,6 @@
 				<svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
 					<path d="M4 2.5h10v13H4zM6.5 2.5v13M2 5h4M2 9h4M2 13h4" />
 				</svg>
-			</button>
-		{/if}
-		{#if item.itemId}
-			<button
-				type="button"
-				class="bar-button"
-				aria-label="Keep article in a note"
-				title="Keep this article in a note"
-				onclick={() => void beginAttach()}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
-			</button>
-		{/if}
-		{#if anchoredPresentation}
-			<button
-				type="button"
-				class="bar-button notes-toggle comments-toggle"
-				aria-pressed={commentsVisible}
-				aria-label={commentsVisible ? 'Hide comments' : 'Show comments'}
-				title={commentsVisible ? 'Hide comments' : 'Show comments'}
-				onclick={() => (commentsVisible = !commentsVisible)}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
 			</button>
 		{/if}
 		<button
@@ -812,42 +730,29 @@
 		style:top={mode === 'gutter' ? `${inlineTops[mark.id] ?? 0}px` : undefined}
 	>
 		<CommentCard
+			quote={mark.quote}
 			note={mark.note ?? ''}
 			editing={editingId === mark.id}
 			bind:editText
+			onQuote={() => scrollToMark(mark.id)}
 			onEdit={() => beginEdit(mark)}
 			deleteLabel={annotationStudy ? 'Delete comment' : 'Remove highlight and comment'}
 			onDelete={() => void (annotationStudy ? removeComment(mark) : remove(mark.id))}
-			onKeep={() => void beginKeep(mark)}
 			onSave={() => void saveEdit(mark.id)}
 			onCancel={() => (editingId = null)}
 		/>
 	</div>
 {/snippet}
 
-{#if keepFor}
-	<div class="keep-layer">
-		<KeepPicker
-			notes={keepNotes ?? []}
-			loading={keepNotes === null}
-			error={keepError}
-			onPick={(id) => void keepIn(id)}
-			onCreate={(title) => void keepInNewNote(title)}
-			onClose={() => (keepFor = null)}
-		/>
-	</div>
-{:else if attachOpen}
-	<div class="keep-layer">
-		<KeepPicker
-			notes={keepNotes ?? []}
-			loading={keepNotes === null}
-			error={keepError}
-			onPick={(id) => void attachIn(id)}
-			onCreate={(title) => void attachInNewNote(title)}
-			onClose={() => (attachOpen = false)}
-		/>
-	</div>
-{/if}
+{#snippet undoStatus()}
+	{#if annotationStudy && deletedComment}
+		<p role="status">Comment deleted. <button class="undo-comment" type="button" onclick={() => void undoComment()}>Undo</button></p>
+	{/if}
+	{#if annotationStudy && deletedMark}
+		<p role="status">Mark removed. <button class="undo-mark" type="button" onclick={() => void undoRemove()}>Undo</button></p>
+	{/if}
+{/snippet}
+
 <div class="article-layout" class:notes-open={notesOpen && !anchoredPresentation} class:inline-comments={inlineComments}>
 		<div class="reading-wrap" bind:this={readingWrap}>
 		<article class="reading" bind:this={article}>
@@ -877,16 +782,14 @@
 							tabindex="0"
 							aria-keyshortcuts="H N"
 						>
-							{#each segmentBlock(content, marksFor(index)) as segment (segment.markId ?? `${index}:${segment.text}`)}
+							{#each segmentBlock(content, marksFor(index)) as segment, run (run)}
 								{#if segment.markId}
-									{#if annotationStudy && marks.find((mark) => mark.id === segment.markId)?.note}
+									{#if anchoredPresentation && marks.find((mark) => mark.id === segment.markId)?.note}
 										<mark data-mark-id={segment.markId} class:flash={flashId === segment.markId} data-colour={segment.colour} data-commented="true"><span
 											class="comment-indicator" role="button" tabindex={navigationReady ? 0 : -1} aria-disabled={!navigationReady} aria-label="Open comment" title="Open comment"
-											onclick={() => scrollToComment(segment.markId!)}
-											onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); scrollToComment(segment.markId!); } }}
+											onclick={() => openCommented(segment.markId!)}
+											onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void scrollToComment(segment.markId!); } }}
 										>{segment.text}</span></mark>
-									{:else if anchoredComments && marks.find((mark) => mark.id === segment.markId)?.note}
-										<mark data-mark-id={segment.markId} class:flash={flashId === segment.markId} data-colour={segment.colour} data-commented="true">{segment.text}</mark><button type="button" class="comment-reveal" disabled={!navigationReady} aria-label="Open comment" title="Open comment" onclick={() => void scrollToComment(segment.markId!)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v10H8l-4 3v-3H3z" /></svg></button>
 									{:else}
 										<mark data-mark-id={segment.markId} class:flash={flashId === segment.markId} data-colour={segment.colour}>{segment.text}</mark>
 									{/if}
@@ -1014,9 +917,6 @@
 							</button>
 							{#if editingId !== mark.id}
 								<div class="note-tools">
-									<button type="button" class="quiet" class:icon-control={annotationStudy} aria-label="Keep in a note" title="Keep in a note" onclick={() => void beginKeep(mark)}>
-										{#if annotationStudy}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>{:else}Keep{/if}
-									</button>
 									<button type="button" class="quiet" class:icon-control={annotationStudy} aria-label={annotationStudy ? (mark.note ? 'Edit comment' : 'Add comment') : undefined} title={annotationStudy ? (mark.note ? 'Edit comment' : 'Add comment') : undefined} onclick={() => beginEdit(mark)}>
 										{#if annotationStudy}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg>{:else}{mark.note ? 'Edit note' : 'Add note'}{/if}
 									</button>
@@ -1037,14 +937,17 @@
 					</article>
 				{/each}
 
-				{#if annotationStudy && deletedComment}<p role="status">Comment deleted. <button class="undo-comment" type="button" onclick={() => void undoComment()}>Undo</button></p>{/if}
-				{#if annotationStudy && deletedMark}
-					<p role="status">Mark removed. <button class="undo-mark" type="button" onclick={() => void undoRemove()}>Undo</button></p>
-				{/if}
+				{@render undoStatus()}
 				<p class="notes-foot">Marks are private and stay with this article version.</p>
 			</aside>
 		{/if}
 	</div>
+
+	{#if anchoredPresentation && (deletedComment || deletedMark)}
+		<!-- The anchored reader has no notes panel to hold the undo, so it floats
+		     where the deleted card was last seen. -->
+		<div class="undo-toast">{@render undoStatus()}</div>
+	{/if}
 
 	{#if pending}
 		<div class="selection-menu" style="left: {pending.x}px; top: {pending.y}px" role="toolbar" aria-label="Selected passage">
@@ -1099,16 +1002,7 @@
 		background: rgb(255 255 255 / 0.1);
 	}
 
-	.keep-layer {
-		position: fixed;
-		right: clamp(16px, 4vw, 48px);
-		bottom: clamp(16px, 4vw, 48px);
-		z-index: 40;
-	}
 	.article-surface[data-annotation-study='true'] mark[data-colour='comment'] { background: transparent; }
-	.comment-reveal { display: inline-grid; place-items: center; vertical-align: baseline; margin-left: 2px; padding: 2px; border: 0; border-radius: 3px; background: transparent; color: var(--r-accent); cursor: pointer; }
-	.comment-reveal svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-	.comment-reveal:focus-visible { outline: 2px solid var(--r-accent); outline-offset: 2px; }
 	.comment-indicator[aria-disabled='true'] { cursor: progress; }
 	.comment-indicator {
 		cursor: pointer;
@@ -1122,6 +1016,26 @@
 	.note.active-comment { outline: 2px solid var(--r-accent); }
 	.icon-control svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 	.undo-mark { min-height: 40px; padding: 0 12px; cursor: pointer; }
+	.undo-toast {
+		position: fixed;
+		left: 50%;
+		bottom: 20px;
+		z-index: 30;
+		display: flex;
+		gap: 10px;
+		align-items: center;
+		padding: 9px 14px;
+		border: 1px solid var(--r-line);
+		border-radius: 999px;
+		background: var(--r-note);
+		color: var(--r-fg);
+		box-shadow: 0 10px 28px rgb(20 15 10 / 0.2);
+		transform: translateX(-50%);
+		font: 12px/1.4 system-ui, sans-serif;
+	}
+	.undo-toast p { margin: 0; }
+	.undo-toast button { padding: 0; border: 0; background: none; color: var(--r-accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+	.undo-toast button:focus-visible { outline: 2px solid var(--r-accent); outline-offset: 3px; border-radius: 3px; }
 	.article-surface {
 		--r-bg: #fbfaf7;
 		--r-fg: #211e19;
@@ -1361,10 +1275,7 @@
 	}
 	.article-layout.inline-comments { grid-template-columns: minmax(0, 1fr); align-items: start; }
 	.bar-button.hidden { display: none; }
-	.bar-button.comments-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-	.bar-button.comments-toggle[aria-pressed='true'] { background: var(--r-fg); color: var(--r-bg); }
 	.reading-wrap { position: relative; width: min(720px, 100%); margin-inline: auto; }
-	.article-layout.inline-comments .reading-wrap { margin-left: max(20px, calc((100% - 1006px) / 2)); margin-right: auto; }
 	.inline-notes { position: absolute; top: 0; left: calc(100% + 22px); width: 264px; }
 	/* Same card as the notebook margin, so a comment reads the same in both. */
 	.card-slot.inline-note { position: absolute; left: 0; width: 100%; }
@@ -1558,10 +1469,26 @@
 		background: #cfe0bd;
 		box-shadow: 0 0 0 2px #cfe0bd;
 	}
-	.article-surface[data-theme='night'] .body mark[data-colour='sky'],
-	.article-surface[data-theme='night'] .body mark[data-colour='rose'],
+	/*
+	 * A dark page takes dark inks, not pastel blocks: one colour language for all
+	 * four, with the page's own light text on top. The notebook's night palette
+	 * uses these same washes, so a mark reads the same in both surfaces.
+	 */
+	.article-surface[data-theme='night'] .body mark[data-colour='amber'] {
+		background: #574721;
+		box-shadow: 0 0 0 2px #574721;
+	}
+	.article-surface[data-theme='night'] .body mark[data-colour='sky'] {
+		background: #284557;
+		box-shadow: 0 0 0 2px #284557;
+	}
+	.article-surface[data-theme='night'] .body mark[data-colour='rose'] {
+		background: #583843;
+		box-shadow: 0 0 0 2px #583843;
+	}
 	.article-surface[data-theme='night'] .body mark[data-colour='sage'] {
-		color: #1c1a17;
+		background: #29472c;
+		box-shadow: 0 0 0 2px #29472c;
 	}
 	/*
 	 * A highlight is a highlighter: the words carry a soft wash. A comment is not
@@ -1579,14 +1506,7 @@
 		text-decoration: none;
 	}
 	/* A comment is dots under the words, whether or not the words are highlighted. */
-	.article-surface .body mark[data-commented='true'] {
-		background-image: radial-gradient(circle, #8a6b4f 1.05px, transparent 1.2px);
-		background-size: 5px 5px;
-		background-position: 0 100%;
-		background-repeat: repeat-x;
-	}
-	.article-surface[data-theme='night'] .body mark[data-colour='comment'],
-	.article-surface[data-theme='night'] .body mark[data-commented='true'] {
+	.article-surface[data-theme='night'] .body mark[data-colour='comment'] {
 		background-image: radial-gradient(circle, #d2a878 1.05px, transparent 1.2px);
 	}
 	.article-surface[data-mark-intensity='quiet'] .body mark[data-colour='amber'] {
@@ -1605,8 +1525,33 @@
 		background-color: color-mix(in srgb, #f3bfc9 48%, transparent);
 		box-shadow: none;
 	}
+	/* Quiet keeps a light pastel wash even on a dark page, so its text goes dark. */
+	.article-surface[data-theme='night'][data-mark-intensity='quiet'] .body mark[data-colour='amber'],
+	.article-surface[data-theme='night'][data-mark-intensity='quiet'] .body mark[data-colour='sky'],
+	.article-surface[data-theme='night'][data-mark-intensity='quiet'] .body mark[data-colour='rose'],
+	.article-surface[data-theme='night'][data-mark-intensity='quiet'] .body mark[data-colour='sage'] {
+		color: #1c1a17;
+	}
 	.article-surface[data-mark-intensity='balanced'] .body mark:not([data-colour='comment']) {
 		box-shadow: none;
+	}
+	/*
+	 * A passage with a comment is dots, never a wash: a reader who sees a tint
+	 * reads a highlight, and then cannot tell the two marks apart. The extra
+	 * attribute makes this tie with the intensity rules above and win on order.
+	 */
+	.article-surface[data-mark-intensity] .body mark[data-commented='true'],
+	.article-surface[data-mark-intensity] .body mark[data-commented='true']:hover {
+		background-color: transparent;
+		background-image: radial-gradient(circle, #b08a72 1.05px, transparent 1.2px);
+		background-size: 5px 5px;
+		background-position: 0 100%;
+		background-repeat: repeat-x;
+		box-shadow: none;
+		cursor: pointer;
+	}
+	.article-surface[data-theme='night'][data-mark-intensity] .body mark[data-commented='true'] {
+		background-image: radial-gradient(circle, #d2a878 1.05px, transparent 1.2px);
 	}
 	/*
 	 * A plain highlight is a mark on the page, not a control. It must not react

@@ -207,9 +207,6 @@ test('article appearance, notes and keyboard marking', async ({ page, baseURL })
 	await page.getByRole('button', { name: 'Reading appearance' }).click();
 	await expect(page.getByRole('dialog', { name: 'Reading appearance' })).toHaveCount(0);
 
-	await page.getByRole('button', { name: 'Hide comments' }).click();
-	await expect(page.getByRole('button', { name: 'Show comments' })).toBeVisible();
-
 	await page.locator('[data-block-index="0"]').focus();
 	await page.keyboard.press('n');
 	await expect(page.getByRole('textbox', { name: 'Add comment' })).toBeEditable();
@@ -227,7 +224,8 @@ test('the comment composer sits beside its block, not at the top of the gutter',
 	page,
 	baseURL
 }) => {
-	await page.setViewportSize({ width: 1280, height: 900 });
+	// A gutter needs a centred 720px column plus 286px of margin beside it.
+	await page.setViewportSize({ width: 1440, height: 900 });
 	await openReader(page, baseURL);
 	await page.locator('.placed-sheet .story-headline').first().click();
 	await expect(page.locator('.article-surface')).toBeVisible();
@@ -243,6 +241,26 @@ test('the comment composer sits beside its block, not at the top of the gutter',
 	});
 	expect(offset).not.toBeNull();
 	expect(offset!).toBeLessThan(40);
+});
+
+// Starting a comment must not move the reading. Regression: the composer was
+// focused while it still sat at the top of the column, so the browser scrolled
+// the article to the top and the passage ended up at the bottom of the screen.
+test('starting a comment keeps the reading where it is', async ({ page, baseURL }) => {
+	await page.setViewportSize({ width: 1440, height: 700 });
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await page.locator('[data-block-index="3"]').focus();
+	await surface.evaluate((element) => {
+		element.scrollTop = 240;
+	});
+	const before = await surface.evaluate((element) => element.scrollTop);
+	expect(before).toBeGreaterThan(0);
+
+	await page.keyboard.press('n');
+	await expect(page.getByRole('textbox', { name: 'Add comment' })).toBeFocused();
+	await expect.poll(() => surface.evaluate((element) => element.scrollTop)).toBe(before);
 });
 
 test('magazine: folds back to its cover, and opens on the title leaf', async ({ page, baseURL }) => {

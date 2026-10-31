@@ -1,7 +1,7 @@
 # Reading-led notebook — coherent interaction proposal
 
 **Status:** design rationale for the user-directed Svelte iteration, not a production specification.
-**Task:** TASK-DK0061. **Canonical study:** `/studies/notebook`.
+**Task:** TASK-DK0061. **Canonical surface:** `/notes`.
 **Current implementation and limits:** `frontend/src/lib/studies/notebook/README.md`.
 
 The user redirected implementation into the existing demo, not a separate HTML

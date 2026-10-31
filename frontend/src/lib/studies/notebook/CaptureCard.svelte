@@ -37,7 +37,7 @@
 </article>
 
 <style>
-	.capture-quote { margin: 0; padding: 0; border: 0; width: 100%; text-align: left; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+	.capture-quote { margin: 0; padding: 0; border: 0; width: 100%; text-align: left; background: transparent; color: inherit; font: 13px/1.55 system-ui, sans-serif; cursor: pointer; }
 	.capture-quote:hover { color: var(--n-accent); }
 	.capture-quote:focus-visible { outline: 2px solid var(--n-accent); outline-offset: 2px; border-radius: 4px; }
 	@media (hover: none), (pointer: coarse) {

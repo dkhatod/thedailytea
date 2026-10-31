@@ -9,6 +9,7 @@
 	import SourcesProperty from './SourcesProperty.svelte';
 	import { findMerge, forget, mergeMark, park, pin, validParking } from './annotations';
 	import { initialNotes, sameTitle, searchNotes, matchesQuery, queryError, rankForLink, sourceNoteId, type StudyNote } from './model';
+	import { noteLink } from './noteLinks';
 	import NoteText from './NoteText.svelte';
 	import CommandPalette from './CommandPalette.svelte';
 	import './study.css';
@@ -328,18 +329,31 @@
 		}
 	}
 	/** Keeps a title link resolvable before a duplicate title can appear. */
-	function stabiliseLinks() {
+	function stabiliseLinks(newHolder?: string) {
 		for (const note of notes)
 			note.body = note.body.replace(/\[\[([^\]\n]+)\]\]/g, (link, inner: string) => {
 				const [target, label] = inner.split('|');
 				const wanted = target.trim();
-				// Older notes carry [[id:abc|Title]]; links now name the title itself.
-				const byId = wanted.startsWith('id:') ? notes.find((n) => n.id === wanted.slice(3)) : undefined;
-				const matches = byId ? [byId] : notes.filter((n) => sameTitle(n.title, wanted));
-				if (matches.length !== 1) return link;
 				const shown = (label ?? '').trim();
-				const keepLabel = shown !== '' && !sameTitle(shown, matches[0].title);
-				return keepLabel ? `[[${matches[0].title}|${shown}]]` : `[[${matches[0].title}]]`;
+				if (wanted.startsWith('id:')) {
+					const byId = notes.find((n) => (n.linkId === undefined ? n.id : n.linkId) === wanted.slice(3));
+					if (!byId) return link;
+					// A shared title cannot name its target. Keep the id form rather than
+					// widening the link into words that now fit two notes.
+					if (notes.filter((n) => sameTitle(n.title, byId.title)).length > 1) return `[[id:${byId.id}|${shown || byId.title}]]`;
+					return shown && !sameTitle(shown, byId.title) ? `[[${byId.title}|${shown}]]` : `[[${byId.title}]]`;
+				}
+				const matches = notes.filter((n) => sameTitle(n.title, wanted));
+				if (!matches.length) return link;
+				// A link written before a duplicate existed meant the older note. The note
+				// that just took the shared title is never that meaning, so name the other
+				// one by id and leave the words readable.
+				if (matches.length > 1) {
+					const intended = matches.find((n) => n.id !== newHolder) ?? matches[0];
+					return `[[id:${intended.id}|${shown || intended.title}]]`;
+				}
+				const only = matches[0];
+				return shown && !sameTitle(shown, only.title) ? `[[${only.title}|${shown}]]` : `[[${only.title}]]`;
 			});
 	}
 	function rename() {
@@ -350,14 +364,20 @@
 			return;
 		}
 		if (title === active.title) return;
-		stabiliseLinks();
 		const oldTitle = active.title;
+		// Links to this note follow the new title, or its id when the new title is
+		// shared and the words alone would name two notes.
+		const titles = [...notes.filter((n) => n.id !== active.id), { ...active, title }];
+		const inner = noteLink(active.id, title, titles).slice(2, -2);
 		for (const note of notes) {
 			note.body = note.body.replace(/\[\[([^\]|\n]+)(\|[^\]\n]*)?\]\]/g, (link, target: string, alias: string | undefined) =>
-				sameTitle(target.trim(), oldTitle) ? `[[${title}${alias ?? ''}]]` : link
+				sameTitle(target.trim(), oldTitle) ? `[[${inner}${alias ? `|${alias.trim()}` : ''}]]` : link
 			);
 		}
 		active.title = title;
+		// Now that the duplicate exists, keep every older title link pointing where it
+		// already pointed (TASK-DK0084).
+		stabiliseLinks(active.id);
 		titleDraft = title;
 		noteError = '';
 		changed('full');
@@ -491,10 +511,10 @@
 		persist();
 	}
 	function createNoteFromTitle(title: string) {
-		stabiliseLinks();
 		const now = new Date().toISOString();
 		const note: StudyNote = { id: crypto.randomUUID(), title, body: '', tags: [], sources: [], saved: true, kept: [], createdAt: now, updatedAt: now };
 		notes.push(note);
+		stabiliseLinks(note.id);
 		persist();
 		void writeIn(note.id);
 	}
@@ -520,7 +540,9 @@
 		const close = rest.indexOf(']]');
 		const insideLink = close >= 0 && !/[[\n]/.test(rest.slice(0, close));
 		const end = insideLink ? wiki.end + close + 2 : wiki.end + (rest.startsWith(']]') ? 2 : 0);
-		const text = `[[${note.title}]]`;
+		// The title names the note until a duplicate makes it ambiguous; then the
+		// id does. `noteLink` is the one place that rule lives (TASK-DK0084).
+		const text = noteLink(note.id, note.title, notes);
 		const caret = wiki.start + text.length;
 		active.body = active.body.slice(0, wiki.start) + text + active.body.slice(end);
 		wiki = null;
@@ -593,7 +615,6 @@
 		}
 	}
 	function createNote(source = false) {
-		stabiliseLinks();
 		const now = new Date().toISOString();
 		const id = source && readerSourceId === 'source-article' && !notes.find((n) => n.id === sourceNoteId)!.saved ? sourceNoteId : crypto.randomUUID();
 		const note: StudyNote = {
@@ -611,6 +632,7 @@
 		const index = notes.findIndex((n) => n.id === id);
 		if (index >= 0) notes[index] = note;
 		else notes.push(note);
+		stabiliseLinks(id);
 		if (source) lastEdited[readerSourceId] = id;
 		if (persist()) notice = 'Created and saved in this browser — not to an account.';
 		if (libraryOverlay) libraryOpen = false;
@@ -728,12 +750,12 @@
 	<div class={['notebook-workspace', { 'library-open': libraryOpen, 'margin-open': marginOpen }]}>
 
 		{#if libraryOpen}
-			<StudyLibrary {notes} {activeId} {matchingNotes} bind:query bind:sortBy inert={marginOpen && marginOverlay} onOpen={openNote} onContext={openContextMenu} onOpenReference={openAsReference} onNew={createNote} onClose={() => (libraryOpen = false)} />
+			<StudyLibrary {notes} {activeId} {matchingNotes} bind:query bind:sortBy inert={marginOpen && marginOverlay} onOpen={openNote} onContext={openContextMenu} onOpenReference={openAsReference} onNew={() => createNote()} onClose={() => (libraryOpen = false)} />
 		{/if}
 
 		<main class="writing-panel" id="writing-panel" inert={(libraryOpen && libraryOverlay) || (marginOpen && marginOverlay)}>
 			<div class="note-bar">
-				<StudyNoteTabs tabs={openIds} {notes} {activeId} {canGoBack} {canGoForward} onSelect={writeIn} onClose={closeSlot} onNew={createNote} onContext={openContextMenu} onMove={reorderTab} onBack={goBack} onForward={goForward} />
+				<StudyNoteTabs tabs={openIds} {notes} {activeId} {canGoBack} {canGoForward} onSelect={writeIn} onClose={closeSlot} onNew={() => createNote()} onContext={openContextMenu} onMove={reorderTab} onBack={goBack} onForward={goForward} />
 				{#if !awaitingSource}
 					<div class="writing-tools">
 						{#if !rendered}

@@ -4,6 +4,10 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<!-- Before the first paint: scripting is on, so the paper's no-JS edition
+		     must not flash ahead of the reader. It stays real DOM, and a browser
+		     with scripting off never gets this attribute. -->
+		<script>document.documentElement.dataset.js = '1';</script>
 		<!-- Preload the reading-serif core (used on every page) so first paint sets in
 		     it fast; the extended halves load on demand via unicode-range. -->
 		<link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/subset/source-serif-4/400-normal-core.woff2" />

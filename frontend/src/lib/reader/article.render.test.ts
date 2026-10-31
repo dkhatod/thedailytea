@@ -76,8 +76,11 @@ describe('the article reader', () => {
 	it('offers anchored production comments without turning selected prose into a button', () => {
 		const body = render(ArticleReader, { props: { ...props, anchoredComments: true } }).body;
 		expect(body).toContain('data-annotation-study="false"');
-		expect(body).toMatch(/<mark[^>]*data-mark-id="mark-1"[^>]*>opening<\/mark>/);
+		// The prose stays a `mark`; only the words inside it carry the control, and
+		// the card names the passage it is about.
+		expect(body).toMatch(/<mark[^>]*data-mark-id="mark-1"[^>]*><span[^>]*>opening<\/span><\/mark>/);
 		expect(body).toContain('aria-label="Open comment"');
+		expect(body).toContain('“opening”');
 		expect(body).toContain('Worth remembering.');
 	});
 

@@ -77,9 +77,11 @@ When a file and this list disagree, the file wins.
    Then run `harness task update <id> --status READY_FOR_REVIEW`. It runs
    `make verify-fast` and refuses on failure.
    - Add `--full` when the change touches frontend, e2e, OpenAPI, or Docker.
+   - Already ran that exact gate on the final revision, with no change since?
+     Do not repeat it: gate with `--skip-verify` and record the command and
+     result in task evidence.
    - Docs-only task: use `--docs-only`. Executable, config, and test changes
      are not docs-only. Record the gate level and command in task evidence.
-   - `--skip-verify` is for genuine emergencies. Note any use in the task file.
    - Run complete verification on the final revision before merge.
 6. When the user asks you to open a PR, the work is reviewed. Run it as one
    unit: gate each task to READY_FOR_REVIEW, `gh pr create`,
@@ -93,6 +95,8 @@ When a file and this list disagree, the file wins.
 - `make verify-full`: adds Vitest, Playwright, OpenAPI drift, Docker boot.
 - CI does not run Playwright (`.github/workflows/verify.yml` has no e2e step).
   `make verify-full` is the only e2e proof, so run it yourself.
+- Run a gate once per revision. If the code did not change, reuse the recorded
+  result instead of running `make verify-fast` or `make verify-full` again.
 
 ## Doc triggers (`harness/harness.toml`)
 When your diff touches certain paths:

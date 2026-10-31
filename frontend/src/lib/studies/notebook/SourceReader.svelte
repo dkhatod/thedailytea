@@ -312,11 +312,13 @@
 			<div class="card-slot" class:revealed={sharesRange(mark, revealedRange)} data-comment-id={mark.id}>
 				<CommentCard
 					label="Comment"
+					quote={mark.quote}
 					busy={draft.busy}
 					{deleteLabel}
 					note={mark.note ?? ''}
 					editing={draft.editing?.id === mark.id}
 					bind:editText={draft.editText}
+					onQuote={() => reveal(mark)}
 					onEdit={() => open(mark)}
 					onDelete={() => void removeMark(mark.id)}
 					onSave={() => void saveEdit()}

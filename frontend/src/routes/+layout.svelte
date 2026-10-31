@@ -120,7 +120,7 @@
 
 	// A standalone desk (a notebook) renders its own chrome, not the paper's masthead,
 	// and fills the viewport. The reader keeps the masthead — it *is* the paper.
-	const DESK_PATHS = ['/notes', '/studies/notebook'];
+	const DESK_PATHS = ['/notes'];
 	const desk = $derived(DESK_PATHS.some((p) => page.url.pathname === p || page.url.pathname.startsWith(`${p}/`)));
 
 	let { children }: LayoutProps = $props();
