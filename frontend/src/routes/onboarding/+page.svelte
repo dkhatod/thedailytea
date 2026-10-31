@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { buttonClass } from '#lib';
+	import { buttonClass, labelClass, linkClass } from '#lib';
+	import SourceManager from '../../lib/paper/SourceManager.svelte';
 	import { onboardingProgress } from '../../lib/onboarding-progress';
 	import type { PageProps } from './$types';
 
@@ -40,30 +41,30 @@
 		<title>{working ? 'Preparing your paper' : 'Welcome · The Daily Tea'}</title>
 	</svelte:head>
 
-<main class="mx-auto min-h-screen max-w-4xl px-5 py-10 font-serif text-stone-900 sm:py-16">
-	<header class="border-b-4 border-double border-stone-800 pb-5 text-center">
-
-		<h1 class="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
-			{working ? 'Your first paper is on its way' : 'A paper to start with'}
+<main class="paper-screen font-serif">
+<div class="paper-card">
+	<header class="border-b-4 border-double border-(--pp-ink) pb-5 text-center">
+		<h1 class="mt-3 font-display text-4xl font-black tracking-tight sm:text-5xl">
+			{working ? 'Your first paper is on its way' : (data.paper?.name ?? 'Your paper')}
 		</h1>
 	</header>
 
 	{#if data.stage === 'error'}
-		<section class="mx-auto mt-10 max-w-2xl rounded border border-red-300 bg-red-50 p-5" role="alert">
+		<section class="mx-auto mt-10 max-w-2xl rounded-md border border-(--pp-red) p-5" role="alert">
 			<h2 class="text-xl font-bold">We couldn’t load onboarding</h2>
 			<p class="mt-2 text-sm">{data.message}</p>
-			<a class="mt-4 inline-block underline" href="/onboarding">Try again</a>
+			<a class={`${linkClass} mt-4 inline-block`} href="/onboarding">Try again</a>
 		</section>
 	{:else if data.stage === 'progress'}
 		<section class="mx-auto mt-10 max-w-2xl" aria-live="polite">
 			{#if working}
-				<div class="rounded border border-stone-300 bg-amber-50 p-6">
-					<p class="text-sm tracking-wide text-stone-600 uppercase">
+				<div class="rounded-md border border-(--pp-edge-2) bg-(--pp-deep) p-6">
+					<p class={labelClass}>
 						{progress?.label} · {progress?.percent}%
 					</p>
 					<p class="mt-3 text-lg">{progress?.detail}</p>
 					<div
-						class="mt-5 h-2 overflow-hidden rounded bg-stone-200"
+						class="mt-5 h-2 overflow-hidden rounded bg-(--pp-edge)"
 						role="progressbar"
 						aria-label="First edition workflow progress"
 						aria-valuemin="0"
@@ -71,73 +72,49 @@
 						aria-valuenow={progress?.percent ?? 0}
 					>
 						<div
-							class="h-full bg-amber-700 transition-[width] duration-500"
+							class="h-full bg-(--pp-tea) transition-[width] duration-500"
 							style={`width: ${progress?.percent ?? 0}%`}
 						></div>
 					</div>
-					<p class="mt-3 text-sm text-stone-600">
+					<p class="mt-3 text-sm text-(--pp-ink-3)">
 						Progress reflects job stages, not an exact time estimate. This page checks automatically and opens your paper when it’s ready.
 					</p>
 				</div>
 			{:else if failed}
-				<div class="rounded border border-red-300 bg-red-50 p-6" role="alert">
+				<div class="rounded-md border border-(--pp-red) p-6" role="alert">
 					<h2 class="text-xl font-bold">We couldn’t finish your first edition</h2>
 					<p class="mt-2">Your paper and sources are saved. You can try composing again.</p>
-					<form method="POST" action="?/skipSetup" class="mt-5">
+					<form method="POST" action="?/createPaper" class="mt-5">
 						<button class={buttonClass}>Try again</button>
 					</form>
 				</div>
 			{:else}
-				<div class="rounded border border-stone-300 bg-stone-50 p-6" role="status">
+				<div class="rounded-md border border-(--pp-edge-2) bg-(--pp-deep) p-6" role="status">
 					<p>Your edition is ready. Opening it now…</p>
-					<a class="mt-3 inline-block underline" href="/home">Go to your paper</a>
+					<a class={`${linkClass} mt-3 inline-block`} href="/home">Go to your paper</a>
 				</div>
 			{/if}
 		</section>
 	{:else}
-		<div class="mx-auto mt-8 max-w-3xl">
-			<p class="text-center text-lg leading-relaxed text-stone-700">
-				Skip choosing preferences and we’ll create your own newspaper with a starter mix of Substacks.
-				You can change your sources and paper settings later.
+		<div class="mx-auto mt-8">
+			<p class="text-center text-lg leading-relaxed text-(--pp-ink-2)">
+				Here is your paper, with a starter mix of Substacks already added. Add or remove sources as
+				you like, then build your first edition. You can change all of this later.
 			</p>
 
-			<section class="mt-8 border-y border-stone-400 py-5" aria-labelledby="starter-sources">
-				<div class="flex flex-wrap items-baseline justify-between gap-2">
-					<h2 id="starter-sources" class="text-2xl font-bold">The starter set</h2>
+			<SourceManager sources={data.sources} catalog={data.catalog} {form} />
 
-				</div>
-				<ul class="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-					{#each data.sources as source (source.alias)}
-						<li class="border-b border-stone-200 pb-2">
-							<p class="font-bold">{source.name}</p>
-						<p class="text-sm capitalize text-stone-600">{source.genre}</p>
-						<a class="text-xs text-stone-500 underline" href={source.feed_url} target="_blank" rel="noreferrer">RSS feed</a>
-						</li>
-					{/each}
-				</ul>
+			<section class="mt-8" aria-labelledby="create-title">
+				<h2 id="create-title" class="sr-only">Build your first edition</h2>
+				{#if form && form.action === 'createPaper'}
+					<p class="mb-3 text-sm text-(--pp-red)" role="alert">{form.message}</p>
+				{/if}
+				<form method="POST" action="?/createPaper" class="flex flex-col items-center gap-4">
+					<button class={buttonClass}>Create my paper</button>
+					<a class={`${linkClass} text-sm`} href="/sources">Skip to full settings</a>
+				</form>
 			</section>
-
-			{#if data.stage === 'confirm'}
-				<section class="mt-8 rounded border-2 border-stone-800 bg-amber-50 p-5" aria-labelledby="confirm-title">
-					<h2 id="confirm-title" class="text-xl font-bold">Create your default paper?</h2>
-					<p class="mt-2 text-sm leading-relaxed">
-						We’ll make a paper just for your account, add these six sources, use the front-page layout and a weekday 7:00 schedule in your timezone, then build its first edition.
-						It may take a little while. You can change the schedule, layout, and sources later.
-					</p>
-					{#if form && 'message' in form}
-						<p class="mt-3 text-sm text-red-800" role="alert">{form.message}</p>
-					{/if}
-					<form method="POST" action="?/skipSetup" class="mt-5 flex flex-wrap gap-3">
-						<button class={buttonClass}>Create my paper</button>
-						<a class="rounded border border-stone-500 px-4 py-2 text-sm font-semibold" href="/onboarding">Not now</a>
-					</form>
-				</section>
-			{:else}
-				<div class="mt-8 flex flex-col items-center gap-4">
-					<a class={buttonClass} href="/onboarding?confirm=skip">Skip setup and create my paper</a>
-					<a class="text-sm font-semibold underline" href="/sources">Skip to full settings</a>
-				</div>
-			{/if}
 		</div>
 	{/if}
+</div>
 </main>

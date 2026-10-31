@@ -1,0 +1,213 @@
+/**
+ * What the source list says about each source, in plain words.
+ *
+ * Pure, so the wording is unit-tested. Health comes from the API
+ * (`unknown | ok | degraded | failed`, docs/plugins.md §6); the error is a
+ * typed code, never prose.
+ */
+import type { Source, StarterSource } from './types';
+
+export type SourceKind = 'substack' | 'feed';
+
+/** A container on the sources page: the sources on one platform. */
+export interface SourceGroup {
+	key: 'substack' | 'feeds';
+	label: string;
+	sources: Source[];
+}
+
+/**
+ * Containers by platform. Only platforms with a plugin exist, so there are two:
+ * Substack (the API tags it) and any other feed. An empty container is left out.
+ */
+export function groupSources(sources: Source[]): SourceGroup[] {
+	const substack = sources.filter((source) => source.tags.includes('substack'));
+	const feeds = sources.filter((source) => !source.tags.includes('substack'));
+	const groups: SourceGroup[] = [
+		{ key: 'substack', label: 'Substack', sources: substack },
+		{ key: 'feeds', label: 'Website feeds', sources: feeds }
+	];
+	return groups.filter((group) => group.sources.length > 0);
+}
+
+/** Whether the reader already follows a catalog entry (by its feed, or its name). */
+export function isAdded(entry: StarterSource, sources: Source[]): boolean {
+	const name = entry.name.toLowerCase();
+	return sources.some(
+		(source) => source.feed_url === entry.feed_url || source.name.toLowerCase() === name
+	);
+}
+
+/**
+ * Common sites a pasted link is never a readable feed for. Kept in step with
+ * `UNSUPPORTED_HOSTS` in `backend/app/core/sources/__init__.py`, which is the
+ * authority: this list only lets the page name the site without a round trip.
+ */
+const UNSUPPORTED_HOSTS = [
+	'youtube.com',
+	'youtu.be',
+	'spotify.com',
+	'vimeo.com',
+	'twitch.tv',
+	'netflix.com',
+	'facebook.com',
+	'fb.com',
+	'fb.me',
+	'instagram.com',
+	'twitter.com',
+	'x.com',
+	'threads.net',
+	'tiktok.com',
+	'linkedin.com',
+	'pinterest.com',
+	'snapchat.com',
+	'whatsapp.com',
+	'discord.com',
+	'discord.gg',
+	't.me',
+	'telegram.org',
+	'amazon.com',
+	'ebay.com',
+	'google.com'
+];
+
+/** The blocked sites that do serve feeds at an address of their own. */
+const SOME_FEEDS = ['youtube.com', 'vimeo.com', 'google.com'];
+
+const onList = (host: string, names: string[]) =>
+	names.some((name) => host === name || host.endsWith(`.${name}`));
+
+/** Whether an address reads like a feed's own address, not a web page. */
+export function looksLikeFeedAddress(pathAndQuery: string): boolean {
+	const value = pathAndQuery.toLowerCase();
+	const path = value.split('?')[0];
+	return (
+		['.rss', '.xml', '.atom'].some((suffix) => path.endsWith(suffix)) ||
+		['/feed', '/rss', '/atom', 'videos.xml', 'format=rss', 'format=atom'].some((marker) =>
+			value.includes(marker)
+		)
+	);
+}
+
+export type Detected = { kind: SourceKind } | { error: string };
+
+/**
+ * Which plugin takes what was pasted, from the text alone: the API never
+ * fetches (ADR-0009), so a link is never opened here. A handle or a
+ * `*.substack.com` address is a Substack. Any other link is taken as a feed and
+ * shows a failing status if it is not one. A platform with no plugin is named.
+ */
+export function detectSource(typed: string): Detected {
+	const value = typed.trim();
+	if (!value) return { error: 'Paste a link first.' };
+	if (/^@?[a-z0-9-]{1,63}$/i.test(value)) return { kind: 'substack' };
+	if (/\s/.test(value) || /^(ftp|file):/i.test(value)) {
+		return { error: 'That is not a link we can read.' };
+	}
+	const parts = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:www\.)?([^/?#:]+)(\S*)/i.exec(value);
+	const host = parts?.[1]?.toLowerCase();
+	if (!host || !host.includes('.')) return { error: 'That is not a link we can read.' };
+	if (
+		onList(host, UNSUPPORTED_HOSTS) &&
+		!(onList(host, SOME_FEEDS) && looksLikeFeedAddress(parts?.[2] ?? ''))
+	) {
+		return { error: `No plugin found for ${host}.` };
+	}
+	return { kind: host.endsWith('.substack.com') ? 'substack' : 'feed' };
+}
+
+export function statusLabel(source: Pick<Source, 'health' | 'last_run_status'>): string {
+	if (source.health === 'ok') return 'OK';
+	if (source.health === 'degraded') return 'Retrying';
+	if (source.health === 'failed') return 'Failing';
+	return 'Not fetched';
+}
+
+/** A typed failure in a sentence, and what the reader can do about it. */
+const ERRORS: Record<string, { text: string; retries: boolean }> = {
+	timeout: { text: 'Timed out.', retries: true },
+	unreachable: { text: 'Could not be reached.', retries: true },
+	rate_limited: { text: 'Asked us to slow down.', retries: true },
+	plugin_crash: { text: 'Failed unexpectedly.', retries: true },
+	not_found: {
+		text: 'Address not found. Check it in Settings.',
+		retries: false
+	},
+	parse_error: {
+		text: 'Did not return a readable feed. Check the address in Settings.',
+		retries: false
+	},
+	auth_required: { text: 'Needs a login. Add it in Settings.', retries: false },
+	schema_violation: {
+		text: 'Its settings are not valid. Check them in Settings.',
+		retries: false
+	}
+};
+
+const RETRY = 'It will be tried again before your next edition.';
+
+/** The "Last error" line, or null when the source is fine or has no error. */
+export function errorNote(
+	source: Pick<Source, 'health' | 'last_run_status' | 'last_run_error'>
+): string | null {
+	if (source.health === 'ok' || source.last_run_status !== 'failed') return null;
+	const known = source.last_run_error ? ERRORS[source.last_run_error] : undefined;
+	const text = known?.text ?? 'Could not be fetched.';
+	return known?.retries && source.health === 'degraded' ? `${text} ${RETRY}` : text;
+}
+
+/**
+ * The note for a source that reads fine but gives the paper nothing: the reader
+ * keeps only entries with full article text, so a feed of headlines and links
+ * yields no items. Null for any other source.
+ */
+export function emptyNote(source: Pick<Source, 'health' | 'last_run_items'>): string | null {
+	return source.health === 'ok' && source.last_run_items === 0
+		? 'No full articles in this feed, so it adds nothing to your paper.'
+		: null;
+}
+
+/** "Never" for a source that has not worked yet, otherwise the formatted time. */
+export function lastSuccessText(iso: string | null | undefined, format: (d: Date) => string) {
+	return iso ? format(new Date(iso)) : 'Never';
+}
+
+/** The host a feed lives on, for the line under a source's name. */
+export function feedHost(url: string | null | undefined): string {
+	if (!url) return '';
+	try {
+		return new URL(url).host;
+	} catch {
+		return '';
+	}
+}
+
+/** The catalog entry the user typed, by name or alias, ignoring case. */
+export function findStarter(catalog: StarterSource[], typed: string): StarterSource | undefined {
+	const wanted = typed.trim().toLowerCase();
+	if (!wanted) return undefined;
+	return catalog.find(
+		(entry) => entry.name.toLowerCase() === wanted || entry.alias.toLowerCase() === wanted
+	);
+}
+
+/** What the add, fetch-now and remove actions answer with (`lib/server/sourceActions.ts`). */
+export type SourceFormResult =
+	| { action: 'addSource'; message: string; source: string }
+	| { action: 'addSource'; added: string; already: boolean }
+	| { action: 'fetchNow'; id: string; message: string }
+	| { action: 'fetchNow'; id: string; finished: boolean }
+	| { action: 'removeSource'; id: string; message: string }
+	| { action: 'removeSource'; removed: string };
+
+/** A page's whole form result, which may also hold another action's answer. */
+export type ActionResultLike = { action?: unknown; [key: string]: unknown };
+
+const SOURCE_ACTIONS = ['addSource', 'fetchNow', 'removeSource'];
+
+/** The part of a page's form result that is about sources, or null. */
+export function asSourceResult(form: ActionResultLike | null | undefined): SourceFormResult | null {
+	return form && typeof form.action === 'string' && SOURCE_ACTIONS.includes(form.action)
+		? (form as SourceFormResult)
+		: null;
+}

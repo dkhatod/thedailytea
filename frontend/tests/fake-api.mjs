@@ -219,7 +219,11 @@ const server = http.createServer(async (req, res) => {
 	}
 	if (url.pathname === '/v1/profiles/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
 	if (url.pathname === `/v1/profiles/${PROFILE}/sources`) return send(res, 200,
-		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags })));
+		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags })));
+	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [
+		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
+		{ alias: 'doomberg', name: 'Doomberg', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
+	]);
 	if (url.pathname === '/v1/jobs/popup-working') return send(res, 200, { id: 'popup-working', status: 'running' });
 	const settings = url.pathname.match(/^\/v1\/sources\/([^/]+)\/settings$/);
 	if (settings && sourceSettings[settings[1]]) {

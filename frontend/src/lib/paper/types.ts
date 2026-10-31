@@ -6,6 +6,8 @@ type Schemas = components['schemas'];
 export type Paper = Schemas['PaperOut'];
 export type Source = Schemas['SourceOut'];
 export type AddSubstackResponse = Schemas['AddSubstackResponse'];
+export type FetchNowResponse = Schemas['FetchNowResponse'];
+export type StarterSource = Schemas['StarterSourceResponse'];
 
 /** `GET /v1/jobs/{id}`: `status` is pending | running | succeeded | failed | dead. */
 export type JobStatus = Schemas['JobStatusResponse'];
@@ -35,6 +37,8 @@ export interface EditionSummary {
 export interface PaperOverview {
 	paper: Paper | null;
 	sources: Source[];
+	/** The starter catalog, offered as suggestions when adding a source. */
+	catalog: StarterSource[];
 	job: JobStatus | null;
 	latest: EditionSummary | null;
 	error: string | null;
@@ -47,20 +51,4 @@ export function editionRows(body: unknown): EditionSummary[] {
 		return (body as { items: EditionSummary[] }).items;
 	}
 	return [];
-}
-
-const SOURCE_ERRORS: Record<string, string> = {
-	timeout: 'timed out',
-	unreachable: 'could not be reached',
-	not_found: 'could not be found',
-	parse_error: 'did not return a readable feed',
-	auth_required: 'needs a login',
-	rate_limited: 'asked us to slow down',
-	plugin_crash: 'failed unexpectedly',
-	schema_violation: 'is misconfigured'
-};
-
-/** A typed fetch failure (docs/plugins.md §6) in plain words. */
-export function sourceErrorText(code: string | null | undefined): string {
-	return (code && SOURCE_ERRORS[code]) || 'is unavailable';
 }

@@ -31,7 +31,8 @@ function makeEvent(
 		request: new Request('https://tea.example/register'),
 		cookies: {
 			get: () => undefined,
-			set: (name: string, value: string, options: unknown) => setCalls.push({ name, value, options })
+			set: (name: string, value: string, options: unknown) =>
+				setCalls.push({ name, value, options })
 		},
 		getClientAddress: () => address
 	} as unknown as Parameters<typeof postAuth>[0];
@@ -152,5 +153,20 @@ describe('apiFetch', () => {
 		const result = await apiFetch(event, '/v1/jobs/1');
 		expect(result).toEqual({ ok: false, status: 404, code: 'not_available' });
 		expect(messageFor('not_available')).toBe('This is not available yet.');
+	});
+});
+
+describe('the message for a platform with no plugin', () => {
+	it('is plain and names no code', () => {
+		expect(messageFor('no_plugin')).toBe('No plugin found for that platform yet.');
+	});
+});
+
+describe('the messages for a link that was checked and refused', () => {
+	it('say what is wrong in plain words', () => {
+		expect(messageFor('unsupported_source')).toContain('not a feed or a Substack we can read');
+		expect(messageFor('source_not_found')).toContain('not found');
+		expect(messageFor('source_empty')).toContain('no full articles');
+		expect(messageFor('source_unreachable')).toContain('could not reach');
 	});
 });

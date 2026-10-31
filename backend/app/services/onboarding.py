@@ -13,7 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.papers import DEFAULT_PAPER_NAME, default_schedule, layout_preset
 from app.core.schedule import compute_next_compose_at
 from app.onboarding.catalog import STARTER_SOURCES, StarterSource
-from app.repositories.profiles import ProfileRepository
+from app.repositories.profiles import Profile, ProfileRepository
+from app.repositories.sources import SourceRepository
 from app.services.jobs import enqueue_compose
 from app.services.papers import get_or_create_default
 from app.services.sources import add_substack
@@ -31,11 +32,13 @@ def starter_catalog() -> tuple[StarterSource, ...]:
     return STARTER_SOURCES
 
 
-async def create_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> OnboardingResult:
-    """Create onboarding data atomically; the route owns the commit.
+async def prepare_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> Profile:
+    """The paper onboarding works on, with the starter sources already followed.
 
-    Locking the user serializes repeated submissions. An active or successful
-    onboarding compose is reused; a failed job can be retried with a new job.
+    Safe to call again and again. Locking the user serializes repeated calls.
+    The starter set is followed once, when the paper has never had a source:
+    a source the user later removes stays removed, and a user who already
+    follows something is not given the six on top. The caller commits.
     """
     user = await session.execute(
         text("SELECT timezone, onboarded_at FROM users WHERE id = :u FOR UPDATE"),
@@ -69,7 +72,8 @@ async def create_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> On
             },
         )
 
-    if account["onboarded_at"] is None:
+    sources = SourceRepository(session, user_id=user_id)
+    if account["onboarded_at"] is None and not await sources.ever_linked(profile.id):
         for source in STARTER_SOURCES:
             await add_substack(
                 session,
@@ -79,6 +83,17 @@ async def create_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> On
                 alias=source.alias,
                 name=source.name,
             )
+    return profile
+
+
+async def create_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> OnboardingResult:
+    """Build the first edition of the onboarding paper; the route owns the commit.
+
+    Prepares the paper first (a no-op when setup already did), so this works
+    from a bare account too. An active or successful onboarding compose is
+    reused; a failed job can be retried with a new job.
+    """
+    profile = await prepare_first_paper(session, user_id=user_id)
 
     job = await session.execute(
         text(

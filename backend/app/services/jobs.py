@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -87,6 +87,30 @@ async def enqueue_compose(
         run_at=now,
         payload={"trigger": "manual"},
     )
+
+
+WORKER_ALIVE_WITHIN = timedelta(seconds=60)
+
+
+async def worker_is_alive(session: AsyncSession) -> bool:
+    """Whether a worker has beaten recently (it beats every 15 seconds).
+
+    Used to decide whether waiting on the worker can possibly pay off.
+    """
+    row = await session.execute(
+        text("SELECT EXISTS (SELECT 1 FROM worker_heartbeat WHERE last_beat_at > :since)"),
+        {"since": datetime.now(UTC) - WORKER_ALIVE_WITHIN},
+    )
+    return bool(row.scalar_one())
+
+
+async def job_state(session: AsyncSession, job_id: int, *, user_id: uuid.UUID) -> str | None:
+    """A job's state, or `None` if it is not this user's."""
+    row = await session.execute(
+        text("SELECT state FROM jobs WHERE id = :id AND user_id = :u"),
+        {"id": job_id, "u": user_id},
+    )
+    return row.scalar_one_or_none()
 
 
 async def claim_next(

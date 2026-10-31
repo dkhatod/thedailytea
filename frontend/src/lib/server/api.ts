@@ -29,7 +29,14 @@ const MESSAGES: Record<string, string> = {
 	unavailable: 'The server could not be reached. Try again soon.',
 	not_available: 'This is not available yet.',
 	invalid_source:
-		'Enter a Substack handle like "astralcodexten" or a URL like https://name.substack.com.',
+		'That is not a source we can follow. Use a Substack handle like "astralcodexten", or a link to a feed.',
+	no_plugin: 'No plugin found for that platform yet.',
+	unsupported_source:
+		'That link is not a feed or a Substack we can read. Check it, or paste the feed\u2019s own address.',
+	source_empty:
+		'That feed only lists headlines and links, with no full articles to print, so it would add nothing to your paper.',
+	source_not_found: 'That address was not found. Check it and try again.',
+	source_unreachable: 'We could not reach that address. Check it and try again.',
 	not_found: 'That was not found.',
 	invalid_settings: 'Some settings are not valid. Fix the fields marked below.',
 	invalid_json: 'The JSON is not valid. It must be one object, like {"name": "value"}.',
@@ -135,7 +142,10 @@ export type ApiResult<T> =
 export async function apiFetch<T>(
 	event: Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>,
 	path: string,
-	init: { method?: 'GET' | 'POST' | 'PUT'; body?: Record<string, unknown> } = {}
+	init: {
+		method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+		body?: Record<string, unknown>;
+	} = {}
 ): Promise<ApiResult<T>> {
 	const base = process.env.INTERNAL_API_URL ?? 'http://localhost:8000';
 	const session = event.cookies.get('tdt_session');
@@ -167,7 +177,10 @@ export async function apiFetch<T>(
 	let code: string | undefined;
 	let errors: FieldError[] | undefined;
 	try {
-		const problem = (await response.json()) as { code?: string; errors?: unknown };
+		const problem = (await response.json()) as {
+			code?: string;
+			errors?: unknown;
+		};
 		code = problem.code;
 		errors = fieldErrors(problem.errors);
 	} catch {
