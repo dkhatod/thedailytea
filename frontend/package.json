@@ -15,6 +15,13 @@
 		"test:e2e:install": "playwright install",
 		"test:e2e": "playwright test",
 		"test:e2e:smoke": "playwright test --grep @smoke",
+		"test:e2e:notebook": "playwright test tests/notebook/",
+		"test:e2e:home": "playwright test src/routes/home/",
+		"test:e2e:papers": "playwright test src/routes/papers/",
+		"test:e2e:reader": "playwright test tests/reader.e2e.ts",
+		"test:e2e:compact-brief": "playwright test tests/compact-brief.e2e.ts",
+		"test:e2e:motion": "playwright test tests/gallery-scene.e2e.ts tests/magazine-choreography.e2e.ts tests/magazine-motion.e2e.ts tests/pinch-motion.e2e.ts",
+		"test:e2e:page": "playwright test tests/page-calibration.e2e.ts tests/page-geometry.e2e.ts",
 		"test:e2e:local": "playwright test",
 		"test:e2e:firefox": "TDT_FIREFOX=1 playwright test"
 	},
