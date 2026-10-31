@@ -183,6 +183,10 @@ services:
       INTERNAL_API_URL: ${INTERNAL_API_URL:-http://api:8000}
       ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
       PORT: "3000"
+      # Where the notebook writes notes as Markdown files. This is the path
+      # *inside* the container and must match the mount below; native `npm run
+      # dev` uses TDT_VAULT_PATH from .env instead (../harness-local/vault).
+      TDT_VAULT_PATH: ${TDT_VAULT_PATH:-/vault}
       # 2 MiB PNG plus multipart framing; retain the route's 2 MiB file cap.
       BODY_SIZE_LIMIT: "3M"
     depends_on:
@@ -190,6 +194,17 @@ services:
         condition: service_healthy
     ports:
       - "${WEB_PORT:-3000}:3000"
+    volumes:
+      # A host directory, not a named volume: the notes outlive the container,
+      # and you own the files. Read-write because the writer creates, updates
+      # and removes the files it owns (it never touches files it did not write).
+      #
+      # On Linux the host directory must be writable by the container user, or
+      # writes fail with EACCES: `chown -R 1000:1000 <host path>`.
+      #
+      # TDT_VAULT_HOST_PATH only matters for Docker; leave it unset and the
+      # vault lands in ./harness-local/vault, which is gitignored.
+      - ${TDT_VAULT_HOST_PATH:-./harness-local/vault}:/vault
     profiles: ["app"]
 
 volumes:

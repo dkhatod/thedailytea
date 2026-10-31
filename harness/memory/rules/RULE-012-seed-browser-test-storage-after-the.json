@@ -1,0 +1,61 @@
+{
+  "id": "RULE-012",
+  "domain": "testing",
+  "subproject": "",
+  "tags": [
+    "issue:browser-storage-seed",
+    "playwright",
+    "fixture"
+  ],
+  "rule": "Seed browser-test storage after the first document has hydrated, with page.evaluate and a single reload. Never seed with addInitScript, which runs before every document load and overwrites the work that a mid-flow reload is supposed to preserve.",
+  "rationale": "The init script re-ran on every navigation, so each reloading test lost its store and a cluster of state-lost checks failed; a one-shot seed now reports 18 passing checks and no failures. Reloading before hydration separately produced a spurious module-import pageerror in WebKit.",
+  "status": "active",
+  "supersedes": null,
+  "promotion_evidence": {
+    "occurrences": 2,
+    "sessions": [
+      "TASK-DK0061"
+    ],
+    "first_seen": "2026-10-27T04:13:23+00:00",
+    "last_seen": "2026-10-27T06:26:04+00:00",
+    "independent_sources": false,
+    "uses": 0,
+    "recalls": 1
+  },
+  "evidence": [
+    {
+      "id": "86520e14-796d-4e56-9552-45a5448820bc",
+      "ts": "2026-10-27T04:13:23+00:00",
+      "task": "TASK-DK0061",
+      "type": "failure",
+      "domain": "testing",
+      "subproject": "",
+      "tags": [
+        "issue:browser-storage-seed",
+        "study-suite",
+        "seed"
+      ],
+      "summary": "Seed a Playwright page with goto + page.evaluate + one reload, never page.addInitScript, because an init script re-runs before every document load and wipes the store that a mid-flow reload is supposed to preserve.",
+      "resolution": "Incident: notebook.study.ts seeded localStorage through page.addInitScript inside open(), so every test that reloaded had its notebook store replaced by the seed before the app booted; drafts, edits and library entries vanished and a cluster of 'state lost' checks failed. Cause: addInitScript is registered per context and runs before every navigation, but was being used as a one-shot seed. Fix: open() now does page.goto, writes the payload with page.evaluate, then reloads once; the deliberate storage-denial test keeps its own addInitScript. Verification: notebook study 18 pass / 13 skip / 0 fail on chromium, where the same checks previously reported lost state."
+    },
+    {
+      "id": "8a3ceeef-1a49-411a-87e8-a3054ed76065",
+      "ts": "2026-10-27T06:26:04+00:00",
+      "task": "TASK-DK0061",
+      "type": "lesson",
+      "domain": "testing",
+      "subproject": "reader",
+      "tags": [
+        "issue:browser-storage-seed"
+      ],
+      "summary": "When a WebKit fixture seeds storage by reloading a development route, wait for initial hydration before reloading, because aborting an in-flight module import can emit a pageerror unrelated to the tested journey.",
+      "resolution": "The notebook reference/caret scenario failed three consecutive WebKit repeats with Importing a module script failed, while the same manual journey without the immediate seed reload had no errors. Waiting for the initially disabled Notebook control to enable before storage seeding/reload made three repeats pass; the final broad study run no longer has this failure."
+    }
+  ],
+  "added": "2026-10-27",
+  "added_by": "Dhruv Khatod",
+  "source_refs": [
+    "frontend/tests/studies/notebook.study.ts",
+    "frontend/playwright.study.config.ts"
+  ]
+}

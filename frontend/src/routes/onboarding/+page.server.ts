@@ -8,6 +8,8 @@ import { fail, redirect } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../lib/server/api';
 import { sourceActions } from '../../lib/server/sourceActions';
 import { markDeliveryPending } from '../../lib/server/delivery';
+import { readerPath } from '../../lib/paper/routes';
+import { sceneFor } from '../../lib/onboarding/work';
 import type { Source, StarterSource } from '../../lib/paper/types';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -86,8 +88,21 @@ export const load: PageServerLoad = async (event) => {
 	const latest = editions.data.items?.[0];
 	if (job.data.status === 'succeeded') {
 		if (latest) {
+			// The paper is built. The preparing scene (root layout) is rendered from
+			// this data, so the first paint after the build is already the scene; it
+			// holds, then lifts into the reader. Without JavaScript the same payload
+			// is a still, ready sheet with a working link.
 			markDeliveryPending(event);
-			redirect(303, '/home');
+			const target = readerPath(profileId, latest.number);
+			return {
+				stage: 'ready' as const,
+				sources: [],
+				profileId,
+				jobId,
+				job: job.data,
+				readerPath: target,
+				reveal: sceneFor('succeeded', [], target)
+			};
 		}
 		return {
 			stage: 'error' as const,
@@ -103,13 +118,29 @@ export const load: PageServerLoad = async (event) => {
 			...NO_PAPER
 		};
 	}
+	if (!['pending', 'running'].includes(job.data.status)) {
+		// A dead job is the retry page, not the scene.
+		return {
+			stage: 'progress' as const,
+			...NO_PAPER,
+			profileId,
+			jobId,
+			job: job.data
+		};
+	}
+
+	// The pour follows the worker's own record: each source writes a run row as it
+	// starts and finishes, and this list reports the latest one. Without it the
+	// scene still runs, indeterminate rather than inventing counts.
+	const sources = await apiFetch<Source[]>(event, `/v1/profiles/${profileId}/sources`);
 
 	return {
 		stage: 'progress' as const,
 		...NO_PAPER,
 		profileId,
 		jobId,
-		job: job.data
+		job: job.data,
+		reveal: sceneFor(job.data.status, sources.ok ? sources.data : null, null)
 	};
 };
 

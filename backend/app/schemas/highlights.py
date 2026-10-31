@@ -2,7 +2,9 @@
 
 The range is validated here as well as in the database: an empty or inverted
 range would draw nothing, and a colour outside the set has no stylesheet, so both
-are refused at the edge with a 422 rather than stored and discovered later.
+are refused at the edge with a 422 rather than stored and discovered later. A
+comment is a mark that carries words, so a blank or whitespace-only `note` is
+refused too: silence is a bare highlight, and the reader says so with None.
 """
 
 from __future__ import annotations
@@ -11,11 +13,21 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.highlights import Highlight
 
 Colour = Literal["amber", "sky", "rose", "sage"]
+
+
+def _comment(value: str | None) -> str | None:
+    """A comment is words or it is nothing; there is no empty comment."""
+    if value is None:
+        return None
+    text = value.strip()
+    if not text:
+        raise ValueError("a comment cannot be empty")
+    return text
 
 
 class HighlightCreate(BaseModel):
@@ -33,10 +45,20 @@ class HighlightCreate(BaseModel):
             raise ValueError("end_offset must be greater than start_offset")
         return self
 
+    @field_validator("note")
+    @classmethod
+    def note_cannot_be_blank(cls, value: str | None) -> str | None:
+        return _comment(value)
+
 
 class HighlightPatch(BaseModel):
     colour: Colour | None = None
     note: str | None = Field(default=None, max_length=4000)
+
+    @field_validator("note")
+    @classmethod
+    def note_cannot_be_blank(cls, value: str | None) -> str | None:
+        return _comment(value)
 
 
 class HighlightOut(BaseModel):

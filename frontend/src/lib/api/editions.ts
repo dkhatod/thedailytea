@@ -42,6 +42,8 @@ export interface EditionItemEntryDto {
 	image?: Record<string, unknown> | null;
 	/** The version a mark in the margin is anchored to (ADR-0014). */
 	item_version_id?: string | null;
+	/** The item itself; keeping the whole article attaches by this id. */
+	item_id?: string | null;
 	/** Where the composer put this row (ADR-0013). Absent before schema 3. */
 	page?: string | null;
 	row?: number | null;

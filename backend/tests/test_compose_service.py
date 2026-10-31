@@ -577,6 +577,36 @@ async def test_unplaceable_story_is_cut_truthfully_not_as_a_cap(session: AsyncSe
     assert cuts[0]["reasons"][0]["code"] == "cut_unplaceable"
 
 
+async def test_an_item_the_paper_has_no_room_for_is_cut_moved_for_space(
+    session: AsyncSession,
+) -> None:
+    """The ceiling cuts by name: the item did not fit the paper that day."""
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    body = [{"kind": "paragraph", "text": " ".join(["harbour"] * 30)} for _ in range(4)]
+    for index in range(40):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["alpha"],
+            external_id=f"n{index}",
+            title=f"The harbour report, part {index}",
+            url=f"https://a.example/{index}",
+            published_at=NOW - timedelta(minutes=index),
+            payload={"body": body},
+        )
+    edition = await _compose(session, profile)
+    cuts = await _rows(
+        session, "SELECT reasons FROM edition_cuts WHERE edition_id = :id", id=edition
+    )
+    codes = {reason["code"] for row in cuts for reason in row["reasons"]}
+    assert "cut_moved_for_space" in codes
+    pages = await _rows(
+        session, "SELECT page FROM edition_items WHERE edition_id = :id", id=edition
+    )
+    assert len({row["page"] for row in pages}) <= 24
+
+
 async def test_a_short_section_shares_the_sheet_above_it(session: AsyncSession) -> None:
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha", "beta"])

@@ -1,0 +1,78 @@
+{
+  "id": "RULE-011",
+  "domain": "tooling",
+  "subproject": "reader",
+  "tags": [
+    "issue:stale-lsp-surface",
+    "lsp",
+    "svelte"
+  ],
+  "rule": "When the language server reports a missing export or interface member, re-read the current declaration and run the project's own compiler before editing. A stale server module graph keeps resolving the previous surface, so its diagnostics describe source that no longer exists.",
+  "rationale": "Three occasions in one task where svelte-check, the official autofixer and compiled browser runs all passed while the server reported absent exports and cascading implicit any; dispositioning them cost 27 tool operations and changed no source.",
+  "status": "active",
+  "supersedes": null,
+  "promotion_evidence": {
+    "occurrences": 3,
+    "sessions": [
+      "TASK-DK0061"
+    ],
+    "first_seen": "2026-10-25T00:54:18+00:00",
+    "last_seen": "2026-10-25T16:08:55+00:00",
+    "independent_sources": false,
+    "uses": 0,
+    "recalls": 1
+  },
+  "evidence": [
+    {
+      "id": "6635da9e-6a86-4875-a47b-9a915e78abeb",
+      "ts": "2026-10-25T00:54:18+00:00",
+      "task": "TASK-DK0061",
+      "type": "lesson",
+      "domain": "tooling",
+      "subproject": "",
+      "tags": [
+        "issue:stale-lsp-surface",
+        "lsp",
+        "svelte",
+        "diagnostic-marks"
+      ],
+      "summary": "For a verified LSP false positive, mark its full reported source:code identity rather than the bare source or code.",
+      "resolution": "The Svelte LSP could not load this project\u2019s SvelteKit 3 inline Vite config and fell back to parsing valid Svelte 5 snippets as older syntax. Project svelte-check, official autofixer and actual compiled browser runs passed. Marks with bare svelte or ts/-1 did not hide the reports; full svelte:unknown and ts:-1 identities were honored by the active diagnostic probe. No production config was changed to appease the incompatible LSP."
+    },
+    {
+      "id": "e2aaf905-f2c9-443e-abe2-5cf87b8cdcb2",
+      "ts": "2026-10-25T03:06:56+00:00",
+      "task": "TASK-DK0061",
+      "type": "lesson",
+      "domain": "tooling",
+      "subproject": "",
+      "tags": [
+        "issue:stale-lsp-surface",
+        "lsp",
+        "svelte",
+        "exports"
+      ],
+      "summary": "When Svelte LSP reports newly added exports as missing, compare the current declarations and actual project compiler before modifying valid imports.",
+      "resolution": "The fixtures module explicitly exports studySources/StudyMark and initialMarks(): StudyMark[], but this LSP continued resolving its old Mark[] surface, causing missing-export, implicit-any and sourceId cascades. Actual npm run check, official Svelte 5.57.2 autofixer and browser compilation succeeded. Exact diagnostics were dispositioned; the final active probe reports 24 suppressed stale findings and one unconfirmed path, not a clean LSP verdict. No production config or inline ignore was changed."
+    },
+    {
+      "id": "47867bfc-fbec-4518-bb8d-3ff96bc06c13",
+      "ts": "2026-10-25T16:08:55+00:00",
+      "task": "TASK-DK0061",
+      "type": "lesson",
+      "domain": "frontend",
+      "subproject": "reader",
+      "tags": [
+        "issue:stale-lsp-surface"
+      ],
+      "summary": "When a Svelte LSP retains an old imported interface, compare exact current declarations with the actual project compiler before changing source.",
+      "resolution": "The server reported missing optional StudyNote fields, queryError and the new reader restore prop that current source declares. Actual svelte-check/build pass; exact stale diagnostic identities were marked false-positive. Active LSP coverage remains partly unconfirmed; no source/config workaround or clean-LSP claim."
+    }
+  ],
+  "added": "2026-10-27",
+  "added_by": "Dhruv Khatod",
+  "source_refs": [
+    "docs/testing-and-deployment.md",
+    "frontend/package.json"
+  ]
+}

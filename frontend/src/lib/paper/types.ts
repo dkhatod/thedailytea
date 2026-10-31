@@ -1,5 +1,6 @@
 /** Response shapes the /home page reads. */
 import type { components } from '../api/generated/client';
+import type { SceneData } from '../onboarding/work';
 
 type Schemas = components['schemas'];
 
@@ -35,6 +36,8 @@ export interface EditionSummary {
 /** What the home page renders: the paper, its sources, the compose job and the
  * newest edition. The route `load` composes it; the view reads it. */
 export interface PaperOverview {
+	/** The preparing scene to paint over this page while a build runs (`?build=`). */
+	reveal?: SceneData | null;
 	paper: Paper | null;
 	sources: Source[];
 	/** The starter catalog, offered as suggestions when adding a source. */

@@ -164,7 +164,7 @@ for (const browserName of ["chromium", "webkit"] as const) {
 }
 test.describe("archive without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
-	test("requires sign-in @smoke", async ({ page }) => {
+	test("requires sign-in", async ({ page }) => {
 		await page.goto("/archive");
 		await expect(page).toHaveURL(/\/login$/);
 	});

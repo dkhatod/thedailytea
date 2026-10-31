@@ -341,9 +341,19 @@ Updates the status field. If the new status is in `verify.gate_statuses`
 does **not** change and the exit code is 1. `--skip-verify` overrides the gate.
 Use it only in an emergency. Note the use in the task file.
 
-`--full` runs `verify.full` (`make verify-full`) in the gate instead of
-`verify.fast`. Run it when the work should be confirmed against the full suite
-(frontend tests, e2e, everything `fast` skips) before the status changes.
+For a genuinely docs-only task, `--docs-only` explicitly selects `verify.docs`
+(`make verify-docs`): harness seam check, scrub and harness tests. Record the gate
+level and command in task evidence. Executable, configuration and test behavior
+changes are not docs-only. This declaration covers the task's scope only; it does
+not establish readiness of unrelated dirty application work or the whole branch.
+Missing docs-gate configuration fails closed.
+
+Code review uses the default fast gate plus relevant regression checks. `--full`
+selects `verify.full` instead and cannot be combined with `--docs-only`. Complete
+verification is still required on the final revision before merge, preferably in
+CI, including OpenAPI drift and Docker boot. CI excludes some browser tests;
+run those locally on the final revision as well. Provision local Playwright
+browsers once with `make setup-browsers`; routine tests do not install them.
 
 ### `task done <id> [--pr URL]`
 

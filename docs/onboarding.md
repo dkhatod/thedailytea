@@ -49,11 +49,22 @@ edition; the prepared paper and its sources remain.
 
 ## 3. First edition
 
-After creation, the user sees a "preparing your first paper" page that polls
-`GET /v1/jobs/{job_id}`. On success, SvelteKit opens the first edition in the
-reader at `/papers/{profile_id}/editions/{number}`, as ADR-0023 requires. A job
-failure shows a retry action; it does not silently strand the user. Slow or
-failing sources do not prevent the backend from creating an edition.
+After creation, the reader sees the preparing scene: a kettle pours tea into a
+cup on a sheet of paper while the worker builds the edition. The scene is
+server-rendered from the onboarding route's own data (`reveal`), so it is the
+first paint after "Create my paper" — there is no progress card in front of it.
+The page polls `GET /v1/jobs/{job_id}`; SvelteKit opens the first edition in the
+reader at `/papers/{profile_id}/editions/{number}` when the job succeeds, as
+ADR-0023 requires. A job failure shows a retry action; it does not silently
+strand the user. Slow or failing sources do not prevent the backend from
+creating an edition.
+
+The pour follows the work, not a timer. Every source the worker fetches writes a
+`source_runs` row when it starts and finishes, and the scene reads those rows
+through `GET /v1/profiles/{id}/sources`: each finished source lifts the tea a
+notch, and the sheet prints the count (`Fetching 3 of 6 sources`). Composing has
+no honest fraction, so the rule goes indeterminate rather than inventing a
+percentage. Only a finished edition fills the cup.
 
 ## 4. Interests and transparency
 

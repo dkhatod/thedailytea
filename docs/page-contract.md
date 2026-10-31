@@ -240,6 +240,10 @@ running head, the foot rule.
    replaces that heading only when the brief itself opens the section.
    The label is stored on the placement's `display.label`, in the two
    charged rows above the first entry, in the block's own columns.
+   Furnishing a page must never put its first placement past the budget: a
+   section band and a brief label are not charged on the same band, and a
+   section may start below another on a shared sheet only when that page's first
+   band is already inside the allowance (ADR-0032).
 3. **The running head and the foot rule cost no grid row**: they print in the
    top and bottom margins.
 4. **The foot.** A page that is not the paper's last ends within

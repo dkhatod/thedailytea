@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { textColumns } from '../layout/columns';
+	import { textColumnClass } from '../layout/columns';
 	import Blocks from './Blocks.svelte';
 	import Label from './Label.svelte';
 	import Media from './Media.svelte';
@@ -27,7 +27,7 @@
 	</h3>
 	{#if blocks.length > 0}
 		<div
-			class={['story-body mt-2 text-justify text-[15px] leading-[1.55] hyphens-auto [&>p]:mb-2.5 [&>p]:indent-4', textColumns(span), span > 1 && 'min-[900px]:gap-x-[18px] min-[900px]:[column-rule:1px_solid_rgb(31_26_20/0.3)]']}
+			class={['story-body mt-2 text-justify text-[15px] leading-[1.55] hyphens-auto [&>p]:mb-2.5 [&>p]:indent-4', textColumnClass(span), span > 1 && 'min-[900px]:gap-x-[18px] min-[900px]:[column-rule:1px_solid_rgb(31_26_20/0.3)]']}
 		>
 			<Blocks {blocks} />
 		</div>

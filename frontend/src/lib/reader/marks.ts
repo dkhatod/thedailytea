@@ -9,13 +9,16 @@
  * the one failure a reader would notice immediately.
  */
 
+/** The four inks the API keeps; anything else is a bug in the caller. */
+export type MarkColour = 'amber' | 'sage' | 'sky' | 'rose';
+
 export interface Mark {
 	id: string;
 	blockIndex: number;
 	startOffset: number;
 	endOffset: number;
 	quote: string;
-	colour: string;
+	colour: MarkColour | string;
 	note: string | null;
 }
 
@@ -45,11 +48,20 @@ export function segmentBlock(text: string, marks: Mark[]): Segment[] {
 		// Overlap: the first mark wins, and its text is already inside `cursor`.
 		if (mark.startOffset < cursor) continue;
 		if (mark.startOffset > cursor) segments.push({ text: text.slice(cursor, mark.startOffset) });
-		segments.push({
-			text: text.slice(mark.startOffset, mark.endOffset),
-			markId: mark.id,
-			colour: mark.colour
-		});
+		// A selection often ends on a space. Drawing it would underline the empty
+		// rest of the line, so the space stays outside the mark.
+		const raw = text.slice(mark.startOffset, mark.endOffset);
+		const core = raw.trim();
+		if (!core) {
+			segments.push({ text: raw });
+			cursor = mark.endOffset;
+			continue;
+		}
+		const leading = raw.length - raw.trimStart().length;
+		if (leading) segments.push({ text: raw.slice(0, leading) });
+		segments.push({ text: core, markId: mark.id, colour: mark.colour });
+		const trailing = raw.length - raw.trimEnd().length;
+		if (trailing) segments.push({ text: raw.slice(raw.length - trailing) });
 		cursor = mark.endOffset;
 	}
 	if (cursor < text.length) segments.push({ text: text.slice(cursor) });

@@ -65,6 +65,112 @@ const schedules = {
 // What a PUT answers with: Saturday 2026-10-17 09:30 in New York.
 const NEXT_AFTER_PUT = '2026-10-17T13:30:00Z';
 
+// The onboarding first-paper flow: a starter catalog, one job to create, and
+// jobs to poll. Job 1 stays `running` for two polls before it succeeds, so the
+// preparing scene's pour is on screen; job 2 succeeds at once; job 3 fails.
+const ONBOARDING_CATALOG = [
+	{ alias: 'the-verge', name: 'The Verge', genre: 'technology', feed_url: 'https://www.theverge.com/rss/index.xml' },
+	{ alias: 'wired', name: 'Wired', genre: 'technology', feed_url: 'https://www.wired.com/feed/rss' },
+	{ alias: 'nautil-us', name: 'Nautilus', genre: 'science', feed_url: 'https://nautil.us/rss' },
+	{ alias: 'stratechery', name: 'Stratechery', genre: 'business', feed_url: 'https://stratechery.com/feed/' },
+	{ alias: 'hacker-news', name: 'Hacker News', genre: 'technology', feed_url: 'https://hnrss.org/frontpage' },
+	{ alias: 'ft-technology', name: 'FT Technology', genre: 'business', feed_url: 'https://www.ft.com/rss/technology' }
+];
+const ONBOARDING_JOB = 7;
+/** Job ids for the paper controls' Generate button (never 1, 2 or 3). */
+let generatedJobId = 500;
+const onboardingJobTicks = new Map();
+function onboardingJobStatus(id) {
+	if (id === 2) return { status: 'succeeded', error: null };
+	if (id === 3) return { status: 'failed', error: 'the worker stopped' };
+	const tick = (onboardingJobTicks.get(id) ?? 0) + 1;
+	onboardingJobTicks.set(id, tick);
+	return tick < 3 ? { status: 'running', error: null } : { status: 'succeeded', error: null };
+}
+
+/**
+ * The notebook (ADR-0025), in memory.
+ *
+ * The SvelteKit server load reads this store and the browser's proxy writes to it,
+ * so a kept passage is visible to both without the tests mocking anything: the
+ * journey exercises the real proxies on the way through.
+ */
+const defaultNotebookPreferences = { theme: 'light', accent: 'default', font: 'serif', size: 19, width: 'focused', density: 'comfortable', source_mode: false };
+
+const MARK_QUOTES = { 'mark-1': 'The Town Council voted 5–2' };
+const ARTICLE_TITLE = 'Town approves Main Street bike corridor after two-year debate';
+const OLD_VERSION = '11111111-1111-4111-8111-111111111111';
+const NEW_VERSION = '22222222-2222-4222-8222-222222222222';
+const RIVER_VERSION = '33333333-3333-4333-8333-333333333333';
+const FOREST_VERSION = '44444444-4444-4444-8444-444444444444';
+const WETLAND_VERSION = '55555555-5555-4555-8555-555555555555';
+const latestVersions = new Map([['town-article', NEW_VERSION], ['river-article', RIVER_VERSION], ['forest-article', FOREST_VERSION], ['wetland-article', WETLAND_VERSION]]);
+const savedVersion = (id, body) => ({ item_version_id: id, item_id: 'town-article', type: 'article', title: ARTICLE_TITLE, url: null, published_at: null, payload: { body } });
+const savedVersions = new Map([
+	[OLD_VERSION, savedVersion(OLD_VERSION, [
+		{ kind: 'paragraph', text: 'The Town Council voted 5–2. Original saved wording.' },
+		{ kind: 'list', ordered: false, items: ['First step', 'Second step'] },
+		{ kind: 'image', url: 'https://example.invalid/photo.jpg', alt: 'Saved photograph' },
+		{ kind: 'paragraph', text: 'The third text block keeps its index.' },
+		{ kind: 'code', text: 'first line\nsecond line' }
+	])],
+	[NEW_VERSION, savedVersion(NEW_VERSION, [{ kind: 'paragraph', text: 'Revised saved wording.' }])],
+	[RIVER_VERSION, { ...savedVersion(RIVER_VERSION, [{ kind: 'paragraph', text: 'The river path is open.' }]), item_id: 'river-article', title: 'The river path' }],
+	[FOREST_VERSION, { ...savedVersion(FOREST_VERSION, [{ kind: 'paragraph', text: 'Forest ecosystem recovery takes time.' }]), item_id: 'forest-article', title: 'Forest recovery' }],
+	[WETLAND_VERSION, { ...savedVersion(WETLAND_VERSION, [{ kind: 'paragraph', text: 'Wetland ecosystem recovery supports wildlife.' }]), item_id: 'wetland-article', title: 'Wetland recovery' }]
+]);
+// The saved pool exists independently of edition placements and note relationships.
+const catalog = [
+	['forest-article', 'Woodland Journal', '2026-10-20T10:00:00Z'],
+	['wetland-article', 'Water Review', '2026-10-19T10:00:00Z'],
+	['town-article', 'Town Gazette', '2026-10-18T10:00:00Z'],
+	['river-article', 'River Dispatch', '2026-10-17T10:00:00Z']
+];
+for (let n = 0; n < 22; n++) {
+	const id = `archive-${n}`;
+	const version = `archive-version-${n}`;
+	latestVersions.set(id, version);
+	savedVersions.set(version, { ...savedVersion(version, [{ kind: 'paragraph', text: `Archive reading ${n}.` }]), item_id: id, title: `Archive reading ${n}` });
+	catalog.push([id, 'Archive Press', '2026-01-01T10:00:00Z']);
+}
+const initialAnnotation = { id: 'mark-1', item_version_id: OLD_VERSION, block_index: 0, start_offset: 0, end_offset: MARK_QUOTES['mark-1'].length, quote: MARK_QUOTES['mark-1'], colour: 'amber', note: 'A saved comment.' };
+function emptyNotebook() {
+	return {
+		preferences: new Map(),
+		preferenceStatus: 200,
+		notes: new Map(),
+		keptMarks: new Map(),
+		keptSources: new Map(),
+		/** Set-aside judgments, by note id: the account's third judgment on a passage. */
+		asideMarks: new Map(),
+		noteSeq: 0,
+		annotations: new Map([[initialAnnotation.id, { ...initialAnnotation }]]),
+		annotationSeq: 0
+	};
+}
+
+const notebooks = new Map();
+
+/** The session token a spec file sets; the second account is the same token with `-b`. */
+const sessionOf = (req) => (/tdt_session=([^;\s]+)/.exec(req.headers.cookie ?? '') ?? [])[1] ?? null;
+
+/**
+ * Notebook state belongs to a spec file, not to the process. Playwright runs files
+ * in parallel, and every file resets the store before its first case, so a single
+ * shared store lets one file wipe another's fixtures mid-test. The store key is the
+ * session token; both accounts of one file (`-b`, and the bare `y` the appearance
+ * cases use) read the same store, exactly as one global store used to.
+ */
+const storeKeyOf = (token) => (!token ? 'x' : token === 'y' ? 'x' : token.replace(/-b$/, ''));
+
+function notebookFor(req) {
+	const key = storeKeyOf(sessionOf(req));
+	if (!notebooks.has(key)) notebooks.set(key, emptyNotebook());
+	return notebooks.get(key);
+}
+
+const keptFor = (map, id) => map.get(id) ?? new Set();
+
 async function readJson(req) {
 	let raw = '';
 	for await (const chunk of req) raw += chunk;
@@ -187,6 +293,184 @@ const server = http.createServer(async (req, res) => {
 	if (!(req.headers.cookie ?? '').includes('tdt_session=')) {
 		return send(res, 401, { code: 'authentication_required' });
 	}
+	const db = notebookFor(req);
+	// Each spec file owns one session, so a reset clears only the store of the
+	// session that asked for it: parallel files cannot wipe one another's fixtures.
+	if (url.pathname === '/__reset' && req.method === 'POST') {
+		notebooks.set(storeKeyOf(sessionOf(req)), emptyNotebook());
+		// The onboarding job counter is the one global fixture; the spec that
+		// owns it resets it here so a run never inherits a finished job.
+		onboardingJobTicks.clear();
+		return send(res, 200, { reset: true });
+	}
+	// Test-only fault switch: browser routing cannot intercept the SSR load.
+	if (url.pathname === '/__notebook-prefs-status' && req.method === 'POST') {
+		db.preferenceStatus = (await readJson(req))?.get ?? 200;
+		return send(res, 200, { updated: true });
+	}
+	if (url.pathname === '/v1/notebook/prefs') {
+		// Two fixture accounts, NOT token-derived cache keys: the second is the
+		// session token with a `-b` suffix, or the bare `y` the appearance cases use.
+		// Backend tests, not this stand-in, prove authentication.
+		const secondAccount = /-b$|^y$/.test(sessionOf(req) ?? '');
+		const user_id = secondAccount ? 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' : 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+		if (req.method === 'GET') {
+			if (db.preferenceStatus !== 200) return send(res, db.preferenceStatus, { code: 'unavailable' });
+			return send(res, 200, { user_id, saved: db.preferences.has(user_id), preferences: db.preferences.get(user_id) ?? defaultNotebookPreferences });
+		}
+		if (req.method === 'PUT') {
+			const body = await readJson(req);
+			if (!body || !Object.keys(defaultNotebookPreferences).every((key) => key in body)) return send(res, 422, { code: 'validation_error' });
+			if (url.searchParams.get('only_if_unset') !== 'true' || !db.preferences.has(user_id)) db.preferences.set(user_id, body);
+			return send(res, 200, { user_id, saved: true, preferences: db.preferences.get(user_id) });
+		}
+	}
+	if (url.pathname === '/v1/items/search' && req.method === 'POST') {
+		const body = await readJson(req);
+		if (!body || typeof body.query !== 'string' || body.query.length > 200 || body.query.trim().split(/\s+/).filter(Boolean).length > 12 || !Number.isInteger(body.limit) || body.limit < 1 || body.limit > 50) return send(res, 422, { code: 'validation_error' });
+		const query = body.query.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+		let offset = 0;
+		if (body.cursor) {
+			try {
+				const cursor = JSON.parse(Buffer.from(body.cursor, 'base64url').toString());
+				if (cursor.query !== query || !Number.isInteger(cursor.offset) || cursor.offset < 0) throw new Error();
+				offset = cursor.offset;
+			} catch { return send(res, 400, { code: 'invalid_cursor' }); }
+		}
+		const matches = catalog.filter(([id, name]) => {
+			const version = savedVersions.get(latestVersions.get(id));
+			const text = [version.title, name, version.payload.summary, ...version.payload.body.flatMap(block => [block.text, ...(block.items ?? [])])].filter(value => typeof value === 'string').join(' ').toLocaleLowerCase();
+			return query.split(' ').filter(Boolean).every(term => text.includes(term));
+		});
+		const rows = matches.slice(offset, offset + body.limit);
+		return send(res, 200, { items: rows.map(([id, name, fetched]) => {
+			const version = savedVersions.get(latestVersions.get(id));
+			return { item_id: id, item_version_id: version.item_version_id, source_id: name, source_name: name, type: version.type, title: version.title, url: version.url, published_at: version.published_at, fetched_at: fetched };
+		}), next_cursor: offset + rows.length < matches.length ? Buffer.from(JSON.stringify({ query, offset: offset + rows.length })).toString('base64url') : null });
+	}
+	const exactVersion = url.pathname.match(/^\/v1\/item-versions\/([^/]+)$/);
+	const latestVersion = url.pathname.match(/^\/v1\/items\/([^/]+)\/latest-version$/);
+	if (req.method === 'GET' && (exactVersion || latestVersion)) {
+		const row = exactVersion ? savedVersions.get(exactVersion[1]) : savedVersions.get(latestVersions.get(latestVersion[1]));
+		return send(res, row ? 200 : 404, row ?? { code: 'not_found' });
+	}
+	const versionMarks = url.pathname.match(/^\/v1\/items\/([^/]+)\/highlights$/);
+	if (versionMarks && req.method === 'GET') {
+		if (!savedVersions.has(versionMarks[1])) return send(res, 404, { code: 'not_found' });
+		return send(res, 200, { items: [...db.annotations.values()].filter((row) => row.item_version_id === versionMarks[1]) });
+	}
+	if (url.pathname === '/v1/highlights' && req.method === 'POST') {
+		const body = await readJson(req);
+		if (!body || !savedVersions.has(body.item_version_id)) return send(res, 404, { code: 'not_found' });
+		const row = { ...body, id: `annotation-${++db.annotationSeq}` };
+		db.annotations.set(row.id, row);
+		return send(res, 201, row);
+	}
+	const oneAnnotation = url.pathname.match(/^\/v1\/highlights\/([^/]+)$/);
+	if (oneAnnotation) {
+		const row = db.annotations.get(oneAnnotation[1]);
+		if (!row) return send(res, 404, { code: 'not_found' });
+		if (req.method === 'PATCH') {
+			const stored = { ...row, ...await readJson(req) };
+			db.annotations.set(row.id, stored);
+			return send(res, 200, stored);
+		}
+		if (req.method === 'DELETE') {
+			db.annotations.delete(row.id);
+			for (const kept of db.keptMarks.values()) kept.delete(row.id);
+			res.writeHead(204);
+			return res.end();
+		}
+	}
+	const noteMark = url.pathname.match(/^\/v1\/notes\/([^/]+)\/(marks|sources|aside)\/([^/]+)$/);
+	if (noteMark) {
+		const [noteId, kind, target] = [noteMark[1], noteMark[2], noteMark[3]];
+		if (!db.notes.has(noteId)) return send(res, 404, { code: 'not_found' });
+		const map = kind === 'marks' ? db.keptMarks : kind === 'sources' ? db.keptSources : db.asideMarks;
+		const set = keptFor(map, noteId);
+		if (req.method === 'PUT') {
+			set.add(target);
+			map.set(noteId, set);
+			res.writeHead(204);
+			return res.end();
+		}
+		if (req.method === 'DELETE') {
+			if (!set.delete(target)) return send(res, 404, { code: 'not_found' });
+			map.set(noteId, set);
+			res.writeHead(204);
+			return res.end();
+		}
+	}
+	const noteKept = url.pathname.match(/^\/v1\/notes\/([^/]+)\/kept$/);
+	if (noteKept && req.method === 'GET') {
+		const noteId = noteKept[1];
+		if (!db.notes.has(noteId)) return send(res, 404, { code: 'not_found' });
+		return send(res, 200, {
+			marks: [...keptFor(db.keptMarks, noteId)].map((highlightId) => {
+				const mark = db.annotations.get(highlightId);
+				const version = savedVersions.get(mark?.item_version_id);
+				return {
+					highlight_id: highlightId,
+					item_version_id: mark?.item_version_id ?? OLD_VERSION,
+					block_index: mark?.block_index ?? 0,
+					quote: mark?.quote ?? MARK_QUOTES[highlightId] ?? 'A kept passage',
+					colour: mark?.colour ?? 'amber',
+					item_title: version?.title ?? ARTICLE_TITLE,
+					item_url: version?.url ?? null
+				};
+			}),
+			sources: [...keptFor(db.keptSources, noteId)].map((itemId) => ({
+				item_id: itemId,
+				item_title: savedVersions.get(latestVersions.get(itemId))?.title ?? ARTICLE_TITLE,
+				item_url: null
+			})),
+			aside: [...keptFor(db.asideMarks, noteId)]
+		});
+	}
+	const noteOne = url.pathname.match(/^\/v1\/notes\/([^/]+)$/);
+	if (noteOne) {
+		const found = db.notes.get(noteOne[1]);
+		if (!found) return send(res, 404, { code: 'not_found' });
+		if (req.method === 'GET') return send(res, 200, found);
+		if (req.method === 'PATCH') {
+			const patch = (await readJson(req)) ?? {};
+			const taken = [...db.notes.values()].some(
+				(n) => n.id !== found.id && n.title === (patch.title ?? found.title)
+			);
+			if (taken) return send(res, 409, { code: 'title_taken' });
+			const stored = { ...found, ...patch, updated_at: new Date().toISOString() };
+			db.notes.set(stored.id, stored);
+			return send(res, 200, stored);
+		}
+		if (req.method === 'DELETE') {
+			db.notes.delete(found.id);
+			res.writeHead(204);
+			return res.end();
+		}
+	}
+	if (url.pathname === '/v1/notes') {
+		// The contract is newest-edited first (lib/api/notes.ts); Map order is creation order.
+		if (req.method === 'GET') return send(res, 200, { items: [...db.notes.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at)) });
+		if (req.method === 'POST') {
+			const body = (await readJson(req)) ?? {};
+			if (!body.title) return send(res, 422, { code: 'validation_error' });
+			if ([...db.notes.values()].some((n) => n.title === body.title)) {
+				return send(res, 409, { code: 'title_taken' });
+			}
+			db.noteSeq += 1;
+			const now = new Date().toISOString();
+			const note = {
+				id: `note-${db.noteSeq}`,
+				title: body.title,
+				body: body.body ?? '',
+				properties: body.properties ?? [],
+				created_at: now,
+				updated_at: now
+			};
+			db.notes.set(note.id, note);
+			return send(res, 201, note);
+		}
+	}
 	if (url.pathname === '/v1/me' || url.pathname.startsWith('/v1/me/')) {
 		const key = req.headers.cookie;
 		if (!accounts.has(key)) accounts.set(key, { username: 'reader', timezone: 'UTC', avatar: null });
@@ -248,6 +532,12 @@ const server = http.createServer(async (req, res) => {
 		}
 	}
 	const list = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions$/);
+	if (list && req.method === 'POST') {
+		// "Generate my paper": a fresh job id per press, so the tick fixture gives
+		// it two `running` polls and then success, like a real compose.
+		if (list[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
+		return send(res, 201, { job_id: ++generatedJobId });
+	}
 	if (list && req.method === 'GET') {
 		if (list[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
 		const page = PAGES[url.searchParams.get('cursor') ?? ''];
@@ -278,6 +568,21 @@ const server = http.createServer(async (req, res) => {
 	if (detail && req.method === 'GET') {
 		const found = DETAILS[detail[1]];
 		return found ? send(res, 200, found) : send(res, 404, { code: 'not_found' });
+	}
+	if (url.pathname === '/v1/onboarding/catalog' && req.method === 'GET') {
+		return send(res, 200, ONBOARDING_CATALOG);
+	}
+	if (url.pathname === '/v1/onboarding/paper' && req.method === 'GET') {
+		// The setup page's first load: the paper already exists, with starters.
+		return send(res, 200, { profile_id: PROFILE, name: 'The Daily Tea' });
+	}
+	if (url.pathname === '/v1/onboarding' && req.method === 'POST') {
+		await readJson(req);
+		return send(res, 201, { profile_id: PROFILE, job_id: ONBOARDING_JOB });
+	}
+	const job = url.pathname.match(/^\/v1\/jobs\/(\d+)$/);
+	if (job && req.method === 'GET') {
+		return send(res, 200, onboardingJobStatus(Number(job[1])));
 	}
 	return send(res, 404, { code: 'not_found' });
 });

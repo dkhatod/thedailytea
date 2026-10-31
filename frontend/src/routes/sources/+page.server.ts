@@ -32,6 +32,8 @@ import {
 } from '../../lib/settings/schemaForm';
 import type { FieldError } from '../../lib/settings/validate';
 import { sourceActions } from '../../lib/server/sourceActions';
+import { readerPath } from '../../lib/paper/routes';
+import { sceneFor } from '../../lib/onboarding/work';
 import type { Actions, PageServerLoad } from '../home/$types';
 
 type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
@@ -66,7 +68,10 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 		};
 	}
 
-	const jobId = event.url.searchParams.get('job');
+	// `?build=` is the pour: only the Generate button mints it, and it is what
+	// makes this page's data carry a scene. Plain `?job=` stays a quiet,
+	// bookmarkable job indicator.
+	const jobId = event.url.searchParams.get('build') ?? event.url.searchParams.get('job');
 	const [sources, catalog, job, editions] = await Promise.all([
 		apiFetch<Source[]>(event, `/v1/profiles/${paper.id}/sources`),
 		apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
@@ -76,14 +81,22 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 		apiFetch<unknown>(event, `/v1/profiles/${paper.id}/editions`)
 	]);
 
+	const latest = editions.ok ? (editionRows(editions.data)[0] ?? null) : null;
+	const building = event.url.searchParams.has('build');
+
 	return {
 		paper,
 		sources: sources.ok ? sources.data : [],
 		// Suggestions are a convenience: without them the field still takes a link.
 		catalog: catalog.ok ? catalog.data : [],
 		job: job?.ok ? job.data : null,
-		latest: editions.ok ? (editionRows(editions.data)[0] ?? null) : null,
-		error: null
+		latest,
+		error: null,
+		// The same scene as setup: it pours while the worker runs, then opens the
+		// edition it built. Data, not a client flag, so it is server-rendered.
+		reveal: building && job?.ok
+			? sceneFor(job.data.status, sources.ok ? sources.data : null, latest ? readerPath(paper.id, latest.number) : null)
+			: null
 	};
 }
 
@@ -181,7 +194,8 @@ export const actions: Actions = {
 				message: messageFor(result.code)
 			});
 		}
-		redirect(303, `/sources?job=${encodeURIComponent(String(result.data.job_id))}`);
+		// `build` asks the page for the pour; `job` alone only marks a job in flight.
+		redirect(303, `/sources?build=${encodeURIComponent(String(result.data.job_id))}`);
 	},
 
 	logout: async (event) => {

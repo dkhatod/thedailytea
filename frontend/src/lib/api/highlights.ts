@@ -35,16 +35,21 @@ function base(versionId: string): string {
 	return `/api/highlights/${versionId}`;
 }
 
-export async function loadMarks(versionId: string): Promise<Mark[]> {
+/** Null is unavailable, not an article with no annotations. */
+export async function loadMarksResult(versionId: string): Promise<Mark[] | null> {
 	try {
 		const response = await fetch(base(versionId));
-		if (!response.ok) return [];
+		if (!response.ok) return null;
 		const body = (await response.json()) as { items?: MarkDto[] };
-		return (body.items ?? []).map(asMark);
+		return Array.isArray(body.items) ? body.items.map(asMark) : null;
 	} catch {
-		// Losing the marks must not stop the reading.
-		return [];
+		return null;
 	}
+}
+
+/** Existing paper reading can degrade without stopping the article. */
+export async function loadMarks(versionId: string): Promise<Mark[]> {
+	return (await loadMarksResult(versionId)) ?? [];
 }
 
 /** The stored mark, so the caller can keep exactly one copy of the range. */

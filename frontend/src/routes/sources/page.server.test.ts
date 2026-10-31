@@ -25,13 +25,13 @@ beforeEach(() => {
 });
 
 describe('the generate action', () => {
-	it('redirects to Sources to poll the queued compose job', async () => {
+	it('redirects to Sources with the pour marker for the queued compose job', async () => {
 		fetchMock
 			.mockResolvedValueOnce({ ok: true, data: { id: 'paper-1' } })
 			.mockResolvedValueOnce({ ok: true, data: { job_id: 'compose-1' } });
 		await expect(actions.generate(makeEvent(new FormData()))).rejects.toMatchObject({
 			status: 303,
-			location: '/sources?job=compose-1'
+			location: '/sources?build=compose-1'
 		});
 		expect(fetchMock).toHaveBeenNthCalledWith(2, expect.anything(), '/v1/profiles/paper-1/editions', { method: 'POST' });
 	});

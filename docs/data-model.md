@@ -198,8 +198,11 @@ so a future ranker needs no schema change.
   fetch updates only the narrow row, so it does not rewrite the wide config row
   or make `sources.updated_at` mean two different things.
   `consecutive_failures` is authoritative; `health` is derived for display.
-- **Retention** (defaults configurable, 30 days): prune cut records, and prune
-  `item_versions` that no edition references. **Item identity rows and
+- **Retention** (defaults configurable): prune cut records after six months
+  (`cut_retention_days = 180`), and prune `item_versions` that no edition
+  references. A cut record for an article the reader **saved** is kept while the
+  save exists: the reader's own library is their record, and "why this story was
+  not in the paper that day" belongs to it. **Item identity rows and
   `profile_item_seen` rows are kept**, so a feed that re-emits an old article
   cannot make it look new. Included items live as long as their edition.
   - **A version that is the latest for its item is never pruned.** The composer
@@ -218,7 +221,7 @@ so a future ranker needs no schema change.
     | Table | Policy |
     | --- | --- |
     | `item_versions` | prune when no edition references it; never the latest version |
-    | `edition_cuts` | prune rows older than the retention window (default 30 days) |
+    | `edition_cuts` | prune rows older than the retention window (default 180 days); keep a row whose item the reader saved |
     | `jobs` | prune terminal rows (`succeeded`, `dead`) older than the dedupe window |
     | `source_runs` | prune older runs; keep the most recent run per source |
     | `worker_heartbeat` | delete rows whose `last_beat_at` is older than a few intervals |
@@ -243,3 +246,107 @@ so a future ranker needs no schema change.
   because of the `RESTRICT` rule.
 - Known limitation: media is stored as URLs, so old editions' images can break
   (see `docs/ARCHITECTURE.md`, Open items).
+
+## 9. Reading marks and the notebook
+
+This section post-dates the numbered sections above. It records what exists
+today and what is only designed, and it says which is which.
+
+### 9.1 Marks (built)
+
+`item_highlights` is the only annotation table. A mark belongs to one reader
+and anchors on one version of one item (ADR-0014, ADR-0010).
+
+- **Anchored on a block and a range, never a document offset.** Body text is a
+  list of typed blocks (ADR-0010), and a split story prints a range of them
+  (ADR-0013 §11), so a document offset would shift when a part boundary moved.
+- **The quote travels with the mark.** `quote` is stored, so a re-render of the
+  article cannot lose the words the reader pointed at.
+- **A comment is a mark that carries words.** There is no comments table:
+  `note IS NULL` is a bare highlight, `note` is the comment. A blank or
+  whitespace-only `note` is refused at the edge with a 422, because silence is a
+  bare highlight and the reader says so with `NULL`. A stored note is trimmed.
+- **Colour is a closed set** — `amber`, `sky`, `rose`, `sage`, enforced by a
+  `CHECK` and by the wire schema. A colour outside it has no stylesheet.
+- **A range is the identity.** Marking the same range twice returns the mark
+  that already exists (200, not a second row), so a selection that fires twice
+  is not an error. A second *comment* on that range joins the first, separated
+  by a blank line; the same words are never appended twice.
+- **Scoped by `user_id` everywhere.** Another reader's mark is 404, not 403.
+  Listing or creating marks also verifies ownership of the target item version;
+  a foreign or missing version is 404, never a new cross-owner annotation.
+- **Retention does not prune a marked version** (`RETENTION_REGISTRY`), so a
+  reader's margin cannot silently lose its anchors.
+
+### 9.2 The notebook (schema, API and product UI built)
+
+The notebook — long-form notes, their properties, and the material kept for
+them — has its tables as of migration `000000000012`, a repository and service
+layer (`app/repositories/notes.py`, `app/services/notes.py`), and routes under
+`/v1/notes`: notes, and keeping or releasing a mark and a source. The product
+`/notes` UI uses server-loaded notes and an optimistic API queue, not the
+study's browser-local content store. The study's design is reused in that
+surface. The prototype vault writer remains separate: it is not an authenticated
+local-vault connector or two-way sync. That work is deferred in TASK-DK0062.
+ADR-0025 (accepted) decides the identity rule below.
+
+Shape (docs/schema.md §3.6):
+
+| Table | Holds | Key |
+| --- | --- | --- |
+| `notes` | `user_id`, title, body, properties, timestamps | `id` (UUID), unique `(user_id, title)` |
+| `note_marks` | which mark a note keeps, and its order | `(note_id, highlight_id)` |
+| `note_sources` | which attached source a note works from | `(note_id, item_id)` |
+| `note_aside_marks` | which comment a note set aside (ADR-0030) | `(note_id, highlight_id)` |
+
+- **A note is identified by its `id`, never its title.** The title is a label a
+  reader may change. Wiki links resolve by id and render as the current title,
+  so a rename rewrites the display without breaking the link. Duplicate titles
+  are a display problem, resolved by showing more of the note, not by moving
+  links.
+- **Kept references belong to the note, not to the source.** Removing an
+  attached source hides only its unkept browsing material. What the reader kept
+  survives, with its quote and its source link, because the kept row is the
+  note's own.
+- **Set-aside is its own judgment** (ADR-0030). `note_aside_marks` sinks a shared
+  comment out of one note's list. It is a link row, independent of a pin: a
+  comment can be set aside without being pinned, so the two never share a row.
+- **Deleting a mark cleans up its relationships.** A deleted highlight must not
+  leave a dangling kept row in any note. The study proved this the hard way:
+  undo that restores a mark under a new id loses every pin that pointed at the
+  old one.
+- **A comment cannot be empty** here either — the same rule as §9.1, expressed
+  once in the domain and enforced at the edge.
+- **Version provenance stays explicit** (ADR-0027). A kept mark names its exact
+  immutable item version. An attached source names an item, not a historical
+  version, and source inspection labels its latest saved version accordingly.
+  Missing marked content is an error, never a title/URL/latest-version fallback.
+- **A note's kept rows are links, not copies.** `note_marks` and `note_sources`
+  use composite foreign keys to `(notes.id, notes.user_id)`, and to
+  `(item_highlights.id, item_highlights.user_id)` and `(items.id, items.user_id)`
+  for their targets. Linking another reader's note, mark or item is therefore a
+  foreign-key violation, not merely an untested path, and the repository turns
+  that violation into the same 404 as a missing row — so another reader's
+  material cannot be kept, or probed for.
+
+### 9.3 Notebook appearance (ADR-0026; migration 000000000013)
+
+`notebook_prefs` has one row per authenticated `user_id`, with deletion cascade.
+It stores theme, accent, writing font, integer text size (15–25px), page width,
+list density and source editor mode. Closed sets and the size bounds are checked
+in both the wire schema and database. Extra fields, including device geometry,
+are rejected. Each repository query is user-scoped.
+
+`GET /v1/notebook/prefs` returns `{user_id, saved, preferences}`. An absent row
+returns defaults with `saved: false` without writing anything. A failed load is
+not an absent row. `PUT` accepts the complete seven-field record; an atomic
+`only_if_unset=true` write preserves an existing row, including a concurrent
+initializer's winner. Normal appearance edits are last-accepted-write across
+devices; an in-page queue serializes writes and coalesces newer edits.
+
+Local pane visibility and margin width are stored under an account-specific
+device key. A server preference load wins over any local appearance. The old
+unscoped key cannot prove ownership: the UI offers explicit appearance import
+only for an account without a saved row, never automatically. Resetting
+appearance does not reopen or resize panes. Clearing browser storage loses only
+device layout; account preferences survive while the database record survives.

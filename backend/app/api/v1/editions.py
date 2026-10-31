@@ -190,12 +190,12 @@ async def get_edition(
     items = await session.execute(
         text(
             "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
-            " v.type, v.published_at, v.payload, v.item_id,"
+            " v.type, v.published_at, v.payload, v.item_id, ei.item_version_id,"
             " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
             " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
             " ei.block_start, ei.block_end, ei.lines, ei.display"
             " FROM edition_items ei"
-            " JOIN item_versions v ON v.id = ei.item_version_id"
+            " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = :u"
             " WHERE ei.edition_id = :id AND ei.user_id = :u"
             " ORDER BY ei.section_key, ei.position"
         ),
@@ -234,6 +234,7 @@ async def get_edition(
             display=r["display"] if isinstance(r["display"], dict) else None,
         )
         entry.item_id = str(r["item_id"]) if r["item_id"] else None
+        entry.item_version_id = str(r["item_version_id"]) if r["item_version_id"] else None
         entries.append(entry)
     body = EditionDetailResponse(
         id=str(edition_id),

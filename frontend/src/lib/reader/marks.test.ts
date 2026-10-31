@@ -70,3 +70,30 @@ describe('a paragraph with marks in it', () => {
 		expect(segments.filter((s) => s.markId).map((s) => s.markId)).toEqual(['a', 'b']);
 	});
 });
+
+describe('segmentBlock whitespace', () => {
+	// A selection often ends on a space; drawing it underlined the empty rest of
+	// the line, so the space stays outside the mark.
+	it('stops the mark at the last word when the range ends on a space', () => {
+		expect(segmentBlock('one two three', [mark({ startOffset: 4, endOffset: 8 })])).toEqual([
+			{ text: 'one ' },
+			{ text: 'two', markId: 'm1', colour: 'amber' },
+			{ text: ' ' },
+			{ text: 'three' }
+		]);
+	});
+
+	it('leaves a leading space outside the mark', () => {
+		expect(segmentBlock('one two', [mark({ startOffset: 3, endOffset: 7 })])).toEqual([
+			{ text: 'one' },
+			{ text: ' ' },
+			{ text: 'two', markId: 'm1', colour: 'amber' }
+		]);
+	});
+
+	it('draws nothing when the range is only whitespace', () => {
+		const segments = segmentBlock('one  two', [mark({ startOffset: 3, endOffset: 5 })]);
+		expect(segments.some((segment) => segment.markId)).toBe(false);
+		expect(segments.map((segment) => segment.text).join('')).toBe('one  two');
+	});
+});

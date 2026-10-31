@@ -47,10 +47,12 @@ def test_blank_email_becomes_none(blank: str | None) -> None:
 
 
 def test_email_is_trimmed_and_otherwise_kept_as_typed() -> None:
-    assert normalize_email(" Ann@Example.com ") == "Ann@Example.com"
+    assert normalize_email(" Ann@example.com ") == "Ann@example.com"
 
 
-@pytest.mark.parametrize("bad", ["nope", "a@b", "a b@c.de", "@c.de", "a@" + "b" * 250 + ".com"])
+@pytest.mark.parametrize(
+    "bad", ["nope", "a@b", "a b@example.com", "@c.de", "a@" + "b" * 250 + ".com"]
+)
 def test_bad_emails_are_rejected(bad: str) -> None:
     with pytest.raises(InvalidEmailError):
         normalize_email(bad)

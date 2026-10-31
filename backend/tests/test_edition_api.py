@@ -249,6 +249,25 @@ async def test_get_edition_returns_reading_fields(
     assert datetime.fromisoformat(item["published_at"]) == NOW - timedelta(hours=1)
 
 
+async def test_get_edition_returns_identity_fields(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The reader attaches by item_id and anchors marks by item_version_id."""
+    user = await make_user(session)
+    profile = await _paper_with_item(session, user)
+    await _auth_cookie(client, session, user)
+    edition = await _compose_now(session, profile, user)
+
+    response = await client.get(f"/v1/editions/{edition}")
+    assert response.status_code == 200, response.text
+    (item,) = response.json()["items"]
+    assert item["item_id"], "an included item must expose its item_id"
+    assert item["item_version_id"], "an included item must expose its item_version_id"
+    # Both resolve as UUIDs; the reader refuses to mark without the version.
+    uuid.UUID(item["item_id"])
+    uuid.UUID(item["item_version_id"])
+
+
 async def test_get_edition_returns_the_stored_placement(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

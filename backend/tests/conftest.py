@@ -19,14 +19,13 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database, event_loop_factory
 from app.main import create_app
 from app.plugins.host import LoadedPlugin, PluginHost
 from tests.feeds import REPO_ROOT, FakeWeb, purge
-from tests.support import app_settings
+from tests.support import app_settings, sweep_users
 
 if sys.platform == "win32":
 
@@ -59,11 +58,15 @@ async def session(database: Database) -> AsyncIterator[AsyncSession]:
 
 @pytest.fixture()
 async def cleanup(session: AsyncSession) -> AsyncIterator[list[uuid.UUID]]:
-    """Collect user ids to delete after the test (the session also rolls back)."""
+    """Collect user ids to delete after the test (the session also rolls back).
+
+    Anything the user owns goes first: `sweep_users` knows the dependency order,
+    so a test that seeds a source, an article or a note appends its user id here
+    and gets a clean database without knowing that order.
+    """
     ids: list[uuid.UUID] = []
     yield ids
-    for uid in ids:
-        await session.execute(text("DELETE FROM users WHERE id = :id"), {"id": uid})
+    await sweep_users(session, ids)
     await session.commit()
 
 

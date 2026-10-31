@@ -15,7 +15,7 @@ import {
 	storySpans,
 	summariseSources
 } from './plan';
-import { orderClass, textColumns } from './columns';
+import { orderClass, textColumnClass } from './columns';
 import { describeCuts } from './plan';
 import { estimateSheetHeight } from './estimate';
 import type { Edition, EditionItem, LayoutSection } from './types';
@@ -328,10 +328,10 @@ describe('the two-column page', () => {
 
 	it('is only ever two columns wide', () => {
 		expect(PAGE_COLUMNS).toBe(2);
-		expect(textColumns(1)).toBe('');
-		expect(textColumns(2)).toBe('min-[900px]:columns-2');
+		expect(textColumnClass(1)).toBe('');
+		expect(textColumnClass(2)).toBe('min-[900px]:columns-2');
 		// Anything wider is clamped: text is never split into narrow strips.
-		expect(textColumns(6)).toBe('min-[900px]:columns-2');
+		expect(textColumnClass(6)).toBe('min-[900px]:columns-2');
 	});
 
 	it('opens an odd count with a feature across the page', () => {

@@ -12,9 +12,12 @@
 	 * `commands/` and `input.ts`.
 	 */
 	import { onMount, untrack } from 'svelte';
+	import { replaceState } from '$app/navigation';
+	import { warmRoute } from '../nav/preload';
 	import type { EditionPageData } from '../layout/types';
 	import EditionPage from '../layout/EditionPage.svelte';
 	import ArticleReader from './ArticleReader.svelte';
+	import { readReadingContext, writeReadingContext } from '../notes/readingContext';
 	import MagazineBook from './MagazineBook.svelte';
 	import SheetGallery from './SheetGallery.svelte';
 	import ReaderBar from './ReaderBar.svelte';
@@ -58,6 +61,9 @@
 
 	// ---- lifecycle ----------------------------------------------------------
 
+	/** The one place the notebook route is named. */
+	const notebookHref = '/notes';
+
 	onMount(() => {
 		// The system's stillness preference is live: a reader who turns Reduce
 		// Motion on in the OS should not have to reload the paper.
@@ -65,6 +71,23 @@
 		const onSystemMotion = (event: MediaQueryListEvent) => (reader.systemStill = event.matches);
 		media.addEventListener('change', onSystemMotion);
 		reader.load(media, window.innerWidth);
+		try {
+			const context = readReadingContext(sessionStorage);
+			const url = new URL(location.href);
+			if (url.searchParams.get('resumeReading') === '1') {
+				if (context?.path === location.pathname) {
+					const item = reader.edition.items.find((entry) => entry.itemVersionId === context.versionId && entry.itemId === context.itemId);
+					if (item) void reader.openArticle(item);
+				}
+				// The return from the notebook is spent once it is read. Keep the edition's
+				// address clean, or every reload of the paper reopens the article.
+				url.searchParams.delete('resumeReading');
+				void replaceState(url, history.state);
+			}
+		} catch { /* Storage is optional; return to the edition instead. */ }
+		// The notebook is one click away and has its own route load; fetch its code
+		// and data now so the switch is a paint, not a round trip.
+		warmRoute(notebookHref);
 		return () => {
 			media.removeEventListener('change', onSystemMotion);
 			reader.stopMotion();
@@ -142,6 +165,7 @@
 
 {#if reader.openItem}
 	<ArticleReader
+		anchoredComments
 		item={reader.openItem}
 		marks={reader.marks}
 		textSize={reader.settings.textSize}
@@ -155,12 +179,26 @@
 		onFont={(font) => reader.setFont(font)}
 		onCreate={(mark) => reader.createMark(mark)}
 		onNote={(id, note) => reader.noteMark(id, note)}
+		notebookHref={notebookHref}
+		onNotebook={() => {
+			const item = reader.openItem;
+			if (!item?.itemId || !item.itemVersionId) return;
+			try { writeReadingContext(sessionStorage, { path: location.pathname, itemId: item.itemId, versionId: item.itemVersionId }); } catch { /* Storage is optional. */ }
+		}}
 		onDelete={(id) => reader.deleteMark(id)}
 	/>
-{:else if !reader.mounted || reader.pages.length === 0 || reader.grid === null}
-	<!-- No JavaScript, an edition composed before schema 3, or the first frame:
-	     the whole edition, readable, in reading order. -->
+{:else if reader.mounted && reader.pages.length === 0}
+	<!-- An edition composed before schema 3 has no pages to lay out: the
+	     reading-order edition is the only honest presentation. -->
 	<EditionPage {...data} />
+{:else if !reader.mounted || reader.grid === null}
+	<!-- No JavaScript, or the first frame: the whole edition, readable, in
+	     reading order. A browser with scripting on hides it before the first
+	     paint (`html[data-js]`), so a reload shows the desk for a frame instead
+	     of flashing the whole paper. -->
+	<div class="edition-fallback">
+		<EditionPage {...data} />
+	</div>
 {:else}
 	<div
 		class="reader-surface"
@@ -187,6 +225,8 @@
 				onGallery={() => onGallery(reader)}
 				onZoom={(direction) => zoom(reader, direction)}
 				onSettings={() => (reader.settingsOpen = !reader.settingsOpen)}
+				notebookHref={notebookHref}
+				onNotebook={() => { try { writeReadingContext(sessionStorage, { path: location.pathname, itemId: '', versionId: '' }); } catch { /* Storage is optional. */ } }}
 				onReturn={() => returnJump(reader)}
 			/>
 		</div>

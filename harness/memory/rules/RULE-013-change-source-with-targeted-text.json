@@ -1,0 +1,47 @@
+{
+  "id": "RULE-013",
+  "domain": "tooling",
+  "subproject": "",
+  "tags": [
+    "issue:string-splice-edit",
+    "workflow"
+  ],
+  "rule": "Change source with targeted text replacements, not scripted string splices, and read the collected test count before interpreting a failure. A splice that breaks quoting or duplicates a block still exits 0; the only tell is 'No tests found' or a changed count.",
+  "rationale": "Two splices in one session each produced an unparseable test file and a clean exit; only the collection count caught them.",
+  "status": "active",
+  "supersedes": null,
+  "promotion_evidence": {
+    "occurrences": 1,
+    "sessions": [
+      "TASK-DK0061"
+    ],
+    "first_seen": "2026-10-27T04:13:23+00:00",
+    "last_seen": "2026-10-27T04:13:23+00:00",
+    "independent_sources": false,
+    "uses": 0,
+    "recalls": 0
+  },
+  "evidence": [
+    {
+      "id": "5e84f61c-92e4-4695-8cce-0aa8a2a26175",
+      "ts": "2026-10-27T04:13:23+00:00",
+      "task": "TASK-DK0061",
+      "type": "failure",
+      "domain": "tooling",
+      "subproject": "",
+      "tags": [
+        "issue:string-splice-edit",
+        "test-file",
+        "self-inflicted"
+      ],
+      "summary": "Edit markup and test sources with targeted text replacement, never a Python str.replace splice, because a splice that lands inside a quoted string or duplicates a block still exits 0; the tell is the collection count, so check 'No tests found' and the expected test total before reading any failure.",
+      "resolution": "Incident: notebook.study.ts was broken twice in one session by string splices - an apostrophe inside a single-quoted title, and a duplicated block - and both surfaced only as 'No tests found'. Cause: python3 with pathlib str.replace edits markup with no structural check, and this is a repeated mistake for me. Fix: the file was rewritten with targeted replacements and each run re-checked for the expected count (31 tests: 18 active, 13 fixme). Verification: playwright --reporter=line reports 18 passed / 13 skipped / 0 failed instead of a collection error."
+    }
+  ],
+  "added": "2026-10-27",
+  "added_by": "Dhruv Khatod",
+  "source_refs": [
+    "AGENTS.md",
+    "harness/README.md"
+  ]
+}

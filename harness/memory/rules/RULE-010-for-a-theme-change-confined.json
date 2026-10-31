@@ -1,0 +1,44 @@
+{
+  "id": "RULE-010",
+  "domain": "frontend",
+  "subproject": "notebook",
+  "tags": [
+    "issue:theme-token-scope",
+    "theme",
+    "css"
+  ],
+  "rule": "For a theme change confined to one region, override the semantic colour tokens on that region's container and leave root tokens alone. Root tokens are shared by the ribbon, library and controls, so editing them recolours surfaces the brief never mentioned.",
+  "rationale": "A pane-scoped override brought the margin within 5 colour channels of the document while leaving outside Sepia colours byte-identical; the earlier root edit had moved the writing/margin gap by 26 channels and leaked into the other panes.",
+  "status": "active",
+  "supersedes": null,
+  "promotion_evidence": {
+    "occurrences": 1,
+    "sessions": [
+      "TASK-DK0061"
+    ],
+    "first_seen": "2026-10-27T15:24:49+00:00",
+    "last_seen": "2026-10-27T15:24:49+00:00",
+    "independent_sources": false,
+    "uses": 2,
+    "recalls": 2
+  },
+  "evidence": [
+    {
+      "id": "9e2e4e03-e4c3-4202-b169-7b358a62565c",
+      "ts": "2026-10-27T15:24:49+00:00",
+      "task": "TASK-DK0061",
+      "type": "success",
+      "domain": "frontend",
+      "subproject": "notebook",
+      "tags": [],
+      "summary": "For a margin-only theme adjustment, override semantic surface tokens on the pane rather than changing root tokens shared by the ribbon, library and controls.",
+      "resolution": "The quieter Sepia regression failed first on a26-channel writing/margin gap. Three pane-scoped token overrides and one pinned-card rule now preserve outside Sepia colors exactly, bring the margin within5channels of the document and give ordinary/pinned cards the same fill/border. Paper/Slate switch leakage checks and all72 focused Chromium/WebKit checks pass, including source text/edge contrast. Inspected21 Chromium screenshots with no captured page errors or overflow. User supplied a cream-coloured keyboard as the unity reference; this is not full-theme visual acceptance."
+    }
+  ],
+  "added": "2026-10-27",
+  "added_by": "Dhruv Khatod",
+  "source_refs": [
+    "frontend/src/lib/studies/notebook/study.css",
+    "docs/reader-rebuild-design.md"
+  ]
+}

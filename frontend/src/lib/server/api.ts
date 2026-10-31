@@ -143,7 +143,7 @@ export async function apiFetch<T>(
 	event: Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>,
 	path: string,
 	init: {
-		method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+		method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 		body?: Record<string, unknown>;
 	} = {}
 ): Promise<ApiResult<T>> {

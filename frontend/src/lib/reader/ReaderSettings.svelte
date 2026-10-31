@@ -134,29 +134,30 @@
 		background: transparent;
 		cursor: default;
 	}
+	/* The notebook's paper panel: same warm surface, same quiet rules. Reading
+	   preferences should feel like the desk they belong to, not a dark popover. */
 	.sheet {
-		--panel-ink: #f1e8d6;
-		--panel-muted: rgb(241 232 214 / 0.58);
-		--panel-line: rgb(255 255 255 / 0.11);
-		--panel-fill: rgb(255 255 255 / 0.06);
+		--panel-ink: var(--n-fg, #282b2e);
+		--panel-muted: var(--n-muted, #60666b);
+		--panel-line: var(--n-line, #d4d6d5);
+		--panel-fill: var(--n-hover, #282b2e14);
+		--panel-accent: var(--n-accent, #36566f);
+		--panel-raised: var(--n-soft, #282b2e09);
 		position: fixed;
 		z-index: 56;
 		top: 68px;
 		right: 12px;
 		width: min(300px, calc(100vw - 24px));
 		padding: 16px;
-		border-radius: 16px;
-		border: 1px solid rgb(255 255 255 / 0.13);
-		background: linear-gradient(to bottom, rgb(41 36 30 / 0.98), rgb(32 28 23 / 0.98));
+		border-radius: 12px;
+		border: 1px solid var(--panel-line);
+		background: var(--n-note, #f4f4f1);
 		color: var(--panel-ink);
 		box-shadow:
-			0 24px 60px rgb(0 0 0 / 0.5),
-			0 2px 8px rgb(0 0 0 / 0.35),
-			inset 0 1px 0 rgb(255 255 255 / 0.08);
+			0 18px 44px rgb(33 30 25 / 0.18),
+			0 2px 6px rgb(33 30 25 / 0.08);
 		font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
 		font-size: 12px;
-		backdrop-filter: blur(24px) saturate(1.2);
-		-webkit-backdrop-filter: blur(24px) saturate(1.2);
 	}
 	header {
 		display: flex;
@@ -219,7 +220,7 @@
 		padding: 2px;
 		border-radius: 9px;
 		border: 1px solid var(--panel-line);
-		background: rgb(0 0 0 / 0.22);
+		background: var(--panel-raised);
 	}
 	.segmented button {
 		flex: 1;
@@ -240,11 +241,11 @@
 		background: var(--panel-fill);
 	}
 	.segmented button[aria-pressed='true'] {
-		background: #efe4cf;
-		color: #24201a;
+		background: var(--n-bg, #f8f8f6);
+		color: var(--panel-accent);
 		box-shadow:
-			0 1px 2px rgb(0 0 0 / 0.4),
-			inset 0 1px 0 rgb(255 255 255 / 0.7);
+			0 1px 2px rgb(33 30 25 / 0.14),
+			inset 0 0 0 1px var(--panel-accent);
 	}
 	.swatch {
 		width: 11px;
@@ -261,7 +262,7 @@
 	input[type='range'] {
 		width: 100%;
 		margin: 0;
-		accent-color: #d9b46e;
+		accent-color: var(--panel-accent);
 	}
 	.hint {
 		display: block;
@@ -292,8 +293,8 @@
 		width: 38px;
 		height: 22px;
 		border-radius: 99px;
-		background: rgb(255 255 255 / 0.14);
-		box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35);
+		background: color-mix(in srgb, var(--panel-ink) 14%, transparent);
+		box-shadow: inset 0 1px 2px rgb(33 30 25 / 0.16);
 		transition: background 160ms ease;
 	}
 	.thumb {
@@ -303,32 +304,32 @@
 		width: 18px;
 		height: 18px;
 		border-radius: 50%;
-		background: #f4ecd9;
-		box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+		background: var(--n-bg, #fdfdfb);
+		box-shadow: 0 1px 2px rgb(33 30 25 / 0.28);
 		transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
 	.switch-row input:checked + .track {
-		background: #b98a3e;
+		background: var(--panel-accent);
 	}
 	.switch-row input:checked + .track .thumb {
 		transform: translateX(16px);
 	}
 	.switch-row input:focus-visible + .track {
-		outline: 2px solid #e3b978;
+		outline: 2px solid var(--panel-accent);
 		outline-offset: 2px;
 	}
 	.state {
 		margin: 12px 0 0;
 		padding: 8px 10px;
 		border-radius: 8px;
-		background: rgb(126 166 116 / 0.12);
-		color: #cfe0c4;
+		background: color-mix(in srgb, #4f7d3f 10%, transparent);
+		color: #3f6231;
 		font-size: 11px;
 		line-height: 1.4;
 	}
 	.state.failed {
-		background: rgb(196 122 92 / 0.14);
-		color: #f0c3ae;
+		background: color-mix(in srgb, #a3483a 10%, transparent);
+		color: #8c3a2d;
 	}
 	.state:focus {
 		outline: none;
@@ -349,12 +350,12 @@
 		cursor: pointer;
 	}
 	.primary {
-		border: 1px solid transparent;
-		background: #efe4cf;
-		color: #24201a;
+		border: 1px solid var(--panel-accent);
+		background: var(--n-bg, #f8f8f6);
+		color: var(--panel-accent);
 	}
 	.primary:hover:not(:disabled) {
-		background: #fff8e9;
+		background: color-mix(in srgb, var(--panel-accent) 8%, transparent);
 	}
 	.primary:disabled {
 		opacity: 0.45;
@@ -375,7 +376,7 @@
 		line-height: 1.45;
 	}
 	.sheet :focus-visible {
-		outline: 2px solid #e3b978;
+		outline: 2px solid var(--panel-accent);
 		outline-offset: 2px;
 	}
 	@media (max-width: 1050px) {

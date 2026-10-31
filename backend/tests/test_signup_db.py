@@ -61,7 +61,7 @@ async def test_signup_creates_the_user_and_sets_the_cookie(
     name = _name()
     r = await client.post(
         "/v1/signup",
-        json={"username": name.upper(), "password": TEST_PASSWORD, "email": " a@b.co "},
+        json={"username": name.upper(), "password": TEST_PASSWORD, "email": " a@example.com "},
     )
     assert r.status_code == 201
     body = r.json()
@@ -137,7 +137,7 @@ async def test_duplicate_email_is_not_revealed_and_is_not_stored_twice(
 ) -> None:
     first = await client.post(
         "/v1/signup",
-        json={"username": _name(), "password": TEST_PASSWORD, "email": "Dup@Example.com"},
+        json={"username": _name(), "password": TEST_PASSWORD, "email": "Dup@example.com"},
     )
     second = await client.post(
         "/v1/signup",
