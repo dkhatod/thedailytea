@@ -37,6 +37,9 @@ RUN_WORKER_ENV = "RUN_WORKER"
 # Matches `Settings.ingest_lead_time_minutes`; `worker_main` passes the setting.
 DEFAULT_LEAD = timedelta(minutes=15)
 HEARTBEAT_INTERVAL_S = 15
+# How often the worker looks for a job to run, in seconds. Short, because people
+# wait on some jobs ("Fetch now", the check of a newly added source).
+WORK_POLL_S = 1
 
 logger = logging.getLogger("app.worker")
 
@@ -122,6 +125,8 @@ class _Job:
     profile_id: uuid.UUID
     trigger: str
     slot: datetime | None
+    # Set on an `ingest` job made by "Fetch now": fetch only this source.
+    source_id: uuid.UUID | None = None
 
 
 def _job(job_id: int, kind: str, payload: object) -> _Job:
@@ -146,6 +151,7 @@ def _job(job_id: int, kind: str, payload: object) -> _Job:
         profile_id=uuid.UUID(data["profile_id"]),
         trigger=trigger,
         slot=datetime.fromisoformat(slot) if isinstance(slot, str) else None,
+        source_id=uuid.UUID(data["source_id"]) if "source_id" in data else None,
     )
 
 
@@ -280,6 +286,35 @@ async def _refresh(
         )
 
 
+async def _fetch_one(
+    session_factory: async_sessionmaker,
+    user_id: uuid.UUID,
+    source_id: uuid.UUID,
+    plugins: Mapping[str, LoadedPlugin] | None,
+    http: httpx.AsyncClient | None,
+    secrets_key: str | None,
+) -> None:
+    """Fetch one source now ("Fetch now"). It writes a run row and health; no edition."""
+    from app.services.ingest import run_ingest
+
+    if plugins is None:
+        return
+    async with _fetch_client(http) as client, session_factory() as session:
+        try:
+            await run_ingest(
+                session,
+                user_id=user_id,
+                source_id=source_id,
+                plugins=plugins,
+                http=client,
+                secrets_key=secrets_key,
+            )
+            await session.commit()
+        except Exception as exc:  # a database error on this source stays here
+            await session.rollback()
+            logger.warning("fetch source=%s error=%s", source_id, type(exc).__name__)
+
+
 async def _run_ingest(
     session_factory: async_sessionmaker,
     session: AsyncSession,
@@ -295,7 +330,12 @@ async def _run_ingest(
     from app.services.jobs import finish_job
 
     # Never raises for a source failure: each source records its own run.
-    await _refresh(session_factory, user_id, job.profile_id, plugins, http, now - lead, secrets_key)
+    if job.source_id is not None:
+        await _fetch_one(session_factory, user_id, job.source_id, plugins, http, secrets_key)
+    else:
+        await _refresh(
+            session_factory, user_id, job.profile_id, plugins, http, now - lead, secrets_key
+        )
     await finish_job(session, job.id, ok=True, worker=wid, now=datetime.now(UTC))
 
 
@@ -410,12 +450,18 @@ def worker_main() -> None:
     secrets_key = settings.secrets_key.get_secret_value()
     try:
         catalog_blocking(session_factory, loaded)
+        last_beat = float("-inf")
         while not stop["flag"]:
-            beat_once_blocking(engine, wid)
+            # Look for work every second, so a job someone is waiting on (a
+            # "Fetch now", the check of a new source) starts at once; the
+            # heartbeat keeps its own, slower beat.
+            if time.monotonic() - last_beat >= HEARTBEAT_INTERVAL_S:
+                beat_once_blocking(engine, wid)
+                last_beat = time.monotonic()
             work_tick_blocking(
                 session_factory, wid, plugins=plugins, lead=lead, secrets_key=secrets_key
             )
-            for _ in range(HEARTBEAT_INTERVAL_S):
+            for _ in range(WORK_POLL_S):
                 if stop["flag"]:
                     break
                 time.sleep(1)

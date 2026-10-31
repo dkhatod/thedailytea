@@ -6,7 +6,9 @@
    reading serif is Source Serif 4 — the composer measures this face (metric
    tables in backend/app/composition/metrics), so the printed page must set type
    in it: a system font would draw a different number of lines than the composer
-   reserved. The subset faces keep the original metrics (upem/ascent/descent). */
+   reserved. The subset faces keep the original metrics (upem/ascent/descent).
+   The sign-in card's Playfair Display and Inter are subset too, so the pages
+   that follow the card share its faces without a second copy. */
 
 /*
  * The edition page, after docs/mockups/reader/newspaper-2x2-zoom.html: fixed-size
@@ -31,7 +33,58 @@
 	--veil: rgb(39 33 23 / 0.18);
 }
 
+/*
+ * Paper screens: the sign-in card's look (AuthScene), for the pages after it. A
+ * cream card on a warm desk; coffee for actions, tea for accents. Values are
+ * the sign-in scene's own, so the two cannot drift apart by eye.
+ */
+:root {
+	--pp-paper: #fbf9f4;
+	--pp-deep: #efe9dd;
+	--pp-edge: #e8e2d6;
+	--pp-edge-2: #d9d2c5;
+	--pp-ink: #1a1817;
+	--pp-ink-2: #4a4540;
+	--pp-ink-3: #6b645c;
+	--pp-tea: #8e5f2e;
+	--pp-coffee: #3e2413;
+	--pp-red: #b3322b;
+}
+
+.paper-screen,
+.sources-desk {
+	min-height: 100vh;
+	padding: 40px 16px 64px;
+	/* The newsstand's own surface, so every page after sign-in shares one paper. */
+	background:
+		radial-gradient(ellipse at 20% 0%, #fffaf0, transparent 60%),
+		radial-gradient(ellipse at 100% 100%, #e9dfcc, transparent 55%), #f6f2ea;
+	color: var(--pp-ink);
+	-webkit-font-smoothing: antialiased;
+}
+
+.paper-card {
+	margin: 0 auto;
+	max-width: 52rem;
+	padding: 44px 44px 36px;
+	background: var(--pp-paper);
+	border: 1px solid var(--pp-edge);
+	border-radius: 14px;
+	box-shadow:
+		0 1px 0 rgb(255 255 255 / 0.85) inset,
+		0 2px 6px rgb(74 44 26 / 0.08),
+		0 24px 48px rgb(74 44 26 / 0.16);
+}
+
+@media (max-width: 640px) {
+	.paper-card {
+		padding: 28px 20px 24px;
+	}
+}
+
 @theme {
+	--font-display: 'Playfair Display', Georgia, serif;
+	--font-ui: 'Inter', system-ui, sans-serif;
 	--font-masthead: 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif;
 	--font-headline: 'Source Serif 4', Georgia, 'Times New Roman', serif;
 	--font-body: 'Source Serif 4', Georgia, 'Times New Roman', serif;

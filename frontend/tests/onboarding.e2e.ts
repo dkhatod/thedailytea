@@ -59,17 +59,17 @@ test.describe('first paper reveal', () => {
 		await expect(page.locator('.preparing-scene')).toHaveCount(0);
 	});
 
-	test('the whole journey: skip the setup, watch the pour, land in the reader @smoke', async ({ context, page }) => {
+	test('the whole journey: build the paper, watch the pour, land in the reader @smoke', async ({ context, page }) => {
 		await context.addCookies([{ name: 'tdt_session', value: 'x', url: 'http://localhost:4173' }]);
 
-		// The welcome page offers the starter set and the skip path.
+		// The setup page offers its starter sources and one build button (the
+		// source manager rewrote this step on main; the reveal below is this
+		// branch's).
 		await page.goto('/onboarding');
-		await expect(page.getByRole('heading', { name: 'The starter set' })).toBeVisible();
-		await page.getByRole('link', { name: 'Skip setup and create my paper' }).click();
-
-		// The confirm step creates the paper; the redirect lands mid-flow.
-		await expect(page.getByRole('heading', { name: 'Create your default paper?' })).toBeVisible();
+		await expect(page.getByText('a starter mix of Substacks already added')).toBeVisible();
 		await page.getByRole('button', { name: 'Create my paper' }).click();
+
+		// The build redirects mid-flow, so the scene comes up while the job runs.
 		await expect(page.locator('.preparing-scene')).toBeVisible({ timeout: 15_000 });
 		await expect(page.locator('.done-line')).toHaveText('Your paper is ready.', { timeout: 30_000 });
 		await page.waitForURL(READER, { timeout: 30_000 });

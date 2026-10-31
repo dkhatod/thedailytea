@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { buttonClass, inputClass } from '#lib';
-	import { readerPath, settingsPath, sourceSettingsPath } from '../../lib/paper/routes';
-	import { sourceErrorText, type PaperOverview } from '../../lib/paper/types';
+	import SourceManager from '../../lib/paper/SourceManager.svelte';
+	import { readerPath } from '../../lib/paper/routes';
+	import type { PaperOverview } from '../../lib/paper/types';
 
 	/**
 	 * The paper overview: the content of the sources page. The route owns the head,
@@ -10,13 +10,7 @@
 	 */
 	/** Every action on the sources route shares one `form`; this view only reads the
 	 * add/generate ones, so it accepts the union structurally and narrows by field. */
-	type ActionData = {
-		action: string;
-		message?: string;
-		handle?: string;
-		added?: string;
-		created?: boolean;
-	} | null;
+	type ActionData = { action: string; message?: string; [key: string]: unknown } | null;
 
 	let {
 		data,
@@ -36,19 +30,10 @@
 		onsettinghoverleave?: (event: PointerEvent) => void;
 	} = $props();
 
-	let adding = $state(false);
-	// The draft is component state, not a re-applied value attribute: closing the
-	// settings popup navigates, which re-runs the load and re-renders this page.
-	// A user's unsaved text has to survive that, so the input owns its value.
-	let handleDraft = $state('');
 	let leaving = $state(false);
 
 	const working = $derived(data.job?.status === 'pending' || data.job?.status === 'running');
 	const jobFailed = $derived(data.job?.status === 'failed' || data.job?.status === 'dead');
-	const addError = $derived(form?.action === 'addSubstack' && 'message' in form ? form : null);
-	// A rejected handle comes back from the server; restore it to the field once.
-	$effect(() => { if (addError?.handle) handleDraft = addError.handle; });
-	const added = $derived(form?.action === 'addSubstack' && 'added' in form ? form : null);
 	const generateError = $derived(form?.action === 'generate' && 'message' in form ? form : null);
 	const latestHref = $derived(
 		data.paper && data.latest ? readerPath(data.paper.id, data.latest.number) : null
@@ -57,162 +42,196 @@
 	const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' });
 </script>
 
-<main class="mx-auto max-w-3xl px-4 py-10 font-serif text-neutral-900">
-	<header class="border-b-4 border-double border-neutral-800 pb-4 text-center">
+<main class="sources-desk font-serif">
+	<div class="wrap">
+		<header class="head">
+			<div>
+				<p class="eyebrow">{data.paper?.name ?? 'Your paper'}</p>
+				<h1>Your sources</h1>
+			</div>
 
-		<h1 class="mt-1 text-4xl font-bold tracking-tight">{data.paper?.name ?? 'Your paper'}</h1>
-	</header>
-
-
-	{#if data.paper}
-		<p class="mt-3 text-right text-sm">
-			<a href={settingsPath(data.paper.id)} class="underline">Schedule and settings</a>
-		</p>
-	{/if}
-
-	{#if data.error}
-		<p role="alert" class="mt-8 rounded border-2 border-red-600 bg-red-50 p-3 text-red-800">
-			{data.error}
-		</p>
-	{:else}
-		<section aria-labelledby="controls" class="mt-6 grid gap-6 sm:grid-cols-2">
-			<h2 id="controls" class="sr-only">Paper controls</h2>
-
-			<form
-				method="POST"
-				action="/sources?/addSubstack"
-				class="flex flex-col gap-2"
-				use:enhance={() => {
-					adding = true;
-					return async ({ update }) => {
-						await update();
-						adding = false;
-					};
-				}}
-			>
-				<label class="flex flex-col gap-1.5 text-sm font-semibold">
-					Add a Substack
-					<input
-						name="handle"
-						required
-						maxlength="512"
-						placeholder="astralcodexten or https://name.substack.com"
-						autocapitalize="none"
-						aria-invalid={addError !== null}
-						bind:value={handleDraft}
-						class={inputClass}
-					/>
-				</label>
-				<button disabled={adding} class={buttonClass}>Follow</button>
-				{#if addError}
-					<p role="alert" class="text-sm text-red-700">{addError.message}</p>
-				{:else if added}
-					<p role="status" class="text-sm text-neutral-700">
-						{added.created ? 'Following' : 'Already following'}
-						<strong>{added.added}</strong>. Their posts appear in your next edition.
-					</p>
-				{/if}
-			</form>
-
-			<form method="POST" action="/sources?/generate" class="flex flex-col justify-end gap-2">
-				<p class="text-sm font-semibold">Generate now</p>
-				<button disabled={working} class={buttonClass}>
-					{working ? 'Composing your paper…' : 'Generate my paper'}
-				</button>
-				{#if working}
-					<p role="status" class="text-sm text-neutral-700">
-						Fetching your sources and composing. This page updates by itself.
-					</p>
-				{:else if jobFailed}
-					<p role="alert" class="text-sm text-red-700">
-						Your paper could not be composed. Try again.
-					</p>
-				{:else if generateError}
-					<p role="alert" class="text-sm text-red-700">{generateError.message}</p>
-				{/if}
-			</form>
-		</section>
-
-		<section aria-labelledby="sources" class="mt-8">
-			<h2 id="sources" class="border-b border-neutral-400 pb-1 text-xl font-bold">Sources</h2>
-			{#if data.sources.length}
-				<ul class="mt-2 flex flex-col gap-1 text-sm">
-					{#each data.sources as source (source.id)}
-						<li>
-							<span class="font-semibold">{source.alias}</span>
-							<span class="text-neutral-500">{source.feed_url}</span>
-							{#if source.last_run_status === 'failed'}
-								<span class="text-red-700">— {sourceErrorText(source.last_run_error)}</span>
-							{:else if !source.last_run_status}
-								<span class="text-neutral-500">— not fetched yet</span>
-							{/if}
-						<!-- The settings-only prefetch owns this link; do not preload the whole sources route. -->
-						<a
-							class="ml-1 inline-grid size-5 place-items-center text-neutral-500 hover:text-neutral-900"
-							href={sourceSettingsPath(source.id)}
-							data-sveltekit-preload-data="off"
-							onclick={onsettings}
-							onpointerdown={onsettingsdown}
-							onpointerenter={onsettinghover}
-							onpointerleave={onsettinghoverleave}
-							aria-label={`Settings for ${source.alias}`}
-							title="Settings"
-						>
-							<svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-								<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-								<circle cx="12" cy="12" r="3" />
-							</svg>
-						</a>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="mt-2 text-sm text-neutral-600">No sources yet. Add a Substack above.</p>
+			{#if !data.error}
+				<form method="POST" action="/sources?/generate" class="generate">
+					<button class="btn" disabled={working}>
+						{working ? 'Composing your paper…' : 'Generate my paper'}
+					</button>
+					{#if working}
+						<p role="status">Fetching your sources and composing. This page updates by itself.</p>
+					{:else if jobFailed}
+						<p role="alert" class="err">Your paper could not be composed. Try again.</p>
+					{:else if generateError}
+						<p role="alert" class="err">{generateError.message}</p>
+					{/if}
+				</form>
 			{/if}
-		</section>
+		</header>
 
-		<section aria-labelledby="latest" class="mt-8">
-			<h2 id="latest" class="border-b border-neutral-400 pb-1 text-xl font-bold">
-				Latest edition
-			</h2>
-			{#if data.latest}
-				<p class="mt-2 text-sm">
+		{#if data.error}
+			<p role="alert" class="banner">{data.error}</p>
+		{:else}
+			<SourceManager
+				sources={data.sources}
+				catalog={data.catalog}
+				{form}
+				actionPath="/sources"
+				showHeading={false}
+				{onsettings}
+				{onsettingsdown}
+				{onsettinghover}
+				{onsettinghoverleave}
+			/>
+
+			<section aria-labelledby="latest" class="latest">
+				<h2 id="latest">Latest edition</h2>
+				{#if data.latest}
+					<p>
+						{#if latestHref}
+							<a class="link" href={latestHref}>No. {data.latest.number}</a>
+						{:else}
+							No. {data.latest.number}
+						{/if}
+						{#if data.latest.composed_at}
+							· composed {timeFormat.format(new Date(data.latest.composed_at))}
+						{/if}
+						{#if data.latest.item_count !== undefined}
+							· {data.latest.item_count} item{data.latest.item_count === 1 ? '' : 's'}
+						{/if}
+					</p>
 					{#if latestHref}
-						<a class="font-semibold underline" href={latestHref}>No. {data.latest.number}</a>
-					{:else}
-						No. {data.latest.number}
+						<a class="btn ghost" href={latestHref}>Read it</a>
 					{/if}
-					{#if data.latest.composed_at}
-						· composed {timeFormat.format(new Date(data.latest.composed_at))}
-					{/if}
-					{#if data.latest.item_count !== undefined}
-						· {data.latest.item_count} item{data.latest.item_count === 1 ? '' : 's'}
-					{/if}
-				</p>
-				{#if latestHref}
-					<a class="mt-1 inline-block text-sm font-semibold underline" href={latestHref}>
-						Read it
-					</a>
+				{:else if !working}
+					<p class="quiet">No editions yet. Generate your paper.</p>
 				{/if}
+			</section>
+		{/if}
 
-			{:else if !working}
-				<p class="mt-2 text-sm text-neutral-600">No editions yet. Generate your paper.</p>
-			{/if}
-		</section>
-	{/if}
-
-	<form
-		method="POST"
-		action="/sources?/logout"
-		class="mt-12 border-t border-neutral-300 pt-4 text-center"
-		use:enhance={() => {
-			leaving = true;
-			return async ({ update }) => {
-				await update();
-				leaving = false;
-			};
-		}}
-	>
-		<button disabled={leaving} class="text-sm font-semibold underline">Log out</button>
-	</form>
+		<form
+			method="POST"
+			action="/sources?/logout"
+			class="logout"
+			use:enhance={() => {
+				leaving = true;
+				return async ({ update }) => {
+					await update();
+					leaving = false;
+				};
+			}}
+		>
+			<button disabled={leaving} class="link">Log out</button>
+		</form>
+	</div>
 </main>
+
+<style>
+	.wrap {
+		max-width: 62rem;
+		margin: 0 auto;
+		padding: 0 4px 24px;
+		color: #2a1a10;
+	}
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 16px 24px;
+		padding-top: 6px;
+	}
+	.eyebrow {
+		margin: 0 0 6px;
+		font: 600 11px 'Inter', system-ui, sans-serif;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		color: #6b5848;
+	}
+	h1 {
+		margin: 0;
+		font: 800 clamp(34px, 6vw, 48px) / 1.05 'Playfair Display', Georgia, serif;
+	}
+	.generate {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 8px;
+		font-size: 14px;
+		color: #5c4a3d;
+	}
+	.generate p {
+		margin: 0;
+	}
+	.btn {
+		display: inline-block;
+		cursor: pointer;
+		border: 0;
+		border-radius: 6px;
+		background: #3f2417;
+		color: #f6f2ea;
+		padding: 13px 18px;
+		font: 600 11px/1 'Inter', system-ui, sans-serif;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		text-decoration: none;
+		transition: background-color 0.2s;
+	}
+	.btn:hover {
+		background: #8e5f2e;
+	}
+	.btn:disabled {
+		opacity: 0.55;
+		cursor: default;
+	}
+	.btn.ghost {
+		background: transparent;
+		color: #3f2417;
+		border: 1.5px solid #3f2417;
+	}
+	.btn.ghost:hover {
+		background: #3f2417;
+		color: #f6f2ea;
+	}
+	.err {
+		color: #a4472d;
+		font-weight: 700;
+	}
+	.banner {
+		margin-top: 28px;
+		padding: 12px 14px;
+		border: 1px solid #a4472d;
+		border-radius: 8px;
+		color: #a4472d;
+	}
+	.latest {
+		margin-top: 36px;
+		padding-top: 14px;
+		border-top: 1px solid #d9cdb9;
+	}
+	.latest h2 {
+		margin: 0 0 8px;
+		font: 700 24px/1.1 'Playfair Display', Georgia, serif;
+	}
+	.latest p {
+		margin: 0 0 12px;
+		color: #5c4a3d;
+	}
+	.quiet {
+		font-style: italic;
+	}
+	.link {
+		cursor: pointer;
+		border: 0;
+		background: none;
+		padding: 0;
+		font: 600 14px 'Source Serif 4', Georgia, serif;
+		color: #3f2417;
+		text-decoration: underline;
+		text-decoration-color: #8e5f2e;
+		text-underline-offset: 4px;
+	}
+	.logout {
+		margin-top: 40px;
+		padding-top: 14px;
+		border-top: 1px solid #d9cdb9;
+		text-align: center;
+	}
+</style>

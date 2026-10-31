@@ -27,3 +27,9 @@ def test_starter_sources_have_unique_aliases_and_substack_tags() -> None:
 def test_velvet_noise_uses_its_publication_feed_not_profile_url() -> None:
     maja = next(source for source in STARTER_SOURCES if source.alias == "velvetnoise")
     assert maja.feed_url == "https://velvetnoise.substack.com/feed"
+
+
+def test_every_starter_has_a_short_plain_description() -> None:
+    for source in STARTER_SOURCES:
+        assert 10 < len(source.description) <= 100
+        assert source.description.endswith(".")

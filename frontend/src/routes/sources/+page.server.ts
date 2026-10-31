@@ -1,7 +1,9 @@
 /**
  * Home: the signed-in user's paper controls.
  *
- * - "Add a Substack" (`POST /v1/sources/substack`) and the source list.
+ * - The source manager: add a source (a starter name, a Substack handle or a feed
+ *   link), see each source's status, fetch one now, remove one. Those actions
+ *   are shared with setup (`lib/server/sourceActions.ts`).
  * - "Generate my paper": `POST /v1/profiles/{id}/editions` (TASK-DK0003)
  *   queues a compose and answers with a job id. The page then reloads itself
  *   (meta refresh, so it works without JavaScript) until `GET /v1/jobs/{id}`
@@ -15,12 +17,12 @@ import { fail, isRedirect, redirect, type RequestEvent } from '@sveltejs/kit';
 import { apiFetch, messageFor, postAuth } from '../../lib/server/api';
 import {
 	editionRows,
-	type AddSubstackResponse,
 	type GenerateResponse,
 	type JobStatus,
 	type Paper,
 	type PaperOverview,
-	type Source
+	type Source,
+	type StarterSource
 } from '../../lib/paper/types';
 import {
 	directUpdateFromForm,
@@ -29,6 +31,7 @@ import {
 	type SourceSettings
 } from '../../lib/settings/schemaForm';
 import type { FieldError } from '../../lib/settings/validate';
+import { sourceActions } from '../../lib/server/sourceActions';
 import type { Actions, PageServerLoad } from '../home/$types';
 
 type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
@@ -53,12 +56,20 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 	} catch (e) {
 		// defaultPaper redirects to /login on 401; that redirect must win.
 		if (isRedirect(e)) throw e;
-		return { paper: null, sources: [], job: null, latest: null, error: messageFor('unavailable') };
+		return {
+			paper: null,
+			sources: [],
+			catalog: [],
+			job: null,
+			latest: null,
+			error: messageFor('unavailable')
+		};
 	}
 
 	const jobId = event.url.searchParams.get('job');
-	const [sources, job, editions] = await Promise.all([
+	const [sources, catalog, job, editions] = await Promise.all([
 		apiFetch<Source[]>(event, `/v1/profiles/${paper.id}/sources`),
+		apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
 		jobId && /^[\w-]{1,64}$/.test(jobId)
 			? apiFetch<JobStatus>(event, `/v1/jobs/${jobId}`)
 			: Promise.resolve(null),
@@ -68,6 +79,8 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 	return {
 		paper,
 		sources: sources.ok ? sources.data : [],
+		// Suggestions are a convenience: without them the field still takes a link.
+		catalog: catalog.ok ? catalog.data : [],
 		job: job?.ok ? job.data : null,
 		latest: editions.ok ? (editionRows(editions.data)[0] ?? null) : null,
 		error: null
@@ -152,27 +165,7 @@ export const actions: Actions = {
 		return { action: 'save' as const, saved: true as const, settings: result.data };
 	},
 
-	addSubstack: async (event) => {
-		const form = await event.request.formData();
-		const handle = String(form.get('handle') ?? '').trim();
-		const result = await apiFetch<AddSubstackResponse>(event, '/v1/sources/substack', {
-			method: 'POST',
-			body: { handle_or_url: handle }
-		});
-		if (!result.ok) {
-			if (result.status === 401) redirect(303, '/login');
-			return fail(result.status >= 500 ? 502 : result.status, {
-				action: 'addSubstack' as const,
-				message: messageFor(result.code),
-				handle
-			});
-		}
-		return {
-			action: 'addSubstack' as const,
-			added: result.data.alias,
-			created: result.data.created
-		};
-	},
+	...sourceActions,
 
 	generate: async (event) => {
 		const paper = await defaultPaper(event);

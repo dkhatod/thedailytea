@@ -71,6 +71,19 @@ async def cleanup(session: AsyncSession) -> AsyncIterator[list[uuid.UUID]]:
 
 
 @pytest.fixture(autouse=True)
+def _no_live_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests have no worker, so adding a source must not wait to check it.
+
+    The check is opted into in `test_source_check_db.py`, which runs the worker.
+    """
+
+    async def _dead(_: object) -> bool:
+        return False
+
+    monkeypatch.setattr("app.services.sources.worker_is_alive", _dead)
+
+
+@pytest.fixture(autouse=True)
 def _isolate_from_local_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
     """Stop `.env` and ambient TDT_/DATABASE_* variables from reaching tests.
 

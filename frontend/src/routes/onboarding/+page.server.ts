@@ -1,16 +1,20 @@
+/**
+ * Setup: the default paper, already made, with its starter sources followed.
+ * The user adds or removes sources as they please (the shared source manager),
+ * then builds the first edition. `GET /v1/onboarding/paper` prepares the paper
+ * and is safe to open again; `POST /v1/onboarding` builds the edition.
+ */
 import { fail, redirect } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../lib/server/api';
-
+import { sourceActions } from '../../lib/server/sourceActions';
 import { markDeliveryPending } from '../../lib/server/delivery';
 import { readerPath } from '../../lib/paper/routes';
-
+import type { Source, StarterSource } from '../../lib/paper/types';
 import type { Actions, PageServerLoad } from './$types';
 
-interface StarterSource {
-	alias: string;
+interface SetupPaper {
+	profile_id: string;
 	name: string;
-	genre: string;
-	feed_url: string;
 }
 
 interface OnboardingCreated {
@@ -29,24 +33,42 @@ interface EditionList {
 
 const PROFILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** The page's data when there is no paper to show (an error, or progress). */
+const NO_PAPER = { sources: [] as Source[], catalog: [] as StarterSource[], paper: null };
+
 export const load: PageServerLoad = async (event) => {
 	if (!event.cookies.get('tdt_session')) redirect(303, '/login');
 
 	const profileId = event.url.searchParams.get('profile');
 	const jobId = event.url.searchParams.get('job');
 	if (!profileId && !jobId) {
-		const catalog = await apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog');
-		if (!catalog.ok) {
-			if (catalog.status === 401) redirect(303, '/login');
-			return { stage: 'error' as const, message: messageFor(catalog.code), sources: [] };
+		const paper = await apiFetch<SetupPaper>(event, '/v1/onboarding/paper');
+		if (!paper.ok) {
+			if (paper.status === 401) redirect(303, '/login');
+			return { stage: 'error' as const, message: messageFor(paper.code), ...NO_PAPER };
+		}
+		const [sources, catalog] = await Promise.all([
+			apiFetch<Source[]>(event, `/v1/profiles/${paper.data.profile_id}/sources`),
+			apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog')
+		]);
+		if (!sources.ok) {
+			if (sources.status === 401) redirect(303, '/login');
+			return { stage: 'error' as const, message: messageFor(sources.code), ...NO_PAPER };
 		}
 		return {
-			stage: event.url.searchParams.get('confirm') === 'skip' ? ('confirm' as const) : ('welcome' as const),
-			sources: catalog.data
+			stage: 'welcome' as const,
+			paper: { id: paper.data.profile_id, name: paper.data.name },
+			sources: sources.data,
+			// Suggestions are a convenience: without them the field still takes a link.
+			catalog: catalog.ok ? catalog.data : []
 		};
 	}
 	if (!profileId || !PROFILE_ID.test(profileId) || !jobId || !/^\d{1,12}$/.test(jobId)) {
-		return { stage: 'error' as const, message: 'That first-paper request is not valid.', sources: [] };
+		return {
+			stage: 'error' as const,
+			message: 'That first-paper request is not valid.',
+			...NO_PAPER
+		};
 	}
 
 	const [job, editions] = await Promise.all([
@@ -55,11 +77,11 @@ export const load: PageServerLoad = async (event) => {
 	]);
 	if (!job.ok) {
 		if (job.status === 401) redirect(303, '/login');
-		return { stage: 'error' as const, message: messageFor(job.code), sources: [] };
+		return { stage: 'error' as const, message: messageFor(job.code), ...NO_PAPER };
 	}
 	if (!editions.ok) {
 		if (editions.status === 401) redirect(303, '/login');
-		return { stage: 'error' as const, message: messageFor(editions.code), sources: [] };
+		return { stage: 'error' as const, message: messageFor(editions.code), ...NO_PAPER };
 	}
 
 	const latest = editions.data.items?.[0];
@@ -80,17 +102,22 @@ export const load: PageServerLoad = async (event) => {
 		}
 		return {
 			stage: 'error' as const,
-			message: 'The job finished, but the first edition could not be found. Open your paper and try again.',
-			sources: []
+			message:
+				'The job finished, but the first edition could not be found. Open your paper and try again.',
+			...NO_PAPER
 		};
 	}
 	if (!['pending', 'running', 'failed', 'dead'].includes(job.data.status)) {
-		return { stage: 'error' as const, message: 'The first-paper job has an unknown status.', sources: [] };
+		return {
+			stage: 'error' as const,
+			message: 'The first-paper job has an unknown status.',
+			...NO_PAPER
+		};
 	}
 
 	return {
 		stage: 'progress' as const,
-		sources: [],
+		...NO_PAPER,
 		profileId,
 		jobId,
 		job: job.data
@@ -98,7 +125,9 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions: Actions = {
-	skipSetup: async (event) => {
+	...sourceActions,
+
+	createPaper: async (event) => {
 		const result = await apiFetch<OnboardingCreated>(event, '/v1/onboarding', {
 			method: 'POST',
 			body: { skip_setup: true }
@@ -106,6 +135,7 @@ export const actions: Actions = {
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			return fail(result.status >= 500 ? 502 : result.status, {
+				action: 'createPaper' as const,
 				message: messageFor(result.code)
 			});
 		}
