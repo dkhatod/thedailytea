@@ -72,15 +72,7 @@ const NEXT_AFTER_PUT = '2026-10-17T13:30:00Z';
  * so a kept passage is visible to both without the tests mocking anything: the
  * journey exercises the real proxies on the way through.
  */
-const notebookPreferences = new Map();
 const defaultNotebookPreferences = { theme: 'light', accent: 'default', font: 'serif', size: 19, width: 'focused', density: 'comfortable', source_mode: false };
-let preferenceGetStatus = 200;
-const notes = new Map();
-const keptMarks = new Map();
-const keptSources = new Map();
-/** Set-aside judgments, by note id: the account's third judgment on a passage. */
-const asideMarks = new Map();
-let noteSeq = 0;
 
 const MARK_QUOTES = { 'mark-1': 'The Town Council voted 5–2' };
 const ARTICLE_TITLE = 'Town approves Main Street bike corridor after two-year debate';
@@ -119,20 +111,39 @@ for (let n = 0; n < 22; n++) {
 	catalog.push([id, 'Archive Press', '2026-01-01T10:00:00Z']);
 }
 const initialAnnotation = { id: 'mark-1', item_version_id: OLD_VERSION, block_index: 0, start_offset: 0, end_offset: MARK_QUOTES['mark-1'].length, quote: MARK_QUOTES['mark-1'], colour: 'amber', note: 'A saved comment.' };
-const annotations = new Map();
-let annotationSeq = 0;
+function emptyNotebook() {
+	return {
+		preferences: new Map(),
+		preferenceStatus: 200,
+		notes: new Map(),
+		keptMarks: new Map(),
+		keptSources: new Map(),
+		/** Set-aside judgments, by note id: the account's third judgment on a passage. */
+		asideMarks: new Map(),
+		noteSeq: 0,
+		annotations: new Map([[initialAnnotation.id, { ...initialAnnotation }]]),
+		annotationSeq: 0
+	};
+}
 
-function resetNotebook() {
-	notebookPreferences.clear();
-	preferenceGetStatus = 200;
-	notes.clear();
-	keptMarks.clear();
-	keptSources.clear();
-	asideMarks.clear();
-	annotations.clear();
-	annotations.set(initialAnnotation.id, { ...initialAnnotation });
-	annotationSeq = 0;
-	noteSeq = 0;
+const notebooks = new Map();
+
+/** The session token a spec file sets; the second account is the same token with `-b`. */
+const sessionOf = (req) => (/tdt_session=([^;\s]+)/.exec(req.headers.cookie ?? '') ?? [])[1] ?? null;
+
+/**
+ * Notebook state belongs to a spec file, not to the process. Playwright runs files
+ * in parallel, and every file resets the store before its first case, so a single
+ * shared store lets one file wipe another's fixtures mid-test. The store key is the
+ * session token; both accounts of one file (`-b`, and the bare `y` the appearance
+ * cases use) read the same store, exactly as one global store used to.
+ */
+const storeKeyOf = (token) => (!token ? 'x' : token === 'y' ? 'x' : token.replace(/-b$/, ''));
+
+function notebookFor(req) {
+	const key = storeKeyOf(sessionOf(req));
+	if (!notebooks.has(key)) notebooks.set(key, emptyNotebook());
+	return notebooks.get(key);
 }
 
 const keptFor = (map, id) => map.get(id) ?? new Set();
@@ -256,33 +267,36 @@ const accounts = new Map();
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
 	if (url.pathname === '/healthz') return send(res, 200, { status: 'ok' });
-	// Tests share one process, so each starts from an empty notebook.
+	if (!(req.headers.cookie ?? '').includes('tdt_session=')) {
+		return send(res, 401, { code: 'authentication_required' });
+	}
+	const db = notebookFor(req);
+	// Each spec file owns one session, so a reset clears only the store of the
+	// session that asked for it: parallel files cannot wipe one another's fixtures.
 	if (url.pathname === '/__reset' && req.method === 'POST') {
-		resetNotebook();
+		notebooks.set(storeKeyOf(sessionOf(req)), emptyNotebook());
 		return send(res, 200, { reset: true });
 	}
 	// Test-only fault switch: browser routing cannot intercept the SSR load.
 	if (url.pathname === '/__notebook-prefs-status' && req.method === 'POST') {
-		preferenceGetStatus = (await readJson(req))?.get ?? 200;
+		db.preferenceStatus = (await readJson(req))?.get ?? 200;
 		return send(res, 200, { updated: true });
 	}
-	if (!(req.headers.cookie ?? '').includes('tdt_session=')) {
-		return send(res, 401, { code: 'authentication_required' });
-	}
 	if (url.pathname === '/v1/notebook/prefs') {
-		// Two fixture sessions represent two stable account ids, NOT token-derived
-		// cache keys. Backend tests, not this stand-in, prove authentication.
-		const secondAccount = /tdt_session=y(?:;|$)/.test(req.headers.cookie ?? '');
+		// Two fixture accounts, NOT token-derived cache keys: the second is the
+		// session token with a `-b` suffix, or the bare `y` the appearance cases use.
+		// Backend tests, not this stand-in, prove authentication.
+		const secondAccount = /-b$|^y$/.test(sessionOf(req) ?? '');
 		const user_id = secondAccount ? 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' : 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 		if (req.method === 'GET') {
-			if (preferenceGetStatus !== 200) return send(res, preferenceGetStatus, { code: 'unavailable' });
-			return send(res, 200, { user_id, saved: notebookPreferences.has(user_id), preferences: notebookPreferences.get(user_id) ?? defaultNotebookPreferences });
+			if (db.preferenceStatus !== 200) return send(res, db.preferenceStatus, { code: 'unavailable' });
+			return send(res, 200, { user_id, saved: db.preferences.has(user_id), preferences: db.preferences.get(user_id) ?? defaultNotebookPreferences });
 		}
 		if (req.method === 'PUT') {
 			const body = await readJson(req);
 			if (!body || !Object.keys(defaultNotebookPreferences).every((key) => key in body)) return send(res, 422, { code: 'validation_error' });
-			if (url.searchParams.get('only_if_unset') !== 'true' || !notebookPreferences.has(user_id)) notebookPreferences.set(user_id, body);
-			return send(res, 200, { user_id, saved: true, preferences: notebookPreferences.get(user_id) });
+			if (url.searchParams.get('only_if_unset') !== 'true' || !db.preferences.has(user_id)) db.preferences.set(user_id, body);
+			return send(res, 200, { user_id, saved: true, preferences: db.preferences.get(user_id) });
 		}
 	}
 	if (url.pathname === '/v1/items/search' && req.method === 'POST') {
@@ -317,27 +331,27 @@ const server = http.createServer(async (req, res) => {
 	const versionMarks = url.pathname.match(/^\/v1\/items\/([^/]+)\/highlights$/);
 	if (versionMarks && req.method === 'GET') {
 		if (!savedVersions.has(versionMarks[1])) return send(res, 404, { code: 'not_found' });
-		return send(res, 200, { items: [...annotations.values()].filter((row) => row.item_version_id === versionMarks[1]) });
+		return send(res, 200, { items: [...db.annotations.values()].filter((row) => row.item_version_id === versionMarks[1]) });
 	}
 	if (url.pathname === '/v1/highlights' && req.method === 'POST') {
 		const body = await readJson(req);
 		if (!body || !savedVersions.has(body.item_version_id)) return send(res, 404, { code: 'not_found' });
-		const row = { ...body, id: `annotation-${++annotationSeq}` };
-		annotations.set(row.id, row);
+		const row = { ...body, id: `annotation-${++db.annotationSeq}` };
+		db.annotations.set(row.id, row);
 		return send(res, 201, row);
 	}
 	const oneAnnotation = url.pathname.match(/^\/v1\/highlights\/([^/]+)$/);
 	if (oneAnnotation) {
-		const row = annotations.get(oneAnnotation[1]);
+		const row = db.annotations.get(oneAnnotation[1]);
 		if (!row) return send(res, 404, { code: 'not_found' });
 		if (req.method === 'PATCH') {
 			const stored = { ...row, ...await readJson(req) };
-			annotations.set(row.id, stored);
+			db.annotations.set(row.id, stored);
 			return send(res, 200, stored);
 		}
 		if (req.method === 'DELETE') {
-			annotations.delete(row.id);
-			for (const kept of keptMarks.values()) kept.delete(row.id);
+			db.annotations.delete(row.id);
+			for (const kept of db.keptMarks.values()) kept.delete(row.id);
 			res.writeHead(204);
 			return res.end();
 		}
@@ -345,8 +359,8 @@ const server = http.createServer(async (req, res) => {
 	const noteMark = url.pathname.match(/^\/v1\/notes\/([^/]+)\/(marks|sources|aside)\/([^/]+)$/);
 	if (noteMark) {
 		const [noteId, kind, target] = [noteMark[1], noteMark[2], noteMark[3]];
-		if (!notes.has(noteId)) return send(res, 404, { code: 'not_found' });
-		const map = kind === 'marks' ? keptMarks : kind === 'sources' ? keptSources : asideMarks;
+		if (!db.notes.has(noteId)) return send(res, 404, { code: 'not_found' });
+		const map = kind === 'marks' ? db.keptMarks : kind === 'sources' ? db.keptSources : db.asideMarks;
 		const set = keptFor(map, noteId);
 		if (req.method === 'PUT') {
 			set.add(target);
@@ -364,10 +378,10 @@ const server = http.createServer(async (req, res) => {
 	const noteKept = url.pathname.match(/^\/v1\/notes\/([^/]+)\/kept$/);
 	if (noteKept && req.method === 'GET') {
 		const noteId = noteKept[1];
-		if (!notes.has(noteId)) return send(res, 404, { code: 'not_found' });
+		if (!db.notes.has(noteId)) return send(res, 404, { code: 'not_found' });
 		return send(res, 200, {
-			marks: [...keptFor(keptMarks, noteId)].map((highlightId) => {
-				const mark = annotations.get(highlightId);
+			marks: [...keptFor(db.keptMarks, noteId)].map((highlightId) => {
+				const mark = db.annotations.get(highlightId);
 				const version = savedVersions.get(mark?.item_version_id);
 				return {
 					highlight_id: highlightId,
@@ -379,55 +393,55 @@ const server = http.createServer(async (req, res) => {
 					item_url: version?.url ?? null
 				};
 			}),
-			sources: [...keptFor(keptSources, noteId)].map((itemId) => ({
+			sources: [...keptFor(db.keptSources, noteId)].map((itemId) => ({
 				item_id: itemId,
 				item_title: savedVersions.get(latestVersions.get(itemId))?.title ?? ARTICLE_TITLE,
 				item_url: null
 			})),
-			aside: [...keptFor(asideMarks, noteId)]
+			aside: [...keptFor(db.asideMarks, noteId)]
 		});
 	}
 	const noteOne = url.pathname.match(/^\/v1\/notes\/([^/]+)$/);
 	if (noteOne) {
-		const found = notes.get(noteOne[1]);
+		const found = db.notes.get(noteOne[1]);
 		if (!found) return send(res, 404, { code: 'not_found' });
 		if (req.method === 'GET') return send(res, 200, found);
 		if (req.method === 'PATCH') {
 			const patch = (await readJson(req)) ?? {};
-			const taken = [...notes.values()].some(
+			const taken = [...db.notes.values()].some(
 				(n) => n.id !== found.id && n.title === (patch.title ?? found.title)
 			);
 			if (taken) return send(res, 409, { code: 'title_taken' });
 			const stored = { ...found, ...patch, updated_at: new Date().toISOString() };
-			notes.set(stored.id, stored);
+			db.notes.set(stored.id, stored);
 			return send(res, 200, stored);
 		}
 		if (req.method === 'DELETE') {
-			notes.delete(found.id);
+			db.notes.delete(found.id);
 			res.writeHead(204);
 			return res.end();
 		}
 	}
 	if (url.pathname === '/v1/notes') {
 		// The contract is newest-edited first (lib/api/notes.ts); Map order is creation order.
-		if (req.method === 'GET') return send(res, 200, { items: [...notes.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at)) });
+		if (req.method === 'GET') return send(res, 200, { items: [...db.notes.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at)) });
 		if (req.method === 'POST') {
 			const body = (await readJson(req)) ?? {};
 			if (!body.title) return send(res, 422, { code: 'validation_error' });
-			if ([...notes.values()].some((n) => n.title === body.title)) {
+			if ([...db.notes.values()].some((n) => n.title === body.title)) {
 				return send(res, 409, { code: 'title_taken' });
 			}
-			noteSeq += 1;
+			db.noteSeq += 1;
 			const now = new Date().toISOString();
 			const note = {
-				id: `note-${noteSeq}`,
+				id: `note-${db.noteSeq}`,
 				title: body.title,
 				body: body.body ?? '',
 				properties: body.properties ?? [],
 				created_at: now,
 				updated_at: now
 			};
-			notes.set(note.id, note);
+			db.notes.set(note.id, note);
 			return send(res, 201, note);
 		}
 	}

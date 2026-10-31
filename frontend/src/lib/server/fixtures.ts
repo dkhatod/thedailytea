@@ -420,7 +420,7 @@ export const PLACED: Edition = {
     return {
       ...entry,
       // The reader only asks for marks when an item names its version, and the
-      // notebook journey in `tests/notebook.e2e.ts` needs a mark to keep. One
+      // notebook journey in `tests/notebook/` needs a mark to keep. One
       // item is enough: this is a printing fixture, not a library.
       // The notebook journey keeps this item's article, so it names the
       // stand-in API's town article (tests/fake-api.mjs).

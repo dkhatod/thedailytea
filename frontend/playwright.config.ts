@@ -1,4 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import { mkdirSync } from 'node:fs';
 
 /**
@@ -18,6 +20,18 @@ function firefoxProject() {
 			launchOptions: { env: { ...process.env, CFFIXED_USER_HOME: home } as Record<string, string> }
 		}
 	};
+}
+
+function defaultWorkers(): number {
+	if (process.platform === 'darwin') {
+		try {
+			const performance = Number(execFileSync('sysctl', ['-n', 'hw.perflevel0.physicalcpu'], { encoding: 'utf8' }).trim());
+			if (Number.isFinite(performance) && performance > 0) return performance;
+		} catch {
+			// Older macOS has no perflevel0; fall through to the generic rule.
+		}
+	}
+	return Math.max(1, Math.floor(availableParallelism() / 2));
 }
 
 export default defineConfig({
@@ -46,8 +60,12 @@ export default defineConfig({
 	// already switched mode. Intra-file parallelism bought a few seconds and
 	// cost correctness, which is the wrong trade at any speed.
 	//
-	// CI runners have four cores; Playwright's default (half) leaves two idle.
-	workers: process.env.CI ? 4 : undefined,
+	// One worker per performance core, measured: a browser case is CPU-bound, and
+	// this machine answers 6 performance and 12 efficiency cores. Playwright's
+	// default (half the logical CPUs) runs 9, which oversubscribed the fast cores,
+	// made the run slower (167s against 137s) and flaked the reader's paint-ready
+	// assertions. `TDT_WORKERS` overrides it for a machine of another shape.
+	workers: Number(process.env.TDT_WORKERS) || (process.env.CI ? 4 : defaultWorkers()),
 	// With more than one webServer Playwright no longer infers the base URL, so
 	// relative `page.goto('/...')` and cookies need it set here.
 	use: { baseURL: 'http://localhost:4173' },

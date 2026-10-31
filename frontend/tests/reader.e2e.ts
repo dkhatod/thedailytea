@@ -351,25 +351,30 @@ test('gallery remembers the open spread and pointer zoom fits the selected newsp
 });
 
 test('newspaper arrows slide in the requested axis even across shelf rows', async ({ page, baseURL }) => {
+	// Wait for the slide to actually move instead of sampling a fixed two frames:
+	// under load the first animation frames can still be at the identity transform.
+	const slideDelta = () =>
+		page.locator('.page-slide').first().evaluate(async (element) => {
+			let matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+			for (let frame = 0; frame < 120; frame++) {
+				if (Math.abs(matrix.m41) + Math.abs(matrix.m42) > 1) break;
+				await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+				matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+			}
+			return { x: matrix.m41, y: matrix.m42 };
+		});
+
 	await openReader(page, baseURL);
 	await page.keyboard.press('ArrowRight');
 	await expect(page.locator('.page-slide[data-axis="x"]')).toHaveCount(2);
-	const horizontal = await page.locator('.page-slide').first().evaluate(async (element) => {
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
-		return { x: matrix.m41, y: matrix.m42 };
-	});
+	const horizontal = await slideDelta();
 	expect(horizontal.x).toBeLessThan(-1);
 	expect(Math.abs(horizontal.y)).toBeLessThan(1);
 	await expect(page.locator('.range')).toHaveText('B1–C1');
 	await expect(page.locator('.page-slide')).toHaveCount(0);
 	await page.keyboard.press('ArrowDown');
 	await expect(page.locator('.page-slide[data-axis="y"]')).toHaveCount(2);
-	const vertical = await page.locator('.page-slide').first().evaluate(async (element) => {
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
-		return { x: matrix.m41, y: matrix.m42 };
-	});
+	const vertical = await slideDelta();
 	expect(vertical.y).toBeLessThan(-1);
 	expect(Math.abs(vertical.x)).toBeLessThan(1);
 	await expect(page.locator('.range')).toHaveText('D1');
@@ -627,7 +632,9 @@ test('the paper remembers the page you were reading', async ({ page, baseURL }) 
 
 test('newspaper keeps only the open and adjacent spreads ready for fast turns', async ({ page, baseURL }) => {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
-	await page.goto('/papers/contract/editions/1', { waitUntil: 'networkidle' });
+	// Not `networkidle`: the reader keeps prefetching, so the network can stay busy
+	// and the wait runs to the timeout under parallel load. `.range` is the signal.
+	await page.goto('/papers/contract/editions/1', { waitUntil: 'domcontentloaded' });
 	await expect(page.locator('.range')).toHaveText('A1–A2');
 	const visibility = () => page.locator('.placed-sheet').evaluateAll((sheets) =>
 		Object.fromEntries(sheets.map((sheet) => [
@@ -668,7 +675,9 @@ test('newspaper keeps only the open and adjacent spreads ready for fast turns', 
 
 test('newspaper keeps down and up wheel turns paint-ready too', async ({ page, baseURL }) => {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
-	await page.goto('/papers/contract/editions/1', { waitUntil: 'networkidle' });
+	// Not `networkidle`: the reader keeps prefetching, so the network can stay busy
+	// and the wait runs to the timeout under parallel load. `.range` is the signal.
+	await page.goto('/papers/contract/editions/1', { waitUntil: 'domcontentloaded' });
 	await expect(page.locator('.range')).toHaveText('A1–A2');
 	await page.locator('.stage').hover();
 

@@ -514,8 +514,29 @@
 	function followLink(link: string): boolean {
 		const note = resolveNoteLink(link, studyNotes);
 		if (!note) return false;
+		commitTitleBeforeFollowing();
 		open(note.id, true);
 		return true;
+	}
+
+	/**
+	 * A click on a link the editor follows cancels its own mousedown, so the title
+	 * field never blurs and a typed title would be dropped. Commit it here, before
+	 * `open` swaps the writing target: the switch re-renders the surface, so a
+	 * title left for the window's pointerup handler would never be flushed.
+	 * A link that goes nowhere returns before this runs and keeps the normal blur.
+	 */
+	function commitTitleBeforeFollowing(): void {
+		if (!titleDraft) return;
+		const draft = titleDraft;
+		const note = notes.find((candidate) => candidate.key === draft.key);
+		titleDraft = null;
+		const title = draft.value.trim().replace(/\s+/g, ' ');
+		if (note && title && title !== note.title) {
+			flushPendingTitle();
+			onChange(draft.key, { title });
+		}
+		reportTitleDirty();
 	}
 
 	async function insertLink(key: string): Promise<void> {
