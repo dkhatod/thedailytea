@@ -4,7 +4,7 @@ title: "Item time axis, create-path guards, and the AllEvents revamp"
 owner: "Dhruv Khatod"
 branch: ""
 base: "ba44f3cc3961291ca291857974c1cf95dee38953"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "foundation"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-01"
@@ -210,7 +210,7 @@ no frontend component edit; and every gate is green.
 ## Terminal Status
 - **Current state:** Implemented and verified; gated to READY_FOR_REVIEW.
 - **Next action:** review the diff; merge the ADR-0037 decision with it.
-- **PR:** https://github.com/dkhatod/thedailytea/pull/91 (same branch)
+- **PR:** https://github.com/dkhatod/thedailytea/pull/91
 - **Merge commit:**
 
 ## Verification

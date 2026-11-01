@@ -4,7 +4,7 @@ title: "AllEvents: setup card with URL input, events window, and item limit"
 owner: "Dhruv Khatod"
 branch: "feat/allevents-source"
 base: "f4d993972a581ab774ff3399c716a2fcf2051c13"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-31"
