@@ -4,7 +4,7 @@ title: "Route sources at scale: channels, pins and coverage"
 owner: "Dhruv Khatod"
 branch: ""
 base: "779b8af8cf419e12620aedb491d0e95b5d087141"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0098"]        # the editor and the one save path
 created: "2026-11-01"
@@ -186,5 +186,5 @@ Done means:
 ## Verification
 
 ``` bash
-make verify-fast
+make verify-full  # 2026-11-01, on the final revision: green (381 Playwright passed)
 ```
