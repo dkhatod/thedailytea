@@ -1,8 +1,10 @@
 """AllEvents city plugin — first-party, operator-trusted (docs/plugins.md).
 
-Renders one city listing, `https://allevents.in/<city>` (`config["city"]`),
+Renders one city listing, `https://allevents.in/<city>/all` (`config["city"]`),
 through `ctx.render` — the site sits behind a Cloudflare wall, so `ctx.http`
 cannot reach it (ADR-0036) — and returns one `event@1` item per event card.
+The `/all` view is the full expanded listing; the city home view shows only
+a partial set.
 
 The listing is server-rendered HTML with a stable card shape:
 
@@ -33,7 +35,7 @@ from app.plugins.sdk import FetchResult, Item, TypedFailure
 
 _DATE_RE = re.compile(
     r"(?P<dow>[A-Z][a-z]{2}),\s*(?P<day>\d{1,2})\s+(?P<mon>[A-Z][a-z]{2})"
-    r"\s*•\s*(?P<h>\d{1,2}):(?P<m>\d{2})\s*(?P<am>AM|PM)"
+    r"(?:,\s*(?P<year>\d{4}))?\s*[•-]\s*(?P<h>\d{1,2}):(?P<m>\d{2})\s*(?P<am>AM|PM)"
 )
 _MONTHS = {
     "Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
@@ -43,11 +45,12 @@ _HOURS = {"AM": 0, "PM": 12}
 
 
 def _parse_start(text: str | None, now: datetime) -> datetime | None:
-    """'Fri, 06 Nov • 10:00 AM' -> tz-aware UTC, or None.
+    """'Fri, 06 Nov • 10:00 AM' or 'Fri, 13 Nov, 2026 - 07:00 PM' -> UTC.
 
-    The listing omits the year. Take the current year; if that puts the
-    event in the past, assume it rolls into next year. A wrong guess costs
-    one sort position, never a wrong item id.
+    The city home omits the year; the /all listing includes it. When absent,
+    take the current year; if that puts the event in the past, assume it
+    rolls into next year. A wrong guess costs one sort position, never a
+    wrong item id.
     """
     if not text:
         return None
@@ -57,9 +60,8 @@ def _parse_start(text: str | None, now: datetime) -> datetime | None:
         return None
     try:
         hour = int(m.group("h")) % 12 + _HOURS[m.group("am")]
-        starts = datetime(
-            now.year, month, int(m.group("day")), hour, int(m.group("m")), tzinfo=UTC
-        )
+        year = int(m.group("year")) if m.group("year") else now.year
+        starts = datetime(year, month, int(m.group("day")), hour, int(m.group("m")), tzinfo=UTC)
     except ValueError:
         return None
     if starts < now - timedelta(days=1):
@@ -153,7 +155,7 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     city = config.get("city")
     if not isinstance(city, str) or not city:
         return TypedFailure("schema_violation", "config.city is missing")
-    url = f"https://allevents.in/{city}"
+    url = f"https://allevents.in/{city}/all"
     page = await ctx.render(url)
     if page.status >= 400:
         return TypedFailure("unreachable", f"http {page.status}")

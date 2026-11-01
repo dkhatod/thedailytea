@@ -20,10 +20,24 @@ from app.db import Database
 from app.fetch.render import RenderError
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import RenderedPage
+from app.services.plugins import record_loaded_plugins
 from app.worker import work_tick
 from tests.feeds import FakeWeb, sign_up
 
 pytestmark = pytest.mark.slow
+
+
+@pytest.fixture()
+async def catalog(session, plugins: dict[str, LoadedPlugin]):
+    """What the worker writes at start-up, so the API can find the schemas.
+
+    The test database is otherwise empty, and CI's is fresh: without this
+    the add answers 503 `settings_unavailable` (a local database seeded by
+    an earlier run hides the gap).
+    """
+    await record_loaded_plugins(session, (p.manifest for p in plugins.values()))
+    await session.commit()
+    yield
 
 LISTING = """
 <html><body>
@@ -90,7 +104,7 @@ async def _listed(api: httpx.AsyncClient) -> list[dict]:
     return (await api.get(f"/v1/profiles/{paper}/sources")).json()
 
 
-@pytest.mark.usefixtures("worker_alive")
+@pytest.mark.usefixtures("worker_alive", "catalog")
 async def test_a_valid_city_is_added_and_fetched(
     api: httpx.AsyncClient,
     database: Database,
@@ -115,7 +129,7 @@ async def test_a_valid_city_is_added_and_fetched(
     ]
 
 
-@pytest.mark.usefixtures("worker_alive")
+@pytest.mark.usefixtures("worker_alive", "catalog")
 async def test_an_invalid_city_is_refused_and_not_kept(
     api: httpx.AsyncClient,
     database: Database,
@@ -135,7 +149,7 @@ async def test_an_invalid_city_is_refused_and_not_kept(
     assert await _listed(api) == []
 
 
-@pytest.mark.usefixtures("worker_alive")
+@pytest.mark.usefixtures("worker_alive", "catalog")
 async def test_a_plugin_without_a_recorded_schema_is_not_a_404_blind_spot(
     api: httpx.AsyncClient,
     database: Database,
@@ -154,7 +168,7 @@ async def test_a_plugin_without_a_recorded_schema_is_not_a_404_blind_spot(
     assert await _listed(api) == []
 
 
-@pytest.mark.usefixtures("worker_alive")
+@pytest.mark.usefixtures("worker_alive", "catalog")
 async def test_a_city_the_worker_cannot_read_is_removed_with_its_reason(
     api: httpx.AsyncClient,
     database: Database,
@@ -174,7 +188,7 @@ async def test_a_city_the_worker_cannot_read_is_removed_with_its_reason(
     assert await _listed(api) == []
 
 
-@pytest.mark.usefixtures("worker_alive")
+@pytest.mark.usefixtures("worker_alive", "catalog")
 async def test_following_the_same_city_twice_reuses_the_source(
     api: httpx.AsyncClient,
     database: Database,
@@ -202,7 +216,7 @@ async def test_following_the_same_city_twice_reuses_the_source(
     assert [s["name"] for s in listed] == ["Blacksburg"]
 
 
-@pytest.mark.usefixtures("worker_alive")
+@pytest.mark.usefixtures("worker_alive", "catalog")
 async def test_verify_false_keeps_the_source_unchecked(
     api: httpx.AsyncClient,
     database: Database,

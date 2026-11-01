@@ -30,9 +30,9 @@ def all_events():
     return next(p for p in loaded if p.manifest.id == "all_events")
 
 
-def _ctx(html: str, status: int = 200, url: str = "https://allevents.in/blacksburg"):
+def _ctx(html: str, status: int = 200, url: str = "https://allevents.in/blacksburg/all"):
     async def render(fetch_url: str) -> RenderedPage:
-        assert fetch_url == "https://allevents.in/blacksburg"
+        assert fetch_url == "https://allevents.in/blacksburg/all"
         return RenderedPage(html=html, final_url=fetch_url, status=status)
 
     async def never(request: httpx.Request) -> httpx.Response:
@@ -106,6 +106,18 @@ def test_year_rolls_forward_for_past_listings(all_events) -> None:
     # Listed in October but fetched in November 2027: assume next year.
     items = all_events.module.extract_events(html, dt.datetime(2027, 11, 1, 12, 0, tzinfo=dt.UTC))
     assert items[0]["payload"]["starts_at"] == "2027-10-31T16:00:00+00:00"
+
+
+def test_all_listing_date_format_with_explicit_year(all_events) -> None:
+    # The /all listing spells the date differently: 'Fri, 13 Nov, 2026 - 07:00 PM'.
+    html = (
+        '<ul><li data-link="https://allevents.in/blacksburg/e/1" data-eid="1" class="event-card">'
+        '<div class="date">Fri, 13 Nov, 2026 - 07:00 PM</div>'
+        '<div class="title"><a><h3>All-view event</h3></a></div>'
+        "<li></ul>"
+    )
+    items = all_events.module.extract_events(html, NOW)
+    assert items[0]["payload"]["starts_at"] == "2026-11-13T19:00:00+00:00"
 
 
 async def test_fetch_maps_cards_to_items(all_events) -> None:
