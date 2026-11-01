@@ -4,7 +4,7 @@ title: "Add line, row, tile and agenda looks"
 owner: "Dhruv Khatod"
 branch: ""
 base: "2e91b710af4d737d344cea49e1fb4c0db19b0b3f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0092"]        # needs facet-driven look components
 created: "2026-11-01"

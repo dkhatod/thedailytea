@@ -37,6 +37,14 @@ choose where things go.
    `display.facets` (short strings and the art box, never the body) are stored
    with each placement, so a past edition prints identically after an adapter
    changes.
+6. **A group's header belongs to the entry that opens it.** An agenda entry
+   carries its frozen day label (`display.day`) in the rows it was charged, so
+   the reader draws a header without needing the owner's timezone on the wire.
+7. **A block is drawn as one flow.** A look that charges its entries as a
+   summed pixel total is drawn in one container per block, not one cell per
+   entry: a per-entry share of a row would overlap its neighbours. A tile freezes
+   the block's one aspect (`display.aspect`) so the page crops every picture to
+   the box that was charged.
 
 ## Consequences
 
