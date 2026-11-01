@@ -434,6 +434,65 @@
         }
       }
     },
+    "/v1/plugins/{plugin_id}": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Get Plugin",
+        "description": "The catalog entry the setup card builds its form from.",
+        "operationId": "get_plugin_v1_plugins__plugin_id__get",
+        "parameters": [
+          {
+            "name": "plugin_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Plugin Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sources/substack": {
       "post": {
         "tags": [
@@ -1310,6 +1369,59 @@
                     "$ref": "#/components/schemas/StarterSourceResponse"
                   },
                   "title": "Response Get Onboarding Catalog V1 Onboarding Catalog Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/onboarding/plugins": {
+      "get": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Get Onboarding Plugins",
+        "operationId": "get_onboarding_plugins_v1_onboarding_plugins_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PluginResponse"
+                  },
+                  "title": "Response Get Onboarding Plugins V1 Onboarding Plugins Get"
                 }
               }
             }
@@ -4792,6 +4904,66 @@
           "new_password"
         ],
         "title": "PasswordChange"
+      },
+      "PluginOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "config_schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config Schema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "config_schema"
+        ],
+        "title": "PluginOut",
+        "description": "A loaded plugin from the catalog the worker writes (docs/plugins.md \u00a77)."
+      },
+      "PluginResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "config_schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config Schema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "config_schema"
+        ],
+        "title": "PluginResponse",
+        "description": "A plugin from the catalog: the add flow opens its setup card on one."
       },
       "ReadMarkPayload": {
         "properties": {

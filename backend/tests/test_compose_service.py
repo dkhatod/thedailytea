@@ -640,3 +640,57 @@ async def test_a_short_section_shares_the_sheet_above_it(session: AsyncSession) 
         await _rows(session, "SELECT page_count FROM editions WHERE id = :id", id=edition)
     )[0]
     assert edition_row["page_count"] == 1
+
+
+# --- The pool ---------------------------------------------------------------
+
+
+async def test_the_pool_keeps_live_events_and_excludes_over_ones(
+    session: AsyncSession,
+) -> None:
+    """An ended event must not re-surface from an old ingest row: the pool
+    drops event items whose start is past the stale buffer, whatever the
+    ranker would do with them. Times are real (the query compares now())."""
+    from datetime import timedelta as _td
+
+    from app.repositories.editions import EditionReadRepo
+
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    real_now = datetime.now(tz=UTC)
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="e-over",
+        title="Over event",
+        url="https://a.example/over",
+        published_at=None,
+        item_type="event",
+        payload={"starts_at": (real_now - _td(hours=24)).isoformat()},
+    )
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="e-live",
+        title="Live event",
+        url="https://a.example/live",
+        published_at=None,
+        item_type="event",
+        payload={"starts_at": (real_now + _td(hours=3)).isoformat()},
+    )
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a-plain",
+        title="A plain article",
+        url="https://a.example/1",
+        published_at=real_now - _td(hours=1),
+    )
+    pool = await EditionReadRepo(session).load_pool(
+        profile_id=profile, user_id=user, source_ids=[sources["alpha"]]
+    )
+    titles = {c.title for c in pool}
+    assert titles == {"Live event", "A plain article"}

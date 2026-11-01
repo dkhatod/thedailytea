@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	asSourceResult,
+	cityFromInput,
 	cityName,
 	citySlug,
 	detectSource,
@@ -196,6 +197,33 @@ describe('a city, as the allevents.in URL spells it', () => {
 		expect(cityName('blacksburg')).toBe('Blacksburg');
 		expect(cityName('winston-salem')).toBe('Winston Salem');
 	});
+
+	describe('cityFromInput', () => {
+		it('reads the city from an allevents.in link, whatever follows it', () => {
+			expect(cityFromInput('https://allevents.in/blacksburg')).toEqual({ city: 'blacksburg' });
+			expect(cityFromInput('https://allevents.in/blacksburg/all?ref=cityhome_tab')).toEqual({
+				city: 'blacksburg'
+			});
+		});
+
+		describe('typed cities and pasted paths', () => {
+			it('slugs them', () => {
+				expect(cityFromInput('Blacksburg')).toEqual({ city: 'blacksburg' });
+				expect(cityFromInput('/blacksburg')).toEqual({ city: 'blacksburg' });
+				// The site's slugs are not the city: a bare host is the city, never a prefix.
+				expect(cityFromInput('www.allevents.in/blacksburg/')).toEqual({
+					city: 'blacksburg'
+				});
+				expect(cityFromInput('allevents.in/winston-salem')).toEqual({ city: 'winston-salem' });
+			});
+
+			it('refuses non-allevents links with a typed reason', () => {
+				expect('error' in cityFromInput('https://example.com/blacksburg')).toBe(true);
+				expect('error' in cityFromInput('https://allevents.in/')).toBe(true);
+				expect('error' in cityFromInput('   ')).toBe(true);
+			});
+		});
+	});
 });
 
 describe('which plugin takes a pasted link', () => {
@@ -210,6 +238,20 @@ describe('which plugin takes a pasted link', () => {
 		});
 		// Tracking junk after the city is dropped, not mistaken for it.
 		expect(detectSource('https://allevents.in/blacksburg?fbclid=abc')).toEqual({
+			kind: 'allevents',
+			city: 'blacksburg'
+		});
+		// The slug the site gave is the city, whole: dashes are part of it.
+		expect(detectSource('https://allevents.in/blacksburg-virginia-united-states')).toEqual({
+			kind: 'allevents',
+			city: 'blacksburg-virginia-united-states'
+		});
+		// The expanded listing is the same city, and so is a deep event page.
+		expect(detectSource('https://allevents.in/blacksburg/all?ref=cityhome_tab')).toEqual({
+			kind: 'allevents',
+			city: 'blacksburg'
+		});
+		expect(detectSource('https://allevents.in/blacksburg/e/123456')).toEqual({
 			kind: 'allevents',
 			city: 'blacksburg'
 		});

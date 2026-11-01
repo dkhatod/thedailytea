@@ -42,11 +42,14 @@ function html(
 				paper: { id: PAPER, name: 'My Tea' },
 				sources,
 				catalog: CATALOG,
+				plugins: [],
 				job: null,
 				latest,
 				error: null,
 				openSettings: null,
-				settingsError: null
+				settingsError: null,
+				openSetup: null,
+				setupLink: null
 			},
 			form: form as never,
 			params: {}

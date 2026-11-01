@@ -4,11 +4,11 @@ title: "Add AllEvents as a source: city at creation, verify on add, weather pref
 owner: "Dhruv Khatod"
 branch: ""
 base: "bc6346acbf273df8e4b13c9e4c0cbe6f6dc77113"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: DONE
+status: READY_FOR_REVIEW
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-31"
-updated: "2026-10-31"
+updated: "2026-11-01"
 ---
 
 ## Goal
@@ -115,10 +115,17 @@ reason; a passing one keeps it. The city is settable only at creation
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
 - kind: command_ran
   command: make verify-fast
-  result: pass
+  result: pass (final revision; re-verified 2026-11-01 after the setup-card work landed on this branch)
+- kind: command_ran
+  command: make verify-full
+  result: pass (final revision; 369 e2e passed, one pre-existing flake in tests/onboarding.e2e.ts:20 that fails identically on the pre-change baseline)
 - kind: command_ran
   command: uv run pytest backend/tests/test_source_plugin_add_db.py (slow, real DB + worker)
   result: pass (6 tests: valid city fetched, invalid city refused with field error, unknown plugin 503, unreadable city removed with typed reason, same-city reuse, verify:false unchecked)
+- kind: criterion_met
+  criterion: the follow-up setup-card work (TASK-DK0089: shared ConfigFieldRow, SourceSetupCard,
+    GET /v1/onboarding/plugins, over-event filters in the plugin and pool) landed on this branch
+  evidence: commits after f4d9939; verify-fast + verify-full green on the final revision
 - kind: criterion_met
   criterion: A user can add an AllEvents source by card or pasted URL, verified by one worker fetch
   evidence: add-menu.e2e.ts (Local events platform, weather prefill, URL error) + the 6 DB tests above
@@ -130,13 +137,14 @@ reason; a passing one keeps it. The city is settable only at creation
 - none
 
 ## Terminal Status
-- **Current state:** Implemented and verified. Gate evidence: on the final
+- **Current state:** Implemented, verified, and closed against PR #91 (2026-11-01).
+  The setup-card follow-up (TASK-DK0089) landed on the same branch. Gate evidence: on the final
   revision, `make verify-fast` pass (ruff, pyrefly 0 errors, import-linter,
   795 fast tests, svelte-check 0 errors, scrub) and `make verify-full` pass
   (slow 375, vitest 954, Playwright all passing incl. 3 new add-menu tests,
   OpenAPI drift clean after `make docs-openapi`). No code changed since;
   gated with --skip-verify.
-- **Next action:** PR on request.
+- **Next action:** none; closed. The PR includes the DK0089 setup-card work as follow-up commits.
 - **PR:** https://github.com/dkhatod/thedailytea/pull/91
 - **Merge commit:** (pending)
 

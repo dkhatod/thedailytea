@@ -240,3 +240,31 @@ async def test_verify_false_keeps_the_source_unchecked(
 
     listed = await _listed(api)
     assert [(s["name"], s["health"]) for s in listed] == [("Blacksburg", "unknown")]
+
+
+async def test_the_plugin_catalog_answers_the_setup_card(
+    api: httpx.AsyncClient, users: list[str], catalog, plugins: dict[str, LoadedPlugin]
+) -> None:
+    await sign_up(api, users)
+    r = await api.get("/v1/plugins/all_events")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["id"] == "all_events"
+    assert body["name"] == plugins["all_events"].manifest.name
+    assert body["version"] == plugins["all_events"].manifest.version
+    props = body["config_schema"]["properties"]
+    assert props["city"]["readOnly"] is True
+    assert props["window"]["enum"] == ["all", "today"]
+    assert props["limit"]["default"] == 50
+
+
+async def test_an_unknown_plugin_is_a_404(api: httpx.AsyncClient, users: list[str]) -> None:
+    await sign_up(api, users)
+    r = await api.get("/v1/plugins/never_loaded")
+    assert r.status_code == 404
+    assert r.json()["code"] == "plugin_unknown"
+
+
+async def test_the_plugin_catalog_needs_a_login(api: httpx.AsyncClient) -> None:
+    r = await api.get("/v1/plugins/all_events")
+    assert r.status_code == 401

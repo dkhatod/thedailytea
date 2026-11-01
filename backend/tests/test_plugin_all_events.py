@@ -126,6 +126,65 @@ async def test_fetch_maps_cards_to_items(all_events) -> None:
     assert result[0]["external_id"] == "2300029605129827"
 
 
+def test_select_today_keeps_only_the_day(all_events) -> None:
+    # The fixture lists Nov 13 and 14; viewed from Nov 13, one event is today's.
+    now = dt.datetime(2026, 11, 13, 0, 0, tzinfo=dt.UTC)
+    items = all_events.module.extract_events(FIXTURE.read_text(), now)
+    kept = all_events.module.select(items, "today", 50, now)
+    assert [i["external_id"] for i in kept] == ["2300029605129827"]
+
+
+def test_select_all_window_and_limit(all_events) -> None:
+    items = all_events.module.extract_events(FIXTURE.read_text(), NOW)
+    assert len(all_events.module.select(items, "all", 50, NOW)) == 3
+    assert len(all_events.module.select(items, "all", 2, NOW)) == 2
+    # A quiet day is a normal answer, not an error.
+    assert all_events.module.select(items, "today", 50, NOW) == []
+
+
+def _card(eid: int, date: str, title: str = "T") -> str:
+    link = f"https://allevents.in/blacksburg/e/{eid}"
+    return (
+        f'<li data-link="{link}" data-eid="{eid}" class="event-card">'
+        f'<div class="date">{date}</div>'
+        f'<div class="title"><a><h3>{title}</h3></a></div><li>'
+    )
+
+
+def test_select_drops_events_that_are_over(all_events) -> None:
+    # An explicit year is believed: a date a week ago is over and is dropped.
+    html = _card(1, "Fri, 23 Oct, 2026 - 07:00 PM") + _card(2, "Fri, 31 Oct, 2026 - 07:00 PM")
+    items = all_events.module.extract_events(html, NOW)
+    kept = all_events.module.select(items, "all", 50, NOW)
+    assert [i["external_id"] for i in kept] == ["2"]
+
+
+def test_select_keeps_an_event_within_the_stale_buffer(all_events) -> None:
+    # Over by the site's clock, within the 12h buffer: kept, never dropped early.
+    html = _card(1, "Fri, 31 Oct, 2026 - 05:00 PM")  # 5pm local, fetched at 12:00 UTC
+    items = all_events.module.extract_events(html, NOW)
+    assert len(all_events.module.select(items, "all", 50, NOW)) == 1
+
+
+def test_select_rolls_a_yearless_listing_into_next_year(all_events) -> None:
+    # No year, a week old: a recurring listing, so next year — never dropped.
+    html = _card(1, "Fri, 23 Oct \u2022 07:00 PM")
+    items = all_events.module.extract_events(html, NOW)
+    assert len(all_events.module.select(items, "all", 50, NOW)) == 1
+
+
+@pytest.mark.parametrize(
+    ("config", "count"),
+    [
+        ({"city": "blacksburg", "window": "all", "limit": 2}, 2),
+        ({"city": "blacksburg", "window": "today"}, 0),
+    ],
+)
+async def test_fetch_honors_window_and_limit(all_events, config: dict, count: int) -> None:
+    result = await all_events.module.fetch(_ctx(FIXTURE.read_text()), config)
+    assert len(result) == count
+
+
 @pytest.mark.parametrize(
     ("html", "status", "kind"),
     [

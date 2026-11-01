@@ -508,6 +508,20 @@ const server = http.createServer(async (req, res) => {
 		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
 		{ alias: 'doomberg', name: 'Doomberg', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
 	]);
+	if (url.pathname === '/v1/onboarding/plugins') return send(res, 200, [
+		{
+			id: 'all_events',
+			name: 'AllEvents',
+			version: '0.1.0',
+			config_schema: {
+				properties: {
+					city: { type: 'string', title: 'City', description: 'The city on allevents.in.', minLength: 1, maxLength: 63 },
+					window: { type: 'string', title: 'Window', enum: ['all', 'today'], default: 'all' },
+					limit: { type: 'integer', title: 'Max events', minimum: 1, maximum: 100, default: 50 }
+				}
+			}
+		}
+	]);
 	if (url.pathname === '/v1/jobs/popup-working') return send(res, 200, { id: 'popup-working', status: 'running' });
 	const settings = url.pathname.match(/^\/v1\/sources\/([^/]+)\/settings$/);
 	if (settings && sourceSettings[settings[1]]) {

@@ -30,6 +30,7 @@ from app.api.deps import current_user, get_session, get_settings, require_same_o
 from app.config import Settings
 from app.core.auth.service import AuthenticatedUser
 from app.services.papers import get_or_create_default, list_paper_sources
+from app.services.plugins import catalog_entry
 from app.services.sources import (
     FollowResult,
     LinkedSource,
@@ -141,6 +142,16 @@ class SecretStatus(BaseModel):
     set: bool
 
 
+class PluginOut(BaseModel):
+    """A loaded plugin from the catalog the worker writes (docs/plugins.md §7)."""
+
+    id: str
+    name: str
+    version: str
+    # The plugin's config.schema.json: drives the setup and settings forms.
+    config_schema: dict[str, Any]
+
+
 class SourceSettingsOut(BaseModel):
     id: uuid.UUID
     name: str
@@ -221,6 +232,23 @@ async def _followed(
         created=result.created,
         already_following=result.already_following,
         checked=checked,
+    )
+
+
+@router.get("/plugins/{plugin_id}", response_model=PluginOut)
+async def get_plugin(
+    plugin_id: str,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> PluginOut:
+    """The catalog entry the setup card builds its form from."""
+    manifest = await catalog_entry(session, plugin_id)
+    schema = manifest.get("config_schema")
+    return PluginOut(
+        id=plugin_id,
+        name=str(manifest.get("name") or plugin_id),
+        version=str(manifest.get("version") or ""),
+        config_schema=schema if isinstance(schema, dict) else {},
     )
 
 

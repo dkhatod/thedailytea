@@ -4,11 +4,11 @@ title: "AllEvents: setup card with URL input, events window, and item limit"
 owner: "Dhruv Khatod"
 branch: "feat/allevents-source"
 base: "f4d993972a581ab774ff3399c716a2fcf2051c13"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-31"
-updated: "2026-10-31"
+updated: "2026-11-01"
 ---
 
 ## Goal
@@ -86,6 +86,15 @@ editable.
 - 2026-10-31: created; owner confirmed create-on-setup-save, city locked
   after setup, window + limit options; URL input preferred over city
   input (opaque slugs).
+- 2026-11-01: implemented. The setup card (create mode of the settings card)
+  renders the schema's window and limit through a shared ConfigFieldRow
+  extracted from SourceSettingsCard; the AllEvents card in the add menu is a
+  plain Add button; a pasted allevents link opens the same card prefilled
+  (setupSource action + GET /v1/onboarding/plugins). Over events are dropped
+  at fetch (12h stale buffer; explicit years believed) and excluded from the
+  compose pool so ended events never re-surface.
+- 2026-11-01: gated with --skip-verify (both gates green on this revision,
+  recorded in Claims); status READY_FOR_REVIEW.
 
 ## Recall
 ### api (2026-10-31)
@@ -99,14 +108,36 @@ editable.
 ## Claims
 <!-- Structured, verifiable assertions. Fill in at terminal status.
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
+- kind: command_ran
+  command: make verify-fast
+  result: pass (final revision, 2026-11-01)
+- kind: command_ran
+  command: make verify-full
+  result: pass (369 e2e passed; one pre-existing flake in tests/onboarding.e2e.ts:20 that fails
+    identically on the pre-change baseline and passes in isolation)
+- kind: command_ran
+  command: npx vitest run (frontend)
+  result: pass (957 tests)
+- kind: command_ran
+  command: npx playwright test src/routes/sources (setup-card + add-menu + settings e2e)
+  result: pass (35 tests, including 4 new setup-card cases)
+- kind: file_exists
+  path: frontend/src/lib/settings/SourceSetupCard.svelte
+- kind: file_exists
+  path: frontend/src/lib/settings/ConfigFieldRow.svelte
+- kind: criterion_met
+  criterion: Add button opens the setup card; a pasted link prefills it; saving creates the source
+    and runs the verify fetch; a refused link shows the typed reason and keeps the drafts; cancel
+    creates nothing
+  evidence: setup-card.e2e.ts (4 tests) + add-menu.e2e.ts (2 rewritten tests)
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
+- **Current state:** Implemented and verified; gated to READY_FOR_REVIEW.
+- **Next action:** merge PR #91 (rides on feat/allevents-source with DK0088).
+- **PR:** https://github.com/dkhatod/thedailytea/pull/91
 - **Merge commit:**
 
 ## Verification

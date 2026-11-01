@@ -59,7 +59,6 @@
 	/** The catalog card being added. */
 	let addingCard = $state<string | null>(null);
 	/** The AllEvents card's add is in flight. */
-	let addingEvents = $state(false);
 	/** The source whose "Fetch now" is waiting for the worker. */
 	let fetching = $state<string | null>(null);
 	let removing = $state<string | null>(null);
@@ -80,8 +79,7 @@
 	const addFail = $derived(
 		result?.action === 'addSource' && 'message' in result ? result : null
 	);
-	const addError = $derived(addFail && !addFail.card ? addFail : null);
-	const cardError = $derived(addFail?.card ? addFail : null);
+	const addError = $derived(addFail);
 	const added = $derived(result?.action === 'addSource' && 'added' in result ? result : null);
 	const removed = $derived(
 		result?.action === 'removeSource' && 'removed' in result ? result : null
@@ -105,15 +103,6 @@
 	$effect(() => {
 		if (addError?.source) draft = addError.source;
 		if (addError) addOpen = true;
-	});
-
-	// The AllEvents card's city. It starts empty — the city is the source's
-	// identity, so the reader types it — and a rejected add keeps what was
-	// typed.
-	// svelte-ignore state_referenced_locally
-	let cityDraft = $state(cardError?.source ?? '');
-	$effect(() => {
-		if (cardError?.source) cityDraft = cardError.source;
 	});
 
 	const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' });
@@ -220,50 +209,22 @@
 						{#if mounted}
 							<ul class="cards">
 								<li class="card">
-									<form
-										method="POST"
-										action={`${actionPath}?/addSource`}
-										class="link"
-										use:enhance={() => {
-											addingEvents = true;
-											return async ({ result, update }) => {
-												await update();
-												if (result.type === 'success') cityDraft = '';
-												addingEvents = false;
-											};
-										}}
+									<div class="card-top">
+										<strong class="card-name">AllEvents</strong>
+									</div>
+									<span class="genre">Local events</span>
+									<span class="host" title="allevents.in">allevents.in</span>
+									<p class="desc">
+										What is on in a city, from allevents.in. Pick the city when you add
+										it — a pasted link or just the city's name.
+									</p>
+									<a
+										class="card-add"
+										href={`${actionPath || '/sources'}?setup=all_events`}
+										rel="nofollow"
 									>
-										<div class="card-top">
-											<strong class="card-name">AllEvents</strong>
-										</div>
-										<span class="genre">Local events</span>
-										<span class="host" title="allevents.in">allevents.in</span>
-										<p class="desc">
-											What is on in a city, from allevents.in. One source per city; the city
-											is the part after the slash, like "blacksburg".
-										</p>
-										<label for="sm-city" class="lbl">City</label>
-										<div class="link-row">
-											<input
-												id="sm-city"
-												name="city"
-												required
-												maxlength="63"
-												autocomplete="off"
-												autocapitalize="none"
-												placeholder="blacksburg"
-												bind:value={cityDraft}
-												aria-invalid={cardError !== null}
-												aria-describedby={cardError ? 'sm-city-error' : undefined}
-											/>
-										</div>
-										<button class="card-add" disabled={addingEvents || !cityDraft.trim()}>
-											{addingEvents ? 'Adding…' : 'Add'}
-										</button>
-										{#if cardError}
-											<p id="sm-city-error" role="alert" class="err">{cardError.message}</p>
-										{/if}
-									</form>
+										Add
+									</a>
 								</li>
 							</ul>
 						{/if}

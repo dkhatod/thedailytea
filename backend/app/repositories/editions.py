@@ -134,6 +134,9 @@ class EditionReadRepo:
                 " JOIN items i ON i.id = v.item_id"
                 " JOIN profile_sources ps ON ps.source_id = i.source_id AND ps.profile_id = :p"
                 " WHERE i.user_id = :u AND ps.source_id = ANY(:ids)"
+                " AND NOT (v.type = 'event'"
+                " AND v.payload ->> 'starts_at' IS NOT NULL"
+                " AND (v.payload ->> 'starts_at')::timestamptz < now() - interval '12 hours')"
                 " ORDER BY i.id, v.fetched_at DESC, v.id DESC"
             ),
             {"p": profile_id, "u": user_id, "ids": source_ids},

@@ -37,3 +37,35 @@ async def get_config_schema(session: AsyncSession, plugin_id: str) -> dict[str, 
     )
     schema = row.scalar_one_or_none()
     return schema if isinstance(schema, dict) else None
+
+
+async def get_manifest(session: AsyncSession, plugin_id: str) -> dict[str, Any] | None:
+    """A loaded plugin's recorded manifest; `None` when unknown or not loaded."""
+    row = await session.execute(
+        text("SELECT manifest FROM plugins WHERE id = :id AND loaded"), {"id": plugin_id}
+    )
+    manifest = row.scalar_one_or_none()
+    return manifest if isinstance(manifest, dict) else None
+
+async def list_loaded(session: AsyncSession) -> list[dict[str, Any]]:
+    """Every loaded plugin: `id`, `name`, `version` and its `config_schema`
+    (the manifest fields the setup card needs). The instance's plugin list."""
+    rows = await session.execute(
+        text(
+            "SELECT id, version, manifest ->> 'name' AS name,"
+            " manifest -> 'config_schema' AS schema"
+            " FROM plugins WHERE loaded ORDER BY id"
+        )
+    )
+    out = []
+    for r in rows.mappings():
+        schema = r["schema"]
+        out.append(
+            {
+                "id": r["id"],
+                "name": r["name"] or r["id"],
+                "version": r["version"],
+                "config_schema": schema if isinstance(schema, dict) else {},
+            }
+        )
+    return out

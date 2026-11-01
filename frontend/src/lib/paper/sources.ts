@@ -115,7 +115,8 @@ export function detectSource(typed: string): Detected {
 	const host = parts?.[1]?.toLowerCase();
 	if (!host || !host.includes('.')) return { error: 'That is not a link we can read.' };
 	if (host === 'allevents.in' || host.endsWith('.allevents.in')) {
-		// The city is the first path segment: https://allevents.in/blacksburg.
+		// The city is the first path segment, whole: https://allevents.in/
+		// winston-salem is one city. Dashes are part of the slug, not separators.
 		const city = (parts?.[2] ?? '')
 			.split(/[?#]/)[0]
 			.replace(/^\/+/, '')
@@ -151,13 +152,59 @@ export function citySlug(label: string): string {
 		.replace(/^-+|-+$/g, '');
 }
 
-/** The display name a city slug becomes: `"blacksburg"` -> `"Blacksburg"`. */
+/** The display name a city slug becomes: `"blacksburg"` -> `"Blacksburg"`.
+ * Used as a new source's name, so the name never exceeds the API's.
+ */
 export function cityName(slug: string): string {
 	return slug
 		.split('-')
 		.filter(Boolean)
 		.map((part) => part[0].toUpperCase() + part.slice(1))
 		.join(' ');
+}
+
+/**
+ * The setup card's link-or-city input into the city slug it stores: a full
+ * allevents.in link gives the first path segment (`https://allevents.in/
+ * blacksburg/all?ref=…` -> `blacksburg`), anything else is slugged whole
+ * (the user typed a city, so `"Blacksburg, Virginia"` -> `blacksburg`).
+ * The slug is the source's identity, so the answer is either a slug or a
+ * typed reason, never a guess.
+ */
+export function cityFromInput(value: string): { city: string } | { error: string } {
+	const trimmed = value.trim();
+	if (!trimmed) return { error: 'Paste the city link, or type the city.' };
+	if (/^(?:https?:)?\/\//i.test(trimmed)) {
+		// A pasted protocol-relative link ("//allevents.in/…") gets a scheme.
+		const asUrl = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed;
+		const parts = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:www\.)?([^/?#:]*)?(\S*)/i.exec(asUrl);
+		const host = parts?.[1]?.toLowerCase() ?? '';
+		if (!host || !(host === 'allevents.in' || host.endsWith('.allevents.in'))) {
+			return { error: 'That link is not an allevents.in city page.' };
+		}
+		const city = parts?.[2]
+			.replace(/^\/+/, '')
+			.split('/')[0]
+			?.toLowerCase();
+		if (!city || !/^[a-z0-9][a-z0-9-]*$/.test(city)) {
+			return { error: 'That link needs a city, like https://allevents.in/blacksburg.' };
+		}
+		if (city.length > 63) return { error: 'That city is too long.' };
+		// Dashes are not separators: "winston-salem" is one city.
+		return { city };
+	}
+	// A pasted host ("allevents.in/blacksburg", no scheme) is the same city
+	// page, not a city name: the city is the first path segment, whole.
+	if (/^(?:www\.)?(?:[a-z0-9-]+\.)?allevents\.in\//i.test(trimmed)) {
+		const city = citySlug(trimmed.split('/').slice(1).join('/') || '');
+		if (!city) return { error: 'That link needs a city, like https://allevents.in/blacksburg.' };
+		if (city.length > 63) return { error: 'That city is too long.' };
+		return { city };
+	}
+	const city = citySlug(trimmed.replace(/^\//, ''));
+	if (!city) return { error: 'Type the city, like blacksburg.' };
+	if (city.length > 63) return { error: 'That city is too long.' };
+	return { city };
 }
 
 export function statusLabel(source: Pick<Source, 'health' | 'last_run_status'>): string {

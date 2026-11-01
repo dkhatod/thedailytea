@@ -10,6 +10,9 @@ export type AddSubstackResponse = Schemas['AddSubstackResponse'];
 export type FetchNowResponse = Schemas['FetchNowResponse'];
 export type StarterSource = Schemas['StarterSourceResponse'];
 
+/** A loaded plugin from the catalog the worker writes; the setup card opens on one. */
+export type PluginOut = Schemas['PluginOut'];
+
 /** `GET /v1/jobs/{id}`: `status` is pending | running | succeeded | failed | dead. */
 export type JobStatus = Schemas['JobStatusResponse'];
 
@@ -42,6 +45,8 @@ export interface PaperOverview {
 	sources: Source[];
 	/** The starter catalog, offered as suggestions when adding a source. */
 	catalog: StarterSource[];
+	/** The loaded plugins; the setup card opens on one. */
+	plugins: PluginOut[];
 	job: JobStatus | null;
 	latest: EditionSummary | null;
 	error: string | null;

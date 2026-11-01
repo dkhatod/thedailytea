@@ -47,10 +47,11 @@ _HOURS = {"AM": 0, "PM": 12}
 def _parse_start(text: str | None, now: datetime) -> datetime | None:
     """'Fri, 06 Nov • 10:00 AM' or 'Fri, 13 Nov, 2026 - 07:00 PM' -> UTC.
 
-    The city home omits the year; the /all listing includes it. When absent,
-    take the current year; if that puts the event in the past, assume it
-    rolls into next year. A wrong guess costs one sort position, never a
-    wrong item id.
+    The city home omits the year; the /all listing includes it. An explicit
+    year is believed (a past date is a past event, and `select` drops it).
+    Without one, take the current year; if that puts the event in the past,
+    assume it rolls into next year (a recurring listing). A wrong guess costs
+    one sort position, never a wrong item id.
     """
     if not text:
         return None
@@ -60,11 +61,12 @@ def _parse_start(text: str | None, now: datetime) -> datetime | None:
         return None
     try:
         hour = int(m.group("h")) % 12 + _HOURS[m.group("am")]
-        year = int(m.group("year")) if m.group("year") else now.year
+        explicit = m.group("year") is not None
+        year = int(m.group("year")) if explicit else now.year
         starts = datetime(year, month, int(m.group("day")), hour, int(m.group("m")), tzinfo=UTC)
     except ValueError:
         return None
-    if starts < now - timedelta(days=1):
+    if not explicit and starts < now - timedelta(days=1):
         starts = starts.replace(year=starts.year + 1)
     return starts
 
@@ -151,6 +153,40 @@ def extract_events(html: str, now: datetime) -> list[Item]:
     return items
 
 
+# A listing date is the site's local wall-clock, stamped UTC here; the site
+# can sit hours behind us. So an event counts as over only once its start is
+# this far in the past: we may show an over event for a few hours, never drop
+# a live one.
+STALE_AFTER = timedelta(hours=12)
+
+
+def select(items: list[Item], window: str, limit: int, now: datetime) -> list[Item]:
+    """One fetch's output: the events that are not over, the window's events,
+    then the limit.
+
+    An over event is one whose parsed start is more than `STALE_AFTER` in the
+    past (the buffer covers the site's local time, see above). The `today`
+    window keeps the events whose start date is today. Items without a parsed
+    start are kept in `all` (a drifted date is not an excuse to drop the
+    event) and dropped in `today` (the window cannot be told). An empty
+    window is not an error: a quiet day is a normal answer.
+    """
+    def start_of(item: Item) -> str | None:
+        value = item["payload"].get("starts_at")
+        return value if isinstance(value, str) else None
+
+    cutoff = (now - STALE_AFTER).isoformat()
+    items = [i for i in items if (start := start_of(i)) is None or start >= cutoff]
+    if window == "today":
+        day = now.date()
+        items = [
+            i
+            for i in items
+            if (start := start_of(i)) is not None and start[:10] == day.isoformat()
+        ]
+    return items[:limit]
+
+
 async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     city = config.get("city")
     if not isinstance(city, str) or not city:
@@ -164,4 +200,10 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     items = extract_events(page.html, ctx.now())
     if not items:
         return TypedFailure("parse_error", "no event cards found")
-    return items
+    window = config.get("window")
+    if not isinstance(window, str) or window not in ("all", "today"):
+        window = "all"
+    limit = config.get("limit")
+    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+        limit = 50
+    return select(items, window, limit, ctx.now())

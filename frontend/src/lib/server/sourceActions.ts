@@ -7,49 +7,60 @@
  * worker (`POST /v1/sources/{id}/fetch`); "Remove" is a soft delete.
  */
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
-import { cityName, citySlug, detectSource, findStarter, type Detected } from '../paper/sources';
+import { cityFromInput, cityName, detectSource, findStarter, type Detected } from '../paper/sources';
 import type { AddSubstackResponse, FetchNowResponse, StarterSource } from '../paper/types';
 import { apiFetch, messageFor } from './api';
 
 type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
 
 export const sourceActions = {
+	/**
+	 * Creates the plugin source the setup card filled in: the link field gives
+	 * the city (parsed), the schema fields ride along. The verify fetch runs
+	 * server-side; a refused link answers with a typed reason and the card
+	 * keeps its drafts.
+	 */
+	setupSource: async (event: RequestEvent) => {
+		const form = await event.request.formData();
+		const pluginId = String(form.get('plugin_id') ?? '');
+		const typed = String(form.get('link') ?? '').trim();
+		const input = cityFromInput(typed);
+		if ('error' in input) {
+			return fail(422, {
+				action: 'setupSource' as const,
+				message: input.error,
+				link: typed
+			});
+		}
+		const city = input.city;
+		const config: Record<string, unknown> = { city };
+		for (const [key, value] of form.entries()) {
+			if (key === 'plugin_id' || key === 'link') continue;
+			if (typeof value !== 'string' || value === '') continue;
+			config[key] = /^\d+$/.test(value.trim()) ? Number(value) : value;
+		}
+		const result = await apiFetch<AddSubstackResponse>(event, '/v1/sources/plugin', {
+			method: 'POST',
+			body: { plugin_id: pluginId, config, name: cityName(city) }
+		});
+		if (!result.ok) {
+			if (result.status === 401) redirect(303, '/login');
+			return fail(result.status >= 500 ? 502 : result.status, {
+				action: 'setupSource' as const,
+				message: messageFor(result.code),
+				link: typed
+			});
+		}
+		return {
+			action: 'setupSource' as const,
+			added: result.data.name,
+			already: result.data.already_following
+		};
+	},
+
 	addSource: async (event: RequestEvent) => {
 		const form = await event.request.formData();
 		const typed = String(form.get('source') ?? '').trim();
-		// The AllEvents card posts its city field directly; everything else posts
-		// a link in `source`. The two shapes share one action and one error path.
-		const cardCity = form.has('city') ? String(form.get('city')).trim() : '';
-
-		if (cardCity) {
-			const city = citySlug(cardCity);
-			if (!city) {
-				return fail(422, {
-					action: 'addSource' as const,
-					message: 'Enter a city first.',
-					source: cardCity,
-					card: true
-				});
-			}
-			const result = await apiFetch<AddSubstackResponse>(event, '/v1/sources/plugin', {
-				method: 'POST',
-				body: { plugin_id: 'all_events', config: { city }, name: cityName(city) }
-			});
-			if (!result.ok) {
-				if (result.status === 401) redirect(303, '/login');
-				return fail(result.status >= 500 ? 502 : result.status, {
-					action: 'addSource' as const,
-					message: messageFor(result.code),
-					source: cardCity,
-					card: true
-				});
-			}
-			return {
-				action: 'addSource' as const,
-				added: result.data.name,
-				already: result.data.already_following
-			};
-		}
 
 		// A card from the starter catalog is followed by its feed. Anything else is
 		// a handle or a link, and the platform is read from it.
@@ -59,22 +70,18 @@ export const sourceActions = {
 		if ('error' in detected) {
 			return fail(422, { action: 'addSource' as const, message: detected.error, source: typed });
 		}
+		// A pasted allevents link opens the setup card prefilled, like the card's
+		// Add button does: one surface for the city and the options.
+		if (detected.kind === 'allevents') {
+			redirect(303, `/sources?setup=all_events&link=${encodeURIComponent(typed)}`);
+		}
 		const result =
-			detected.kind === 'allevents'
-				? await apiFetch<AddSubstackResponse>(event, '/v1/sources/plugin', {
+			detected.kind === 'feed'
+				? await apiFetch<AddSubstackResponse>(event, '/v1/sources/feed', {
 						method: 'POST',
-						body: {
-							plugin_id: 'all_events',
-							config: { city: detected.city },
-							name: cityName(detected.city)
-						}
+						body: { url: typed }
 					})
-				: detected.kind === 'feed'
-					? await apiFetch<AddSubstackResponse>(event, '/v1/sources/feed', {
-							method: 'POST',
-							body: { url: typed }
-						})
-					: await apiFetch<AddSubstackResponse>(event, '/v1/sources/substack', {
+				: await apiFetch<AddSubstackResponse>(event, '/v1/sources/substack', {
 							method: 'POST',
 							body: starter
 								? { handle_or_url: starter.feed_url, name: starter.name, verify: false }
