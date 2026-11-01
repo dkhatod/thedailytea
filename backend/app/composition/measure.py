@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from app.composition.page_contract import (
     BODY_PX,
@@ -151,8 +151,14 @@ def item_text(title: str | None, payload: Mapping[str, object]) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Role:
-    """The type a block prints, which is the type the composer measures."""
+    """The type a block prints, which is the type the composer measures.
 
+    `name` is the role's own key, so a role can say what it is without a caller
+    comparing object identity (design §15 T1). Two roles with the same name are
+    the same role; a constructed equal value still answers with its name.
+    """
+
+    name: str = field(default="story", compare=False)
     title_px: int = 22
     title_leading: float = 1.12
     plate_aspect: tuple[int, int] = LEAD_ASPECT
@@ -164,15 +170,22 @@ class Role:
 # The closed set of roles. `story` is the default a block falls back to.
 ROLES: dict[str, Role] = {
     "lead": Role(
+        name="lead",
         title_px=ROLE_TYPE_PX["lead"],
         title_leading=1.04,
         plate_aspect=FRONT_PLATE_ASPECT,
         kicker=True,
     ),
-    "story": Role(title_px=ROLE_TYPE_PX["story"]),
-    "brief": Role(title_px=ROLE_TYPE_PX["brief"], title_leading=1.2, deck=False, byline=False),
-    "rail": Role(title_px=ROLE_TYPE_PX["rail"], title_leading=1.2, deck=False, byline=False),
-    "panel": Role(title_px=ROLE_TYPE_PX["panel"], title_leading=1.2, deck=False, byline=False),
+    "story": Role(name="story", title_px=ROLE_TYPE_PX["story"]),
+    "brief": Role(
+        name="brief", title_px=ROLE_TYPE_PX["brief"], title_leading=1.2, deck=False, byline=False
+    ),
+    "rail": Role(
+        name="rail", title_px=ROLE_TYPE_PX["rail"], title_leading=1.2, deck=False, byline=False
+    ),
+    "panel": Role(
+        name="panel", title_px=ROLE_TYPE_PX["panel"], title_leading=1.2, deck=False, byline=False
+    ),
 }
 
 
@@ -183,11 +196,17 @@ def role_name(role: Role) -> str:
     renderer read the unit the composer measured instead of re-deriving it from
     an authored style that may not exist (the paper's opening block is a lead
     by position, not by authoring).
+
+    Name-keyed: a role that knows its name answers with it, and a role
+    constructed by hand is matched by value, so an equal role is never renamed
+    (`test_roles_are_name_keyed`).
     """
+    if ROLES.get(role.name) == role:
+        return role.name
     for name, known in ROLES.items():
-        if known is role:
+        if known == role:
             return name
-    return "story"
+    return role.name if role.name in ROLES else "story"
 
 
 def role_of(style: str | None, span: int) -> Role:

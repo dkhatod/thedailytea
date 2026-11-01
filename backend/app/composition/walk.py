@@ -354,7 +354,7 @@ def _place_story(
     for index, item in enumerate(block.items):
         # The lead is one item: the one that opens the paper. Its siblings in
         # the same block print as ordinary stories.
-        item_role = role if not (role is ROLES["lead"] and index > 0) else ROLES["story"]
+        item_role = role if not (role.name == ROLES["lead"].name and index > 0) else ROLES["story"]
         waiting = [part for part in deferred if part.block_key == block.key]
         if waiting:
             # The previous item in this block ran onto another page. A block
@@ -396,7 +396,7 @@ def _place_story(
                 if group_starts
                 and label_fits
                 and not page.section_label
-                and item_role in (ROLES["brief"], ROLES["rail"])
+                and item_role.name in (ROLES["brief"].name, ROLES["rail"].name)
                 else 0
             )
             part_span, part_rows = (span, rows) if cursor == 0 else (cont_span, cont_rows)

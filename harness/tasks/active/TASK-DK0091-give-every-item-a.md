@@ -4,7 +4,7 @@ title: "Give every item a shared facet view"
 owner: "Dhruv Khatod"
 branch: ""
 base: "2e91b710af4d737d344cea49e1fb4c0db19b0b3f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # looks T1 of docs/looks-and-arrangement-design.md §15
 created: "2026-11-01"
@@ -96,23 +96,68 @@ facets" is part of this task.
 
 ## Progress
 - 2026-11-01: task created from `docs/looks-and-arrangement-design.md` §15 T1.
+- 2026-11-01: `facets.py` (Art, Facets, one adapter per first-party type, a
+  generic adapter for the documented plugin keys) and `looks.py` (the six-entry
+  catalogue, the type defaults, the allowed sets, `resolve_look`). `ROLES` is
+  name-keyed: `Role.name` carries the key, and a hand-built role equal to a
+  known one answers with that name. `walk.py` compares `role.name`, not
+  identity.
+- 2026-11-01: `resolve_look` is **declared and tested but not wired**. The walk
+  still resolves a role, and no look has a measurer or a component until
+  TASK-DK0093, so adopting the registry now would change what an event block
+  prints (its type default is `agenda`) and break the byte-identical promise.
+  T3 replaces `role_of` with `resolve_look` when the four new looks exist.
+  Recorded here so a reviewer sees a deliberate seam, not dead code missed.
+- 2026-11-01: two cells of the §4.2 table deliberately do not invent text. An
+  article's subtitle is `payload.byline` else `payload.author` (the feed name
+  is not in the payload, and facets take no new input). A podcast badge is
+  `payload.badge`; "Ep 7" would be composed text. The long-read badge is
+  printed only when the item carries the `longform` tag.
+- 2026-11-01: ADR-0039 "Looks and facets" already existed and stays as it is;
+  the gated path has its ADR.
 
 ## Recall
+### 2026-11-01T19:51:22+00:00 layout: INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0091` appends one `### ` line per domain. -->
 
 ## Artifacts
 - ADR "Looks and facets" (drafted here, merged with the code)
 
 ## Claims
-<!-- Fill at READY_FOR_REVIEW. Kinds: command_ran | file_exists | gate_passed | criterion_met -->
-- none yet
+- kind: file_exists
+  claim: the facet view, its adapters and the look registry
+  evidence: backend/app/composition/facets.py, backend/app/composition/looks.py
+- kind: criterion_met
+  criterion: every facet string is a stored field or a substring of one
+  evidence: test_facets_are_views_of_stored_fields (seven payload shapes)
+- kind: criterion_met
+  criterion: a drifted payload yields empty facets and never raises
+  evidence: test_facets_ignore_drifted_payload, test_facets_ignore_a_naive_timestamp
+- kind: criterion_met
+  criterion: an event's when is starts_at, decided by itemtime
+  evidence: test_facets_when_uses_itemtime
+- kind: criterion_met
+  criterion: a legacy layout resolves the type default, and says chosen_by=type_default
+  evidence: test_legacy_layout_resolves_type_default
+- kind: criterion_met
+  criterion: ROLES is name-keyed; an equal constructed role is not renamed
+  evidence: test_roles_are_name_keyed
+- kind: criterion_met
+  criterion: no composed byte changed
+  evidence: test_in_brief_rail.py compares the solver's fixture with the
+    committed frontend/src/lib/server/fixtures/compact-brief-edition.json; it
+    passes unchanged, and nothing imports facets or looks from the compose path
+- kind: gate_passed
+  claim: make verify-fast
+  evidence: 904 passed, 6 skipped, 409 deselected; ruff, pyrefly, import-linter,
+    svelte-check, check and scrub clean
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:** not started
-- **Next action:** step 1 of the Plan
+- **Current state:** ready for review
+- **Next action:** TASK-DK0092 reads facets in the frontend look components
 - **PR:**
 - **Merge commit:**
 
