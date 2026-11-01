@@ -612,6 +612,136 @@
         }
       }
     },
+    "/v1/sources/{source_id}/tags": {
+      "put": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Put Source Tags",
+        "description": "Replace one source's channels (`feed.tags` matches them).\n\nA channel is a reader-named tag: `Tech` and `tech` are one channel, and a\nsection written either way routes to the source. Another user's source is\n404, never 403.",
+        "operationId": "put_source_tags_v1_sources__source_id__tags_put",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTagsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceTagsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sources/tags": {
+      "put": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Put Tags Bulk",
+        "description": "Add or remove one channel across many sources, in one request.\n\nAt 10,000 sources a per-source decision is unusable, so naming a channel\nonce and assigning it in bulk is the scale path. All-or-nothing: one\nsource the user cannot see makes the whole request 404.",
+        "operationId": "put_tags_bulk_v1_sources_tags_put",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignTagsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignTagsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sources/{source_id}/settings": {
       "get": {
         "tags": [
@@ -3593,6 +3723,56 @@
         ],
         "title": "AddSubstackRequest"
       },
+      "AssignTagsRequest": {
+        "properties": {
+          "source_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Source Ids"
+          },
+          "add": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "title": "Add"
+          },
+          "remove": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "title": "Remove"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_ids"
+        ],
+        "title": "AssignTagsRequest",
+        "description": "One channel added and/or removed across many sources, in one request."
+      },
+      "AssignTagsResponse": {
+        "properties": {
+          "updated": {
+            "type": "integer",
+            "title": "Updated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "updated"
+        ],
+        "title": "AssignTagsResponse"
+      },
       "EditionDetailResponse": {
         "properties": {
           "id": {
@@ -5217,6 +5397,22 @@
         ],
         "title": "SecretStatus"
       },
+      "SetTagsRequest": {
+        "properties": {
+          "tags": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "title": "Tags"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SetTagsRequest",
+        "description": "A source's channels, as the reader names them. Replaces the whole list."
+      },
       "SignupRequest": {
         "properties": {
           "username": {
@@ -5322,6 +5518,13 @@
             "type": "array",
             "title": "Tags"
           },
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Channels"
+          },
           "feed_url": {
             "anyOf": [
               {
@@ -5402,6 +5605,7 @@
           "name",
           "plugin_id",
           "tags",
+          "channels",
           "feed_url",
           "health",
           "last_run_status",
@@ -5434,6 +5638,13 @@
             "type": "array",
             "title": "Tags"
           },
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Channels"
+          },
           "health": {
             "type": "string",
             "title": "Health"
@@ -5462,12 +5673,35 @@
           "name",
           "plugin_id",
           "tags",
+          "channels",
           "health",
           "config_schema",
           "config",
           "secrets"
         ],
         "title": "SourceSettingsOut"
+      },
+      "SourceTagsOut": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "channels"
+        ],
+        "title": "SourceTagsOut"
       },
       "StarterSourceResponse": {
         "properties": {

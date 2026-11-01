@@ -169,6 +169,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sources/{source_id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Source Tags
+         * @description Replace one source's channels (`feed.tags` matches them).
+         *
+         *     A channel is a reader-named tag: `Tech` and `tech` are one channel, and a
+         *     section written either way routes to the source. Another user's source is
+         *     404, never 403.
+         */
+        put: operations["put_source_tags_v1_sources__source_id__tags_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Tags Bulk
+         * @description Add or remove one channel across many sources, in one request.
+         *
+         *     At 10,000 sources a per-source decision is unusable, so naming a channel
+         *     once and assigning it in bulk is the scale path. All-or-nothing: one
+         *     source the user cannot see makes the whole request 404.
+         */
+        put: operations["put_tags_bulk_v1_sources_tags_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sources/{source_id}/settings": {
         parameters: {
             query?: never;
@@ -873,6 +921,23 @@ export interface components {
              */
             verify: boolean;
         };
+        /**
+         * AssignTagsRequest
+         * @description One channel added and/or removed across many sources, in one request.
+         */
+        AssignTagsRequest: {
+            /** Source Ids */
+            source_ids: string[];
+            /** Add */
+            add?: string[];
+            /** Remove */
+            remove?: string[];
+        };
+        /** AssignTagsResponse */
+        AssignTagsResponse: {
+            /** Updated */
+            updated: number;
+        };
         /** EditionDetailResponse */
         EditionDetailResponse: {
             /** Id */
@@ -1489,6 +1554,14 @@ export interface components {
             /** Set */
             set: boolean;
         };
+        /**
+         * SetTagsRequest
+         * @description A source's channels, as the reader names them. Replaces the whole list.
+         */
+        SetTagsRequest: {
+            /** Tags */
+            tags?: string[];
+        };
         /** SignupRequest */
         SignupRequest: {
             /** Username */
@@ -1534,6 +1607,8 @@ export interface components {
             plugin_id: string;
             /** Tags */
             tags: string[];
+            /** Channels */
+            channels: string[];
             /** Feed Url */
             feed_url: string | null;
             /** Health */
@@ -1562,6 +1637,8 @@ export interface components {
             plugin_id: string;
             /** Tags */
             tags: string[];
+            /** Channels */
+            channels: string[];
             /** Health */
             health: string;
             /** Config Schema */
@@ -1576,6 +1653,16 @@ export interface components {
             secrets: {
                 [key: string]: components["schemas"]["SecretStatus"];
             };
+        };
+        /** SourceTagsOut */
+        SourceTagsOut: {
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Channels */
+            channels: string[];
         };
         /** StarterSourceResponse */
         StarterSourceResponse: {
@@ -2008,6 +2095,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AddSourceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_source_tags_v1_sources__source_id__tags_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTagsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceTagsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_tags_bulk_v1_sources_tags_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignTagsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignTagsResponse"];
                 };
             };
             /** @description Validation Error */
