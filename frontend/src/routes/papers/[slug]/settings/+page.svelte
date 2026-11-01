@@ -45,7 +45,7 @@
 		return String(section.pages ?? 1);
 	}
 
-	/** The channels the reader has named on any source: the section's choices. */
+	/** The tags the reader has set on any source: the section's choices. */
 	const vocabulary = $derived.by(() => {
 		const seen = new Map<string, string>();
 		for (const source of data.sources) {
@@ -57,8 +57,8 @@
 		return [...seen.values()].sort((a, b) => a.localeCompare(b));
 	});
 
-	/** Every channel offered to a section, plus any tag the saved feed names. */
-	function channelChoices(section: Section): string[] {
+	/** Every tag offered to a section, plus any tag the saved feed names. */
+	function tagChoices(section: Section): string[] {
 		const saved = section.feed?.tags ?? [];
 		const known = new Map(vocabulary.map((channel) => [channel.toLowerCase(), channel]));
 		for (const tag of saved) {
@@ -68,7 +68,7 @@
 		return [...known.values()];
 	}
 
-	function channelsOf(section: Section): string[] {
+	function tagsOf(section: Section): string[] {
 		return section.feed?.tags ?? [];
 	}
 
@@ -260,7 +260,7 @@
 					{coverage.silent.length}
 					{coverage.silent.length === 1 ? 'source is' : 'sources are'} in no section, so
 					{coverage.silent.length === 1 ? 'it' : 'they'} will not print. Give
-					{coverage.silent.length === 1 ? 'it' : 'them'} a channel on the
+					{coverage.silent.length === 1 ? 'it' : 'them'} a tag on the
 					<a class="underline" href="/sources">sources page</a>, or leave a section open to every
 					source.
 				</span>
@@ -359,46 +359,46 @@
 					</div>
 
 					<fieldset class="mt-3">
-						<legend class={labelClass}>Channels</legend>
+						<legend class={labelClass}>Tags</legend>
 						<p class="mt-1 text-xs text-neutral-600">
-							A channel prints every source you put in it. None chosen means every source.
+							A tag prints every source that carries it. None chosen means every source.
 							{describeReach(coverage.sections[index])}
 						</p>
 						<!-- The choices the page showed, so a tag it did not offer survives a save. -->
 						<input
 							type="hidden"
-							name="sections.{index}.channel_choices"
-							value={JSON.stringify(channelChoices(section))}
+							name="sections.{index}.tag_choices"
+							value={JSON.stringify(tagChoices(section))}
 						/>
 						<div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-							{#each channelChoices(section) as channel (channel)}
+							{#each tagChoices(section) as tag (tag)}
 								<label class="flex items-center gap-1.5 text-sm">
 									<input
 										type="checkbox"
-										name="sections.{index}.channels"
-										value={channel}
-										checked={channelsOf(section).some(
-											(tag) => tag.trim().toLowerCase() === channel.trim().toLowerCase()
+										name="sections.{index}.tags"
+										value={tag}
+										checked={tagsOf(section).some(
+											(one) => one.trim().toLowerCase() === tag.trim().toLowerCase()
 										)}
 										onchange={(event) => {
 											const box = event.currentTarget;
 											const tags = section.feed?.tags ?? [];
 											const rest = tags.filter(
-												(tag) => tag.trim().toLowerCase() !== channel.trim().toLowerCase()
+												(one) => one.trim().toLowerCase() !== tag.trim().toLowerCase()
 											);
 											section.feed = {
 												...(section.feed ?? {}),
-												tags: box.checked ? [...rest, channel] : rest
+												tags: box.checked ? [...rest, tag] : rest
 											};
 										}}
 										class="accent-neutral-900"
 									/>
-									{channel}
+									{tag}
 								</label>
 							{:else}
 								<p class="text-sm text-neutral-600">
-									No channels yet. Name one on the
-									<a class="underline" href="/sources">sources page</a> to group sources here.
+									No tags yet. Add one on a source in
+									<a class="underline" href="/sources">sources</a> to group sources here.
 								</p>
 							{/each}
 						</div>
@@ -407,8 +407,8 @@
 					<fieldset class="mt-3">
 						<legend class={labelClass}>Sources</legend>
 						<p class="mt-1 text-xs text-neutral-600">
-							A channel already groups sources. Pin one here only when it belongs on this page
-							and no channel says so.
+							A tag already groups sources. Pin one here only when it belongs on this page and
+							no tag says so.
 						</p>
 						<details class="mt-1.5" open={(section.feed?.aliases?.length ?? 0) > 0}>
 							<summary class="cursor-pointer text-sm underline">
@@ -423,7 +423,7 @@
 							<input
 								type="search"
 								class="{inputClass} mt-1.5"
-								placeholder="Search by name or channel"
+								placeholder="Search by name or tag"
 								aria-label="Search sources for section {index + 1}"
 								bind:value={queries[section.key]}
 							/>

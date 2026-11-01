@@ -130,6 +130,12 @@ Done means:
   scope: `docs/composer-design.md` §3.2 names it a later task, and every ranker
   must return structured reasons (hard invariant). The current slice keeps the
   reader in charge of routing.
+- 2026-11-01: Owner review. The channel vocabulary was confusing and the bulk
+  bar crowded the page, so the UI now says **tags**, sets them in one field on
+  the source card, and the sources search matches a tag. No bulk UI; the bulk
+  endpoint stays (tested, one request, unused by a surface). The tags are also
+  in the card's JSON document, so form and JSON cannot disagree, and typing a
+  tag marks the card as unsaved.
 
 ## Findings
 - A source's `substack` tag is a paper marker, not a channel. The channel API
@@ -139,6 +145,9 @@ Done means:
   round-trip.
 - A closed `<details>` returns no layout box, so an e2e must open the source
   disclosure before checking a box. That is the honest new interaction.
+- The card's JSON baseline must be the same document the textarea shows. When
+  only the config was in the baseline, adding tags made "changed JSON" always
+  true, so the no-JavaScript merge path was skipped and typed fields were lost.
 
 ## Recall
 ### 2026-11-01T17:13:13+00:00 api: INBOX, INBOX, INBOX, INBOX, INBOX
@@ -161,10 +170,10 @@ Done means:
   command: cd frontend && npx playwright test src/routes/sources/channels.e2e.ts src/routes/papers/settings.layout.e2e.ts
   result: pass (9 passed)
 - kind: criterion_met
-  criterion: a reader names a channel and assigns it to many sources in one request
-  evidence: PUT /v1/sources/tags; frontend/src/routes/sources/channels.e2e.ts
+  criterion: a reader sets a source's tags in one field, and the search finds a source by tag
+  evidence: frontend/src/routes/sources/tags.e2e.ts
 - kind: criterion_met
-  criterion: a section routes by channel, with a pin as the exception
+  criterion: a section routes by tag, with a pin as the exception
   evidence: applyLayoutForm writes feed.tags; coverage.sectionTakes matches the composer
 - kind: criterion_met
   criterion: coverage shows what reaches each section and what reaches none

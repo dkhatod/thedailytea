@@ -86,7 +86,7 @@ describe('applyLayoutForm', () => {
 		expect(latest.pages).toBe('dynamic');
 	});
 
-	it('writes chosen channels as the section feed tags', () => {
+	it('writes chosen tags as the section feed tags', () => {
 		const parsed = applyLayoutForm(
 			stored(),
 			presets,
@@ -95,20 +95,20 @@ describe('applyLayoutForm', () => {
 				'sections.0.title': 'Front',
 				'sections.0.pages': '1',
 				'sections.0.types': 'article',
-				'sections.0.channel_choices': JSON.stringify(['Tech', 'Local', 'news']),
-				'sections.0.channels': ['Tech', 'Local']
+				'sections.0.tag_choices': JSON.stringify(['Tech', 'Local', 'news']),
+				'sections.0.tags': ['Tech', 'Local']
 			})
 		);
 		expect(parsed.ok).toBe(true);
 		if (!parsed.ok) return;
-		// A channel is a tag; the composer matches it case-folded.
+		// A tag name is stored as-is; the composer matches it case-folded.
 		expect(parsed.layout.sections[0].feed).toEqual({
 			types: ['article'],
 			tags: ['Tech', 'Local']
 		});
 	});
 
-	it('drops the channels when the reader picks none, so every source prints', () => {
+	it('drops the tags when the reader picks none, so every source prints', () => {
 		const withChannels = stored();
 		withChannels.sections[0].feed = { tags: ['Tech'], types: ['article'] };
 		const parsed = applyLayoutForm(
@@ -119,7 +119,7 @@ describe('applyLayoutForm', () => {
 				'sections.0.title': 'Front',
 				'sections.0.pages': '1',
 				'sections.0.types': 'article',
-				'sections.0.channel_choices': JSON.stringify(['Tech'])
+				'sections.0.tag_choices': JSON.stringify(['Tech'])
 			})
 		);
 		expect(parsed.ok).toBe(true);
@@ -159,7 +159,7 @@ describe('applyLayoutForm', () => {
 				'sections.0.title': 'Front',
 				'sections.0.pages': '1',
 				'sections.0.types': 'article',
-				'sections.0.channel_choices': JSON.stringify(['Tech'])
+				'sections.0.tag_choices': JSON.stringify(['Tech'])
 			})
 		);
 		expect(parsed.ok).toBe(true);

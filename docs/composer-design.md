@@ -74,12 +74,16 @@ engine makes from it each morning.
 A source has an alias, tags, and a priority (reserved, not used by the MVP
 composer). Tags are the vocabulary the sections select with.
 
-A reader names a tag a **channel** and assigns it to sources on the sources
-page, one source or many at once (`PUT /v1/sources/{id}/tags`,
-`PUT /v1/sources/tags`; TASK-DK0102). The reader never types raw tag syntax in
-a section: a section offers the paper's channel names as a list. Channels are
-the routing primitive that survives thousands of sources, because a new source
-costs one classification instead of a per-section decision.
+The reader sets a source's tags in one field on its settings card
+(`PUT /v1/sources/{id}/tags`; TASK-DK0102). A section then offers the paper's
+own tag names as a list, so the reader never types raw tag syntax there. Tags
+are the routing primitive that survives thousands of sources: a new source
+costs one classification instead of a per-section decision. `PUT
+/v1/sources/tags` assigns one tag across many sources in one request; no
+surface uses it yet (TASK-DK0102 keeps the list free of bulk controls).
+
+The sources page searches by name, host and tag, so a tag is also how a reader
+finds a source again.
 
 A source also carries its **display preference** for media: `thumbnail` or
 `text`. This is a property of the channel, not of the story, so two blocks
@@ -101,11 +105,11 @@ selection rule.
 | `pages` | a fixed count, or `"dynamic"` for the last section only |
 | `blocks` | ordered list; order is priority (§3.3) |
 
-A section routes in two layers: by **channel** (its `feed.tags`), and by a
-**pinned alias** (`feed.aliases`) as the exception. A pin wins over a channel,
-and a section that names neither takes every source. The editor leads with
-channels and folds the source list behind "Individual sources", because a flat
-list is the control that stops working at scale.
+A section routes in two layers: by **tag** (its `feed.tags`), and by a **pinned
+alias** (`feed.aliases`) as the exception. A pin wins over a tag, and a section
+that names neither takes every source. The editor leads with tags and folds the
+source list behind "Individual sources", because a flat list is the control
+that stops working at scale.
 
 The editor also shows **coverage**: how many sources each section reaches, and
 which sources no section selects. At scale the failure mode is silence — a

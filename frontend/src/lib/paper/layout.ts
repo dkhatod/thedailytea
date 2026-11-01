@@ -163,24 +163,23 @@ export function applyLayoutForm(stored: Layout, presets: Record<string, Layout>,
 		const window = text(data, `sections.${index}.window`);
 		if (window) section.window = window;
 
-		// Sources, channels and kinds by name. A channel is a tag under the hood,
-		// but the reader picks it from the paper's own names and never types raw
-		// tag syntax (TASK-DK0102).
+		// Sources, tags and kinds by name. A section's tags are the paper's own
+		// tag names, chosen from the list the page offers (TASK-DK0102).
 		const aliases = data.getAll(`sections.${index}.sources`).map(String).filter(Boolean);
-		const channels = data.getAll(`sections.${index}.channels`).map(String).filter(Boolean);
+		const tags = data.getAll(`sections.${index}.tags`).map(String).filter(Boolean);
 		const types = data.getAll(`sections.${index}.types`).map(String).filter(Boolean);
 		const feed: Feed = { ...(section.feed ?? {}) };
 		delete feed.aliases;
 		if (aliases.length) feed.aliases = aliases;
-		// A section's tags are its channels. The page sends the names it offered,
-		// so a tag the page did not show (a hand-written layout) survives, while a
-		// channel the reader unchecked is gone.
-		const offered = offeredChannels(text(data, `sections.${index}.channel_choices`));
+		// The page sends the tag names it offered, so a tag the page did not show
+		// (a hand-written layout) survives, while a tag the reader unchecked is
+		// gone.
+		const offered = offeredTags(text(data, `sections.${index}.tag_choices`));
 		const kept = (section.feed?.tags ?? []).filter(
 			(tag) => !offered.has(tag.trim().toLowerCase())
 		);
 		delete feed.tags;
-		const nextTags = [...kept, ...channels];
+		const nextTags = [...kept, ...tags];
 		if (nextTags.length) feed.tags = nextTags;
 		delete feed.types;
 		if (types.length) feed.types = types;
@@ -198,8 +197,8 @@ export function applyLayoutForm(stored: Layout, presets: Record<string, Layout>,
 	return { ok: true, layout: { ...stored, sections } };
 }
 
-/** The channel names the page offered for a section, case-folded. */
-function offeredChannels(raw: string | null): Set<string> {
+/** The tag names the page offered for a section, case-folded. */
+function offeredTags(raw: string | null): Set<string> {
 	if (!raw) return new Set();
 	try {
 		const parsed: unknown = JSON.parse(raw);

@@ -39,24 +39,12 @@ import type { Actions, PageServerLoad } from '../home/$types';
 
 type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
 
-/** Every channel named on any source, once, sorted by name (case-folded). */
-function channelVocabulary(sources: Source[]): string[] {
-	const seen = new Map<string, string>();
-	for (const source of sources) {
-		for (const channel of source.channels ?? []) {
-			const key = channel.toLowerCase();
-			if (!seen.has(key)) seen.set(key, channel);
-		}
-	}
-	return [...seen.values()].sort((a, b) => a.localeCompare(b));
-}
-
 /**
- * A channel list from a form field. The card sends JSON (the chips are client
- * state); a no-JavaScript post may send one name per repeated field instead.
+ * The tags from the card's field. The card sends JSON (the input is client
+ * state); a no-JavaScript post may send one tag per repeated field instead.
  */
-function channelsFrom(form: FormData): string[] | null {
-	const raw = form.get('channels');
+function tagsFrom(form: FormData): string[] | null {
+	const raw = form.get('tags');
 	if (typeof raw === 'string') {
 		try {
 			const parsed: unknown = JSON.parse(raw);
@@ -66,7 +54,7 @@ function channelsFrom(form: FormData): string[] | null {
 		}
 		return null;
 	}
-	const repeated = form.getAll('channels').map(String);
+	const repeated = form.getAll('tags').map(String);
 	return repeated.length ? repeated : null;
 }
 
@@ -93,7 +81,6 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 		return {
 			paper: null,
 			sources: [],
-			channels: [],
 			catalog: [],
 			plugins: [],
 			job: null,
@@ -122,9 +109,6 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 	return {
 		paper,
 		sources: sources.ok ? sources.data : [],
-		// The channels the reader has named so far: the suggestions for the next
-		// one. A channel is a tag on a source; a section routes by it.
-		channels: channelVocabulary(sources.ok ? sources.data : []),
 		// Suggestions are a convenience: without them the field still takes a link.
 		catalog: catalog.ok ? catalog.data : [],
 		// The setup card opens on one; like the catalog, it is a convenience.
@@ -202,6 +186,13 @@ export const actions: Actions = {
 		// sends unchanged JSON, so its JSON-only fields still merge against the
 		// server-stored config and keep the read-merge path.
 		let update = directUpdateFromForm(form);
+		if (update !== null && !('error' in update)) {
+			// The JSON document carries the card's tags as well as the plugin
+			// config. The tags are written by their own endpoint below, so they
+			// must not reach the config column (the plugin schema refuses them).
+			const { tags: _tags, ...config } = update.config;
+			update = { ...update, config };
+		}
 		if (update === null) {
 			const current = await apiFetch<SourceSettings>(event, path);
 			if (!current.ok) {
@@ -238,10 +229,10 @@ export const actions: Actions = {
 				errors: result.errors ?? []
 			});
 		}
-		// The channels the reader set on the card. A channel is a tag; the
-		// section picker reads the same word (TASK-DK0102). The config saved
-		// already, so a refusal here must say so rather than look like a no-op.
-		const channels = channelsFrom(form);
+		// The tags the reader set on the card. A section prints the sources that
+		// carry a tag it names (TASK-DK0102). The config saved already, so a
+		// refusal here must say so rather than look like a no-op.
+		const channels = tagsFrom(form);
 		if (channels === null) {
 			return { action: 'save' as const, saved: true as const, settings: result.data };
 		}
@@ -254,7 +245,7 @@ export const actions: Actions = {
 			if (tags.status === 401) redirect(303, '/login');
 			return fail(400, {
 				action: 'save' as const,
-				message: `Settings saved, but the channels did not save: ${messageFor(tags.code)}`,
+				message: `Settings saved, but the tags did not save: ${messageFor(tags.code)}`,
 				errors: [] as FieldError[]
 			});
 		}
@@ -262,46 +253,6 @@ export const actions: Actions = {
 			action: 'save' as const,
 			saved: true as const,
 			settings: { ...result.data, channels: tags.data.channels }
-		};
-	},
-
-	/**
-	 * One channel across many sources (TASK-DK0102). At thousands of sources
-	 * the per-source route is unusable, so this is the scale path: select the
-	 * sources, name the channel once, one request.
-	 */
-	channels: async (event) => {
-		const form = await event.request.formData();
-		const ids = form.getAll('source_ids').map(String).filter(Boolean);
-		const channel = String(form.get('channel') ?? '').trim();
-		const remove = String(form.get('op') ?? 'add') === 'remove';
-		if (!ids.length) {
-			return fail(400, {
-				action: 'channels' as const,
-				message: 'Choose at least one source first.'
-			});
-		}
-		if (!channel) {
-			return fail(400, { action: 'channels' as const, message: 'Name a channel first.' });
-		}
-		const result = await apiFetch<{ updated: number }>(event, '/v1/sources/tags', {
-			method: 'PUT',
-			body: remove ? { source_ids: ids, remove: [channel] } : { source_ids: ids, add: [channel] }
-		});
-		if (!result.ok) {
-			if (result.status === 401) redirect(303, '/login');
-			return fail(result.status >= 500 ? 502 : result.status, {
-				action: 'channels' as const,
-				message: messageFor(result.code)
-			});
-		}
-		const count = result.data.updated;
-		return {
-			action: 'channels' as const,
-			saved: true as const,
-			message: remove
-				? `Removed "${channel}" from ${count} ${count === 1 ? 'source' : 'sources'}.`
-				: `Added "${channel}" to ${count} ${count === 1 ? 'source' : 'sources'}.`
 		};
 	},
 

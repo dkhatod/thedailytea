@@ -13,7 +13,6 @@
 
 	let {
 		settings,
-		knownChannels = [],
 		result = null,
 		action = '?/save',
 		closeHref,
@@ -21,8 +20,6 @@
 		onsaved
 	}: {
 		settings: SourceSettings;
-		/** Channels already named on this paper, offered as suggestions. */
-		knownChannels?: string[];
 		result?: { message?: string; errors?: FieldError[]; saved?: boolean } | null;
 		action?: string;
 		closeHref?: string;
@@ -41,13 +38,29 @@
 	const editable = $derived(fields.filter((field) => !field.readOnly));
 	const labels = $derived(Object.fromEntries(fields.map((field) => [field.name, field.label])));
 	const validate = $derived(settingsValidator(settings.config_schema, currentSettings.config));
-	const originalJson = $derived(pretty(configWithDefaults(fields, settings.config)));
+	// The baseline is the whole card document (config plus tags), so the
+	// no-JavaScript merge path still sees "unchanged JSON" when only a form
+	// field was typed.
+	const originalJson = $derived(jsonDocument(settings.config, settings.channels ?? []));
 	// Override derived state while editing; refreshed settings reset both views after a save.
 	let config = $derived<Config>({ ...currentSettings.config });
-	const jsonDisplay = (value: Config) => pretty(configWithDefaults(fields, value));
-	let jsonText = $derived(jsonDisplay(config));
+	/** The card's own settings that are not part of the plugin config. */
+	const TAGS_KEY = 'tags';
+	const pluginHasTags = $derived(fields.some((field) => field.name === TAGS_KEY));
+
+	/**
+	 * One JSON document for the whole card: the plugin config plus the card's own
+	 * settings (the tags). A setting the form can edit is representable here too,
+	 * so the two views never disagree.
+	 */
+	function jsonDocument(value: Config, tags: string[]): string {
+		const doc = configWithDefaults(fields, value);
+		return pretty(pluginHasTags ? doc : { ...doc, [TAGS_KEY]: tags });
+	}
+
 	let jsonInvalid = $state(false);
 	let jsonBaseline: Config = {};
+	let tagBaseline = '';
 	let secretInputs = $state<Record<string, string>>({});
 	let clearFlags = $state<Record<string, boolean>>({});
 	let replacing = $state<Record<string, boolean>>({});
@@ -58,34 +71,38 @@
 	let hydrated = $state(false);
 
 	/**
-	 * The reader's channels for this source, saved with the card (TASK-DK0102).
-	 * A channel is a tag the reader names; a section routes by the same word, so
-	 * this is the only place a source joins a section's group.
+	 * The reader's tags for this source, saved with the card (TASK-DK0102).
+	 * One plain field: a tag is a word, and a section prints the sources that
+	 * carry it. Commas separate several.
 	 */
-	let channels = $state<string[]>([...untrack(() => settings.channels ?? [])]);
-	let newChannel = $state('');
+	let tagField = $state(untrack(() => (settings.channels ?? []).join(', ')));
 
-	function sameChannel(one: string, other: string): boolean {
-		return one.trim().toLowerCase() === other.trim().toLowerCase();
-	}
-
-	function dropChannel(channel: string): void {
-		channels = channels.filter((one) => !sameChannel(one, channel));
-	}
-
-	function addChannel(): void {
-		const name = newChannel.trim();
-		if (!name || channels.some((one) => sameChannel(one, name))) {
-			newChannel = '';
-			return;
+	/** The field as tags: trimmed, blank parts dropped, case repeats dropped. */
+	function tagsFrom(field: string): string[] {
+		const out: string[] = [];
+		const seen = new Set<string>();
+		for (const part of field.split(',')) {
+			const tag = part.trim().replace(/\s+/g, ' ');
+			if (!tag) continue;
+			const key = tag.toLowerCase();
+			if (seen.has(key)) continue;
+			seen.add(key);
+			out.push(tag);
 		}
-		channels = [...channels, name];
-		newChannel = '';
+		return out;
 	}
+
+	/** The JSON view of the card: config plus tags, so both views agree. */
+	let jsonText = $derived(jsonDocument(config, tagsFrom(tagField)));
 	onMount(() => { hydrated = true; });
 
 	const liveErrors = $derived(jsonInvalid ? [] : validate(config));
-	const dirty = $derived(jsonInvalid || JSON.stringify(config) !== JSON.stringify(currentSettings.config) || Object.values(secretInputs).some(Boolean) || Object.values(clearFlags).some(Boolean));
+	// The tags field is part of this save, so typing one is an unsaved change.
+	const tagList = $derived(tagsFrom(tagField));
+	const tagsDiffer = $derived(
+		tagList.join('\u0000') !== (currentSettings.channels ?? []).join('\u0000')
+	);
+	const dirty = $derived(jsonInvalid || JSON.stringify(config) !== JSON.stringify(currentSettings.config) || tagsDiffer || Object.values(secretInputs).some(Boolean) || Object.values(clearFlags).some(Boolean));
 	const canSave = $derived(!jsonInvalid && liveErrors.length === 0);
 	const HEALTH: Record<string, { label: string; color: string }> = {
 		ok: { label: 'Healthy', color: '#54713f' },
@@ -106,19 +123,21 @@
 
 	function setField(field: FormField, raw: string | boolean) {
 		config = withValue(config, field, raw);
-		jsonText = jsonDisplay(config);
+		jsonText = jsonDocument(config, tagList);
 		jsonInvalid = false;
 	}
 
 	function showJson() {
 		if (jsonMode) return;
 		jsonBaseline = { ...config };
+		tagBaseline = tagField;
 		jsonMode = true;
 	}
 
 	function undoJson() {
 		config = { ...jsonBaseline };
-		jsonText = jsonDisplay(config);
+		tagField = tagBaseline;
+		jsonText = jsonDocument(config, tagList);
 		jsonInvalid = false;
 	}
 
@@ -128,7 +147,7 @@
 		const next = { ...config };
 		delete next[field.name];
 		config = next;
-		jsonText = jsonDisplay(config);
+		jsonText = jsonDocument(config, tagList);
 		jsonInvalid = false;
 	}
 
@@ -137,7 +156,19 @@
 		try {
 			const parsed: unknown = JSON.parse(text);
 			if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
-			const next = parsed as Config;
+			const document = { ...(parsed as Config) };
+			// The tags ride the same document, so editing them in JSON works too.
+			if (!pluginHasTags) {
+				const written = document[TAGS_KEY];
+				if (written !== undefined) {
+					if (!Array.isArray(written) || written.some((one) => typeof one !== 'string')) {
+						throw new Error();
+					}
+					tagField = written.join(', ');
+					delete document[TAGS_KEY];
+				}
+			}
+			const next = document;
 			// Displayed defaults are not new overrides. Keep omission until explicitly edited.
 			for (const field of fields) {
 				if (!(field.name in config) && field.default !== undefined && JSON.stringify(next[field.name]) === JSON.stringify(field.default)) delete next[field.name];
@@ -175,7 +206,7 @@
 					if (fresh) { currentSettings = fresh; if (!disposed) onsaved?.(fresh); }
 					jsonBaseline = { ...(fresh?.config ?? config) };
 					secretInputs = {}; clearFlags = {}; replacing = {};
-					if (fresh?.channels) channels = [...fresh.channels];
+					if (fresh?.channels) tagField = fresh.channels.join(', ');
 				}
 			} finally { saving = false; }
 		};
@@ -202,7 +233,7 @@
 		</div>
 	</header>
 
-	{#if identity.length || channels.length}
+	{#if identity.length || tagField.trim()}
 		<section class="identity-band" aria-label="Source identity">
 			{#each identity as field (field.name)}
 				<div class="property-row identity-row">
@@ -213,41 +244,18 @@
 			{/each}
 			<div class="property-row identity-row">
 				<PropertyIcon kind="tags" />
-				<span class="field-label">Channels</span>
-				<div class="channels">
-					{#each channels as channel (channel)}
-						<button
-							type="button"
-							class="tag-chip"
-							onclick={() => dropChannel(channel)}
-							aria-label={`Remove channel ${channel}`}
-							disabled={!hydrated}
-						>{channel} ×</button>
-					{/each}
-					<span class="channel-add">
-						<input
-							list={`${uid}-channels`}
-							bind:value={newChannel}
-							placeholder="Add a channel"
-							aria-label="New channel for this source"
-							maxlength="40"
-							disabled={!hydrated}
-							onkeydown={(event) => {
-								if (event.key === 'Enter') {
-									event.preventDefault();
-									addChannel();
-								}
-							}}
-						/>
-						<button type="button" onclick={addChannel} disabled={!hydrated || !newChannel.trim()}>
-							Add
-						</button>
-					</span>
-					<datalist id={`${uid}-channels`}>
-						{#each knownChannels as channel (channel)}<option value={channel}></option>{/each}
-					</datalist>
-					<!-- The card saves channels with its own save, so one click commits both. -->
-					<input type="hidden" name="channels" value={JSON.stringify(channels)} />
+				<label class="field-label" for={`${uid}-tags`}>Tags</label>
+				<div class="tags-field">
+					<input
+						id={`${uid}-tags`}
+						bind:value={tagField}
+						placeholder="e.g. Tech, Local"
+						maxlength="320"
+						disabled={!hydrated}
+						autocomplete="off"
+					/>
+					<!-- Saved with the card's own save, so one click commits both. -->
+					<input type="hidden" name="tags" value={JSON.stringify(tagsFrom(tagField))} />
 				</div>
 			</div>
 		</section>
@@ -344,13 +352,8 @@
 	.identity-row { min-height:29px; }
 	.field-label { min-width:0; color:var(--card-muted); font-size:12px; overflow-wrap:anywhere; }
 	.identity-value { min-width:0; overflow-wrap:anywhere; font:10.5px/1.7 ui-monospace,monospace; }
-	.channels { display:flex; gap:5px; flex-wrap:wrap; align-items:center; grid-column:2; }
-	.tag-chip { font-size:10px; padding:1px 6px; border:1px solid var(--card-edge); border-radius:3px; background:none; color:inherit; cursor:pointer; }
-	.tag-chip:hover:not(:disabled) { border-color:var(--ink); }
-	.channel-add { display:flex; gap:4px; align-items:center; }
-	.channel-add input { font-size:11px; padding:2px 5px; width:120px; border:1px solid var(--card-edge); border-radius:3px; background:none; color:inherit; }
-	.channel-add button { font-size:10px; padding:2px 6px; border:1px solid var(--card-edge); border-radius:3px; background:none; color:inherit; cursor:pointer; }
-	.channel-add button:disabled { opacity:.45; cursor:default; }
+	.tags-field { display:flex; align-items:center; min-width:0; }
+	.tags-field input { font-size:11.5px; padding:3px 6px; width:100%; max-width:260px; border:1px solid var(--card-edge); border-radius:3px; background:none; color:inherit; }
 	.card-body { max-height:60dvh; overflow-y:auto; }
 	.property-list { padding:7px 8px; } .property-list .property-row:hover { background:#eeeadb55; border-radius:4px; }
 	.value-cell { min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px; }
@@ -380,6 +383,6 @@
 	.footer-actions { display:flex; align-items:center; gap:6px; margin-left:auto; }
 	.cancel { color:var(--card-muted); font-size:12px; text-decoration:none; } .cancel:hover { text-decoration:underline; }
 	.save { padding:6px 10px; min-height:30px; border:1px solid var(--card-accent); border-radius:4px; background:var(--card-accent); color:var(--card-paper); font-size:12px; cursor:pointer; } .save:hover { background:#514025; } .save:disabled { opacity:.55; cursor:not-allowed; }
-	@media(max-width:420px) { .card-header { padding:11px 10px; } .plugin { display:none; } .property-row { grid-template-columns:14px minmax(0,108px) minmax(0,1fr); gap:6px; } .field-label { font-size:11px; } .identity-row { grid-template-columns:14px minmax(0,1fr); } .identity-value,.channels { grid-column:2; }  }
+	@media(max-width:420px) { .card-header { padding:11px 10px; } .plugin { display:none; } .property-row { grid-template-columns:14px minmax(0,108px) minmax(0,1fr); gap:6px; } .field-label { font-size:11px; } .identity-row { grid-template-columns:14px minmax(0,1fr); } .identity-value,.tags-field { grid-column:2; }  }
 	@media(forced-colors:active) { :global(input[type='checkbox']) { appearance:auto; } :global(input[type='checkbox'])::before { display:none; } }
 </style>

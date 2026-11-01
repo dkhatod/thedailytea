@@ -1,0 +1,100 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * Tags: how a paper says which sources print where (TASK-DK0102).
+ *
+ * A tag is a word on a source. A section prints the sources that carry a tag it
+ * names, so the same word on both sides is the whole contract. These cases
+ * prove it end to end: set a tag, find a source by it, and route a section by
+ * it. The API is `tests/fake-api.mjs`, which stores what is saved.
+ */
+const PROFILE = '00000000-0000-4000-8000-000000000001';
+const SOURCE = '30000000-0000-4000-8000-000000000001';
+
+test.beforeEach(async ({ context, request }) => {
+	await request.post('http://localhost:4180/__layout-reset', {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+	await request.put(`http://localhost:4180/v1/sources/${SOURCE}/tags`, {
+		headers: { cookie: 'tdt_session=e2e' },
+		data: { tags: [] }
+	});
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+});
+
+test('a source card takes tags in one field, beside the label', async ({ page }) => {
+	await page.goto(`/sources?settings=${SOURCE}`);
+	const card = page.getByRole('form', { name: /Settings test source/ });
+	const field = card.getByLabel('Tags');
+	await expect(field).toBeVisible();
+	// Beside its label on one line, not under it: same row, higher up.
+	const label = card.getByText('Tags', { exact: true });
+	const labelBox = await label.boundingBox();
+	const fieldBox = await field.boundingBox();
+	expect(fieldBox && labelBox && Math.abs(fieldBox.y - labelBox.y)).toBeLessThan(12);
+	expect(fieldBox!.x).toBeGreaterThan(labelBox!.x);
+
+	await field.fill('Tech, Local');
+	await card.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByText('Saved. Takes effect on the next generate.')).toBeVisible();
+
+	// The list shows the tags under the source's name.
+	await page.goto('/sources');
+	const row = page.locator('.row', { hasText: 'Settings test source' }).first();
+	await expect(row.locator('.tag-chip')).toHaveText(['Tech', 'Local']);
+});
+
+test('JSON mode shows the tags too, so both views agree', async ({ page }) => {
+	await page.goto(`/sources?settings=${SOURCE}`);
+	await page.getByRole('button', { name: '{ } JSON' }).click();
+	const editor = page.locator('textarea[name="config_json"]');
+	await expect(editor).toHaveValue(/"tags": \[\]/);
+
+	// Edit the tags as JSON and save: one document, one save.
+	const document = JSON.parse(await editor.inputValue());
+	await editor.fill(JSON.stringify({ ...document, tags: ['Jazz'] }, null, 2));
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByText('Saved. Takes effect on the next generate.')).toBeVisible();
+
+	// Back in the form view, the field the tags came from shows the same word.
+	await page.getByRole('button', { name: 'Form' }).click();
+	await expect(page.getByLabel('Tags')).toHaveValue('Jazz');
+});
+
+test('the source search finds a source by its tag', async ({ page }) => {
+	await page.request.put(`http://localhost:4180/v1/sources/${SOURCE}/tags`, {
+		headers: { cookie: 'tdt_session=e2e' },
+		data: { tags: ['Local'] }
+	});
+	await page.goto('/sources');
+	const search = page.getByLabel('Search your sources');
+	await search.fill('local');
+	await expect(page.locator('.row', { hasText: 'Settings test source' })).toHaveCount(1);
+	await expect(page.locator('.row', { hasText: 'Second test source' })).toHaveCount(0);
+});
+
+test('a section prints the sources that carry its tag', async ({ page }) => {
+	await page.request.put(`http://localhost:4180/v1/sources/${SOURCE}/tags`, {
+		headers: { cookie: 'tdt_session=e2e' },
+		data: { tags: ['Tech'] }
+	});
+	await page.goto(`/papers/${PROFILE}/settings`);
+
+	const first = page.getByTestId('section-card').first();
+	await first.getByRole('group', { name: 'Tags' }).getByRole('checkbox', { name: 'Tech' }).check();
+	await expect(first).toContainText('1 source');
+	await page.getByRole('button', { name: 'Save layout' }).click();
+	await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
+
+	await page.reload();
+	await expect(
+		page.getByTestId('section-card').first().getByRole('checkbox', { name: 'Tech' })
+	).toBeChecked();
+});
+
+test('a section that printed nothing says so, and spends no page on it', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/editions/2`);
+	await expect(page.getByRole('complementary', { name: 'Quiet sections' })).toContainText(
+		'Nothing else in this window.'
+	);
+});
