@@ -4,7 +4,7 @@ title: "Let the reader pick a look and a width"
 owner: "Dhruv Khatod"
 branch: ""
 base: "2e91b710af4d737d344cea49e1fb4c0db19b0b3f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "layout"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0093", "TASK-DK0098"]        # looks, and the editor that saves the choice
 created: "2026-11-01"
@@ -84,6 +84,7 @@ This task is T4 of that design's main track.
 - 2026-11-01: task created from `docs/looks-and-arrangement-design.md` §15 T4.
 
 ## Recall
+### 2026-11-01T21:49:13+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0094` appends one `### ` line per domain. -->
 
 ## Artifacts

@@ -131,6 +131,47 @@ async def test_put_refuses_a_body_that_is_not_wrapped_in_a_layout(
     assert r.json()["code"] == "validation_error"
 
 
+async def test_block_look_round_trips(api: httpx.AsyncClient, users: list[str]) -> None:
+    """The reader's two keys survive save and read, and nothing eats them.
+
+    An unknown block key used to be refused, so this also guards the change
+    that lets `look` and `width` through at all.
+    """
+    paper = await _paper(api, users)
+    layout = _authored()
+    layout["sections"][0]["blocks"][0].update({"look": "row", "width": "half"})
+
+    r = await api.put(f"/v1/profiles/{paper}/layout", json={"layout": layout})
+    assert r.status_code == 200, r.text
+
+    stored = (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]
+    first = stored["sections"][0]["blocks"][0]
+    assert (first["look"], first["width"]) == ("row", "half")
+
+
+@pytest.mark.parametrize(
+    ("block", "field"),
+    [
+        ({"look": "hologram"}, "sections[0].blocks[0].look"),
+        ({"width": "enormous"}, "sections[0].blocks[0].width"),
+    ],
+)
+async def test_unknown_look_refused_on_save(
+    api: httpx.AsyncClient, users: list[str], block: dict[str, object], field: str
+) -> None:
+    """A value the composer cannot print is refused, and the paper is untouched."""
+    paper = await _paper(api, users)
+    before = (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]
+    bad = copy.deepcopy(before)
+    bad["sections"][0]["blocks"][0].update(block)
+
+    r = await api.put(f"/v1/profiles/{paper}/layout", json={"layout": bad})
+
+    assert r.status_code == 422, r.text
+    assert r.json()["errors"] == [{"field": field, "code": "bad_value"}]
+    assert (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"] == before
+
+
 async def test_another_users_paper_is_404(api: httpx.AsyncClient, users: list[str]) -> None:
     theirs = await _paper(api, users)
     await _paper(api, users)  # now signed in as someone else

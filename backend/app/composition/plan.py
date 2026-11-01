@@ -20,6 +20,7 @@ from app.composition.arrange import (
     candidates,
     honours_roles,
     score,
+    spans_with_widths,
 )
 from app.composition.measure import Measurer
 from app.composition.page_contract import (
@@ -268,7 +269,10 @@ def solve(
         best: tuple[int, int, int] | None = None
         best_walk: Walk | None = None
         best_name = "stack"
-        for candidate_index, (name, pattern) in enumerate(candidates(len(section.blocks))):
+        for candidate_index, (name, recipe) in enumerate(candidates(len(section.blocks))):
+            # The reader's width replaces the recipe's span for the blocks it
+            # pins; everything else about the candidate is unchanged.
+            pattern = spans_with_widths(section, recipe)
             if not honours_roles(section, pattern):
                 # A block authored as a brief or a rail keeps a narrow column: a
                 # rail is something beside a story, not a full-width band.

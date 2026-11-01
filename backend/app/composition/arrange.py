@@ -20,10 +20,12 @@ import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
+from app.composition.looks import LOOK_NAMES, resolve_look
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA, BlockItem
 from app.composition.page_contract import GRID_COLUMNS, STRIP_ROWS
 from app.composition.sheet import Margins, PageGeometry, Placement
 from app.composition.typography import TypeSpec
+from app.composition.widths import AUTOMATIC, WIDTHS, resolve_width
 
 # Weights, highest priority first (docs/composer-design.md §5). Each weight is
 # far larger than the largest possible value of every lower goal, so the order
@@ -71,6 +73,11 @@ class Block:
     items: tuple[BlockItem, ...] = ()
     media: str | None = None
     style: str | None = None
+    # The reader's own choices (design §2). `None` is a legacy layout, which
+    # means "the type default, fixed" for the look and "Automatic" for the
+    # width; `"auto"` is the reader choosing Automatic deliberately.
+    look: str | None = None
+    width: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +125,8 @@ class BlockSpec:
     max_items: int | None = None
     media: str | None = None
     style: str | None = None
+    look: str | None = None
+    width: str | None = None
 
 
 def blocks_of(section: Mapping[str, object], schema: int) -> tuple[BlockSpec, ...]:
@@ -140,6 +149,8 @@ def blocks_of(section: Mapping[str, object], schema: int) -> tuple[BlockSpec, ..
             selection = entry.get("selection")
             max_items = entry.get("max")
             style = entry.get("style")
+            look = entry.get("look")
+            width = entry.get("width")
             effective = selection if isinstance(selection, Mapping) else section
             media = effective.get("media")
             specs.append(
@@ -149,6 +160,10 @@ def blocks_of(section: Mapping[str, object], schema: int) -> tuple[BlockSpec, ..
                     max_items=max_items if isinstance(max_items, int) and max_items >= 0 else None,
                     media=media if isinstance(media, str) and media in PANEL_MEDIA else None,
                     style=style if isinstance(style, str) and style in BLOCK_STYLES else None,
+                    # A value outside the closed set prints as if it were absent:
+                    # the save path is where a bad one is refused.
+                    look=look if isinstance(look, str) and look in LOOK_NAMES else None,
+                    width=width if isinstance(width, str) and width in WIDTHS else None,
                 )
             )
         return tuple(specs)
@@ -254,8 +269,10 @@ def candidates(block_count: int) -> tuple[tuple[str, tuple[int, ...]], ...]:
 
 def honours_roles(section: Section, pattern: Sequence[int]) -> bool:
     """Whether an arrangement gives every block a span its role allows."""
+    pinned = any(block.width not in (None, AUTOMATIC) for block in section.blocks[:2])
     if (
         len(section.blocks) >= 2
+        and not pinned
         and section.blocks[0].items
         and section.blocks[0].style in (None, "lead")
         and section.blocks[1].items
@@ -264,12 +281,40 @@ def honours_roles(section: Section, pattern: Sequence[int]) -> bool:
     ):
         # A lead plus an authored rail is a layout promise, not a soft fill
         # preference. Otherwise (12,4) wins by pushing the rail toward the foot
-        # while leaving two-thirds of the page beside it empty.
+        # while leaving two-thirds of the page beside it empty. A reader who
+        # pins either width has overruled the promise, so it does not apply.
         return False
     for block, span in zip(section.blocks, pattern, strict=False):
         if block.style in ("brief", "rail") and span > RAIL_SPAN:
             return False
     return True
+
+
+def look_at(block: Block, span: int) -> str:
+    """The look a block prints at one span, before the walk prints it."""
+    return resolve_look(
+        span,
+        [item.item_type for item in block.items],
+        look=block.look,
+        style=block.style,
+        media=block.media,
+    ).look
+
+
+def spans_with_widths(section: Section, pattern: Sequence[int]) -> tuple[int, ...]:
+    """A recipe's spans with each block's reader width in place of the recipe's.
+
+    A width is a constraint, not a coordinate: the blocks the reader did not
+    pin keep the recipe's spans, and a narrower block leaves columns that the
+    next block takes when it fits (`sheet.Cursor.move_col`). The width is
+    resolved against the look the block would print at that span, and the walk
+    resolves the same pair again, so the two can never disagree.
+    """
+    spans: list[int] = []
+    for block, span in zip(section.blocks, pattern, strict=True):
+        resolved = resolve_width(block.width, look=look_at(block, span), style=block.style)
+        spans.append(span if resolved.span is None else resolved.span)
+    return tuple(spans)
 
 
 # --- The objective ---------------------------------------------------------

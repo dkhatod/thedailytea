@@ -144,7 +144,12 @@
             "from": 0,
             "to": 2
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "story",
+          "width": "auto",
+          "span": 8
+        }
       },
       "placement": {
         "sectionKey": "front",
@@ -203,7 +208,12 @@
             "from": 0,
             "to": 0
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "brief",
+          "width": "auto",
+          "span": 4
+        }
       },
       "placement": {
         "sectionKey": "front",
@@ -261,7 +271,12 @@
             "from": 0,
             "to": 0
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "brief",
+          "width": "auto",
+          "span": 4
+        }
       },
       "placement": {
         "sectionKey": "front",
@@ -319,7 +334,12 @@
             "from": 0,
             "to": 0
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "brief",
+          "width": "auto",
+          "span": 4
+        }
       },
       "placement": {
         "sectionKey": "front",
@@ -376,7 +396,12 @@
             "from": 3,
             "to": 3
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "story",
+          "width": "auto",
+          "span": 8
+        }
       },
       "placement": {
         "sectionKey": "front",
@@ -425,7 +450,12 @@
             "from": 0,
             "to": 1
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "story",
+          "width": "auto",
+          "span": 12
+        }
       },
       "placement": {
         "sectionKey": "latest",
@@ -474,7 +504,12 @@
             "from": 0,
             "to": 1
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "story",
+          "width": "auto",
+          "span": 12
+        }
       },
       "placement": {
         "sectionKey": "latest",
@@ -523,7 +558,12 @@
             "from": 0,
             "to": 1
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "story",
+          "width": "auto",
+          "span": 12
+        }
       },
       "placement": {
         "sectionKey": "latest",

@@ -173,7 +173,12 @@
         "aspect": [
           640,
           360
-        ]
+        ],
+        "presented_as": {
+          "look": "tile",
+          "width": "auto",
+          "span": 12
+        }
       },
       "placement": {
         "sectionKey": "watch",
@@ -243,7 +248,12 @@
         "aspect": [
           640,
           360
-        ]
+        ],
+        "presented_as": {
+          "look": "tile",
+          "width": "auto",
+          "span": 12
+        }
       },
       "placement": {
         "sectionKey": "watch",
@@ -313,7 +323,12 @@
         "aspect": [
           640,
           360
-        ]
+        ],
+        "presented_as": {
+          "look": "tile",
+          "width": "auto",
+          "span": 12
+        }
       },
       "placement": {
         "sectionKey": "watch",
@@ -383,7 +398,12 @@
         "aspect": [
           640,
           360
-        ]
+        ],
+        "presented_as": {
+          "look": "tile",
+          "width": "auto",
+          "span": 12
+        }
       },
       "placement": {
         "sectionKey": "watch",
@@ -449,6 +469,11 @@
           "place": null,
           "badge": null,
           "summary": "Two engineers walk the flood line of a city that keeps rebuilding."
+        },
+        "presented_as": {
+          "look": "row",
+          "width": "auto",
+          "span": 12
         }
       },
       "placement": {
@@ -515,6 +540,11 @@
           "place": null,
           "badge": null,
           "summary": "Before the stalls open, the square belongs to the sweepers."
+        },
+        "presented_as": {
+          "look": "row",
+          "width": "auto",
+          "span": 12
         }
       },
       "placement": {
@@ -581,6 +611,11 @@
           "place": null,
           "badge": null,
           "summary": "The train that stops where nobody gets on."
+        },
+        "presented_as": {
+          "look": "row",
+          "width": "auto",
+          "span": 12
         }
       },
       "placement": {
@@ -635,6 +670,11 @@
           "place": null,
           "badge": "Album",
           "summary": null
+        },
+        "presented_as": {
+          "look": "line",
+          "width": "auto",
+          "span": 12
         }
       },
       "placement": {
@@ -689,6 +729,11 @@
           "place": null,
           "badge": "Album",
           "summary": null
+        },
+        "presented_as": {
+          "look": "line",
+          "width": "auto",
+          "span": 12
         }
       },
       "placement": {
@@ -743,6 +788,11 @@
           "place": null,
           "badge": "Album",
           "summary": null
+        },
+        "presented_as": {
+          "look": "line",
+          "width": "auto",
+          "span": 12
         }
       },
       "placement": {
@@ -798,7 +848,12 @@
           "badge": null,
           "summary": null
         },
-        "day": "Sat 14 Nov"
+        "day": "Sat 14 Nov",
+        "presented_as": {
+          "look": "agenda",
+          "width": "auto",
+          "span": 12
+        }
       },
       "placement": {
         "sectionKey": "whatson",
@@ -852,6 +907,11 @@
           "place": "Rialto",
           "badge": null,
           "summary": null
+        },
+        "presented_as": {
+          "look": "agenda",
+          "width": "auto",
+          "span": 12
         }
       },
       "placement": {
@@ -907,7 +967,12 @@
           "badge": null,
           "summary": null
         },
-        "day": "Sun 15 Nov"
+        "day": "Sun 15 Nov",
+        "presented_as": {
+          "look": "agenda",
+          "width": "auto",
+          "span": 12
+        }
       },
       "placement": {
         "sectionKey": "whatson",
@@ -961,6 +1026,11 @@
           "place": "Quay 4",
           "badge": null,
           "summary": null
+        },
+        "presented_as": {
+          "look": "agenda",
+          "width": "auto",
+          "span": 12
         }
       },
       "placement": {

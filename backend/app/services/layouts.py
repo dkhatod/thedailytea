@@ -11,9 +11,11 @@ closed set, a window the pipeline cannot parse, a page budget past the
 edition ceiling, and a dynamic budget anywhere but the last section. A layout
 the composer can only half-read would print a page the reader never authored.
 
-**`look` and `width` are not accepted yet.** They arrive with TASK-DK0094 and
-their registry; an unknown key is refused, so the editor cannot save a key
-nothing reads.
+**`look` and `width` are the reader's, and closed sets** (design §2, §11;
+TASK-DK0094). Both are `"auto"` or a name from the catalogue the composer
+prints (`composition.looks`, `composition.widths`). A value outside the set is
+refused here, so it can never reach a page; the read path still falls back to
+Automatic for a layout that was hand-edited.
 """
 
 from __future__ import annotations
@@ -24,11 +26,13 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.composition.looks import LOOK_NAMES
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA
 from app.composition.page_bounds import EDITION_PAGES_MAX
 from app.composition.pipeline import window_delta
 from app.composition.sheet import PAGE_SIZES_MM, Margins, PageGeometry
 from app.composition.typography import FACE_FILES, TypeSpec
+from app.composition.widths import WIDTHS
 from app.core.errors import AppError
 from app.rankers import RANKERS
 from app.repositories.profiles import ProfileRepository
@@ -56,7 +60,7 @@ SECTION_KEYS = frozenset(
         "style",
     }
 )
-BLOCK_KEYS = frozenset({"key", "selection", "max", "style", "allow_archive"})
+BLOCK_KEYS = frozenset({"key", "selection", "max", "style", "allow_archive", "look", "width"})
 FEED_KEYS = frozenset({"aliases", "tags", "types"})
 BLOCK_SELECTION_KEYS = frozenset({"aliases", "tags", "types", "media"})
 TYPE_KEYS = frozenset(
@@ -65,6 +69,7 @@ TYPE_KEYS = frozenset(
 
 # A section's page budget, or this, for the last section only (design §13).
 DYNAMIC = "dynamic"
+
 
 # Bounds a reader can reach from the settings surface (docs/composer-extensibility.md §9).
 TITLE_MAX = 60
@@ -326,6 +331,8 @@ def _blocks(value: object, section_field: str, errors: list[dict[str, str]]) -> 
         _block_max(block.get("max"), f"{field}.max", errors)
         if block.get("style") is not None and block.get("style") not in BLOCK_STYLES:
             errors.append({"field": f"{field}.style", "code": "bad_value"})
+        _choice(block.get("look"), f"{field}.look", LOOK_NAMES, errors)
+        _choice(block.get("width"), f"{field}.width", WIDTHS, errors)
         _flag(block.get("allow_archive"), f"{field}.allow_archive", errors)
 
 
@@ -341,6 +348,19 @@ def _block_selection(value: object, field: str, errors: list[dict[str, str]]) ->
     media = value.get("media")
     if media is not None and media not in PANEL_MEDIA | {"any", "text"}:
         errors.append({"field": f"{field}.media", "code": "bad_value"})
+
+
+def _choice(
+    value: object, field: str, allowed: frozenset[str], errors: list[dict[str, str]]
+) -> None:
+    """A name from a closed set. Absent is legal: the default applies."""
+    if value is None:
+        return
+    if not isinstance(value, str):
+        errors.append({"field": field, "code": "type"})
+        return
+    if value not in allowed:
+        errors.append({"field": field, "code": "bad_value"})
 
 
 def _block_max(value: object, field: str, errors: list[dict[str, str]]) -> None:

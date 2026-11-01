@@ -26,7 +26,7 @@ from app.composition.look_measure import (
     tile_aspects,
     tile_caption_px,
 )
-from app.composition.looks import resolve_look
+from app.composition.looks import Resolution, resolve_look
 from app.composition.measure import (
     ROLES,
     BlockItem,
@@ -46,6 +46,7 @@ from app.composition.page_contract import (
 )
 from app.composition.sheet import PageGeometry, Paper, Part, Placement, letter_for
 from app.composition.typography import TypeSpec
+from app.composition.widths import AUTOMATIC, WidthResolution, resolve_width
 
 # What a brief block opens with, above its first entry: the department name in
 # the two rows the composer reserves there (docs/page-contract.md §6).
@@ -191,6 +192,24 @@ class Walk:
             if (placement.item_version_id, placement.block_key) != (item.item_version_id, block_key)
         ]
         self.stopped.discard((item.item_version_id, block_key))
+
+    def presented(self, start: int, facts: Mapping[str, Mapping[str, object]]) -> None:
+        """Freeze how each block was presented on the units it printed (T5).
+
+        `start` is `len(self.placed)` before the section was placed, and the
+        facts are keyed by block key. Stamping after the whole section, not per
+        block, covers a story whose tail printed on later pages: the drain path
+        adds units to the same block key. The facts are resolved here once, so a
+        past edition still says what the composer decided then.
+        """
+        for index in range(start, len(self.placed)):
+            placement = self.placed[index]
+            block_facts = facts.get(placement.block_key)
+            if block_facts is None:
+                continue
+            self.placed[index] = replace(
+                placement, display={**placement.display, "presented_as": dict(block_facts)}
+            )
 
     def print_unit(
         self,
@@ -672,6 +691,8 @@ def _walk_section(
         columns=walk.geometry.columns,
         gutter_px=walk.geometry.gutter_px,
     )
+    started_at = len(walk.placed)
+    presented: dict[str, Mapping[str, object]] = {}
     deferred: list[Part] = []
     for block_index, (block, authored_span) in enumerate(zip(section.blocks, pattern, strict=True)):
         if not block.items:
@@ -688,11 +709,16 @@ def _walk_section(
         resolved = resolve_look(
             span,
             [item.item_type for item in block.items],
-            look=getattr(block, "look", None),
+            look=block.look,
             style=style,
             media=block.media,
         )
         look = resolved.look
+        # What the reader asked for and what the rules allowed, resolved once.
+        # A role beat a width, or a look was too narrow, and `because` says
+        # which, so "Why here?" can print it without re-deciding.
+        width = resolve_width(block.width, look=look, style=style)
+        presented[block.key] = _presented(resolved, width, span)
         if look in ("line", "row", "agenda"):
             _place_entries(walk, block, section=section, span=span, look=look)
         elif look == "tile":
@@ -711,7 +737,29 @@ def _walk_section(
 
     if deferred:
         _drain_parts(walk, deferred, section=section)
+    walk.presented(started_at, presented)
     return walk
+
+
+def _presented(resolved: Resolution, width: WidthResolution, span: int) -> dict[str, object]:
+    """The frozen facts about how one block is presented (ADR-0040).
+
+    Two keys are always present: the look and the span the block printed at.
+    The rest appear only when a rule moved something, so a plain block stores
+    nothing it does not need.
+    """
+    facts: dict[str, object] = {
+        "look": resolved.look,
+        "width": width.width or AUTOMATIC,
+        "span": span,
+    }
+    if resolved.adjusted_from is not None:
+        facts["look_adjusted_from"] = resolved.adjusted_from
+    if resolved.because is not None:
+        facts["look_because"] = resolved.because
+    if width.because is not None:
+        facts["width_because"] = width.because
+    return facts
 
 
 def _fit_section(

@@ -627,7 +627,14 @@ class ComposeService:
                 )
                 assigned.add(ref.item_version_id)
             blocks.append(
-                Block(key=spec.key, items=tuple(taken), media=spec.media, style=spec.style)
+                Block(
+                    key=spec.key,
+                    items=tuple(taken),
+                    media=spec.media,
+                    style=spec.style,
+                    look=spec.look,
+                    width=spec.width,
+                )
             )
         return blocks
 

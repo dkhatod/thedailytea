@@ -102,6 +102,9 @@ LOOKS: Mapping[str, Look] = {
     ),
 }
 
+#: Every name a layout may hold: Automatic plus a catalogue entry.
+LOOK_NAMES = frozenset(LOOKS) | {"auto"}
+
 # The default look per item type (design §6). A type absent here prints as a
 # brief, which is what an unknown plugin type gets.
 DEFAULT_LOOKS: Mapping[str, str] = {
@@ -262,6 +265,7 @@ __all__ = [
     "FALLBACK_LOOK",
     "GENERIC_ALLOWED",
     "LOOKS",
+    "LOOK_NAMES",
     "Look",
     "Resolution",
     "allowed_looks",
