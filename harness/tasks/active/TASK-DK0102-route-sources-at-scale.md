@@ -130,6 +130,13 @@ Done means:
   scope: `docs/composer-design.md` §3.2 names it a later task, and every ranker
   must return structured reasons (hard invariant). The current slice keeps the
   reader in charge of routing.
+- 2026-11-01: Scale review of the tag vocabulary. A checkbox per tag is
+  O(tags) DOM per section, so a large vocabulary would hang the page. The
+  section now takes one comma-separated field with a datalist of the paper's
+  tags (autocomplete), and the source card offers the same list. `splitTags`
+  trims, collapses spaces and drops a case repeat, so one idea keeps one
+  spelling. A field absent from the form keeps the stored tags; a blank field
+  clears them.
 - 2026-11-01: Owner review. The channel vocabulary was confusing and the bulk
   bar crowded the page, so the UI now says **tags**, sets them in one field on
   the source card, and the sources search matches a tag. No bulk UI; the bulk
@@ -172,6 +179,9 @@ Done means:
 - kind: criterion_met
   criterion: a reader sets a source's tags in one field, and the search finds a source by tag
   evidence: frontend/src/routes/sources/tags.e2e.ts
+- kind: criterion_met
+  criterion: a section takes its tags in one autocompleting field, not a checkbox per tag
+  evidence: splitTags (layout.ts); data-testid section card field; tags.e2e.ts
 - kind: criterion_met
   criterion: a section routes by tag, with a pin as the exception
   evidence: applyLayoutForm writes feed.tags; coverage.sectionTakes matches the composer
