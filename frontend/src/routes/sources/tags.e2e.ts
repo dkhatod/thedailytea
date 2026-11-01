@@ -81,15 +81,15 @@ test('a section prints the sources that carry its tag', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
 
 	const first = page.getByTestId('section-card').first();
-	await first.getByRole('group', { name: 'Tags' }).getByRole('checkbox', { name: 'Tech' }).check();
+	// One field, with the paper's tags offered as you type: a checkbox per tag
+	// would not survive a large vocabulary.
+	await first.getByLabel('Section 1 tags').fill('Tech');
 	await expect(first).toContainText('1 source');
 	await page.getByRole('button', { name: 'Save layout' }).click();
 	await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
 
 	await page.reload();
-	await expect(
-		page.getByTestId('section-card').first().getByRole('checkbox', { name: 'Tech' })
-	).toBeChecked();
+	await expect(page.getByLabel('Section 1 tags')).toHaveValue('Tech');
 });
 
 test('a section that printed nothing says so, and spends no page on it', async ({ page }) => {

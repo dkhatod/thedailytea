@@ -97,6 +97,26 @@ function indexes(data: FormData, prefix: string, suffix: string): number[] {
 	return [...found].sort((a, b) => a - b);
 }
 
+/**
+ * Tags from one field, the same rule the source card uses: commas separate,
+ * space is trimmed, and a repeat that differs only in case is dropped. The
+ * first spelling wins, so the reader keeps the word they typed.
+ */
+export function splitTags(raw: unknown): string[] {
+	if (typeof raw !== 'string') return [];
+	const out: string[] = [];
+	const seen = new Set<string>();
+	for (const part of raw.split(',')) {
+		const tag = part.trim().replace(/\s+/g, ' ');
+		if (!tag) continue;
+		const key = tag.toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		out.push(tag);
+	}
+	return out;
+}
+
 export type Parsed =
 	| { ok: true; layout: Layout }
 	| { ok: false; message: string };
@@ -163,24 +183,18 @@ export function applyLayoutForm(stored: Layout, presets: Record<string, Layout>,
 		const window = text(data, `sections.${index}.window`);
 		if (window) section.window = window;
 
-		// Sources, tags and kinds by name. A section's tags are the paper's own
-		// tag names, chosen from the list the page offers (TASK-DK0102).
+		// Sources and kinds by name; tags as one field, comma-separated.
 		const aliases = data.getAll(`sections.${index}.sources`).map(String).filter(Boolean);
-		const tags = data.getAll(`sections.${index}.tags`).map(String).filter(Boolean);
+		// A field that is absent (an older form) keeps the stored tags; a field
+		// that is present as an empty string means the reader cleared them.
+		const tagsField = `sections.${index}.tags`;
+		const tags = data.has(tagsField) ? splitTags(data.get(tagsField)) : (section.feed?.tags ?? []);
 		const types = data.getAll(`sections.${index}.types`).map(String).filter(Boolean);
 		const feed: Feed = { ...(section.feed ?? {}) };
 		delete feed.aliases;
 		if (aliases.length) feed.aliases = aliases;
-		// The page sends the tag names it offered, so a tag the page did not show
-		// (a hand-written layout) survives, while a tag the reader unchecked is
-		// gone.
-		const offered = offeredTags(text(data, `sections.${index}.tag_choices`));
-		const kept = (section.feed?.tags ?? []).filter(
-			(tag) => !offered.has(tag.trim().toLowerCase())
-		);
 		delete feed.tags;
-		const nextTags = [...kept, ...tags];
-		if (nextTags.length) feed.tags = nextTags;
+		if (tags.length) feed.tags = tags;
 		delete feed.types;
 		if (types.length) feed.types = types;
 		section.feed = feed;
@@ -195,20 +209,6 @@ export function applyLayoutForm(stored: Layout, presets: Record<string, Layout>,
 	});
 
 	return { ok: true, layout: { ...stored, sections } };
-}
-
-/** The tag names the page offered for a section, case-folded. */
-function offeredTags(raw: string | null): Set<string> {
-	if (!raw) return new Set();
-	try {
-		const parsed: unknown = JSON.parse(raw);
-		if (!Array.isArray(parsed)) return new Set();
-		return new Set(
-			parsed.filter((one): one is string => typeof one === 'string').map((one) => one.trim().toLowerCase())
-		);
-	} catch {
-		return new Set();
-	}
 }
 
 /** A section's blocks, in the submitted order, merged by key. */

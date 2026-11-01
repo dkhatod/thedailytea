@@ -1,6 +1,6 @@
 # AGENTS.md — The Daily Tea
 
-A newspaper-style aggregator. Design: `docs/ARCHITECTURE.md`.
+A newspaper-style aggregator. Design considering scale: `docs/ARCHITECTURE.md`.
 
 - **Frontend work** (`frontend/`): read `frontend/AGENTS.md` first.
 - **Backend work** (`backend/`): read `backend/AGENTS.md` first.

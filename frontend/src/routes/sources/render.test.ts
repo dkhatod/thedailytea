@@ -42,6 +42,7 @@ function html(
 			data: {
 				paper: { id: PAPER, name: 'My Tea' },
 				sources,
+				tags: [],
 				catalog: CATALOG,
 				plugins: [],
 				job: null,

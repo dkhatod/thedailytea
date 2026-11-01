@@ -39,6 +39,18 @@ import type { Actions, PageServerLoad } from '../home/$types';
 
 type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
 
+/** Every tag on any source, once, sorted. */
+function tagsOf(sources: Source[]): string[] {
+	const seen = new Map<string, string>();
+	for (const source of sources) {
+		for (const tag of source.channels ?? []) {
+			const key = tag.toLowerCase();
+			if (!seen.has(key)) seen.set(key, tag);
+		}
+	}
+	return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
 /**
  * The tags from the card's field. The card sends JSON (the input is client
  * state); a no-JavaScript post may send one tag per repeated field instead.
@@ -81,6 +93,7 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 		return {
 			paper: null,
 			sources: [],
+			tags: [],
 			catalog: [],
 			plugins: [],
 			job: null,
@@ -109,6 +122,9 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 	return {
 		paper,
 		sources: sources.ok ? sources.data : [],
+		// The tags the paper already uses: offered while typing, so one idea keeps
+		// one spelling instead of growing a second vocabulary.
+		tags: tagsOf(sources.ok ? sources.data : []),
 		// Suggestions are a convenience: without them the field still takes a link.
 		catalog: catalog.ok ? catalog.data : [],
 		// The setup card opens on one; like the catalog, it is a convenience.

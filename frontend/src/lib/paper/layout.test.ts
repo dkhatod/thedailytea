@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyLayoutForm, describeLayoutFault, type Layout } from './layout';
+import { applyLayoutForm, describeLayoutFault, splitTags, type Layout } from './layout';
 
 const preset = (): Layout => ({
 	schema: 3,
@@ -86,6 +86,12 @@ describe('applyLayoutForm', () => {
 		expect(latest.pages).toBe('dynamic');
 	});
 
+	it('reads one tag field, splitting commas and dropping a case repeat', () => {
+		expect(splitTags('  Tech , tech ,Local,, ')).toEqual(['Tech', 'Local']);
+		expect(splitTags('  ')).toEqual([]);
+		expect(splitTags(null)).toEqual([]);
+	});
+
 	it('writes chosen tags as the section feed tags', () => {
 		const parsed = applyLayoutForm(
 			stored(),
@@ -95,8 +101,7 @@ describe('applyLayoutForm', () => {
 				'sections.0.title': 'Front',
 				'sections.0.pages': '1',
 				'sections.0.types': 'article',
-				'sections.0.tag_choices': JSON.stringify(['Tech', 'Local', 'news']),
-				'sections.0.tags': ['Tech', 'Local']
+				'sections.0.tags': 'Tech, Local'
 			})
 		);
 		expect(parsed.ok).toBe(true);
@@ -119,7 +124,7 @@ describe('applyLayoutForm', () => {
 				'sections.0.title': 'Front',
 				'sections.0.pages': '1',
 				'sections.0.types': 'article',
-				'sections.0.tag_choices': JSON.stringify(['Tech'])
+				'sections.0.tags': ''
 			})
 		);
 		expect(parsed.ok).toBe(true);
@@ -159,7 +164,7 @@ describe('applyLayoutForm', () => {
 				'sections.0.title': 'Front',
 				'sections.0.pages': '1',
 				'sections.0.types': 'article',
-				'sections.0.tag_choices': JSON.stringify(['Tech'])
+				'sections.0.tags': ''
 			})
 		);
 		expect(parsed.ok).toBe(true);

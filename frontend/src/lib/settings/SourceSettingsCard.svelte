@@ -13,6 +13,7 @@
 
 	let {
 		settings,
+		knownTags = [],
 		result = null,
 		action = '?/save',
 		closeHref,
@@ -20,6 +21,8 @@
 		onsaved
 	}: {
 		settings: SourceSettings;
+		/** Tags the paper already uses, offered while typing. */
+		knownTags?: string[];
 		result?: { message?: string; errors?: FieldError[]; saved?: boolean } | null;
 		action?: string;
 		closeHref?: string;
@@ -253,7 +256,11 @@
 						maxlength="320"
 						disabled={!hydrated}
 						autocomplete="off"
+						list={`${uid}-known-tags`}
 					/>
+					<datalist id={`${uid}-known-tags`}>
+						{#each knownTags as tag (tag)}<option value={tag}></option>{/each}
+					</datalist>
 					<!-- Saved with the card's own save, so one click commits both. -->
 					<input type="hidden" name="tags" value={JSON.stringify(tagsFrom(tagField))} />
 				</div>

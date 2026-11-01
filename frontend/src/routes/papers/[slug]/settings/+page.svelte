@@ -11,6 +11,7 @@
 		type Section
 	} from '../../../../lib/paper/layout';
 	import { coverageOf, describeReach } from '../../../../lib/paper/coverage';
+	import { splitTags } from '../../../../lib/paper/layout';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -57,19 +58,18 @@
 		return [...seen.values()].sort((a, b) => a.localeCompare(b));
 	});
 
-	/** Every tag offered to a section, plus any tag the saved feed names. */
-	function tagChoices(section: Section): string[] {
-		const saved = section.feed?.tags ?? [];
-		const known = new Map(vocabulary.map((channel) => [channel.toLowerCase(), channel]));
-		for (const tag of saved) {
-			const key = tag.trim().toLowerCase();
-			if (!known.has(key)) known.set(key, tag);
-		}
-		return [...known.values()];
+	/** A section's tags as one field: what the input shows and posts. */
+	function tagsFieldOf(section: Section): string {
+		return (section.feed?.tags ?? []).join(', ');
 	}
 
+	/** The committed tags shown as chips under the field. */
 	function tagsOf(section: Section): string[] {
 		return section.feed?.tags ?? [];
+	}
+
+	function setTags(section: Section, raw: string): void {
+		section.feed = { ...(section.feed ?? {}), tags: splitTags(raw) };
 	}
 
 	/** A per-section source search: at hundreds of sources a flat list is noise. */
@@ -246,6 +246,10 @@
 		</form>
 	</section>
 
+	<datalist id="paper-tags">
+		{#each vocabulary as tag (tag)}<option value={tag}></option>{/each}
+	</datalist>
+
 	<section aria-labelledby="layout" class="mt-10">
 		<h2 id="layout" class="border-b border-neutral-400 pb-1 text-xl font-bold">Layout</h2>
 		<p class="mt-2 text-sm text-neutral-700">
@@ -364,44 +368,24 @@
 							A tag prints every source that carries it. None chosen means every source.
 							{describeReach(coverage.sections[index])}
 						</p>
-						<!-- The choices the page showed, so a tag it did not offer survives a save. -->
-						<input
-							type="hidden"
-							name="sections.{index}.tag_choices"
-							value={JSON.stringify(tagChoices(section))}
-						/>
-						<div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-							{#each tagChoices(section) as tag (tag)}
-								<label class="flex items-center gap-1.5 text-sm">
-									<input
-										type="checkbox"
-										name="sections.{index}.tags"
-										value={tag}
-										checked={tagsOf(section).some(
-											(one) => one.trim().toLowerCase() === tag.trim().toLowerCase()
-										)}
-										onchange={(event) => {
-											const box = event.currentTarget;
-											const tags = section.feed?.tags ?? [];
-											const rest = tags.filter(
-												(one) => one.trim().toLowerCase() !== tag.trim().toLowerCase()
-											);
-											section.feed = {
-												...(section.feed ?? {}),
-												tags: box.checked ? [...rest, tag] : rest
-											};
-										}}
-										class="accent-neutral-900"
-									/>
-									{tag}
-								</label>
-							{:else}
-								<p class="text-sm text-neutral-600">
-									No tags yet. Add one on a source in
-									<a class="underline" href="/sources">sources</a> to group sources here.
-								</p>
+						<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+							{#each tagsOf(section) as tag (tag)}
+								<span class="rounded border border-neutral-400 px-1.5 text-xs">{tag}</span>
 							{/each}
 						</div>
+						<label class="mt-1.5 flex flex-col gap-1">
+							<span class="text-xs text-neutral-600">Separate tags with a comma.</span>
+							<input
+								class={inputClass}
+								name="sections.{index}.tags"
+								value={tagsFieldOf(section)}
+								list="paper-tags"
+								placeholder="e.g. Tech, Local"
+								autocomplete="off"
+								aria-label="Section {index + 1} tags"
+								oninput={(event) => setTags(section, event.currentTarget.value)}
+							/>
+						</label>
 					</fieldset>
 
 					<fieldset class="mt-3">

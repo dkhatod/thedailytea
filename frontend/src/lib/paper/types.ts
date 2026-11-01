@@ -43,6 +43,8 @@ export interface PaperOverview {
 	reveal?: SceneData | null;
 	paper: Paper | null;
 	sources: Source[];
+	/** Every tag the paper uses: what the tag fields offer as you type. */
+	tags: string[];
 	/** The starter catalog, offered as suggestions when adding a source. */
 	catalog: StarterSource[];
 	/** The loaded plugins; the setup card opens on one. */
