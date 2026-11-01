@@ -4,7 +4,7 @@ title: "The composer's extensibility, decided before code"
 owner: "Dhruv Khatod"
 branch: ""
 base: "02d5a31cef507690c97790f4f3e690bbfa2de9f8"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-30"
@@ -103,6 +103,15 @@ reasoning"). They are E1–E6 in `docs/composer-extensibility.md` §3:
   (TASK-DK0076). Rankers are being reworked in a later task, so promotion is
   defined against "the section's own ranker order", with `Ranked.score` as a
   tiebreak only.
+- 2026-11-01: planning finished in one pass. `docs/composer-extensibility.md`
+  written; the six open decisions answered (E1–E6); ADR-0038 to ADR-0042
+  drafted; the layout vocabulary reconciled across `composer-design.md`,
+  `layout-and-rendering.md` and `extension-seams.md`; six capability tasks and
+  the five looks tasks created. Two real bugs found while reading the code
+  (capture b75c22a0): `feed.types` is ignored and `feed.tags` compares tags
+  with the letters of a source name.
+- 2026-11-01: the owner accepted ADR-0038 to ADR-0042 and both design
+  documents. `docs/looks-and-arrangement-design.md` is accepted too.
 
 ## Artifacts
 

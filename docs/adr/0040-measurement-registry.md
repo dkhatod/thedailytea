@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted |
 | **Date** | 2026-11-01 |
 | **Deciders** | Dhruv Khatod |
 | **Related** | TASK-DK0097, TASK-DK0091; ADR-0039; `docs/composer-extensibility.md` §2 (findings 4–6), §7; `docs/page-contract.md` |

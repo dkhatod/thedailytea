@@ -1,13 +1,13 @@
 # Looks and arrangement: how every source prints, and who decides where
 
-> **Draft — not accepted.** Design document for review. When accepted it becomes
-> the source of truth for: item facets, the looks catalogue, look resolution,
-> the reader's arrangement controls, and the solver arrangement engine.
+> **Accepted 2026-11-01.** Source of truth for: item facets, the looks
+> catalogue, look resolution, the reader's arrangement controls, and the solver
+> arrangement engine.
 >
-> On acceptance it amends `docs/composer-design.md` §5.1 and §18 (the candidate
-> set), `docs/layout-and-rendering.md` §5 (the renderer registry becomes a look
+> Amends `docs/composer-design.md` §5.1 and §18 (the candidate set),
+> `docs/layout-and-rendering.md` §5 (the renderer registry becomes a look
 > registry) and `docs/paper-page-design.md` (media panels become the `tile`
-> look). Those files change with the ADRs below, not before.
+> look). Those files change with ADR-0039, not before.
 >
 > Related tasks: TASK-DK0075 (the extensibility decisions this plan answers in
 > part: decisions 1, 2 and 6, now `docs/composer-extensibility.md` §3 E1, E2 and

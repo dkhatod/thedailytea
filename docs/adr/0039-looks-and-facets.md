@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted |
 | **Date** | 2026-11-01 |
 | **Deciders** | Dhruv Khatod |
 | **Related** | TASK-DK0091, TASK-DK0092, TASK-DK0093, TASK-DK0094; ADR-0017, ADR-0038; `docs/looks-and-arrangement-design.md` §2–§8, §11, §18 (D1–D3); `docs/paper-page-design.md`; `docs/page-contract.md` |

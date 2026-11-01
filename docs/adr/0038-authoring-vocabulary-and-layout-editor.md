@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted |
 | **Date** | 2026-11-01 |
 | **Deciders** | Dhruv Khatod |
 | **Related** | TASK-DK0075, TASK-DK0096, TASK-DK0098; ADR-0013; `docs/composer-extensibility.md` §2, §3 (E1, E2); `docs/composer-design.md` §3, §13; `docs/layout-and-rendering.md` §1–§4, §10; `docs/extension-seams.md` §3 |
@@ -21,7 +21,7 @@ Three descriptions of a layout disagree:
   `cap`, `repeat`, `empty`).
 
 ADR-0013 proposed that `composer-design.md` supersede
-`layout-and-rendering.md` §1–§4 and §9. It is still *Proposed*, so the
+`layout-and-rendering.md` §1–§4 and §9. It has stayed *Proposed* since, so the
 amendment never happened.
 
 No reader can change a layout. Every paper gets the `front_page` preset at

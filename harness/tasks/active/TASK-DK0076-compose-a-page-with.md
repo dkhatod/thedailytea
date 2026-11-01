@@ -198,10 +198,10 @@ with reasoning"). They are recorded with their reasons in
 
 ## Blockers
 
-- TASK-DK0075 ADRs (authoring vocabulary, layout editor) are not accepted.
-- Design tasks T1 (facets, look registry), T3 (new looks) and T5 ("Why here?")
-  must land first: without Automatic looks the solver has only spans to vary.
-- The design doc is a draft until the owner accepts it.
+- ADRs 0038–0042 were accepted on 2026-11-01, so the design is no longer a
+  blocker. This task waits on TASK-DK0093 (new looks) and TASK-DK0095 ("Why
+  here?") landing first: without Automatic looks the solver has only spans to
+  vary.
 
 ## Terminal Status
 

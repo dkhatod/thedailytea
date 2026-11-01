@@ -1,9 +1,8 @@
 # Composer extensibility: what the reader can change, and in what order
 
-> **Draft — not accepted.** Design document for review. When accepted it becomes
-> the source of truth for: the composer's capability roadmap, the reader's
-> composer settings, holdover promotion, filler, density, and the measurement
-> registry. It is the design deliverable of TASK-DK0075.
+> **Accepted 2026-11-01.** Source of truth for: the composer's capability
+> roadmap, the reader's composer settings, holdover promotion, filler, density,
+> and the measurement registry. It is the design deliverable of TASK-DK0075.
 >
 > Item looks, block width and the solver are owned by
 > `docs/looks-and-arrangement-design.md`. This document refers to them and does
@@ -11,8 +10,8 @@
 >
 > ADRs: ADR-0038 (authoring vocabulary and the layout editor), ADR-0039 (looks
 > and facets), ADR-0040 (the measurement registry), ADR-0041 (spare space:
-> holdovers and filler), ADR-0042 (density is a look choice). All are
-> *Proposed*.
+> holdovers and filler), ADR-0042 (density is a look choice). All accepted
+> 2026-11-01.
 
 ## Contents
 
