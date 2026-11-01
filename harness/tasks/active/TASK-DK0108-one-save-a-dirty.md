@@ -67,6 +67,7 @@ them to a refresh without a warning, and cannot wipe a layout by accident.
 - <date>: <what happened, what was decided>
 
 ## Recall
+### 2026-11-01T23:15:26+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 

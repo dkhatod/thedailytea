@@ -30,8 +30,8 @@ test('shows the paper as sections and their blocks', async ({ page }) => {
 	await expect(page.getByLabel('Section 1 title')).toHaveValue('Front Page');
 	await expect(page.getByLabel('Section 2 title')).toHaveValue('Latest');
 	// The front page is two blocks: a lead and a rail of briefs.
-	await expect(page.getByLabel('lead most items')).toHaveValue('1');
-	await expect(page.getByLabel('brief most items')).toHaveValue('4');
+	await expect(page.getByLabel('Lead story items')).toHaveValue('1');
+	await expect(page.getByLabel('Brief items')).toHaveValue('4');
 });
 
 test('adds a section from the preset and gives the old last one a budget', async ({ page }) => {
@@ -101,15 +101,15 @@ test.describe('without JavaScript', () => {
 test('a block takes a look and a width, and the paper keeps them', async ({ page, request }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
 	// The reader shapes a block: a story printed as a list, across half a page.
-	await page.getByLabel('How lead prints').selectOption('line');
-	await page.getByLabel('lead width').selectOption('half');
+	await page.getByLabel('Lead story look').selectOption('line');
+	await page.getByLabel('Lead story width').selectOption('half');
 	await page.getByRole('button', { name: 'Save layout' }).click();
 	await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
 
 	// A reload shows the choice in the controls, not the old defaults.
 	await page.reload();
-	await expect(page.getByLabel('How lead prints')).toHaveValue('line');
-	await expect(page.getByLabel('lead width')).toHaveValue('half');
+	await expect(page.getByLabel('Lead story look')).toHaveValue('line');
+	await expect(page.getByLabel('Lead story width')).toHaveValue('half');
 
 	// And the choice is what the composer will read on the next edition.
 	const stored = await request.get(`http://localhost:4180/v1/profiles/${PROFILE}/layout`, {

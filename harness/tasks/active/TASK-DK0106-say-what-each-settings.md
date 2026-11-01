@@ -65,6 +65,8 @@ rule it switches and how many items it would add.
 - <date>: <what happened, what was decided>
 
 ## Recall
+### 2026-11-01T23:12:42+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
+### 2026-11-01T23:12:43+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 

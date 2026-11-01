@@ -13,6 +13,12 @@
 		type Section
 	} from '../../../../lib/paper/layout';
 	import { coverageOf, describeReach } from '../../../../lib/paper/coverage';
+	import {
+		blockTitle,
+		describeArchive,
+		summarizeBlock,
+		summarizeSection
+	} from '../../../../lib/paper/summary';
 	import { splitTags } from '../../../../lib/paper/layout';
 	import type { PageProps } from './$types';
 
@@ -327,9 +333,13 @@
 						</div>
 					</div>
 
+					<p class="section-summary mt-2" data-testid="section-summary">
+						{summarizeSection(section, coverage.sections[index])}
+					</p>
+
 					<div class="mt-3 grid gap-3 sm:grid-cols-2">
 						<label class="flex flex-col gap-1">
-							<span class={labelClass}>Pages</span>
+							<span class={labelClass}>Length</span>
 							<select
 								class={inputClass}
 								name="sections.{index}.pages"
@@ -342,14 +352,14 @@
 								{/each}
 								{#if index === sections.length - 1}
 									<option value={DYNAMIC} selected={pagesOf(section, index) === DYNAMIC}
-										>As needed</option
+										>As long as the items need</option
 									>
 								{/if}
 							</select>
 						</label>
 
 						<label class="flex flex-col gap-1">
-							<span class={labelClass}>Look back</span>
+							<span class={labelClass}>How far back</span>
 							<select
 								class={inputClass}
 								name="sections.{index}.window"
@@ -367,8 +377,8 @@
 					<fieldset class="mt-3">
 						<legend class={labelClass}>Tags</legend>
 						<p class="mt-1 text-xs text-(--pp-ink-3)">
-							A tag prints every source that carries it. None chosen means every source.
-							{describeReach(coverage.sections[index])}
+							Every source that carries one of these tags prints here. Leave it empty and every
+							source prints. {describeReach(coverage.sections[index])} reach this section.
 						</p>
 						<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
 							{#each tagsOf(section) as tag (tag)}
@@ -376,7 +386,7 @@
 							{/each}
 						</div>
 						<label class="mt-1.5 flex flex-col gap-1">
-							<span class="text-xs text-(--pp-ink-3)">Separate tags with a comma.</span>
+							<span class="text-xs text-(--pp-ink-3)">Separate tags with a comma, e.g. Tech, Local.</span>
 							<input
 								class={inputClass}
 								name="sections.{index}.tags"
@@ -393,8 +403,8 @@
 					<fieldset class="mt-3">
 						<legend class={labelClass}>Sources</legend>
 						<p class="mt-1 text-xs text-(--pp-ink-3)">
-							A tag already groups sources. Pin one here only when it belongs on this page and
-							no tag says so.
+							A tag already groups sources. Pin one only when it belongs on this page and no
+							tag says so.
 						</p>
 						<details class="mt-1.5" open={(section.feed?.aliases?.length ?? 0) > 0}>
 							<summary class="cursor-pointer text-sm underline">
@@ -436,7 +446,10 @@
 					</fieldset>
 
 					<fieldset class="mt-3">
-						<legend class={labelClass}>Kinds</legend>
+						<legend class={labelClass}>What prints</legend>
+						<p class="mt-1 text-xs text-(--pp-ink-3)">
+							Tick the kinds to keep. Nothing ticked prints every kind.
+						</p>
 						<div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
 							{#each kindChoices(section) as kind (kind.value)}
 								<label class="flex items-center gap-1.5 text-sm">
@@ -458,78 +471,99 @@
 							<p class={labelClass}>Blocks</p>
 							<ul class="mt-1.5 flex flex-col gap-2">
 								{#each blocksOf(section) as block, at (block.key)}
-									<li
-										class="flex flex-wrap items-center gap-2 settings-block text-sm"
-									>
-										<input type="hidden" name="sections.{index}.blocks.{at}.key" value={block.key} />
-										<span class="min-w-24 font-semibold capitalize">{block.style ?? 'story'}</span>
-										<label class="flex items-center gap-1.5">
-											Look
-											<select
-												name="sections.{index}.blocks.{at}.look"
-												value={block.look ?? 'auto'}
-												class="max-w-40 border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
-												title={LOOK_CHOICES.find((choice) => choice.value === (block.look ?? 'auto'))
-													?.hint}
-												aria-label="How {block.style ?? block.key} prints"
-											>
-												{#each LOOK_CHOICES as choice (choice.value)}
-													<option value={choice.value}>{choice.label}</option>
-												{/each}
-											</select>
-										</label>
-										<label class="flex items-center gap-1.5">
-											Width
-											<select
-												name="sections.{index}.blocks.{at}.width"
-												value={block.width ?? 'auto'}
-												class="border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
-												title={WIDTH_CHOICES.find((choice) => choice.value === (block.width ?? 'auto'))
-													?.hint}
-												aria-label="{block.style ?? block.key} width"
-											>
-												{#each WIDTH_CHOICES as choice (choice.value)}
-													<option value={choice.value}>{choice.label}</option>
-												{/each}
-											</select>
-										</label>
-										<label class="flex items-center gap-1.5">
-											Most items
-											<input
-												type="number"
-												min="1"
-												max="30"
-												name="sections.{index}.blocks.{at}.max"
-												value={block.max ?? 1}
-												class="w-16 border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
-												aria-label="{block.style ?? 'story'} most items"
-											/>
-										</label>
-										<label class="flex items-center gap-1.5">
+									<li class="settings-block text-sm">
+										<input
+											type="hidden"
+											name="sections.{index}.blocks.{at}.key"
+											value={block.key}
+										/>
+										<p class="block-summary" data-testid="block-summary">
+											<strong>{blockTitle(block)}</strong>
+											{#if blocksOf(section).length > 1}
+												{at + 1} of {blocksOf(section).length} ·
+											{/if}
+											{summarizeBlock(block)}
+										</p>
+										<div class="mt-1 flex flex-wrap items-center gap-2">
+											<label class="flex items-center gap-1.5">
+												Look
+												<select
+													name="sections.{index}.blocks.{at}.look"
+													value={block.look ?? 'auto'}
+													class="max-w-40 border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
+													title={LOOK_CHOICES.find(
+														(choice) => choice.value === (block.look ?? 'auto')
+													)?.hint}
+													aria-label="{blockTitle(block)} look"
+												>
+													{#each LOOK_CHOICES as choice (choice.value)}
+														<option value={choice.value}>{choice.label}</option>
+													{/each}
+												</select>
+											</label>
+											<label class="flex items-center gap-1.5">
+												Width
+												<select
+													name="sections.{index}.blocks.{at}.width"
+													value={block.width ?? 'auto'}
+													class="border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
+													title={WIDTH_CHOICES.find(
+														(choice) => choice.value === (block.width ?? 'auto')
+													)?.hint}
+													aria-label="{blockTitle(block)} width"
+												>
+													{#each WIDTH_CHOICES as choice (choice.value)}
+														<option value={choice.value}>{choice.label}</option>
+													{/each}
+												</select>
+											</label>
+											<label class="flex items-center gap-1.5">
+												Items
+												<input
+													type="number"
+													min="1"
+													max="30"
+													name="sections.{index}.blocks.{at}.max"
+													value={block.max ?? 1}
+													class="w-16 border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
+													aria-label="{blockTitle(block)} items"
+												/>
+											</label>
+											<span class="ml-auto flex gap-1">
+												<button
+													type="button"
+													class="rounded border border-(--pp-edge-2) px-2 py-0.5 disabled:opacity-40"
+													disabled={at === 0}
+													onclick={() => move(blocksOf(section), at, at - 1)}
+													aria-label="Move {blockTitle(block)} up">↑</button
+												>
+												<button
+													type="button"
+													class="rounded border border-(--pp-edge-2) px-2 py-0.5 disabled:opacity-40"
+													disabled={at === blocksOf(section).length - 1}
+													onclick={() => move(blocksOf(section), at, at + 1)}
+													aria-label="Move {blockTitle(block)} down">↓</button
+												>
+											</span>
+										</div>
+										<label class="mt-1.5 flex items-start gap-1.5 text-xs text-(--pp-ink-2)">
 											<input
 												type="checkbox"
 												name="sections.{index}.blocks.{at}.allow_archive"
 												checked={block.allow_archive ?? false}
-												class="accent-(--pp-coffee)"
+												class="mt-0.5 accent-(--pp-coffee)"
+												aria-describedby="archive-rule-{section.key}-{block.key}"
 											/>
-											Allow older stories
+											<span>
+												<span class="font-semibold">Also use the archive</span>
+												<span
+													id="archive-rule-{section.key}-{block.key}"
+													data-testid="archive-rule"
+												>
+													— {describeArchive(block, section.window)}
+												</span>
+											</span>
 										</label>
-										<span class="ml-auto flex gap-1">
-											<button
-												type="button"
-												class="rounded border border-(--pp-edge-2) px-2 py-0.5 disabled:opacity-40"
-												disabled={at === 0}
-												onclick={() => move(blocksOf(section), at, at - 1)}
-												aria-label="Move {block.style ?? block.key} up">↑</button
-											>
-											<button
-												type="button"
-												class="rounded border border-(--pp-edge-2) px-2 py-0.5 disabled:opacity-40"
-												disabled={at === blocksOf(section).length - 1}
-												onclick={() => move(blocksOf(section), at, at + 1)}
-												aria-label="Move {block.style ?? block.key} down">↓</button
-											>
-										</span>
 									</li>
 								{/each}
 							</ul>
@@ -614,6 +648,25 @@
 	.settings-block {
 		border-top: 1px solid var(--pp-edge-2);
 		padding-top: 0.5rem;
+	}
+
+	/* The sentence a reader can check without opening a control. */
+	.section-summary {
+		font-family: var(--font-body);
+		font-style: italic;
+		color: var(--pp-ink-2);
+	}
+
+	.block-summary {
+		color: var(--pp-ink-2);
+	}
+
+	.block-summary strong {
+		color: var(--pp-ink);
+		font-family: var(--font-ui);
+		font-size: 0.82rem;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
 	}
 
 	.settings-sheet :is(input, select) {
