@@ -6,7 +6,7 @@ branch: ""
 base: "fe31da9325901f1dc518a18bfb40ba2fc5bdeacf"        # HEAD sha at task creation; the gate diffs base..HEAD
 status: NOT_STARTED
 subproject: "layout"
-depends_on: ["TASK-DK0103"]
+depends_on: ["TASK-DK0103", "TASK-DK0109"]
 created: "2026-11-01"
 updated: "2026-11-01"
 ---

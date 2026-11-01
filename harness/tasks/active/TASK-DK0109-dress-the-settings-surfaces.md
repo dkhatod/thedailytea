@@ -6,7 +6,7 @@ branch: ""
 base: "bf96f0963873b68df9d356f1602b8b8cd5f9ff5d"        # HEAD sha at task creation; the gate diffs base..HEAD
 status: NOT_STARTED
 subproject: "layout"
-depends_on: ["TASK-DK0104"]
+depends_on: []
 created: "2026-11-01"
 updated: "2026-11-01"
 ---
@@ -65,7 +65,20 @@ no `system-ui`, no rounded shadowed inner card.
 3.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-01: owner confirmed the fix and asked for the design pass now, so
+  this runs before TASK-DK0104; DK0104 now depends on it.
+- 2026-11-01: the source card and setup card moved onto `--pp-*`; `system-ui`
+  is gone; bands and fields are `--pp-deep` / `--pp-paper`; the accent is
+  coffee, hover tea. The popup sits on `--pp-paper` with a 6px radius.
+- 2026-11-01: the paper settings page lost every `neutral-*` utility and its
+  grey panels. A section is a ruled block with a 3px ink rule on top; the page
+  sits on the paper ground with Playfair headings and Inter controls.
+- 2026-11-01: `design-system.test.ts` guards it: no `system-ui`, no hex colour
+  outside the semantic set, tokens for ground and ink.
+- 2026-11-01: measured the reported scroll jump: at 1024x600 on `/sources` the
+  scroll position and client width are identical before and after the popup
+  opens, so `SettingsPopup`'s lock holds. The jump is elsewhere; needs the page
+  and viewport.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
@@ -77,20 +90,32 @@ no `system-ui`, no rounded shadowed inner card.
 ## Claims
 <!-- Structured, verifiable assertions. Fill in at terminal status.
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
-- kind: command_ran
-  command: make verify-fast
-  result: pass
 - kind: file_exists
-  path: backend/app/plugins/rss.py
+  path: frontend/src/lib/settings/design-system.test.ts
+- kind: command_ran
+  command: npx vitest run
+  result: 106 files, 1033 tests passed
+- kind: command_ran
+  command: npx playwright test src/routes/sources/settings.e2e.ts
+    src/routes/sources/look-menu.e2e.ts src/routes/papers/settings.layout.e2e.ts
+  result: 28 passed
 - kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  criterion: the settings surfaces use the paper's ground, faces, rules and
+    accent, with no Tailwind greys, no second cream and no `system-ui`.
+  evidence: `design-system.test.ts`, plus before/after screenshots at 1024px.
+- **Not proved here:** dark theme, print, and 390px width.
+- **Open:** the reported scroll jump measured clean on `/sources`; needs the
+  page and viewport where it happens.
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:** NOT_STARTED; design recorded in ADR-0043 §Design.
+- **Current state:** first pass done for the two surfaces that ship today. The
+  look menu's select and button are still unstyled natives, and the block list
+  on the paper page is rebuilt by TASK-DK0104.
+- **Next action:** restyle `SourceLookMenu`'s controls inside TASK-DK0104, then
+  re-check both screenshots at 390px and in the dark theme.
 - **Next action:** step 1 of the Plan.
 - **PR:**
 - **Merge commit:**
