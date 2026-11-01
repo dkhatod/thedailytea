@@ -71,6 +71,7 @@
 		{:else}
 			<SourceManager
 				sources={data.sources}
+				channels={data.channels}
 				catalog={data.catalog}
 				plugins={data.plugins}
 				{form}

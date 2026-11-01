@@ -39,6 +39,37 @@ import type { Actions, PageServerLoad } from '../home/$types';
 
 type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
 
+/** Every channel named on any source, once, sorted by name (case-folded). */
+function channelVocabulary(sources: Source[]): string[] {
+	const seen = new Map<string, string>();
+	for (const source of sources) {
+		for (const channel of source.channels ?? []) {
+			const key = channel.toLowerCase();
+			if (!seen.has(key)) seen.set(key, channel);
+		}
+	}
+	return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * A channel list from a form field. The card sends JSON (the chips are client
+ * state); a no-JavaScript post may send one name per repeated field instead.
+ */
+function channelsFrom(form: FormData): string[] | null {
+	const raw = form.get('channels');
+	if (typeof raw === 'string') {
+		try {
+			const parsed: unknown = JSON.parse(raw);
+			if (Array.isArray(parsed)) return parsed.filter((one): one is string => typeof one === 'string');
+		} catch {
+			return null;
+		}
+		return null;
+	}
+	const repeated = form.getAll('channels').map(String);
+	return repeated.length ? repeated : null;
+}
+
 /** The user's default paper, or a redirect to /login when the session is gone. */
 async function defaultPaper(event: ApiEvent): Promise<Paper> {
 	const paper = await apiFetch<Paper>(event, '/v1/profiles/default');
@@ -62,6 +93,7 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 		return {
 			paper: null,
 			sources: [],
+			channels: [],
 			catalog: [],
 			plugins: [],
 			job: null,
@@ -90,6 +122,9 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 	return {
 		paper,
 		sources: sources.ok ? sources.data : [],
+		// The channels the reader has named so far: the suggestions for the next
+		// one. A channel is a tag on a source; a section routes by it.
+		channels: channelVocabulary(sources.ok ? sources.data : []),
 		// Suggestions are a convenience: without them the field still takes a link.
 		catalog: catalog.ok ? catalog.data : [],
 		// The setup card opens on one; like the catalog, it is a convenience.
@@ -203,7 +238,71 @@ export const actions: Actions = {
 				errors: result.errors ?? []
 			});
 		}
-		return { action: 'save' as const, saved: true as const, settings: result.data };
+		// The channels the reader set on the card. A channel is a tag; the
+		// section picker reads the same word (TASK-DK0102). The config saved
+		// already, so a refusal here must say so rather than look like a no-op.
+		const channels = channelsFrom(form);
+		if (channels === null) {
+			return { action: 'save' as const, saved: true as const, settings: result.data };
+		}
+		const tags = await apiFetch<{ channels: string[] }>(
+			event,
+			`/v1/sources/${encodeURIComponent(sourceId)}/tags`,
+			{ method: 'PUT', body: { tags: channels } }
+		);
+		if (!tags.ok) {
+			if (tags.status === 401) redirect(303, '/login');
+			return fail(400, {
+				action: 'save' as const,
+				message: `Settings saved, but the channels did not save: ${messageFor(tags.code)}`,
+				errors: [] as FieldError[]
+			});
+		}
+		return {
+			action: 'save' as const,
+			saved: true as const,
+			settings: { ...result.data, channels: tags.data.channels }
+		};
+	},
+
+	/**
+	 * One channel across many sources (TASK-DK0102). At thousands of sources
+	 * the per-source route is unusable, so this is the scale path: select the
+	 * sources, name the channel once, one request.
+	 */
+	channels: async (event) => {
+		const form = await event.request.formData();
+		const ids = form.getAll('source_ids').map(String).filter(Boolean);
+		const channel = String(form.get('channel') ?? '').trim();
+		const remove = String(form.get('op') ?? 'add') === 'remove';
+		if (!ids.length) {
+			return fail(400, {
+				action: 'channels' as const,
+				message: 'Choose at least one source first.'
+			});
+		}
+		if (!channel) {
+			return fail(400, { action: 'channels' as const, message: 'Name a channel first.' });
+		}
+		const result = await apiFetch<{ updated: number }>(event, '/v1/sources/tags', {
+			method: 'PUT',
+			body: remove ? { source_ids: ids, remove: [channel] } : { source_ids: ids, add: [channel] }
+		});
+		if (!result.ok) {
+			if (result.status === 401) redirect(303, '/login');
+			return fail(result.status >= 500 ? 502 : result.status, {
+				action: 'channels' as const,
+				message: messageFor(result.code)
+			});
+		}
+		const count = result.data.updated;
+		return {
+			action: 'channels' as const,
+			saved: true as const,
+			message: remove
+				? `Removed "${channel}" from ${count} ${count === 1 ? 'source' : 'sources'}.`
+				: `Added "${channel}" to ${count} ${count === 1 ? 'source' : 'sources'}.`
+		};
 	},
 
 	...sourceActions,

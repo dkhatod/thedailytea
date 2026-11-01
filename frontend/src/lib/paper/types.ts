@@ -43,6 +43,8 @@ export interface PaperOverview {
 	reveal?: SceneData | null;
 	paper: Paper | null;
 	sources: Source[];
+	/** Every channel named on a source: the suggestions for the next one. */
+	channels: string[];
 	/** The starter catalog, offered as suggestions when adding a source. */
 	catalog: StarterSource[];
 	/** The loaded plugins; the setup card opens on one. */

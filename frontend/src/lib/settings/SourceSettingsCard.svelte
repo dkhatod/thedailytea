@@ -3,7 +3,7 @@
 	import ConfigFieldRow from './ConfigFieldRow.svelte';
 	import SettingsPanels from './SettingsPanels.svelte';
 	import { intrinsicSize } from './settingsMotion';
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import PropertyIcon from './PropertyIcon.svelte';
 	import {
 		clearName, configWithDefaults, fieldName, formFields, secretName,
@@ -13,6 +13,7 @@
 
 	let {
 		settings,
+		knownChannels = [],
 		result = null,
 		action = '?/save',
 		closeHref,
@@ -20,6 +21,8 @@
 		onsaved
 	}: {
 		settings: SourceSettings;
+		/** Channels already named on this paper, offered as suggestions. */
+		knownChannels?: string[];
 		result?: { message?: string; errors?: FieldError[]; saved?: boolean } | null;
 		action?: string;
 		closeHref?: string;
@@ -53,6 +56,32 @@
 	let disposed = false;
 	onDestroy(() => { disposed = true; });
 	let hydrated = $state(false);
+
+	/**
+	 * The reader's channels for this source, saved with the card (TASK-DK0102).
+	 * A channel is a tag the reader names; a section routes by the same word, so
+	 * this is the only place a source joins a section's group.
+	 */
+	let channels = $state<string[]>([...untrack(() => settings.channels ?? [])]);
+	let newChannel = $state('');
+
+	function sameChannel(one: string, other: string): boolean {
+		return one.trim().toLowerCase() === other.trim().toLowerCase();
+	}
+
+	function dropChannel(channel: string): void {
+		channels = channels.filter((one) => !sameChannel(one, channel));
+	}
+
+	function addChannel(): void {
+		const name = newChannel.trim();
+		if (!name || channels.some((one) => sameChannel(one, name))) {
+			newChannel = '';
+			return;
+		}
+		channels = [...channels, name];
+		newChannel = '';
+	}
 	onMount(() => { hydrated = true; });
 
 	const liveErrors = $derived(jsonInvalid ? [] : validate(config));
@@ -146,6 +175,7 @@
 					if (fresh) { currentSettings = fresh; if (!disposed) onsaved?.(fresh); }
 					jsonBaseline = { ...(fresh?.config ?? config) };
 					secretInputs = {}; clearFlags = {}; replacing = {};
+					if (fresh?.channels) channels = [...fresh.channels];
 				}
 			} finally { saving = false; }
 		};
@@ -172,7 +202,7 @@
 		</div>
 	</header>
 
-	{#if identity.length || settings.tags.length}
+	{#if identity.length || channels.length}
 		<section class="identity-band" aria-label="Source identity">
 			{#each identity as field (field.name)}
 				<div class="property-row identity-row">
@@ -181,9 +211,45 @@
 					<span class="identity-value">{field.kind === 'secret' ? (currentSettings.secrets[field.name]?.set ? 'Stored' : 'Not set') : display(field) || '—'}</span>
 				</div>
 			{/each}
-			{#if settings.tags.length}
-				<div class="property-row identity-row"><PropertyIcon kind="tags" /><span class="field-label">Tags</span><span class="tags">{#each settings.tags as tag (tag)}<span>{tag}</span>{/each}</span></div>
-			{/if}
+			<div class="property-row identity-row">
+				<PropertyIcon kind="tags" />
+				<span class="field-label">Channels</span>
+				<div class="channels">
+					{#each channels as channel (channel)}
+						<button
+							type="button"
+							class="tag-chip"
+							onclick={() => dropChannel(channel)}
+							aria-label={`Remove channel ${channel}`}
+							disabled={!hydrated}
+						>{channel} ×</button>
+					{/each}
+					<span class="channel-add">
+						<input
+							list={`${uid}-channels`}
+							bind:value={newChannel}
+							placeholder="Add a channel"
+							aria-label="New channel for this source"
+							maxlength="40"
+							disabled={!hydrated}
+							onkeydown={(event) => {
+								if (event.key === 'Enter') {
+									event.preventDefault();
+									addChannel();
+								}
+							}}
+						/>
+						<button type="button" onclick={addChannel} disabled={!hydrated || !newChannel.trim()}>
+							Add
+						</button>
+					</span>
+					<datalist id={`${uid}-channels`}>
+						{#each knownChannels as channel (channel)}<option value={channel}></option>{/each}
+					</datalist>
+					<!-- The card saves channels with its own save, so one click commits both. -->
+					<input type="hidden" name="channels" value={JSON.stringify(channels)} />
+				</div>
+			</div>
 		</section>
 	{/if}
 
@@ -278,7 +344,13 @@
 	.identity-row { min-height:29px; }
 	.field-label { min-width:0; color:var(--card-muted); font-size:12px; overflow-wrap:anywhere; }
 	.identity-value { min-width:0; overflow-wrap:anywhere; font:10.5px/1.7 ui-monospace,monospace; }
-	.tags { display:flex; gap:5px; flex-wrap:wrap; } .tags span { font-size:10px; padding:0 5px; border:1px solid var(--card-edge); border-radius:3px; overflow-wrap:anywhere; max-width:100%; }
+	.channels { display:flex; gap:5px; flex-wrap:wrap; align-items:center; grid-column:2; }
+	.tag-chip { font-size:10px; padding:1px 6px; border:1px solid var(--card-edge); border-radius:3px; background:none; color:inherit; cursor:pointer; }
+	.tag-chip:hover:not(:disabled) { border-color:var(--ink); }
+	.channel-add { display:flex; gap:4px; align-items:center; }
+	.channel-add input { font-size:11px; padding:2px 5px; width:120px; border:1px solid var(--card-edge); border-radius:3px; background:none; color:inherit; }
+	.channel-add button { font-size:10px; padding:2px 6px; border:1px solid var(--card-edge); border-radius:3px; background:none; color:inherit; cursor:pointer; }
+	.channel-add button:disabled { opacity:.45; cursor:default; }
 	.card-body { max-height:60dvh; overflow-y:auto; }
 	.property-list { padding:7px 8px; } .property-list .property-row:hover { background:#eeeadb55; border-radius:4px; }
 	.value-cell { min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px; }
@@ -308,6 +380,6 @@
 	.footer-actions { display:flex; align-items:center; gap:6px; margin-left:auto; }
 	.cancel { color:var(--card-muted); font-size:12px; text-decoration:none; } .cancel:hover { text-decoration:underline; }
 	.save { padding:6px 10px; min-height:30px; border:1px solid var(--card-accent); border-radius:4px; background:var(--card-accent); color:var(--card-paper); font-size:12px; cursor:pointer; } .save:hover { background:#514025; } .save:disabled { opacity:.55; cursor:not-allowed; }
-	@media(max-width:420px) { .card-header { padding:11px 10px; } .plugin { display:none; } .property-row { grid-template-columns:14px minmax(0,108px) minmax(0,1fr); gap:6px; } .field-label { font-size:11px; } .identity-row { grid-template-columns:14px minmax(0,1fr); } .identity-value,.tags { grid-column:2; }  }
+	@media(max-width:420px) { .card-header { padding:11px 10px; } .plugin { display:none; } .property-row { grid-template-columns:14px minmax(0,108px) minmax(0,1fr); gap:6px; } .field-label { font-size:11px; } .identity-row { grid-template-columns:14px minmax(0,1fr); } .identity-value,.channels { grid-column:2; }  }
 	@media(forced-colors:active) { :global(input[type='checkbox']) { appearance:auto; } :global(input[type='checkbox'])::before { display:none; } }
 </style>

@@ -42,6 +42,7 @@ function html(
 			data: {
 				paper: { id: PAPER, name: 'My Tea' },
 				sources,
+				channels: [],
 				catalog: CATALOG,
 				plugins: [],
 				job: null,
@@ -59,6 +60,28 @@ function html(
 }
 
 describe('the sources overview', () => {
+	it('names a channel once and applies it to the sources you picked', () => {
+		const page = html(null, [SOURCE]);
+		// One form for many sources, and a checkbox that belongs to it by the
+		// HTML `form` attribute (so the per-row forms stay valid).
+		expect(page).toContain('?/channels');
+		expect(page).toContain('id="source-channels"');
+		expect(page).toContain('form="source-channels"');
+		expect(page).toContain('name="source_ids"');
+		expect(page).toContain('Add to selected');
+		// The form is above the list: the shape that scales to thousands.
+		expect(page.indexOf('?/channels')).toBeLessThan(
+			page.indexOf('Select Platformer for a channel')
+		);
+	});
+
+	it('shows the channels a source is already in', () => {
+		const page = html(null, [{ ...SOURCE, channels: ['Tech', 'Local'] }]);
+		expect(page).toContain('channel-chip');
+		expect(page).toContain('Tech');
+		expect(page).toContain('Local');
+	});
+
 	it('keeps source-management actions on Sources', () => {
 		const body = html(null);
 		for (const action of ['addSource', 'generate', 'logout']) {

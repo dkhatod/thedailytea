@@ -171,6 +171,7 @@
 			{#key popupSettings.id}
 				<SourceSettingsCard
 					settings={popupSettings}
+					knownChannels={data.channels}
 					action={`?settings=${encodeURIComponent(popupSettings.id)}&/save`}
 					result={saveResult}
 					closeHref="/sources"

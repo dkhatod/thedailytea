@@ -29,7 +29,7 @@ const settings: SourceSettings = {
 	}
 };
 
-const overview: PaperOverview = { paper: null, sources: [], catalog: [], plugins: [], job: null, latest: null, error: null };
+const overview: PaperOverview = { paper: null, sources: [], channels: [], catalog: [], plugins: [], job: null, latest: null, error: null };
 /** The card is a sources-route feature: `?settings=<id>` renders it server-side. */
 const html = () =>
 	render(HomePage, {

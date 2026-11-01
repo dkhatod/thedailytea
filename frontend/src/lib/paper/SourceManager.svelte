@@ -25,6 +25,7 @@
 	 */
 	let {
 		sources,
+		channels = [],
 		catalog,
 		plugins = [],
 		form,
@@ -36,6 +37,8 @@
 		onsettinghoverleave
 	}: {
 		sources: Source[];
+		/** Every channel named on this paper: the suggestions for the next one. */
+		channels?: string[];
 		catalog: StarterSource[];
 		/** The loaded plugins: each gets its own platform and setup card. */
 		plugins?: PluginOut[];
@@ -63,6 +66,17 @@
 	/** The source whose "Fetch now" is waiting for the worker. */
 	let fetching = $state<string | null>(null);
 	let removing = $state<string | null>(null);
+	/**
+	 * Channels: one name across many sources (TASK-DK0102). The checkboxes use
+	 * the HTML `form` attribute, so they belong to the one channel form above the
+	 * list without nesting inside the per-row fetch and remove forms.
+	 */
+	let selected = $state<string[]>([]);
+	let channelName = $state('');
+	const CHANNEL_FORM = 'source-channels';
+	function toggleAll(): void {
+		selected = selected.length === sources.length ? [] : sources.map((source) => source.id);
+	}
 	let creatorQuery = $state('');
 	let browseQuery = $state('');
 	let onlyAdded = $state(false);
@@ -333,6 +347,54 @@
 	{/if}
 
 	{#if sources.length}
+		<form
+			id={CHANNEL_FORM}
+			method="POST"
+			action={`${actionPath}?/channels`}
+			class="channel-bar"
+			aria-labelledby="channels-heading"
+			use:enhance={() => {
+				return async ({ result, update }) => {
+					await update({ reset: false });
+					if (result.type === 'success' || result.type === 'failure') selected = [];
+				};
+			}}
+		>
+			<h3 id="channels-heading">Channels</h3>
+			<p class="channel-help">
+				A channel groups sources. A section of your paper can print one channel. Choose sources
+				below, name the channel once, and it applies to all of them.
+			</p>
+			<div class="channel-controls">
+				<label class="channel-field">
+					<span class="lbl">Channel</span>
+					<input
+						name="channel"
+						list="channel-names"
+						placeholder="e.g. Tech"
+						maxlength="40"
+						autocomplete="off"
+						bind:value={channelName}
+					/>
+				</label>
+				<datalist id="channel-names">
+					{#each channels as channel (channel)}<option value={channel}></option>{/each}
+				</datalist>
+				<button class="btn small" name="op" value="add" disabled={!selected.length}>
+					Add to selected
+				</button>
+				<button class="btn small" name="op" value="remove" disabled={!selected.length}>
+					Remove from selected
+				</button>
+				<button type="button" class="link" onclick={toggleAll}>
+					{selected.length === sources.length ? 'Select none' : 'Select all'}
+				</button>
+				<span class="channel-count" role="status"
+					>{selected.length}
+					{selected.length === 1 ? 'source' : 'sources'} selected</span
+				>
+			</div>
+		</form>
 		{#if mounted}
 			<input
 				type="search"
@@ -358,9 +420,25 @@
 						{@const empty = emptyNote(source)}
 						{@const message = rowMessage?.id === source.id ? rowMessage : null}
 						<li class="row">
+							<input
+								type="checkbox"
+								form={CHANNEL_FORM}
+								name="source_ids"
+								value={source.id}
+								bind:group={selected}
+								class="pick"
+								aria-label={`Select ${source.name} for a channel`}
+							/>
 							<div class="who">
 								<strong class="name">{source.name}</strong>
 								<span class="host">{feedHost(source.feed_url)}</span>
+								{#if source.channels?.length}
+									<span class="channels">
+										{#each source.channels as channel (channel)}<span class="channel-chip"
+												>{channel}</span
+											>{/each}
+									</span>
+								{/if}
 							</div>
 							<span class="chip" data-health={source.health}>{statusLabel(source)}</span>
 							<p class="when">
@@ -881,6 +959,75 @@
 		rotate: 225deg;
 		translate: 0 2px;
 	}
+	/* Channels: one name across many sources, so the chips sit under the name. */
+	.channel-bar {
+		margin: 0 0 12px;
+		padding: 12px;
+		border: 1px solid var(--sm-line);
+		border-radius: 8px;
+		background: #fffdf8;
+	}
+	.channel-bar h3 {
+		margin: 0;
+		font: 700 15px/1.2 'Playfair Display', Georgia, serif;
+	}
+	.channel-help {
+		margin: 2px 0 8px;
+		font-size: 12px;
+		line-height: 1.45;
+		color: var(--sm-muted);
+	}
+	.channel-controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 8px;
+	}
+	.channel-field {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.channel-field input {
+		font-size: 13px;
+		padding: 4px 8px;
+		min-width: 140px;
+		border: 1px solid var(--sm-line);
+		border-radius: 5px;
+		background: #fff;
+		color: inherit;
+	}
+	.channel-count {
+		font-size: 11px;
+		color: var(--sm-muted);
+	}
+	.channel-bar .link {
+		font-size: 12px;
+		color: inherit;
+		text-decoration: underline;
+		background: none;
+		border: 0;
+		padding: 4px 0;
+		cursor: pointer;
+	}
+	.pick {
+		width: 16px;
+		height: 16px;
+		accent-color: #2a2118;
+	}
+	.channels {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-top: 3px;
+	}
+	.channel-chip {
+		font-size: 10px;
+		padding: 0 5px;
+		border: 1px solid #d9cdb9;
+		border-radius: 3px;
+		color: #5a4a35;
+	}
 	.c-name {
 		flex: 1;
 		font: 700 21px/1.1 'Playfair Display', Georgia, serif;
@@ -900,7 +1047,7 @@
 	.row {
 		position: relative;
 		display: grid;
-		grid-template-columns: minmax(0, 1.6fr) auto minmax(0, 1.2fr) auto;
+		grid-template-columns: auto minmax(0, 1.6fr) auto minmax(0, 1.2fr) auto;
 		gap: 4px 16px;
 		align-items: center;
 		padding: 12px 12px;
