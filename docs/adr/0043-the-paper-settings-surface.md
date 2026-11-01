@@ -115,6 +115,43 @@ paper previews in under a second and reports `ms` in the response so the page
 can degrade instead of guessing.
 - The layout form keeps its one save path. The outline edits the same draft.
 
+## Design: the settings surface is a page of the paper
+
+The review found a second problem beside the structure: the settings surfaces do
+not look like this product. The paper settings page is built from Tailwind
+`neutral-*` greys, and the source card carries its own mini palette
+(`#fffdf6`, `#eeeade`, `#f9f7ee`, accent `#665332`) and sets its text in
+`system-ui` at 11–13px. Neither uses `--paper`, `--rule`, `--accent`,
+`--font-body` or `--font-label`, and the card is a rounded, shadowed box — the
+SaaS card kit — on a product whose whole visual language is hairlines, small
+caps, and aged paper. That is why it reads as out of place.
+
+The decision, in five rules:
+
+1. **One ground.** Settings sits on the paper ground (`--paper`, `--paper-2`
+   for a raised band), inside one hairline `--rule` box. No inner card, no
+   second radius, no shadow except the sheet's own.
+2. **Two faces, no third.** Source Serif 4 (`--font-body`, `--font-headline`)
+   for anything a reader reads: section titles, sentences, values. Inter
+   (`--font-ui`) for control labels and numbers. `system-ui` disappears from
+   these surfaces.
+3. **Rules divide, fills do not.** A property is a rule-separated row, not a
+   pill. Section headers are small caps over a 1px `--rule` line. The vertical
+   rule between the outline and the page is the same rule as a column rule in
+   the paper.
+4. **One accent.** `--accent` (#7a2a18) marks the single primary action and the
+   chosen control. Everything else is ink, muted ink, or a rule. Semantic
+   colours (healthy / degraded / failed) keep their hues because they carry
+   meaning, not decoration.
+5. **Controls are drawn like the paper's furniture.** 0 radius, 1px `--rule`,
+   paper-highlight fill on focus, 30px minimum height for touch, a drawn square
+   checkbox with an ink tick. A label is small caps, not 11px bold sans.
+
+The bolder choice the brief already made is the aged paper and the blackletter
+masthead; borrowing that identity for settings is the point, not a template. The
+element allowed to be memorable is the drawn paper itself — everything around it
+stays quiet.
+
 ## Alternatives considered
 
 - **Card, one section at a time, no preview:** cheapest and fits a 520px

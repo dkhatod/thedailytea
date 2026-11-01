@@ -4,7 +4,7 @@ title: "Compose the unsaved draft as a preview"
 owner: "Dhruv Khatod"
 branch: ""
 base: "fe31da9325901f1dc518a18bfb40ba2fc5bdeacf"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"
 depends_on: ["TASK-DK0098"]
 created: "2026-11-01"
