@@ -1,35 +1,35 @@
 # Layout and rendering
 
-> Source of truth for: layout JSON schema, sections/pages/modules, presets,
-> renderer registry, print, sharing.
-
-A layout is JSON, validated by a versioned schema. The composer reads its
-selection fields and its page structure; the renderer reads its presentation
-fields.
+> Source of truth for: rendering, chrome, print, sharing, and the schema-2
+> migration. **Not** the authoring vocabulary: `docs/composer-design.md` §3 and
+> §13 own the layout shape, the block fields and the meaning of every key
+> (ADR-0038). This document refers there for structure.
+>
+> The layout schema in the code is 3. Schema 2 is a migration input only.
 
 ## 1. Structure
 
-``` text
-Paper
- └─ Section   (A, B, C …)   lettered, owns one selection rule and a fixed page count
-     └─ Page  (A1, A2 …)    fixed portrait geometry
-         └─ Module          a block: { style, span, cap, … }
-             └─ Slot        one item's position within a module
-```
+A paper is sections → blocks → placements. A section owns a selection rule and
+a page budget; a block owns what content it holds and, optionally, a role, a
+look and a width; a placement is one item on a page. The unit names, the fields
+and the rules are in `docs/composer-design.md` §3, §5.1 and §13.
 
-Layout order, DOM order and reading order are identical at every level. There
-is no dense packing and no free-form positioning.
+Three facts stay here, because they are rendering facts:
 
-- A **section** owns a selection rule (`feed`, `window`, `rank`, `cap`) and a
-  fixed `pages` array. Sections are the units the reader navigates by.
-- A **page** is a fixed portrait geometry. Pages do not reflow; they scale.
-- A **module** declares a `style` and a `span` on a 12-column grid, and a
-  `cap` on how many items it will hold. Position is fixed; size is dynamic
-  (see §3).
-- A **slot** is the placement of one item inside a module. The composer fills
-  slots in rank order.
+- **Layout order, DOM order and reading order are identical at every level.**
+- **A page is a fixed portrait geometry.** Pages do not reflow; they scale. The
+  grid is 12 columns scoped to a page, and a block's share of it is the
+  composer's choice (or the reader's width).
+- **There is no free-form positioning.** No block carries coordinates, and
+  nothing drags. Drawn page areas are a deferred, separate design.
 
 ### Schema 2, in full
+
+The two blocks below are kept only as the migration input on record. New
+layouts are schema 3 (`docs/composer-design.md` §13). Schema 2 had modules with
+a fixed position, a declared `span` and a closed `style`; the composer now
+decides the look and the width, so a module's `span` and `style` are dropped on
+migration.
 
 ```jsonc
 {
@@ -42,37 +42,7 @@ is no dense packing and no free-form positioning.
       "pages": [
         { "modules": [
           { "style": "lead",      "span": 8, "cap": 1 },
-          { "style": "pointer",   "span": 4, "cap": 8, "detail": "excerpt" },
-          { "style": "secondary", "span": 4, "cap": 1 },
-          { "style": "briefs",    "span": 4, "cap": 3 },
-          { "style": "weather",   "span": 4 }
-        ] }
-      ]
-    },
-    {
-      "key": "brief", "letter": "B", "title": "In Brief",
-      "selection": { "window": "24h", "rank": "newest_first", "cap": 60 },
-      "pages": [
-        { "modules": [ { "style": "brief-list", "span": 12, "cap": 20 } ] },
-        { "modules": [ { "style": "brief-list", "span": 12, "cap": 20 } ] },
-        { "modules": [ { "style": "brief-list", "span": 12, "cap": 20 } ] }
-      ]
-    },
-    {
-      "key": "long", "letter": "C", "title": "Worth the Time",
-      "selection": { "types": ["longform"], "window": "7d",
-                     "rank": "source_priority", "cap": 2 },
-      "pages": [
-        { "modules": [ { "style": "feature", "span": 12, "cap": 2 } ] }
-      ]
-    },
-    {
-      "key": "back", "letter": "D", "title": "The Back Page",
-      "selection": { "special": "back_page" },
-      "pages": [
-        { "modules": [
-          { "style": "left-out",   "span": 12, "cap": 10 },
-          { "style": "end-marker", "span": 12 }
+          { "style": "pointer",   "span": 4, "cap": 8, "detail": "excerpt" }
         ] }
       ]
     }
@@ -82,74 +52,56 @@ is no dense packing and no free-form positioning.
 
 ## 2. Fields
 
-**Section**
-- `key` — stable identifier, referenced by `edition_items.section_key`.
-- `letter` — display letter (A, B, C…). Stable per paper.
-- `title` — display name. Describes the reader's job, not the mechanism.
-- `selection` — the selection rule consumed by the composer. Fields:
-  `feed` (`aliases` / `tags` / `types`), `window`, `rank`, `cap`, `repeat`,
-  `empty`. Or `special: "back_page"` for a section that reads edition state
-  rather than the pool.
-- `pages` — a fixed array of pages, or a dynamic template (§3).
+Every field name and meaning is in `docs/composer-design.md` §3 (sections,
+blocks) and §13 (the schema-3 document). This section keeps only what a
+renderer reads and what a migration must know.
 
-**Page**
-- `modules` — an ordered array of module objects.
+**Renderer inputs, frozen with the edition**
+- `geometry` — the page grid: column width, gutter and page box.
+- `type_spec` — face, size, leading and page size (§7).
+- `display` on each placement — the resolved look and the item's facets.
 
-**Module**
-- `style` — one of the closed enum below.
-- `span` — 1 to 12. Modules in declared order fill the 12-column grid.
-- `cap` — the maximum number of items this module will hold.
-- `detail` — for `pointer` only: `"headline"` (dense) or `"excerpt"` (WSJ
-  style). Default `"headline"`.
-- `display` — renderer options, validated against each renderer's declared
-  option schema.
+**Schema-2 fields, migration input only**
+- Section: `key`, `letter`, `title`, `selection` (`feed`, `window`, `rank`,
+  `cap`, `repeat`, `empty`) or `special: "back_page"`, and `pages`.
+- Page: `modules`, an ordered array.
+- Module: `style` (the closed enum below), `span` 1–12, `cap`, `detail`, and
+  `display` options.
 
-**`style` is a closed enum (MVP):**
+**`style` in schema 2 was a closed enum:**
 
 `lead`, `secondary`, `feature`, `list`, `brief-list`, `briefs`, `grid`,
 `rows`, `compact`, `pointer`, `weather`, `left-out`, `end-marker`.
 
-An unknown `style` falls back to `list`. New styles are a core change; see
-`docs/extension-seams.md`. Plugin-supplied renderers remain deferred.
+That enum is gone. A block's `style` is now a **role** from the smaller set
+`lead`, `story`, `brief`, `rail`, `panel`, and how a block prints is its
+**look** (`docs/looks-and-arrangement-design.md` §5). See `docs/extension-seams.md`
+for why both sets stay closed.
 
 ## 3. Rules
 
-**Position is fixed. Size is dynamic.** A module always renders at its declared
-position on its page. How much vertical space it occupies depends on how many
-items it holds — a `brief-list` with a `cap` of 20 that contains 12 items takes
-only the space 12 items need.
+The authoritative rules are in `docs/composer-design.md` §5, §5.1, §8, §9 and
+in the enforced contract `docs/page-contract.md`. These remain here because a
+renderer depends on them:
 
-**Gaps flow down.** When a module is shorter than the space it could have used,
-the modules below it move up into the gap. Modules never grow to absorb a
-neighbor's shortfall. A module may render *smaller* than its slot; it may never
-render *larger* than its slot.
+**Reading order is layout order.** Nothing reorders a placement between the
+composer and the DOM.
 
-**The page must be full.** If the last row leaves a gap, the composer fills it
-with a declared filler (a brief, a quote, the weather, a stat). A composed page
-has no white space. This is the newspaper convention and also makes the
-"finite" guarantee visual.
+**A page never overflows.** The composer reserves the rows a placement needs
+and the component draws in that box. A short page runs to the bottom margin and
+is the advisory `page_fill`; it is not an error, and a page is not padded with
+white space by the renderer.
 
-**Page counts are fixed per section, with one exception.** A section declares
-`pages` as a fixed array. The composer fills those pages; it does not add or
-remove them. Underflow renders an empty state on the page (§6). **Only the last
-section in layout order may declare a dynamic template:**
+**Page counts.** A section's `pages` is what the reader asked for. The paper
+may grow to `EDITION_PAGES_MAX` (ADR-0019); only the last section may be
+dynamic. A non-last section that declares a dynamic budget is rejected.
 
-```json
-"pages": { "dynamic": true, "template": { "modules": [ … ] } }
-```
+**Layout migration.** Layouts migrate forward on read, in memory. Schema 1 had
+no pages, so its sections migrate to a dynamic budget and one block each.
+Schema 2 migrates as `docs/composer-design.md` §13 says.
 
-The template repeats as many times as the content requires. This is safe
-because nothing follows the last section — its growth cannot displace a page
-the reader has already learned. At most one section per paper may be dynamic.
-The composer rejects a layout where a non-last section declares a dynamic
-template.
-
-**Layout migration.** Layouts migrate forward on read, so a `schema: 1` layout
-renders after being upgraded in memory. Schema 1 had no page structure;
-migration places each schema-1 section's modules onto its own page, in order.
-
-**Unknown keys.** On save: rejected. The user is editing in this instance;
-errors are loud. On import: accepted, dropped, and reported, with the omitted
+**Unknown keys.** On save: rejected, and the user is editing in this instance,
+so errors are loud. On import: accepted, dropped and reported, with the omitted
 keys named in the response — a bundle from a newer instance must not fail.
 
 **Validation.** `profiles.layout_schema` is a generated column holding the
@@ -157,50 +109,25 @@ validated schema version; migrations run on read.
 
 ## 4. Presets
 
-Ship as layout files in `backend/app/layouts/presets/`. Each is a schema-2
-layout. Choosing a preset copies it into the paper, and from then on it is the
-user's own JSON.
+A preset is a schema-3 layout in `backend/app/core/papers.py`
+(`LAYOUT_PRESETS`). Choosing one copies it into the paper, and from then on it
+is the reader's own layout.
 
-| File | Pages | Sections | For |
-|---|---|---|---|
-| `the_daily.json` | 6 | Front · In Brief · Worth the Time · Back Page | default; generalist; any source mix |
-| `the_skim.json` | 2 | Front · In Brief | low-effort readers; few sources |
-| `the_weekender.json` | 7 | Front · The Week · Long Reads · Back Page | weekly cadence; depth readers |
-| `the_wire.json` | dynamic | The Wire (one dynamic section) | completionists; no editorial judgment |
-| `the_watchlist.json` | 6 | Front · Watch · Listen · Back Page | media-heavy source mixes |
-
-Deferred: `the_archive.json` depends on saved items and unread tracking, which
-do not exist yet.
+| Preset id | For | Sections |
+|---|---|---|
+| `front_page` | the default; any source mix | Front Page · Latest |
+| `digest` (planned, TASK-DK0099) | skimming many short items | Digest · Latest |
+| `listening` (planned, §16.4 of the looks design) | music and podcasts | Listening · Latest |
+| `whats_on` (planned, §16.3) | events and airing schedules | What's On · Latest |
 
 Presets select by tag and type, never by alias, so they work for a brand-new
-user with an empty source list.
+reader with an empty source list. A preset must look right with any source mix,
+because most readers create one paper and never change it.
 
-**The Daily** is the generalist default. It must look right with any source mix
-— all newsletters, all YouTube, all RSS — because most users will create one
-paper and never change it.
-
-**The Skim** is The Daily compressed: one front page, one brief page, and a
-headline-only pointer module. It is the preset that tests whether the model
-survives at two pages. It does, because the letters A and B still exist; a
-reader who starts on The Skim and upgrades to The Daily already knows the map.
-
-**The Weekender** is the weekly-depth preset: one full-page hero, three pages
-of items with a 7-day window, two pages of features. No pointer module — a
-weekly paper does not need a table of contents, because you have time to read
-it.
-
-**The Wire** is the anti-curation preset. One section, `pages` declared
-dynamic, no `cap` on the section (only per-module caps). It respects the global
-per-edition ceiling (see `docs/composition.md` §10) and states any overage on
-the last page: *"N items over today's ceiling, oldest first,"* followed by a
-compact list of the excluded items. The user may raise their own ceiling in
-paper settings. The promise of The Wire is not "unlimited"; it is "nothing
-hidden."
-
-**The Watchlist** uses media-oriented modules (`grid` for video thumbnails,
-`rows` for audio with play affordances). It exists to prove the renderer
-branches cleanly on `media_type` and to give media-only source mixes a paper
-that reads well.
+The earlier preset list (`the_daily`, `the_skim`, `the_weekender`, `the_wire`,
+`the_watchlist`) was schema 2 and was never shipped as files. Its intent
+carries into the four above: one generalist paper, one dense paper, one
+depth paper, one media paper.
 
 ## 5. Rendering
 

@@ -4,11 +4,11 @@ title: "The composer's extensibility, decided before code"
 owner: "Dhruv Khatod"
 branch: ""
 base: "02d5a31cef507690c97790f4f3e690bbfa2de9f8"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-30"
-updated: "2026-10-30"
+updated: "2026-11-01"
 ---
 
 ## Goal
@@ -53,149 +53,45 @@ accepted ADRs plus one task per capability. This task writes no implementation.
 
 ## Plan
 
-1. Write `docs/composer-extensibility.md`: the five capabilities, their
-   tradeoffs, the settings surface, the sequencing, the two-document
-   reconciliation.
-2. Draft the ADRs: density and the digest section, holdover promotion, filler and
-   the soft bottom, the measurement registry, arranged layouts.
-3. Break each into a task with its test names and non-goals named before code.
-4. Amend `docs/composer-design.md` and `docs/layout-and-rendering.md` so exactly
-   one owns the authoring vocabulary and the other references it.
-5. Put the six open decisions below to the owner, then gate each ADR.
+1. Write `docs/composer-extensibility.md`: the findings, the six decisions, the
+   five capabilities with their tradeoffs, the settings surface and the
+   programme. **Done 2026-11-01.**
+2. Draft the ADRs: ADR-0038 (authoring vocabulary and the layout editor),
+   ADR-0039 (looks and facets), ADR-0040 (the measurement registry), ADR-0041
+   (spare space: holdovers and filler), ADR-0042 (density is a look choice).
+3. Create one task per capability, with test names and non-goals before code:
+   TASK-DK0096 (matching fix), TASK-DK0097 (measurement registry),
+   TASK-DK0098 (layout editor), TASK-DK0099 (digest and dominance),
+   TASK-DK0100 (holdovers), TASK-DK0101 (filler). Capability 5 (arranged
+   layouts) is the looks track: TASK-DK0091–0095 and TASK-DK0076.
+4. Reconcile the vocabulary (E1): correct `docs/composer-design.md` §3.3 and
+   §13 to the shape the code reads; shrink `docs/layout-and-rendering.md`
+   §1–§4 to a pointer; correct `docs/extension-seams.md` "Layout `style`
+   values".
+5. Gate docs-only; a human accepts the ADRs.
 
 ## Design and alternatives
 
-### The finding
-
-- **Two layout models.** `layout-and-rendering.md`: fixed module positions,
-  authored `span`, page templates, "the page must be full" with declared fillers.
-  `composer-design.md` + code: sections → blocks → six candidate recipes, band
-  walk, fillers unbuilt (`STRIP_ROWS` exists only as a constant and a scoring
-  term).
-- **A thin settings surface.** Paper settings is schedule only
-  (`frontend/src/routes/papers/[slug]/settings`); sections, blocks, `pages`,
-  windows and caps are authored JSON.
-- **Two hidden couplings.** (1) `services/compose.py` assumes every placement
-  came from a selected `(section, block)` pair — `pending_by_version[...]` — so
-  any item placed without selection has no row path. (2) `_enforce_contract`
-  derives the role from `display.unit` and `ROLE_TYPE_PX` falls back to
-  `"story"`, so a new reading unit prints at the wrong size silently.
-
-### 1. Density, and the digest section
-
-| Option | How | Pros | Costs |
-|---|---|---|---|
-| Count items | `W_DENSITY * (max − placed)` | trivial | **No effect**: the solve key sorts by `len(dropped)` first, so equal drops ⇒ equal placed items |
-| Dominance penalty | Penalise a page where one placement covers > ~65% of rows | targets "one enormous story fills the page" | a threshold is taste; fights a deliberate digest page |
-| Entry-count target | Reward 3–6 entry points per page | newspaper practice | conflicts with `ENTRY_MAX_PER_PAGE = 24`; a lead page has 1 |
-| Digest section | A `brief-list`-style section: 15–30 bounded entries per page, tap to read | diversity and skimmability; reuses the brief unit that filler also needs | new style, new role, frontend component |
-
-**Verdict:** digest section **plus** a dominance penalty that applies only to
-`lead`/`story` sections. Density is a property of the authored style, not a
-global weight.
-
-### 2. Holdover promotion
-
-| Option | How | Pros | Costs |
-|---|---|---|---|
-| Pool promotion | Append holdovers to the ranked list before layout | one place, reuses the ranker | the budget shed loop cuts from the tail — promote then discard; takes slots from fresh items |
-| Fill pass after the walk | After `_fit_section`, fill each page gap with the best-scoring holdover that fits | matches "if it has space"; no budget interaction; fits are cheap on cached measurements | new stage, write-path entry synthesis, new reason producer |
-| Fill the section's last page only | As above, less scope | ~60% less code | misses gaps left by atomic briefs mid-section |
-| Reserved fill band | Reserve a strip per section and fill it deliberately | predictable | wastes rows when nothing is promoted |
-| Re-solve and pick the better plan | Two plans, choose by objective | holistic | 2× cost; the objective hides "fresh first" |
-
-**Verdict:** fill pass. Admission needs its own age rule **before** the window
-filter, because `select()` kills an aged holdover as `cut_window` and the ranker
-never sees it. Ordering: holdovers by the section's own ranker (score as
-tiebreak, so it survives the ranker work) → today's unplaced short items →
-archive filler → pull-quotes. A holdover never displaces a fresh item.
-
-**"How much is too much"** is the settings answer, not a composer guess:
-
-| Setting | Values | Default |
-|---|---|---|
-| `fill_from_holdovers` | `off` · `spare_only` (gaps, never more pages) · `extend` (up to `max_pages`) | `spare_only` |
-| `holdover_min_age` | `0d` · `1d` · `3d` | `0d` |
-| `holdover_max_age` | `7d` news, `30d` evergreen, user-lowerable | `7d` |
-| `holdover_max_per_edition` | `0`–`8` | `4` |
-
-### 3. Filler and the soft bottom
-
-| Option | How | Pros | Costs |
-|---|---|---|---|
-| Whole small units | A brief or pointer from the section's own unplaced items | no clipping, reuses the brief role | leaves a gap when nothing is small enough |
-| Clipped brief | Shrink a brief to the gap | always fits | clipping must never creep into body text |
-| Stretch the last block | Grow a rule, picture or air to the bottom | cheap, always possible | cosmetic: nothing to read |
-| Pull-quotes | Lift a quote from a story **on that page** | the classic device | needs the `Summarizer` seam and a deterministic pick |
-| Accept the warning | `page_fill` stays advisory | zero risk | every section ends ragged |
-
-**Verdict:** whole units first, pull-quotes next, clipping only if measured gaps
-remain. Restraint rules, which are what keep it from feeling forced: fill only
-when the gap is ≥ 3 rows; one filler unit per page; the unit must cover ≥ 60% of
-the gap; never on the paper's last page; never on page 1 below the lead's deck;
-never clip body text. Then `page_fill` becomes a target (within 1 row after
-filler) instead of a warning at 4.
-
-### 4. Extensible measurement
-
-| Option | How | Pros | Risks |
-|---|---|---|---|
-| Kind registry | `kind → rows` measurer in `measure.py`; unknown kind is an error | explicit, testable, one place | every new kind is a composer change |
-| Declared box | The item declares `box.rows` | works for types the composer never heard of | a source can under-declare and overflow |
-| Strategy object | Inject a `Measurer` into `solve` | testable in isolation | speculative abstraction for one implementation |
-| Fail loud only | Refuse items with unknown kinds | smallest change | new types cannot print at all |
-
-**Verdict:** registry **plus** declared box, clamped. Today an unknown body kind
-silently reserves zero rows — the renderer then overflows a page the contract
-cannot see. Also in scope: `ROLES` becomes name-keyed (`role_name()` compares by
-identity today, so any constructed role silently becomes `"story"`), and
-`display` gets a typed shape per unit.
-
-### 5. Arranged layouts
-
-| Option | How | Libraries | Reasoning |
-|---|---|---|---|
-| Per-block span | `blocks[].span`, validated | none | cheap unlock; cannot express position |
-| Curated templates | `template: "front-page" \| "two-up" \| "magazine"` | none | safest, feels like choice |
-| Authored grid areas | Pages authored as CSS `grid-template-areas` strings, compiled to rectangles | ours (~150 lines of rectangle validation); `tinycss2` optional | best freedom-per-risk; familiar vocabulary; needs a `Rect` cursor — the walk is band-based |
-| Constraint solver | Rectangles + items + aesthetic constraints | OR-Tools CP-SAT (practical), z3 (expressive, slower), rectpack (packs, does not compose) | maximal; determinism needs a node budget, not a clock |
-
-**Verdict:** curated templates → grid areas → the solver as the *engine inside*
-grid areas (TASK-DK0076), never as a replacement for the greedy planner.
-
-### The settings surface
-
-| Group | Knobs | Defaults |
-|---|---|---|
-| Paper | `max_pages` (≤ 24), per-section `pages`, dynamic last section | 8, last dynamic |
-| Content | section `window`, `cap`, `repeat`; `digest` with `entries_per_page` | 7d, cap 20 |
-| Density | `dense` · `balanced` · `airy` | `balanced` |
-| Freshness | the four promotion knobs above | `spare_only`, 0d, 7d, 4 |
-| Filler | `off` · `subtle` · `rich`; `pull_quotes` | `subtle`, on |
-| Layout | `template` name, later grid areas | `front-page` |
-
-### Ordering
-
-1 Density and the digest section → 2 promotion → 3 filler → 4 measurement
-registry (before any new item type ships) → 5 arranged layouts. The layout editor
-and settings UI is its own prerequisite slice. Process: `backend/app/composition/`
-and `backend/app/rankers/` are **gated** — a new reason code or ranker needs a
-contract test and an ADR.
+Moved to `docs/composer-extensibility.md` §2 (findings) and §4–§8 (options
+per capability), so the design has one owner. The 2026-10-30 design round is
+summarised under Progress.
 
 ## Open decisions
 
-1. **Authoring vocabulary:** does `docs/layout-and-rendering.md` own it (modules,
-   spans, templates) with `composer-design.md` describing the engine — my
-   recommendation — or the reverse?
-2. **Layout editor:** an explicit prerequisite task, or do the first settings
-   ship as JSON in the settings UI?
-3. **Density:** dominance penalty keyed to section style (recommended), or an
-   entry-count target?
-4. **Promotion:** is `extend` (adding pages up to `max_pages`) allowed at all, or
-   is `spare_only` the only mode worth building?
-5. **Filler:** whole units only, or may a brief be clipped to close a gap?
-6. **Arrangements:** curated templates first (recommended), or straight to
-   authored grid areas?
+None. On 2026-11-01 the owner delegated the six decisions ("you decide, with
+reasoning"). They are E1–E6 in `docs/composer-extensibility.md` §3:
+
+1. **Authoring vocabulary:** `docs/composer-design.md` owns it (E1). This
+   reverses the draft recommendation: the code implements schema 3, and
+   `layout-and-rendering.md` §1–§4 describe schema 2.
+2. **Layout editor:** a structured editor is a prerequisite task,
+   TASK-DK0098; no raw JSON in the settings UI (E2).
+3. **Density:** a look choice, plus a dominance penalty on `lead`/`story`
+   blocks with a measured threshold; the digest is a preset (E3).
+4. **Promotion:** spare space only; `extend` is not built (E4).
+5. **Filler:** whole units and deterministic pull-quotes; no clipping (E5).
+6. **Arrangements:** no template mechanism; looks, width, the solver and
+   presets (E6).
 
 ## Progress
 
@@ -210,31 +106,54 @@ contract test and an ADR.
 
 ## Artifacts
 
-- This task file (the design round).
-- `docs/composer-extensibility.md` — to be written.
-- ADRs to be drafted: density and the digest section, holdover promotion, filler
-  and the soft bottom, the measurement registry, arranged layouts.
-- TASK-DK0076 (grid solver, backlog, blocked on this task).
+- `docs/composer-extensibility.md` — the design: findings, decisions E1–E6, the
+  five capabilities with tradeoffs, the settings surface, the programme.
+- `docs/adr/0038-authoring-vocabulary-and-layout-editor.md` (Proposed)
+- `docs/adr/0039-looks-and-facets.md` (Proposed)
+- `docs/adr/0040-measurement-registry.md` (Proposed)
+- `docs/adr/0041-spare-space-holdovers-and-filler.md` (Proposed)
+- `docs/adr/0042-density-and-arrangement-are-looks.md` (Proposed)
+- Vocabulary corrected: `docs/composer-design.md` (header, §3.2, §3.3, §13),
+  `docs/layout-and-rendering.md` (§1–§4), `docs/extension-seams.md` ("Layout
+  `style` values").
+- Tasks: TASK-DK0096 (matching), TASK-DK0097 (measurement registry),
+  TASK-DK0098 (layout editor), TASK-DK0099 (digest and dominance),
+  TASK-DK0100 (holdovers), TASK-DK0101 (filler). Looks track:
+  TASK-DK0091–TASK-DK0095 and TASK-DK0076.
+- Capture b75c22a0 — section matching is broken two ways (probe included).
 
 ## Claims
 
+- kind: file_exists
+  path: docs/composer-extensibility.md
+- kind: file_exists
+  path: docs/adr/0041-spare-space-holdovers-and-filler.md
 - kind: criterion_met
   criterion: The five capabilities, their options and tradeoffs are recorded
     before any code.
-  evidence: "## Design and alternatives" above; the owner answered the design
-    questions in the 2026-10-30 session.
-- kind: file_exists
-  path: harness/tasks/active/TASK-DK0076-compose-a-page-with.md
+  evidence: `docs/composer-extensibility.md` §4–§8, with a verdict per option.
+- kind: criterion_met
+  criterion: Every step has a task with its test names written before code.
+  evidence: TASK-DK0096–TASK-DK0101 each list their test names under Definition
+    or Plan; so do TASK-DK0091–TASK-DK0095 and TASK-DK0076.
+- kind: criterion_met
+  criterion: The six open decisions are answered, with a reason each.
+  evidence: `docs/composer-extensibility.md` §3 (E1–E6) and this file's
+    "## Open decisions".
+- kind: gate_passed
+  gate: docs-only
+  command: make verify-docs
+  result: pass
 
 ## Blockers
 
-- Six open decisions above. Each ADR waits on its answer.
+- none. A human must accept ADR-0038 to ADR-0042; the code tasks cite them.
 
 ## Terminal Status
 
-- **Current state:** NOT_STARTED. The design round is captured here; no ADR, no
-  `docs/composer-extensibility.md`, and no implementation exists yet.
-- **Next action:** the owner answers the six open decisions, then the ADRs and
-  the task breakdown are written and gated (docs-only).
+- **Current state:** READY_FOR_REVIEW. The design, the five ADRs, the
+  vocabulary correction and the task breakdown are written. No implementation.
+- **Next action:** a human accepts the ADRs, then TASK-DK0096 starts the
+  programme.
 - **PR:**
 - **Merge commit:**

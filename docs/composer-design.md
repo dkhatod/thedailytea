@@ -5,9 +5,11 @@
 > schema-3 layouts, and the composer's new reason codes.
 >
 > Supersedes `docs/layout-and-rendering.md` §1–§4 and §9, and
-> `docs/composition.md` §2 steps 5 and 8 plus §5. Those files are amended when
-> ADR-0013 is accepted, not before. The core changes are recorded in
-> `docs/adr/0013-composer-engine.md`.
+> `docs/composition.md` §2 steps 5 and 8 plus §5. ADR-0013 records those core
+> changes. **This document owns the authoring vocabulary** (ADR-0038): the
+> layout shape, the block fields and the meaning of every key. The schema in §3
+> and §13 is the shape the code reads; `docs/layout-and-rendering.md` keeps the
+> renderer, print, chrome and sharing facts and refers here for structure.
 >
 > **Amended by the page contract.** `docs/page-contract.md` is the enforced
 > statement of a page, and it overrides this document where they differ:
@@ -92,13 +94,20 @@ selection rule.
 | `pages` | a fixed count, or `"dynamic"` for the last section only |
 | `blocks` | ordered list; order is priority (§3.3) |
 
+**The stored form is flat.** A section carries `feed: {aliases, tags, types}`,
+`window`, `rank`, `cap`, `repeat` and `empty` as top-level keys; a block
+carries them under `selection`. A block with no `selection` inherits the
+section's. The reader also accepts the older top-level `tags` and `types`
+(`services/compose._selection_as_section`), so an existing layout keeps
+working. Writers emit the flat form with `feed`.
+
 Sections appear in the paper in the user's order. Letters (A, B, C…) are
 assigned at compose time from that order and frozen into the edition.
 
 ### 3.3 Blocks
 
-A block says **what content it holds**, never how it looks and never where it
-sits.
+A block says **what content it holds**, and optionally how the reader wants it
+shown. It never says where it sits.
 
 | Field | Meaning |
 |---|---|
@@ -106,12 +115,21 @@ sits.
 | `selection` | which items it takes: tags, types, window, and `media` (`any`, `text`, `video`, `audio`) — the kinds it accepts, never how they draw |
 | `max` | the most items it will show |
 | `allow_archive` | whether old, never-printed items may fill it |
+| `style` | the block's **role**, from the closed set `lead`, `story`, `brief`, `rail`, `panel`. A role is a role, not a look: the composer chooses the look, and a role can rule a look out (a lead is always a story) |
+| `look` | optional. `"auto"` or a look name from `docs/looks-and-arrangement-design.md` §5. Absent means the type's default, which is what every layout written before this key did |
+| `width` | optional. `"auto"`, `"narrow"`, `"half"`, `"wide"` or `"full"`. A constraint, never a position; a role rule beats it |
 
-That is the whole model. No span, no style, no position, no minimum. The
-engine picks the look, the size and the place.
+That is the whole model. No position, no coordinates. The engine picks the
+measure, the band and the page.
 
-**There is no size knob.** Order is the only priority lever: the first block in
-a section gets the room, the last block gives it up first.
+**Priority is the only lever that moves a block.** Order is priority: the
+first block in a section gets the room, the last block gives it up first.
+
+**A role is not a look.** `style` says what the block is for, and it can
+forbid a look (a lead is never a tile grid; a rail never holds three-up
+tiles). `look` says how it prints. Both are optional: a layout with neither
+behaves exactly as it did before, which is why `look` and `width` need no
+schema bump.
 
 ### 3.4 Type and page size
 
@@ -483,16 +501,26 @@ that was charged. A cover that is really a banner prints no plate
 - `pages` is a positive integer, or `"dynamic"` for the last section only. A
   dynamic budget is content-driven; a continuation page is jump-driven. They
   do not mix.
+- A section's `feed` selects items: `aliases` (source aliases), `tags` (source
+  tags) and `types` (item kinds). A block's `selection` may override it. When
+  `feed` names neither `aliases` nor `tags`, the section takes every linked
+  source and `types` filters by kind. (The matcher reads `feed.types`; the
+  older top-level `types` is still accepted.)
+- A block with no `selection` inherits the section's.
+- A block's optional `style` is a role (§3.3). Its optional `look` and `width`
+  are the reader's choice, absent by default.
 - **Layouts saved before schema 3 have no page concept at all**, so every one of
   their sections migrates to a dynamic budget. The last-section-only rule is an
   authoring rule; it cannot be applied to a layout that never had pages, and
   applying it would throw away content a reader already receives today.
-- A block with no `selection` inherits the section's.
 - Unknown keys: rejected on save, dropped and reported on import (unchanged
-  from schema 2).
-- Schema 2 migrates on read: each schema-2 module becomes a block; a module's
-  `cap` becomes `max`; a module's `style` is dropped, because the engine now
-  chooses the look. A section's page array becomes its `pages` count.
+  from schema 2, `docs/layout-and-rendering.md` §3).
+- Schema 2 migrates on read: each schema-2 section becomes **one** block,
+  keyed by the section's `key` (or `main`), with the section's selection and
+  its `cap` as `max`. A section `style` of `lead` carries over as the block's
+  role, because it is the one style that changes the type; every other style,
+  and every `span` and position, is dropped, because the engine now chooses
+  the look and the width. A section's page array becomes its `pages` count.
 
 ## 14. Data model changes
 
