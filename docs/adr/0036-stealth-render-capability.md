@@ -4,7 +4,7 @@
 - **Date:** 2026-10-31
 - **Deciders:** dkat, agent (TASK-DK0087)
 - **Related:** TASK-DK0087, docs/plugins.md §2/§6, AGENTS.md hard invariants,
-  ADR-0014 (source secrets)
+  ADR-0014 (source secrets), ADR-0037 (the item time axis an event needs)
 
 ## Context
 
@@ -40,10 +40,12 @@ We will add a worker-only render capability to the shared fetch layer:
    renders through the existing generic fallback; a dedicated frontend
    renderer is a follow-up.
 5. The render budget is bounded by the plugin's manifest `timeout_s`
-   (180s for `all_events`). A cold render of the walled target measures
-   ~20s with subresources disabled (`disable_resources`), ~5 minutes without
-   them; no retry loop: a walled page is a typed `unreachable` failure on
-   that one source.
+   (180s for `all_events`), handed to the service per call rather than
+   duplicated as a module default; the verify-on-add wait is derived from the
+   same manifest value. A cold render of the walled target measures ~20s with
+   subresources disabled (`disable_resources`), ~5 minutes without them; no
+   retry loop: a walled page is a typed `unreachable` failure on that one
+   source.
 
 ## Consequences
 
@@ -53,6 +55,15 @@ We will add a worker-only render capability to the shared fetch layer:
   module; plugins stay SDK-only.
 
 ### Negative
+- **The SSRF guard is entry-point only.** `RenderService` rejects a
+  non-http(s) scheme and a host that resolves to a private, loopback or
+  link-local address, the same rule `GuardedTransport` applies. A browser then
+  follows redirects on its own, so a redirect to a private address is *not*
+  re-checked. That is safe today only because the URL comes from a
+  schema-constrained city slug (`^[a-z0-9][a-z0-9-]*$`), never from free user
+  input. A future plugin that renders a user-supplied address must add a
+  redirect guard (or a proxy) first; this is a documented limitation, not a
+  solved problem.
 - Each render launches a browser: high memory, ~20s per call on the
   walled target. Steady-state cookie warmth across calls is not implemented
   (YAGNI for a low-frequency source).
@@ -65,6 +76,10 @@ We will add a worker-only render capability to the shared fetch layer:
 ### Neutral
 - `FetchContext` members go from four to five; `SDK_VERSION` moves to 1.1.0
   (existing manifests' `>=1.0,<2.0` range still matches).
+- The manifest `capabilities` field is retired. The browser is a fetch-layer
+  capability reached as `ctx.render`, not a declaration a plugin makes; nothing
+  read the field, and all_events — the first plugin to need a browser — left it
+  empty. See `docs/extension-seams.md`.
 - `scrapling[fetchers]` becomes a backend dependency.
 
 ## Alternatives considered

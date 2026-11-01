@@ -130,8 +130,11 @@ reason; a passing one keeps it. The city is settable only at creation
   criterion: A user can add an AllEvents source by card or pasted URL, verified by one worker fetch
   evidence: add-menu.e2e.ts (Local events platform, weather prefill, URL error) + the 6 DB tests above
 - kind: criterion_met
-  criterion: The city field is prefilled from the stored weather location, editable
-  evidence: e2e seeds dailytea.weather.location.v1 -> field shows 'blacksburg'; citySlug unit tests
+  criterion: ~~The city field is prefilled from the stored weather location~~ — SUPERSEDED 2026-11-01
+  (TASK-DK0090 correction). The prefill was removed (commit f4d9939): allevents.in
+  slugs are opaque (`/washington` is Washington DC), so a weather-derived slug would
+  be a wrong identity. The city starts empty; `citySlug` unit tests remain.
+  evidence: frontend/src/lib/paper/sources.test.ts (citySlug), add-menu.e2e.ts (empty field)
 
 ## Blockers
 - none

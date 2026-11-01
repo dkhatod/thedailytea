@@ -47,25 +47,31 @@ async def get_manifest(session: AsyncSession, plugin_id: str) -> dict[str, Any] 
     manifest = row.scalar_one_or_none()
     return manifest if isinstance(manifest, dict) else None
 
+
 async def list_loaded(session: AsyncSession) -> list[dict[str, Any]]:
-    """Every loaded plugin: `id`, `name`, `version` and its `config_schema`
-    (the manifest fields the setup card needs). The instance's plugin list."""
+    """Every loaded plugin, as the catalog route returns it.
+
+    `id`, `name`, `version`, the `config_schema` the setup and settings forms
+    are generated from, and the plugin's own fetch budget (`timeout_s`)."""
     rows = await session.execute(
         text(
             "SELECT id, version, manifest ->> 'name' AS name,"
-            " manifest -> 'config_schema' AS schema"
+            " manifest -> 'config_schema' AS schema,"
+            " manifest -> 'timeout_s' AS timeout"
             " FROM plugins WHERE loaded ORDER BY id"
         )
     )
     out = []
     for r in rows.mappings():
         schema = r["schema"]
+        timeout = r["timeout"]
         out.append(
             {
                 "id": r["id"],
                 "name": r["name"] or r["id"],
                 "version": r["version"],
                 "config_schema": schema if isinstance(schema, dict) else {},
+                "timeout_s": timeout if isinstance(timeout, int) else None,
             }
         )
     return out

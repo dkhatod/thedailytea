@@ -72,6 +72,7 @@
 			<SourceManager
 				sources={data.sources}
 				catalog={data.catalog}
+				plugins={data.plugins}
 				{form}
 				actionPath="/sources"
 				showHeading={false}

@@ -132,13 +132,19 @@ async def seed_item(
     published_at: datetime | None,
     item_type: str = "article",
     payload: dict[str, object] | None = None,
+    created_at: datetime | None = None,
 ) -> tuple[uuid.UUID, uuid.UUID]:
-    """One item with one version. Returns (item_id, item_version_id)."""
+    """One item with one version. Returns (item_id, item_version_id).
+
+    `created_at` is the item's `first_seen_at` (the article clock's fallback);
+    None keeps the column default.
+    """
     item = await session.execute(
         text(
-            "INSERT INTO items (source_id, external_id, user_id) VALUES (:s, :e, :u) RETURNING id"
+            "INSERT INTO items (source_id, external_id, user_id, created_at)"
+            " VALUES (:s, :e, :u, COALESCE(:seen, now())) RETURNING id"
         ),
-        {"s": source_id, "e": external_id, "u": user_id},
+        {"s": source_id, "e": external_id, "u": user_id, "seen": created_at},
     )
     item_id = item.scalar_one()
     version = await session.execute(

@@ -45,15 +45,13 @@ def test_valid_manifest_loads_fields(p: Path) -> None:
     assert m.sdk == ">=1.0,<2.0"
     assert m.produces == ("article@1",)
     assert m.data_class == "public"
-    assert m.capabilities == ()
     assert m.timeout_s == 30
 
 
 def test_defaults_are_documented(p: Path) -> None:
-    """§1: data_class, capabilities and timeout_s have the documented defaults."""
+    """§1: data_class and timeout_s have the documented defaults."""
     m = load_manifest(write(p, VALID))
     assert m.data_class == "public"
-    assert m.capabilities == ()
     assert m.timeout_s == 30
 
 

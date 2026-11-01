@@ -48,10 +48,13 @@ def _ctx(html: str, status: int = 200, url: str = "https://allevents.in/blacksbu
 def test_manifest_pins_the_render_sdk_and_a_wide_timeout(all_events) -> None:
     m = all_events.manifest
     assert m.sdk == ">=1.1,<2.0"  # ctx.render exists from 1.1
-    assert m.timeout_s == 180  # a render takes 85-115s
+    assert m.timeout_s == 180  # a cold walled render measures ~20s; wide margin
     schema = m.config_schema
     assert schema["required"] == ["city"]
     assert schema["properties"]["city"]["readOnly"] is True
+    # Every config key the plugin reads is declared, so the settings card can
+    # render it and the API can validate it.
+    assert set(schema["properties"]) == {"city", "window", "limit", "timezone"}
 
 
 def test_extracted_items_match_the_captured_cards(all_events) -> None:
@@ -151,12 +154,19 @@ def _card(eid: int, date: str, title: str = "T") -> str:
     )
 
 
-def test_select_drops_events_that_are_over(all_events) -> None:
-    # An explicit year is believed: a date a week ago is over and is dropped.
+def test_select_leaves_over_events_to_the_composer(all_events) -> None:
+    # One owner for "over": the composition layer's time axis (ADR-0037), not a
+    # second copy in the plugin. The plugin reports what the listing holds.
+    from app.composition.itemtime import is_current
+
     html = _card(1, "Fri, 23 Oct, 2026 - 07:00 PM") + _card(2, "Fri, 31 Oct, 2026 - 07:00 PM")
     items = all_events.module.extract_events(html, NOW)
     kept = all_events.module.select(items, "all", 50, NOW)
-    assert [i["external_id"] for i in kept] == ["2"]
+    assert [i["external_id"] for i in kept] == ["1", "2"]
+    over = dt.datetime.fromisoformat(str(items[0]["payload"]["starts_at"]))
+    live = dt.datetime.fromisoformat(str(items[1]["payload"]["starts_at"]))
+    assert is_current("event", over, NOW) is False
+    assert is_current("event", live, NOW) is True
 
 
 def test_select_keeps_an_event_within_the_stale_buffer(all_events) -> None:
@@ -203,3 +213,56 @@ async def test_fetch_requires_city(all_events) -> None:
     result = await all_events.module.fetch(_ctx(FIXTURE.read_text()), {})
     assert isinstance(result, TypedFailure)
     assert result.kind == "schema_violation"
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"city": "blacksburg", "window": "sometimes"},
+        {"city": "blacksburg", "limit": 0},
+        {"city": "blacksburg", "limit": 10_000},
+        {"city": "blacksburg", "limit": True},
+        {"city": "blacksburg", "timezone": "Mars/Olympus"},
+    ],
+)
+async def test_a_present_but_wrong_config_value_is_a_typed_failure(
+    all_events, config: dict
+) -> None:
+    # Absent keys take the schema default (a row stored before the API
+    # materialised defaults); a present-but-wrong value never gets a silent
+    # guess, because the failure lands in `source_runs` where a user sees it.
+    result = await all_events.module.fetch(_ctx(FIXTURE.read_text()), config)
+    assert isinstance(result, TypedFailure)
+    assert result.kind == "schema_violation"
+
+
+# --- The city's clock (ADR-0037) -------------------------------------------
+
+
+def test_starts_at_reads_the_listing_in_the_citys_zone(all_events) -> None:
+    # 7pm in Blacksburg is midnight UTC the next day: the item must carry the
+    # instant, not the wall clock stamped as UTC.
+    html = _card(1, "Fri, 13 Nov, 2026 - 07:00 PM")
+    items = all_events.module.extract_events(html, NOW, "America/New_York")
+    assert items[0]["payload"]["starts_at"] == "2026-11-14T00:00:00+00:00"
+    assert items[0]["payload"]["timezone"] == "America/New_York"
+
+
+def test_today_is_the_citys_day_not_utcs(all_events) -> None:
+    # 02:00 UTC on 1 Nov is 22:00 on 31 Oct in New York. The 31 Oct 8pm event is
+    # "today" there; the 1 Nov 8pm event is not.
+    now = dt.datetime(2026, 11, 1, 2, 0, tzinfo=dt.UTC)
+    html = _card(1, "Sat, 31 Oct, 2026 - 08:00 PM") + _card(2, "Sun, 01 Nov, 2026 - 08:00 PM")
+
+    zoned = all_events.module.extract_events(html, now, "America/New_York")
+    assert [
+        i["external_id"]
+        for i in all_events.module.select(zoned, "today", 50, now, "America/New_York")
+    ] == ["1"]
+
+    # Read as UTC (no zone configured), the same listing picks the other event:
+    # that is the bug the zone setting removes.
+    unzoned = all_events.module.extract_events(html, now)
+    assert [i["external_id"] for i in all_events.module.select(unzoned, "today", 50, now)] == [
+        "2"
+    ]

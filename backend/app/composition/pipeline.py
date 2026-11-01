@@ -19,9 +19,11 @@ row for every out-of-window or already-seen item would re-record the whole pool
 roughly six times per edition. Only exclusions that a reader could act on
 (`cut_cap`, `cut_claimed_by_section`, `duplicate_of`) become rows.
 
-**Window clock** (finding 5). Measured from `coalesce(published_at,
-first_seen_at)`, never the fetch time: versions are pruned and re-fetched, so a
-fetch-based clock would make an old undated item look new after every prune.
+**Window clock** (finding 5, ADR-0037). An item's own time axis when its type
+declares one (an `event` ages by when it happens, `app.composition.itemtime`),
+else `coalesce(published_at, first_seen_at)` — never the fetch time: versions
+are pruned and re-fetched, so a fetch-based clock would make an old undated
+item look new after every prune.
 """
 
 from __future__ import annotations
@@ -31,6 +33,8 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
+
+from app.composition.itemtime import clock_for
 
 # --- Reasons ---------------------------------------------------------------
 # Structured, never prose (docs/composition.md §5). A reason is data, so the
@@ -65,11 +69,19 @@ class ItemRef:
     first_seen_at: datetime
     source_alias: str
     kind: str
+    # The item's own time, when its type declares an axis (an event's start).
+    # None for article-like items and for a drifted payload.
+    event_at: datetime | None = None
 
     @property
     def clock(self) -> datetime:
-        """The window clock: `coalesce(published_at, first_seen_at)`."""
-        return self.published_at or self.first_seen_at
+        """The window clock (docs/composition.md §2 step 2).
+
+        The item's own time axis first, so an upcoming event stays selectable
+        in every edition until it starts; else `coalesce(published_at,
+        first_seen_at)`.
+        """
+        return clock_for(self.kind, self.event_at, self.published_at, self.first_seen_at)
 
 
 @dataclass(frozen=True, slots=True)

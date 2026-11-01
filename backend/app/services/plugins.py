@@ -50,10 +50,10 @@ async def config_schema_for(session: AsyncSession, plugin_id: str) -> dict[str, 
         raise SettingsUnavailableError()
     return schema
 
-async def loaded_plugins(session: AsyncSession) -> list[dict[str, Any]]:
-    """Every loaded plugin as the add flow lists it: id, name, version and
-    the config schema the setup card renders. An empty list is a valid
-    answer: the worker has not written the catalog yet."""
+async def plugin_detail(session: AsyncSession) -> list[dict[str, Any]]:
+    """Every loaded plugin, as the catalog route lists it: id, name, version,
+    the config schema the setup card renders, and the fetch budget. An empty
+    list is a valid answer: the worker has not written the catalog yet."""
     return await list_loaded(session)
 
 
@@ -77,3 +77,19 @@ async def catalog_entry(session: AsyncSession, plugin_id: str) -> dict[str, Any]
     if manifest is None:
         raise PluginUnknownError(plugin_id)
     return manifest
+
+
+async def plugin_timeout_s(session: AsyncSession, plugin_id: str) -> float | None:
+    """The plugin's own fetch budget from its manifest, or None when unknown.
+
+    The caller that waits for a first fetch uses this as the honest upper
+    bound instead of one fixed number for every plugin (a walled render costs
+    an order of magnitude more than a feed read).
+    """
+    manifest = await get_manifest(session, plugin_id)
+    if manifest is None:
+        return None
+    timeout = manifest.get("timeout_s")
+    if not isinstance(timeout, int) or isinstance(timeout, bool) or timeout <= 0:
+        return None
+    return float(timeout)

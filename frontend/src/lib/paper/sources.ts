@@ -11,28 +11,54 @@ export type SourceKind = 'substack' | 'feed';
 
 /** A container on the sources page: the sources on one platform. */
 export interface SourceGroup {
-	key: 'substack' | 'feeds' | 'events';
+	key: string;
 	label: string;
 	sources: Source[];
 }
 
 /**
- * Containers by platform. Substack sources are tagged by the API; all_events
- * sources are recognized by plugin; everything else is a plain feed. An empty
- * container is left out.
+ * A container's label, per plugin. A plugin absent from this table still gets
+ * its own container, labelled from its id — a new plugin needs no frontend
+ * change to appear (docs/plugins.md §3's promise, applied to sources).
+ */
+export const PLUGIN_GROUPS: Record<string, { key: string; label: string }> = {
+	all_events: { key: 'events', label: 'Local events' }
+};
+
+/** The container a source belongs to. Substack is a tag; the rest is its plugin. */
+export function groupOf(source: Source): { key: string; label: string } {
+	if (source.tags.includes('substack')) return { key: 'substack', label: 'Substack' };
+	const known = PLUGIN_GROUPS[source.plugin_id];
+	if (known) return known;
+	if (source.plugin_id === 'rss') return { key: 'feeds', label: 'Website feeds' };
+	// A configured plugin with no entry: name it after the plugin, never drop it
+	// into "Website feeds" where its update would read as a broken feed.
+	return { key: source.plugin_id, label: source.plugin_id.replace(/[_-]+/g, ' ') };
+}
+
+/**
+ * Containers by platform, in a stable order: Substack, the known plugin
+ * containers, any other plugin, then plain feeds. An empty container is left out.
  */
 export function groupSources(sources: Source[]): SourceGroup[] {
-	const substack = sources.filter((source) => source.tags.includes('substack'));
-	const events = sources.filter((source) => source.plugin_id === 'all_events');
-	const feeds = sources.filter(
-		(source) => !source.tags.includes('substack') && source.plugin_id !== 'all_events'
-	);
-	const groups: SourceGroup[] = [
-		{ key: 'substack', label: 'Substack', sources: substack },
-		{ key: 'events', label: 'Local events', sources: events },
-		{ key: 'feeds', label: 'Website feeds', sources: feeds }
-	];
-	return groups.filter((group) => group.sources.length > 0);
+	const order = ['substack', 'events'];
+	const groups = new Map<string, SourceGroup>();
+	for (const source of sources) {
+		const { key, label } = groupOf(source);
+		const group = groups.get(key) ?? { key, label, sources: [] };
+		group.sources.push(source);
+		groups.set(key, group);
+	}
+	return [...groups.values()].sort((a, b) => {
+		const rank = (key: string) => {
+			const at = order.indexOf(key);
+			if (at !== -1) return at;
+			return 90;
+		};
+		const byRank = rank(a.key) - rank(b.key);
+		if (byRank !== 0) return byRank;
+		return a.label.localeCompare(b.label);
+	});
 }
 
 /** Whether the reader already follows a catalog entry (by its feed, or its name). */
@@ -105,7 +131,8 @@ export type Detected = { kind: 'allevents'; city: string } | { kind: SourceKind 
  * with no plugin is named.
  */
 export function detectSource(typed: string): Detected {
-	const value = typed.trim();
+	// A protocol-relative paste ("//allevents.in/blacksburg") is the same link.
+	const value = typed.trim().replace(/^\/\//, 'https://');
 	if (!value) return { error: 'Paste a link first.' };
 	if (/^@?[a-z0-9-]{1,63}$/i.test(value)) return { kind: 'substack' };
 	if (/\s/.test(value) || /^(ftp|file):/i.test(value)) {
@@ -114,18 +141,11 @@ export function detectSource(typed: string): Detected {
 	const parts = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:www\.)?([^/?#:]+)(\S*)/i.exec(value);
 	const host = parts?.[1]?.toLowerCase();
 	if (!host || !host.includes('.')) return { error: 'That is not a link we can read.' };
-	if (host === 'allevents.in' || host.endsWith('.allevents.in')) {
-		// The city is the first path segment, whole: https://allevents.in/
-		// winston-salem is one city. Dashes are part of the slug, not separators.
-		const city = (parts?.[2] ?? '')
-			.split(/[?#]/)[0]
-			.replace(/^\/+/, '')
-			.split('/')[0]
-			?.toLowerCase();
-		if (!city || !/^[a-z0-9][a-z0-9-]*$/.test(city)) {
-			return { error: 'That needs a city, like https://allevents.in/blacksburg.' };
-		}
-		return { kind: 'allevents', city };
+	const allevents = parseAlleventsCity(value);
+	if (allevents !== null) {
+		return 'error' in allevents
+			? { error: allevents.error }
+			: { kind: 'allevents', city: allevents.city };
 	}
 	if (
 		onList(host, UNSUPPORTED_HOSTS) &&
@@ -168,42 +188,70 @@ export function cityName(slug: string): string {
  * allevents.in link gives the first path segment (`https://allevents.in/
  * blacksburg/all?ref=…` -> `blacksburg`), anything else is slugged whole
  * (the user typed a city, so `"Blacksburg, Virginia"` -> `blacksburg`).
- * The slug is the source's identity, so the answer is either a slug or a
- * typed reason, never a guess.
+ *
+ * The slug is the source's identity, so the answer is either a slug or a typed
+ * reason, never a guess. Delegates to `parseAlleventsCity`, the same parse
+ * `detectSource` uses: one rule, one place.
  */
 export function cityFromInput(value: string): { city: string } | { error: string } {
 	const trimmed = value.trim();
 	if (!trimmed) return { error: 'Paste the city link, or type the city.' };
-	if (/^(?:https?:)?\/\//i.test(trimmed)) {
+	const parsed = parseAlleventsCity(trimmed);
+	if (parsed !== null) return parsed;
+	// A link to some other site is not a city, and slugging it would store
+	// "https-example-com" as the source's identity.
+	if (/^(?:https?:)?\/\//i.test(trimmed) || /^[a-z0-9.-]+\.[a-z]{2,}(?:\/|$)/i.test(trimmed)) {
+		return { error: 'That link is not an allevents.in city page.' };
+	}
+	const city = citySlug(trimmed.replace(/^\/+/, ''));
+	if (!city) return { error: 'Type the city, like blacksburg.' };
+	if (city.length > MAX_CITY_SLUG) return { error: 'That city is too long.' };
+	return { city };
+}
+
+/** Longest city slug the plugin's schema accepts (`config.schema.json`). */
+const MAX_CITY_SLUG = 63;
+
+const ALLEVENTS_HOST = /^(?:[a-z0-9-]+\.)*allevents\.in$/i;
+
+/**
+ * One allevents.in parse for every caller. Returns `null` when the value is not
+ * an allevents address at all, and a typed reason when it is one but names no
+ * usable city.
+ *
+ * A bare host (`allevents.in/blacksburg`) counts as the city page; a plain
+ * city name does not. Dashes are part of the slug, never separators:
+ * `winston-salem` is one city.
+ */
+export function parseAlleventsCity(
+	value: string
+): { city: string } | { error: string } | null {
+	const trimmed = value.trim();
+	const hasScheme = /^(?:https?:)?\/\//i.test(trimmed);
+	if (hasScheme) {
 		// A pasted protocol-relative link ("//allevents.in/…") gets a scheme.
 		const asUrl = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed;
 		const parts = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:www\.)?([^/?#:]*)?(\S*)/i.exec(asUrl);
-		const host = parts?.[1]?.toLowerCase() ?? '';
-		if (!host || !(host === 'allevents.in' || host.endsWith('.allevents.in'))) {
-			return { error: 'That link is not an allevents.in city page.' };
-		}
-		const city = parts?.[2]
-			.replace(/^\/+/, '')
-			.split('/')[0]
-			?.toLowerCase();
-		if (!city || !/^[a-z0-9][a-z0-9-]*$/.test(city)) {
-			return { error: 'That link needs a city, like https://allevents.in/blacksburg.' };
-		}
-		if (city.length > 63) return { error: 'That city is too long.' };
-		// Dashes are not separators: "winston-salem" is one city.
-		return { city };
+		if (!ALLEVENTS_HOST.test(parts?.[1] ?? '')) return null;
+		return cityOfPath(parts?.[2] ?? '');
 	}
-	// A pasted host ("allevents.in/blacksburg", no scheme) is the same city
-	// page, not a city name: the city is the first path segment, whole.
-	if (/^(?:www\.)?(?:[a-z0-9-]+\.)?allevents\.in\//i.test(trimmed)) {
-		const city = citySlug(trimmed.split('/').slice(1).join('/') || '');
-		if (!city) return { error: 'That link needs a city, like https://allevents.in/blacksburg.' };
-		if (city.length > 63) return { error: 'That city is too long.' };
-		return { city };
+	if (/^(?:www\.)?(?:[a-z0-9-]+\.)*allevents\.in(?:\/|$)/i.test(trimmed)) {
+		return cityOfPath(trimmed.slice(trimmed.indexOf('/')));
 	}
-	const city = citySlug(trimmed.replace(/^\//, ''));
-	if (!city) return { error: 'Type the city, like blacksburg.' };
-	if (city.length > 63) return { error: 'That city is too long.' };
+	return null;
+}
+
+/** The first path segment of an allevents.in address, as its city slug. */
+function cityOfPath(path: string): { city: string } | { error: string } {
+	const city = path
+		.split(/[?#]/)[0]
+		.replace(/^\/+/, '')
+		.split('/')[0]
+		?.toLowerCase();
+	if (!city || !/^[a-z0-9][a-z0-9-]*$/.test(city)) {
+		return { error: 'That needs a city, like https://allevents.in/blacksburg.' };
+	}
+	if (city.length > MAX_CITY_SLUG) return { error: 'That city is too long.' };
 	return { city };
 }
 

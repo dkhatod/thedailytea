@@ -22,6 +22,7 @@ __all__ = [
     "Ranker",
     "get_ranker",
     "newest_first",
+    "soonest_first",
     "source_priority",
 ]
 
@@ -58,7 +59,9 @@ def _reason(code: str, **params: object) -> dict[str, object]:
 
 
 class newest_first:
-    """Newest by the window clock (`coalesce(published_at, first_seen_at)`)."""
+    """Newest by the window clock (the item's own time axis when it has one,
+    else `coalesce(published_at, first_seen_at)`); see `app.composition.itemtime`.
+    """
 
     async def rank(
         self,
@@ -99,13 +102,56 @@ class source_priority:
         ]
 
 
+# --- Rankers ----------------------------------------------------------------
+
+
+class soonest_first:
+    """Soonest first, by the item's own time axis (ADR-0037).
+
+    The ranker an "upcoming" section wants: an events section reads "what is
+    next", not "what arrived last". Items without a time axis keep the newest
+    order among themselves and sort after the dated ones, so a mixed section
+    stays stable instead of lurching; the reason names the item's own time.
+    """
+
+    async def rank(
+        self,
+        candidates: Sequence[ItemRef],
+        ctx: RankContext,
+    ) -> list[Ranked]:
+        dated = sorted(
+            (c for c in candidates if c.event_at is not None),
+            key=lambda c: c.clock,
+        )
+        undated = sorted(
+            (c for c in candidates if c.event_at is None),
+            key=lambda c: c.clock,
+            reverse=True,
+        )
+        return [
+            Ranked(
+                item_version_id=c.item_version_id,
+                score=0.0,
+                reasons=(
+                    _reason(
+                        "rank_soonest",
+                        section=ctx.section_key,
+                        starts_at=c.event_at.isoformat() if c.event_at else None,
+                    ),
+                ),
+            )
+            for c in [*dated, *undated]
+        ]
+
+
 # --- Registry ---------------------------------------------------------------
-# The layout's `rank` value maps to a ranker instance. The MVP ships exactly
-# these two (docs/composition.md §3); a new ranker is a new entry plus a
-# contract test — additive, not a core change.
+# The layout's `rank` value maps to a ranker instance. A new ranker is a new
+# entry, a reason code in docs/composition.md §5, and a contract test —
+# additive, not a core change.
 
 RANKERS: dict[str, Ranker] = {
     "newest_first": newest_first(),
+    "soonest_first": soonest_first(),
     "source_priority": source_priority(),
 }
 

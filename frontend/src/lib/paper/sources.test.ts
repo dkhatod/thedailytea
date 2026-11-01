@@ -6,6 +6,7 @@ import {
 	citySlug,
 	detectSource,
 	emptyNote,
+	groupOf,
 	errorNote,
 	feedHost,
 	findStarter,
@@ -164,6 +165,25 @@ describe('containers by platform', () => {
 		expect(groupSources([src({ tags: ['substack'] })]).map((g) => g.key)).toEqual(['substack']);
 		expect(groupSources([])).toEqual([]);
 	});
+
+	it('gives a plugin with no entry its own container, never the feeds one', () => {
+		// A third configured plugin must appear as itself without a frontend
+		// change, and its update must not read as a broken website feed.
+		const groups = groupSources([
+			src({ id: '1' }),
+			src({ id: '2', plugin_id: 'local_weather' }),
+			src({ id: '3', plugin_id: 'all_events' })
+		]);
+		expect(groups.map((g) => [g.key, g.label, g.sources.length])).toEqual([
+			['events', 'Local events', 1],
+			['local_weather', 'local weather', 1],
+			['feeds', 'Website feeds', 1]
+		]);
+	});
+
+	it('keeps Substack a tag, whatever plugin the source came from', () => {
+		expect(groupOf(src({ tags: ['substack'] })).key).toBe('substack');
+	});
 });
 
 describe('which catalog entries are already followed', () => {
@@ -218,9 +238,32 @@ describe('a city, as the allevents.in URL spells it', () => {
 			});
 
 			it('refuses non-allevents links with a typed reason', () => {
-				expect('error' in cityFromInput('https://example.com/blacksburg')).toBe(true);
+				expect(cityFromInput('https://example.com/blacksburg')).toEqual({
+					error: 'That link is not an allevents.in city page.'
+				});
+				expect(cityFromInput('example.com/blacksburg')).toEqual({
+					error: 'That link is not an allevents.in city page.'
+				});
 				expect('error' in cityFromInput('https://allevents.in/')).toBe(true);
 				expect('error' in cityFromInput('   ')).toBe(true);
+			});
+
+			it('uses the one allevents parse the detector uses', () => {
+				// Same input, same answer: two parsers drifted apart before.
+				for (const value of [
+					'https://allevents.in/blacksburg',
+					'https://allevents.in/blacksburg/all?ref=cityhome_tab',
+					'allevents.in/winston-salem',
+					'//allevents.in/blacksburg'
+				]) {
+					const detected = detectSource(value);
+					expect(detected).toEqual({ kind: 'allevents', ...cityFromInput(value) });
+				}
+			});
+
+			it('refuses a city slug longer than the schema allows', () => {
+				const long = `https://allevents.in/${'a'.repeat(64)}`;
+				expect(cityFromInput(long)).toEqual({ error: 'That city is too long.' });
 			});
 		});
 	});

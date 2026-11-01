@@ -20,12 +20,12 @@ test('opens from the card with an empty link field and the schema options', asyn
 	await open(page);
 	const dialog = page.getByRole('dialog', { name: 'Source settings' });
 	await expect(dialog).toBeVisible();
-	await expect(dialog.getByText('Set up AllEvents', { exact: true })).toBeVisible();
+	await expect(dialog.getByText('Set up AllEvents city', { exact: true })).toBeVisible();
 	await expect(city(page)).toBeVisible();
 	await expect(city(page)).toHaveValue('');
 	// The schema's own properties render through the same row the settings card uses.
-	await expect(page.getByLabel('Window', { exact: true })).toBeVisible();
-	await expect(page.getByLabel('Max events', { exact: true })).toBeVisible();
+	await expect(page.getByLabel('Events window', { exact: true })).toBeVisible();
+	await expect(page.getByLabel('Item limit', { exact: true })).toBeVisible();
 	await expect(add(page)).toBeEnabled();
 });
 
@@ -59,4 +59,43 @@ test('cancel leaves no source and the url', async ({ page }) => {
 	await page.getByRole('link', { name: 'Cancel', exact: true }).click();
 	await expect(page).toHaveURL('/sources');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('a valid city creates the source, closes the card and returns to the list', async ({
+	page
+}) => {
+	await open(page);
+	await city(page).fill('https://allevents.in/blacksburg/all?ref=cityhome_tab');
+	await page.getByLabel('Events window', { exact: true }).selectOption('today');
+	await page.getByLabel('Item limit', { exact: true }).fill('12');
+	await page.getByLabel('City time zone', { exact: true }).fill('America/New_York');
+	await Promise.all([
+		page.waitForResponse(
+			(response) =>
+				response.request().method() === 'POST' && response.url().includes('/setupSource')
+		),
+		add(page).click()
+	]);
+	// The action redirects: the card is gone and the list is back.
+	await expect(page).toHaveURL('/sources');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('a create the worker cannot verify keeps the card and its drafts', async ({ page }) => {
+	await open(page);
+	// The fake API answers like the real one when the verify fetch fails: the
+	// source is not kept and the reason is typed.
+	await city(page).fill('unreadable');
+	await page.getByLabel('Item limit', { exact: true }).fill('12');
+	await Promise.all([
+		page.waitForResponse(
+			(response) =>
+				response.request().method() === 'POST' && response.url().includes('/setupSource')
+		),
+		add(page).click()
+	]);
+	await expect(page.getByRole('alert')).toBeVisible();
+	await expect(city(page)).toHaveValue('unreadable');
+	await expect(page.getByLabel('Item limit', { exact: true })).toHaveValue('12');
+	await expect(add(page)).toBeEnabled();
 });

@@ -73,8 +73,9 @@ Principles, in priority order when they conflict:
 | **Operator** | Whoever runs the instance. Has filesystem access and installs plugins. Distinct from the in-app **admin** role. |
 | **Worker** | The background process. Runs the scheduler, ingest jobs, compose jobs, retention, account deletion, and later inference. Has no HTTP surface. The only place plugin code runs. |
 
-Reserved terms (Jev, Clef, `data_class`, `capabilities`) are defined in
-`docs/composition.md` and `docs/extension-seams.md`.
+Reserved terms (Jev, Clef, `data_class`) are defined in `docs/composition.md`
+and `docs/extension-seams.md`. `capabilities` was retired (ADR-0036): the
+browser is a fetch-layer capability, not a manifest field.
 
 ## 3. Scope
 

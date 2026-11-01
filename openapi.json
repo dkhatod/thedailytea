@@ -434,65 +434,6 @@
         }
       }
     },
-    "/v1/plugins/{plugin_id}": {
-      "get": {
-        "tags": [
-          "sources"
-        ],
-        "summary": "Get Plugin",
-        "description": "The catalog entry the setup card builds its form from.",
-        "operationId": "get_plugin_v1_plugins__plugin_id__get",
-        "parameters": [
-          {
-            "name": "plugin_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Plugin Id"
-            }
-          },
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PluginOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/sources/substack": {
       "post": {
         "tags": [
@@ -534,7 +475,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AddSubstackResponse"
+                  "$ref": "#/components/schemas/AddSourceResponse"
                 }
               }
             }
@@ -593,7 +534,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AddSubstackResponse"
+                  "$ref": "#/components/schemas/AddSourceResponse"
                 }
               }
             }
@@ -617,6 +558,7 @@
           "sources"
         ],
         "summary": "Post Plugin",
+        "description": "Follow a source whose identity is a config document (all_events: a city).\n\n    The config is validated against the plugin's schema, with the same guards\n    an edit has (`validate_create`): no secret in the plain config column, and\n    schema defaults filled in. `verify` then checks it with one worker fetch;\n    a configured plugin's first fetch may legitimately hold nothing (a quiet\nday in a city), so an empty result is not a refusal.",
         "operationId": "post_plugin_v1_sources_plugin_post",
         "parameters": [
           {
@@ -652,7 +594,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AddSubstackResponse"
+                  "$ref": "#/components/schemas/AddSourceResponse"
                 }
               }
             }
@@ -1339,6 +1281,7 @@
           "onboarding"
         ],
         "summary": "Get Onboarding Catalog",
+        "description": "The starter catalog: suggestions for the add field, not a requirement.\n\nStatic (a curated list, no database), so it answers even before the worker\nhas written the plugin catalog. The loaded plugins are `GET /v1/plugins`.",
         "operationId": "get_onboarding_catalog_v1_onboarding_catalog_get",
         "parameters": [
           {
@@ -1369,59 +1312,6 @@
                     "$ref": "#/components/schemas/StarterSourceResponse"
                   },
                   "title": "Response Get Onboarding Catalog V1 Onboarding Catalog Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/onboarding/plugins": {
-      "get": {
-        "tags": [
-          "onboarding"
-        ],
-        "summary": "Get Onboarding Plugins",
-        "operationId": "get_onboarding_plugins_v1_onboarding_plugins_get",
-        "parameters": [
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PluginResponse"
-                  },
-                  "title": "Response Get Onboarding Plugins V1 Onboarding Plugins Get"
                 }
               }
             }
@@ -1544,6 +1434,60 @@
               }
             },
             "description": "OK"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plugins": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Get Plugins",
+        "description": "Every loaded plugin. An empty list is a startup state, not an error.",
+        "operationId": "get_plugins_v1_plugins_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PluginOut"
+                  },
+                  "title": "Response Get Plugins V1 Plugins Get"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -3419,53 +3363,7 @@
         "title": "AddPluginRequest",
         "description": "A plugin source whose identity is a config document (all_events: its city)."
       },
-      "AddSubstackRequest": {
-        "properties": {
-          "handle_or_url": {
-            "type": "string",
-            "maxLength": 512,
-            "minLength": 1,
-            "title": "Handle Or Url"
-          },
-          "profile_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Profile Id"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "verify": {
-            "type": "boolean",
-            "title": "Verify",
-            "default": true
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "handle_or_url"
-        ],
-        "title": "AddSubstackRequest"
-      },
-      "AddSubstackResponse": {
+      "AddSourceResponse": {
         "properties": {
           "source_id": {
             "type": "string",
@@ -3520,7 +3418,54 @@
           "created",
           "already_following"
         ],
-        "title": "AddSubstackResponse"
+        "title": "AddSourceResponse",
+        "description": "A source that was just followed, by any of the three add routes.\n\nOne response shape for a feed, a Substack and a configured plugin source:\nthey differ in what they need (`feed_url` is None for a plugin source) and\nin how they are checked, not in what the caller gets back."
+      },
+      "AddSubstackRequest": {
+        "properties": {
+          "handle_or_url": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Handle Or Url"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "verify": {
+            "type": "boolean",
+            "title": "Verify",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "handle_or_url"
+        ],
+        "title": "AddSubstackRequest"
       },
       "EditionDetailResponse": {
         "properties": {
@@ -4923,6 +4868,17 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Config Schema"
+          },
+          "timeout_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout S"
           }
         },
         "type": "object",
@@ -4933,37 +4889,7 @@
           "config_schema"
         ],
         "title": "PluginOut",
-        "description": "A loaded plugin from the catalog the worker writes (docs/plugins.md \u00a77)."
-      },
-      "PluginResponse": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "version": {
-            "type": "string",
-            "title": "Version"
-          },
-          "config_schema": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Config Schema"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "version",
-          "config_schema"
-        ],
-        "title": "PluginResponse",
-        "description": "A plugin from the catalog: the add flow opens its setup card on one."
+        "description": "A loaded plugin from the catalog the worker writes."
       },
       "ReadMarkPayload": {
         "properties": {

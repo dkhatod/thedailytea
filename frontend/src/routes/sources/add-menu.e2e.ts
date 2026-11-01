@@ -79,8 +79,8 @@ test('an allevents.in link opens the setup card with the city filled in', async 
 	await expect(city).toBeVisible();
 	await expect(city).toHaveValue('https://allevents.in/blacksburg');
 	// The schema's own options ride along as their own fields.
-	await expect(page.getByLabel('Window', { exact: true })).toBeVisible();
-	await expect(page.getByLabel('Max events', { exact: true })).toBeVisible();
+	await expect(page.getByLabel('Events window', { exact: true })).toBeVisible();
+	await expect(page.getByLabel('Item limit', { exact: true })).toBeVisible();
 });
 
 test('the add field keeps its line the same height whether or not it has focus', async ({

@@ -2,20 +2,30 @@
 	import { enhance } from '$app/forms';
 	import PropertyIcon from './PropertyIcon.svelte';
 	import ConfigFieldRow from './ConfigFieldRow.svelte';
+	import { setupInputFor } from './pluginSetup';
 	import { intrinsicSize } from './settingsMotion';
-	import { formFields, withValue, type Config, type FormField } from './schemaForm';
+	import {
+		formFields,
+		SETUP_FIELD_PREFIX,
+		withValue,
+		type Config,
+		type FormField
+	} from './schemaForm';
 	import type { FieldError } from './validate';
-	import type { components } from '../api/generated/client';
-
-type PluginOut = components['schemas']['PluginOut'];
+	import type { PluginOut } from '../paper/types';
 
 	/**
-	 * The setup card: the source-settings card in create mode. The link field
-	 * takes the city — a pasted allevents.in link or a typed slug — and the
-	 * schema's other properties (the window, the limit) render through the same
-	 * `ConfigFieldRow` the settings card uses, so the two surfaces cannot
-	 * drift. Saving creates the source and runs its verify fetch; canceling
-	 * creates nothing.
+	 * The setup card: the source-settings card in create mode.
+	 *
+	 * The **identity** control is the plugin's own affordance (`pluginSetup`:
+	 * "paste the city link, or type the city"), and it sets the schema's first
+	 * `readOnly` field. Every other property renders through the same
+	 * `ConfigFieldRow` the settings card uses, so the two surfaces cannot drift
+	 * and a new plugin field needs no edit here.
+	 *
+	 * Saving creates the source and runs its verify fetch; the action answers
+	 * with a redirect, so a created source closes the card and appears in the
+	 * list. Canceling creates nothing.
 	 */
 	let {
 		plugin,
@@ -23,8 +33,7 @@ type PluginOut = components['schemas']['PluginOut'];
 		result = null,
 		action,
 		closeHref,
-		onclose,
-		onsaved
+		onclose
 	}: {
 		plugin: PluginOut;
 		link?: string;
@@ -32,12 +41,12 @@ type PluginOut = components['schemas']['PluginOut'];
 		action: string;
 		closeHref: string;
 		onclose?: (event: MouseEvent) => void;
-		onsaved?: () => void;
 	} = $props();
 
-	// The schema's fields, minus the city: the link field owns it.
+	const input = $derived(setupInputFor(plugin));
+	// The schema's fields, minus the identity: the link field owns it.
 	const fields = $derived(
-		formFields(plugin.config_schema).filter((field) => field.name !== 'city')
+		formFields(plugin.config_schema).filter((field) => field.name !== input.field)
 	);
 	const labels = $derived(Object.fromEntries(fields.map((field) => [field.name, field.label])));
 
@@ -47,13 +56,15 @@ type PluginOut = components['schemas']['PluginOut'];
 	// field): a seed for the draft, not a live binding. The parent keys the
 	// card on the open, so a new open mounts a fresh draft.
 	// svelte-ignore state_referenced_locally
-	let linkDraft = $state(link);
+	let identityDraft = $state(link);
 	// A rejected save keeps what was typed, like the settings card keeps a draft.
 	let localResult = $state<typeof result>(null);
-	let linkError = $state('');
+	let identityError = $state('');
 	let saving = $state(false);
 
-	const linkErrors = $derived(result?.errors?.filter((error) => error.field === 'link') ?? []);
+	const identityErrors = $derived(
+		result?.errors?.filter((error) => error.field === input.field) ?? []
+	);
 
 	function setField(field: FormField, raw: string | boolean) {
 		config = withValue(config, field, raw);
@@ -71,9 +82,9 @@ type PluginOut = components['schemas']['PluginOut'];
 	{@attach intrinsicSize}
 	aria-labelledby={`${uid}-name`}
 	use:enhance={({ cancel }) => {
-		if (!linkDraft.trim()) {
+		if (!identityDraft.trim()) {
 			cancel();
-			linkError = 'Paste the city link, or type the city.';
+			identityError = `Type the ${input.label.toLowerCase()} first.`;
 			return;
 		}
 		saving = true;
@@ -85,7 +96,6 @@ type PluginOut = components['schemas']['PluginOut'];
 			} finally {
 				saving = false;
 			}
-			if (response.type === 'success') onsaved?.();
 		};
 	}}
 >
@@ -102,7 +112,7 @@ type PluginOut = components['schemas']['PluginOut'];
 		{#if localResult?.message}
 			<div role="alert" class="form-message error">
 				<p>{localResult.message}</p>
-				{#each linkErrors as error (error.code)}
+				{#each identityErrors as error (error.code)}
 					<p>{error.code}</p>
 				{/each}
 			</div>
@@ -112,37 +122,48 @@ type PluginOut = components['schemas']['PluginOut'];
 			<div class="property-list">
 				<div class="property-row">
 					<PropertyIcon kind="url" />
-					<label class="field-label" for={`${uid}-field-link`}>City</label>
+					<label class="field-label" for={`${uid}-field-identity`}>{input.label}</label>
 					<div class="value-cell">
 						<div class="control-field link-field">
 							<input
-								id={`${uid}-field-link`}
-								name="link"
+								id={`${uid}-field-identity`}
+								name="identity"
 								type="text"
 								required
 								autocomplete="off"
 								autocapitalize="none"
-								placeholder="https://allevents.in/blacksburg — or just blacksburg"
-								aria-invalid={linkErrors.length > 0}
-								aria-describedby={`${uid}-link-help`}
-								bind:value={linkDraft}
+								placeholder={input.placeholder}
+								aria-invalid={identityErrors.length > 0}
+								aria-describedby={`${uid}-identity-help`}
+								bind:value={identityDraft}
 							/>
 						</div>
-						<div id={`${uid}-link-help`} class="field-help">
-							<p>Open the city on allevents.in, copy the link, and paste it here. The city is the part after the slash.</p>
+						{#if identityError}
+							<div class="field-help"><p class="error">{identityError}</p></div>
+						{/if}
+						<div id={`${uid}-identity-help`} class="field-help">
+							<p>{input.help}</p>
 						</div>
 					</div>
 				</div>
 				{#each fields as field (field.name)}
 					{@const id = `${uid}-field-${field.name}`}
-					<ConfigFieldRow {field} {id} config={config} labels={labels} errors={fieldErrors(field)} onset={(raw) => setField(field, raw)} />
+					<ConfigFieldRow
+						{field}
+						{id}
+						config={config}
+						{labels}
+						errors={fieldErrors(field)}
+						namePrefix={SETUP_FIELD_PREFIX}
+						onset={(raw) => setField(field, raw)}
+					/>
 				{/each}
 			</div>
 		</div>
 
 		<footer class="card-footer">
-			<span class="edit-hint" title="Saving checks the link with one fetch; a link nothing can read is refused.">
-				Saving checks the link with one fetch.
+			<span class="edit-hint" title="Saving checks the source with one fetch; a value nothing can read is refused.">
+				Saving checks the source with one fetch.
 			</span>
 			<div class="footer-actions">
 				<a class="cancel" href={closeHref} onclick={onclose}>Cancel</a>

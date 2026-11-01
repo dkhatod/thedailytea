@@ -124,6 +124,7 @@ class ComposeService:
             profile_id=profile_id,
             user_id=user_id,
             source_ids=[s.source_id for s in sources],
+            now=now,
         )
         seen_ids, seen_urls = await self._reads.load_seen(profile_id=profile_id, user_id=user_id)
         source_priorities = {s.alias: s.priority for s in sources}

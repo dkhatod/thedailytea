@@ -1,7 +1,7 @@
-"""`GET /v1/onboarding/plugins` lists the loaded plugins for the add flow:
-the setup card opens on one, so the list carries each plugin's `id`, `name`
-and `config_schema`. Marked `slow`: needs `TEST_DATABASE_URL`, because the
-list comes from the catalog the worker writes."""
+"""`GET /v1/plugins` lists the loaded plugins for the add flow: the setup card
+opens on one, so the list carries each plugin's `id`, `name`, `version`, its
+`config_schema` and its fetch budget. Marked `slow`: needs
+`TEST_DATABASE_URL`, because the list comes from the catalog the worker writes."""
 
 from __future__ import annotations
 
@@ -71,13 +71,14 @@ async def test_the_loaded_plugins_are_listed_with_their_schemas(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     await _auth(client, session, await make_user(session))
-    body = await client.get("/v1/onboarding/plugins")
+    body = await client.get("/v1/plugins")
     assert body.status_code == 200, body.text
     rows = body.json()
     ids = [row["id"] for row in rows]
     assert "all_events" in ids
     all_events = next(row for row in rows if row["id"] == "all_events")
     assert all_events["name"].startswith("AllEvents")
+    assert all_events["timeout_s"] == 180
     assert all_events["config_schema"]["properties"]["city"]["type"] == "string"
 
 
@@ -87,6 +88,6 @@ async def test_an_empty_catalog_lists_nothing(
     await session.execute(text("DELETE FROM plugins"))
     await session.commit()
     await _auth(client, session, await make_user(session))
-    body = await client.get("/v1/onboarding/plugins")
+    body = await client.get("/v1/plugins")
     assert body.status_code == 200, body.text
     assert body.json() == []

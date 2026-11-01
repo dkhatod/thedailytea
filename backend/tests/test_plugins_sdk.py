@@ -156,7 +156,6 @@ def test_manifest_defaults_match_plugin_toml() -> None:
         produces=("article@1",),
     )
     assert m.data_class == "public"
-    assert m.capabilities == ()
     assert m.timeout_s == 30
     assert m.config_schema is None
 

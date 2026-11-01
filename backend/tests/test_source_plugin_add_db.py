@@ -150,22 +150,94 @@ async def test_an_invalid_city_is_refused_and_not_kept(
 
 
 @pytest.mark.usefixtures("worker_alive", "catalog")
-async def test_a_plugin_without_a_recorded_schema_is_not_a_404_blind_spot(
+async def test_an_unknown_plugin_is_a_404_not_a_settings_error(
     api: httpx.AsyncClient,
     database: Database,
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
+    """One meaning, one code: the add route says 404 `plugin_unknown`, the same
+    answer the catalog read gives for a plugin that is not loaded. 503 means
+    "the worker has not written the catalog yet", which is a different fact."""
     await sign_up(api, users)
 
     r = await _post_with_worker(
         api, database, web, plugins, fake_render(),
         {"plugin_id": "no_such_plugin", "config": {}, "name": "Nope"},
     )
-    assert r.status_code == 503, r.text
-    assert r.json()["code"] == "settings_unavailable"
+    assert r.status_code == 404, r.text
+    assert r.json()["code"] == "plugin_unknown"
     assert await _listed(api) == []
+
+
+@pytest.mark.usefixtures("worker_alive", "catalog")
+async def test_a_quiet_day_with_the_today_window_keeps_the_source(
+    api: httpx.AsyncClient,
+    database: Database,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """Review finding 1: an events window may legitimately hold nothing. The
+    first fetch is fine with no items, so the source is kept — the RSS
+    "no print-ready article" refusal must not delete a quiet city."""
+    await sign_up(api, users)
+
+    # Both listing events are days away, so `window: today` keeps nothing.
+    r = await _post_with_worker(
+        api, database, web, plugins, fake_render(),
+        {
+            "plugin_id": "all_events",
+            "config": {"city": "blacksburg", "window": "today"},
+            "name": "Blacksburg",
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["checked"] is True
+
+    listed = await _listed(api)
+    assert [(s["name"], s["health"], s["last_run_items"]) for s in listed] == [
+        ("Blacksburg", "ok", 0)
+    ]
+
+
+@pytest.mark.usefixtures("worker_alive", "catalog")
+async def test_creation_stores_the_schema_defaults_explicitly(
+    api: httpx.AsyncClient,
+    database: Database,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """Review finding 13: one home for a default. The stored config is
+    explicit, so the settings card shows a real value and the plugin's own
+    fallback only serves rows written before this rule."""
+    await sign_up(api, users)
+    r = await _post_with_worker(
+        api, database, web, plugins, fake_render(),
+        {"plugin_id": "all_events", "config": {"city": "blacksburg"}, "name": "Blacksburg"},
+    )
+    assert r.status_code == 201, r.text
+    source_id = r.json()["source_id"]
+
+    settings = await api.get(f"/v1/sources/{source_id}/settings")
+    assert settings.status_code == 200, settings.text
+    config = settings.json()["config"]
+    assert (config["window"], config["limit"], config["timezone"]) == ("all", 50, "UTC")
+
+
+async def test_the_verify_wait_follows_the_plugins_own_budget(
+    session, catalog, plugins: dict[str, LoadedPlugin], users: list[str]
+) -> None:
+    """Review finding 17: a walled render costs more than a feed read, and the
+    manifest states the bound. The wait must exceed the old fixed 25s."""
+    from app.services.plugins import plugin_timeout_s
+
+    budget = await plugin_timeout_s(session, "all_events")
+    assert budget is not None
+    assert budget == float(plugins["all_events"].manifest.timeout_s)
+    assert budget > 25.0
 
 
 @pytest.mark.usefixtures("worker_alive", "catalog")
@@ -245,26 +317,22 @@ async def test_verify_false_keeps_the_source_unchecked(
 async def test_the_plugin_catalog_answers_the_setup_card(
     api: httpx.AsyncClient, users: list[str], catalog, plugins: dict[str, LoadedPlugin]
 ) -> None:
+    """One route, one model: the list carries what the setup card needs."""
     await sign_up(api, users)
-    r = await api.get("/v1/plugins/all_events")
+    r = await api.get("/v1/plugins")
     assert r.status_code == 200, r.text
-    body = r.json()
-    assert body["id"] == "all_events"
+    rows = r.json()
+    body = next(row for row in rows if row["id"] == "all_events")
     assert body["name"] == plugins["all_events"].manifest.name
     assert body["version"] == plugins["all_events"].manifest.version
+    assert body["timeout_s"] == 180
     props = body["config_schema"]["properties"]
     assert props["city"]["readOnly"] is True
     assert props["window"]["enum"] == ["all", "today"]
     assert props["limit"]["default"] == 50
-
-
-async def test_an_unknown_plugin_is_a_404(api: httpx.AsyncClient, users: list[str]) -> None:
-    await sign_up(api, users)
-    r = await api.get("/v1/plugins/never_loaded")
-    assert r.status_code == 404
-    assert r.json()["code"] == "plugin_unknown"
+    assert props["timezone"]["default"] == "UTC"
 
 
 async def test_the_plugin_catalog_needs_a_login(api: httpx.AsyncClient) -> None:
-    r = await api.get("/v1/plugins/all_events")
+    r = await api.get("/v1/plugins")
     assert r.status_code == 401

@@ -109,26 +109,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/plugins/{plugin_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Plugin
-         * @description The catalog entry the setup card builds its form from.
-         */
-        get: operations["get_plugin_v1_plugins__plugin_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/sources/substack": {
         parameters: {
             query?: never;
@@ -172,7 +152,16 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Post Plugin */
+        /**
+         * Post Plugin
+         * @description Follow a source whose identity is a config document (all_events: a city).
+         *
+         *         The config is validated against the plugin's schema, with the same guards
+         *         an edit has (`validate_create`): no secret in the plain config column, and
+         *         schema defaults filled in. `verify` then checks it with one worker fetch;
+         *         a configured plugin's first fetch may legitimately hold nothing (a quiet
+         *     day in a city), so an empty result is not a refusal.
+         */
         post: operations["post_plugin_v1_sources_plugin_post"];
         delete?: never;
         options?: never;
@@ -342,25 +331,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Onboarding Catalog */
+        /**
+         * Get Onboarding Catalog
+         * @description The starter catalog: suggestions for the add field, not a requirement.
+         *
+         *     Static (a curated list, no database), so it answers even before the worker
+         *     has written the plugin catalog. The loaded plugins are `GET /v1/plugins`.
+         */
         get: operations["get_onboarding_catalog_v1_onboarding_catalog_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/onboarding/plugins": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Onboarding Plugins */
-        get: operations["get_onboarding_plugins_v1_onboarding_plugins_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -404,6 +382,26 @@ export interface paths {
         put?: never;
         /** Post Onboarding */
         post: operations["post_onboarding_v1_onboarding_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plugins
+         * @description Every loaded plugin. An empty list is a startup state, not an error.
+         */
+        get: operations["get_plugins_v1_plugins_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -808,22 +806,15 @@ export interface components {
              */
             verify: boolean;
         };
-        /** AddSubstackRequest */
-        AddSubstackRequest: {
-            /** Handle Or Url */
-            handle_or_url: string;
-            /** Profile Id */
-            profile_id?: string | null;
-            /** Name */
-            name?: string | null;
-            /**
-             * Verify
-             * @default true
-             */
-            verify: boolean;
-        };
-        /** AddSubstackResponse */
-        AddSubstackResponse: {
+        /**
+         * AddSourceResponse
+         * @description A source that was just followed, by any of the three add routes.
+         *
+         *     One response shape for a feed, a Substack and a configured plugin source:
+         *     they differ in what they need (`feed_url` is None for a plugin source) and
+         *     in how they are checked, not in what the caller gets back.
+         */
+        AddSourceResponse: {
             /**
              * Source Id
              * Format: uuid
@@ -849,6 +840,20 @@ export interface components {
              * @default false
              */
             checked: boolean;
+        };
+        /** AddSubstackRequest */
+        AddSubstackRequest: {
+            /** Handle Or Url */
+            handle_or_url: string;
+            /** Profile Id */
+            profile_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Verify
+             * @default true
+             */
+            verify: boolean;
         };
         /** EditionDetailResponse */
         EditionDetailResponse: {
@@ -1365,7 +1370,7 @@ export interface components {
         };
         /**
          * PluginOut
-         * @description A loaded plugin from the catalog the worker writes (docs/plugins.md §7).
+         * @description A loaded plugin from the catalog the worker writes.
          */
         PluginOut: {
             /** Id */
@@ -1378,22 +1383,8 @@ export interface components {
             config_schema: {
                 [key: string]: unknown;
             };
-        };
-        /**
-         * PluginResponse
-         * @description A plugin from the catalog: the add flow opens its setup card on one.
-         */
-        PluginResponse: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Version */
-            version: string;
-            /** Config Schema */
-            config_schema: {
-                [key: string]: unknown;
-            };
+            /** Timeout S */
+            timeout_s?: number | null;
         };
         /** ReadMarkPayload */
         ReadMarkPayload: {
@@ -1883,39 +1874,6 @@ export interface operations {
             };
         };
     };
-    get_plugin_v1_plugins__plugin_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                plugin_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PluginOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     post_substack_v1_sources_substack_post: {
         parameters: {
             query?: never;
@@ -1937,7 +1895,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AddSubstackResponse"];
+                    "application/json": components["schemas"]["AddSourceResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1972,7 +1930,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AddSubstackResponse"];
+                    "application/json": components["schemas"]["AddSourceResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2007,7 +1965,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AddSubstackResponse"];
+                    "application/json": components["schemas"]["AddSourceResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2418,37 +2376,6 @@ export interface operations {
             };
         };
     };
-    get_onboarding_plugins_v1_onboarding_plugins_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PluginResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_onboarding_paper_v1_onboarding_paper_get: {
         parameters: {
             query?: never;
@@ -2511,6 +2438,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OnboardingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plugins_v1_plugins_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginOut"][];
                 };
             };
             /** @description Validation Error */

@@ -6,7 +6,7 @@ type Schemas = components['schemas'];
 
 export type Paper = Schemas['PaperOut'];
 export type Source = Schemas['SourceOut'];
-export type AddSubstackResponse = Schemas['AddSubstackResponse'];
+export type AddSourceResponse = Schemas['AddSourceResponse'];
 export type FetchNowResponse = Schemas['FetchNowResponse'];
 export type StarterSource = Schemas['StarterSourceResponse'];
 

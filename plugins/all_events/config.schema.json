@@ -17,7 +17,7 @@
       "enum": ["all", "today"],
       "default": "all",
       "title": "Events window",
-      "description": "Which events one fetch keeps: all upcoming, or only the events that start today."
+      "description": "Which events one fetch keeps: all upcoming, or only the events that start today in the city."
     },
     "limit": {
       "type": "integer",
@@ -26,6 +26,12 @@
       "default": 50,
       "title": "Item limit",
       "description": "The most items one fetch keeps, after sorting by start time. Keeps the paper small in busy cities."
+    },
+    "timezone": {
+      "type": "string",
+      "default": "UTC",
+      "title": "City time zone",
+      "description": "The city's IANA time zone (e.g. \"America/New_York\"), so printed times and \"today\" follow the city's clock. Leave it as UTC only if you do not know the zone."
     }
   }
 }

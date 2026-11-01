@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping
 from typing import Any
 
 from app.core.errors import AppError
@@ -108,23 +109,33 @@ def config_hash(config: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-def identity_config(config: dict[str, Any]) -> dict[str, Any]:
-    """The subset of `config` that identifies *which feed this is* — the only
+# Which config keys identify a source, per plugin. Explicit, keyed by the
+# plugin: a rule inferred from "whatever keys happen to be present" silently
+# picks a field when a plugin renames one (docs/adr/0013).
+IDENTITY_KEYS: Mapping[str, tuple[str, ...]] = {
+    "rss": ("url",),
+    "all_events": ("city",),
+}
+
+
+def identity_config(plugin_id: str, config: dict[str, Any]) -> dict[str, Any]:
+    """The subset of `config` that identifies *which source this is* — the only
     part that should ever feed `config_hash` (docs/adr/0013).
 
     Everything else in `config` is a setting: a user can change it (e.g. the
-    RSS extraction toggles) without that being "a different source" — a
-    changed `config_hash` would fork the item pool under the
-    `(user_id, plugin_id, config_hash)` dedup index, losing that feed's
+    RSS extraction toggles, an events window) without that being "a different
+    source" — a changed `config_hash` would fork the item pool under the
+    `(user_id, plugin_id, config_hash)` dedup index, losing that source's
     history.
 
-    Each plugin has its own explicit rule here, not inferred from whatever
-    keys happen to exist: RSS's identity is its URL; AllEvents' is its city
-    (one source per city). A plugin with no rule is a programming error,
-    not a silent hash of whatever the caller sent.
+    The rule is per plugin and explicit (`IDENTITY_KEYS`): RSS's identity is
+    its URL; AllEvents' is its city (one source per city). A plugin with no
+    rule is a programming error, not a silent hash of whatever the caller sent.
     """
-    if "url" in config:
-        return {"url": config["url"]}
-    if "city" in config:
-        return {"city": config["city"]}
-    raise ValueError(f"no identity rule for config keys {sorted(config)!r}")
+    keys = IDENTITY_KEYS.get(plugin_id)
+    if keys is None:
+        raise ValueError(f"no identity rule for plugin {plugin_id!r}")
+    missing = [key for key in keys if key not in config]
+    if missing:
+        raise ValueError(f"plugin {plugin_id!r} identity needs {missing!r}")
+    return {key: config[key] for key in keys}

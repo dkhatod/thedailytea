@@ -120,7 +120,8 @@ editable.
   result: pass (957 tests)
 - kind: command_ran
   command: npx playwright test src/routes/sources (setup-card + add-menu + settings e2e)
-  result: pass (35 tests, including 4 new setup-card cases)
+  result: pass (33 tests on the final revision under TASK-DK0090; the count changed when the
+    platform panel and the schema fixtures changed)
 - kind: file_exists
   path: frontend/src/lib/settings/SourceSetupCard.svelte
 - kind: file_exists
@@ -130,6 +131,11 @@ editable.
     and runs the verify fetch; a refused link shows the typed reason and keeps the drafts; cancel
     creates nothing
   evidence: setup-card.e2e.ts (4 tests) + add-menu.e2e.ts (2 rewritten tests)
+  corrected 2026-11-01 (TASK-DK0090): the original 4 cases covered open, prefill, refused link and
+  cancel — NOT a successful save, and the fake API had no POST /v1/sources/plugin. That gap is
+  closed now: `POST /v1/sources/plugin` exists in frontend/tests/fake-api.mjs, and
+  setup-card.e2e.ts adds "a valid city creates the source, closes the card and returns to the
+  list" plus "a create the worker cannot verify keeps the card and its drafts".
 
 ## Blockers
 - none

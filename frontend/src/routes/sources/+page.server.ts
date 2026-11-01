@@ -77,7 +77,7 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 	const [sources, catalog, plugins, job, editions] = await Promise.all([
 		apiFetch<Source[]>(event, `/v1/profiles/${paper.id}/sources`),
 		apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
-		apiFetch<PluginOut[]>(event, '/v1/onboarding/plugins'),
+		apiFetch<PluginOut[]>(event, '/v1/plugins'),
 		jobId && /^[\w-]{1,64}$/.test(jobId)
 			? apiFetch<JobStatus>(event, `/v1/jobs/${jobId}`)
 			: Promise.resolve(null),

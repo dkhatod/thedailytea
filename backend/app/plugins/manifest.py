@@ -29,7 +29,6 @@ _KNOWN_FIELDS = frozenset(
         "sdk",
         "produces",
         "data_class",
-        "capabilities",
         "timeout_s",
         "config",
     }
@@ -155,10 +154,6 @@ def load_manifest(path: Path) -> PluginManifest:
     if data_class not in _VALID_DATA_CLASSES:
         raise ManifestError("bad_data_class", f"{data_class!r} is not one of {_VALID_DATA_CLASSES}")
 
-    capabilities = raw.get("capabilities", [])
-    if not isinstance(capabilities, list) or not all(isinstance(c, str) for c in capabilities):
-        raise ManifestError("bad_data_class", "capabilities must be a list of strings")
-
     timeout_s = raw.get("timeout_s", 30)
     if not isinstance(timeout_s, int) or isinstance(timeout_s, bool) or timeout_s <= 0:
         raise ManifestError("bad_sdk_range", f"timeout_s {timeout_s!r} must be a positive integer")
@@ -179,7 +174,6 @@ def load_manifest(path: Path) -> PluginManifest:
         sdk=raw["sdk"],
         produces=tuple(produces),
         data_class=data_class,
-        capabilities=tuple(capabilities),
         timeout_s=timeout_s,
         config_schema=config_schema,
     )

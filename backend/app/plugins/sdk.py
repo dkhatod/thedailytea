@@ -133,6 +133,5 @@ class PluginManifest:
     sdk: str  # version range the plugin targets, e.g. ">=1.0,<2.0"
     produces: tuple[str, ...]  # "type@schema_version" pairs
     data_class: Literal["public", "personal"] = "public"  # reserved
-    capabilities: tuple[str, ...] = ()  # e.g. "llm", "browser"; reserved
     timeout_s: int = 30  # capped by the instance; reserved
     config_schema: dict[str, object] | None = None  # parsed config.schema.json, if present

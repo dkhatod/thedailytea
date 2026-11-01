@@ -14,12 +14,31 @@
  *   node tests/fake-api.mjs        # listens on FAKE_API_PORT (default 4180)
  */
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.FAKE_API_PORT ?? 4180);
+
+/**
+ * The plugin's **real** config schema, read from the repo.
+ *
+ * A hand-written copy drifted once already (a different title, a different
+ * maximum), so the e2e proved the card rendered *a* schema, not the plugin's.
+ * Reading the file makes schema drift a test failure.
+ */
+const ALL_EVENTS_SCHEMA = JSON.parse(
+	readFileSync(
+		fileURLToPath(new URL('../../plugins/all_events/config.schema.json', import.meta.url)),
+		'utf8'
+	)
+);
 export const PROFILE = '00000000-0000-4000-8000-000000000001';
 export const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000002';
 
 // Separate mutable settings for enhanced and native form submissions.
+/** Sources the setup card created in this fake: the e2e asserts the create. */
+const createdSources = [];
+
 const sourceSettings = Object.fromEntries(
 	['30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002'].map((id) => [id, {
 		id,
@@ -508,20 +527,43 @@ const server = http.createServer(async (req, res) => {
 		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
 		{ alias: 'doomberg', name: 'Doomberg', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
 	]);
-	if (url.pathname === '/v1/onboarding/plugins') return send(res, 200, [
+	if (url.pathname === '/v1/plugins') return send(res, 200, [
 		{
 			id: 'all_events',
-			name: 'AllEvents',
-			version: '0.1.0',
-			config_schema: {
-				properties: {
-					city: { type: 'string', title: 'City', description: 'The city on allevents.in.', minLength: 1, maxLength: 63 },
-					window: { type: 'string', title: 'Window', enum: ['all', 'today'], default: 'all' },
-					limit: { type: 'integer', title: 'Max events', minimum: 1, maximum: 100, default: 50 }
-				}
-			}
+			name: 'AllEvents city',
+			version: '1.0.0',
+			config_schema: ALL_EVENTS_SCHEMA,
+			timeout_s: 180
 		}
 	]);
+	if (url.pathname === '/v1/sources/plugin' && req.method === 'POST') {
+		const body = await readJson(req);
+		const city = body?.config?.city;
+		// The backend validates the config against the plugin schema; the fake
+		// checks the identity it would store and records the create.
+		if (typeof city !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(city)) {
+			return send(res, 422, {
+				code: 'invalid_config',
+				errors: [{ field: 'city', code: 'pattern' }]
+			});
+		}
+		// A city the worker cannot read: the real backend removes the source and
+		// answers with a typed reason (the e2e's failure path).
+		if (city === 'unreadable') {
+			return send(res, 422, { code: 'source_unreachable' });
+		}
+		createdSources.push(city);
+		return send(res, 201, {
+			source_id: '30000000-0000-4000-8000-0000000000aa',
+			profile_id: PROFILE,
+			alias: city,
+			name: body?.name ?? city,
+			feed_url: null,
+			created: true,
+			already_following: false,
+			checked: true
+		});
+	}
 	if (url.pathname === '/v1/jobs/popup-working') return send(res, 200, { id: 'popup-working', status: 'running' });
 	const settings = url.pathname.match(/^\/v1\/sources\/([^/]+)\/settings$/);
 	if (settings && sourceSettings[settings[1]]) {

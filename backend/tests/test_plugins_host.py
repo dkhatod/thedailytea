@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import sys
 from pathlib import Path
 
 import pytest
@@ -127,6 +128,33 @@ def test_fetch_must_be_async(dirs: tuple[Path, Path]) -> None:
     assert loaded == []
     assert len(skipped) == 1
     assert "async" in skipped[0].reason
+
+
+def test_a_module_level_dataclass_does_not_break_the_import(dirs: tuple[Path, Path]) -> None:
+    """The host must register the module in `sys.modules` before executing it.
+
+    Without that, `@dataclass` (and any library that looks its own module up)
+    raises AttributeError during import, and the host silently skips a plugin
+    that is perfectly fine. The first-party all_events plugin is the case that
+    caught it.
+    """
+    builtin, plugins = dirs
+    make_plugin(
+        builtin,
+        "rss",
+        module=(
+            "from dataclasses import dataclass\n"
+            "@dataclass(frozen=True)\n"
+            "class Cfg:\n"
+            "    city: str\n"
+            "async def fetch(ctx, config):\n"
+            "    return [Cfg('x')]\n"
+        ),
+    )
+    loaded, skipped = PluginHost(builtin, plugins).discover()
+    assert skipped == []
+    assert len(loaded) == 1
+    assert loaded[0].module.__name__ in sys.modules
 
 
 def test_non_plugin_directories_are_ignored(dirs: tuple[Path, Path]) -> None:
