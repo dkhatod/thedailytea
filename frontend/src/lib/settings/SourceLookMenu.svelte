@@ -77,8 +77,8 @@
 	.appears {
 		/* A band under the card, so it reads as part of the same sheet. */
 		padding: 0.7rem 0.9rem 0.8rem;
-		background: #eeeade;
-		border-top: 1px solid var(--card-line, #d9d2c0);
+		background: var(--pp-deep);
+		border-top: 1px solid var(--card-line, var(--pp-edge-2));
 		font-size: 0.875rem;
 	}
 	h3 {

@@ -176,15 +176,15 @@
 	<title>Paper settings · The Daily Tea</title>
 </svelte:head>
 
-<main class="mx-auto max-w-3xl px-4 py-10 font-serif text-neutral-900">
-	<header class="border-b-4 border-double border-neutral-800 pb-4 text-center">
-		<h1 class="mt-1 text-4xl font-bold tracking-tight">Paper settings</h1>
+<main class="settings-sheet mx-auto max-w-3xl px-4 py-10 text-(--pp-ink)">
+	<header class="border-b-4 border-double border-(--pp-ink) pb-4 text-center">
+		<h1 class="settings-title mt-1 text-4xl">Paper settings</h1>
 	</header>
 
 	<p class="mt-4 text-sm"><a href="/home" class="underline">← Back to your paper</a></p>
 
 	<section aria-labelledby="schedule" class="mt-6">
-		<h2 id="schedule" class="border-b border-neutral-400 pb-1 text-xl font-bold">Schedule</h2>
+		<h2 id="schedule" class="settings-h2 pb-1">Schedule</h2>
 
 		<p role="status" class="mt-3 text-base" data-testid="next-edition">
 			{#if schedule.next_compose_at}
@@ -193,7 +193,7 @@
 				No edition is scheduled. Save a schedule to start one.
 			{/if}
 		</p>
-		<p class="mt-1 text-sm text-neutral-700">
+		<p class="mt-1 text-sm text-(--pp-ink-2)">
 			{summarizeDays(schedule.days)} at {schedule.time}, {schedule.timezone} time. A new edition is
 			waiting the next time you visit after it is made.
 		</p>
@@ -216,14 +216,14 @@
 				<div class="mt-1.5 flex flex-wrap gap-2">
 					{#each WEEKDAYS as day (day.iso)}
 						<label
-							class="flex items-center gap-1.5 rounded border-2 border-neutral-500 px-2.5 py-1.5 text-sm has-checked:border-neutral-900 has-checked:bg-neutral-900 has-checked:text-white"
+							class="flex items-center gap-1.5 rounded border-2 border-(--pp-edge-2) px-2.5 py-1.5 text-sm has-checked:border-(--pp-coffee) has-checked:bg-(--pp-coffee) has-checked:text-(--pp-paper)"
 						>
 							<input
 								type="checkbox"
 								name="day"
 								value={day.iso}
 								checked={chosen.has(day.iso)}
-								class="accent-neutral-900"
+								class="accent-(--pp-coffee)"
 							/>
 							<abbr title={day.long} class="no-underline">{day.short}</abbr>
 						</label>
@@ -241,9 +241,9 @@
 			</div>
 
 			{#if failed === 'schedule'}
-				<p role="alert" class="text-sm text-red-700">{message}</p>
+				<p role="alert" class="text-sm text-(--pp-red)">{message}</p>
 			{:else if saved === 'schedule'}
-				<p role="status" class="text-sm text-neutral-700">Schedule saved.</p>
+				<p role="status" class="text-sm text-(--pp-ink-2)">Schedule saved.</p>
 			{/if}
 		</form>
 	</section>
@@ -253,8 +253,8 @@
 	</datalist>
 
 	<section aria-labelledby="layout" class="mt-10">
-		<h2 id="layout" class="border-b border-neutral-400 pb-1 text-xl font-bold">Layout</h2>
-		<p class="mt-2 text-sm text-neutral-700">
+		<h2 id="layout" class="settings-h2 pb-1">Layout</h2>
+		<p class="mt-2 text-sm text-(--pp-ink-2)">
 			Your paper is built from sections, printed in this order. A change applies to the next
 			edition; editions already printed keep the shape they were composed with.
 		</p>
@@ -262,7 +262,7 @@
 			<strong>{coverage.routed}</strong> of <strong>{data.sources.length}</strong> sources print in
 			a section.
 			{#if coverage.silent.length}
-				<span class="text-amber-800">
+				<span class="text-(--pp-red)">
 					{coverage.silent.length}
 					{coverage.silent.length === 1 ? 'source is' : 'sources are'} in no section, so
 					{coverage.silent.length === 1 ? 'it' : 'they'} will not print. Give
@@ -287,7 +287,7 @@
 			}}
 		>
 			{#each sections as section, index (section.key)}
-				<article class="border border-neutral-300 bg-neutral-50/60 p-4" data-testid="section-card">
+				<article class="settings-section p-4" data-testid="section-card">
 					<input type="hidden" name="sections.{index}.key" value={section.key} />
 
 					<div class="flex items-end gap-2">
@@ -305,21 +305,21 @@
 						<div class="flex gap-1 pb-1">
 							<button
 								type="button"
-								class="rounded border border-neutral-500 px-2 py-1 text-sm disabled:opacity-40"
+								class="rounded border border-(--pp-edge-2) px-2 py-1 text-sm disabled:opacity-40"
 								disabled={index === 0}
 								onclick={() => move(sections, index, index - 1)}
 								aria-label="Move {section.title} up">↑</button
 							>
 							<button
 								type="button"
-								class="rounded border border-neutral-500 px-2 py-1 text-sm disabled:opacity-40"
+								class="rounded border border-(--pp-edge-2) px-2 py-1 text-sm disabled:opacity-40"
 								disabled={index === sections.length - 1}
 								onclick={() => move(sections, index, index + 1)}
 								aria-label="Move {section.title} down">↓</button
 							>
 							<button
 								type="button"
-								class="rounded border border-neutral-500 px-2 py-1 text-sm disabled:opacity-40"
+								class="rounded border border-(--pp-edge-2) px-2 py-1 text-sm disabled:opacity-40"
 								disabled={sections.length === 1}
 								onclick={() => removeSection(index)}
 								aria-label="Remove {section.title}">Remove</button
@@ -366,17 +366,17 @@
 
 					<fieldset class="mt-3">
 						<legend class={labelClass}>Tags</legend>
-						<p class="mt-1 text-xs text-neutral-600">
+						<p class="mt-1 text-xs text-(--pp-ink-3)">
 							A tag prints every source that carries it. None chosen means every source.
 							{describeReach(coverage.sections[index])}
 						</p>
 						<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
 							{#each tagsOf(section) as tag (tag)}
-								<span class="rounded border border-neutral-400 px-1.5 text-xs">{tag}</span>
+								<span class="rounded border border-(--pp-edge-2) px-1.5 text-xs">{tag}</span>
 							{/each}
 						</div>
 						<label class="mt-1.5 flex flex-col gap-1">
-							<span class="text-xs text-neutral-600">Separate tags with a comma.</span>
+							<span class="text-xs text-(--pp-ink-3)">Separate tags with a comma.</span>
 							<input
 								class={inputClass}
 								name="sections.{index}.tags"
@@ -392,7 +392,7 @@
 
 					<fieldset class="mt-3">
 						<legend class={labelClass}>Sources</legend>
-						<p class="mt-1 text-xs text-neutral-600">
+						<p class="mt-1 text-xs text-(--pp-ink-3)">
 							A tag already groups sources. Pin one here only when it belongs on this page and
 							no tag says so.
 						</p>
@@ -422,12 +422,12 @@
 										name="sections.{index}.sources"
 										value={source.alias}
 										checked={section.feed?.aliases?.includes(source.alias) ?? false}
-										class="accent-neutral-900"
+										class="accent-(--pp-coffee)"
 									/>
 									{source.name}
 								</label>
 							{:else}
-								<p class="text-sm text-neutral-600">
+								<p class="text-sm text-(--pp-ink-3)">
 									You follow no sources yet. <a class="underline" href="/sources">Add one</a>.
 								</p>
 							{/each}
@@ -445,7 +445,7 @@
 										name="sections.{index}.types"
 										value={kind.value}
 										checked={kindsOf(section).includes(kind.value)}
-										class="accent-neutral-900"
+										class="accent-(--pp-coffee)"
 									/>
 									{kind.label}
 								</label>
@@ -459,7 +459,7 @@
 							<ul class="mt-1.5 flex flex-col gap-2">
 								{#each blocksOf(section) as block, at (block.key)}
 									<li
-										class="flex flex-wrap items-center gap-2 border-t border-neutral-200 pt-2 text-sm"
+										class="flex flex-wrap items-center gap-2 settings-block text-sm"
 									>
 										<input type="hidden" name="sections.{index}.blocks.{at}.key" value={block.key} />
 										<span class="min-w-24 font-semibold capitalize">{block.style ?? 'story'}</span>
@@ -468,7 +468,7 @@
 											<select
 												name="sections.{index}.blocks.{at}.look"
 												value={block.look ?? 'auto'}
-												class="max-w-40 border border-neutral-400 bg-white px-1.5 py-1"
+												class="max-w-40 border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
 												title={LOOK_CHOICES.find((choice) => choice.value === (block.look ?? 'auto'))
 													?.hint}
 												aria-label="How {block.style ?? block.key} prints"
@@ -483,7 +483,7 @@
 											<select
 												name="sections.{index}.blocks.{at}.width"
 												value={block.width ?? 'auto'}
-												class="border border-neutral-400 bg-white px-1.5 py-1"
+												class="border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
 												title={WIDTH_CHOICES.find((choice) => choice.value === (block.width ?? 'auto'))
 													?.hint}
 												aria-label="{block.style ?? block.key} width"
@@ -501,7 +501,7 @@
 												max="30"
 												name="sections.{index}.blocks.{at}.max"
 												value={block.max ?? 1}
-												class="w-16 border border-neutral-400 bg-white px-1.5 py-1"
+												class="w-16 border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
 												aria-label="{block.style ?? 'story'} most items"
 											/>
 										</label>
@@ -510,21 +510,21 @@
 												type="checkbox"
 												name="sections.{index}.blocks.{at}.allow_archive"
 												checked={block.allow_archive ?? false}
-												class="accent-neutral-900"
+												class="accent-(--pp-coffee)"
 											/>
 											Allow older stories
 										</label>
 										<span class="ml-auto flex gap-1">
 											<button
 												type="button"
-												class="rounded border border-neutral-500 px-2 py-0.5 disabled:opacity-40"
+												class="rounded border border-(--pp-edge-2) px-2 py-0.5 disabled:opacity-40"
 												disabled={at === 0}
 												onclick={() => move(blocksOf(section), at, at - 1)}
 												aria-label="Move {block.style ?? block.key} up">↑</button
 											>
 											<button
 												type="button"
-												class="rounded border border-neutral-500 px-2 py-0.5 disabled:opacity-40"
+												class="rounded border border-(--pp-edge-2) px-2 py-0.5 disabled:opacity-40"
 												disabled={at === blocksOf(section).length - 1}
 												onclick={() => move(blocksOf(section), at, at + 1)}
 												aria-label="Move {block.style ?? block.key} down">↓</button
@@ -541,7 +541,7 @@
 			<div class="flex flex-wrap items-center gap-3">
 				<button
 					type="button"
-					class="rounded border-2 border-neutral-600 px-3 py-2 text-sm font-semibold"
+					class="rounded-md border-2 border-(--pp-coffee) px-3 py-2 font-ui text-[11px] font-semibold tracking-[0.18em] uppercase"
 					onclick={addSection}>Add a section</button
 				>
 				<div class="w-48">
@@ -550,9 +550,9 @@
 			</div>
 
 			{#if failed === 'layout'}
-				<p role="alert" class="text-sm text-red-700">{message}</p>
+				<p role="alert" class="text-sm text-(--pp-red)">{message}</p>
 			{:else if saved === 'layout'}
-				<p role="status" class="text-sm text-neutral-700">Layout saved. It applies to the next edition.</p>
+				<p role="status" class="text-sm text-(--pp-ink-2)">Layout saved. It applies to the next edition.</p>
 			{/if}
 		</form>
 
@@ -570,9 +570,53 @@
 			}}
 		>
 			<button
-				class="text-sm underline decoration-neutral-400 underline-offset-4 disabled:opacity-40"
+				class="text-sm text-(--pp-ink-2) underline decoration-(--pp-edge-2) underline-offset-4 disabled:opacity-40"
 				disabled={resetting}>Reset to the Front page preset</button
 			>
 		</form>
 	</section>
 </main>
+
+<style>
+	/*
+	 * Settings is a page of the paper (ADR-0043 §Design): the paper ground, the
+	 * house faces, and rules instead of fills. Everything here comes from a token
+	 * the rest of the app already sets, so a later theme reaches this surface too.
+	 */
+	.settings-sheet {
+		background: var(--pp-paper);
+		font-family: var(--font-body);
+	}
+
+	.settings-title {
+		font-family: var(--font-display);
+		font-weight: 800;
+		line-height: 1.05;
+		letter-spacing: -0.015em;
+	}
+
+	.settings-h2 {
+		font-family: var(--font-display);
+		font-size: 1.25rem;
+		font-weight: 700;
+		border-bottom: 1px solid var(--pp-edge-2);
+	}
+
+	/* A section is a ruled block, not a raised card. */
+	.settings-section {
+		border: 1px solid var(--pp-edge-2);
+		border-top-width: 3px;
+		border-top-color: var(--pp-ink);
+		background: var(--pp-paper);
+	}
+
+	/* A block is a row in a ruled list, like a classifieds column. */
+	.settings-block {
+		border-top: 1px solid var(--pp-edge-2);
+		padding-top: 0.5rem;
+	}
+
+	.settings-sheet :is(input, select) {
+		font-family: var(--font-ui);
+	}
+</style>

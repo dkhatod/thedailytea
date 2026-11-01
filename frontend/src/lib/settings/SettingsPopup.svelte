@@ -37,7 +37,7 @@
 	/* inset:0 + margin:auto centres the dialog in both states, so the card does
 	   not move when showModal() promotes it. It also stops the engines disagreeing
 	   about where a non-modal <dialog> sits. */
-	.popup { position: fixed; inset: 0; margin: auto; padding: 0; width: min(520px, calc(100% - 24px)); max-width: none; max-height: calc(100dvh - 24px); background: #fffdf6; border: 0; box-shadow: 0 16px 54px #2f271c25, 0 2px 6px #2f271c12; border-radius: 8px; overflow: auto; overscroll-behavior: contain; }
+	.popup { position: fixed; inset: 0; margin: auto; padding: 0; width: min(520px, calc(100% - 24px)); max-width: none; max-height: calc(100dvh - 24px); background: var(--pp-paper); border: 0; box-shadow: 0 18px 48px rgb(47 39 28 / 0.14), 0 2px 6px rgb(47 39 28 / 0.07); border-radius: 6px; overflow: auto; overscroll-behavior: contain; }
 	/* The veil above is the only dim; a native backdrop would stack on top of it. */
 	.popup::backdrop { background: transparent; }
 	@media (max-width: 420px) { .popup { width: calc(100% - 16px); } }

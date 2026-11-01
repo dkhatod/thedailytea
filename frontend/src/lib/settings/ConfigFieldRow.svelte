@@ -87,7 +87,7 @@
 	.field-label { min-width:0; color:var(--card-muted); font-size:12px; overflow-wrap:anywhere; }
 	.value-cell { min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px; }
 	.control-field { position:relative; min-width:0; flex:1; }
-	.control-field :global(:is(input,select)) { box-sizing:border-box; width:100%; min-width:0; min-height:29px; padding:4px 8px; border:1px solid #c9c2b0; border-radius:4px; background:#f6f4eb; color:var(--card-ink); font:inherit; font-size:var(--control-font-size); line-height:1.4; }
+	.control-field :global(:is(input,select)) { box-sizing:border-box; width:100%; min-width:0; min-height:29px; padding:4px 8px; border:1px solid var(--card-line, var(--pp-edge-2)); border-radius:4px; background:var(--pp-paper); color:var(--card-ink); font:inherit; font-size:var(--control-font-size); line-height:1.4; }
 	.control-field :global(:is(input,select))::placeholder { color:var(--card-muted); opacity:1; }
 	.control-field :global(:is(input,select)):hover:not(:disabled) { border-color:var(--card-accent); }
 	.control-field :global(:is(input,select)):focus-visible { outline:2px solid var(--card-accent); outline-offset:2px; }
@@ -99,15 +99,15 @@
 	.reset { border:0; border-bottom:1px solid var(--card-edge); background:transparent; color:var(--card-accent); padding:0; font-size:10px; cursor:pointer; }
 	.default-note { font-size:10px; color:var(--card-muted); }
 	.check-value { display:inline-flex; align-items:center; gap:7px; min-height:28px; cursor:pointer; font-size:12px; }
-	:global(input[type='checkbox']) { appearance:none; width:15px; height:15px; flex:none; border:1px solid #9e927c; border-radius:3px; background:#fcfaf1; display:inline-grid; place-content:center; cursor:pointer; }
+	:global(input[type='checkbox']) { appearance:none; width:15px; height:15px; flex:none; border:1px solid var(--pp-ink-3); border-radius:3px; background:var(--pp-paper); display:inline-grid; place-content:center; cursor:pointer; }
 	:global(input[type='checkbox'])::before { content:''; width:8px; height:5px; border-left:2px solid var(--card-paper); border-bottom:2px solid var(--card-paper); transform:translateY(-1px) rotate(-45deg); visibility:hidden; }
 	:global(input[type='checkbox']):checked { background:var(--card-accent); border-color:var(--card-accent); } :global(input[type='checkbox']):checked::before { visibility:visible; }
-	:global(input[type='checkbox']):hover { outline:2px solid #b1a28055; outline-offset:1px; }
-	.json-value { display:flex; align-items:center; gap:8px; width:100%; min-width:0; min-height:29px; padding:4px 7px; border:1px solid #c9c2b0; border-radius:4px; background:#f6f4eb; text-align:left; cursor:pointer; font-size:11px; }
+	:global(input[type='checkbox']):hover { outline:2px solid color-mix(in srgb, var(--pp-tea) 35%, transparent); outline-offset:1px; }
+	.json-value { display:flex; align-items:center; gap:8px; width:100%; min-width:0; min-height:29px; padding:4px 7px; border:1px solid var(--card-line, var(--pp-edge-2)); border-radius:4px; background:var(--pp-paper); text-align:left; cursor:pointer; font-size:11px; }
 	.json-value code { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .json-value span { margin-left:auto; }
-	.json-value:hover { background:#f3f0e5; }
+	.json-value:hover { background:var(--pp-deep); }
 	.field-help { width:100%; color:var(--card-muted); font-size:10px; line-height:1.5; } .field-help p { margin:0; }
-	.error { color:#9e3027; }
+	.error { color:var(--pp-red); }
 	:global(.json-status p) { margin:0; }
 	@media(max-width:420px) { .property-row { grid-template-columns:14px minmax(0,108px) minmax(0,1fr); gap:6px; } .field-label { font-size:11px; } }
 	@media(forced-colors:active) { :global(input[type='checkbox']) { appearance:auto; } :global(input[type='checkbox'])::before { display:none; } }
