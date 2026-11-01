@@ -4,7 +4,7 @@ title: "Dress the settings surfaces as the paper"
 owner: "Dhruv Khatod"
 branch: ""
 base: "bf96f0963873b68df9d356f1602b8b8cd5f9ff5d"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "layout"
 depends_on: []
 created: "2026-11-01"
