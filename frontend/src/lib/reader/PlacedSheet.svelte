@@ -3,7 +3,7 @@
 	 * One frozen page, drawn where the composer put it (docs/reader-rebuild-design.md (Layout and opening),
 	 * §10). Every number comes from the edition; this component measures nothing.
 	 */
-	import type { Edition } from '../layout/types';
+	import type { Edition, EditionItem, Placement } from '../layout/types';
 	import {
 		briefOf,
 		gridStyle,
@@ -110,6 +110,52 @@
 	const labelPx = $derived(typePx(edition, 'label'));
 	const microPx = $derived(typePx(edition, 'micro'));
 	const sources = $derived(new Set(edition.items.map((item) => item.source).filter(Boolean)).size);
+
+	/**
+	 * The stacked looks draw a whole block as one continuous flow, not one cell
+	 * per entry: the composer charges a block's entries by summing their pixels
+	 * and rounding once, so an entry may own half a row while drawing more than
+	 * that. Placing each entry in its own cell would overlap them
+	 * (TASK-DK0093 calibration).
+	 */
+	interface Stack {
+		key: string;
+		look: 'line' | 'row' | 'agenda';
+		entries: { item: EditionItem; placement: Placement }[];
+		style: string;
+	}
+
+	const stacks = $derived.by(() => {
+		const seen = new Set<string>();
+		const groups: Stack[] = [];
+		for (const entry of page.items) {
+			const look = lookFor(entry.item.display);
+			if (!isEntryLook(look) || look === 'tile') continue;
+			const blockKey = entry.placement.blockKey ?? '';
+			const groupKey = `${entry.placement.page ?? ''}:${blockKey}`;
+			if (seen.has(groupKey)) continue;
+			seen.add(groupKey);
+			const entries = page.items.filter(
+				(other) =>
+					(other.placement.blockKey ?? '') === blockKey &&
+					(other.placement.page ?? '') === (entry.placement.page ?? '')
+			);
+			const first = entries[0].placement;
+			const rows = entries.reduce((total, one) => total + one.placement.rowSpan, 0);
+			groups.push({
+				key: groupKey,
+				look: look as 'line' | 'row' | 'agenda',
+				entries,
+				style: `grid-row: ${first.row + 1} / span ${rows}; grid-column: ${first.col + 1} / span ${first.colSpan}`
+			});
+		}
+		return groups;
+	});
+
+	/** Entries drawn inside a stack must not be drawn again as their own cell. */
+	const inStack = $derived(
+		new Set(stacks.flatMap((stack) => stack.entries.map((one) => `${one.item.sectionKey}:${one.item.position}`)))
+	);
 </script>
 
 <article
@@ -219,32 +265,48 @@
 			</div>
 		{/each}
 
+		{#each stacks as stack (stack.key)}
+			<!-- One stacked block: its entries flow, in the rows the block owns. -->
+			<div
+				style={stack.style}
+				data-block={stack.key}
+				data-look={stack.look}
+				data-stacked="true"
+				class="stacked-look"
+			>
+				{#each stack.entries as { item } (item.sectionKey + ':' + item.position)}
+					{#if stack.look === 'line'}
+						<Line {item} />
+					{:else if stack.look === 'row'}
+						<Row {item} span={stack.entries[0].placement.colSpan} />
+					{:else}
+						<Agenda {item} timezone={edition.timezone} />
+					{/if}
+				{/each}
+			</div>
+		{/each}
+
 		{#each page.items as { item, placement } (`${item.sectionKey}:${item.position}`)}
 			{@const part = placement.part ?? 1}
 			{@const jump = jumpLine(item)}
 			{@const role = roleOf(edition, item)}
 			{@const look = lookFor(item.display)}
+			{@const stacked = inStack.has(`${item.sectionKey}:${item.position}`)}
 			{@const aspect: [number, number] = item.display?.aspect ?? [1, 1]}
 			<div
 				style={gridStyle(placement)}
 				data-item={`${item.sectionKey}:${item.position}`}
 				data-role={placement.role ?? 'main'}
+				data-look={stacked ? '' : (look ?? '')}
 				class:rail={role === 'rail' || role === 'brief'}
 				class:compact-brief={item.display?.brief?.compact === true}
 			>
-				{#if look === 'tile'}
+				{#if stacked}
+					<!-- Drawn once, inside its block's stack above. -->
+				{:else if look === 'tile'}
 					<!-- The tile look: the picture in the block's one aspect, under
 					     it a caption of the two lines the composer charged. -->
 					<Tile {item} {aspect} />
-				{:else if isEntryLook(look)}
-					<!-- A stacked look: one entry, in the rows it was charged. -->
-					{#if look === 'line'}
-						<Line {item} />
-					{:else if look === 'row'}
-						<Row {item} span={placement.colSpan} />
-					{:else}
-						<Agenda {item} timezone={edition.timezone} />
-					{/if}
 				{:else if placement.role === 'tile'}
 					<!-- A panel tile is a picture and its duration, nothing else:
 					     the title belongs to the item view. -->

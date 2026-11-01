@@ -210,9 +210,11 @@ def entry_rows(
     if look == "line":
         return group_rows([line_entry_px(one, width_px, spec) for one in facets], leading)
     if look == "row":
-        # The thumbnail is square and takes the left of the box; the text sets
-        # in what the picture leaves.
-        thumb_px = picture_rows(width_px, (1, 1), leading) * leading
+        # The thumbnail is a square of fixed rows at the left of the box, not a
+        # fraction of the width: a full-width row would otherwise reserve a
+        # page-sized picture and never fit (design §5.4). The text sets in what
+        # the picture leaves.
+        thumb_px = (THUMB_ROWS_WIDE if span >= ROW_WIDE_SPAN else THUMB_ROWS_NARROW) * leading
         text_px = max(1, width_px - thumb_px)
         heights = [row_entry_px(one, text_px, span, spec, leading) for one in facets]
         return group_rows(heights, leading)
@@ -222,14 +224,20 @@ def entry_rows(
             [tile_entry_px(one, width_px, aspect, spec, leading) for one in facets], leading
         )
     if look == "agenda":
+        # One height per entry, with the day header it opens folded in: the
+        # header row is charged to the entry that opens the group, and
+        # `_place_entries` moves one entry per row count (design §5.6). A
+        # separate header height would shift every row onto its neighbour.
         heights: list[int] = []
         day: str | None = None
+        header_px = 0
         for one in facets:
             current = agenda_day(one, timezone)
             if current != day:
-                heights.append(DAY_HEADER_ROWS * leading)
+                header_px = DAY_HEADER_ROWS * leading
                 day = current
-            heights.append(agenda_entry_px(one, width_px, spec))
+            heights.append(header_px + agenda_entry_px(one, width_px, spec))
+            header_px = 0
         return group_rows(heights, leading)
     raise KeyError(f"no look measurer for {look!r}")
 

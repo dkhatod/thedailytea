@@ -131,15 +131,31 @@ This task is T3 of that design's main track.
   from an item whose payload strings differ from its facets, so a component
   reading the payload fails there; plus the tolerant `lookFor` cases.
   `test_agenda_day_labels_match_the_rows_charged` ties the label to the charge.
-- 2026-11-01: **Still open.** The browser calibration. It needs a composed
-  version-8 fixture (a generator like `brief_rail_fixture.py`, with facet-carrying
-  items) and a Playwright spec that measures each look's drawn height against
-  the rows the composer reserved. Without it, "used rows equal reserved rows in
-  a browser" is asserted by a server-render test only, which cannot see font
-  metrics.
-- 2026-11-01: **Not gated.** The task is in progress: the reader prints the four
-  looks, but the calibration that the task calls its independent proof does not
-  exist yet.
+- 2026-11-01: **Calibration built.** `backend/tests/looks_fixture.py` composes
+  one block per look with the real solver and writes
+  `frontend/src/lib/server/fixtures/looks-edition-no1.json`; `test_looks_fixture.py`
+  fails when the committed JSON is not the solver's current output, when a look
+  is missing, when a placement freezes no look or facets, when the agenda
+  carries no charged day header, or when the tiles disagree on one aspect.
+  `src/routes/papers/edition.looks.e2e.ts` opens that edition in a browser and
+  asserts every look draws inside its billed box, that a tile keeps the frozen
+  16:9, and that the agenda prints "Sat 14 Nov" and "Sun 15 Nov" exactly where
+  the composer charged them. Three tests, green.
+- 2026-11-01: **Three real bugs, found by building the fixture and the page.**
+  (1) A row's thumbnail was measured as a fraction of the entry width, so a
+  full-width row reserved a page-sized square and `_place_entries` looped
+  forever opening pages; it is a fixed 2/3 rows now, and the loop cuts an entry
+  that cannot fit a blank page instead of retrying. (2) The agenda charged the
+  day header as its own height in the row list, which shifted every entry's row
+  count onto its neighbour; the header is folded into the opening entry. (3)
+  A stacked block cannot be drawn one cell per entry: the composer rounds the
+  block's summed pixels once, so entries must flow as a block. `PlacedSheet`
+  now draws one container per stacked block, in the rows the block owns.
+  Each is captured as a lesson.
+- 2026-11-01: **Gap closed.** `solve()` forwarded `timezone` to `_new_walk` only
+  in `place()`, so a real compose grouped agenda days in UTC. Fixed and covered
+  by the fixture test that asserts a charged day label.
+- 2026-11-01: **Not gated yet** — the full gate runs next.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0093` appends one `### ` line per domain. -->
@@ -186,26 +202,35 @@ This task is T3 of that design's main track.
   evidence: lookFor returns null on a placement with no look, and PlacedSheet
     then keeps its role path
 - kind: criterion_met
-  criterion: the browser calibration passes
-  evidence: not met — see Blockers; this is the one unmet Done-means
+  criterion: the browser calibration passes: each look draws inside its billed rows
+  evidence: src/routes/papers/edition.looks.e2e.ts, 3 passed (fits, tile aspect,
+    agenda headers) against looks-edition-no1.json
+- kind: criterion_met
+  criterion: the fixture is the solver's output, not a hand page
+  evidence: backend/tests/test_looks_fixture.py::test_the_looks_fixture_is_the_current_solver_output
+- kind: criterion_met
+  criterion: an entry taller than a blank page is cut, never retried forever
+  evidence: test_an_entry_too_tall_for_a_blank_page_is_cut_not_looped
+- kind: criterion_met
+  criterion: an agenda day header row is charged to the entry that draws it
+  evidence: test_agenda_groups_by_owner_day (one row count per entry) and the
+    browser header assertion
 
 ## Blockers
-- The reader cannot print `line`, `row`, `tile` or `agenda` yet: the four
-  frontend components and the `lookFor` switch are not built. The task's
-  Done-means ("a Spotify source prints as covers") therefore fails.
-- The browser calibration does not exist, so nothing yet proves used rows equal
-  reserved rows for the four looks in a browser. Server-render tests prove the
-  looks read facets, not that the text height matches the charge.
+- The older `SectionBlock`/`LeadStory` sheet path still selects renderers by item
+  type; only the reader page (`PlacedSheet`) dispatches on a frozen look.
+  A composed edition opened through that path prints no tile, line, row or
+  agenda. Declared in the task, not fixed here: the page that ships a reader
+  reads `PlacedSheet`.
+- none
 - Agenda day headers need the owner's timezone on the page. The read API does
   not send it (`adapt.ts` falls back to a constant), so the header would be
   wrong for an owner outside the default zone until the label is frozen on the
   placement or the API sends `timezone`.
 
 ## Terminal Status
-- **Current state:** in progress (backend and reader green; browser calibration open)
-- **Next action:** a composed version-8 look fixture (generator + committed
-  JSON), a Playwright spec measuring drawn height against reserved rows per
-  look, then the gates
+- **Current state:** ready for review
+- **Next action:** none; the full gate and review
 - **PR:**
 - **Merge commit:**
 

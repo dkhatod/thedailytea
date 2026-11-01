@@ -1,0 +1,985 @@
+{
+  "composerVersion": "8",
+  "paperName": "The Daily Tea",
+  "number": 1,
+  "localDate": "2026-11-14",
+  "composedAt": "2026-11-14T07:00:00Z",
+  "timezone": "UTC",
+  "status": "ready",
+  "pageCount": 2,
+  "geometry": {
+    "page": "a4",
+    "columns": 12,
+    "gutterPx": 12,
+    "marginMm": {
+      "top": 18,
+      "right": 16,
+      "bottom": 10,
+      "left": 16
+    },
+    "widthPx": 794,
+    "heightPx": 1123,
+    "contentWidthPx": 674,
+    "contentHeightPx": 1017,
+    "contract": {
+      "mastheadRows": 6,
+      "sectionBandRows": 2,
+      "sharedLabelRows": 2,
+      "panelHeaderRows": 2,
+      "panelFooterRows": 1,
+      "entryMax": 24,
+      "typePx": {
+        "lead": 38,
+        "story": 22,
+        "brief": 13,
+        "rail": 13,
+        "panel": 17,
+        "line": 13,
+        "row": 13,
+        "agenda": 13,
+        "tile": 10
+      },
+      "typeLadder": [
+        38,
+        22,
+        17,
+        13,
+        10
+      ],
+      "textColumnsMinSpan": 7,
+      "plateAspect": [
+        3,
+        2
+      ],
+      "figure": {
+        "ruleMinAspect": 6.0,
+        "ruleWidthFraction": 0.25,
+        "smallMaxPx": 300,
+        "smallMaxRows": 12,
+        "figureMaxRows": 14
+      },
+      "brief": {
+        "headlineLines": 2,
+        "bodyLines": 4,
+        "sourceRows": 1
+      }
+    }
+  },
+  "typeSpec": {
+    "family": "source-serif-4",
+    "weight": 400,
+    "sizePx": 17,
+    "leadingPx": 26,
+    "columnPx": 320
+  },
+  "layout": {
+    "schema": 3,
+    "name": "Front page",
+    "sections": [
+      {
+        "key": "watch",
+        "title": "Watch",
+        "span": 12,
+        "style": "list",
+        "blocks": [
+          {
+            "key": "watch"
+          }
+        ]
+      },
+      {
+        "key": "listen",
+        "title": "Listen",
+        "span": 12,
+        "style": "list",
+        "blocks": [
+          {
+            "key": "listen"
+          }
+        ]
+      },
+      {
+        "key": "releases",
+        "title": "Out this week",
+        "span": 12,
+        "style": "list",
+        "blocks": [
+          {
+            "key": "releases"
+          }
+        ]
+      },
+      {
+        "key": "whatson",
+        "title": "What's on",
+        "span": 12,
+        "style": "list",
+        "blocks": [
+          {
+            "key": "whatson"
+          }
+        ]
+      }
+    ]
+  },
+  "items": [
+    {
+      "sectionKey": "watch",
+      "position": 0,
+      "type": "video",
+      "title": "The night shift at the harbour",
+      "url": "https://example.test/looks/11",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "Night Shift",
+      "summary": "Ana Ruiz",
+      "reasons": [],
+      "facets": {
+        "title": "The night shift at the harbour",
+        "subtitle": null,
+        "art": {
+          "url": "https://picsum.photos/seed/looks-11/640/360",
+          "aspect": [
+            640,
+            360
+          ]
+        },
+        "when": "2026-11-14T09:00:00+00:00",
+        "whenKind": "published",
+        "durationS": null,
+        "place": null,
+        "badge": null,
+        "summary": null
+      },
+      "display": {
+        "unit": "tile",
+        "look": "tile",
+        "facets": {
+          "title": "The night shift at the harbour",
+          "subtitle": null,
+          "art": {
+            "url": "https://picsum.photos/seed/looks-11/640/360",
+            "aspect": [
+              640,
+              360
+            ]
+          },
+          "when": "2026-11-14T09:00:00+00:00",
+          "when_kind": "published",
+          "duration_s": null,
+          "place": null,
+          "badge": null,
+          "summary": null
+        },
+        "aspect": [
+          640,
+          360
+        ]
+      },
+      "placement": {
+        "sectionKey": "watch",
+        "blockKey": "watch",
+        "page": "A1",
+        "row": 8,
+        "col": 0,
+        "colSpan": 4,
+        "rowSpan": 6,
+        "role": "tile",
+        "lines": 6,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "watch",
+      "position": 1,
+      "type": "video",
+      "title": "A bridge learns its own name",
+      "url": "https://example.test/looks/12",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "Night Shift",
+      "summary": "Tomas Lipp",
+      "reasons": [],
+      "facets": {
+        "title": "A bridge learns its own name",
+        "subtitle": null,
+        "art": {
+          "url": "https://picsum.photos/seed/looks-12/640/360",
+          "aspect": [
+            640,
+            360
+          ]
+        },
+        "when": "2026-11-14T09:00:00+00:00",
+        "whenKind": "published",
+        "durationS": null,
+        "place": null,
+        "badge": null,
+        "summary": null
+      },
+      "display": {
+        "unit": "tile",
+        "look": "tile",
+        "facets": {
+          "title": "A bridge learns its own name",
+          "subtitle": null,
+          "art": {
+            "url": "https://picsum.photos/seed/looks-12/640/360",
+            "aspect": [
+              640,
+              360
+            ]
+          },
+          "when": "2026-11-14T09:00:00+00:00",
+          "when_kind": "published",
+          "duration_s": null,
+          "place": null,
+          "badge": null,
+          "summary": null
+        },
+        "aspect": [
+          640,
+          360
+        ]
+      },
+      "placement": {
+        "sectionKey": "watch",
+        "blockKey": "watch",
+        "page": "A1",
+        "row": 8,
+        "col": 4,
+        "colSpan": 4,
+        "rowSpan": 6,
+        "role": "tile",
+        "lines": 6,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "watch",
+      "position": 2,
+      "type": "video",
+      "title": "Four hundred buses start at once",
+      "url": "https://example.test/looks/13",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "Night Shift",
+      "summary": "Ada Nwosu",
+      "reasons": [],
+      "facets": {
+        "title": "Four hundred buses start at once",
+        "subtitle": null,
+        "art": {
+          "url": "https://picsum.photos/seed/looks-13/640/360",
+          "aspect": [
+            640,
+            360
+          ]
+        },
+        "when": "2026-11-14T09:00:00+00:00",
+        "whenKind": "published",
+        "durationS": null,
+        "place": null,
+        "badge": null,
+        "summary": null
+      },
+      "display": {
+        "unit": "tile",
+        "look": "tile",
+        "facets": {
+          "title": "Four hundred buses start at once",
+          "subtitle": null,
+          "art": {
+            "url": "https://picsum.photos/seed/looks-13/640/360",
+            "aspect": [
+              640,
+              360
+            ]
+          },
+          "when": "2026-11-14T09:00:00+00:00",
+          "when_kind": "published",
+          "duration_s": null,
+          "place": null,
+          "badge": null,
+          "summary": null
+        },
+        "aspect": [
+          640,
+          360
+        ]
+      },
+      "placement": {
+        "sectionKey": "watch",
+        "blockKey": "watch",
+        "page": "A1",
+        "row": 8,
+        "col": 8,
+        "colSpan": 4,
+        "rowSpan": 6,
+        "role": "tile",
+        "lines": 6,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "watch",
+      "position": 3,
+      "type": "video",
+      "title": "The last ferry out of winter",
+      "url": "https://example.test/looks/14",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "Night Shift",
+      "summary": "Jonas Meyer",
+      "reasons": [],
+      "facets": {
+        "title": "The last ferry out of winter",
+        "subtitle": null,
+        "art": {
+          "url": "https://picsum.photos/seed/looks-14/640/360",
+          "aspect": [
+            640,
+            360
+          ]
+        },
+        "when": "2026-11-14T09:00:00+00:00",
+        "whenKind": "published",
+        "durationS": null,
+        "place": null,
+        "badge": null,
+        "summary": null
+      },
+      "display": {
+        "unit": "tile",
+        "look": "tile",
+        "facets": {
+          "title": "The last ferry out of winter",
+          "subtitle": null,
+          "art": {
+            "url": "https://picsum.photos/seed/looks-14/640/360",
+            "aspect": [
+              640,
+              360
+            ]
+          },
+          "when": "2026-11-14T09:00:00+00:00",
+          "when_kind": "published",
+          "duration_s": null,
+          "place": null,
+          "badge": null,
+          "summary": null
+        },
+        "aspect": [
+          640,
+          360
+        ]
+      },
+      "placement": {
+        "sectionKey": "watch",
+        "blockKey": "watch",
+        "page": "A1",
+        "row": 14,
+        "col": 0,
+        "colSpan": 4,
+        "rowSpan": 6,
+        "role": "tile",
+        "lines": 6,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "listen",
+      "position": 0,
+      "type": "podcast",
+      "title": "What the water remembers",
+      "url": "https://example.test/looks/21",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "The Long Listen",
+      "summary": "Episode 41",
+      "reasons": [],
+      "facets": {
+        "title": "What the water remembers",
+        "subtitle": null,
+        "art": {
+          "url": "https://picsum.photos/seed/looks-21/300/300",
+          "aspect": [
+            1,
+            1
+          ]
+        },
+        "when": "2026-11-14T09:00:00+00:00",
+        "whenKind": "published",
+        "durationS": null,
+        "place": null,
+        "badge": null,
+        "summary": "Two engineers walk the flood line of a city that keeps rebuilding."
+      },
+      "display": {
+        "unit": "row",
+        "look": "row",
+        "facets": {
+          "title": "What the water remembers",
+          "subtitle": null,
+          "art": {
+            "url": "https://picsum.photos/seed/looks-21/300/300",
+            "aspect": [
+              1,
+              1
+            ]
+          },
+          "when": "2026-11-14T09:00:00+00:00",
+          "when_kind": "published",
+          "duration_s": null,
+          "place": null,
+          "badge": null,
+          "summary": "Two engineers walk the flood line of a city that keeps rebuilding."
+        }
+      },
+      "placement": {
+        "sectionKey": "listen",
+        "blockKey": "listen",
+        "page": "A1",
+        "row": 23,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 4,
+        "role": "main",
+        "lines": 4,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "listen",
+      "position": 1,
+      "type": "podcast",
+      "title": "The quiet part of the market",
+      "url": "https://example.test/looks/22",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "The Long Listen",
+      "summary": "Episode 42",
+      "reasons": [],
+      "facets": {
+        "title": "The quiet part of the market",
+        "subtitle": null,
+        "art": {
+          "url": "https://picsum.photos/seed/looks-22/300/300",
+          "aspect": [
+            1,
+            1
+          ]
+        },
+        "when": "2026-11-14T09:00:00+00:00",
+        "whenKind": "published",
+        "durationS": null,
+        "place": null,
+        "badge": null,
+        "summary": "Before the stalls open, the square belongs to the sweepers."
+      },
+      "display": {
+        "unit": "row",
+        "look": "row",
+        "facets": {
+          "title": "The quiet part of the market",
+          "subtitle": null,
+          "art": {
+            "url": "https://picsum.photos/seed/looks-22/300/300",
+            "aspect": [
+              1,
+              1
+            ]
+          },
+          "when": "2026-11-14T09:00:00+00:00",
+          "when_kind": "published",
+          "duration_s": null,
+          "place": null,
+          "badge": null,
+          "summary": "Before the stalls open, the square belongs to the sweepers."
+        }
+      },
+      "placement": {
+        "sectionKey": "listen",
+        "blockKey": "listen",
+        "page": "A1",
+        "row": 27,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 3,
+        "role": "main",
+        "lines": 3,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "listen",
+      "position": 2,
+      "type": "podcast",
+      "title": "An hour on the last local line",
+      "url": "https://example.test/looks/23",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "The Long Listen",
+      "summary": "Episode 43",
+      "reasons": [],
+      "facets": {
+        "title": "An hour on the last local line",
+        "subtitle": null,
+        "art": {
+          "url": "https://picsum.photos/seed/looks-23/300/300",
+          "aspect": [
+            1,
+            1
+          ]
+        },
+        "when": "2026-11-14T09:00:00+00:00",
+        "whenKind": "published",
+        "durationS": null,
+        "place": null,
+        "badge": null,
+        "summary": "The train that stops where nobody gets on."
+      },
+      "display": {
+        "unit": "row",
+        "look": "row",
+        "facets": {
+          "title": "An hour on the last local line",
+          "subtitle": null,
+          "art": {
+            "url": "https://picsum.photos/seed/looks-23/300/300",
+            "aspect": [
+              1,
+              1
+            ]
+          },
+          "when": "2026-11-14T09:00:00+00:00",
+          "when_kind": "published",
+          "duration_s": null,
+          "place": null,
+          "badge": null,
+          "summary": "The train that stops where nobody gets on."
+        }
+      },
+      "placement": {
+        "sectionKey": "listen",
+        "blockKey": "listen",
+        "page": "A1",
+        "row": 30,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 3,
+        "role": "main",
+        "lines": 3,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "releases",
+      "position": 0,
+      "type": "release",
+      "title": "Ash and Evening",
+      "url": "https://example.test/looks/31",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "Weekly Release",
+      "summary": "Mira Vale",
+      "reasons": [],
+      "facets": {
+        "title": "Ash and Evening",
+        "subtitle": null,
+        "art": null,
+        "when": "2026-11-14T09:00:00+00:00",
+        "whenKind": "published",
+        "durationS": null,
+        "place": null,
+        "badge": "Album",
+        "summary": null
+      },
+      "display": {
+        "unit": "line",
+        "look": "line",
+        "facets": {
+          "title": "Ash and Evening",
+          "subtitle": null,
+          "art": null,
+          "when": "2026-11-14T09:00:00+00:00",
+          "when_kind": "published",
+          "duration_s": null,
+          "place": null,
+          "badge": "Album",
+          "summary": null
+        }
+      },
+      "placement": {
+        "sectionKey": "releases",
+        "blockKey": "releases",
+        "page": "A1",
+        "row": 35,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 1,
+        "role": "main",
+        "lines": 1,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "releases",
+      "position": 1,
+      "type": "release",
+      "title": "Three Rooms",
+      "url": "https://example.test/looks/32",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "Weekly Release",
+      "summary": "The Kestrels",
+      "reasons": [],
+      "facets": {
+        "title": "Three Rooms",
+        "subtitle": null,
+        "art": null,
+        "when": "2026-11-14T09:00:00+00:00",
+        "whenKind": "published",
+        "durationS": null,
+        "place": null,
+        "badge": "Album",
+        "summary": null
+      },
+      "display": {
+        "unit": "line",
+        "look": "line",
+        "facets": {
+          "title": "Three Rooms",
+          "subtitle": null,
+          "art": null,
+          "when": "2026-11-14T09:00:00+00:00",
+          "when_kind": "published",
+          "duration_s": null,
+          "place": null,
+          "badge": "Album",
+          "summary": null
+        }
+      },
+      "placement": {
+        "sectionKey": "releases",
+        "blockKey": "releases",
+        "page": "A1",
+        "row": 36,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 1,
+        "role": "main",
+        "lines": 1,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "releases",
+      "position": 2,
+      "type": "release",
+      "title": "Low Country Lullaby",
+      "url": "https://example.test/looks/33",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "Weekly Release",
+      "summary": "Oskar Lind",
+      "reasons": [],
+      "facets": {
+        "title": "Low Country Lullaby",
+        "subtitle": null,
+        "art": null,
+        "when": "2026-11-14T09:00:00+00:00",
+        "whenKind": "published",
+        "durationS": null,
+        "place": null,
+        "badge": "Album",
+        "summary": null
+      },
+      "display": {
+        "unit": "line",
+        "look": "line",
+        "facets": {
+          "title": "Low Country Lullaby",
+          "subtitle": null,
+          "art": null,
+          "when": "2026-11-14T09:00:00+00:00",
+          "when_kind": "published",
+          "duration_s": null,
+          "place": null,
+          "badge": "Album",
+          "summary": null
+        }
+      },
+      "placement": {
+        "sectionKey": "releases",
+        "blockKey": "releases",
+        "page": "A1",
+        "row": 37,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 1,
+        "role": "main",
+        "lines": 1,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "whatson",
+      "position": 0,
+      "type": "event",
+      "title": "Repair caf\u00e9, bring one thing",
+      "url": "https://example.test/looks/44",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "What's On",
+      "summary": "Old Library",
+      "reasons": [],
+      "facets": {
+        "title": "Repair caf\u00e9, bring one thing",
+        "subtitle": null,
+        "art": null,
+        "when": "2026-11-14T11:00:00+00:00",
+        "whenKind": "starts",
+        "durationS": null,
+        "place": "Old Library",
+        "badge": null,
+        "summary": null
+      },
+      "display": {
+        "unit": "agenda",
+        "look": "agenda",
+        "facets": {
+          "title": "Repair caf\u00e9, bring one thing",
+          "subtitle": null,
+          "art": null,
+          "when": "2026-11-14T11:00:00+00:00",
+          "when_kind": "starts",
+          "duration_s": null,
+          "place": "Old Library",
+          "badge": null,
+          "summary": null
+        },
+        "day": "Sat 14 Nov"
+      },
+      "placement": {
+        "sectionKey": "whatson",
+        "blockKey": "whatson",
+        "page": "D1",
+        "row": 2,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 3,
+        "role": "main",
+        "lines": 3,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "whatson",
+      "position": 1,
+      "type": "event",
+      "title": "Late screening: The Harbour",
+      "url": "https://example.test/looks/42",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "What's On",
+      "summary": "Rialto",
+      "reasons": [],
+      "facets": {
+        "title": "Late screening: The Harbour",
+        "subtitle": null,
+        "art": null,
+        "when": "2026-11-14T21:30:00+00:00",
+        "whenKind": "starts",
+        "durationS": null,
+        "place": "Rialto",
+        "badge": null,
+        "summary": null
+      },
+      "display": {
+        "unit": "agenda",
+        "look": "agenda",
+        "facets": {
+          "title": "Late screening: The Harbour",
+          "subtitle": null,
+          "art": null,
+          "when": "2026-11-14T21:30:00+00:00",
+          "when_kind": "starts",
+          "duration_s": null,
+          "place": "Rialto",
+          "badge": null,
+          "summary": null
+        }
+      },
+      "placement": {
+        "sectionKey": "whatson",
+        "blockKey": "whatson",
+        "page": "D1",
+        "row": 5,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 1,
+        "role": "main",
+        "lines": 1,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "whatson",
+      "position": 2,
+      "type": "event",
+      "title": "Winter swim, first tide",
+      "url": "https://example.test/looks/43",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "What's On",
+      "summary": "North Beach",
+      "reasons": [],
+      "facets": {
+        "title": "Winter swim, first tide",
+        "subtitle": null,
+        "art": null,
+        "when": "2026-11-15T07:15:00+00:00",
+        "whenKind": "starts",
+        "durationS": null,
+        "place": "North Beach",
+        "badge": null,
+        "summary": null
+      },
+      "display": {
+        "unit": "agenda",
+        "look": "agenda",
+        "facets": {
+          "title": "Winter swim, first tide",
+          "subtitle": null,
+          "art": null,
+          "when": "2026-11-15T07:15:00+00:00",
+          "when_kind": "starts",
+          "duration_s": null,
+          "place": "North Beach",
+          "badge": null,
+          "summary": null
+        },
+        "day": "Sun 15 Nov"
+      },
+      "placement": {
+        "sectionKey": "whatson",
+        "blockKey": "whatson",
+        "page": "D1",
+        "row": 6,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 3,
+        "role": "main",
+        "lines": 3,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    },
+    {
+      "sectionKey": "whatson",
+      "position": 3,
+      "type": "event",
+      "title": "Night market on the quay",
+      "url": "https://example.test/looks/41",
+      "publishedAt": "2026-11-14T09:00:00Z",
+      "source": "What's On",
+      "summary": "Quay 4",
+      "reasons": [],
+      "facets": {
+        "title": "Night market on the quay",
+        "subtitle": null,
+        "art": null,
+        "when": "2026-11-15T18:00:00+00:00",
+        "whenKind": "starts",
+        "durationS": null,
+        "place": "Quay 4",
+        "badge": null,
+        "summary": null
+      },
+      "display": {
+        "unit": "agenda",
+        "look": "agenda",
+        "facets": {
+          "title": "Night market on the quay",
+          "subtitle": null,
+          "art": null,
+          "when": "2026-11-15T18:00:00+00:00",
+          "when_kind": "starts",
+          "duration_s": null,
+          "place": "Quay 4",
+          "badge": null,
+          "summary": null
+        }
+      },
+      "placement": {
+        "sectionKey": "whatson",
+        "blockKey": "whatson",
+        "page": "D1",
+        "row": 9,
+        "col": 0,
+        "colSpan": 12,
+        "rowSpan": 1,
+        "role": "main",
+        "lines": 1,
+        "part": 1,
+        "parts": 1,
+        "blockStart": 0,
+        "blockEnd": 0,
+        "continuesOnPage": null,
+        "continuedFromPage": null
+      }
+    }
+  ]
+}

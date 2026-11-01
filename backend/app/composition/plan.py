@@ -222,6 +222,7 @@ def place(
         geometry=geometry,
         type_spec=type_spec,
         measurer=Measurer(geometry, type_spec),
+        timezone=timezone,
     )
     for index, (section, pattern) in enumerate(zip(sections, spans, strict=True)):
         walk = _fit_section(walk, section, pattern, opens_paper=index == 0)
@@ -258,6 +259,7 @@ def solve(
         geometry=geometry,
         type_spec=type_spec,
         measurer=measurer,
+        timezone=timezone,
     )
     for index, section in enumerate(sections):
         if not any(block.items for block in section.blocks):

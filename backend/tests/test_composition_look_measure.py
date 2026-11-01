@@ -66,6 +66,22 @@ def test_row_thumb_grows_at_wide_span() -> None:
     assert wide > narrow
 
 
+def test_a_wide_row_thumbnail_keeps_its_rows_not_the_width() -> None:
+    """A row's thumbnail is a fixed square in rows (design §5.4).
+
+    Measuring it as a fraction of the entry width reserved a page-sized picture
+    at full span, so a row block could never fit a page and never advanced.
+    """
+    one = Facets(title="A row entry", subtitle="A show")
+    narrow = _rows("row", [one], span=4)
+    wide = _rows("row", [one], span=12)
+    # A wide entry owns the thumbnail's three rows plus the gap's rounding, not
+    # a page-sized square.
+    assert sum(wide) <= THUMB_ROWS_WIDE + 2
+    assert sum(narrow) <= THUMB_ROWS_NARROW + 2
+    assert sum(wide) >= 1 and sum(narrow) >= 1
+
+
 def test_tile_grid_uses_one_aspect() -> None:
     """The most common art aspect wins; a tie goes to the first seen."""
     square = Art(url="https://img.test/a.png", aspect=(1, 1))
@@ -95,7 +111,9 @@ def test_agenda_groups_by_owner_day() -> None:
     # The 23:30 UTC instant is still the 14th in London in November.
     assert agenda_day(late, owner) == agenda_day(same_day, owner)
     heights = _rows("agenda", [late, same_day, next_day], span=12, timezone=owner)
-    assert len(heights) == 3 + 2  # three entries and two day headers
+    # One row count per entry; the first entry of each day carries its header.
+    assert len(heights) == 3
+    assert heights[0] > heights[1], "the entry that opens a day pays for its header"
 
 
 def test_agenda_day_labels_match_the_rows_charged() -> None:
@@ -127,7 +145,9 @@ def test_agenda_undated_forms_one_group() -> None:
     assert agenda_day(Facets(title="No time"), owner) is None
     dated = Facets(title="Dated", when=datetime(2026, 11, 14, 19, 0, tzinfo=UTC))
     heights = _rows("agenda", [dated, Facets(title="No time")], span=12, timezone=owner)
-    assert len(heights) == 2 + 2  # one dated entry, one undated, two headers
+    assert len(heights) == 2
+    # The undated group opens after a dated one, so it pays its header too.
+    assert heights[1] > 1
 
 
 def test_a_grouped_look_reserves_at_least_one_row_per_entry() -> None:

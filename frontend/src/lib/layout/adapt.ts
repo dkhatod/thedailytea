@@ -215,6 +215,11 @@ export function facetsFrom(raw: unknown): Facets | undefined {
   };
 }
 
+/** The raw `display` record, before `displayFrom` narrows it. */
+function displayOf(entry: { display?: unknown }): Record<string, unknown> {
+  return isRecord(entry.display) ? entry.display : {};
+}
+
 export function toEdition(
   detail: EditionDetailDto,
   options: AdaptOptions = {},
@@ -238,7 +243,10 @@ export function toEdition(
       body: blocksFrom(entry.body),
       image: imageFrom(entry.image, entry.title),
       reasons,
-      facets: facetsFrom(entry.facets),
+      // A frozen facet record wins: the composer recorded what it measured, so
+      // a past edition prints as composed even after an adapter changes
+      // (ADR-0039 D3).
+      facets: facetsFrom(displayOf(entry).facets) ?? facetsFrom(entry.facets),
       itemVersionId: text(entry.item_version_id) ?? undefined,
       itemId: text(entry.item_id) ?? undefined,
       display: displayFrom(entry.display),
@@ -432,6 +440,19 @@ function displayFrom(
   // (page-contract §7): the renderer draws it in the two rows above.
   const label = text(raw.label);
   if (label) display.label = label;
+  // The composer's resolved reading unit and look (ADR-0039 §5, TASK-DK0093),
+  // and the day header it charged to an agenda entry.
+  const look = text(raw.look);
+  if (look) display.look = look;
+  const unit = text(raw.unit);
+  if (unit) display.unit = unit;
+  const day = text(raw.day);
+  if (day) display.day = day;
+  const aspect = raw.aspect;
+  if (Array.isArray(aspect) && aspect.length === 2) {
+    const [wide, tall] = aspect.map((one) => (typeof one === "number" ? one : 0));
+    if (wide && tall) display.aspect = [wide, tall];
+  }
   if (raw.truncated === true) display.truncated = true;
   if (raw.plate === false) display.plate = false;
   const runs = runsFrom(raw.runs);

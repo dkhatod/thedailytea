@@ -414,6 +414,7 @@ def _place_entries(
         look, facets, span, walk.geometry, walk.spec, timezone=walk.timezone
     )
     index = 0
+    fresh = False
     while index < len(items):
         room = walk.paper.room(walk.geometry, walk.leading, label_rows=0)
         fits = 0
@@ -421,6 +422,19 @@ def _place_entries(
         while index + fits < len(items) and used + rows[index + fits] <= room:
             used += rows[index + fits]
             fits += 1
+        if fits == 0 and fresh:
+            # A blank page still cannot hold this entry, so no page ever will.
+            # Cut it and carry on: looping for a new page would never end.
+            walk.cut(
+                items[index],
+                CUT_MOVED_FOR_SPACE,
+                section=section.key,
+                block=block.key,
+                reason="ceiling",
+            )
+            index += 1
+            fresh = False
+            continue
         if fits == 0:
             opened = walk.paper.new_page()
             if opened is None:
@@ -434,7 +448,9 @@ def _place_entries(
                     )
                 return
             walk.paper = opened
+            fresh = True
             continue
+        fresh = False
         base = walk.paper.grid_row(0)
         offset_rows = 0
         for offset in range(fits):

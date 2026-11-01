@@ -488,6 +488,36 @@ def test_a_heading_is_measured_in_the_bold_face_it_prints() -> None:
     assert heading_rows > body_rows, "a heading is measured bold, not as running text"
 
 
+def test_an_entry_too_tall_for_a_blank_page_is_cut_not_looped() -> None:
+    """A stacked entry taller than a page must be cut, never retried forever.
+
+    The bug: `_place_entries` opened a new page whenever nothing fit, and with a
+    dynamic section budget that page always existed, so a pathological entry
+    spun until the process was killed (found while building the looks fixture).
+    """
+    huge = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        title="Very long title " * 4000,
+        item_type="podcast",
+    )
+    opener = BlockItem(item_version_id=uuid.uuid4(), text="Short.", title="Opener")
+    plan = place(
+        sections=(
+            Section(key="front", blocks=(Block(key="lead", items=(opener,)),), pages=None),
+            # Not the paper's opening block, so the implicit lead cannot turn
+            # the row block into a story: this must reach `_place_entries`.
+            Section(key="listen", blocks=(Block(key="rows", items=(huge,)),), pages=None),
+        ),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(),
+        spans=[[12], [4]],
+        masthead=False,
+    )
+    assert [p.item_version_id for p in plan.placements] == [opener.item_version_id]
+    assert [cut.item_version_id for cut in plan.cuts] == [huge.item_version_id]
+
+
 def test_a_media_panel_places_picture_tiles_with_a_header() -> None:
     tiles = tuple(
         BlockItem(item_version_id=uuid.uuid4(), text="", title=f"Video {n}") for n in range(3)
