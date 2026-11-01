@@ -4619,11 +4619,20 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Layout"
+          },
+          "presets": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Presets"
           }
         },
         "type": "object",
         "required": [
-          "layout"
+          "layout",
+          "presets"
         ],
         "title": "LayoutOut"
       },

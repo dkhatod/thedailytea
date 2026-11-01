@@ -1227,6 +1227,12 @@ export interface components {
             layout: {
                 [key: string]: unknown;
             };
+            /** Presets */
+            presets: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
         };
         /** LoginRequest */
         LoginRequest: {

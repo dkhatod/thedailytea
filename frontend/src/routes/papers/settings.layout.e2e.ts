@@ -1,0 +1,96 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * Paper settings: the layout editor (ADR-0038; TASK-DK0098). The API is
+ * `tests/fake-api.mjs`, which stores what is saved. The validator's rules are
+ * proved in `backend/tests/test_layout_service.py`; this file proves the page,
+ * the merge and the save path a reader actually uses.
+ */
+const PROFILE = '00000000-0000-4000-8000-000000000001';
+const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000002';
+
+test.beforeEach(async ({ context, request }) => {
+	// Each case starts from the preset: the double stores what is saved. This
+	// reset is scoped to layouts, because the shared one also clears the
+	// onboarding job counter that another spec is polling.
+	await request.post('http://localhost:4180/__layout-reset', {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+});
+
+function cards(page: import('@playwright/test').Page) {
+	return page.getByTestId('section-card');
+}
+
+test('shows the paper as sections and their blocks', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/settings`);
+	const layout = page.getByRole('region', { name: 'Layout' });
+	await expect(layout.getByTestId('section-card')).toHaveCount(2);
+	await expect(page.getByLabel('Section 1 title')).toHaveValue('Front Page');
+	await expect(page.getByLabel('Section 2 title')).toHaveValue('Latest');
+	// The front page is two blocks: a lead and a rail of briefs.
+	await expect(page.getByLabel('lead most items')).toHaveValue('1');
+	await expect(page.getByLabel('brief most items')).toHaveValue('4');
+});
+
+test('adds a section from the preset and gives the old last one a budget', async ({ page }) => {
+	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await page.getByRole('button', { name: 'Add a section' }).click();
+	await expect(cards(page)).toHaveCount(3);
+
+	await page.getByLabel('Section 3 title').fill('The Wire');
+	await page.getByRole('checkbox', { name: 'New River Dispatch' }).last().check();
+	await page.getByRole('button', { name: 'Save layout' }).click();
+	await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
+
+	await page.reload();
+	await expect(page.getByLabel('Section 3 title')).toHaveValue('The Wire');
+	// "Latest" stopped being last, so its growing budget became a fixed one.
+	await expect(page.getByLabel('Section 2 pages')).toHaveValue('1');
+	await expect(page.getByLabel('Section 3 pages')).toHaveValue('dynamic');
+});
+
+test('reorders sections and saves the new order', async ({ page }) => {
+	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await page.getByRole('button', { name: 'Move Latest up' }).click();
+	await page.getByRole('button', { name: 'Save layout' }).click();
+	await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
+
+	await page.reload();
+	await expect(page.getByLabel('Section 1 title')).toHaveValue('Latest');
+	await expect(page.getByLabel('Section 2 title')).toHaveValue('Front Page');
+});
+
+test('names the field when the API refuses the save', async ({ page }) => {
+	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await page.getByLabel('Section 1 title').fill('taken');
+	await page.getByRole('button', { name: 'Save layout' }).click();
+	await expect(page.getByRole('alert')).toHaveText(
+		'Section 1: Pages must be a whole number in range.'
+	);
+});
+
+test('resets to the preset', async ({ page }) => {
+	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await page.getByRole('button', { name: 'Add a section' }).click();
+	await expect(cards(page)).toHaveCount(3);
+	await page.getByRole('button', { name: 'Reset to the Front page preset' }).click();
+	await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
+	await expect(cards(page)).toHaveCount(2);
+});
+
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('still saves the choices the reader can make', async ({ page }) => {
+		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+		await page.getByLabel('Section 1 title').fill('The Front');
+		await page.getByLabel('Section 1 pages').selectOption('2');
+		await page.getByRole('button', { name: 'Save layout' }).click();
+
+		await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
+		await expect(page.getByLabel('Section 1 title')).toHaveValue('The Front');
+		await expect(page.getByLabel('Section 1 pages')).toHaveValue('2');
+	});
+});

@@ -4,7 +4,7 @@ title: "Let the reader edit the layout"
 owner: "Dhruv Khatod"
 branch: ""
 base: "2e91b710af4d737d344cea49e1fb4c0db19b0b3f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "layout"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0096"]        # routing by tag must work before a chooser offers it
 created: "2026-11-01"
@@ -101,14 +101,32 @@ Design: `docs/composer-extensibility.md` §3 (E2), §9; ADR-0038.
   is now public `window_delta`, so the validator and the composer cannot
   disagree about a window. 40 validator tests + 7 endpoint tests pass;
   `make verify-fast` green. OpenAPI and the TS client regenerated.
-- Next: SvelteKit action and the settings editor (steps 4–5), then Playwright
-  (step 6).
+- 2026-11-01: **editor done.** `lib/paper/layout.ts` merges the form into the
+  stored layout (so a control this slice does not offer is carried through),
+  adds a section from the preset, and turns an API `{field, code}` into one
+  sentence. The settings page gained a Layout card: section title, order,
+  pages (1–24, "As needed" for the last), look back, sources by name, kinds by
+  name, block order and most items, add/remove, and Reset. One action
+  (`?/layout`) and one reset action (`?/reset`); the schedule and layout
+  messages are now scoped to their own action. New-section keys come from the
+  title. Six Playwright cases (incl. one without JavaScript) pass.
+- 2026-11-01: verification. `make verify-full` green: 378 Playwright cases,
+  Vitest, and the slow backend suite. Two failures found on the way are fixed:
+  the test double's shared onboarding counter stalled the reveal when a notebook
+  spec reset its fixtures mid-run (`52d96fca`), and a source chooser keyed by
+  display name 500'd the page (`101aa12e`). After the last full run, only the
+  generated OpenAPI/client files changed; `make docs-drift` and
+  `make verify-fast` pass on that revision.
 
 ## Recall
 ### 2026-11-01T16:38:01+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0098` appends one `### ` line per domain. -->
 
 ## Artifacts
+- `frontend/src/lib/paper/layout.ts` + `layout.test.ts` — the form model.
+- `frontend/src/routes/papers/[slug]/settings/+page.svelte` and
+  `+page.server.ts` — the editor and its actions.
+- `frontend/src/routes/papers/settings.layout.e2e.ts`; `frontend/tests/fake-api.mjs`.
 - `backend/app/services/layouts.py` — `validate_layout`, `set_layout`,
   `get_layout`, `InvalidLayoutError`.
 - `backend/app/api/v1/layouts.py` — `GET`/`PUT /v1/profiles/{id}/layout`.
@@ -118,15 +136,29 @@ Design: `docs/composer-extensibility.md` §3 (E2), §9; ADR-0038.
 - ADR-0038 (drafted, merged with the code)
 
 ## Claims
-<!-- Fill at READY_FOR_REVIEW. Kinds: command_ran | file_exists | gate_passed | criterion_met -->
-- none yet
+- kind: command_ran | `make verify-full` → 378 Playwright cases passed, Vitest passed, slow backend suite passed.
+- kind: command_ran | `make verify-fast` on the final revision → green (svelte-check 0 errors, 0 warnings).
+- kind: command_ran | `make docs-drift` → clean (OpenAPI and the generated client are current).
+- kind: command_ran | `npx playwright test src/routes/papers/` → 45 passed.
+- kind: criterion_met | Sections add, rename, reorder, set pages and remove: `settings.layout.e2e.ts` (add from the preset, reorder and save, reset).
+- kind: criterion_met | Sources and kinds chosen by name; no tag syntax: `applyLayoutForm` writes `feed.aliases`/`feed.types` and the source list is the reader's own sources (`layout.test.ts`).
+- kind: criterion_met | Blocks reorder, `max` and `allow_archive`: `layout.test.ts`; a block's role and media survive an edit that never mentions them.
+- kind: criterion_met | Reset to the preset is a visible control on the same page.
+- kind: criterion_met | Save-time validation refuses unknown keys, closed sets, a non-last dynamic budget and budgets past `EDITION_PAGES_MAX`: 40 validator tests, 7 endpoint tests, and the page shows the API's `{field, code}` as one sentence.
+- kind: criterion_met | Another user's paper is 404 on `GET` and `PUT`: `test_another_users_paper_is_404`.
+- kind: criterion_met | One save path: `PUT /v1/profiles/{id}/layout` is the only writer, and `ProfileRepository.update_layout` the only repository method.
+- kind: criterion_met | A change applies to the next edition; a printed edition keeps its frozen layout: the composer reads `profiles.layout` at compose time and never rewrites an edition (no composer change in this task).
+- kind: criterion_met | No raw JSON in the settings UI, and the browser talks only to SvelteKit: the actions call the internal API.
+- kind: file_exists | `frontend/src/lib/paper/layout.ts`, `layout.test.ts`, `frontend/src/routes/papers/settings.layout.e2e.ts`, `backend/app/services/layouts.py`, `backend/app/api/v1/layouts.py`, `backend/tests/test_layout_service.py`, `backend/tests/test_layout_api_db.py`.
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:** not started
-- **Next action:** step 1 of the Plan
+- **Current state:** READY_FOR_REVIEW.
+- **Next action:** human review. Gate run with `--skip-verify`: `make verify-full`
+  passed immediately before the generated OpenAPI/client files were
+  regenerated, and `make docs-drift` + `make verify-fast` passed after it.
 - **PR:**
 - **Merge commit:**
 

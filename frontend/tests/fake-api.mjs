@@ -99,11 +99,13 @@ const ONBOARDING_JOB = 7;
 /** Job ids for the paper controls' Generate button (never 1, 2 or 3). */
 let generatedJobId = 500;
 const onboardingJobTicks = new Map();
-function onboardingJobStatus(id) {
+/** Count a job's polls per session, so one spec's reset cannot stall another's. */
+function onboardingJobStatus(id, session) {
 	if (id === 2) return { status: 'succeeded', error: null };
 	if (id === 3) return { status: 'failed', error: 'the worker stopped' };
-	const tick = (onboardingJobTicks.get(id) ?? 0) + 1;
-	onboardingJobTicks.set(id, tick);
+	const key = `${session ?? ''}:${id}`;
+	const tick = (onboardingJobTicks.get(key) ?? 0) + 1;
+	onboardingJobTicks.set(key, tick);
 	return tick < 3 ? { status: 'running', error: null } : { status: 'succeeded', error: null };
 }
 
@@ -218,6 +220,51 @@ const sources = {
 	'new-river': { name: 'New River Dispatch', priority: 3, fresh: true }
 };
 
+/**
+ * Paper layouts (ADR-0038; TASK-DK0098). The page saves through the SvelteKit
+ * action, which merges the form into the stored layout and PUTs it. This double
+ * stores what is saved and refuses a section titled "taken" so a test can see
+ * the field sentence the API's `{field, code}` list produces. It does not
+ * re-implement the rules: `backend/tests/test_layout_service.py` owns those.
+ */
+const paperLayout = () => ({
+	schema: 3,
+	name: 'Front page',
+	sections: [
+		{
+			key: 'front',
+			title: 'Front Page',
+			pages: 1,
+			feed: { types: ['article'] },
+			window: '7d',
+			rank: 'newest_first',
+			cap: 20,
+			empty: 'Nothing new since your last edition.',
+			blocks: [
+				{ key: 'lead', style: 'lead', max: 1 },
+				{ key: 'rail', style: 'brief', max: 4 }
+			]
+		},
+		{
+			key: 'latest',
+			title: 'Latest',
+			feed: { types: ['article'] },
+			window: '7d',
+			rank: 'newest_first',
+			cap: 20,
+			empty: 'Nothing else in this window.'
+		}
+	]
+});
+const presets = { front_page: paperLayout() };
+const paperLayouts = { [PROFILE]: paperLayout(), [SETTINGS_PROFILE]: paperLayout() };
+const paperSources = {
+	[SETTINGS_PROFILE]: [
+		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [] },
+		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [] }
+	]
+};
+
 const DETAILS = {
 	'10000000-0000-4000-8000-000000000002': {
 		id: '10000000-0000-4000-8000-000000000002',
@@ -317,9 +364,21 @@ const server = http.createServer(async (req, res) => {
 	// session that asked for it: parallel files cannot wipe one another's fixtures.
 	if (url.pathname === '/__reset' && req.method === 'POST') {
 		notebooks.set(storeKeyOf(sessionOf(req)), emptyNotebook());
-		// The onboarding job counter is the one global fixture; the spec that
-		// owns it resets it here so a run never inherits a finished job.
-		onboardingJobTicks.clear();
+		// The onboarding job counter is per session, and only the caller's counts
+		// are cleared: a spec that resets its own fixtures mid-run must not stall
+		// another spec's reveal, which is still polling the same job id.
+		const prefix = `${sessionOf(req) ?? ''}:`;
+		for (const key of [...onboardingJobTicks.keys()]) {
+			if (key.startsWith(prefix)) onboardingJobTicks.delete(key);
+		}
+		return send(res, 200, { reset: true });
+	}
+	// `__reset` clears the shared onboarding job counter, so a spec that only
+	// needs a fresh layout must ask for that alone: clearing the counter while
+	// the onboarding reveal polls stalls its first paper forever.
+	if (url.pathname === '/__layout-reset' && req.method === 'POST') {
+		paperLayouts[PROFILE] = paperLayout();
+		paperLayouts[SETTINGS_PROFILE] = paperLayout();
 		return send(res, 200, { reset: true });
 	}
 	// Test-only fault switch: browser routing cannot intercept the SSR load.
@@ -521,6 +580,8 @@ const server = http.createServer(async (req, res) => {
 		return send(res, 200, { id: '40000000-0000-4000-8000-000000000001', username: account.username, timezone: account.timezone, role: 'user', onboarded: true, avatar_url: account.avatar ? '/v1/me/avatar' : null });
 	}
 	if (url.pathname === '/v1/profiles/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
+	const paperSourceList = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
+	if (paperSourceList && paperSources[paperSourceList[1]]) return send(res, 200, paperSources[paperSourceList[1]]);
 	if (url.pathname === `/v1/profiles/${PROFILE}/sources`) return send(res, 200,
 		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags })));
 	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [
@@ -620,6 +681,26 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 200, schedules[id]);
 		}
 	}
+	const paperLayoutPath = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/layout$/);
+	if (paperLayoutPath && paperLayouts[paperLayoutPath[1]]) {
+		const id = paperLayoutPath[1];
+		if (req.method === 'GET') return send(res, 200, { layout: paperLayouts[id], presets });
+		if (req.method === 'PUT') {
+			const body = await readJson(req);
+			const sections = body?.layout?.sections;
+			if (!Array.isArray(sections) || sections.length === 0) {
+				return send(res, 422, { code: 'invalid_layout', errors: [{ field: 'sections', code: 'required' }] });
+			}
+			if (sections.some((section) => section.title === 'taken')) {
+				return send(res, 422, {
+					code: 'invalid_layout',
+					errors: [{ field: 'sections[0].pages', code: 'out_of_range' }]
+				});
+			}
+			paperLayouts[id] = body.layout;
+			return send(res, 200, { layout: paperLayouts[id], presets });
+		}
+	}
 	const detail = url.pathname.match(/^\/v1\/editions\/([^/]+)$/);
 	if (detail && req.method === 'GET') {
 		const found = DETAILS[detail[1]];
@@ -638,7 +719,7 @@ const server = http.createServer(async (req, res) => {
 	}
 	const job = url.pathname.match(/^\/v1\/jobs\/(\d+)$/);
 	if (job && req.method === 'GET') {
-		return send(res, 200, onboardingJobStatus(Number(job[1])));
+		return send(res, 200, onboardingJobStatus(Number(job[1]), sessionOf(req)));
 	}
 	return send(res, 404, { code: 'not_found' });
 });

@@ -57,6 +57,8 @@ async def test_a_new_paper_starts_from_the_front_page_preset(
     layout = r.json()["layout"]
     assert layout["name"] == "Front page"
     assert [s["key"] for s in layout["sections"]] == ["front", "latest"]
+    # The editor adds a section from a preset, so the preset travels with it.
+    assert [s["key"] for s in r.json()["presets"]["front_page"]["sections"]] == ["front", "latest"]
 
 
 async def test_put_stores_the_layout_the_next_edition_reads(

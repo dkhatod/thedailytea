@@ -1,0 +1,248 @@
+import { describe, expect, it } from 'vitest';
+import { applyLayoutForm, describeLayoutFault, type Layout } from './layout';
+
+const preset = (): Layout => ({
+	schema: 3,
+	name: 'Front page',
+	sections: [
+		{ key: 'front', title: 'Front Page', pages: 1, feed: { types: ['article'] }, blocks: [] },
+		{
+			key: 'latest',
+			title: 'Latest',
+			feed: { types: ['article'] },
+			window: '7d',
+			rank: 'newest_first',
+			cap: 20,
+			empty: 'Nothing else.'
+		}
+	]
+});
+
+const presets = { front_page: preset() };
+
+function form(entries: Record<string, string | string[]>): FormData {
+	const data = new FormData();
+	for (const [name, value] of Object.entries(entries)) {
+		for (const one of Array.isArray(value) ? value : [value]) data.append(name, one);
+	}
+	return data;
+}
+
+function stored(): Layout {
+	return {
+		...preset(),
+		sections: [
+			{
+				key: 'front',
+				title: 'Front Page',
+				pages: 1,
+				feed: { types: ['article'], tags: ['news'] },
+				window: '7d',
+				rank: 'source_priority',
+				cap: 20,
+				empty: 'Nothing new.',
+				blocks: [
+					{ key: 'lead', style: 'lead', max: 1, allow_archive: false },
+					{ key: 'rail', style: 'brief', max: 4, selection: { media: 'video' } }
+				]
+			},
+			{ key: 'latest', title: 'Latest', feed: { types: ['article'] }, window: '7d' }
+		]
+	};
+}
+
+describe('applyLayoutForm', () => {
+	it('merges the controls into the stored layout and keeps the rest', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'The Front',
+				'sections.0.pages': '2',
+				'sections.0.window': '24h',
+				'sections.0.types': ['article'],
+				'sections.1.key': 'latest',
+				'sections.1.title': 'Latest',
+				'sections.1.pages': 'dynamic',
+				'sections.1.window': '3d',
+				'sections.1.types': ['article', 'video']
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+
+		const [front, latest] = parsed.layout.sections;
+		expect(front.title).toBe('The Front');
+		expect(front.pages).toBe(2);
+		expect(front.window).toBe('24h');
+		// Not offered by this slice, so carried through:
+		expect(front.rank).toBe('source_priority');
+		expect(front.cap).toBe(20);
+		expect(front.empty).toBe('Nothing new.');
+		expect(front.feed).toEqual({ types: ['article'], tags: ['news'] });
+		expect(front.blocks?.map((block) => block.style)).toEqual(['lead', 'brief']);
+		expect(latest.feed).toEqual({ types: ['article', 'video'] });
+		expect(latest.pages).toBe('dynamic');
+	});
+
+	it('writes chosen sources as aliases by name', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'sections.0.sources': ['alpha', 'beta'],
+				'sections.0.types': 'article'
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		expect(parsed.layout.sections[0].feed).toEqual({
+			aliases: ['alpha', 'beta'],
+			types: ['article'],
+			tags: ['news']
+		});
+	});
+
+	it('drops the source list when the reader clears it', () => {
+		const withAliases = stored();
+		withAliases.sections[0].feed = { aliases: ['alpha'], types: ['article'] };
+		const parsed = applyLayoutForm(
+			withAliases,
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'sections.0.types': 'article'
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		expect(parsed.layout.sections[0].feed).toEqual({ types: ['article'] });
+	});
+
+	it('takes a new section from the preset and gives the old last one a budget', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'sections.1.key': 'latest',
+				'sections.1.title': 'Latest',
+				'sections.1.pages': 'dynamic',
+				'sections.2.key': 'wire',
+				'sections.2.title': 'The Wire',
+				'sections.2.pages': 'dynamic'
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		expect(parsed.layout.sections.map((section) => section.key)).toEqual(['front', 'latest', 'wire']);
+		// `latest` stopped being last, so its growing budget became a fixed one.
+		expect(parsed.layout.sections[1].pages).toBe(1);
+		expect(parsed.layout.sections[2]).toMatchObject({
+			key: 'wire',
+			title: 'The Wire',
+			pages: 'dynamic',
+			window: '7d',
+			rank: 'newest_first'
+		});
+	});
+
+	it('reorders sections by their submitted order', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'latest',
+				'sections.0.title': 'Latest',
+				'sections.0.pages': '1',
+				'sections.1.key': 'front',
+				'sections.1.title': 'Front',
+				'sections.1.pages': 'dynamic'
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		expect(parsed.layout.sections.map((section) => section.key)).toEqual(['latest', 'front']);
+	});
+
+	it('reorders blocks and sets their maximum', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'sections.0.blocks.0.key': 'rail',
+				'sections.0.blocks.0.max': '6',
+				'sections.0.blocks.1.key': 'lead',
+				'sections.0.blocks.1.max': '2',
+				'sections.0.blocks.1.allow_archive': 'on'
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		const blocks = parsed.layout.sections[0].blocks ?? [];
+		expect(blocks.map((block) => block.key)).toEqual(['rail', 'lead']);
+		expect(blocks[0].max).toBe(6);
+		expect(blocks[0].allow_archive).toBe(false);
+		expect(blocks[1].max).toBe(2);
+		expect(blocks[1].allow_archive).toBe(true);
+		// The block's role and media survive an edit that never mentions them.
+		expect(blocks[0].style).toBe('brief');
+		expect(blocks[0].selection).toEqual({ media: 'video' });
+	});
+
+	it('refuses a page budget outside the range', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({ 'sections.0.key': 'front', 'sections.0.title': 'Front', 'sections.0.pages': '0' })
+		);
+		expect(parsed.ok).toBe(false);
+		if (parsed.ok) return;
+		expect(parsed.message).toMatch(/page budget/);
+	});
+
+	it('refuses a section with no title', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({ 'sections.0.key': 'front', 'sections.0.title': '  ', 'sections.0.pages': '1' })
+		);
+		expect(parsed.ok).toBe(false);
+	});
+
+	it('refuses a form with no sections', () => {
+		const parsed = applyLayoutForm(stored(), presets, form({}));
+		expect(parsed.ok).toBe(false);
+	});
+});
+
+describe('describeLayoutFault', () => {
+	it('names the section, the block and the field in one sentence', () => {
+		expect(describeLayoutFault({ field: 'sections[1].blocks[2].max', code: 'out_of_range' })).toBe(
+			'Section 2, block 3: Most items must be a whole number in range.'
+		);
+	});
+
+	it('names the section for a section field', () => {
+		expect(describeLayoutFault({ field: 'sections[0].pages', code: 'out_of_range' })).toBe(
+			'Section 1: Pages must be a whole number in range.'
+		);
+	});
+
+	it('falls back to the field path for an unexpected shape', () => {
+		expect(describeLayoutFault({ field: 'schema', code: 'bad_value' })).toBe(
+			'schema: is not one of the available choices.'
+		);
+	});
+});
