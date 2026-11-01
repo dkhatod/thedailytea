@@ -16,7 +16,9 @@ from app.composition.facets import Art, Facets
 from app.composition.look_measure import (
     THUMB_ROWS_NARROW,
     THUMB_ROWS_WIDE,
+    UNDATED_LABEL,
     agenda_day,
+    agenda_day_labels,
     entry_rows,
     group_rows,
     line_entry_px,
@@ -94,6 +96,29 @@ def test_agenda_groups_by_owner_day() -> None:
     assert agenda_day(late, owner) == agenda_day(same_day, owner)
     heights = _rows("agenda", [late, same_day, next_day], span=12, timezone=owner)
     assert len(heights) == 3 + 2  # three entries and two day headers
+
+
+def test_agenda_day_labels_match_the_rows_charged() -> None:
+    """The frozen label sits on the entry the header row was charged to.
+
+    Reader and composer must agree: a label the frontend draws where the
+    composer charged no row is a page that overflows (design §5.6).
+    """
+    owner = ZoneInfo("Europe/London")
+    late = Facets(title="Late show", when=datetime(2026, 11, 14, 23, 30, tzinfo=UTC))
+    same_day = Facets(title="Same day", when=datetime(2026, 11, 14, 22, 0, tzinfo=UTC))
+    labels = agenda_day_labels([late, same_day, Facets(title="No time")], owner)
+    assert labels == ("Sat 14 Nov", None, UNDATED_LABEL)
+    assert sum(1 for label in labels if label is not None) == 2
+
+
+def test_an_undated_agenda_prints_no_header_at_all() -> None:
+    """A wholly undated agenda charges no header, so it must draw none."""
+    owner = ZoneInfo("Europe/London")
+    labels = agenda_day_labels([Facets(title="One"), Facets(title="Two")], owner)
+    # The measurer seeds the running day with None, so an undated first entry
+    # opens no group: the reader draws no header either.
+    assert labels == (None, None)
 
 
 def test_agenda_undated_forms_one_group() -> None:

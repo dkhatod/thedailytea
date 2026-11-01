@@ -21,6 +21,7 @@ from app.composition.arrange import CUT_MOVED_FOR_SPACE, CUT_UNPLACEABLE, Block,
 from app.composition.facets import Facets, frozen_facets
 from app.composition.look_measure import (
     TILE_CAPTION_GAP_PX,
+    agenda_day_labels,
     entry_rows,
     tile_aspects,
     tile_caption_px,
@@ -369,6 +370,9 @@ def _place_tile(
                         "unit": "tile",
                         "look": look,
                         "facets": frozen_facets(facets[at]),
+                        # The block's one aspect, so the page crops every
+                        # picture to the box the composer reserved (design §5.5).
+                        "aspect": [aspect[0], aspect[1]],
                     },
                 )
             )
@@ -405,6 +409,7 @@ def _place_entries(
             )
         )
     facets = [item.facets or Facets(title=item.title or "") for item in items]
+    labels = agenda_day_labels(facets, walk.timezone) if look == "agenda" else ()
     rows = entry_rows(
         look, facets, span, walk.geometry, walk.spec, timezone=walk.timezone
     )
@@ -449,6 +454,9 @@ def _place_entries(
                         "unit": look,
                         "look": look,
                         "facets": frozen_facets(facets[at]),
+                        # The day header this entry opens, charged to its own
+                        # rows (design §5.6). Absent on any other look.
+                        **({"day": labels[at]} if labels and labels[at] is not None else {}),
                     },
                 )
             )

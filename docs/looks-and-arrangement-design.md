@@ -509,6 +509,11 @@ window, rank reason, `presented_as`, `arranged`. It reads only stored reasons.
     field existed. Freezing it on the placement is T3; the read path then
     prefers the frozen copy. Deriving only at compose time would have left old
     editions without facets and forced a second adapter in the frontend.
+  - **Shipped in T3.** The composer resolves a look per block, freezes it and
+    the item's facets on every placement, and stores an agenda entry's day
+    header label where its row was charged. The read path prefers the frozen
+    copy; a placement with no `look` (an edition below version 8) keeps the
+    role path it printed then, so an old paper is unchanged.
   - `look` reaches the API in T3, with the new looks. A resolved look now
     would send an authored brief to the type default and an event to `agenda`,
     which has no component yet, so the page would change.
@@ -579,6 +584,10 @@ Each test name is written before code. Grouped by task.
 - `test_rail_never_holds_three_up_tiles` — the role rule fires before scoring.
 - contract: every new unit has a line max and a type size of its own (`test_page_contract_doc` extended).
 - browser calibration: every look's used rows match its reserved rows on a composed fixture.
+  **Open:** TASK-DK0093 ships the four looks and a server-render test that each draws
+  its facets; the browser calibration (a composed version-8 fixture plus a
+  Playwright measurement of drawn versus reserved rows) is still owed, and the
+  task says so in its Blockers.
 
 **T4 look and width choice**
 - `test_block_look_round_trips`, `test_unknown_look_refused_on_save`,

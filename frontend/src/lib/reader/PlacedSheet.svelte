@@ -26,6 +26,11 @@
 		blockLabels,
 		type DrawnPage
 	} from '../layout/page';
+	import Agenda from '../looks/Agenda.svelte';
+	import Line from '../looks/Line.svelte';
+	import Row from '../looks/Row.svelte';
+	import Tile from '../looks/Tile.svelte';
+	import { isEntryLook, lookFor } from '../looks';
 	import Media from '../renderers/Media.svelte';
 	import { rendererFor } from '../renderers';
 	import Blocks from '../renderers/Blocks.svelte';
@@ -218,6 +223,8 @@
 			{@const part = placement.part ?? 1}
 			{@const jump = jumpLine(item)}
 			{@const role = roleOf(edition, item)}
+			{@const look = lookFor(item.display)}
+			{@const aspect: [number, number] = item.display?.aspect ?? [1, 1]}
 			<div
 				style={gridStyle(placement)}
 				data-item={`${item.sectionKey}:${item.position}`}
@@ -225,7 +232,20 @@
 				class:rail={role === 'rail' || role === 'brief'}
 				class:compact-brief={item.display?.brief?.compact === true}
 			>
-				{#if placement.role === 'tile'}
+				{#if look === 'tile'}
+					<!-- The tile look: the picture in the block's one aspect, under
+					     it a caption of the two lines the composer charged. -->
+					<Tile {item} {aspect} />
+				{:else if isEntryLook(look)}
+					<!-- A stacked look: one entry, in the rows it was charged. -->
+					{#if look === 'line'}
+						<Line {item} />
+					{:else if look === 'row'}
+						<Row {item} span={placement.colSpan} />
+					{:else}
+						<Agenda {item} timezone={edition.timezone} />
+					{/if}
+				{:else if placement.role === 'tile'}
 					<!-- A panel tile is a picture and its duration, nothing else:
 					     the title belongs to the item view. -->
 					<div class="relative h-full w-full">

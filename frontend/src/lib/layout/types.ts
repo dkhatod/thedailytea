@@ -227,6 +227,14 @@ export interface ItemDisplay {
    * composed before the label existed.
    */
   label?: string;
+  /** The reading unit the composer resolved for this placement (ADR-0039 §5). */
+  unit?: string;
+  /** The look the composer resolved and froze here (ADR-0039 §5, TASK-DK0093). */
+  look?: string;
+  /** The day header this agenda entry opens, with its row charged here (design §5.6). */
+  day?: string;
+  /** The block's one tile aspect, `[width, height]` (design §5.5). */
+  aspect?: [number, number];
 }
 
 /** The closed set of body block kinds the RSS plugin emits (ADR-0010 §1). */

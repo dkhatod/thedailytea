@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import tzinfo
+from datetime import date, tzinfo
 
 from app.composition.facets import Art, Facets
 from app.composition.measure import picture_rows
@@ -154,6 +154,40 @@ def agenda_day(facets: Facets, timezone: tzinfo | None) -> str | None:
     if facets.when is None or timezone is None:
         return None
     return facets.when.astimezone(timezone).date().isoformat()
+
+
+UNDATED_LABEL = "No date"
+
+
+def agenda_day_labels(
+    facets: Sequence[Facets], timezone: tzinfo | None
+) -> tuple[str | None, ...]:
+    """The day header a group change forces, one entry per item.
+
+    The header row is charged to the entry that opens a group, so the label
+    travels with that entry, frozen: a past edition never re-groups, and the
+    reader needs no timezone to draw what the composer charged (design §5.6).
+    The test matches `entry_rows`, which opens a group on the first entry and
+    when the day changes; an entry with no date only opens one after a dated
+    group, so a wholly undated agenda prints no header.
+    """
+    labels: list[str | None] = []
+    day: str | None = None
+    for one in facets:
+        current = agenda_day(one, timezone)
+        if current != day:
+            labels.append(UNDATED_LABEL if current is None else _day_label(current))
+            day = current
+        else:
+            labels.append(None)
+    return tuple(labels)
+
+
+def _day_label(day: str) -> str:
+    """`Sat 14 Nov`: a day header a reader can scan. Not locale-dependent, so a
+    test can assert it and a paper prints the same on every machine."""
+    parsed = date.fromisoformat(day)
+    return f"{parsed:%a} {parsed.day} {parsed:%b}"
 
 
 def entry_rows(
