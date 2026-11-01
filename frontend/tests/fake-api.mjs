@@ -99,15 +99,23 @@ const ONBOARDING_CATALOG = [
 const ONBOARDING_JOB = 7;
 /** Job ids for the paper controls' Generate button (never 1, 2 or 3). */
 let generatedJobId = 500;
-const onboardingJobTicks = new Map();
-/** Count a job's polls per session, so one spec's reset cannot stall another's. */
+/**
+ * How long a job stays `running` after its first poll. Time, not a poll count:
+ * the server load and the client's first poll can consume a count in one frame,
+ * so a counting job flipped to `succeeded` before a spec could look at the
+ * preparing scene. The first poll of a job starts its clock.
+ */
+const RUNNING_MS = 1500;
+const onboardingJobStarted = new Map();
+/** Track a job's age per session, so one spec's reset cannot stall another's. */
 function onboardingJobStatus(id, session) {
 	if (id === 2) return { status: 'succeeded', error: null };
 	if (id === 3) return { status: 'failed', error: 'the worker stopped' };
 	const key = `${session ?? ''}:${id}`;
-	const tick = (onboardingJobTicks.get(key) ?? 0) + 1;
-	onboardingJobTicks.set(key, tick);
-	return tick < 3 ? { status: 'running', error: null } : { status: 'succeeded', error: null };
+	const started = onboardingJobStarted.get(key) ?? Date.now();
+	onboardingJobStarted.set(key, started);
+	if (Date.now() - started < RUNNING_MS) return { status: 'running', error: null };
+	return { status: 'succeeded', error: null };
 }
 
 /**
@@ -377,8 +385,8 @@ const server = http.createServer(async (req, res) => {
 		// are cleared: a spec that resets its own fixtures mid-run must not stall
 		// another spec's reveal, which is still polling the same job id.
 		const prefix = `${sessionOf(req) ?? ''}:`;
-		for (const key of [...onboardingJobTicks.keys()]) {
-			if (key.startsWith(prefix)) onboardingJobTicks.delete(key);
+		for (const key of [...onboardingJobStarted.keys()]) {
+			if (key.startsWith(prefix)) onboardingJobStarted.delete(key);
 		}
 		return send(res, 200, { reset: true });
 	}

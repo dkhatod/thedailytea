@@ -71,6 +71,7 @@ layout.
 - <date>: <what happened, what was decided>
 
 ## Recall
+### 2026-11-01T22:25:24+00:00 api: INBOX, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
