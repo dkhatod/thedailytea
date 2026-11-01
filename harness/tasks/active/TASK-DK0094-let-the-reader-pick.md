@@ -4,7 +4,7 @@ title: "Let the reader pick a look and a width"
 owner: "Dhruv Khatod"
 branch: ""
 base: "2e91b710af4d737d344cea49e1fb4c0db19b0b3f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "layout"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0093", "TASK-DK0098"]        # looks, and the editor that saves the choice
 created: "2026-11-01"

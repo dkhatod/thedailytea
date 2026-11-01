@@ -90,6 +90,29 @@ screen.
 
 ### Neutral
 - No schema change. The preview endpoint is a read; it writes no edition.
+
+## As built: the preview (TASK-DK0103)
+
+`ComposeService` split in two: `plan()` decides the edition and returns a
+`Composed` value, `persist()` writes it, and `compose()` is
+`persist(plan())`. The preview endpoint calls `plan()` and stops, so the drawn
+page comes from the same reads and the same solver as the printed one — a test
+compares the two item by item. The alternative, composing inside a transaction
+and rolling it back, would have been fewer lines and would also have been a
+write path pretending not to be one.
+
+Two consequences worth knowing:
+
+- A draft is read with `read_profile`, not `lock_profile`. A preview must not
+  queue behind a compose, and must not hold a row lock while it draws.
+- The layout the caller sends is validated with the same `validate_layout` the
+  save uses, so a preview cannot show a page the paper would refuse to hold.
+
+A preview costs a compose. The full 24-section / 51-item budget in
+`docs/looks-and-arrangement-design.md` §13 belongs to the solver task
+(TASK-DK0076), which does not have a fixture yet; this task asserts a small
+paper previews in under a second and reports `ms` in the response so the page
+can degrade instead of guessing.
 - The layout form keeps its one save path. The outline edits the same draft.
 
 ## Alternatives considered

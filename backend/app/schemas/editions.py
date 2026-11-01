@@ -126,6 +126,17 @@ class EditionDetailResponse(BaseModel):
     composer_version: str | None = None
 
 
+class EditionPreviewResponse(EditionDetailResponse):
+    """An edition the composer has drawn but not written.
+
+    The same shape as a stored edition, so the reader's own components draw it.
+    `id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the
+    plan took, so the page can decide whether a preview is affordable.
+    """
+
+    ms: int
+
+
 class EditionCutEntry(BaseModel):
     section_key: str
     item_id: str | None = None

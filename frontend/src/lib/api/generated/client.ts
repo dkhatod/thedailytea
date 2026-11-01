@@ -321,6 +321,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profile_id}/editions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Edition Preview
+         * @description Draw the edition a submitted layout would make, and write nothing.
+         *
+         *     The plan runs through the same reads and the same solver as a real compose,
+         *     so a preview cannot promise a page the scheduler will not print. A layout
+         *     that would not save is refused here for the same reason: the preview is not
+         *     a place to test a value the paper may not hold.
+         */
+        post: operations["post_edition_preview_v1_profiles__profile_id__editions_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -1051,6 +1076,59 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             facets: components["schemas"]["FacetView"];
+        };
+        /**
+         * EditionPreviewResponse
+         * @description An edition the composer has drawn but not written.
+         *
+         *     The same shape as a stored edition, so the reader's own components draw it.
+         *     `id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the
+         *     plan took, so the page can decide whether a preview is affordable.
+         */
+        EditionPreviewResponse: {
+            /** Id */
+            id: string;
+            /** Profile Id */
+            profile_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Status */
+            status: string;
+            /** Frozen Layout */
+            frozen_layout: {
+                [key: string]: unknown;
+            };
+            /** Frozen Sources */
+            frozen_sources: {
+                [key: string]: unknown;
+            };
+            /** Cut Window Count */
+            cut_window_count: number;
+            /** Cut Seen Count */
+            cut_seen_count: number;
+            /** Items */
+            items: components["schemas"]["EditionItemEntry"][];
+            /** Quiet Sections */
+            quiet_sections?: components["schemas"]["QuietSection"][];
+            /** Page Count */
+            page_count?: number | null;
+            /** Geometry */
+            geometry?: {
+                [key: string]: unknown;
+            } | null;
+            /** Type Spec */
+            type_spec?: {
+                [key: string]: unknown;
+            } | null;
+            /** Composer Version */
+            composer_version?: string | null;
+            /** Ms */
+            ms: number;
         };
         /**
          * FacetArt
@@ -2488,6 +2566,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_edition_preview_v1_profiles__profile_id__editions_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionPreviewResponse"];
                 };
             };
             /** @description Validation Error */

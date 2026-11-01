@@ -75,6 +75,43 @@ MAX_ITEMS_PER_EDITION = 200
 # "Fresh" for the source snapshot: the source produced something within a day.
 _FRESH_WINDOW = timedelta(hours=24)
 
+@dataclass(frozen=True)
+class Composed:
+    """Everything one compose decided, before a single row is written.
+
+    `compose()` is `persist(plan())`. A preview stops after `plan()`, so the
+    page it draws is the page the scheduler would make, from the same reads and
+    the same solver, with no edition, no cut and no seen row written.
+    """
+
+    edition_id: uuid.UUID
+    profile_id: uuid.UUID
+    user_id: uuid.UUID
+    number: int
+    local_date: date
+    composed_at: datetime
+    trigger: str
+    frozen_layout: Mapping[str, object]
+    frozen_sources: Mapping[str, object]
+    composer_version: str
+    item_rows: list[dict[str, object]]
+    cut_rows: list[dict[str, object]]
+    seen_rows: list[dict[str, object]]
+    window_cuts: int
+    seen_cuts: int
+    page_count: int
+    geometry: Mapping[str, object]
+    type_spec: Mapping[str, object]
+
+    @property
+    def item_version_ids(self) -> tuple[uuid.UUID, ...]:
+        """The versions the page prints, in no particular order."""
+        return tuple(
+            version
+            for version in (row.get("item_version_id") for row in self.item_rows)
+            if isinstance(version, uuid.UUID)
+        )
+
 
 def _reason(code: str, **params: object) -> dict[str, object]:
     return {"kind": "rule", "code": code, "params": params}
@@ -177,9 +214,31 @@ class ComposeService:
         self._writes = EditionWriteRepo(session)
 
     async def compose(self, profile_id: uuid.UUID, *, now: datetime, trigger: str) -> uuid.UUID:
-        profile = await self._reads.lock_profile(profile_id)
+        """Compose one edition and write it."""
+        return await self.persist(await self.plan(profile_id, now=now, trigger=trigger))
+
+    async def plan(
+        self,
+        profile_id: uuid.UUID,
+        *,
+        now: datetime,
+        trigger: str,
+        layout: Mapping[str, object] | None = None,
+    ) -> Composed:
+        """Decide the edition. Reads only: no row is written.
+
+        The preview endpoint stops here, so a change to the composer reaches the
+        reader's preview and the printed paper at the same moment. A caller that
+        passes `layout` drafts a version the paper has not saved, and then the
+        profile is read without a lock: a draft must not queue behind a compose.
+        """
+        profile = (
+            await self._reads.lock_profile(profile_id)
+            if layout is None
+            else await self._reads.read_profile(profile_id)
+        )
         user_id = profile.user_id
-        layout = profile.layout
+        layout = profile.layout if layout is None else layout
 
         sources = await self._reads.load_sources(profile_id=profile_id, user_id=user_id)
         pool = await self._reads.load_pool(
@@ -194,12 +253,9 @@ class ComposeService:
         # version id. A miss is a data invariant violation, not a skip.
         cand_by_version = {cand.ref.item_version_id: cand for cand in pool}
 
-        edition_id = await self._insert_edition(
-            profile=profile,
-            sources=sources,
-            pool=pool,
-            now=now,
-            trigger=trigger,
+        edition_id = uuid.uuid4()
+        number, local_date, frozen_sources = await self._header(
+            profile=profile, sources=sources, pool=pool, now=now
         )
 
         claimed: dict[uuid.UUID, str] = {}
@@ -472,10 +528,8 @@ class ComposeService:
                 )
             )
 
-        await self._writes.add_items(item_rows)
-        await self._writes.add_cuts(cut_rows)
         by_item = {cand.ref.item_id: cand for cand in pool}
-        seen_rows = [
+        seen_rows: list[dict[str, object]] = [
             {
                 "profile_id": profile_id,
                 "item_id": item_id,
@@ -486,14 +540,22 @@ class ComposeService:
             }
             for item_id in claimed
         ]
-        await self._writes.mark_seen(seen_rows)
-        await self._writes.set_cut_counts(
+        return Composed(
             edition_id=edition_id,
+            profile_id=profile_id,
+            user_id=user_id,
+            number=number,
+            local_date=local_date,
+            composed_at=now,
+            trigger=trigger,
+            frozen_layout=cast("Mapping[str, object]", layout),
+            frozen_sources=frozen_sources,
+            composer_version=COMPOSER_VERSION,
+            item_rows=item_rows,
+            cut_rows=cut_rows,
+            seen_rows=seen_rows,
             window_cuts=len(window_cut_items),
             seen_cuts=len(seen_cut_items),
-        )
-        await self._writes.set_layout(
-            edition_id=edition_id,
             # A paper prints at least one page even when nothing arrived: the
             # masthead and the honest empty line are still an edition. The
             # `editions_page_count_positive` CHECK says the same thing.
@@ -501,7 +563,36 @@ class ComposeService:
             geometry=geometry.to_json(),
             type_spec=type_spec.to_json(),
         )
-        return edition_id
+
+    async def persist(self, composed: Composed) -> uuid.UUID:
+        """Write a decided edition. One transaction, as before."""
+        await self._writes.insert_edition(
+            edition_id=composed.edition_id,
+            profile_id=composed.profile_id,
+            number=composed.number,
+            local_date=composed.local_date,
+            composed_at=composed.composed_at,
+            trigger=composed.trigger,
+            frozen_layout=composed.frozen_layout,
+            frozen_sources=composed.frozen_sources,
+            composer_version=composed.composer_version,
+            user_id=composed.user_id,
+        )
+        await self._writes.add_items(composed.item_rows)
+        await self._writes.add_cuts(composed.cut_rows)
+        await self._writes.mark_seen(composed.seen_rows)
+        await self._writes.set_cut_counts(
+            edition_id=composed.edition_id,
+            window_cuts=composed.window_cuts,
+            seen_cuts=composed.seen_cuts,
+        )
+        await self._writes.set_layout(
+            edition_id=composed.edition_id,
+            page_count=composed.page_count,
+            geometry=composed.geometry,
+            type_spec=composed.type_spec,
+        )
+        return composed.edition_id
 
     # --- Row values (column names; the repos own the statements) --------------
 
@@ -669,22 +760,20 @@ class ComposeService:
             matched = [cand for cand in matched if cand.ref.kind in feed.types]
         return matched
 
-    async def _insert_edition(
+    async def _header(
         self,
         *,
         profile: Profile,
         sources: list[Source],
         pool: list[PoolCandidate],
         now: datetime,
-        trigger: str,
-    ) -> uuid.UUID:
-        profile_id = profile.id
-        user_id = profile.user_id
-        number = await self._reads.next_edition_number(profile_id)
+    ) -> tuple[int, date, dict[str, dict[str, object]]]:
+        """The edition's number, date and source snapshot. Reads only."""
+        number = await self._reads.next_edition_number(profile.id)
         pool_by_source: dict[str, list[ItemRef]] = {}
         for cand in pool:
             pool_by_source.setdefault(cand.ref.source_alias, []).append(cand.ref)
-        frozen_sources = {
+        frozen_sources: dict[str, dict[str, object]] = {
             s.alias: {
                 "source_id": str(s.source_id),
                 "name": s.name,
@@ -695,14 +784,4 @@ class ComposeService:
             }
             for s in sources
         }
-        return await self._writes.insert_edition(
-            profile_id=profile_id,
-            number=number,
-            local_date=_local_date(now, profile.schedule),
-            composed_at=now,
-            trigger=trigger,
-            frozen_layout=profile.layout,
-            frozen_sources=frozen_sources,
-            composer_version=COMPOSER_VERSION,
-            user_id=user_id,
-        )
+        return number, _local_date(now, profile.schedule), frozen_sources

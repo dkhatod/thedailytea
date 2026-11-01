@@ -68,7 +68,18 @@ layout.
 3.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-01: recall run for composition and api.
+- 2026-11-01: `ComposeService` split into `plan()` / `persist()`; `compose()`
+  is both. `Composed` carries everything a compose decided, including the
+  edition id, so a plan and its write agree.
+- 2026-11-01: `POST /v1/profiles/{id}/editions/preview` plans a submitted
+  layout, writes nothing, and returns the edition read shape plus `ms`.
+- 2026-11-01: the entry builder is shared by the stored read and the preview,
+  so the two cannot drift. OpenAPI and the TS client regenerated.
+- 2026-11-01: SvelteKit proxy at `/papers/[slug]/settings/preview`.
+- 2026-11-01: 5 slow tests in `test_edition_preview.py`: the page equals the
+  composed edition, nothing is written, no edition number is spent, an invalid
+  layout is refused with its field, another user's paper is 404.
 
 ## Recall
 ### 2026-11-01T22:25:24+00:00 api: INBOX, INBOX, INBOX, INBOX, INBOX
@@ -76,26 +87,42 @@ layout.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- design: ADR-0043 (`docs/adr/0043-the-paper-settings-surface.md`)
+- design: ADR-0043 (`docs/adr/0043-the-paper-settings-surface.md`), with the
+  "As built" section for the plan/persist split.
 
 ## Claims
 <!-- Structured, verifiable assertions. Fill in at terminal status.
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
-- kind: command_ran
-  command: make verify-fast
-  result: pass
 - kind: file_exists
-  path: backend/app/plugins/rss.py
+  path: backend/tests/test_edition_preview.py
+- kind: file_exists
+  path: frontend/src/routes/papers/[slug]/settings/preview/+server.ts
+- kind: command_ran
+  command: uv run pytest backend/tests/test_edition_preview.py backend/tests/test_compose_service.py backend/tests -q -m slow -k "compose or edition or reads"
+  result: 5 passed, then 64 passed (the compose suite still green after the split)
+- kind: command_ran
+  command: make docs-openapi
+  result: pass; openapi.json and the TS client carry the new route
 - kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  criterion: a preview returns what the next edition would print, and writes
+    no edition, no item, no cut and no seen row, spending no edition number.
+  evidence: `test_a_preview_draws_the_page_the_compose_prints` compares page,
+    row, column, span, block and look for every item;
+    `test_a_preview_writes_nothing` compares four table counts and then proves
+    the next compose still takes number 1.
+- **Not proved here:** the 24-section / 51-item cost budget. That shape has no
+  fixture yet; the solver task (TASK-DK0076) owns it. The preview reports `ms`
+  so the page can degrade, and a small paper is asserted under a second.
+- **Not proved here:** the browser path. The SvelteKit proxy is type-checked
+  and formatted, but nothing calls it until TASK-DK0104 draws the page.
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:** NOT_STARTED. Review recorded in ADR-0043.
-- **Next action:** step 1 of the Plan.
+- **Current state:** implementation complete, ready to gate.
+- **Next action:** `harness task update TASK-DK0103 --status READY_FOR_REVIEW
+  --full`.
 - **PR:**
 - **Merge commit:**
 

@@ -77,12 +77,21 @@ class EditionReadRepo:
     async def lock_profile(self, profile_id: uuid.UUID) -> Profile:
         """The profile row, locked (`FOR UPDATE`): serialises composes of one
         paper, so edition numbers stay sequential and never reused."""
-        row = await self._session.execute(
-            text(
-                "SELECT id, user_id, name, layout, schedule FROM profiles WHERE id = :p FOR UPDATE"
-            ),
-            {"p": profile_id},
+        return await self._profile(profile_id, for_update=True)
+
+    async def read_profile(self, profile_id: uuid.UUID) -> Profile:
+        """The profile row without a lock: a preview must not serialise behind
+        a compose and must not hold a row lock while it draws."""
+        return await self._profile(profile_id, for_update=False)
+
+    async def _profile(self, profile_id: uuid.UUID, *, for_update: bool) -> Profile:
+        # Two statements, not one built by concatenation: the SQL is fixed text.
+        statement = (
+            "SELECT id, user_id, name, layout, schedule FROM profiles WHERE id = :p FOR UPDATE"
+            if for_update
+            else "SELECT id, user_id, name, layout, schedule FROM profiles WHERE id = :p"
         )
+        row = await self._session.execute(text(statement), {"p": profile_id})
         record = row.mappings().first()
         if record is None:
             raise KeyError(f"profile not found: {profile_id}")
@@ -253,6 +262,7 @@ class EditionWriteRepo:
     async def insert_edition(
         self,
         *,
+        edition_id: uuid.UUID,
         profile_id: uuid.UUID,
         number: int,
         local_date: date,
@@ -263,9 +273,15 @@ class EditionWriteRepo:
         composer_version: str,
         user_id: uuid.UUID,
     ) -> uuid.UUID:
+        """Insert the edition row the plan already named.
+
+        The id comes from the caller so a plan and its write agree even though
+        a plan can also be looked at without being written (a preview).
+        """
         result = await self._session.execute(
             insert(editions)
             .values(
+                id=edition_id,
                 profile_id=profile_id,
                 number=number,
                 local_date=local_date,

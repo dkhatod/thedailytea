@@ -1231,6 +1231,66 @@
         }
       }
     },
+    "/v1/profiles/{profile_id}/editions/preview": {
+      "post": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Post Edition Preview",
+        "description": "Draw the edition a submitted layout would make, and write nothing.\n\nThe plan runs through the same reads and the same solver as a real compose,\nso a preview cannot promise a page the scheduler will not print. A layout\nthat would not save is refused here for the same reason: the preview is not\na place to test a value the paper may not hold.",
+        "operationId": "post_edition_preview_v1_profiles__profile_id__editions_preview_post",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionPreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/jobs/{job_id}": {
       "get": {
         "tags": [
@@ -4213,6 +4273,129 @@
           "facets"
         ],
         "title": "EditionItemEntry"
+      },
+      "EditionPreviewResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "profile_id": {
+            "type": "string",
+            "title": "Profile Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "composed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Composed At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "frozen_layout": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Frozen Layout"
+          },
+          "frozen_sources": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Frozen Sources"
+          },
+          "cut_window_count": {
+            "type": "integer",
+            "title": "Cut Window Count"
+          },
+          "cut_seen_count": {
+            "type": "integer",
+            "title": "Cut Seen Count"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EditionItemEntry"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "quiet_sections": {
+            "items": {
+              "$ref": "#/components/schemas/QuietSection"
+            },
+            "type": "array",
+            "title": "Quiet Sections"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geometry"
+          },
+          "type_spec": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Spec"
+          },
+          "composer_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composer Version"
+          },
+          "ms": {
+            "type": "integer",
+            "title": "Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "profile_id",
+          "number",
+          "composed_at",
+          "status",
+          "frozen_layout",
+          "frozen_sources",
+          "cut_window_count",
+          "cut_seen_count",
+          "items",
+          "ms"
+        ],
+        "title": "EditionPreviewResponse",
+        "description": "An edition the composer has drawn but not written.\n\nThe same shape as a stored edition, so the reader's own components draw it.\n`id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the\nplan took, so the page can decide whether a preview is affordable."
       },
       "FacetArt": {
         "properties": {

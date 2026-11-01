@@ -1,0 +1,261 @@
+"""The edition preview (ADR-0043; TASK-DK0103).
+
+**Written before the implementation** (TDD). Marked `slow`: the guarantee is
+that a preview and a compose read the same pool and run the same solver.
+
+The contract:
+
+- `POST /v1/profiles/{id}/editions/preview` draws the edition a submitted
+  layout would make and writes nothing: no edition, no item, no cut, no seen
+  row, and it does not consume an edition number.
+- The drawn page equals the page the composer prints for that layout.
+- A layout that would not save is refused the same way a save refuses it.
+- Another user's paper is 404, never 403.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import tokens
+from app.db import Database
+from app.main import create_app
+from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
+from tests.support import app_settings, make_user
+
+pytestmark = pytest.mark.slow
+
+# The preview runs on the real clock, because the edition it predicts will be
+# composed then too. The fixtures are relative to it for the same reason.
+NOW = datetime.now(UTC)
+COOKIE = "tdt_session"
+
+LAYOUT = {
+    "schema": 3,
+    "name": "Front page",
+    "sections": [
+        {
+            "key": "front",
+            "title": "Front Page",
+            "pages": 1,
+            "feed": {"types": ["article"]},
+            "window": "7d",
+            "blocks": [
+                {"key": "lead", "style": "lead", "max": 1},
+                {"key": "rail", "style": "brief", "max": 2},
+            ],
+        }
+    ],
+}
+
+
+@pytest.fixture()
+async def database() -> AsyncIterator[Database]:
+    db = Database(app_settings())
+    try:
+        yield db
+    finally:
+        await db.dispose()
+
+
+@pytest.fixture()
+async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
+    app = create_app(app_settings())
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+    await app.state.engine.dispose()
+    await session.execute(
+        text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")
+    )
+    await session.commit()
+
+
+async def _auth_cookie(
+    client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID
+) -> None:
+    raw, digest = tokens.new_session_token()
+    await session.execute(
+        text(
+            "INSERT INTO sessions (user_id, token_hash, expires_at)"
+            " VALUES (:u, CAST(:h AS bytea), :e)"
+        ),
+        {"u": user_id, "h": digest, "e": datetime.now(UTC) + timedelta(days=1)},
+    )
+    await session.commit()
+    client.cookies.set(COOKIE, raw)
+
+
+async def _paper(
+    session: AsyncSession, user_id: uuid.UUID, *, layout: dict | None = None
+) -> uuid.UUID:
+    profile = await seed_profile(session, user_id=user_id, layout=layout)
+    source_id = await seed_source(session, user_id=user_id, alias="alpha")
+    await link_source(
+        session, user_id=user_id, profile_id=profile, source_id=source_id, alias="alpha"
+    )
+    for index in range(3):
+        await seed_item(
+            session,
+            user_id=user_id,
+            source_id=source_id,
+            external_id=f"a{index}",
+            title=f"Alpha {index}",
+            url=f"https://a.example/{index}",
+            published_at=NOW - timedelta(hours=index + 1),
+        )
+    await session.commit()
+    return profile
+
+
+async def _counts(session: AsyncSession) -> dict[str, int]:
+    """Rows in every table a compose writes, so "writes nothing" is one compare."""
+    rows: dict[str, int] = {}
+    for table in ("editions", "edition_items", "edition_cuts", "profile_item_seen"):
+        # Fixed statements, not interpolation: the table names are a literal list.
+        statement = {
+            "editions": "SELECT count(*) FROM editions",
+            "edition_items": "SELECT count(*) FROM edition_items",
+            "edition_cuts": "SELECT count(*) FROM edition_cuts",
+            "profile_item_seen": "SELECT count(*) FROM profile_item_seen",
+        }[table]
+        rows[table] = int(await session.scalar(text(statement)) or 0)
+    return rows
+
+
+def _page(entries: list[dict]) -> list[tuple]:
+    """What a reader would see: where each item prints, not which row it is."""
+    return [
+        (
+            entry["section_key"],
+            entry["position"],
+            entry["page"],
+            entry["row"],
+            entry["col"],
+            entry["col_span"],
+            entry["row_span"],
+            entry["block_key"],
+            entry["role"],
+            entry["title"],
+            (entry.get("display") or {}).get("look"),
+        )
+        for entry in entries
+    ]
+
+
+async def test_a_preview_draws_the_page_the_compose_prints(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper(session, user, layout=LAYOUT)
+    await _auth_cookie(client, session, user)
+
+    # The preview predicts the *next* edition, so it runs first: a compose
+    # marks its items seen, and a preview made after it would rightly be empty.
+    preview = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
+    )
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+
+    from app.services.compose import ComposeService
+
+    edition_id = await ComposeService(session).compose(profile, now=NOW, trigger="manual")
+    await session.commit()
+    printed = await client.get(f"/v1/editions/{edition_id}")
+    assert printed.status_code == 200, printed.text
+
+    assert _page(body["items"]) == _page(printed.json()["items"])
+    # The same frozen page the edition was composed for.
+    assert body["page_count"] == printed.json()["page_count"]
+    assert body["geometry"] == printed.json()["geometry"]
+    assert body["quiet_sections"] == printed.json()["quiet_sections"]
+    assert body["status"] == "preview"
+    # A small paper must preview inside a second, or the page feels broken. The
+    # full 24-section budget belongs to the solver task; this is the tripwire.
+    assert 0 <= body["ms"] < 1000
+
+
+async def test_a_preview_writes_nothing(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper(session, user, layout=LAYOUT)
+    await _auth_cookie(client, session, user)
+    before = await _counts(session)
+
+    response = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
+    )
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json()["number"] == 0
+    assert await _counts(session) == before
+
+    # And the paper's next edition still takes number 1: a preview spends none.
+    from app.services.compose import ComposeService
+
+    edition_id = await ComposeService(session).compose(profile, now=NOW, trigger="manual")
+    await session.commit()
+    number = await session.scalar(
+        text("SELECT number FROM editions WHERE id = :id"), {"id": edition_id}
+    )
+    assert number == 1
+
+
+async def test_a_preview_refuses_a_layout_a_save_would_refuse(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper(session, user, layout=LAYOUT)
+    await _auth_cookie(client, session, user)
+    draft = {
+        **LAYOUT,
+        "sections": [
+            {
+                **LAYOUT["sections"][0],
+                "blocks": [{"key": "lead", "style": "lead", "look": "collage"}],
+            }
+        ],
+    }
+
+    response = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": draft}
+    )
+    assert response.status_code == 422, response.text
+    body = response.json()
+    assert body["code"] == "invalid_layout"
+    assert body["errors"] == [{"field": "sections[0].blocks[0].look", "code": "bad_value"}]
+
+
+async def test_a_preview_of_another_paper_is_404(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    other = await make_user(session)
+    profile = await _paper(session, other, layout=LAYOUT)
+    await _auth_cookie(client, session, user)
+
+    response = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
+    )
+    assert response.status_code == 404
+
+
+async def test_a_preview_requires_authentication(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper(session, user, layout=LAYOUT)
+    response = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
+    )
+    assert response.status_code == 401
+
