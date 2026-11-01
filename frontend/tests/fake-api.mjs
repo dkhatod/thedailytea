@@ -40,11 +40,12 @@ export const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000002';
 const createdSources = [];
 
 const sourceSettings = Object.fromEntries(
-	['30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002'].map((id) => [id, {
+	['30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002'].map((id, index) => [id, {
 		id,
-		name: 'Settings test source',
+		name: index === 0 ? 'Settings test source' : 'Second test source',
 		plugin_id: 'test.feed',
 		tags: ['test'],
+		channels: [],
 		health: 'ok',
 		config_schema: {
 			type: 'object',
@@ -260,8 +261,8 @@ const presets = { front_page: paperLayout() };
 const paperLayouts = { [PROFILE]: paperLayout(), [SETTINGS_PROFILE]: paperLayout() };
 const paperSources = {
 	[SETTINGS_PROFILE]: [
-		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [] },
-		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [] }
+		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: [] },
+		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [], channels: [] }
 	]
 };
 
@@ -273,6 +274,7 @@ const DETAILS = {
 		composed_at: '2026-10-13T10:02:00+00:00',
 		status: 'ready',
 		frozen_layout: layout,
+		quiet_sections: [{ section_key: 'latest', title: 'Latest', empty: 'Nothing else in this window.' }],
 		frozen_sources: sources,
 		cut_window_count: 0,
 		cut_seen_count: 0,
@@ -583,7 +585,7 @@ const server = http.createServer(async (req, res) => {
 	const paperSourceList = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
 	if (paperSourceList && paperSources[paperSourceList[1]]) return send(res, 200, paperSources[paperSourceList[1]]);
 	if (url.pathname === `/v1/profiles/${PROFILE}/sources`) return send(res, 200,
-		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags })));
+		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })));
 	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [
 		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
 		{ alias: 'doomberg', name: 'Doomberg', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
@@ -626,6 +628,38 @@ const server = http.createServer(async (req, res) => {
 		});
 	}
 	if (url.pathname === '/v1/jobs/popup-working') return send(res, 200, { id: 'popup-working', status: 'running' });
+	const oneTags = url.pathname.match(/^\/v1\/sources\/([^/]+)\/tags$/);
+	if (oneTags && req.method === 'PUT') {
+		const body = await readJson(req);
+		const source = sourceSettings[oneTags[1]] ?? Object.values(paperSources).flat().find((entry) => entry.id === oneTags[1]);
+		if (!source) return send(res, 404, { code: 'not_found' });
+		if (!Array.isArray(body?.tags) || body.tags.some((tag) => typeof tag !== 'string')) {
+			return send(res, 422, { code: 'validation_error' });
+		}
+		const next = [...new Set(body.tags.map((tag) => tag.trim()).filter(Boolean))];
+		if (next.length > 12) return send(res, 422, { code: 'too_many_channels' });
+		if (next.some((tag) => tag.length > 40)) return send(res, 422, { code: 'invalid_channel' });
+		source.channels = next;
+		// The real API answers with the reader's channels, not the markers.
+		return send(res, 200, { source_id: source.id, channels: next });
+	}
+	if (url.pathname === '/v1/sources/tags' && req.method === 'PUT') {
+		const body = await readJson(req);
+		const ids = Array.isArray(body?.source_ids) ? body.source_ids : [];
+		const all = [...Object.values(sourceSettings), ...Object.values(paperSources).flat()];
+		const found = all.filter((entry) => ids.includes(entry.id));
+		if (found.length !== ids.length) return send(res, 404, { code: 'not_found' });
+		const add = Array.isArray(body?.add) ? body.add : [];
+		const remove = new Set((Array.isArray(body?.remove) ? body.remove : []).map((tag) => tag.toLowerCase()));
+		let updated = 0;
+		for (const source of found) {
+			const kept = (source.channels ?? []).filter((tag) => !remove.has(tag.toLowerCase()));
+			const merged = [...kept, ...add.filter((tag) => !kept.some((one) => one.toLowerCase() === tag.toLowerCase()))];
+			if (merged.join(',') !== (source.channels ?? []).join(',')) updated += 1;
+			source.channels = merged;
+		}
+		return send(res, 200, { updated });
+	}
 	const settings = url.pathname.match(/^\/v1\/sources\/([^/]+)\/settings$/);
 	if (settings && sourceSettings[settings[1]]) {
 		const current = sourceSettings[settings[1]];

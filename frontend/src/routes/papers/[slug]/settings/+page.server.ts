@@ -23,6 +23,8 @@ export interface SourceChoice {
 	alias: string;
 	name: string;
 	tags: string[];
+	/** The channels the reader named for this source; a section routes by one. */
+	channels: string[];
 }
 
 function schedulePath(slug: string): string {
@@ -57,7 +59,13 @@ export const load: PageServerLoad = async (event) => {
 		schedule: schedule.data,
 		layout: paper.data.layout,
 		presets: paper.data.presets,
-		sources: sources.data.map(({ id, alias, name, tags }) => ({ id, alias, name, tags }))
+		sources: sources.data.map(({ id, alias, name, tags, channels }) => ({
+			id,
+			alias,
+			name,
+			tags,
+			channels
+		}))
 	};
 };
 

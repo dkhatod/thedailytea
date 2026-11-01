@@ -163,13 +163,25 @@ export function applyLayoutForm(stored: Layout, presets: Record<string, Layout>,
 		const window = text(data, `sections.${index}.window`);
 		if (window) section.window = window;
 
-		// Sources and kinds by name. `tags` are the section's own vocabulary and
-		// are carried through untouched: the reader never types one.
+		// Sources, channels and kinds by name. A channel is a tag under the hood,
+		// but the reader picks it from the paper's own names and never types raw
+		// tag syntax (TASK-DK0102).
 		const aliases = data.getAll(`sections.${index}.sources`).map(String).filter(Boolean);
+		const channels = data.getAll(`sections.${index}.channels`).map(String).filter(Boolean);
 		const types = data.getAll(`sections.${index}.types`).map(String).filter(Boolean);
 		const feed: Feed = { ...(section.feed ?? {}) };
 		delete feed.aliases;
 		if (aliases.length) feed.aliases = aliases;
+		// A section's tags are its channels. The page sends the names it offered,
+		// so a tag the page did not show (a hand-written layout) survives, while a
+		// channel the reader unchecked is gone.
+		const offered = offeredChannels(text(data, `sections.${index}.channel_choices`));
+		const kept = (section.feed?.tags ?? []).filter(
+			(tag) => !offered.has(tag.trim().toLowerCase())
+		);
+		delete feed.tags;
+		const nextTags = [...kept, ...channels];
+		if (nextTags.length) feed.tags = nextTags;
 		delete feed.types;
 		if (types.length) feed.types = types;
 		section.feed = feed;
@@ -184,6 +196,20 @@ export function applyLayoutForm(stored: Layout, presets: Record<string, Layout>,
 	});
 
 	return { ok: true, layout: { ...stored, sections } };
+}
+
+/** The channel names the page offered for a section, case-folded. */
+function offeredChannels(raw: string | null): Set<string> {
+	if (!raw) return new Set();
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		if (!Array.isArray(parsed)) return new Set();
+		return new Set(
+			parsed.filter((one): one is string => typeof one === 'string').map((one) => one.trim().toLowerCase())
+		);
+	} catch {
+		return new Set();
+	}
 }
 
 /** A section's blocks, in the submitted order, merged by key. */

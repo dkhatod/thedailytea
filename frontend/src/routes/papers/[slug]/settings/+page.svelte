@@ -10,6 +10,7 @@
 		type Block,
 		type Section
 	} from '../../../../lib/paper/layout';
+	import { coverageOf, describeReach } from '../../../../lib/paper/coverage';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -43,6 +44,62 @@
 		if (section.pages === DYNAMIC) return index === sections.length - 1 ? DYNAMIC : '1';
 		return String(section.pages ?? 1);
 	}
+
+	/** The channels the reader has named on any source: the section's choices. */
+	const vocabulary = $derived.by(() => {
+		const seen = new Map<string, string>();
+		for (const source of data.sources) {
+			for (const channel of source.channels ?? []) {
+				const key = channel.toLowerCase();
+				if (!seen.has(key)) seen.set(key, channel);
+			}
+		}
+		return [...seen.values()].sort((a, b) => a.localeCompare(b));
+	});
+
+	/** Every channel offered to a section, plus any tag the saved feed names. */
+	function channelChoices(section: Section): string[] {
+		const saved = section.feed?.tags ?? [];
+		const known = new Map(vocabulary.map((channel) => [channel.toLowerCase(), channel]));
+		for (const tag of saved) {
+			const key = tag.trim().toLowerCase();
+			if (!known.has(key)) known.set(key, tag);
+		}
+		return [...known.values()];
+	}
+
+	function channelsOf(section: Section): string[] {
+		return section.feed?.tags ?? [];
+	}
+
+	/** A per-section source search: at hundreds of sources a flat list is noise. */
+	let queries = $state<Record<string, string>>({});
+
+	/** Sources to show: the search's matches, plus any already chosen. */
+	function sourcesShown(section: Section, key: string): typeof data.sources {
+		const chosen = new Set(section.feed?.aliases ?? []);
+		const query = (queries[key] ?? '').trim().toLowerCase();
+		if (!query) return data.sources;
+		return data.sources.filter(
+			(source) =>
+				chosen.has(source.alias) ||
+				`${source.name} ${source.alias} ${(source.channels ?? []).join(' ')}`
+					.toLowerCase()
+					.includes(query)
+		);
+	}
+
+	/**
+	 * What the draft actually lets print. The composer's rule, live: a source no
+	 * section selects never prints, and at thousands of sources that silence is
+	 * the failure mode (TASK-DK0102).
+	 */
+	const coverage = $derived(
+		coverageOf(
+			sections,
+			data.sources.map((source) => ({ alias: source.alias, channels: source.channels ?? [] }))
+		)
+	);
 
 	function kindsOf(section: Section): string[] {
 		return section.feed?.types ?? [];
@@ -195,6 +252,20 @@
 			Your paper is built from sections, printed in this order. A change applies to the next
 			edition; editions already printed keep the shape they were composed with.
 		</p>
+		<p class="mt-2 text-sm" data-testid="coverage">
+			<strong>{coverage.routed}</strong> of <strong>{data.sources.length}</strong> sources print in
+			a section.
+			{#if coverage.silent.length}
+				<span class="text-amber-800">
+					{coverage.silent.length}
+					{coverage.silent.length === 1 ? 'source is' : 'sources are'} in no section, so
+					{coverage.silent.length === 1 ? 'it' : 'they'} will not print. Give
+					{coverage.silent.length === 1 ? 'it' : 'them'} a channel on the
+					<a class="underline" href="/sources">sources page</a>, or leave a section open to every
+					source.
+				</span>
+			{/if}
+		</p>
 
 		<form
 			method="POST"
@@ -288,12 +359,77 @@
 					</div>
 
 					<fieldset class="mt-3">
+						<legend class={labelClass}>Channels</legend>
+						<p class="mt-1 text-xs text-neutral-600">
+							A channel prints every source you put in it. None chosen means every source.
+							{describeReach(coverage.sections[index])}
+						</p>
+						<!-- The choices the page showed, so a tag it did not offer survives a save. -->
+						<input
+							type="hidden"
+							name="sections.{index}.channel_choices"
+							value={JSON.stringify(channelChoices(section))}
+						/>
+						<div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+							{#each channelChoices(section) as channel (channel)}
+								<label class="flex items-center gap-1.5 text-sm">
+									<input
+										type="checkbox"
+										name="sections.{index}.channels"
+										value={channel}
+										checked={channelsOf(section).some(
+											(tag) => tag.trim().toLowerCase() === channel.trim().toLowerCase()
+										)}
+										onchange={(event) => {
+											const box = event.currentTarget;
+											const tags = section.feed?.tags ?? [];
+											const rest = tags.filter(
+												(tag) => tag.trim().toLowerCase() !== channel.trim().toLowerCase()
+											);
+											section.feed = {
+												...(section.feed ?? {}),
+												tags: box.checked ? [...rest, channel] : rest
+											};
+										}}
+										class="accent-neutral-900"
+									/>
+									{channel}
+								</label>
+							{:else}
+								<p class="text-sm text-neutral-600">
+									No channels yet. Name one on the
+									<a class="underline" href="/sources">sources page</a> to group sources here.
+								</p>
+							{/each}
+						</div>
+					</fieldset>
+
+					<fieldset class="mt-3">
 						<legend class={labelClass}>Sources</legend>
 						<p class="mt-1 text-xs text-neutral-600">
-							None chosen means every source you follow. Chosen sources print here instead.
+							A channel already groups sources. Pin one here only when it belongs on this page
+							and no channel says so.
 						</p>
+						<details class="mt-1.5" open={(section.feed?.aliases?.length ?? 0) > 0}>
+							<summary class="cursor-pointer text-sm underline">
+								Individual sources
+								{#if section.feed?.aliases?.length}
+									({section.feed.aliases.length} pinned)
+								{:else}
+									(none)
+								{/if}
+							</summary>
+						{#if data.sources.length > 8}
+							<input
+								type="search"
+								class="{inputClass} mt-1.5"
+								placeholder="Search by name or channel"
+								aria-label="Search sources for section {index + 1}"
+								bind:value={queries[section.key]}
+							/>
+						{/if}
 						<div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-							{#each data.sources as source (source.id)}
+							{#each sourcesShown(section, section.key) as source (source.id)}
 								<label class="flex items-center gap-1.5 text-sm">
 									<input
 										type="checkbox"
@@ -310,6 +446,7 @@
 								</p>
 							{/each}
 						</div>
+						</details>
 					</fieldset>
 
 					<fieldset class="mt-3">

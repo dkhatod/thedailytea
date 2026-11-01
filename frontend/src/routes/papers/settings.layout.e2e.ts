@@ -40,6 +40,9 @@ test('adds a section from the preset and gives the old last one a budget', async
 	await expect(cards(page)).toHaveCount(3);
 
 	await page.getByLabel('Section 3 title').fill('The Wire');
+	// A single source is the exception; channels are the default, so the list
+	// starts folded (TASK-DK0102).
+	await page.getByText('Individual sources').last().click();
 	await page.getByRole('checkbox', { name: 'New River Dispatch' }).last().check();
 	await page.getByRole('button', { name: 'Save layout' }).click();
 	await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();

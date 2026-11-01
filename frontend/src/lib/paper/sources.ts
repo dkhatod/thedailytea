@@ -337,12 +337,14 @@ export type SourceFormResult =
 	| { action: 'fetchNow'; id: string; message: string }
 	| { action: 'fetchNow'; id: string; finished: boolean }
 	| { action: 'removeSource'; id: string; message: string }
-	| { action: 'removeSource'; removed: string };
+	| { action: 'removeSource'; removed: string }
+	| { action: 'channels'; message: string }
+	| { action: 'channels'; saved: boolean; message: string };
 
 /** A page's whole form result, which may also hold another action's answer. */
 export type ActionResultLike = { action?: unknown; [key: string]: unknown };
 
-const SOURCE_ACTIONS = ['addSource', 'fetchNow', 'removeSource'];
+const SOURCE_ACTIONS = ['addSource', 'fetchNow', 'removeSource', 'channels'];
 
 /** The part of a page's form result that is about sources, or null. */
 export function asSourceResult(form: ActionResultLike | null | undefined): SourceFormResult | null {

@@ -139,6 +139,10 @@
 	const removed = $derived(
 		result?.action === 'removeSource' && 'removed' in result ? result : null
 	);
+	/** What a channel assignment did: how many sources it changed. */
+	const channelResult = $derived(
+		result?.action === 'channels' && 'message' in result ? result : null
+	);
 	/** A fetch-now or remove message, shown under its own row. */
 	const rowMessage = $derived(
 		(result?.action === 'fetchNow' || result?.action === 'removeSource') && 'id' in result
@@ -394,6 +398,9 @@
 					{selected.length === 1 ? 'source' : 'sources'} selected</span
 				>
 			</div>
+			{#if channelResult}
+				<p class="channel-status" role="status">{channelResult.message}</p>
+			{/if}
 		</form>
 		{#if mounted}
 			<input
@@ -1000,6 +1007,11 @@
 	.channel-count {
 		font-size: 11px;
 		color: var(--sm-muted);
+	}
+	.channel-status {
+		margin: 8px 0 0;
+		font-size: 12px;
+		color: #4a3d2b;
 	}
 	.channel-bar .link {
 		font-size: 12px;
