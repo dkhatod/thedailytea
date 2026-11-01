@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { applyLayoutForm, describeLayoutFault, splitTags, type Layout } from './layout';
+import {
+	LOOK_CHOICES,
+	WIDTH_CHOICES,
+	appearancesOf,
+	applyLayoutForm,
+	describeLayoutFault,
+	setBlockLook,
+	splitTags,
+	type Layout
+} from './layout';
 
 const preset = (): Layout => ({
 	schema: 3,
@@ -248,6 +257,31 @@ describe('applyLayoutForm', () => {
 		expect(blocks[0].selection).toEqual({ media: 'video' });
 	});
 
+	it('reads a block look and width, and keeps one it does not know', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'sections.0.blocks.0.key': 'lead',
+				'sections.0.blocks.0.look': 'row',
+				'sections.0.blocks.0.width': 'half',
+				'sections.0.blocks.1.key': 'rail',
+				'sections.0.blocks.1.look': 'hologram'
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		const blocks = parsed.layout.sections[0].blocks ?? [];
+		expect(blocks[0].look).toBe('row');
+		expect(blocks[0].width).toBe('half');
+		// A value outside the menu is refused by the server; the form drops it
+		// rather than inventing a block the reader never chose.
+		expect(blocks[1].look).toBeUndefined();
+	});
+
 	it('refuses a page budget outside the range', () => {
 		const parsed = applyLayoutForm(
 			stored(),
@@ -291,5 +325,99 @@ describe('describeLayoutFault', () => {
 		expect(describeLayoutFault({ field: 'schema', code: 'bad_value' })).toBe(
 			'schema: is not one of the available choices.'
 		);
+	});
+});
+
+
+describe('the look and width menus', () => {
+	it('offer Automatic first, then the closed set', () => {
+		expect(LOOK_CHOICES[0].value).toBe('auto');
+		expect(WIDTH_CHOICES[0].value).toBe('auto');
+		expect(WIDTH_CHOICES.map((choice) => choice.value)).toEqual([
+			'auto',
+			'narrow',
+			'half',
+			'wide',
+			'full'
+		]);
+	});
+
+	it('explain every choice in one line', () => {
+		for (const choice of [...LOOK_CHOICES, ...WIDTH_CHOICES]) {
+			expect(choice.hint.length).toBeGreaterThan(10);
+		}
+	});
+});
+
+describe('appearancesOf', () => {
+	const layout = (): Layout => ({
+		...stored(),
+		sections: [
+			{
+				key: 'listen',
+				title: 'Listening',
+				pages: 1,
+				blocks: [
+					{ key: 'podcasts', selection: { aliases: ['spotify'], types: ['podcast'] } },
+					{ key: 'music', selection: { aliases: ['bandcamp'] } }
+				]
+			},
+			{
+				key: 'live',
+				title: 'What is on',
+				pages: 1,
+				feed: { tags: ['gigs'] },
+				blocks: [{ key: 'calendar', look: 'agenda' }]
+			}
+		]
+	});
+
+	it('finds the blocks that pin the source by name', () => {
+		expect(appearancesOf(layout(), { alias: 'spotify' })).toEqual([
+			{
+				sectionIndex: 0,
+				section: 'Listening',
+				blockIndex: 0,
+				blockKey: 'podcasts',
+				blockLabel: 'Main',
+				look: 'auto',
+				because: 'alias'
+			},
+		]);
+	});
+
+	it('lists a tag-matched block as a note, not an edit', () => {
+		const found = appearancesOf(layout(), { alias: 'dj', channels: ['Gigs'] });
+		expect(found.map((one) => [one.section, one.because])).toEqual([['What is on', 'tag']]);
+	});
+
+	it('finds nothing for a source no block mentions', () => {
+		expect(appearancesOf(layout(), { alias: 'nowhere' })).toEqual([]);
+	});
+});
+
+describe('setBlockLook', () => {
+	const layout: Layout = {
+		...stored(),
+		sections: [
+			{ key: 'listen', title: 'Listening', pages: 1, blocks: [{ key: 'podcasts', max: 4 }] }
+		]
+	};
+
+	it('sets the look on one block and leaves the rest alone', () => {
+		const parsed = setBlockLook(layout, 0, 'podcasts', 'line');
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		expect(parsed.layout.sections[0].blocks?.[0]).toEqual({ key: 'podcasts', max: 4, look: 'line' });
+	});
+
+	it('refuses a name the paper cannot print', () => {
+		const parsed = setBlockLook(layout, 0, 'podcasts', 'hologram');
+		expect(parsed.ok).toBe(false);
+	});
+
+	it('refuses a block that is gone', () => {
+		expect(setBlockLook(layout, 0, 'missing', 'line').ok).toBe(false);
+		expect(setBlockLook(layout, 9, 'podcasts', 'line').ok).toBe(false);
 	});
 });

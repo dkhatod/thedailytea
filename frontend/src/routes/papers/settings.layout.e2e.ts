@@ -97,3 +97,24 @@ test.describe('without JavaScript', () => {
 		await expect(page.getByLabel('Section 1 pages')).toHaveValue('2');
 	});
 });
+
+test('a block takes a look and a width, and the paper keeps them', async ({ page, request }) => {
+	await page.goto(`/papers/${PROFILE}/settings`);
+	// The reader shapes a block: a story printed as a list, across half a page.
+	await page.getByLabel('How lead prints').selectOption('line');
+	await page.getByLabel('lead width').selectOption('half');
+	await page.getByRole('button', { name: 'Save layout' }).click();
+	await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
+
+	// A reload shows the choice in the controls, not the old defaults.
+	await page.reload();
+	await expect(page.getByLabel('How lead prints')).toHaveValue('line');
+	await expect(page.getByLabel('lead width')).toHaveValue('half');
+
+	// And the choice is what the composer will read on the next edition.
+	const stored = await request.get(`http://localhost:4180/v1/profiles/${PROFILE}/layout`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+	const saved = (await stored.json()).layout.sections[0].blocks[0];
+	expect([saved.look, saved.width]).toEqual(['line', 'half']);
+});

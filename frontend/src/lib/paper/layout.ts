@@ -27,6 +27,10 @@ export type Block = {
 	max?: number;
 	allow_archive?: boolean;
 	style?: string;
+	/** The reader's look: "auto" or a name from the catalogue (design §2). */
+	look?: string;
+	/** The reader's width: "auto", "narrow", "half", "wide" or "full". */
+	width?: string;
 	selection?: BlockSelection;
 	[key: string]: unknown;
 };
@@ -61,6 +65,33 @@ export const WINDOWS: { value: string; label: string }[] = [
 	{ value: '3d', label: '3 days' },
 	{ value: '7d', label: '7 days' }
 ];
+
+/**
+ * The look menu: every name the composer prints, with the one line the reader
+ * reads beside it (design §5, §12). The backend table is the source of truth and
+ * `looks.parity.test.ts` fails when these names drift from it.
+ */
+export const LOOK_CHOICES: { value: string; label: string; hint: string }[] = [
+	{ value: 'auto', label: 'Automatic', hint: 'The composer picks what the type suits.' },
+	{ value: 'story', label: 'Story', hint: 'A headline, a deck and running text.' },
+	{ value: 'brief', label: 'Brief', hint: 'Short items stacked under one heading.' },
+	{ value: 'line', label: 'Headlines', hint: 'One line each, like an index.' },
+	{ value: 'row', label: 'List with pictures', hint: 'A line and a small picture each.' },
+	{ value: 'tile', label: 'Covers', hint: 'A grid of pictures with captions.' },
+	{ value: 'agenda', label: 'Calendar', hint: 'Grouped by day, with a date header.' }
+];
+
+/** The width menu: Automatic, then the four named steps (design §2). */
+export const WIDTH_CHOICES: { value: string; label: string; hint: string }[] = [
+	{ value: 'auto', label: 'Automatic', hint: 'The composer chooses the width.' },
+	{ value: 'narrow', label: 'Narrow', hint: 'Four columns: a rail beside a story.' },
+	{ value: 'half', label: 'Half', hint: 'Six columns: half the page.' },
+	{ value: 'wide', label: 'Wide', hint: 'Eight columns, with a rail beside it.' },
+	{ value: 'full', label: 'Full', hint: 'The whole width of the page.' }
+];
+
+const LOOK_VALUES = new Set(LOOK_CHOICES.map((choice) => choice.value));
+const WIDTH_VALUES = new Set(WIDTH_CHOICES.map((choice) => choice.value));
 
 /**
  * The item kinds the paper prints today, offered by name. A kind already in a
@@ -226,6 +257,12 @@ function readBlocks(section: Section, data: FormData, index: number): Block[] | 
 		const max = int(data, `${prefix}.max`);
 		if (max !== null) block.max = max;
 		block.allow_archive = data.get(`${prefix}.allow_archive`) !== null;
+		// A field the form does not show keeps the stored value; Automatic is
+		// written as "auto" so the reader's choice is stored, not implied.
+		const look = text(data, `${prefix}.look`);
+		if (look !== null && LOOK_VALUES.has(look)) block.look = look;
+		const width = text(data, `${prefix}.width`);
+		if (width !== null && WIDTH_VALUES.has(width)) block.width = width;
 		blocks.push(block);
 	}
 	return blocks;
@@ -274,3 +311,78 @@ const REASONS: Record<string, string> = {
 	duplicate_key: 'is used twice. Reload the page and try again.',
 	not_last: 'may only be "As needed" on the last section.'
 };
+
+/**
+ * Every block that prints one source, and how it got there (design §12).
+ *
+ * A block that names the source's alias is a pin: the reader can change that
+ * block's look from the source card. A block that routes by a tag the source
+ * carries is not this source's to edit, so it is shown as a note only.
+ */
+export type Appearance = {
+	sectionIndex: number;
+	section: string;
+	blockIndex: number;
+	blockKey: string;
+	blockLabel: string;
+	look: string;
+	because: 'alias' | 'tag';
+};
+
+export function appearancesOf(
+	layout: Layout,
+	source: { alias: string; channels?: string[] }
+): Appearance[] {
+	const tags = new Set((source.channels ?? []).map((tag) => tag.toLowerCase()));
+	const found: Appearance[] = [];
+	layout.sections.forEach((section, sectionIndex) => {
+		(section.blocks ?? []).forEach((block, blockIndex) => {
+			const selection = block.selection ?? section.feed ?? {};
+			const aliases = block.selection?.aliases ?? section.feed?.aliases ?? [];
+			const blockTags = block.selection?.tags ?? section.feed?.tags ?? [];
+			const byAlias = aliases.includes(source.alias);
+			const byTag = !byAlias && blockTags.some((tag) => tags.has(tag.toLowerCase()));
+			if (!byAlias && !byTag) return;
+			found.push({
+				sectionIndex,
+				section: section.title,
+				blockIndex,
+				blockKey: block.key,
+				blockLabel: block.style ? capitalise(block.style) : 'Main',
+				look: block.look ?? 'auto',
+				because: byAlias ? 'alias' : 'tag'
+			});
+		});
+	});
+	return found;
+}
+
+/** One block's look, set or cleared. The layout is returned whole, to save. */
+export function setBlockLook(
+	layout: Layout,
+	sectionIndex: number,
+	blockKey: string,
+	look: string
+): Parsed {
+	if (!LOOK_VALUES.has(look)) return { ok: false, message: 'That look is not one this paper prints.' };
+	const section = layout.sections[sectionIndex];
+	if (!section) return { ok: false, message: 'That block is gone. Reload the page.' };
+	const blocks = section.blocks ?? [];
+	const at = blocks.findIndex((block) => block.key === blockKey);
+	if (at === -1) return { ok: false, message: 'That block is gone. Reload the page.' };
+	const next = blocks.slice();
+	next[at] = { ...blocks[at], look };
+	return {
+		ok: true,
+		layout: {
+			...layout,
+			sections: layout.sections.map((one, index) =>
+				index === sectionIndex ? { ...one, blocks: next } : one
+			)
+		}
+	};
+}
+
+function capitalise(value: string): string {
+	return value.charAt(0).toUpperCase() + value.slice(1);
+}

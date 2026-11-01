@@ -253,7 +253,14 @@ const paperLayout = () => ({
 			window: '7d',
 			rank: 'newest_first',
 			cap: 20,
-			empty: 'Nothing else in this window.'
+			empty: 'Nothing else in this window.',
+			// One block names a source, so a source card has somewhere to point
+			// at (TASK-DK0094: the look shortcut).
+			blocks: [
+				// The source card's look shortcut needs a block that names a source
+				// this fake can also open a settings card for (TASK-DK0094).
+				{ key: 'picks', selection: { aliases: ['Settings test source'], types: ['article'] }, max: 4 }
+			]
 		}
 	]
 });

@@ -58,6 +58,20 @@ This task is T4 of that design's main track.
   `width`, with a menu and a source-card shortcut, where Automatic is the
   default and a role rule beats a width."
 
+### Decisions confirmed with the owner (2026-11-01)
+
+1. **Freeze `presented_as` on every placement.** T5 must read the decision, not
+   re-make it, so `display.presented_as` carries `{look, width, span}` plus
+   `because` when a rule moved something. Additive, so `COMPOSER_VERSION` does
+   not rise for it.
+2. **The source card's shortcut is editable.** A card that names a source by
+   alias gets one menu per matching block, not a read-only line. A block matched
+   only by tag is a note: changing it would change the tag rule for every source
+   that carries the tag.
+3. **A width overrides a recipe's span; it does not filter recipes.** Filtering
+   could leave a section with no legal candidate and drop its items. The solver
+   still enumerates and scores all six recipes.
+
 ## Budget
 - max_attempts: 3
 - max_duration: 5h
@@ -82,24 +96,63 @@ This task is T4 of that design's main track.
 
 ## Progress
 - 2026-11-01: task created from `docs/looks-and-arrangement-design.md` §15 T4.
+- 2026-11-01: third decision above added after the solver review.
+- 2026-11-01: backend done. `composition.widths` resolves a width against the
+  look and the role; `arrange.spans_with_widths` replaces a recipe's span;
+  `walk` freezes `presented_as`; `services.layouts` validates both closed sets.
+  42 tests in `test_layout_look_width.py`, plus two `PUT` tests.
+- 2026-11-01: frontend done. Look and Width menus on each block row, and the
+  source card's editable menu. Found and fixed a real bug: the card is one
+  `<form>`, so the menu had to become a sibling of the card.
+- 2026-11-01: ADR-0039 extended with "As built" (the two implementation
+  choices and the form gotcha).
 
 ## Recall
 ### 2026-11-01T21:49:13+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0094` appends one `### ` line per domain. -->
 
 ## Artifacts
-- layout-schema ADR (drafted here, merged with the code)
+- `docs/adr/0039-looks-and-facets.md` — extended with "As built
+  (TASK-DK0094)": width overrides a recipe's span, the role clamp is stated
+  once, and the nested-form gotcha.
 
 ## Claims
 <!-- Fill at READY_FOR_REVIEW. Kinds: command_ran | file_exists | gate_passed | criterion_met -->
-- none yet
+- file_exists: `backend/app/composition/widths.py`,
+  `backend/tests/test_layout_look_width.py`,
+  `frontend/src/lib/settings/SourceLookMenu.svelte`,
+  `frontend/src/routes/sources/look-menu.e2e.ts` — the width resolver, its
+  tests, the card's menu, and its browser proof.
+- command_ran: `uv run pytest backend/tests/test_layout_look_width.py -q` ->
+  42 passed. Includes `test_a_lead_is_never_narrow`,
+  `test_a_role_beat_is_frozen_on_the_placement`,
+  `test_an_unknown_value_is_refused_on_save_naming_its_field`, and
+  `test_a_saved_layout_reaches_the_printed_span` (layout -> solve -> span).
+- command_ran: `uv run pytest backend/tests/test_layout_api_db.py -q -m slow`
+  -> 10 passed. Includes `test_block_look_round_trips` and
+  `test_unknown_look_refused_on_save`.
+- command_ran: `npx playwright test src/routes/papers/settings.layout.e2e.ts`
+  -> 7 passed. A block takes Look=Headlines and Width=Half, saves, reloads, and
+  the API holds `look: "line", width: "half"`.
+- command_ran: `npx playwright test src/routes/sources/look-menu.e2e.ts` ->
+  2 passed (with and without JavaScript). The card names the block, the menu
+  sets the look, the API stores it.
+- command_ran: `npx vitest run` -> 105 files, 1030 tests passed.
+  `npx svelte-check` -> 0 errors.
+- criterion_met: a reader changes a block's look and width, and the composer
+  reads both on the next edition; a role rule beats a width and says `role`;
+  an unknown value is refused on save and never reaches a page.
+- **Not proved here:** a printed edition whose outline changed in the browser.
+  The fake API does not recompose, so the visible rows for a chosen look are
+  TASK-DK0093's calibration (`edition.looks.e2e.ts`) and the backend path test.
+  The control and its persistence are this task's browser proof.
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:** not started
-- **Next action:** step 1 of the Plan
+- **Current state:** READY_FOR_REVIEW.
+- **Next action:** human review.
 - **PR:**
 - **Merge commit:**
 

@@ -294,3 +294,43 @@ def test_a_chosen_look_and_width_are_frozen_together() -> None:
     )
     presented = plan.placements[-1].display["presented_as"]
     assert presented == {"look": "line", "width": "half", "span": 6}
+
+
+def test_a_saved_layout_reaches_the_printed_span() -> None:
+    """The whole path: layout dict → blocks → solve → the columns it prints at.
+
+    This is what "change a block, recompose, see the change" means without a
+    database: the composer reads the same two keys the editor saves.
+    """
+    section = {
+        "key": "listen",
+        "title": "Listening",
+        "blocks": [
+            {"key": "podcasts", "selection": {"types": ["podcast"]}, "look": "row", "width": "half"}
+        ],
+    }
+    specs = blocks_of(section, 3)
+    blocks = tuple(
+        Block(
+            key=spec.key,
+            items=(_item(20, "podcast"),),
+            style=spec.style,
+            look=spec.look,
+            width=spec.width,
+        )
+        for spec in specs
+    )
+    # A second section, so the listening block is not the paper's implicit lead:
+    # a lead is pinned to a story whatever the reader chose.
+    lead = Section(
+        key="front", pages=1, blocks=(Block(key="lead", items=(_item(80),), style="lead"),)
+    )
+    plan = solve(
+        sections=[lead, Section(key="listen", pages=1, blocks=blocks)],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        masthead=False,
+    )
+    (placement,) = [one for one in plan.placements if one.section_key == "listen"]
+    assert placement.display["look"] == "row"
+    assert placement.col_span == 6

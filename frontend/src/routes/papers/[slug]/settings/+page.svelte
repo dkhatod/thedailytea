@@ -6,6 +6,8 @@
 	import {
 		DYNAMIC,
 		KINDS,
+		LOOK_CHOICES,
+		WIDTH_CHOICES,
 		WINDOWS,
 		type Block,
 		type Section
@@ -461,6 +463,36 @@
 									>
 										<input type="hidden" name="sections.{index}.blocks.{at}.key" value={block.key} />
 										<span class="min-w-24 font-semibold capitalize">{block.style ?? 'story'}</span>
+										<label class="flex items-center gap-1.5">
+											Look
+											<select
+												name="sections.{index}.blocks.{at}.look"
+												value={block.look ?? 'auto'}
+												class="max-w-40 border border-neutral-400 bg-white px-1.5 py-1"
+												title={LOOK_CHOICES.find((choice) => choice.value === (block.look ?? 'auto'))
+													?.hint}
+												aria-label="How {block.style ?? block.key} prints"
+											>
+												{#each LOOK_CHOICES as choice (choice.value)}
+													<option value={choice.value}>{choice.label}</option>
+												{/each}
+											</select>
+										</label>
+										<label class="flex items-center gap-1.5">
+											Width
+											<select
+												name="sections.{index}.blocks.{at}.width"
+												value={block.width ?? 'auto'}
+												class="border border-neutral-400 bg-white px-1.5 py-1"
+												title={WIDTH_CHOICES.find((choice) => choice.value === (block.width ?? 'auto'))
+													?.hint}
+												aria-label="{block.style ?? block.key} width"
+											>
+												{#each WIDTH_CHOICES as choice (choice.value)}
+													<option value={choice.value}>{choice.label}</option>
+												{/each}
+											</select>
+										</label>
 										<label class="flex items-center gap-1.5">
 											Most items
 											<input
