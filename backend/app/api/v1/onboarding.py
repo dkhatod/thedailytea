@@ -35,10 +35,20 @@ class StarterSourceResponse(BaseModel):
     feed_url: str
 
 
+class OnboardingPaperResponse(BaseModel):
+    profile_id: uuid.UUID
+    name: str
+
+
 @router.get("/onboarding/catalog", response_model=list[StarterSourceResponse])
 async def get_onboarding_catalog(
     user: AuthenticatedUser = Depends(current_user),
 ) -> list[StarterSourceResponse]:
+    """The starter catalog: suggestions for the add field, not a requirement.
+
+    Static (a curated list, no database), so it answers even before the worker
+    has written the plugin catalog. The loaded plugins are `GET /v1/plugins`.
+    """
     return [
         StarterSourceResponse(
             alias=source.alias,
@@ -49,11 +59,6 @@ async def get_onboarding_catalog(
         )
         for source in starter_catalog()
     ]
-
-
-class OnboardingPaperResponse(BaseModel):
-    profile_id: uuid.UUID
-    name: str
 
 
 @router.get("/onboarding/paper", response_model=OnboardingPaperResponse)

@@ -26,6 +26,7 @@ from sqlalchemy import RowMapping, distinct, func, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.composition.itemtime import is_current, parse_event_time
 from app.composition.pipeline import ItemRef
 from app.models import edition_cuts, edition_items, editions, profile_item_seen
 
@@ -121,7 +122,17 @@ class EditionReadRepo:
         profile_id: uuid.UUID,
         user_id: uuid.UUID,
         source_ids: list[uuid.UUID],
+        now: datetime,
     ) -> list[PoolCandidate]:
+        """The current candidate pool: the latest version of each item.
+
+        An item whose own time axis is well past (an event that happened) is
+        not in the pool: re-fetched listings would otherwise re-surface it
+        forever. The rule is the composition layer's
+        (`app.composition.itemtime`, ADR-0037), applied here so no SQL string
+        owns a domain constant or a JSON payload's meaning. `now` is the
+        composer's injected clock, never `now()`.
+        """
         if not source_ids:
             return []
         rows = await self._session.execute(
@@ -138,24 +149,31 @@ class EditionReadRepo:
             ),
             {"p": profile_id, "u": user_id, "ids": source_ids},
         )
-        return [
-            PoolCandidate(
-                ref=ItemRef(
-                    item_id=r["item_id"],
-                    item_version_id=r["id"],
-                    canonical_url=r["canonical_url"],
-                    published_at=r["published_at"],
-                    first_seen_at=r["created_at"],
-                    source_alias=r["alias"],
-                    kind=r["type"],
-                ),
-                source_id=r["source_id"],
-                title=r["title"],
-                url=r["url"],
-                payload=r["payload"] if isinstance(r["payload"], dict) else {},
+        pool: list[PoolCandidate] = []
+        for r in rows.mappings():
+            payload = r["payload"] if isinstance(r["payload"], dict) else {}
+            event_at = parse_event_time(r["type"], payload)
+            if not is_current(r["type"], event_at, now):
+                continue
+            pool.append(
+                PoolCandidate(
+                    ref=ItemRef(
+                        item_id=r["item_id"],
+                        item_version_id=r["id"],
+                        canonical_url=r["canonical_url"],
+                        published_at=r["published_at"],
+                        first_seen_at=r["created_at"],
+                        source_alias=r["alias"],
+                        kind=r["type"],
+                        event_at=event_at,
+                    ),
+                    source_id=r["source_id"],
+                    title=r["title"],
+                    url=r["url"],
+                    payload=payload,
+                )
             )
-            for r in rows.mappings()
-        ]
+        return pool
 
     async def load_seen(
         self, *, profile_id: uuid.UUID, user_id: uuid.UUID

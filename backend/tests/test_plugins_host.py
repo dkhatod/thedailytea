@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import sys
 from pathlib import Path
 
 import pytest
@@ -129,6 +130,33 @@ def test_fetch_must_be_async(dirs: tuple[Path, Path]) -> None:
     assert "async" in skipped[0].reason
 
 
+def test_a_module_level_dataclass_does_not_break_the_import(dirs: tuple[Path, Path]) -> None:
+    """The host must register the module in `sys.modules` before executing it.
+
+    Without that, `@dataclass` (and any library that looks its own module up)
+    raises AttributeError during import, and the host silently skips a plugin
+    that is perfectly fine. The first-party all_events plugin is the case that
+    caught it.
+    """
+    builtin, plugins = dirs
+    make_plugin(
+        builtin,
+        "rss",
+        module=(
+            "from dataclasses import dataclass\n"
+            "@dataclass(frozen=True)\n"
+            "class Cfg:\n"
+            "    city: str\n"
+            "async def fetch(ctx, config):\n"
+            "    return [Cfg('x')]\n"
+        ),
+    )
+    loaded, skipped = PluginHost(builtin, plugins).discover()
+    assert skipped == []
+    assert len(loaded) == 1
+    assert loaded[0].module.__name__ in sys.modules
+
+
 def test_non_plugin_directories_are_ignored(dirs: tuple[Path, Path]) -> None:
     builtin, plugins = dirs
     (builtin / "not-a-plugin").mkdir()
@@ -158,8 +186,8 @@ def test_repo_builtin_rss_plugin_loads() -> None:
     typed failure, not an exception. Parsing is covered in test_plugin_rss.py."""
     loaded, skipped = PluginHost(REPO_ROOT / "plugins").discover()
     assert skipped == []
-    assert [p.manifest.id for p in loaded] == ["rss"]
-    rss = loaded[0]
+    assert [p.manifest.id for p in loaded] == ["all_events", "rss"]
+    rss = next(p for p in loaded if p.manifest.id == "rss")
     assert rss.manifest.produces == ("article@1",)
     result = asyncio.run(rss.module.fetch(None, {}))
     assert isinstance(result, TypedFailure)

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
 	clearName,
+	configFromForm,
 	configWithDefaults,
 	directUpdateFromForm,
 	editorSchema,
 	fieldName,
 	formFields,
+	identityField,
 	secretName,
+	SETUP_FIELD_PREFIX,
 	updateFromForm,
 	valueOf,
 	withValue,
@@ -224,5 +227,65 @@ describe('directUpdateFromForm', () => {
 				directUpdateFromForm(formOf([['config_json', bad], ['original_json', original]]))
 			).toEqual({ error: 'invalid_json' });
 		}
+	});
+});
+
+describe('the create form (setup card)', () => {
+	const CREATE: JsonSchema = {
+		type: 'object',
+		additionalProperties: false,
+		required: ['city'],
+		properties: {
+			city: { type: 'string', readOnly: true, title: 'City' },
+			window: { type: 'string', enum: ['all', 'today'], default: 'all', title: 'Window' },
+			limit: { type: 'integer', default: 50, title: 'Item limit' },
+			notify: { type: 'boolean', default: false, title: 'Notify' },
+			note: { type: 'string', title: 'Note' },
+			token: { type: 'string', secret: true, title: 'Token' },
+			filters: { type: 'array', title: 'Filters' }
+		}
+	};
+
+	it('types each control from the schema, not from the text', () => {
+		// The regex this replaced read "50" as a number and "on" as a string: a
+		// checkbox became "on" and a numeric-looking string became a number.
+		const form = formOf([
+			['field.limit', '25'],
+			['field.notify', 'on'],
+			['field.note', '007'],
+			['field.window', 'today']
+		]);
+		expect(configFromForm(CREATE, form).config).toEqual({
+			limit: 25,
+			notify: true,
+			note: '007',
+			window: 'today'
+		});
+	});
+
+	it('leaves an absent control absent, so the server applies the schema default', () => {
+		expect(configFromForm(CREATE, formOf([])).config).toEqual({});
+		expect(configFromForm(CREATE, formOf([['field.limit', '']])).config).toEqual({});
+	});
+
+	it('never carries a secret or a JSON-only field into a plain config', () => {
+		const form = formOf([
+			['field.token', 'hunter2'],
+			['field.filters', '["x"]']
+		]);
+		expect(configFromForm(CREATE, form).config).toEqual({});
+	});
+
+	it('reads only its own prefix, so the settings card cannot collide', () => {
+		const form = formOf([
+			['cfg.limit', '9'],
+			[`${SETUP_FIELD_PREFIX}limit`, '11']
+		]);
+		expect(configFromForm(CREATE, form).config).toEqual({ limit: 11 });
+	});
+
+	it('finds the identity field from the readOnly annotation, not a name', () => {
+		expect(identityField(CREATE)?.name).toBe('city');
+		expect(identityField({ type: 'object', properties: {} })).toBeUndefined();
 	});
 });

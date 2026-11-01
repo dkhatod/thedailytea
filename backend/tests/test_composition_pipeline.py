@@ -18,6 +18,9 @@ Rules under test, from the accepted external review (TASK-0005 §5A):
 - **Window clock (finding 5).** The window is measured from
   `coalesce(published_at, items.created_at)`, never `fetched_at`: versions are
   pruned and re-fetched, so an undated item must not look new.
+- **The item's own time axis (ADR-0037).** A type that declares one (an
+  `event` starts at `payload.starts_at`) is aged by when it *happens*, so an
+  upcoming event stays inside every window until it starts.
 - **Bounded cut volume (finding 5).** `cut_window` and `cut_seen` are
   *counters*, not rows; only unseen in-window exclusions are itemised.
 """
@@ -177,6 +180,58 @@ def test_repeat_true_also_skips_the_duplicate_check() -> None:
 
 
 # --- Window clock (finding 5) ----------------------------------------------
+
+
+# --- The item's own time axis (ADR-0037) ------------------------------------
+
+
+def event_item(*, starts_in: timedelta, seen: timedelta = timedelta(0)) -> ItemRef:
+    """An `event` candidate that starts `starts_in` from NOW, first seen `seen` ago."""
+    return ItemRef(
+        item_id=uuid.uuid4(),
+        item_version_id=uuid.uuid4(),
+        canonical_url=f"https://example.test/event/{starts_in}",
+        published_at=None,
+        first_seen_at=NOW - seen,
+        source_alias="events",
+        kind="event",
+        event_at=NOW + starts_in,
+    )
+
+
+def test_an_upcoming_event_is_inside_the_window_however_old_it_is() -> None:
+    """An event first fetched a week ago and starting in a fortnight is still
+    "upcoming": a `24h` section must include it. Under the article clock it was
+    cut_window for good after one day (ADR-0037)."""
+    result = select(
+        section=spec(window="24h"),
+        pool=[event_item(starts_in=timedelta(days=14), seen=timedelta(days=7))],
+        seen=frozenset(),
+        now=NOW,
+    )
+    assert len(result.included) == 1
+    assert result.counters.window == 0
+
+
+def test_an_article_with_the_same_timestamps_is_out_of_the_window() -> None:
+    """The axis is per type: an article that old stays cut."""
+    article = item(published_at=None, first_seen_at=NOW - timedelta(days=7))
+    result = select(section=spec(window="24h"), pool=[article], seen=frozenset(), now=NOW)
+    assert result.included == ()
+    assert result.counters.window == 1
+
+
+def test_a_started_event_leaves_the_window_by_its_start() -> None:
+    """An event that started two days ago is outside a `24h` window even
+    though it was fetched an hour ago."""
+    result = select(
+        section=spec(window="24h"),
+        pool=[event_item(starts_in=timedelta(days=-2), seen=timedelta(hours=1))],
+        seen=frozenset(),
+        now=NOW,
+    )
+    assert result.included == ()
+    assert result.counters.window == 1
 
 
 def test_window_uses_published_at_when_present() -> None:

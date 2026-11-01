@@ -14,14 +14,22 @@ from app.core.errors import AppError
 from app.core.source_secrets import decrypt_secrets, encrypt_secrets
 from app.core.sources import config_hash, identity_config
 from app.core.sources.feed import normalize_feed
-from app.core.sources.settings import apply_update, secret_status
+from app.core.sources.settings import (
+    apply_update,
+    secret_status,
+    validate_create,
+)
 from app.core.sources.substack import normalize_substack
 from app.repositories.profiles import ProfileRepository
+from app.repositories.sources import ALIAS_MAX, Source, SourceRepository
 from app.repositories.sources import LinkedSource as LinkedSource
-from app.repositories.sources import Source, SourceRepository
 from app.services.jobs import INGEST, enqueue, job_state, worker_is_alive
 from app.services.papers import get_or_create_default
-from app.services.plugins import SettingsUnavailableError
+from app.services.plugins import (
+    SettingsUnavailableError,
+    catalog_entry,
+    plugin_timeout_s,
+)
 
 RSS_PLUGIN = "rss"
 SUBSTACK_TAG = "substack"
@@ -33,7 +41,8 @@ class FollowResult:
     profile_id: uuid.UUID
     alias: str
     name: str
-    feed_url: str
+    # None for a configured plugin source: its address is not a feed.
+    feed_url: str | None
     created: bool
     # True only when the paper already followed it and nothing changed.
     already_following: bool = False
@@ -60,10 +69,12 @@ async def add_substack(
         session,
         user_id=user_id,
         profile_id=profile_id,
-        feed_url=substack.feed_url,
+        plugin_id=RSS_PLUGIN,
+        config={"url": substack.feed_url},
         name=name or substack.name,
         alias=alias or substack.alias,
         tags=[SUBSTACK_TAG],
+        feed_url=substack.feed_url,
     )
 
 
@@ -80,10 +91,57 @@ async def add_feed(
         session,
         user_id=user_id,
         profile_id=profile_id,
-        feed_url=feed.feed_url,
+        plugin_id=RSS_PLUGIN,
+        config={"url": feed.feed_url},
         name=feed.name,
         alias=feed.alias,
         tags=[],
+        feed_url=feed.feed_url,
+    )
+
+
+async def add_configured(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    plugin_id: str,
+    config: dict[str, Any],
+    name: str,
+    profile_id: uuid.UUID | None = None,
+    alias: str | None = None,
+) -> FollowResult:
+    """Follow a plugin source whose identity lives in its config document.
+
+    `all_events` is the first: the config is `{"city": "blacksburg"}` and the
+    city is read-only afterwards (a different city is a different source), so
+    creation is the only place it can be set. `validate_create` applies the
+    same guards as an edit — no secret in the plain config column, schema
+    defaults filled in, the document validated against the plugin's
+    `config.schema.json` — so a malformed one is refused before anything is
+    written. Nothing is fetched here: the API never fetches (ADR-0009). The
+    caller commits.
+    """
+    manifest = await catalog_entry(session, plugin_id)  # 404 for an unknown plugin
+    schema = manifest.get("config_schema")
+    if not isinstance(schema, dict):
+        # Loaded, but not configurable: the settings contract cannot exist.
+        raise SettingsUnavailableError()
+    stored = validate_create(schema, config)
+    if alias is None:
+        alias = (
+            "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")[:ALIAS_MAX]
+            or "source"
+        )
+    return await _follow(
+        session,
+        user_id=user_id,
+        profile_id=profile_id,
+        plugin_id=plugin_id,
+        config=stored,
+        name=name,
+        alias=alias,
+        tags=[],
+        feed_url=None,
     )
 
 
@@ -92,24 +150,26 @@ async def _follow(
     *,
     user_id: uuid.UUID,
     profile_id: uuid.UUID | None,
-    feed_url: str,
+    plugin_id: str,
+    config: dict[str, Any],
     name: str,
     alias: str,
     tags: list[str],
+    feed_url: str | None,
 ) -> FollowResult:
     if profile_id is None:
         profile_id = (await get_or_create_default(session, user_id=user_id)).id
     else:
         await ProfileRepository(session, user_id=user_id).get(profile_id)  # 404 if not theirs
 
-    config = {"url": feed_url}
+    config = dict(config)
     sources = SourceRepository(session, user_id=user_id)
-    digest = config_hash(identity_config(config))
+    digest = config_hash(identity_config(plugin_id, config))
     # Following a source the user removed earlier reuses its row (`created` is
     # False) but is a fresh follow, not "already following".
-    was_removed = await sources.was_removed(plugin_id=RSS_PLUGIN, config_hash=digest)
+    was_removed = await sources.was_removed(plugin_id=plugin_id, config_hash=digest)
     source_id, created = await sources.create_or_unarchive(
-        plugin_id=RSS_PLUGIN,
+        plugin_id=plugin_id,
         name=name,
         config=config,
         config_hash=digest,
@@ -250,6 +310,10 @@ async def fetch_source_now(
 
 
 VERIFY_WAIT_S = 25.0
+# A plugin's own budget is the honest upper bound on its first fetch (a stealth
+# render is ~20s cold), so the wait is the larger of the two, plus margin.
+VERIFY_MARGIN_S = 10.0
+VERIFY_WAIT_MAX_S = 240.0
 
 # What a failed first fetch means for the person who just pasted the link.
 _CHECK_CODES = {
@@ -291,6 +355,7 @@ async def verify_new_source(
     user_id: uuid.UUID,
     source_id: uuid.UUID,
     wait_s: float | None = None,
+    allow_empty: bool = False,
 ) -> bool:
     """Check a just-added source by fetching it once, through the worker.
 
@@ -300,14 +365,20 @@ async def verify_new_source(
     kept, unchecked, and its status will say how the fetch went. When the fetch
     failed, the source is removed and `SourceCheckError` says why, so a link
     that cannot be supported is never accepted. The caller commits.
+
+    `allow_empty` keeps a source whose first fetch legitimately held nothing
+    (a configured plugin source with a window, on a quiet day); for a feed an
+    empty first fetch still means "nothing this paper can print".
     """
     if not await worker_is_alive(session):
         return False  # nothing would fetch it: keep it unchecked rather than wait
+    if wait_s is None:
+        wait_s = await verify_wait_s(session, user_id=user_id, source_id=source_id)
     result = await fetch_source_now(
         session,
         user_id=user_id,
         source_id=source_id,
-        wait_s=VERIFY_WAIT_S if wait_s is None else wait_s,
+        wait_s=wait_s,
     )
     if not result.finished:
         return False
@@ -315,7 +386,7 @@ async def verify_new_source(
         await remove_source(session, user_id=user_id, source_id=source_id)
         await session.commit()
         raise check_failure(result.source.last_run_error)
-    if result.source.last_run_items == 0:
+    if result.source.last_run_items == 0 and not allow_empty:
         # It reads fine but holds nothing the paper can print: the plugin keeps
         # only entries with full article text (ADR-0010), so a feed of headlines
         # and links would be followed forever and add nothing.
@@ -323,3 +394,19 @@ async def verify_new_source(
         await session.commit()
         raise SourceCheckError("source_empty", "the feed has no full articles")
     return True
+
+
+async def verify_wait_s(
+    session: AsyncSession, *, user_id: uuid.UUID, source_id: uuid.UUID
+) -> float:
+    """How long to wait for the first fetch: the plugin's own budget, capped.
+
+    A walled render costs ~20s before the job claim and the poll are counted, so
+    a fixed 25s left the AllEvents add silently "unchecked" on a cold worker.
+    The manifest states the real bound; use it.
+    """
+    source = await SourceRepository(session, user_id=user_id).get(source_id)
+    timeout = await plugin_timeout_s(session, source.plugin_id)
+    if timeout is None:
+        return VERIFY_WAIT_S
+    return min(max(VERIFY_WAIT_S, timeout + VERIFY_MARGIN_S), VERIFY_WAIT_MAX_S)

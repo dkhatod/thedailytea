@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import inspect
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -105,8 +106,14 @@ class PluginHost:
             if spec is None or spec.loader is None:
                 return None
             module = importlib.util.module_from_spec(spec)
+            # Register before executing: a module-level `@dataclass` (or any
+            # library that looks its own module up in `sys.modules`) raises
+            # AttributeError otherwise, and the host would silently skip an
+            # otherwise fine plugin.
+            sys.modules[module_name] = module
             spec.loader.exec_module(module)
         except Exception:
+            sys.modules.pop(module_name, None)
             return None
         fetch = getattr(module, "fetch", None)
         if not callable(fetch) or not inspect.iscoroutinefunction(fetch):

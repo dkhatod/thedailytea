@@ -27,6 +27,10 @@ dependencies = [
   # --- outbound network (§6, §13) --------------------------------------------
   # The plugin SDK's ctx.http is typed against this. Plugins get nothing else.
   "httpx>=0.28,<0.29",
+  # The walled-source door (ADR-0036): imported only by app/fetch/render.py,
+  # reached by plugins as ctx.render. [fetchers] pulls the stealth browser
+  # engine; the browser binaries are installed at image build, not here.
+  "scrapling[fetchers]>=0.5,<1",
   # --- ingestion (§5) --------------------------------------------------------
   # Boilerplate removal: the RSS plugin asks for the article, not the page
   # around it (ads, nav, subscribe appeals). Pinned to a major: extraction

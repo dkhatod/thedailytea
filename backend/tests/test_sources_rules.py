@@ -83,9 +83,39 @@ def test_config_hash_ignores_key_order() -> None:
 
 
 def test_identity_config_keeps_only_the_url() -> None:
-    assert identity_config({"url": "https://a.example/feed", "full_text": False}) == {
+    assert identity_config("rss", {"url": "https://a.example/feed", "full_text": False}) == {
         "url": "https://a.example/feed"
     }
+
+
+def test_identity_config_keeps_only_the_city_for_all_events() -> None:
+    """One city is one source: everything else an all_events config holds is a
+    setting and must not fork the dedup index."""
+    config = {
+        "city": "blacksburg",
+        "window": "today",
+        "limit": 10,
+        "timezone": "America/New_York",
+    }
+    assert identity_config("all_events", config) == {"city": "blacksburg"}
+    assert config_hash(identity_config("all_events", {"city": "blacksburg"})) != config_hash(
+        identity_config("all_events", {"city": "charlottesville"})
+    )
+
+
+def test_identity_config_refuses_a_plugin_with_no_rule() -> None:
+    import pytest
+
+    with pytest.raises(ValueError):
+        identity_config("some_plugin", {"handle": "@someone"})
+
+
+def test_identity_config_refuses_a_config_missing_its_identity_key() -> None:
+    """A rule keyed by the plugin, not by whichever keys happen to be present."""
+    import pytest
+
+    with pytest.raises(ValueError):
+        identity_config("all_events", {"window": "all"})
 
 
 def test_differing_extraction_settings_do_not_change_identity() -> None:
@@ -95,8 +125,10 @@ def test_differing_extraction_settings_do_not_change_identity() -> None:
     base = {"url": "https://a.example/feed"}
     full = {**base, "full_text": True, "include_images": True}
     summary_only = {**base, "full_text": False, "include_images": False}
-    assert config_hash(identity_config(full)) == config_hash(identity_config(summary_only))
-    assert config_hash(identity_config(full)) == config_hash(identity_config(base))
+    assert config_hash(identity_config("rss", full)) == config_hash(
+        identity_config("rss", summary_only)
+    )
+    assert config_hash(identity_config("rss", full)) == config_hash(identity_config("rss", base))
 
 
 def test_a_feed_link_keeps_its_path_and_names_the_site() -> None:

@@ -55,6 +55,16 @@ COPY README.md ./
 # Installs the project itself now that the source is present.
 RUN uv sync --frozen --no-dev
 
+# Download the browser into a fixed path (not the build user's home) so the
+# non-root runtime user can read it. The API process ships it but never
+# launches it (§5's single image). The browser's *system* libraries cannot be
+# copied between stages (they are apt packages in the FROM image), so they are
+# installed in the runtime stage below, not here.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+RUN /app/.venv/bin/python -m playwright install chromium
+# 10001 is the runtime user (created in the next stage).
+RUN chown -R 10001:10001 /opt/ms-playwright
+
 
 # --- Runtime stage -----------------------------------------------------------
 FROM python:3.13-slim-bookworm AS runtime
@@ -63,6 +73,7 @@ FROM python:3.13-slim-bookworm AS runtime
 # deliberately so nothing in the image can accidentally depend on it.
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
     PATH="/app/.venv/bin:$PATH"
 
 # A non-root user (§13 operator hardening). The worker writes no files, so it
@@ -71,6 +82,18 @@ RUN useradd --create-home --uid 10001 dailytea
 WORKDIR /app
 
 COPY --from=build --chown=dailytea:dailytea /app /app
+# The worker's stealth browser (ADR-0036). Lives outside /app, so it needs its
+# own copy: `COPY --from=build /app /app` above would leave it behind.
+COPY --from=build --chown=dailytea:dailytea /opt/ms-playwright /opt/ms-playwright
+
+# The browser's shared libraries. These are apt packages, so they must be
+# installed in THIS stage: a fresh FROM does not inherit the build stage's
+# apt state. Run as root (before USER below); the list is whatever Playwright
+# reports for this Chromium, so it tracks the pinned Playwright version.
+RUN apt-get update \
+    && /app/.venv/bin/python -m playwright install-deps chromium \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 USER dailytea
 

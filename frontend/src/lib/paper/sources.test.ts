@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
 	asSourceResult,
+	cityFromInput,
+	cityName,
+	citySlug,
 	detectSource,
 	emptyNote,
+	groupOf,
 	errorNote,
 	feedHost,
 	findStarter,
@@ -143,14 +147,16 @@ const src = (over: Partial<Source>): Source => ({
 });
 
 describe('containers by platform', () => {
-	it('puts Substacks in one container and other feeds in another', () => {
+	it('puts Substacks in one container, local events in their own, other feeds in another', () => {
 		const groups = groupSources([
 			src({ id: '1', tags: ['substack'] }),
-			src({ id: '2' }),
-			src({ id: '3', tags: ['substack'] })
+			src({ id: '2', plugin_id: 'all_events' }),
+			src({ id: '3' }),
+			src({ id: '4', tags: ['substack'] })
 		]);
 		expect(groups.map((g) => [g.label, g.sources.length])).toEqual([
 			['Substack', 2],
+			['Local events', 1],
 			['Website feeds', 1]
 		]);
 	});
@@ -158,6 +164,25 @@ describe('containers by platform', () => {
 	it('leaves out a container with nothing in it', () => {
 		expect(groupSources([src({ tags: ['substack'] })]).map((g) => g.key)).toEqual(['substack']);
 		expect(groupSources([])).toEqual([]);
+	});
+
+	it('gives a plugin with no entry its own container, never the feeds one', () => {
+		// A third configured plugin must appear as itself without a frontend
+		// change, and its update must not read as a broken website feed.
+		const groups = groupSources([
+			src({ id: '1' }),
+			src({ id: '2', plugin_id: 'local_weather' }),
+			src({ id: '3', plugin_id: 'all_events' })
+		]);
+		expect(groups.map((g) => [g.key, g.label, g.sources.length])).toEqual([
+			['events', 'Local events', 1],
+			['local_weather', 'local weather', 1],
+			['feeds', 'Website feeds', 1]
+		]);
+	});
+
+	it('keeps Substack a tag, whatever plugin the source came from', () => {
+		expect(groupOf(src({ tags: ['substack'] })).key).toBe('substack');
 	});
 });
 
@@ -179,7 +204,104 @@ describe('which catalog entries are already followed', () => {
 	});
 });
 
+describe('a city, as the allevents.in URL spells it', () => {
+	it('slugs a label the way the site does', () => {
+		expect(citySlug('Blacksburg')).toBe('blacksburg');
+		expect(citySlug('  washington DC ')).toBe('washington-dc');
+		expect(citySlug('St. Louis')).toBe('st-louis');
+		expect(citySlug('Blacksburg, Virginia, United States')).toBe('blacksburg');
+		expect(citySlug('')).toBe('');
+	});
+
+	it('names a slug for the source list', () => {
+		expect(cityName('blacksburg')).toBe('Blacksburg');
+		expect(cityName('winston-salem')).toBe('Winston Salem');
+	});
+
+	describe('cityFromInput', () => {
+		it('reads the city from an allevents.in link, whatever follows it', () => {
+			expect(cityFromInput('https://allevents.in/blacksburg')).toEqual({ city: 'blacksburg' });
+			expect(cityFromInput('https://allevents.in/blacksburg/all?ref=cityhome_tab')).toEqual({
+				city: 'blacksburg'
+			});
+		});
+
+		describe('typed cities and pasted paths', () => {
+			it('slugs them', () => {
+				expect(cityFromInput('Blacksburg')).toEqual({ city: 'blacksburg' });
+				expect(cityFromInput('/blacksburg')).toEqual({ city: 'blacksburg' });
+				// The site's slugs are not the city: a bare host is the city, never a prefix.
+				expect(cityFromInput('www.allevents.in/blacksburg/')).toEqual({
+					city: 'blacksburg'
+				});
+				expect(cityFromInput('allevents.in/winston-salem')).toEqual({ city: 'winston-salem' });
+			});
+
+			it('refuses non-allevents links with a typed reason', () => {
+				expect(cityFromInput('https://example.com/blacksburg')).toEqual({
+					error: 'That link is not an allevents.in city page.'
+				});
+				expect(cityFromInput('example.com/blacksburg')).toEqual({
+					error: 'That link is not an allevents.in city page.'
+				});
+				expect('error' in cityFromInput('https://allevents.in/')).toBe(true);
+				expect('error' in cityFromInput('   ')).toBe(true);
+			});
+
+			it('uses the one allevents parse the detector uses', () => {
+				// Same input, same answer: two parsers drifted apart before.
+				for (const value of [
+					'https://allevents.in/blacksburg',
+					'https://allevents.in/blacksburg/all?ref=cityhome_tab',
+					'allevents.in/winston-salem',
+					'//allevents.in/blacksburg'
+				]) {
+					const detected = detectSource(value);
+					expect(detected).toEqual({ kind: 'allevents', ...cityFromInput(value) });
+				}
+			});
+
+			it('refuses a city slug longer than the schema allows', () => {
+				const long = `https://allevents.in/${'a'.repeat(64)}`;
+				expect(cityFromInput(long)).toEqual({ error: 'That city is too long.' });
+			});
+		});
+	});
+});
+
 describe('which plugin takes a pasted link', () => {
+	it('reads the city from an allevents.in link', () => {
+		expect(detectSource('https://allevents.in/blacksburg')).toEqual({
+			kind: 'allevents',
+			city: 'blacksburg'
+		});
+		expect(detectSource('allevents.in/winston-salem')).toEqual({
+			kind: 'allevents',
+			city: 'winston-salem'
+		});
+		// Tracking junk after the city is dropped, not mistaken for it.
+		expect(detectSource('https://allevents.in/blacksburg?fbclid=abc')).toEqual({
+			kind: 'allevents',
+			city: 'blacksburg'
+		});
+		// The slug the site gave is the city, whole: dashes are part of it.
+		expect(detectSource('https://allevents.in/blacksburg-virginia-united-states')).toEqual({
+			kind: 'allevents',
+			city: 'blacksburg-virginia-united-states'
+		});
+		// The expanded listing is the same city, and so is a deep event page.
+		expect(detectSource('https://allevents.in/blacksburg/all?ref=cityhome_tab')).toEqual({
+			kind: 'allevents',
+			city: 'blacksburg'
+		});
+		expect(detectSource('https://allevents.in/blacksburg/e/123456')).toEqual({
+			kind: 'allevents',
+			city: 'blacksburg'
+		});
+		expect(detectSource('https://allevents.in/')).toHaveProperty('error');
+		expect(detectSource('https://allevents.in/Black%20Burg')).toHaveProperty('error');
+	});
+
 	it('takes a bare handle and a substack address as a Substack', () => {
 		expect(detectSource('astralcodexten')).toEqual({ kind: 'substack' });
 		expect(detectSource('@astralcodexten')).toEqual({ kind: 'substack' });

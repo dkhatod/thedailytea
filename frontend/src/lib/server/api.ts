@@ -39,6 +39,7 @@ const MESSAGES: Record<string, string> = {
 	source_unreachable: 'We could not reach that address. Check it and try again.',
 	not_found: 'That was not found.',
 	invalid_settings: 'Some settings are not valid. Fix the fields marked below.',
+	invalid_config: 'That city is not valid. Use lowercase letters, like blacksburg.',
 	invalid_json: 'The JSON is not valid. It must be one object, like {"name": "value"}.',
 	settings_unavailable:
 		'Settings for this source are not available yet. Start the worker, then try again.',

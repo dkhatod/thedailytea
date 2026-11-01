@@ -13,7 +13,7 @@
 		statusLabel,
 		type ActionResultLike
 	} from './sources';
-	import type { Source, StarterSource } from './types';
+	import type { PluginOut, Source, StarterSource } from './types';
 
 	/**
 	 * The paper's sources: a container per platform with the creators followed
@@ -26,6 +26,7 @@
 	let {
 		sources,
 		catalog,
+		plugins = [],
 		form,
 		actionPath = '',
 		showHeading = true,
@@ -36,6 +37,8 @@
 	}: {
 		sources: Source[];
 		catalog: StarterSource[];
+		/** The loaded plugins: each gets its own platform and setup card. */
+		plugins?: PluginOut[];
 		form?: ActionResultLike | null;
 		/** The route that owns the actions: '' for the current page, '/sources' from another. */
 		actionPath?: string;
@@ -64,16 +67,60 @@
 	let browseQuery = $state('');
 	let onlyAdded = $state(false);
 	/** Which platform's sources the add panel is showing; null is the list of platforms. */
-	let platform = $state<'substack' | null>(null);
-	/** Platforms people ask for. Only those with a plugin can be opened. */
-	const platforms = [
-		{ key: 'substack', label: 'Substack', ready: true },
-		{ key: 'youtube', label: 'YouTube', ready: false },
-		{ key: 'spotify', label: 'Spotify', ready: false }
-	] as const;
+	let platform = $state<string | null>(null);
+
+	/**
+	 * The card copy for a plugin the catalog offers. A plugin with no entry
+	 * still gets a platform and a card, named from its manifest: the panel must
+	 * not need a frontend change to show a new plugin (docs/plugins.md §3).
+	 */
+	const CARD_COPY: Record<string, { label: string; genre: string; host: string; blurb: string }> = {
+		all_events: {
+			label: 'Local events',
+			genre: 'Local events',
+			host: 'allevents.in',
+			blurb:
+				'What is on in a city, from allevents.in. Pick the city when you add it — a pasted link or just the city name.'
+		}
+	};
+	const copyFor = (plugin: PluginOut) =>
+		CARD_COPY[plugin.id] ?? {
+			label: plugin.name,
+			genre: 'Source',
+			host: plugin.id.replace(/_/g, '.'),
+			blurb: `Add this source and set its options.`
+		};
+
+	/** Platforms people ask for. A plugin adds its own; these have none yet. */
+	const SOON = [
+		{ key: 'youtube', label: 'YouTube' },
+		{ key: 'spotify', label: 'Spotify' }
+	];
+
+	/** One platform per loaded plugin, then the ones still to come. */
+	const platforms = $derived([
+		{ key: 'substack', label: 'Substack' },
+		...plugins.map((plugin) => ({ key: plugin.id, label: copyFor(plugin).label })),
+		...SOON
+	]);
+	const ready = $derived(new Set(['substack', ...plugins.map((plugin) => plugin.id)]));
+	const platformLabel = $derived(
+		platforms.find((option) => option.key === platform)?.label ?? 'Sources'
+	);
+	/**
+	 * Which platform's card list to draw. Without JavaScript there is no
+	 * platform chooser, so the page falls back to the starter catalog — the
+	 * no-JS path that always worked. The setup card itself renders
+	 * server-side from `?setup=<plugin>`, so a plugin source is still addable
+	 * without JS.
+	 */
+	const shown = $derived(platform ?? 'substack');
 
 	const result = $derived(asSourceResult(form));
-	const addError = $derived(result?.action === 'addSource' && 'message' in result ? result : null);
+	const addFail = $derived(
+		result?.action === 'addSource' && 'message' in result ? result : null
+	);
+	const addError = $derived(addFail);
 	const added = $derived(result?.action === 'addSource' && 'added' in result ? result : null);
 	const removed = $derived(
 		result?.action === 'removeSource' && 'removed' in result ? result : null
@@ -167,93 +214,110 @@
 				{/if}
 			</form>
 
-			{#if catalog.length}
-				<div class="browse">
-					{#if mounted && platform === null}
-						<ul class="platforms">
-							{#each platforms as option (option.key)}
-								<li>
-									{#if option.ready}
-										<button
-											type="button"
-											class="platform"
-											onclick={() => (platform = 'substack')}
-										>
-											<span class="p-name">{option.label}</span>
+			<div class="browse">
+				{#if mounted && platform === null}
+					<ul class="platforms">
+						{#each platforms as option (option.key)}
+							<li>
+								{#if ready.has(option.key)}
+									<button type="button" class="platform" onclick={() => (platform = option.key)}>
+										<span class="p-name">{option.label}</span>
+									</button>
+								{:else}
+									<span class="platform soon" aria-disabled="true">
+										<span class="p-name">{option.label}</span>
+										<span class="p-note">Coming soon</span>
+									</span>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					{#if mounted}
+						<div class="browse-head">
+							<button type="button" class="back" onclick={() => (platform = null)}>
+								All platforms
+							</button>
+							<h3>{platformLabel}</h3>
+						</div>
+					{/if}
+					{#if shown === 'substack'}
+						<div class="browse-bar">
+							{#if mounted}
+								<input
+									type="search"
+									class="search"
+									placeholder="Search sources"
+									aria-label="Search sources"
+									autocomplete="off"
+									bind:value={browseQuery}
+								/>
+								<label class="toggle">
+									<input type="checkbox" bind:checked={onlyAdded} />
+									Show added only
+								</label>
+							{/if}
+							<p class="browse-count" aria-live="polite">
+								Showing {cards.length}
+								{cards.length === 1 ? 'source' : 'sources'}
+							</p>
+						</div>
+						<ul class="cards">
+							{#each cards as entry (entry.alias)}
+								{@const have = isAdded(entry, sources)}
+								<li class="card">
+									<form
+										method="POST"
+										action={`${actionPath}?/addSource`}
+										use:enhance={() => {
+											addingCard = entry.name;
+											return async ({ update }) => {
+												await update({ reset: false });
+												addingCard = null;
+											};
+										}}
+									>
+										<input type="hidden" name="source" value={entry.name} />
+										<div class="card-top">
+											<strong class="card-name">{entry.name}</strong>
+											{#if have}<span class="badge">Added</span>{/if}
+										</div>
+										<span class="genre">{entry.genre}</span>
+										<span class="host" title={feedHost(entry.feed_url)}>{feedHost(entry.feed_url)}</span>
+										<p class="desc">{entry.description}</p>
+										<button class="card-add" disabled={have || addingCard === entry.name}>
+											{have ? 'Added' : addingCard === entry.name ? 'Adding…' : 'Add'}
 										</button>
-									{:else}
-										<span class="platform soon" aria-disabled="true">
-											<span class="p-name">{option.label}</span>
-											<span class="p-note">Coming soon</span>
-										</span>
-									{/if}
+									</form>
 								</li>
+							{:else}
+								<li class="none">No sources match.</li>
 							{/each}
 						</ul>
 					{:else}
-						{#if mounted}
-							<div class="browse-head">
-								<button type="button" class="back" onclick={() => (platform = null)}>
-									All platforms
-								</button>
-								<h3>Substack</h3>
-							</div>
-						{/if}
-					<div class="browse-bar">
-						{#if mounted}
-							<input
-								type="search"
-								class="search"
-								placeholder="Search sources"
-								aria-label="Search sources"
-								autocomplete="off"
-								bind:value={browseQuery}
-							/>
-							<label class="toggle">
-								<input type="checkbox" bind:checked={onlyAdded} />
-								Show added only
-							</label>
-						{/if}
-						<p class="browse-count" aria-live="polite">
-							Showing {cards.length}
-							{cards.length === 1 ? 'source' : 'sources'}
-						</p>
-					</div>
-					<ul class="cards">
-						{#each cards as entry (entry.alias)}
-							{@const have = isAdded(entry, sources)}
-							<li class="card">
-								<form
-									method="POST"
-									action={`${actionPath}?/addSource`}
-									use:enhance={() => {
-										addingCard = entry.name;
-										return async ({ update }) => {
-											await update({ reset: false });
-											addingCard = null;
-										};
-									}}
-								>
-									<input type="hidden" name="source" value={entry.name} />
+						{#each plugins.filter((plugin) => plugin.id === shown) as plugin (plugin.id)}
+							{@const copy = copyFor(plugin)}
+							<ul class="cards">
+								<li class="card">
 									<div class="card-top">
-										<strong class="card-name">{entry.name}</strong>
-										{#if have}<span class="badge">Added</span>{/if}
+										<strong class="card-name">{plugin.name}</strong>
 									</div>
-									<span class="genre">{entry.genre}</span>
-									<span class="host" title={feedHost(entry.feed_url)}>{feedHost(entry.feed_url)}</span>
-									<p class="desc">{entry.description}</p>
-									<button class="card-add" disabled={have || addingCard === entry.name}>
-										{have ? 'Added' : addingCard === entry.name ? 'Adding…' : 'Add'}
-									</button>
-								</form>
-							</li>
-						{:else}
-							<li class="none">No sources match.</li>
+									<span class="genre">{copy.genre}</span>
+									<span class="host" title={copy.host}>{copy.host}</span>
+									<p class="desc">{copy.blurb}</p>
+									<a
+										class="card-add"
+										href={`${actionPath || '/sources'}?setup=${plugin.id}`}
+										rel="nofollow"
+									>
+										Add
+									</a>
+								</li>
+							</ul>
 						{/each}
-					</ul>
 					{/if}
-				</div>
-			{/if}
+				{/if}
+			</div>
 		</div>
 	</details>
 

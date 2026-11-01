@@ -34,6 +34,7 @@ from app.services.sources import (
     FollowResult,
     LinkedSource,
     SourceSettings,
+    add_configured,
     add_feed,
     add_substack,
     fetch_source_now,
@@ -102,12 +103,36 @@ class AddFeedRequest(BaseModel):
     verify: bool = True
 
 
-class AddSubstackResponse(BaseModel):
+class AddPluginRequest(BaseModel):
+    """A plugin source whose identity is a config document (all_events: its city)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    plugin_id: str = Field(min_length=1, max_length=100)
+    config: dict[str, Any]
+    profile_id: uuid.UUID | None = None
+    # Omitted: the alias is derived from the name.
+    alias: str | None = Field(default=None, min_length=1, max_length=32)
+    # There is no address to take it from, so the caller names the source.
+    name: str = Field(min_length=1, max_length=100)
+    # Fetch it once before keeping it, so a city nothing can read is refused.
+    verify: bool = True
+
+
+class AddSourceResponse(BaseModel):
+    """A source that was just followed, by any of the three add routes.
+
+    One response shape for a feed, a Substack and a configured plugin source:
+    they differ in what they need (`feed_url` is None for a plugin source) and
+    in how they are checked, not in what the caller gets back.
+    """
+
     source_id: uuid.UUID
     profile_id: uuid.UUID
     alias: str
     name: str
-    feed_url: str
+    # None for a configured plugin source: its address is not a feed.
+    feed_url: str | None
     # False when the user already followed this publication (it is reused).
     created: bool
     # True when the paper already followed it and nothing changed. A removed source
@@ -182,19 +207,33 @@ def _source_out(ls: LinkedSource) -> SourceOut:
 
 
 async def _followed(
-    session: AsyncSession, user: AuthenticatedUser, result: FollowResult, *, verify: bool
-) -> AddSubstackResponse:
+    session: AsyncSession,
+    user: AuthenticatedUser,
+    result: FollowResult,
+    *,
+    verify: bool,
+    allow_empty: bool = False,
+) -> AddSourceResponse:
     """Commit a follow, check it with a first fetch when asked, and answer.
 
     A source that is already followed is left alone. One that was just added
     must read once: if the first fetch fails it is removed and the request is
     refused, so a link nothing can read is never kept (`verify_new_source`).
+
+    `allow_empty` is for a configured plugin source: its first fetch may
+    legitimately hold nothing (an events listing on a quiet day), so "no items"
+    is not a refusal. A feed that holds no print-ready article still is.
     """
     await session.commit()
     checked = False
     if verify and not result.already_following:
-        checked = await verify_new_source(session, user_id=user.id, source_id=result.source_id)
-    return AddSubstackResponse(
+        checked = await verify_new_source(
+            session,
+            user_id=user.id,
+            source_id=result.source_id,
+            allow_empty=allow_empty,
+        )
+    return AddSourceResponse(
         source_id=result.source_id,
         profile_id=result.profile_id,
         alias=result.alias,
@@ -206,12 +245,12 @@ async def _followed(
     )
 
 
-@router.post("/sources/substack", status_code=201, response_model=AddSubstackResponse)
+@router.post("/sources/substack", status_code=201, response_model=AddSourceResponse)
 async def post_substack(
     body: AddSubstackRequest,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
-) -> AddSubstackResponse:
+) -> AddSourceResponse:
     result = await add_substack(
         session,
         user_id=user.id,
@@ -222,14 +261,40 @@ async def post_substack(
     return await _followed(session, user, result, verify=body.verify)
 
 
-@router.post("/sources/feed", status_code=201, response_model=AddSubstackResponse)
+@router.post("/sources/feed", status_code=201, response_model=AddSourceResponse)
 async def post_feed(
     body: AddFeedRequest,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
-) -> AddSubstackResponse:
+) -> AddSourceResponse:
     result = await add_feed(session, user_id=user.id, url=body.url, profile_id=body.profile_id)
     return await _followed(session, user, result, verify=body.verify)
+
+
+@router.post("/sources/plugin", status_code=201, response_model=AddSourceResponse)
+async def post_plugin(
+    body: AddPluginRequest,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> AddSourceResponse:
+    """Follow a source whose identity is a config document (all_events: a city).
+
+    The config is validated against the plugin's schema, with the same guards
+    an edit has (`validate_create`): no secret in the plain config column, and
+    schema defaults filled in. `verify` then checks it with one worker fetch;
+    a configured plugin's first fetch may legitimately hold nothing (a quiet
+day in a city), so an empty result is not a refusal.
+    """
+    result = await add_configured(
+        session,
+        user_id=user.id,
+        plugin_id=body.plugin_id,
+        config=body.config,
+        profile_id=body.profile_id,
+        alias=body.alias,
+        name=body.name,
+    )
+    return await _followed(session, user, result, verify=body.verify, allow_empty=True)
 
 
 @router.get("/sources/{source_id}/settings", response_model=SourceSettingsOut)

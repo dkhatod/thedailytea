@@ -138,6 +138,12 @@ jobs:
           uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
           uv run lint-imports
           uv run pytest backend/tests harness/tests -x -q -m "not slow"
+      # The seam gate the job description promises: a diff that touches a
+      # reserved seam needs a recall record (or a passing rule sensor) in the
+      # active task files. It is `make verify-docs`'s first step, and without
+      # it here the gate only existed on the machine making the change.
+      - name: Seam gate (recall record per touched seam domain)
+        run: uv run harness/bin/harness.py check --fail-on-seam
       - name: Run slow tests (fast tests already ran inside verify-fast)
         run: uv run pytest backend/tests harness/tests -q -m slow
 

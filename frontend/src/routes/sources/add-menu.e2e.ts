@@ -41,6 +41,48 @@ test('a link for a platform with no plugin says so and keeps what was typed', as
 	await expect(field).toHaveValue('https://www.youtube.com/@someone');
 });
 
+test('the local events platform shows the AllEvents card with an add button', async ({
+	page
+}) => {
+	const menu = page.locator('.panel');
+	await menu.getByRole('button', { name: 'Local events' }).click();
+	const card = menu.locator('.card', { hasText: 'AllEvents' });
+	await expect(card.getByText('What is on in a city', { exact: false })).toBeVisible();
+	// One card, one button: the setup happens in the card, not in the menu.
+	const add = card.getByRole('link', { name: 'Add', exact: true });
+	await expect(add).toBeVisible();
+	await expect(add).toHaveAttribute('href', /\?setup=all_events$/);
+	// No city field lives in the menu any more.
+	await expect(card.getByLabel('City')).toHaveCount(0);
+});
+
+test('an allevents.in link without a city is refused before anything is fetched', async ({
+	page
+}) => {
+	const field = page.getByLabel('Paste a link');
+	await field.fill('https://allevents.in/');
+	await field.press('Enter');
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'That needs a city' })
+	).toBeVisible();
+});
+
+test('an allevents.in link opens the setup card with the city filled in', async ({
+	page
+}) => {
+	const field = page.getByLabel('Paste a link');
+	await field.fill('https://allevents.in/blacksburg');
+	await field.press('Enter');
+	// The setup card takes over the panel, with the city from the link.
+	await page.waitForURL(/\?setup=all_events/);
+	const city = page.getByLabel('City', { exact: true }).first();
+	await expect(city).toBeVisible();
+	await expect(city).toHaveValue('https://allevents.in/blacksburg');
+	// The schema's own options ride along as their own fields.
+	await expect(page.getByLabel('Events window', { exact: true })).toBeVisible();
+	await expect(page.getByLabel('Item limit', { exact: true })).toBeVisible();
+});
+
 test('the add field keeps its line the same height whether or not it has focus', async ({
 	page
 }) => {

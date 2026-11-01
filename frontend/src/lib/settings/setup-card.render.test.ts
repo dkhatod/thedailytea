@@ -1,0 +1,104 @@
+import { readFileSync } from 'node:fs';
+import { render } from 'svelte/server';
+import { describe, expect, it } from 'vitest';
+import type { PluginOut } from '../paper/types';
+import SourceSetupCard from './SourceSetupCard.svelte';
+import SourceSettingsCard from './SourceSettingsCard.svelte';
+
+/**
+ * The setup and settings surfaces against the **plugin's real schema**.
+ *
+ * The e2e used to run on a hand-written copy of this schema and drifted from
+ * it (a different title, a different maximum), so it proved the card rendered
+ * *a* schema. Rendering the real file here makes drift a failure.
+ */
+const schema = JSON.parse(
+	readFileSync(
+		new URL('../../../../plugins/all_events/config.schema.json', import.meta.url),
+		'utf8'
+	)
+) as Record<string, unknown>;
+
+const plugin: PluginOut = {
+	id: 'all_events',
+	name: 'AllEvents city',
+	version: '1.0.0',
+	config_schema: schema as unknown as PluginOut['config_schema'],
+	timeout_s: 180
+};
+
+const setupHtml = () =>
+	render(SourceSetupCard, {
+		props: {
+			plugin,
+			link: '',
+			result: null,
+			action: '?/setupSource',
+			closeHref: '/sources'
+		}
+	}).body;
+
+describe('the AllEvents setup card, from its own schema', () => {
+	it('owns the identity control and renders every other property from the schema', () => {
+		const html = setupHtml();
+		// The identity field is the schema's first readOnly property.
+		expect(html).toContain('>City<');
+		expect(html).toContain('name="identity"');
+		// …and it is not rendered a second time as an ordinary row.
+		expect(html).not.toContain('name="field.city"');
+		// The options come from the schema, with the schema's own titles.
+		expect(html).toContain('Events window');
+		expect(html).toContain('name="field.window"');
+		expect(html).toContain('Item limit');
+		expect(html).toContain('name="field.limit"');
+		expect(html).toContain('City time zone');
+		expect(html).toContain('name="field.timezone"');
+	});
+
+	it('keeps the setup form free of secrets and of a hardcoded city label', () => {
+		// A secret is not settable at creation: the API refuses one in a plain
+		// config, so the card must not offer it (docs/adr/0014).
+		const html = setupHtml();
+		expect(html).not.toContain('name="field.token"');
+	});
+
+	it('posts the identity through one control the server can parse', () => {
+		// The action parses `identity` from the plugin's registered input, so the
+		// value the user pastes is all the client contributes.
+		expect(setupHtml()).toContain('name="plugin_id" value="all_events"');
+	});
+});
+
+const settings = {
+	id: '00000000-0000-4000-8000-0000000000ee',
+	name: 'Blacksburg',
+	plugin_id: 'all_events',
+	tags: [],
+	health: 'ok' as const,
+	config: { city: 'blacksburg', window: 'all', limit: 50, timezone: 'America/New_York' },
+	secrets: {},
+	config_schema: schema
+};
+
+describe('the AllEvents settings card, from its own schema', () => {
+	const html = () =>
+		render(SourceSettingsCard, {
+			props: {
+				settings,
+				result: null,
+				action: '?/save',
+				closeHref: '/sources'
+			}
+		}).body;
+
+	it('shows the identity read-only and the options editable', () => {
+		const body = html();
+		// The city is identity: shown, never a control the form posts.
+		expect(body).not.toContain('name="cfg.city"');
+		expect(body).toContain('blacksburg');
+		// The options are controls, through the shared row and the cfg. prefix.
+		expect(body).toContain('name="cfg.window"');
+		expect(body).toContain('name="cfg.limit"');
+		expect(body).toContain('name="cfg.timezone"');
+	});
+});

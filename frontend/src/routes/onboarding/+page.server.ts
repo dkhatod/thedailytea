@@ -10,7 +10,7 @@ import { sourceActions } from '../../lib/server/sourceActions';
 import { markDeliveryPending } from '../../lib/server/delivery';
 import { readerPath } from '../../lib/paper/routes';
 import { sceneFor } from '../../lib/onboarding/work';
-import type { Source, StarterSource } from '../../lib/paper/types';
+import type { PluginOut, Source, StarterSource } from '../../lib/paper/types';
 import type { Actions, PageServerLoad } from './$types';
 
 interface SetupPaper {
@@ -35,7 +35,12 @@ interface EditionList {
 const PROFILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** The page's data when there is no paper to show (an error, or progress). */
-const NO_PAPER = { sources: [] as Source[], catalog: [] as StarterSource[], paper: null };
+const NO_PAPER = {
+	sources: [] as Source[],
+	catalog: [] as StarterSource[],
+	plugins: [] as PluginOut[],
+	paper: null
+};
 
 export const load: PageServerLoad = async (event) => {
 	if (!event.cookies.get('tdt_session')) redirect(303, '/login');
@@ -48,9 +53,10 @@ export const load: PageServerLoad = async (event) => {
 			if (paper.status === 401) redirect(303, '/login');
 			return { stage: 'error' as const, message: messageFor(paper.code), ...NO_PAPER };
 		}
-		const [sources, catalog] = await Promise.all([
+		const [sources, catalog, plugins] = await Promise.all([
 			apiFetch<Source[]>(event, `/v1/profiles/${paper.data.profile_id}/sources`),
-			apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog')
+			apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
+			apiFetch<PluginOut[]>(event, '/v1/plugins')
 		]);
 		if (!sources.ok) {
 			if (sources.status === 401) redirect(303, '/login');
@@ -61,7 +67,9 @@ export const load: PageServerLoad = async (event) => {
 			paper: { id: paper.data.profile_id, name: paper.data.name },
 			sources: sources.data,
 			// Suggestions are a convenience: without them the field still takes a link.
-			catalog: catalog.ok ? catalog.data : []
+			catalog: catalog.ok ? catalog.data : [],
+			// The configured-plugin cards; without them the field still works.
+			plugins: plugins.ok ? plugins.data : []
 		};
 	}
 	if (!profileId || !PROFILE_ID.test(profileId) || !jobId || !/^\d{1,12}$/.test(jobId)) {

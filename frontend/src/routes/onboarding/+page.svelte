@@ -82,7 +82,12 @@
 						as you like, then build your first edition. You can change all of this later.
 					</p>
 
-					<SourceManager sources={data.sources} catalog={data.catalog} {form} />
+					<SourceManager
+						sources={data.sources}
+						catalog={data.catalog}
+						plugins={'plugins' in data ? data.plugins : []}
+						{form}
+					/>
 
 					<section class="mt-8" aria-labelledby="create-title">
 						<h2 id="create-title" class="sr-only">Build your first edition</h2>

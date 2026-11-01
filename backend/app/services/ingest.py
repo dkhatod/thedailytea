@@ -18,7 +18,7 @@ import datetime as dt
 import logging
 import time
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -28,8 +28,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.composition.versions import content_hash, should_insert_version
 from app.core.source_secrets import SecretsUnreadableError, decrypt_secrets
 from app.core.sources.canonical import CANONICAL_URL_VERSION, canonical_url
+from app.fetch.render import RenderError
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import TypedFailure
+from app.plugins.sdk import RenderedPage, TypedFailure
 from app.repositories.pool import PoolRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
@@ -50,6 +51,7 @@ class HostContext:
     """The `FetchContext` the host hands a plugin (app.plugins.sdk)."""
 
     http: httpx.AsyncClient
+    render: Callable[[str], Awaitable[RenderedPage]] | None = None
     state: Mapping[str, object] = field(default_factory=dict)
     log: Callable[..., None] = _no_log
     now: Callable[[], dt.datetime] = utcnow
@@ -98,6 +100,8 @@ async def _call_plugin(
         return TypedFailure("timeout", "fetch timed out")
     except httpx.TransportError as exc:
         return TypedFailure("unreachable", type(exc).__name__)
+    except RenderError as exc:  # a walled render fails this source only (§6)
+        return TypedFailure(exc.kind, exc.detail)
     except Exception as exc:  # fail small: a plugin crash is a typed failure
         return TypedFailure("plugin_crash", type(exc).__name__)
     if isinstance(result, TypedFailure):
@@ -128,6 +132,11 @@ async def _plugin_config(
         return TypedFailure("auth_required", "source secrets unreadable")
 
 
+async def _no_render(url: str) -> RenderedPage:
+    """A render call in a process without the capability (tests, API-side paths)."""
+    raise RenderError("unreachable", "render capability unavailable in this process")
+
+
 async def run_ingest(
     session: AsyncSession,
     *,
@@ -137,6 +146,7 @@ async def run_ingest(
     http: httpx.AsyncClient,
     now: Callable[[], dt.datetime] = utcnow,
     secrets_key: str | None = None,
+    render: Callable[[str], Awaitable[RenderedPage]] | None = None,
 ) -> IngestResult:
     """Fetch one source and write what changed. The caller commits.
 
@@ -165,7 +175,9 @@ async def run_ingest(
     elif isinstance(config, TypedFailure):
         outcome = config
     else:
-        outcome = await _call_plugin(plugin, HostContext(http=http, now=now), config)
+        outcome = await _call_plugin(
+            plugin, HostContext(http=http, render=render or _no_render, now=now), config
+        )
 
     seen = new = invalid = 0
     error_code: str | None = None
