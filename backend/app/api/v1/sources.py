@@ -6,6 +6,8 @@
   schema, and which secrets are stored (never their values; docs/adr/0014).
 - `PUT /v1/sources/{id}/settings` — replace the config; set, keep or clear
   secrets.
+- `PUT /v1/sources/{id}/tags` — replace one source's channels.
+- `PUT /v1/sources/tags` — add or remove one channel across many sources.
 - `DELETE /v1/sources/{id}` — remove a source; editions already made are kept.
 - `POST /v1/sources/{id}/fetch` — fetch one source now (no edition); waits for
   the worker and answers with the source's new status.
@@ -31,15 +33,18 @@ from app.config import Settings
 from app.core.auth.service import AuthenticatedUser
 from app.services.papers import get_or_create_default, list_paper_sources
 from app.services.sources import (
+    RESERVED_TAGS,
     FollowResult,
     LinkedSource,
     SourceSettings,
     add_configured,
     add_feed,
     add_substack,
+    assign_channels,
     fetch_source_now,
     get_source_settings,
     remove_source,
+    set_source_channels,
     update_source_settings,
     verify_new_source,
 )
@@ -60,8 +65,10 @@ class SourceOut(BaseModel):
     alias: str
     name: str
     plugin_id: str
-    # `substack` marks a Substack; the source manager groups by it.
+    # Every tag on the source, including the paper's own markers (`substack`).
     tags: list[str]
+    # The channels the reader set. A section routes by these; markers are not here.
+    channels: list[str]
     feed_url: str | None
     # unknown | ok | degraded | failed (docs/plugins.md §6)
     health: str
@@ -152,8 +159,9 @@ class SourceSettingsOut(BaseModel):
     id: uuid.UUID
     name: str
     plugin_id: str
-    # About the source, shown read-only beside its settings.
+    # Every tag, and the reader's channels among them.
     tags: list[str]
+    channels: list[str]
     # unknown | ok | degraded | failed (docs/plugins.md §6)
     health: str
     # The plugin's config.schema.json: drives the form and the JSON editor.
@@ -175,6 +183,41 @@ class UpdateSettingsRequest(BaseModel):
     )
 
 
+class SourceTagsOut(BaseModel):
+    source_id: uuid.UUID
+    # A channel is a tag on the source; a section routes by the same word.
+    channels: list[str]
+
+
+class SetTagsRequest(BaseModel):
+    """A source's channels, as the reader names them. Replaces the whole list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tags: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list)
+
+
+class AssignTagsRequest(BaseModel):
+    """One channel added and/or removed across many sources, in one request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_ids: list[uuid.UUID] = Field(min_length=1, max_length=1000)
+    add: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list)
+    remove: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list)
+
+
+class AssignTagsResponse(BaseModel):
+    # Sources whose channel list changed. A source that already had the channel
+    # is unchanged and not counted.
+    updated: int
+
+
+def _channels(tags: list[str]) -> list[str]:
+    """The reader's channels: every tag the paper did not set itself."""
+    return [tag for tag in tags if tag.casefold() not in RESERVED_TAGS]
+
+
 def _settings_out(settings: SourceSettings) -> SourceSettingsOut:
     source = settings.source
     return SourceSettingsOut(
@@ -182,6 +225,7 @@ def _settings_out(settings: SourceSettings) -> SourceSettingsOut:
         name=source.name,
         plugin_id=source.plugin_id,
         tags=source.tags,
+        channels=_channels(source.tags),
         health=source.health,
         config_schema=settings.schema,
         config=source.config,
@@ -196,6 +240,7 @@ def _source_out(ls: LinkedSource) -> SourceOut:
         name=ls.source.name,
         plugin_id=ls.source.plugin_id,
         tags=ls.source.tags,
+        channels=_channels(ls.source.tags),
         feed_url=url if isinstance(url := ls.source.config.get("url"), str) else None,
         health=ls.source.health,
         last_run_status=ls.last_run_status,
@@ -295,6 +340,49 @@ day in a city), so an empty result is not a refusal.
         name=body.name,
     )
     return await _followed(session, user, result, verify=body.verify, allow_empty=True)
+
+
+@router.put("/sources/{source_id}/tags", response_model=SourceTagsOut)
+async def put_source_tags(
+    source_id: uuid.UUID,
+    body: SetTagsRequest,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> SourceTagsOut:
+    """Replace one source's channels (`feed.tags` matches them).
+
+    A channel is a reader-named tag: `Tech` and `tech` are one channel, and a
+    section written either way routes to the source. Another user's source is
+    404, never 403.
+    """
+    tags = await set_source_channels(
+        session, user_id=user.id, source_id=source_id, tags=body.tags
+    )
+    await session.commit()
+    return SourceTagsOut(source_id=source_id, channels=tags)
+
+
+@router.put("/sources/tags", response_model=AssignTagsResponse)
+async def put_tags_bulk(
+    body: AssignTagsRequest,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> AssignTagsResponse:
+    """Add or remove one channel across many sources, in one request.
+
+    At 10,000 sources a per-source decision is unusable, so naming a channel
+    once and assigning it in bulk is the scale path. All-or-nothing: one
+    source the user cannot see makes the whole request 404.
+    """
+    updated = await assign_channels(
+        session,
+        user_id=user.id,
+        source_ids=body.source_ids,
+        add=body.add,
+        remove=body.remove,
+    )
+    await session.commit()
+    return AssignTagsResponse(updated=updated)
 
 
 @router.get("/sources/{source_id}/settings", response_model=SourceSettingsOut)

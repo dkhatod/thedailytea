@@ -356,6 +356,65 @@ class SourceRepository(BaseRepository):
             raise NotFoundError("source")
         return await self.get(source_id)
 
+    async def set_tags(self, source_id: uuid.UUID, tags: list[str]) -> None:
+        """Replace a source's channels. Another user's source is `NotFoundError`.
+
+        `channels` and `tags` are the same column: a channel is a tag, named
+        by the reader. A set replaces; assign-across-many is `set_tags_many`.
+        """
+        result = await self._session.execute(
+            text(
+                "UPDATE sources SET tags = :tags, updated_at = now()"
+                " WHERE id = :id AND user_id = :user_id"
+                " AND archived_at IS NULL"
+            ),
+            {"id": source_id, "user_id": self.user_id, "tags": tags},
+        )
+        if rowcount(result) == 0:
+            raise NotFoundError("source")
+
+    async def tags_of(self, source_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[str]]:
+        """The live sources among `source_ids` and their channels, in one query.
+
+        A source that is gone, archived, or another user's is simply absent, so
+        the caller can refuse the whole request with one 404.
+        """
+        if not source_ids:
+            return {}
+        rows = await self._session.execute(
+            text(
+                "SELECT id, tags FROM sources"
+                " WHERE id = ANY(string_to_array(:ids, ',')::uuid[])"
+                " AND user_id = :user_id AND archived_at IS NULL"
+            ),
+            {"ids": ",".join(str(i) for i in source_ids), "user_id": self.user_id},
+        )
+        return {record["id"]: list(record["tags"]) for record in rows.mappings()}
+
+    async def set_tags_many(self, updates: dict[uuid.UUID, list[str]]) -> int:
+        """Write several sources' channels in one statement; returns rows changed.
+
+        A bulk assign over hundreds of sources would otherwise be one
+        round-trip each.
+        """
+        if not updates:
+            return 0
+        result = await self._session.execute(
+            text(
+                "UPDATE sources AS s SET tags = u.tags, updated_at = now()"
+                " FROM jsonb_to_recordset(CAST(:updates AS jsonb)) AS u(id uuid, tags text[])"
+                " WHERE s.id = u.id AND s.user_id = :user_id"
+                " AND s.archived_at IS NULL"
+            ),
+            {
+                "updates": json.dumps(
+                    [{"id": str(i), "tags": tags} for i, tags in updates.items()]
+                ),
+                "user_id": self.user_id,
+            },
+        )
+        return rowcount(result)
+
     async def record_outcome(self, source_id: uuid.UUID, *, ok: bool) -> None:
         """Update fetch health after an ingest (docs/plugins.md §6).
 

@@ -130,7 +130,12 @@ def _feed_of(section: Mapping[str, object]) -> Feed:
     nested = feed if isinstance(feed, Mapping) else {}
     return Feed(
         aliases=_names(nested.get("aliases"), section.get("aliases")),
-        tags=_names(nested.get("tags"), section.get("tags")),
+        # A channel is a reader-named word, so case is spelling, not identity:
+        # `Tech` on a source routes a section written `tech` (TASK-DK0102).
+        tags=frozenset(
+            name.casefold()
+            for name in _names(nested.get("tags"), section.get("tags"))
+        ),
         types=_names(nested.get("types"), section.get("types")),
     )
 
@@ -620,7 +625,8 @@ class ComposeService:
             wanted = {
                 s.alias
                 for s in sources
-                if s.alias in feed.aliases or not feed.tags.isdisjoint(s.tags)
+                if s.alias in feed.aliases
+                or not feed.tags.isdisjoint(tag.casefold() for tag in s.tags)
             }
             matched = [cand for cand in pool if cand.ref.source_alias in wanted]
         if feed.types:
