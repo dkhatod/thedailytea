@@ -143,7 +143,7 @@ _WINDOW_RE = re.compile(r"^(?P<n>\d+)(?P<unit>[hdw])$")
 _MAX_WINDOW = timedelta(days=366)
 
 
-def _window_delta(window: str) -> timedelta:
+def window_delta(window: str) -> timedelta:
     """Parse a window string into a duration.
 
     Supported: `<n>h`, `<n>d`, `<n>w`, and `today` (the current UTC day).
@@ -191,7 +191,7 @@ def select(
     external id and URL is still recognised as seen when its canonical URL
     was already shown.
     """
-    cutoff = now - _window_delta(section.window)
+    cutoff = now - window_delta(section.window)
 
     included: list[ItemRef] = []
     cuts: list[CutRecord] = []

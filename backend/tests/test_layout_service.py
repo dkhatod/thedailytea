@@ -1,0 +1,229 @@
+"""The one layout validator (ADR-0038; TASK-DK0098).
+
+A layout is authored JSON, so it is checked once on the way in. These tests
+walk one bad field at a time and pin the error's `field` and `code`; the
+`PUT` endpoint is proved in `test_layout_api_db.py`.
+
+**Written before the implementation.** No database: the validator is pure.
+"""
+
+from __future__ import annotations
+
+import copy
+
+import pytest
+
+from app.core.papers import DEFAULT_LAYOUT
+from app.services.layouts import InvalidLayoutError, validate_layout
+
+
+def _layout(**section: object) -> dict:
+    """The default preset with one field of its first section changed."""
+    layout = copy.deepcopy(DEFAULT_LAYOUT)
+    layout["sections"][0].update(section)
+    return layout
+
+
+def _errors(layout: object) -> list[dict[str, str]]:
+    with pytest.raises(InvalidLayoutError) as caught:
+        validate_layout(layout)
+    return caught.value.errors
+
+
+def test_the_default_preset_is_valid() -> None:
+    """The paper the engine ships must pass the editor's own gate."""
+    validate_layout(DEFAULT_LAYOUT)
+
+
+def test_an_authored_layout_with_blocks_and_a_dynamic_last_section_is_valid() -> None:
+    layout = {
+        "schema": 3,
+        "name": "The Daily",
+        "sections": [
+            {
+                "key": "front",
+                "title": "The Front",
+                "pages": 2,
+                "feed": {"tags": ["news"], "types": ["article"]},
+                "window": "24h",
+                "rank": "source_priority",
+                "cap": 20,
+                "repeat": False,
+                "empty": "Nothing yet.",
+                "blocks": [
+                    {"key": "lead", "max": 3},
+                    {"key": "watch", "selection": {"types": ["video"], "media": "video"}, "max": 6},
+                ],
+            },
+            {"key": "wire", "title": "The Wire", "pages": "dynamic", "window": "7d"},
+        ],
+    }
+    validate_layout(layout)
+
+
+@pytest.mark.parametrize(
+    ("where", "field"),
+    [
+        ("layout", "colour"),
+        ("section", "sections[0].colour"),
+        ("block", "sections[0].blocks[0].colour"),
+        ("feed", "sections[0].feed.colour"),
+        ("selection", "sections[0].blocks[1].selection.colour"),
+    ],
+)
+def test_an_unknown_key_is_refused_wherever_it_sits(where: str, field: str) -> None:
+    layout = copy.deepcopy(DEFAULT_LAYOUT)
+    section = layout["sections"][0]
+    section["blocks"] = [{"key": "lead", "max": 1}, {"key": "rail", "max": 2}]
+    target = {
+        "layout": layout,
+        "section": section,
+        "block": section["blocks"][0],
+        "feed": section.setdefault("feed", {}),
+        "selection": section["blocks"][1].setdefault("selection", {"types": ["article"]}),
+    }[where]
+    target["colour"] = "red"
+
+    assert _errors(layout) == [{"field": field, "code": "unknown_key"}]
+
+
+@pytest.mark.parametrize("pages", [0, -1, 25])
+def test_a_section_page_budget_must_be_in_range(pages: object) -> None:
+    assert _errors(_layout(pages=pages)) == [{"field": "sections[0].pages", "code": "out_of_range"}]
+
+
+def test_a_page_budget_that_is_not_a_number_is_refused() -> None:
+    assert _errors(_layout(pages="two")) == [{"field": "sections[0].pages", "code": "type"}]
+
+
+def test_only_the_last_section_may_be_dynamic() -> None:
+    assert _errors(_layout(pages="dynamic")) == [{"field": "sections[0].pages", "code": "not_last"}]
+    # Absent is a dynamic budget too: the composer grows the section.
+    assert _errors(_layout(pages=None)) == [{"field": "sections[0].pages", "code": "not_last"}]
+
+
+def test_the_fixed_page_budgets_may_not_promise_more_than_an_edition_prints() -> None:
+    """`EDITION_PAGES_MAX` is a ceiling on the paper, not on one section."""
+    layout = copy.deepcopy(DEFAULT_LAYOUT)
+    layout["sections"][0]["pages"] = 24
+    layout["sections"][1] = {
+        "key": "latest",
+        "title": "Latest",
+        "pages": 1,
+        "feed": {"types": ["article"]},
+    }
+    assert _errors(layout) == [{"field": "sections", "code": "out_of_range"}]
+
+
+@pytest.mark.parametrize("rank", ["oldest_first", "random"])
+def test_an_unknown_rank_is_refused(rank: object) -> None:
+    assert _errors(_layout(rank=rank)) == [{"field": "sections[0].rank", "code": "bad_value"}]
+
+
+def test_a_rank_that_is_not_a_name_is_refused() -> None:
+    assert _errors(_layout(rank=4)) == [{"field": "sections[0].rank", "code": "type"}]
+
+
+@pytest.mark.parametrize("window", ["2 years", "0d", "400d", "24", 24])
+def test_a_window_the_pipeline_cannot_read_is_refused(window: object) -> None:
+    code = "bad_value" if isinstance(window, str) else "type"
+    assert _errors(_layout(window=window)) == [{"field": "sections[0].window", "code": code}]
+
+
+def test_a_cap_may_not_exceed_what_an_edition_holds() -> None:
+    assert _errors(_layout(cap=201)) == [{"field": "sections[0].cap", "code": "out_of_range"}]
+
+
+def test_a_block_style_outside_the_roles_is_refused() -> None:
+    layout = _layout()
+    layout["sections"][0]["blocks"][0]["style"] = "heroic"
+    assert _errors(layout) == [{"field": "sections[0].blocks[0].style", "code": "bad_value"}]
+
+
+@pytest.mark.parametrize("maximum", [0, 31, "4"])
+def test_a_block_max_must_be_in_range(maximum: object) -> None:
+    layout = _layout()
+    layout["sections"][0]["blocks"][0]["max"] = maximum
+    code = "type" if isinstance(maximum, str) else "out_of_range"
+    assert _errors(layout) == [{"field": "sections[0].blocks[0].max", "code": code}]
+
+
+def test_a_media_kind_outside_the_closed_set_is_refused() -> None:
+    layout = _layout()
+    layout["sections"][0]["blocks"][1]["selection"] = {"types": ["video"], "media": "hologram"}
+    assert _errors(layout) == [
+        {"field": "sections[0].blocks[1].selection.media", "code": "bad_value"}
+    ]
+
+
+def test_two_sections_may_not_share_a_key() -> None:
+    layout = copy.deepcopy(DEFAULT_LAYOUT)
+    layout["sections"][1]["key"] = "front"
+    assert _errors(layout) == [{"field": "sections[1].key", "code": "duplicate_key"}]
+
+
+def test_a_section_without_a_title_is_refused() -> None:
+    assert _errors(_layout(title="  ")) == [{"field": "sections[0].title", "code": "required"}]
+
+
+def test_an_empty_section_list_is_refused() -> None:
+    layout = copy.deepcopy(DEFAULT_LAYOUT)
+    layout["sections"] = []
+    assert _errors(layout) == [{"field": "sections", "code": "required"}]
+
+
+def test_a_layout_that_is_not_an_object_is_refused() -> None:
+    assert _errors([]) == [{"field": "layout", "code": "type"}]
+
+
+def test_a_schema_2_layout_is_refused_on_save() -> None:
+    """Schema 2 is a migration input; the editor writes schema 3."""
+    layout = copy.deepcopy(DEFAULT_LAYOUT)
+    layout["schema"] = 2
+    assert _errors(layout) == [{"field": "schema", "code": "bad_value"}]
+
+
+@pytest.mark.parametrize(
+    ("type_spec", "field"),
+    [
+        ({"page": "a3"}, "type.page"),
+        ({"family": "comic-sans"}, "type.family"),
+        ({"size_px": 0}, "type"),
+        ({"margin_mm": {"top": -1}}, "type.margin_mm"),
+        ({"margin_mm": {"top": 10, "inset": 2}}, "type.margin_mm"),
+    ],
+)
+def test_the_frozen_type_must_print(type_spec: dict, field: str) -> None:
+    layout = copy.deepcopy(DEFAULT_LAYOUT)
+    layout["type"] = type_spec
+    assert _errors(layout) == [{"field": field, "code": "bad_value"}]
+
+
+def test_a_valid_type_spec_is_accepted() -> None:
+    layout = copy.deepcopy(DEFAULT_LAYOUT)
+    layout["type"] = {
+        "family": "source-serif-4",
+        "weight": 400,
+        "size_px": 17,
+        "leading_px": 26,
+        "page": "a4",
+        "margin_mm": {"top": 18, "right": 16, "bottom": 10, "left": 16},
+    }
+    validate_layout(layout)
+
+
+def test_every_fault_is_reported_not_just_the_first() -> None:
+    """The settings form marks every bad field in one save."""
+    layout = _layout(pages=0, rank="random")
+    assert {error["field"] for error in _errors(layout)} == {
+        "sections[0].pages",
+        "sections[0].rank",
+    }
+
+
+def test_an_error_names_a_field_and_a_code_and_never_the_value() -> None:
+    """`docs/testing-and-deployment.md`: request content is never echoed."""
+    layout = _layout(window="secret-window")
+    error = _errors(layout)[0]
+    assert set(error) == {"field", "code"}
+    assert "secret" not in str(error)

@@ -4,7 +4,7 @@ title: "Let the reader edit the layout"
 owner: "Dhruv Khatod"
 branch: ""
 base: "2e91b710af4d737d344cea49e1fb4c0db19b0b3f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "layout"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0096"]        # routing by tag must work before a chooser offers it
 created: "2026-11-01"
@@ -93,11 +93,28 @@ Design: `docs/composer-extensibility.md` §3 (E2), §9; ADR-0038.
 ## Progress
 - 2026-11-01: task created from `docs/composer-extensibility.md` §3 (E2) and
   §9.
+- 2026-11-01: **backend slice done.** `services/layouts.py` holds
+  `validate_layout` (one function, every fault collected as `{field, code}`)
+  and the `get_layout`/`set_layout` path; `ProfileRepository.update_layout` is
+  the single writer. `GET`/`PUT /v1/profiles/{id}/layout` are internal,
+  scoped by `user_id` (404, never 403). `composition.pipeline._window_delta`
+  is now public `window_delta`, so the validator and the composer cannot
+  disagree about a window. 40 validator tests + 7 endpoint tests pass;
+  `make verify-fast` green. OpenAPI and the TS client regenerated.
+- Next: SvelteKit action and the settings editor (steps 4–5), then Playwright
+  (step 6).
 
 ## Recall
+### 2026-11-01T16:38:01+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0098` appends one `### ` line per domain. -->
 
 ## Artifacts
+- `backend/app/services/layouts.py` — `validate_layout`, `set_layout`,
+  `get_layout`, `InvalidLayoutError`.
+- `backend/app/api/v1/layouts.py` — `GET`/`PUT /v1/profiles/{id}/layout`.
+- `backend/app/repositories/profiles.py` — `update_layout`.
+- `backend/tests/test_layout_service.py`, `backend/tests/test_layout_api_db.py`.
+- `openapi.json`, `frontend/src/lib/api/generated/client.ts` — regenerated.
 - ADR-0038 (drafted, merged with the code)
 
 ## Claims
