@@ -553,6 +553,37 @@ async def test_compose_stores_where_each_item_sits(session: AsyncSession) -> Non
     assert "placed_by_block" in {reason["code"] for reason in item["reasons"]}
 
 
+async def test_the_edition_freezes_each_placements_look_and_facets(
+    session: AsyncSession,
+) -> None:
+    """A past edition prints from what it froze (ADR-0039 D3, TASK-DK0093)."""
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a1",
+        title="One",
+        url="https://a.example/1",
+        published_at=NOW - timedelta(hours=1),
+        payload={"summary": "Preview.", "author": "Ada"},
+    )
+    edition = await _compose(session, profile)
+
+    rows = await _rows(
+        session, "SELECT display FROM edition_items WHERE edition_id = :id", id=edition
+    )
+    frozen = [row["display"] for row in rows if isinstance(row["display"], dict)]
+    assert frozen, "the edition placed at least one item"
+    display = frozen[0]
+    assert display["look"] in {"story", "brief"}
+    facets = display["facets"]
+    assert facets["title"] == "One"
+    assert facets["subtitle"] == "Ada"
+    assert facets["when"]
+
+
 async def test_unplaceable_story_is_cut_truthfully_not_as_a_cap(session: AsyncSession) -> None:
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])

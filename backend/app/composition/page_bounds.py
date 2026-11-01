@@ -81,6 +81,29 @@ BRIEF_ROWS_MAX = BRIEF_HEADLINE_LINES + BRIEF_BODY_LINES + BRIEF_SOURCE_ROWS + 1
 # A pointer prints a headline and nothing else: no body, no deck, no byline.
 POINTER_MAX_LINES = 2
 
+# A listings line is one entry of a `line` block: title, subtitle and the
+# badge on one line, wrapped to at most two. It is the narrowest look, and the
+# floor every other look narrows to (design §5.3).
+LINE_MAX_LINES = 2
+
+# A `row` entry is a thumbnail beside a title of at most two lines and a meta
+# line of at most one (design §5.4). The summary prints only at span 8+.
+ROW_TITLE_LINES = 2
+ROW_META_LINES = 1
+ROW_SUMMARY_LINES = 1
+
+# A `tile` is a picture at the block's one aspect, then a caption: a title of
+# at most two lines and a subtitle of one (design §5.5).
+TILE_TITLE_LINES = 2
+TILE_SUBTITLE_LINES = 1
+
+# An `agenda` entry is a time stub beside a title of at most two lines and a
+# meta line of one, under a day header that costs a row on each day change
+# (design §5.6).
+AGENDA_TITLE_LINES = 2
+AGENDA_META_LINES = 1
+DAY_HEADER_ROWS = 1
+
 # --- 5. Measure and type ---------------------------------------------------
 
 # A line of type narrower than this is not readable at arm's length. The
@@ -111,6 +134,11 @@ ROLE_TYPE_PX: dict[str, int] = {
     "brief": 13,
     "rail": 13,
     "panel": 17,
+    # Each look names its own key, so no look borrows another role's size and
+    # a later change to one cannot move the other (lesson 99120574).
+    "line": 13,
+    "row": 13,
+    "agenda": 13,
     "tile": 10,
 }
 

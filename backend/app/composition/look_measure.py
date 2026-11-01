@@ -1,0 +1,225 @@
+"""What each look reserves on the page, in the rows the page really draws.
+
+One measurer per look, and one rule for all of them: measure entries in
+**pixels**, sum those pixels across the block, and convert the running total to
+page rows once. Rounding each entry on its own rounds every one of them up, and
+the block then holds a gap the reader sees at its foot (lesson 31fb26a8, the
+rule the brief already follows).
+
+The look names, spans, defaults and resolution live in `looks.py`. This module
+is only the geometry: given a look, its entries and the width they print at, how
+many rows does each entry own.
+
+Every constant here is the same face, size, leading and gap the component
+draws (RULE-006). `docs/page-contract.md` §5 names the line maxima; the browser
+calibration proves the two agree.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import replace
+from datetime import tzinfo
+
+from app.composition.facets import Art, Facets
+from app.composition.measure import picture_rows
+from app.composition.page_bounds import DAY_HEADER_ROWS, LINE_MAX_LINES
+from app.composition.sheet import PageGeometry
+from app.composition.typography import TypeSpec, lines_of
+
+# --- The pixel model -------------------------------------------------------
+
+# A listings line at the ladder's 13 px step, one and a bit lines apart.
+LINE_LEADING_PX = 18
+# A row's title, its meta line and its clearance from the next entry.
+ROW_TITLE_LEADING_PX = 18
+ROW_META_LEADING_PX = 15
+ENTRY_GAP_PX = 6
+# A tile's caption, set at the ladder's 10 px step.
+TILE_TITLE_LEADING_PX = 14
+TILE_SUBTITLE_LEADING_PX = 13
+TILE_CAPTION_GAP_PX = 4
+# An agenda's day header and its time stub.
+DAY_HEADER_PX = 16
+AGENDA_STUB_LEADING_PX = 15
+# The thumbnail's box in rows, and the span where it grows (design §5.4).
+THUMB_ROWS_NARROW = 2
+THUMB_ROWS_WIDE = 3
+ROW_WIDE_SPAN = 8
+
+
+def _type(spec: TypeSpec, size_px: int, width_px: int, *, weight: int = 400) -> TypeSpec:
+    """One ladder step, on the measure it prints in."""
+    return replace(spec, size_px=size_px, column_px=width_px, weight=weight)
+
+
+def group_rows(heights: Sequence[int], leading_px: int) -> tuple[int, ...]:
+    """Rows each entry owns, from the block's running pixel total.
+
+    The running total, not each entry, decides where a row boundary falls, so
+    the entries together fill exactly the rows the block reserves.
+    """
+    rows: list[int] = []
+    before = 0
+    for height in heights:
+        after = before + height
+        rows.append(max(1, -(-after // leading_px) - -(-before // leading_px)))
+        before = after
+    return tuple(rows)
+
+
+def _joined(*values: str | None) -> str:
+    return " · ".join(value for value in values if value)
+
+
+def _text_rows(text: str, spec: TypeSpec, width_px: int, size_px: int, leading_px: int) -> int:
+    return lines_of(text, _type(spec, size_px, width_px)) * leading_px
+
+
+def line_entry_px(facets: Facets, width_px: int, spec: TypeSpec) -> int:
+    """One listings line: `title · subtitle · badge`, wrapped to at most two."""
+    text = _joined(facets.title, facets.subtitle, facets.badge)
+    lines = min(LINE_MAX_LINES, max(1, lines_of(text, _type(spec, 13, width_px))))
+    return lines * LINE_LEADING_PX + ENTRY_GAP_PX
+
+
+def row_entry_px(facets: Facets, width_px: int, span: int, spec: TypeSpec, leading_px: int) -> int:
+    """One row: a square thumbnail beside a title, a meta line and (wide) a summary."""
+    thumb_rows = THUMB_ROWS_WIDE if span >= ROW_WIDE_SPAN else THUMB_ROWS_NARROW
+    text_px = _text_rows(facets.title, spec, width_px, 13, ROW_TITLE_LEADING_PX)
+    meta = _joined(facets.subtitle, facets.place, facets.badge)
+    if meta:
+        text_px += _text_rows(meta, spec, width_px, 13, ROW_META_LEADING_PX)
+    if span >= ROW_WIDE_SPAN and facets.summary:
+        text_px += _text_rows(facets.summary, spec, width_px, 13, ROW_META_LEADING_PX)
+    return max(thumb_rows * leading_px, text_px) + ENTRY_GAP_PX
+
+
+def tile_caption_px(facets: Facets, width_px: int, spec: TypeSpec) -> int:
+    """A tile's caption: a title of at most two lines, then a subtitle."""
+    title_lines = min(2, max(1, lines_of(facets.title, _type(spec, 10, width_px, weight=700))))
+    caption = title_lines * TILE_TITLE_LEADING_PX
+    if facets.subtitle:
+        caption += lines_of(facets.subtitle, _type(spec, 10, width_px)) * TILE_SUBTITLE_LEADING_PX
+    return caption
+
+
+def tile_aspects(arts: Sequence[Art | None], fallback: tuple[int, int]) -> tuple[int, int]:
+    """The block's one tile aspect: the most common art aspect, ties to the first.
+
+    A grid with two aspects has ragged rows, so a block picks one and every
+    picture is cropped to its box. Items without art keep the same box, so the
+    grid stays whole (design §5.5).
+    """
+    counts: dict[tuple[int, int], int] = {}
+    order: list[tuple[int, int]] = []
+    for art in arts:
+        if art is None:
+            continue
+        if art.aspect not in counts:
+            order.append(art.aspect)
+        counts[art.aspect] = counts.get(art.aspect, 0) + 1
+    if not order:
+        return fallback
+    return max(order, key=lambda aspect: counts[aspect])
+
+
+def tile_entry_px(
+    facets: Facets,
+    width_px: int,
+    aspect: tuple[int, int],
+    spec: TypeSpec,
+    leading_px: int,
+) -> int:
+    """A tile's picture box, its caption gap, and the caption itself."""
+    picture_px = picture_rows(width_px, aspect, leading_px) * leading_px
+    return picture_px + TILE_CAPTION_GAP_PX + tile_caption_px(facets, width_px, spec)
+
+
+def agenda_entry_px(facets: Facets, width_px: int, spec: TypeSpec) -> int:
+    """An agenda entry: a time stub beside a title and a meta line."""
+    text_px = _text_rows(facets.title, spec, width_px, 13, ROW_TITLE_LEADING_PX)
+    meta = _joined(facets.place, facets.badge)
+    if meta:
+        text_px += _text_rows(meta, spec, width_px, 13, ROW_META_LEADING_PX)
+    return max(AGENDA_STUB_LEADING_PX, text_px) + ENTRY_GAP_PX
+
+
+def agenda_day(facets: Facets, timezone: tzinfo | None) -> str | None:
+    """The owner's local day an entry belongs to, or None when it has no time.
+
+    The composer groups by the timezone frozen with the edition, so the same
+    edition always prints the same days.
+    """
+    if facets.when is None or timezone is None:
+        return None
+    return facets.when.astimezone(timezone).date().isoformat()
+
+
+def entry_rows(
+    look: str,
+    facets: Sequence[Facets],
+    span: int,
+    geometry: PageGeometry,
+    spec: TypeSpec,
+    *,
+    timezone: tzinfo | None = None,
+) -> tuple[int, ...]:
+    """Rows each entry of a look's block owns, at the width it prints.
+
+    `story`, `brief` and `lead` are not measured here: `measure.rows_of` owns a
+    story's body blocks. A look with no measurer raises, so a new name cannot
+    silently reserve nothing.
+    """
+    width_px = geometry.span_px(span)
+    leading = spec.leading_px
+    if look == "line":
+        return group_rows([line_entry_px(one, width_px, spec) for one in facets], leading)
+    if look == "row":
+        # The thumbnail is square and takes the left of the box; the text sets
+        # in what the picture leaves.
+        thumb_px = picture_rows(width_px, (1, 1), leading) * leading
+        text_px = max(1, width_px - thumb_px)
+        heights = [row_entry_px(one, text_px, span, spec, leading) for one in facets]
+        return group_rows(heights, leading)
+    if look == "tile":
+        aspect = tile_aspects([one.art for one in facets], (1, 1))
+        return group_rows(
+            [tile_entry_px(one, width_px, aspect, spec, leading) for one in facets], leading
+        )
+    if look == "agenda":
+        heights: list[int] = []
+        day: str | None = None
+        for one in facets:
+            current = agenda_day(one, timezone)
+            if current != day:
+                heights.append(DAY_HEADER_ROWS * leading)
+                day = current
+            heights.append(agenda_entry_px(one, width_px, spec))
+        return group_rows(heights, leading)
+    raise KeyError(f"no look measurer for {look!r}")
+
+
+__all__ = [
+    "AGENDA_STUB_LEADING_PX",
+    "DAY_HEADER_PX",
+    "ENTRY_GAP_PX",
+    "LINE_LEADING_PX",
+    "ROW_META_LEADING_PX",
+    "ROW_TITLE_LEADING_PX",
+    "ROW_WIDE_SPAN",
+    "THUMB_ROWS_NARROW",
+    "THUMB_ROWS_WIDE",
+    "TILE_CAPTION_GAP_PX",
+    "TILE_SUBTITLE_LEADING_PX",
+    "TILE_TITLE_LEADING_PX",
+    "agenda_day",
+    "agenda_entry_px",
+    "entry_rows",
+    "group_rows",
+    "line_entry_px",
+    "row_entry_px",
+    "tile_aspects",
+    "tile_caption_px",
+    "tile_entry_px",
+]

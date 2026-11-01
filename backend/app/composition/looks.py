@@ -144,6 +144,21 @@ GENERIC_ALLOWED = frozenset({"brief", "line", "row"})
 LEAD_ROLE = "lead"
 RAIL_ROLES = ("brief", "rail")
 
+# A layout written before looks still names one: its authored style is the look
+# the composer printed then, so a legacy paper composes unchanged. `compact` is
+# the brief list the paper already had.
+STYLE_LOOKS: Mapping[str, str] = {
+    "lead": "story",
+    "story": "story",
+    "brief": "brief",
+    "rail": "brief",
+    "compact": "brief",
+    "panel": "tile",
+}
+
+# A media panel is a tile by its own form: the block groups pictures.
+MEDIA_LOOK = "tile"
+
 
 @dataclass(frozen=True, slots=True)
 class Resolution:
@@ -188,16 +203,23 @@ def resolve_look(
     look: str | None = None,
     automatic: str | None = None,
     style: str | None = None,
+    media: str | None = None,
 ) -> Resolution:
     """Resolve one block to one look (design §7). Never wider, never forbidden.
 
     An unknown name (a hand-written layout, a removed look) is ignored rather
-    than raised, so a stale edition still prints.
+    than raised, so a stale edition still prints. A layout with no look key
+    keeps the look its authored style (or its media panel) already named, so an
+    older paper composes exactly as it did.
     """
     if look is not None and look in LOOKS:
         wanted, chosen_by = look, "reader"
     elif look == "auto" and automatic is not None and automatic in LOOKS:
         wanted, chosen_by = automatic, "automatic"
+    elif media is not None:
+        wanted, chosen_by = MEDIA_LOOK, "type_default"
+    elif style is not None and style in STYLE_LOOKS:
+        wanted, chosen_by = STYLE_LOOKS[style], "type_default"
     else:
         wanted, chosen_by = default_look(item_types), "type_default"
 

@@ -25,6 +25,7 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
+from app.composition.facets import Facets
 from app.composition.page_contract import (
     BODY_PX,
     BRIEF_SOURCE_ROWS,
@@ -122,6 +123,12 @@ class BlockItem:
     # even when the body repeats it further down: the composer charges the box
     # once, on the first block, so the front page always carries a picture.
     image_url: str | None = None
+    # The item's type, which decides its default look when a block names none.
+    item_type: str = "article"
+    # The one typed view a look draws (ADR-0039 §4). Built once by the compose
+    # service and frozen on the placement, so the measure step and the page
+    # read the same strings.
+    facets: Facets | None = None
 
 
 def item_blocks(payload: Mapping[str, object]) -> tuple[Mapping[str, object], ...]:

@@ -12,6 +12,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import replace
+from datetime import tzinfo
 
 from app.composition.arrange import (
     LayoutPlan,
@@ -185,12 +186,14 @@ def _new_walk(
     geometry: PageGeometry,
     type_spec: TypeSpec,
     measurer: Measurer,
+    timezone: tzinfo | None = None,
 ) -> Walk:
     return Walk(
         paper=_first_paper(masthead=masthead),
         geometry=geometry,
         spec=type_spec,
         measurer=measurer,
+        timezone=timezone,
     )
 
 
@@ -201,6 +204,7 @@ def place(
     type_spec: TypeSpec,
     spans: Sequence[Sequence[int]],
     masthead: bool = True,
+    timezone: tzinfo | None = None,
 ) -> LayoutPlan:
     """Lay a paper out for one explicit column-span assignment.
 
@@ -232,6 +236,7 @@ def solve(
     geometry: PageGeometry,
     type_spec: TypeSpec,
     masthead: bool = True,
+    timezone: tzinfo | None = None,
 ) -> LayoutPlan:
     """The best arrangement of the candidate set (docs/composer-design.md §5).
 

@@ -252,4 +252,33 @@ def facets_of(
     return facets
 
 
-__all__ = ["DEFAULT_ASPECT", "Art", "Facets", "WhenKind", "facets_of"]
+def frozen_facets(facets: Facets) -> dict[str, object]:
+    """The record as it is frozen on a placement (ADR-0039 D3, design §11).
+
+    Snake case, the same names the read API sends, so one mapper on the page
+    can read a frozen edition and a derived one. The time is an ISO string, the
+    art box a two-number array: JSON the edition table can hold.
+    """
+    return {
+        "title": facets.title,
+        "subtitle": facets.subtitle,
+        "art": (
+            {"url": facets.art.url, "aspect": list(facets.art.aspect)} if facets.art else None
+        ),
+        "when": facets.when.isoformat() if facets.when is not None else None,
+        "when_kind": facets.when_kind,
+        "duration_s": facets.duration_s,
+        "place": facets.place,
+        "badge": facets.badge,
+        "summary": facets.summary,
+    }
+
+
+__all__ = [
+    "DEFAULT_ASPECT",
+    "Art",
+    "Facets",
+    "WhenKind",
+    "facets_of",
+    "frozen_facets",
+]

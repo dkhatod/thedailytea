@@ -34,6 +34,9 @@
         "brief": 13,
         "rail": 13,
         "panel": 17,
+        "line": 13,
+        "row": 13,
+        "agenda": 13,
         "tile": 10
       },
       "typeLadder": [
@@ -133,6 +136,7 @@
       "reasons": [],
       "display": {
         "unit": "lead",
+        "look": "story",
         "plate": false,
         "runs": [
           {
@@ -191,6 +195,7 @@
         },
         "label": "In Brief",
         "unit": "brief",
+        "look": "brief",
         "plate": false,
         "runs": [
           {
@@ -248,6 +253,7 @@
           "source": "Local desk"
         },
         "unit": "brief",
+        "look": "brief",
         "plate": false,
         "runs": [
           {
@@ -305,6 +311,7 @@
           "source": "Local desk"
         },
         "unit": "brief",
+        "look": "brief",
         "plate": false,
         "runs": [
           {
@@ -361,6 +368,7 @@
       "reasons": [],
       "display": {
         "unit": "lead",
+        "look": "story",
         "plate": false,
         "runs": [
           {
@@ -409,6 +417,7 @@
       "reasons": [],
       "display": {
         "unit": "story",
+        "look": "story",
         "plate": false,
         "runs": [
           {
@@ -457,6 +466,7 @@
       "reasons": [],
       "display": {
         "unit": "story",
+        "look": "story",
         "plate": false,
         "runs": [
           {
@@ -505,6 +515,7 @@
       "reasons": [],
       "display": {
         "unit": "story",
+        "look": "story",
         "plate": false,
         "runs": [
           {

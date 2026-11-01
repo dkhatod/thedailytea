@@ -126,6 +126,10 @@ the rows it reserves are the rows that print.
 | **Story** | one page per part, within the section's budget | body at the last whole block that fits; the last part prints the foot line | any other wide story |
 | **Brief** | 2 headline lines, 4 body lines, 1 source line; at most 8 grid rows including pointer and clearance | headline to 2 lines and body to 4 lines, at a word boundary, with `…`; the source prints on its own row beneath the body; never continues | a block authored `style: brief`, or a block of ≤ 4 columns, or a rail entry |
 | **Pointer** | 2 headline lines | everything but the headline: no body, no deck, no byline | `style: pointer` / a contents entry |
+| **Line** | 2 lines of `title · subtitle · badge` | the joined line to 2 lines, with `…`; no body | the `line` look: listings, charts, release notes (design §5.3) |
+| **Row** | 2 title lines, 1 meta line, 1 summary line at span 8+ | the title to 2 lines and the meta to 1; the summary prints only at span 8+ | the `row` look: podcasts, music, video lists (design §5.4) |
+| **Tile** | 2 caption lines, 1 subtitle line | the caption title to 2 lines and the subtitle to 1; the picture is cropped to the block's one aspect, never clipped | the `tile` look, which replaces the media panel (design §5.5) |
+| **Agenda** | 2 title lines, 1 meta line, plus one day header row per day change | the title to 2 lines and the meta to 1; entries without a time sort last, under one header | the `agenda` look: what is on, grouped by the owner's day (design §5.6) |
 
 A **brief is not a short article**. It is a headline of at most two lines and at
 most four lines of the author's own text — set at the ladder's 13 px step, in
@@ -295,7 +299,8 @@ running head, the foot rule.
 | ENTRY_MAX_PER_PAGE | 24 |
 
 The type ladder is `TYPE_LADDER = 38, 22, 17, 13, 10` px, and the role sizes are
-`lead 38, story 22, brief 13, rail 13, panel 17, tile 10`.
+`lead 38, story 22, brief 13, rail 13, panel 17, line 13, row 13, agenda 13,
+tile 10`. Each look names its own key, so no look borrows another's size.
 
 ## 9. What enforces it
 

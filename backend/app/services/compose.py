@@ -26,11 +26,12 @@ import logging
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.composition.facets import facets_of
 from app.composition.layout import (
     Block,
     BlockItem,
@@ -65,7 +66,7 @@ from app.repositories.editions import (
 
 logger = logging.getLogger("app.services.compose")
 
-COMPOSER_VERSION = "7"
+COMPOSER_VERSION = "8"
 
 # Global per-edition ceiling (docs/composition.md §2 step 7): editions stay
 # finite. Sections without a cap show everything eligible, up to this.
@@ -138,6 +139,20 @@ def _feed_of(section: Mapping[str, object]) -> Feed:
         ),
         types=_names(nested.get("types"), section.get("types")),
     )
+
+
+def _owner_timezone(profile: object) -> tzinfo | None:
+    """The owner's timezone, so the agenda groups by their day (design §5.6).
+
+    It is frozen with the edition: a past edition never re-groups.
+    """
+    schedule = getattr(profile, "schedule", None)
+    if not isinstance(schedule, dict):
+        return None
+    try:
+        return parse_timezone(schedule["timezone"])
+    except (KeyError, ValueError):
+        return None
 
 
 def _local_date(now: datetime, schedule: dict) -> date:
@@ -391,7 +406,12 @@ class ComposeService:
 
         # The page is solved last: only the paper as a whole knows where a
         # band ends and which page comes next.
-        plan = solve(sections=layout_sections, geometry=geometry, type_spec=type_spec)
+        plan = solve(
+            sections=layout_sections,
+            geometry=geometry,
+            type_spec=type_spec,
+            timezone=_owner_timezone(profile),
+        )
         positions: dict[str, int] = {}
         for placement in plan.placements:
             ref, section_key, reasons = pending[(placement.item_version_id, placement.block_key)]
@@ -591,6 +611,15 @@ class ComposeService:
                         summary=_text_or_none(cand.payload.get("summary")),
                         byline=_text_or_none(cand.payload.get("author")),
                         image_url=_image_url(cand.payload.get("image")),
+                        item_type=cand.item_type,
+                        # The typed view a look draws, built once here and
+                        # frozen on the placement by the walk.
+                        facets=facets_of(
+                            cand.item_type,
+                            cand.title,
+                            cand.payload,
+                            published_at=cand.ref.published_at,
+                        ),
                         # The brief's source line prints this name, on the row
                         # the composer charges for it (docs/page-contract.md §4).
                         source=source_name.get(cand.source_id) or None,

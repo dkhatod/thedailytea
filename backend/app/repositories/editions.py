@@ -65,6 +65,9 @@ class PoolCandidate:
     # The item version's payload. The layout solve measures the text it holds;
     # it is never stored in the edition.
     payload: dict[str, object]
+    # The item's type, which names its default look (ADR-0039 §6). A caller
+    # that builds a candidate by hand (a test of selection) need not name one.
+    item_type: str = "article"
 
 
 class EditionReadRepo:
@@ -173,6 +176,7 @@ class EditionReadRepo:
                         event_at=event_at,
                     ),
                     source_id=r["source_id"],
+                    item_type=r["type"],
                     title=r["title"],
                     url=r["url"],
                     payload=payload,

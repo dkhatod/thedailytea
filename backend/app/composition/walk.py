@@ -15,10 +15,18 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from datetime import tzinfo
 
 from app.composition.arrange import CUT_MOVED_FOR_SPACE, CUT_UNPLACEABLE, Block, Cut, Section
+from app.composition.facets import Facets, frozen_facets
+from app.composition.look_measure import (
+    TILE_CAPTION_GAP_PX,
+    entry_rows,
+    tile_aspects,
+    tile_caption_px,
+)
+from app.composition.looks import resolve_look
 from app.composition.measure import (
-    PANEL_MEDIA,
     ROLES,
     BlockItem,
     Measurer,
@@ -41,6 +49,17 @@ from app.composition.typography import TypeSpec
 # What a brief block opens with, above its first entry: the department name in
 # the two rows the composer reserves there (docs/page-contract.md §6).
 BLOCK_LABEL = "In Brief"
+
+# The story path prints two looks. A role's name is its look, except a lead,
+# which is a story, and a panel, which has been a tile since ADR-0017.
+ROLE_LOOKS: dict[str, str] = {
+    "lead": "story",
+    "story": "story",
+    "brief": "brief",
+    "rail": "brief",
+    "panel": "tile",
+    "tile": "tile",
+}
 
 
 # --- Fitting ---------------------------------------------------------------
@@ -109,6 +128,7 @@ class Walk:
         "placed",
         "spec",
         "stopped",
+        "timezone",
     )
 
     def __init__(
@@ -122,6 +142,7 @@ class Walk:
         cuts: list[Cut] | None = None,
         dropped: list[uuid.UUID] | None = None,
         stopped: set[tuple[uuid.UUID, str]] | None = None,
+        timezone: tzinfo | None = None,
     ) -> None:
         self.paper = paper
         self.geometry = geometry
@@ -133,6 +154,9 @@ class Walk:
         self.cuts = list(cuts or ())
         self.dropped = list(dropped or ())
         self.stopped = set(stopped or ())
+        # The owner's timezone, frozen with the edition: the agenda groups by
+        # their day, and a past edition never re-groups after they move.
+        self.timezone = timezone
 
     def fork(self) -> Walk:
         return Walk(
@@ -144,6 +168,7 @@ class Walk:
             cuts=self.cuts,
             dropped=self.dropped,
             stopped=self.stopped,
+            timezone=self.timezone,
         )
 
     # --- recording ---------------------------------------------------------
@@ -180,8 +205,11 @@ class Walk:
         role: Role,
         label_rows: int,
         display: Mapping[str, object],
+        look: str | None = None,
+        facets: Facets | None = None,
     ) -> Placement:
         """Print one reading unit at the cursor, and advance the page."""
+        frozen = facets or item.facets
         placement = Placement(
             item_version_id=item.item_version_id,
             section_key=section.key,
@@ -203,6 +231,8 @@ class Walk:
                 **display,
                 **({"label": BLOCK_LABEL} if label_rows else {}),
                 "unit": role_name(role),
+                "look": look or ROLE_LOOKS.get(role.name, "story"),
+                **({"facets": frozen_facets(frozen)} if frozen is not None else {}),
                 "plate": self.measurer.plate(item, span, role),
                 "runs": self.measurer.runs(item, cursor, cursor + taken - 1, span, role),
             },
@@ -270,23 +300,35 @@ def _drain_parts(walk: Walk, parts: Sequence[Part], *, section: Section) -> None
             at += taken
 
 
-def _place_panel(
+def _place_tile(
     walk: Walk,
     block: Block,
     *,
     section: Section,
     span: int,
+    look: str = "tile",
 ) -> None:
-    """Print a media panel across the sheet, one panel page at a time.
+    """Print a tile grid: one picture per item, one caption under each.
 
-    A block's room is what its own band leaves: siblings beside it in the same
-    band stand in other columns. The panel continues whole on the next page,
-    header and all: a tile is never cut in half (ADR-0017).
+    This replaces the media panel (ADR-0017). A block picks **one** aspect, the
+    most common among its art, and every picture is cropped to that box; an item
+    without art keeps the same box and draws a plate, so the grid never has a
+    ragged row and a page never reflows when one item has no cover. The tile
+    continues whole on the next page: a tile is never cut in half.
     """
+    facets = [item.facets or Facets(title=item.title or "") for item in block.items]
     across = 3 if span >= 9 else 2
     tile_span = max(1, span // across)
-    ratio = (3, 2) if block.media == "video" else (1, 1)
-    tile_rows = picture_rows(walk.geometry.span_px(tile_span), ratio, walk.leading)
+    width = walk.geometry.span_px(tile_span)
+    fallback = (3, 2) if block.media == "video" else (1, 1)
+    aspect = tile_aspects([one.art for one in facets], fallback)
+    picture_rows_needed = picture_rows(width, aspect, walk.leading)
+    caption_px = max(
+        (tile_caption_px(one, width, walk.spec) for one in facets), default=0
+    )
+    caption_rows = -(-(caption_px + TILE_CAPTION_GAP_PX) // walk.leading)
+    tile_rows = picture_rows_needed + caption_rows
+
     items = list(block.items)
     index = 0
     while index < len(items):
@@ -308,11 +350,12 @@ def _place_panel(
             continue
         take = min(len(items) - index, fits * across)
         base = walk.paper.grid_row(PANEL_HEADER_ROWS)
-        for offset, tile in enumerate(items[index : index + take]):
+        for offset in range(take):
             grid_row, grid_col = divmod(offset, across)
+            at = index + offset
             walk.placed.append(
                 Placement(
-                    item_version_id=tile.item_version_id,
+                    item_version_id=items[at].item_version_id,
                     section_key=section.key,
                     block_key=block.key,
                     page=walk.paper.page.ref,
@@ -322,12 +365,96 @@ def _place_panel(
                     row_span=tile_rows,
                     lines=tile_rows,
                     role="tile",
+                    display={
+                        "unit": "tile",
+                        "look": look,
+                        "facets": frozen_facets(facets[at]),
+                    },
                 )
             )
         rows_taken = (take + across - 1) // across
         footer = PANEL_FOOTER_ROWS if index + take >= len(items) else 0
         walk.paper = walk.paper.advance(PANEL_HEADER_ROWS + rows_taken * tile_rows + footer)
         index += take
+
+
+def _place_entries(
+    walk: Walk,
+    block: Block,
+    *,
+    section: Section,
+    span: int,
+    look: str,
+) -> None:
+    """Print a stacked list look: one atomic entry per item, down the block.
+
+    `line`, `row` and `agenda` differ only in what an entry draws and measures.
+    They share this path so a fourth stacked look costs a measurer, not another
+    placement routine. An entry is never split: it moves whole to the next page,
+    or it is cut with the reason the page can show.
+    """
+    items = list(block.items)
+    if look == "agenda":
+        # A calendar prints what is coming, then what has no date yet. Undated
+        # entries go last, so a reader is never sent to "date to be announced"
+        # in the middle of a week (design §5.6).
+        items.sort(
+            key=lambda item: (
+                item.facets is None or item.facets.when is None,
+                item.facets.when.isoformat() if item.facets and item.facets.when else "",
+            )
+        )
+    facets = [item.facets or Facets(title=item.title or "") for item in items]
+    rows = entry_rows(
+        look, facets, span, walk.geometry, walk.spec, timezone=walk.timezone
+    )
+    index = 0
+    while index < len(items):
+        room = walk.paper.room(walk.geometry, walk.leading, label_rows=0)
+        fits = 0
+        used = 0
+        while index + fits < len(items) and used + rows[index + fits] <= room:
+            used += rows[index + fits]
+            fits += 1
+        if fits == 0:
+            opened = walk.paper.new_page()
+            if opened is None:
+                for item in items[index:]:
+                    walk.cut(
+                        item,
+                        CUT_MOVED_FOR_SPACE,
+                        section=section.key,
+                        block=block.key,
+                        reason="ceiling",
+                    )
+                return
+            walk.paper = opened
+            continue
+        base = walk.paper.grid_row(0)
+        offset_rows = 0
+        for offset in range(fits):
+            at = index + offset
+            walk.placed.append(
+                Placement(
+                    item_version_id=items[at].item_version_id,
+                    section_key=section.key,
+                    block_key=block.key,
+                    page=walk.paper.page.ref,
+                    row=base + offset_rows,
+                    col=walk.paper.page.col,
+                    col_span=span,
+                    row_span=rows[at],
+                    lines=rows[at],
+                    display={
+                        "unit": look,
+                        "look": look,
+                        "facets": frozen_facets(facets[at]),
+                    },
+                )
+            )
+            offset_rows += rows[at]
+        walk.paper = walk.paper.advance(used)
+        index += fits
 
 
 def _place_story(
@@ -529,11 +656,25 @@ def _walk_section(
         if walk.paper.page.col + span > walk.geometry.columns:
             walk.paper = walk.paper.next_band()
         walk.paper = walk.paper.new_block()
-        style = block.style or ("lead" if opens_paper and block_index == 0 else None)
-        role = role_of(style, span)
-        if block.media in PANEL_MEDIA:
-            _place_panel(walk, block, section=section, span=span)
+        # A media panel is never the paper's lead: it groups pictures, and the
+        # implicit lead belongs to the opening block of text (ADR-0017).
+        style = block.style or (
+            "lead" if opens_paper and block_index == 0 and block.media is None else None
+        )
+        resolved = resolve_look(
+            span,
+            [item.item_type for item in block.items],
+            look=getattr(block, "look", None),
+            style=style,
+            media=block.media,
+        )
+        look = resolved.look
+        if look in ("line", "row", "agenda"):
+            _place_entries(walk, block, section=section, span=span, look=look)
+        elif look == "tile":
+            _place_tile(walk, block, section=section, span=span, look=look)
         else:
+            role = role_of(style, span)
             deferred = _place_story(
                 walk,
                 block,

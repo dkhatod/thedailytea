@@ -87,6 +87,45 @@ This task is T3 of that design's main track.
 
 ## Progress
 - 2026-11-01: task created from `docs/looks-and-arrangement-design.md` §15 T3.
+- 2026-11-01: Owner answered four questions. (1) End to end in one task.
+  (2) The composer groups agenda days and freezes them. (3) `tile` replaces the
+  media panel in one code path, with captions; restructure where that avoids a
+  second grid path. (4) Calibration measures a new look fixture in Playwright.
+- 2026-11-01: **Contract units.** `line`, `row`, `tile` and `agenda` units with
+  their line maxima (`LINE_MAX_LINES`, `ROW_*`, `TILE_*`, `AGENDA_*`,
+  `DAY_HEADER_ROWS`), and a `ROLE_TYPE_PX` key for each look so none borrows
+  another role's size. `docs/page-contract.md` §5 tabulates the four units.
+- 2026-11-01: **Measurement.** `look_measure.py`: `group_rows` sums entry pixels
+  and converts the running total to rows once, the rule the brief already
+  follows. One measurer per look; a look with no measurer raises instead of
+  reserving nothing.
+- 2026-11-01: **Placement.** `resolve_look` now keeps the look a legacy layout
+  already named: an authored style (`lead`/`story`/`brief`/`rail`/`compact`/
+  `panel`) and a media panel name one, so an older paper composes unchanged.
+  The walk dispatches on the resolved look; `_place_panel` became `_place_tile`
+  (one aspect per grid, captions, missing art keeps its box) and
+  `_place_entries` prints `line`, `row` and `agenda` from one stack path.
+- 2026-11-01: **Freeze.** `print_unit` and both new paths store `display.look`
+  and `display.facets` (snake case, the read API's shape) on every placement.
+  `BlockItem` carries `item_type` and `facets`, built once in the compose
+  service. `COMPOSER_VERSION` is 8. `Walk` carries the owner's timezone, so an
+  agenda groups by their day and a past edition never re-groups.
+- 2026-11-01: **Bug found and fixed.** The implicit lead role (the paper's
+  opening block) overrode a media panel's tile look, so a panel on page one
+  printed as a story. A media panel is never the paper's lead; the implicit
+  lead now applies to a block of text only.
+- 2026-11-01: **Remaining, in order.** (a) Frontend `Line`, `Row`, `Tile` and
+  `Agenda` components plus `lookFor`, and the `SectionBlock`/`LeadStory` switch
+  with `rendererFor` as the fallback for editions below version 8. (b) The
+  agenda day header needs the owner's timezone on the page; the read API does
+  not send it and `adapt.ts` falls back to a constant, so either the API sends
+  `timezone` or the composer freezes the day label on the placement. Prefer
+  freezing the label: it is what the composer charged. (c) A composed look
+  fixture (a Python generator like `brief_rail_fixture.py`) and the Playwright
+  calibration proving used rows equal reserved rows per look. (d) Docs and the
+  page-contract ADR, then the gate.
+- 2026-11-01: **Not gated.** The task is in progress: the backend half is green,
+  the reader cannot yet see a new look, so the Done-means is unmet.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0093` appends one `### ` line per domain. -->
@@ -95,15 +134,53 @@ This task is T3 of that design's main track.
 - page-contract ADR (drafted here, merged with the code)
 
 ## Claims
-<!-- Fill at READY_FOR_REVIEW. Kinds: command_ran | file_exists | gate_passed | criterion_met -->
-- none yet
+- kind: criterion_met
+  criterion: every new look has a page-contract unit with its own line max and type size
+  evidence: page_bounds.py units + ROLE_TYPE_PX keys; docs/page-contract.md §5;
+    test_every_look_has_its_own_type_size
+- kind: criterion_met
+  criterion: each look's rows come from summed pixels, not per-entry rounding
+  evidence: test_line_rows_sum_pixels_before_rounding (group_rows)
+- kind: criterion_met
+  criterion: a tile grid uses one aspect and a missing cover keeps its box
+  evidence: test_tile_grid_uses_one_aspect, test_tile_missing_art_keeps_box
+- kind: criterion_met
+  criterion: agenda groups by the owner's day; undated sorts last
+  evidence: test_agenda_groups_by_owner_day, test_agenda_undated_forms_one_group,
+    and the agenda sort in _place_entries
+- kind: criterion_met
+  criterion: a media panel is a tile, in one code path
+  evidence: _place_tile replaces _place_panel; test_a_media_panel_places_picture_tiles_with_a_header
+- kind: criterion_met
+  criterion: the resolved look and the facets are frozen on each placement
+  evidence: test_the_edition_freezes_each_placements_look_and_facets
+- kind: criterion_met
+  criterion: COMPOSER_VERSION is 8
+  evidence: app/services/compose.py
+- kind: gate_passed
+  claim: make verify-fast
+  evidence: 914 backend passed, 6 skipped; ruff, pyrefly, import-linter,
+    svelte-check, check and scrub clean
+- kind: criterion_met
+  criterion: the frontend prints the four new looks, and the calibration passes
+  evidence: not met yet — see Blockers
 
 ## Blockers
-- none
+- The reader cannot print `line`, `row`, `tile` or `agenda` yet: the four
+  frontend components and the `lookFor` switch are not built. The task's
+  Done-means ("a Spotify source prints as covers") therefore fails.
+- The browser calibration does not exist, so nothing yet proves used rows equal
+  reserved rows for the four looks.
+- Agenda day headers need the owner's timezone on the page. The read API does
+  not send it (`adapt.ts` falls back to a constant), so the header would be
+  wrong for an owner outside the default zone until the label is frozen on the
+  placement or the API sends `timezone`.
 
 ## Terminal Status
-- **Current state:** not started
-- **Next action:** step 1 of the Plan
+- **Current state:** in progress (backend half green; frontend and calibration open)
+- **Next action:** build the four look components and `lookFor`, switch the page
+  for editions at version 8 with `rendererFor` as the fallback, then the look
+  fixture and the Playwright calibration
 - **PR:**
 - **Merge commit:**
 
