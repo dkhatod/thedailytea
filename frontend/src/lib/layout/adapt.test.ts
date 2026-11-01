@@ -285,6 +285,22 @@ describe('the frozen page reaches the reader', () => {
 		]
 	} as unknown as Parameters<typeof toEdition>[0];
 
+	it('maps a quiet section so the page can say it was quiet', () => {
+		const edition = toEdition({
+			...detail,
+			quiet_sections: [
+				{ section_key: 'local', title: 'Local', empty: 'Nothing local today.' }
+			]
+		});
+		expect(edition.quietSections).toEqual([
+			{ key: 'local', title: 'Local', empty: 'Nothing local today.' }
+		]);
+	});
+
+	it('leaves quietSections off when the API reports none', () => {
+		expect(toEdition(detail).quietSections).toBeUndefined();
+	});
+
 	it('maps the placement so a page can be drawn, not guessed', () => {
 		const edition = toEdition(detail);
 		expect(edition.items[0].placement).toEqual({

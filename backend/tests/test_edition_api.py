@@ -219,6 +219,42 @@ async def test_get_edition_returns_items_with_reasons(
     assert all({"kind", "code", "params"} <= set(r) for r in flat[0]["reasons"])
 
 
+async def test_get_edition_names_the_sections_that_printed_nothing(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """A quiet section spends no paper, so the page must say it was quiet.
+
+    The test layout's `lead` takes the one item (cap 1); `more` matches the
+    same source with `repeat` off, so it prints nothing. Without this, "quiet"
+    and "broken" look the same to the reader (TASK-DK0102).
+    """
+    user = await make_user(session)
+    profile = await _paper_with_item(session, user)
+    await _auth_cookie(client, session, user)
+    edition = await _compose_now(session, profile, user)
+
+    body = (await client.get(f"/v1/editions/{edition}")).json()
+    assert body["quiet_sections"] == [
+        {"section_key": "more", "title": "More", "empty": "Nothing new today."}
+    ]
+
+
+async def test_get_edition_has_no_quiet_sections_when_all_print(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper_with_item(session, user)
+    await _auth_cookie(client, session, user)
+    edition = await _compose_now(session, profile, user)
+
+    # A section that printed something is not quiet, even when it printed less
+    # than its cap.
+    body = (await client.get(f"/v1/editions/{edition}")).json()
+    printed = {item["section_key"] for item in body["items"]}
+    assert printed == {"lead"}
+    assert [s["section_key"] for s in body["quiet_sections"]] == ["more"]
+
+
 async def test_get_edition_returns_reading_fields(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

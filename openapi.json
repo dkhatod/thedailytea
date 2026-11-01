@@ -3821,6 +3821,13 @@
             "type": "array",
             "title": "Items"
           },
+          "quiet_sections": {
+            "items": {
+              "$ref": "#/components/schemas/QuietSection"
+            },
+            "type": "array",
+            "title": "Quiet Sections"
+          },
           "page_count": {
             "anyOf": [
               {
@@ -5235,6 +5242,30 @@
         ],
         "title": "PluginOut",
         "description": "A loaded plugin from the catalog the worker writes."
+      },
+      "QuietSection": {
+        "properties": {
+          "section_key": {
+            "type": "string",
+            "title": "Section Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "empty": {
+            "type": "string",
+            "title": "Empty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "section_key",
+          "title",
+          "empty"
+        ],
+        "title": "QuietSection",
+        "description": "A section that printed nothing, and the sentence that says so."
       },
       "ReadMarkPayload": {
         "properties": {

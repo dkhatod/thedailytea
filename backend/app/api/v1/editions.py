@@ -34,6 +34,7 @@ from app.schemas.editions import (
     JobStatusResponse,
 )
 from app.services.editions import list_editions as query_editions
+from app.services.editions import quiet_sections
 from app.services.jobs import enqueue_compose
 
 router = APIRouter(prefix="/v1", tags=["editions"], dependencies=[Depends(require_same_origin)])
@@ -251,6 +252,9 @@ async def get_edition(
         geometry=edition["geometry"],
         type_spec=edition["type_spec"],
         composer_version=edition["composer_version"],
+        quiet_sections=quiet_sections(
+            edition["frozen_layout"], {entry.section_key for entry in entries}
+        ),
     )
     return await _etag_body(body.model_dump(mode="json"), _IMMUTABLE_CACHE)
 

@@ -27,6 +27,7 @@ import type {
   PageContract,
   PageGeometry,
   Placement,
+  QuietSection,
   Reason,
   TypeSpec,
 } from "./types";
@@ -224,6 +225,7 @@ export function toEdition(
     status: detail.status === "partial" ? "partial" : "ready",
     layout: layoutFrom(detail.frozen_layout),
     items,
+    quietSections: quietFrom(detail),
     pageCount: detail.page_count ?? undefined,
     composerVersion: text(detail.composer_version) ?? undefined,
     cuts: cutsFrom(detail),
@@ -452,6 +454,16 @@ function typeSpecFrom(
 }
 
 /** The cut totals, or undefined when the API sent none and nothing was cut. */
+function quietFrom(detail: EditionDetailDto): QuietSection[] | undefined {
+  const quiet = detail.quiet_sections ?? [];
+  if (quiet.length === 0) return undefined;
+  return quiet.map((section) => ({
+    key: section.section_key,
+    title: section.title,
+    empty: section.empty,
+  }));
+}
+
 function cutsFrom(detail: EditionDetailDto): CutCounts | undefined {
   const window = detail.cut_window_count ?? 0;
   const seen = detail.cut_seen_count ?? 0;

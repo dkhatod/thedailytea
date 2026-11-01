@@ -136,6 +136,7 @@ const src = (over: Partial<Source>): Source => ({
 	name: 'A',
 	plugin_id: 'rss',
 	tags: [],
+	channels: [],
 	feed_url: 'https://a.example/feed',
 	health: 'ok',
 	last_run_status: 'ok',

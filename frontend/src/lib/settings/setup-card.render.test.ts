@@ -74,6 +74,7 @@ const settings = {
 	name: 'Blacksburg',
 	plugin_id: 'all_events',
 	tags: [],
+	channels: [],
 	health: 'ok' as const,
 	config: { city: 'blacksburg', window: 'all', limit: 50, timezone: 'America/New_York' },
 	secrets: {},

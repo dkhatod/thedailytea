@@ -243,6 +243,17 @@ export interface ItemImage {
 }
 
 /** A source that did not answer, shown in its section (design: "Source notice"). */
+/**
+ * A section that printed nothing in this edition. It spent no paper, so the
+ * page says it was quiet: quiet and broken must not look the same.
+ */
+export interface QuietSection {
+  key: string;
+  title: string;
+  /** The section's own sentence, e.g. "Nothing new since your last edition." */
+  empty: string;
+}
+
 export interface SourceNotice {
   sectionKey: string;
   source: string;
@@ -281,6 +292,8 @@ export interface Edition {
   items: EditionItem[];
   /** Sources that were unavailable for this edition. */
   notices?: SourceNotice[];
+  /** Sections that printed nothing, so the page can say so. */
+  quietSections?: QuietSection[];
   /** The page the edition was composed for. Absent before schema 3. */
   pageCount?: number;
   geometry?: PageGeometry;

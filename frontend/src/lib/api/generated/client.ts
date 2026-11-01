@@ -967,6 +967,8 @@ export interface components {
             cut_seen_count: number;
             /** Items */
             items: components["schemas"]["EditionItemEntry"][];
+            /** Quiet Sections */
+            quiet_sections?: components["schemas"]["QuietSection"][];
             /** Page Count */
             page_count?: number | null;
             /** Geometry */
@@ -1492,6 +1494,18 @@ export interface components {
             };
             /** Timeout S */
             timeout_s?: number | null;
+        };
+        /**
+         * QuietSection
+         * @description A section that printed nothing, and the sentence that says so.
+         */
+        QuietSection: {
+            /** Section Key */
+            section_key: string;
+            /** Title */
+            title: string;
+            /** Empty */
+            empty: string;
         };
         /** ReadMarkPayload */
         ReadMarkPayload: {

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class JobStatusResponse(BaseModel):
@@ -71,6 +71,14 @@ class EditionItemEntry(BaseModel):
     display: dict[str, object] | None = None
 
 
+class QuietSection(BaseModel):
+    """A section that printed nothing, and the sentence that says so."""
+
+    section_key: str
+    title: str
+    empty: str
+
+
 class EditionDetailResponse(BaseModel):
     id: str
     profile_id: str
@@ -82,6 +90,9 @@ class EditionDetailResponse(BaseModel):
     cut_window_count: int
     cut_seen_count: int
     items: list[EditionItemEntry]
+    # Sections the layout had that this edition printed nothing for. No band and
+    # no page was spent on them; the page says so instead.
+    quiet_sections: list[QuietSection] = Field(default_factory=list)
     # The page the edition was composed for, frozen with it.
     page_count: int | None = None
     geometry: dict[str, object] | None = None

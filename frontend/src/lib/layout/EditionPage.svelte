@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import Colophon from './Colophon.svelte';
 	import { orderClass } from './columns';
+	import QuietNotice from './QuietNotice.svelte';
 	import EndOfEdition from './EndOfEdition.svelte';
 	import { estimateSheetHeight } from './estimate';
 	import { formatShortDate, formatWeekday } from './format';
@@ -223,6 +224,16 @@
 			</details>
 		</span>
 	</nav>
+
+	<!--
+		Quiet sections, on screen only: they spent no paper, so the note that
+		they were quiet must not spend any either (TASK-DK0102).
+	-->
+	{#if edition.quietSections?.length}
+		<div class="mx-auto max-w-[720px] px-3 pt-6 print:hidden">
+			<QuietNotice quiet={edition.quietSections} />
+		</div>
+	{/if}
 
 	<!--
 		Two page columns on a wide screen, each page under the shorter column.

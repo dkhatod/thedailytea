@@ -9,6 +9,7 @@ const settings: SourceSettings = {
 	name: 'The Signal',
 	plugin_id: 'newsletter',
 	tags: ['tech'],
+	channels: ['tech'],
 	health: 'ok',
 	config: { url: 'https://signal.example.com/rss.xml', include_images: false },
 	secrets: { api_key: { set: true } },

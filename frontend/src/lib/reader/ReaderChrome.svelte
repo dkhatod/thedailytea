@@ -9,6 +9,7 @@
 	 */
 	import type { EditionPageData } from '../layout/types';
 	import EditionPage from '../layout/EditionPage.svelte';
+	import QuietNotice from '../layout/QuietNotice.svelte';
 
 	interface Props {
 		edgeHint: string | null;
@@ -27,6 +28,12 @@
 
 {#if flash}
 	<p class="flash" role="status">{flash}</p>
+{/if}
+
+{#if data.edition.quietSections?.length}
+	<div class="quiet" role="status">
+		<QuietNotice quiet={data.edition.quietSections} />
+	</div>
 {/if}
 
 <p class="help" aria-hidden="true">{help}</p>
@@ -74,6 +81,22 @@
 		font-size: 11px;
 		pointer-events: none;
 	}
+	/* Where the paper had nothing: a note beside it, never on it. */
+	.quiet {
+		position: fixed;
+		top: 76px;
+		left: 50%;
+		z-index: 44;
+		width: min(420px, calc(100vw - 32px));
+		padding: 10px 14px;
+		transform: translateX(-50%);
+		border: 1px solid rgb(255 255 255 / 0.12);
+		border-radius: 10px;
+		background: rgb(24 21 17 / 0.92);
+		color: #f2e8d4;
+		backdrop-filter: blur(14px);
+		pointer-events: none;
+	}
 	/* Fixed, not absolute: the help line sits beside the paper, not in it. */
 	.help {
 		position: fixed;
@@ -99,6 +122,7 @@
 		}
 	}
 	@media print {
+		.quiet,
 		.flash,
 		.edge-hint,
 		.help {
