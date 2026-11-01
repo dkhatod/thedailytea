@@ -74,6 +74,13 @@ engine makes from it each morning.
 A source has an alias, tags, and a priority (reserved, not used by the MVP
 composer). Tags are the vocabulary the sections select with.
 
+A reader names a tag a **channel** and assigns it to sources on the sources
+page, one source or many at once (`PUT /v1/sources/{id}/tags`,
+`PUT /v1/sources/tags`; TASK-DK0102). The reader never types raw tag syntax in
+a section: a section offers the paper's channel names as a list. Channels are
+the routing primitive that survives thousands of sources, because a new source
+costs one classification instead of a per-section decision.
+
 A source also carries its **display preference** for media: `thumbnail` or
 `text`. This is a property of the channel, not of the story, so two blocks
 drawing from one source can never disagree. It is frozen into the edition's
@@ -93,6 +100,18 @@ selection rule.
 | `selection` | `tags`, `types`, `window`, `rank`, `repeat` |
 | `pages` | a fixed count, or `"dynamic"` for the last section only |
 | `blocks` | ordered list; order is priority (§3.3) |
+
+A section routes in two layers: by **channel** (its `feed.tags`), and by a
+**pinned alias** (`feed.aliases`) as the exception. A pin wins over a channel,
+and a section that names neither takes every source. The editor leads with
+channels and folds the source list behind "Individual sources", because a flat
+list is the control that stops working at scale.
+
+The editor also shows **coverage**: how many sources each section reaches, and
+which sources no section selects. At scale the failure mode is silence — a
+source nothing selects never prints — so the count is a promise, not decoration.
+Auto-placement by the content itself (a ranker that decides routing) is a later
+task; it must carry structured reasons like every other ranker (§7).
 
 **The stored form is flat.** A section carries `feed: {aliases, tags, types}`,
 `window`, `rank`, `cap`, `repeat` and `empty` as top-level keys; a block
@@ -348,6 +367,13 @@ mid-sentence.
   never needs a continuation page.
 
 ## 9. Overflow: cut by name
+
+### 9.1 Quiet sections
+
+A section with no items prints no band and no page: paper and ink are for news.
+Quiet is therefore reported on screen instead, in the section's own `empty`
+copy (`EditionDetailResponse.quiet_sections`; TASK-DK0102), so quiet never looks
+like broken.
 
 The paper is finite: `EDITION_PAGES_MAX = 24` (ADR-0019, restated by ADR-0032).
 When an item finds no page, it is **cut for space, and the cut says which**:

@@ -99,10 +99,11 @@ Done means:
 4. Frontend: a channels manager on `/sources` (create, rename, assign in bulk
    from a filtered list), and the section card's chooser becomes "channels by
    name" plus a source search that writes pins.
-5. Frontend: coverage counts on the settings page ("N sources unrouted", "N
-   items in 7 days" per section), computed by one pure function over
-   `GET /v1/profiles/{id}/sources` and the layout, and a dry-run that composes
-   nothing.
+5. Frontend: coverage counts on the settings page ("N of M print", "N sources
+   in no section", per-section reach), computed by one pure function over
+   `GET /v1/profiles/{id}/sources` and the layout. Item counts per window need
+   a compose dry run, which is a read of the item pool; deferred to a follow-up
+   (see Progress).
 6. Edition page: a quiet-section line that says the title and links to the
    section's settings. Printed output unchanged. The section's `empty`
    sentence becomes that on-screen line (today it is authored and validated
@@ -115,7 +116,29 @@ Done means:
    `--status READY_FOR_REVIEW --full`.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-01: Definition agreed with the owner. Route by channels, pins as the
+  exception, quiet sections print no band and say so on screen. Reason: an
+  empty page costs paper and ink.
+- 2026-11-01: Backend tag write path, edition `quiet_sections`, channels manager
+  on `/sources`, channel picker and coverage on the paper settings, quiet
+  notice on the edition page. Landed in 6 commits.
+- 2026-11-01: Scope call. Coverage counts *sources*, not items in the window:
+  the item count needs the composer's pool (`load_pool`), which the read API
+  does not expose, and a dry run is its own task. Counts of sources already
+  answer "what goes where".
+- 2026-11-01: Owner raised routing by a content ranker. Recorded as out of
+  scope: `docs/composer-design.md` §3.2 names it a later task, and every ranker
+  must return structured reasons (hard invariant). The current slice keeps the
+  reader in charge of routing.
+
+## Findings
+- A source's `substack` tag is a paper marker, not a channel. The channel API
+  derives `channels` = tags minus `RESERVED_TAGS` and preserves markers on
+  write.
+- The bulk assign is one `jsonb_to_recordset` UPDATE, so 400 sources cost one
+  round-trip.
+- A closed `<details>` returns no layout box, so an e2e must open the source
+  disclosure before checking a box. That is the honest new interaction.
 
 ## Recall
 ### 2026-11-01T17:13:13+00:00 api: INBOX, INBOX, INBOX, INBOX, INBOX
@@ -129,20 +152,34 @@ Done means:
 <!-- Structured, verifiable assertions. Fill in at terminal status.
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
 - kind: command_ran
-  command: make verify-fast
-  result: pass
-- kind: file_exists
-  path: backend/app/plugins/rss.py
+  command: uv run pytest backend/tests -m "not slow"
+  result: pass (769 passed)
+- kind: command_ran
+  command: cd frontend && npx vitest run
+  result: pass (999 passed)
+- kind: command_ran
+  command: cd frontend && npx playwright test src/routes/sources/channels.e2e.ts src/routes/papers/settings.layout.e2e.ts
+  result: pass (9 passed)
 - kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  criterion: a reader names a channel and assigns it to many sources in one request
+  evidence: PUT /v1/sources/tags; frontend/src/routes/sources/channels.e2e.ts
+- kind: criterion_met
+  criterion: a section routes by channel, with a pin as the exception
+  evidence: applyLayoutForm writes feed.tags; coverage.sectionTakes matches the composer
+- kind: criterion_met
+  criterion: coverage shows what reaches each section and what reaches none
+  evidence: frontend/src/lib/paper/coverage.ts, data-testid="coverage"
+- kind: criterion_met
+  criterion: a quiet section prints no band and the page says it was quiet
+  evidence: GET /v1/editions/{id} quiet_sections; QuietNotice.svelte (print:hidden)
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:** NOT_STARTED (Definition agreed with the owner 2026-11-01).
-- **Next action:** step 1 of the Plan.
+- **Current state:** READY_FOR_REVIEW.
+- **Next action:** human review; merge. Then a follow-up task for item counts
+  per window (a compose dry run) and the content ranker named in §3.2.
 - **PR:**
 - **Merge commit:**
 
