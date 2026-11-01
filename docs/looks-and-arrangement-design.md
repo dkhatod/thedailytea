@@ -504,6 +504,14 @@ window, rank reason, `presented_as`, `arranged`. It reads only stored reasons.
   adapter changes. `edition_items` stays append-only.
 - **API.** `EditionItem` gains `look` and `facets`. The OpenAPI document and
   the generated client change (`--full` gate).
+  - **Order of work (T2, shipped).** `facets` is derived **on read** from the
+    stored version, so every edition has it, including one composed before the
+    field existed. Freezing it on the placement is T3; the read path then
+    prefers the frozen copy. Deriving only at compose time would have left old
+    editions without facets and forced a second adapter in the frontend.
+  - `look` reaches the API in T3, with the new looks. A resolved look now
+    would send an authored brief to the type default and an event to `agenda`,
+    which has no component yet, so the page would change.
 - **Versioning.** `COMPOSER_VERSION` goes from 7 to 8 when the first new look
   ships (T3); the solver (T6) is version 9. Editions keep the version they were
   composed with.

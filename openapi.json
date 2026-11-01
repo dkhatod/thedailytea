@@ -4200,15 +4200,144 @@
               }
             ],
             "title": "Display"
+          },
+          "facets": {
+            "$ref": "#/components/schemas/FacetView"
           }
         },
         "type": "object",
         "required": [
           "section_key",
           "position",
-          "reasons"
+          "reasons",
+          "facets"
         ],
         "title": "EditionItemEntry"
+      },
+      "FacetArt": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "aspect": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Aspect"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "aspect"
+        ],
+        "title": "FacetArt",
+        "description": "A picture and the box it reserves, as `[width, height]`."
+      },
+      "FacetView": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "art": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FacetArt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "when": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When"
+          },
+          "when_kind": {
+            "type": "string",
+            "title": "When Kind",
+            "default": "published"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "badge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Badge"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "FacetView",
+        "description": "The one typed view of an item a look draws (ADR-0039, design \u00a74.1)."
       },
       "FetchNowResponse": {
         "properties": {

@@ -24,7 +24,7 @@ The generic adapter reads the documented plugin conventions (`subtitle`,
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
 
@@ -235,10 +235,21 @@ def facets_of(
     item_type: str,
     title: str | None,
     payload: Mapping[str, object],
+    *,
+    published_at: datetime | None = None,
 ) -> Facets:
-    """The one view of one item. No I/O, no clock, and never an exception."""
+    """The one view of one item. No I/O, no clock, and never an exception.
+
+    `published_at` is the envelope's own time (the `item_versions` column),
+    which the read API has and the payload need not. It can complete a missing
+    *publication* time; it never supplies a start, so an event without
+    `starts_at` stays undated instead of printing its fetch time as a start.
+    """
     adapter = _ADAPTERS.get(item_type)
-    return adapter(title, payload) if adapter is not None else _generic(title, item_type, payload)
+    facets = adapter(title, payload) if adapter is not None else _generic(title, item_type, payload)
+    if facets.when is None and facets.when_kind == "published" and published_at is not None:
+        return replace(facets, when=published_at)
+    return facets
 
 
 __all__ = ["DEFAULT_ASPECT", "Art", "Facets", "WhenKind", "facets_of"]

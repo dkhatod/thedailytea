@@ -22,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
+from app.composition.facets import facets_of
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.schemas.editions import (
@@ -31,11 +32,40 @@ from app.schemas.editions import (
     EditionItemEntry,
     EditionListResponse,
     EditionSummary,
+    FacetArt,
+    FacetView,
     JobStatusResponse,
 )
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
 from app.services.jobs import enqueue_compose
+
+
+def _facets_of(
+    item_type: object,
+    title: object,
+    payload: Mapping[str, object],
+    published_at: datetime | None,
+) -> FacetView:
+    """The item's one typed view, derived from the stored version on read."""
+    view = facets_of(
+        item_type if isinstance(item_type, str) and item_type else "article",
+        title if isinstance(title, str) else None,
+        payload,
+        published_at=published_at,
+    )
+    return FacetView(
+        title=view.title,
+        subtitle=view.subtitle,
+        art=FacetArt(url=view.art.url, aspect=view.art.aspect) if view.art else None,
+        when=view.when,
+        when_kind=view.when_kind,
+        duration_s=view.duration_s,
+        place=view.place,
+        badge=view.badge,
+        summary=view.summary,
+    )
+
 
 router = APIRouter(prefix="/v1", tags=["editions"], dependencies=[Depends(require_same_origin)])
 
@@ -233,6 +263,7 @@ async def get_edition(
             block_end=r["block_end"],
             lines=r["lines"],
             display=r["display"] if isinstance(r["display"], dict) else None,
+            facets=_facets_of(r["type"], r["title"], payload, r["published_at"]),
         )
         entry.item_id = str(r["item_id"]) if r["item_id"] else None
         entry.item_version_id = str(r["item_version_id"]) if r["item_version_id"] else None

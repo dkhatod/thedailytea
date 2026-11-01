@@ -1050,6 +1050,46 @@ export interface components {
             display?: {
                 [key: string]: unknown;
             } | null;
+            facets: components["schemas"]["FacetView"];
+        };
+        /**
+         * FacetArt
+         * @description A picture and the box it reserves, as `[width, height]`.
+         */
+        FacetArt: {
+            /** Url */
+            url: string;
+            /** Aspect */
+            aspect: [
+                number,
+                number
+            ];
+        };
+        /**
+         * FacetView
+         * @description The one typed view of an item a look draws (ADR-0039, design §4.1).
+         */
+        FacetView: {
+            /** Title */
+            title: string;
+            /** Subtitle */
+            subtitle?: string | null;
+            art?: components["schemas"]["FacetArt"] | null;
+            /** When */
+            when?: string | null;
+            /**
+             * When Kind
+             * @default published
+             */
+            when_kind: string;
+            /** Duration S */
+            duration_s?: number | null;
+            /** Place */
+            place?: string | null;
+            /** Badge */
+            badge?: string | null;
+            /** Summary */
+            summary?: string | null;
         };
         /** FetchNowResponse */
         FetchNowResponse: {

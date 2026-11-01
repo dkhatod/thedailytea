@@ -172,6 +172,8 @@ export interface EditionItem {
   display?: ItemDisplay;
   /** Where the composer put this item. Absent before schema 3 (see `Placement`). */
   placement?: Placement;
+  /** Derived on read (TASK-DK0092); sample data may omit it. */
+  facets?: Facets;
   /** The item version, which is what a margin mark is anchored to (ADR-0014). */
   itemVersionId?: string;
   /** The item the row shows; keeping the whole article attaches by this id. */
@@ -235,6 +237,29 @@ export type BodyBlock =
   | { kind: "list"; ordered: boolean; items: string[] }
   | { kind: "quote"; text: string }
   | { kind: "code"; text: string };
+
+/** A picture and the box it reserves, as `[width, height]` (ADR-0039 §4.1). */
+export interface FacetArt {
+  url: string;
+  aspect: [number, number];
+}
+
+/**
+ * The one typed view of an item a look draws. Every string is a stored field,
+ * so a look never reads a type payload and never invents text.
+ */
+export interface Facets {
+  title: string;
+  subtitle?: string;
+  art?: FacetArt;
+  /** ISO 8601 with an offset; the item's own time axis. */
+  when?: string;
+  whenKind: 'published' | 'starts' | 'airs';
+  durationS?: number;
+  place?: string;
+  badge?: string;
+  summary?: string;
+}
 
 export interface ItemImage {
   url?: string;

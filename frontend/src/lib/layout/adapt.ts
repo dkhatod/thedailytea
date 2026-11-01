@@ -19,6 +19,8 @@ import type {
   Edition,
   EditionItem,
   EditionLink,
+  FacetArt,
+  Facets,
   FrozenLayout,
   ItemDisplay,
   ItemImage,
@@ -187,6 +189,32 @@ export function imageFrom(
   return { url, alt: text(raw.alt) ?? title ?? "Photograph" };
 }
 
+function facetArt(raw: unknown): FacetArt | undefined {
+  if (!isRecord(raw)) return undefined;
+  const url = text(raw.url);
+  if (!url) return undefined;
+  const aspect = Array.isArray(raw.aspect) ? raw.aspect : [];
+  const [wide, tall] = aspect.map((one) => (typeof one === "number" ? one : 0));
+  return { url, aspect: wide && tall ? [wide, tall] : [16, 9] };
+}
+
+/** `facets` as the API sends them, or undefined on an older read. */
+export function facetsFrom(raw: unknown): Facets | undefined {
+  if (!isRecord(raw)) return undefined;
+  const whenKind = text(raw.when_kind);
+  return {
+    title: text(raw.title) ?? "",
+    subtitle: text(raw.subtitle) ?? undefined,
+    art: facetArt(raw.art),
+    when: text(raw.when) ?? undefined,
+    whenKind: whenKind === "starts" || whenKind === "airs" ? whenKind : "published",
+    durationS: typeof raw.duration_s === "number" ? raw.duration_s : undefined,
+    place: text(raw.place) ?? undefined,
+    badge: text(raw.badge) ?? undefined,
+    summary: text(raw.summary) ?? undefined,
+  };
+}
+
 export function toEdition(
   detail: EditionDetailDto,
   options: AdaptOptions = {},
@@ -210,6 +238,7 @@ export function toEdition(
       body: blocksFrom(entry.body),
       image: imageFrom(entry.image, entry.title),
       reasons,
+      facets: facetsFrom(entry.facets),
       itemVersionId: text(entry.item_version_id) ?? undefined,
       itemId: text(entry.item_id) ?? undefined,
       display: displayFrom(entry.display),

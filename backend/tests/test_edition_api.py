@@ -285,6 +285,39 @@ async def test_get_edition_returns_reading_fields(
     assert datetime.fromisoformat(item["published_at"]) == NOW - timedelta(hours=1)
 
 
+async def test_get_edition_returns_facets(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The reader draws one typed view, derived on read (ADR-0039 §4)."""
+    user = await make_user(session)
+    profile = await _paper_with_item(
+        session,
+        user,
+        payload={
+            "summary": "Preview.",
+            "author": "Ada",
+            "image": {"url": "https://img.test/1.png"},
+        },
+    )
+    await _auth_cookie(client, session, user)
+    edition = await _compose_now(session, profile, user)
+
+    response = await client.get(f"/v1/editions/{edition}")
+    assert response.status_code == 200, response.text
+    (item,) = response.json()["items"]
+    facets = item["facets"]
+    assert facets["title"] == "One"
+    assert facets["subtitle"] == "Ada"
+    assert facets["summary"] == "Preview."
+    # `rss` writes no width or height, so the type supplies the box.
+    assert facets["art"] == {"url": "https://img.test/1.png", "aspect": [16, 9]}
+    # The payload carries no publication time; the envelope's column does.
+    assert datetime.fromisoformat(facets["when"]) == NOW - timedelta(hours=1)
+    assert facets["when_kind"] == "published"
+    assert facets["badge"] is None
+    assert facets["duration_s"] is None
+
+
 async def test_get_edition_returns_identity_fields(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

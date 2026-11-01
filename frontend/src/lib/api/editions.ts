@@ -40,6 +40,8 @@ export interface EditionItemEntryDto {
 	author?: string | null;
 	/** `payload.image`: `{url, alt?}`. */
 	image?: Record<string, unknown> | null;
+	/** The item's one typed view (ADR-0039 §4); `facetsFrom` validates it. */
+	facets?: Record<string, unknown> | null;
 	/** The version a mark in the margin is anchored to (ADR-0014). */
 	item_version_id?: string | null;
 	/** The item itself; keeping the whole article attaches by this id. */

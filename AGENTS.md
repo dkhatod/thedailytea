@@ -15,7 +15,7 @@ consistent terms.
 - Think before coding. State assumptions explicitly — If uncertain, ask rather than guess
 - Present multiple interpretations — Don't pick silently when ambiguity exists
 - Push back when warranted — If a simpler approach exists, say so
-- Stop when confused — Name what's unclear and ask for clarification
+- Be proactive, ask clarifying questions.
 
 ## Work with the owner
 

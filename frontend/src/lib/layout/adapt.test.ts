@@ -7,7 +7,8 @@ import {
 	localDateOf,
 	neighbours,
 	sourceNameFor,
-	toEdition
+	toEdition,
+	facetsFrom
 } from './adapt';
 
 const DETAIL: EditionDetailDto = {
@@ -353,5 +354,45 @@ describe('the frozen page reaches the reader', () => {
 		expect(edition.geometry).toBeUndefined();
 		expect(edition.pageCount).toBeUndefined();
 		expect(edition.items[0].placement).toBeUndefined();
+	});
+});
+
+describe('facetsFrom', () => {
+	it('maps the API view to the page shape', () => {
+		expect(
+			facetsFrom({
+				title: 'Autumn lecture',
+				place: 'The Old Hall',
+				when: '2026-11-14T19:30:00+00:00',
+				when_kind: 'starts',
+				duration_s: 90,
+				art: { url: 'https://img.test/a.png', aspect: [4, 3] }
+			})
+		).toEqual({
+			title: 'Autumn lecture',
+			subtitle: undefined,
+			art: { url: 'https://img.test/a.png', aspect: [4, 3] },
+			when: '2026-11-14T19:30:00+00:00',
+			whenKind: 'starts',
+			durationS: 90,
+			place: 'The Old Hall',
+			badge: undefined,
+			summary: undefined
+		});
+	});
+
+	it('stands a bad aspect and an unknown time kind back to the default', () => {
+		const facets = facetsFrom({
+			title: 'x',
+			when_kind: 'sometime',
+			art: { url: 'https://img.test/a.png', aspect: ['wide', 9] }
+		});
+		expect(facets?.whenKind).toBe('published');
+		expect(facets?.art?.aspect).toEqual([16, 9]);
+	});
+
+	it('is undefined when the API sends none', () => {
+		expect(facetsFrom(null)).toBeUndefined();
+		expect(facetsFrom({ art: { url: '' } })?.art).toBeUndefined();
 	});
 });

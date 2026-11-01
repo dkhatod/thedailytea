@@ -3,18 +3,22 @@
 	import Blocks from './Blocks.svelte';
 	import Label from './Label.svelte';
 	import Media from './Media.svelte';
+	import { facetsOf } from '../looks/facets';
 	import type { ItemProps } from './props';
 
 	// A still and the write-up. Nothing plays and nothing links out.
 	let { item, span = 1 }: ItemProps = $props();
 
+	const facets = $derived(facetsOf(item));
 	const still = $derived(
-		item.image ?? {
-			alt: item.durationMinutes ? `Video · ${item.durationMinutes} min` : 'Video'
-		}
+		facets.art
+			? { url: facets.art.url, alt: item.image?.alt ?? facets.title }
+			: {
+					alt: item.durationMinutes ? `Video · ${item.durationMinutes} min` : 'Video'
+				}
 	);
 	const blocks = $derived(
-		item.body ?? (item.summary ? [{ kind: 'paragraph' as const, text: item.summary }] : [])
+		item.body ?? (facets.summary ? [{ kind: 'paragraph' as const, text: facets.summary }] : [])
 	);
 </script>
 
@@ -23,7 +27,7 @@
 	<Label {item} />
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (a headline is the keyboard handle for its article) -->
 <h3 class="story-headline font-headline mt-1 text-[24px] leading-[1.12] font-bold" tabindex="0">
-		{item.title ?? 'Untitled'}
+		{facets.title || 'Untitled'}
 	</h3>
 	{#if blocks.length > 0}
 		<div

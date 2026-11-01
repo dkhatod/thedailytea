@@ -32,6 +32,29 @@ class EditionListResponse(BaseModel):
     next_cursor: str | None = None
 
 
+class FacetArt(BaseModel):
+    """A picture and the box it reserves, as `[width, height]`."""
+
+    url: str
+    aspect: tuple[int, int]
+
+
+class FacetView(BaseModel):
+    """The one typed view of an item a look draws (ADR-0039, design §4.1)."""
+
+    title: str
+    subtitle: str | None = None
+    art: FacetArt | None = None
+    # The item's time axis: `published` for a publication, `starts` for an
+    # event. Null when the item carries no usable instant.
+    when: datetime | None = None
+    when_kind: str = "published"
+    duration_s: int | None = None
+    place: str | None = None
+    badge: str | None = None
+    summary: str | None = None
+
+
 class EditionItemEntry(BaseModel):
     section_key: str
     position: int
@@ -69,6 +92,9 @@ class EditionItemEntry(BaseModel):
     # What the reading unit prints when the composer bounded it: a brief's
     # clipped headline and text (`brief`), or a cut story's foot (`truncated`).
     display: dict[str, object] | None = None
+    # Derived on read from the stored version, so every edition has it. T3
+    # freezes it on the placement; this field then reads the frozen copy.
+    facets: FacetView
 
 
 class QuietSection(BaseModel):
