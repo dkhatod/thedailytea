@@ -47,12 +47,15 @@ async def _paper(
     user_id: uuid.UUID,
     aliases: list[str] | None = None,
     layout: dict | None = None,
+    tags: dict[str, tuple[str, ...]] | None = None,
 ) -> tuple[uuid.UUID, dict[str, uuid.UUID]]:
     """A profile plus one enabled source per alias. Returns (profile_id, {alias: source_id})."""
     profile = await seed_profile(session, user_id=user_id, layout=layout)
     sources: dict[str, uuid.UUID] = {}
     for alias in aliases or ["alpha"]:
-        source_id = await seed_source(session, user_id=user_id, alias=alias)
+        source_id = await seed_source(
+            session, user_id=user_id, alias=alias, tags=(tags or {}).get(alias, ())
+        )
         await link_source(
             session, user_id=user_id, profile_id=profile, source_id=source_id, alias=alias
         )
@@ -761,3 +764,117 @@ async def test_an_upcoming_event_is_still_selectable_a_week_later(
         now=datetime.now(tz=UTC),
     )
     assert [c.title for c in pool] == ["Upcoming event"]
+
+
+# --- Feed matching (TASK-DK0096; design §2 finding 3) -----------------------
+
+_KINDS = (
+    "SELECT v.type FROM edition_items e JOIN item_versions v ON v.id = e.item_version_id"
+    " WHERE e.edition_id = :id ORDER BY e.section_key, e.position"
+)
+
+
+async def test_feed_types_keeps_a_video_out_of_the_front_page(
+    session: AsyncSession,
+) -> None:
+    """The preset writes `feed.types: ["article"]`; before the fix every kind
+    of item reached the front page (capture b75c22a0, finding 3)."""
+    from app.core.papers import layout_preset
+
+    user = await make_user(session)
+    profile, sources = await _paper(
+        session, user_id=user, aliases=["alpha"], layout=layout_preset("front_page")
+    )
+    for external_id, kind in (("a1", "article"), ("v1", "video")):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["alpha"],
+            external_id=external_id,
+            title=f"Alpha {kind}",
+            url=f"https://a.example/{external_id}",
+            published_at=NOW - timedelta(hours=1),
+            item_type=kind,
+        )
+    edition = await _compose(session, profile)
+
+    kinds = await _rows(session, _KINDS, id=edition)
+    assert [row["type"] for row in kinds] == ["article"]
+
+
+async def test_feed_tags_route_a_source_to_a_section(session: AsyncSession) -> None:
+    """A tag matches the source's own tags, so a reader can route a source."""
+    layout = {
+        "schema": 3,
+        "name": "Tagged",
+        "sections": [
+            {
+                "key": "tech",
+                "title": "Tech",
+                "span": 12,
+                "style": "list",
+                "feed": {"tags": ["tech"]},
+                "window": "24h",
+                "rank": "newest_first",
+            }
+        ],
+    }
+    user = await make_user(session)
+    profile, sources = await _paper(
+        session,
+        user_id=user,
+        aliases=["alpha", "beta"],
+        layout=layout,
+        tags={"alpha": ("tech",)},
+    )
+    for alias in ("alpha", "beta"):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources[alias],
+            external_id=f"{alias}-1",
+            title=f"{alias} one",
+            url=f"https://{alias}.example/1",
+            published_at=NOW - timedelta(hours=1),
+        )
+    edition = await _compose(session, profile)
+
+    aliases = await _rows(
+        session,
+        "SELECT s.name FROM edition_items e"
+        " JOIN item_versions v ON v.id = e.item_version_id"
+        " JOIN items i ON i.id = v.item_id"
+        " JOIN sources s ON s.id = i.source_id"
+        " WHERE e.edition_id = :id",
+        id=edition,
+    )
+    assert [row["name"] for row in aliases] == ["alpha"]
+
+
+async def test_the_front_page_preset_still_fills(session: AsyncSession) -> None:
+    """The golden: the default layout prints the default paper's items."""
+    from app.core.papers import layout_preset
+
+    user = await make_user(session)
+    profile, sources = await _paper(
+        session, user_id=user, aliases=["alpha"], layout=layout_preset("front_page")
+    )
+    for index in (1, 2):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["alpha"],
+            external_id=f"a{index}",
+            title=f"Alpha {index}",
+            url=f"https://a.example/{index}",
+            published_at=NOW - timedelta(hours=index),
+        )
+    edition = await _compose(session, profile)
+
+    rows = await _rows(
+        session,
+        "SELECT section_key FROM edition_items WHERE edition_id = :id",
+        id=edition,
+    )
+    front = [row for row in rows if row["section_key"] == "front"]
+    assert len(front) == 2

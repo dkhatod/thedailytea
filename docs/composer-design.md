@@ -97,9 +97,9 @@ selection rule.
 **The stored form is flat.** A section carries `feed: {aliases, tags, types}`,
 `window`, `rank`, `cap`, `repeat` and `empty` as top-level keys; a block
 carries them under `selection`. A block with no `selection` inherits the
-section's. The reader also accepts the older top-level `tags` and `types`
-(`services/compose._selection_as_section`), so an existing layout keeps
-working. Writers emit the flat form with `feed`.
+section's. The reader also accepts the older top-level `aliases`, `tags` and
+`types` (`services/compose._feed_of`), so an existing layout keeps working.
+Writers emit the flat form with `feed`.
 
 Sections appear in the paper in the user's order. Letters (A, B, C…) are
 assigned at compose time from that order and frozen into the edition.

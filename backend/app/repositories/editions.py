@@ -37,6 +37,10 @@ class Source:
     name: str
     alias: str
     priority: int
+    # The source's own tags, which a section's `feed.tags` matches. They are
+    # configuration, not the name: a section routes a source by what it is,
+    # never by the letters of what it is called.
+    tags: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -98,7 +102,7 @@ class EditionReadRepo:
     async def load_sources(self, *, profile_id: uuid.UUID, user_id: uuid.UUID) -> list[Source]:
         rows = await self._session.execute(
             text(
-                "SELECT ps.source_id, s.name, ps.alias, ps.priority"
+                "SELECT ps.source_id, s.name, ps.alias, ps.priority, s.tags"
                 " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
                 " WHERE ps.profile_id = :p AND s.user_id = :u"
                 "   AND s.enabled AND s.archived_at IS NULL AND NOT ps.muted"
@@ -112,6 +116,7 @@ class EditionReadRepo:
                 name=r["name"],
                 alias=r["alias"],
                 priority=r["priority"],
+                tags=tuple(r["tags"] or ()),
             )
             for r in rows.mappings()
         ]

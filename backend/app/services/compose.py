@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import cast
 
@@ -91,6 +92,47 @@ def _image_url(value: object) -> str | None:
     if not isinstance(value, Mapping):
         return None
     return _text_or_none(value.get("url"))
+
+
+@dataclass(frozen=True, slots=True)
+class Feed:
+    """What a section or block takes: source aliases, source tags, item kinds."""
+
+    aliases: frozenset[str]
+    tags: frozenset[str]
+    types: frozenset[str]
+
+    @property
+    def all_sources(self) -> bool:
+        """No source is named, so every linked source is in."""
+        return not self.aliases and not self.tags
+
+
+def _names(*values: object) -> frozenset[str]:
+    """The strings in the given values. A bare string counts as one."""
+    names: set[str] = set()
+    for value in values:
+        if isinstance(value, str):
+            names.add(value)
+        elif isinstance(value, Sequence):
+            names.update(v for v in value if isinstance(v, str))
+    return frozenset(names)
+
+
+def _feed_of(section: Mapping[str, object]) -> Feed:
+    """Read one selection rule from either stored shape (design §3.2).
+
+    Writers emit `feed: {aliases, tags, types}`; older layouts and block
+    `selection` maps carry the same keys at the top level. Both shapes are
+    read here, so one matcher serves a section and a block.
+    """
+    feed = section.get("feed")
+    nested = feed if isinstance(feed, Mapping) else {}
+    return Feed(
+        aliases=_names(nested.get("aliases"), section.get("aliases")),
+        tags=_names(nested.get("tags"), section.get("tags")),
+        types=_names(nested.get("types"), section.get("types")),
+    )
 
 
 def _local_date(now: datetime, schedule: dict) -> date:
@@ -559,50 +601,30 @@ class ComposeService:
     def _selection_accepts(
         cls, selection: Mapping[str, object], cand: PoolCandidate, sources: list[Source]
     ) -> bool:
-        return bool(cls._feed_match([cand], cls._selection_as_section(selection), sources))
-
-    @staticmethod
-    def _selection_as_section(selection: Mapping[str, object]) -> dict:
-        """A block's selection uses the same vocabulary as a section's.
-
-        Schema 3 writes `tags` and `types` at the top level; the matcher reads
-        them under `feed`. Normalising here keeps one matcher, not two.
-        """
-        feed = selection.get("feed")
-        if isinstance(feed, Mapping):
-            return {"feed": dict(feed), "types": selection.get("types")}
-        if "aliases" in selection or "tags" in selection:
-            return {
-                "feed": {"aliases": selection.get("aliases"), "tags": selection.get("tags")},
-                "types": selection.get("types"),
-            }
-        return dict(selection)
+        return bool(cls._feed_match([cand], selection, sources))
 
     @staticmethod
     def _feed_match(
-        pool: list[PoolCandidate], section: dict, sources: list[Source]
+        pool: list[PoolCandidate], section: Mapping[str, object], sources: list[Source]
     ) -> list[PoolCandidate]:
-        """Step 1: the section's aliases plus tags, or all linked sources."""
-        feed = section.get("feed") or {}
-        aliases = set(feed.get("aliases") or [])
-        tags = set(feed.get("tags") or [])
-        types = set(section.get("types") or [])
-        if not aliases and not tags:
+        """Step 1: the section's aliases plus tags, or all linked sources.
+
+        A section and a block's `selection` use the same vocabulary, written
+        either under `feed` (the canonical form) or at the top level (older
+        layouts). One normaliser reads both, so neither shape can drift.
+        """
+        feed = _feed_of(section)
+        if feed.all_sources:
             matched = list(pool)
         else:
-            by_alias = {s.alias: s for s in sources}
             wanted = {
-                cand.ref.source_alias
-                for cand in pool
-                if cand.ref.source_alias in aliases
-                or (
-                    cand.ref.source_alias in by_alias
-                    and bool(set(by_alias[cand.ref.source_alias].name) & tags)
-                )
+                s.alias
+                for s in sources
+                if s.alias in feed.aliases or not feed.tags.isdisjoint(s.tags)
             }
             matched = [cand for cand in pool if cand.ref.source_alias in wanted]
-        if types:
-            matched = [cand for cand in matched if cand.ref.kind in types]
+        if feed.types:
+            matched = [cand for cand in matched if cand.ref.kind in feed.types]
         return matched
 
     async def _insert_edition(

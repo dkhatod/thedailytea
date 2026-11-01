@@ -4,7 +4,7 @@ title: "Fix section matching by tag and type"
 owner: "Dhruv Khatod"
 branch: ""
 base: "2e91b710af4d737d344cea49e1fb4c0db19b0b3f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # first task of the programme (docs/composer-extensibility.md §10)
 created: "2026-11-01"
@@ -88,23 +88,52 @@ the probe that proved both bugs.
 
 ## Progress
 - 2026-11-01: task created from `docs/composer-extensibility.md` §2 and §10.
+- 2026-11-01: implemented. `editions.Source` now carries the source's own
+  `tags` from `load_sources` (one query, no new round-trip). `_feed_match` reads
+  one `Feed` normaliser (`_feed_of`): `feed.{aliases,tags,types}` and the older
+  top-level `{aliases,tags,types}` both work, and tags are compared with the
+  source's tags only. `_selection_as_section` is gone: a block's `selection`
+  goes through the same normaliser, so the two shapes cannot drift. The stale
+  function reference in `docs/composer-design.md` §3.2 is corrected.
 
 ## Recall
+### 2026-11-01T16:31:44+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
+### 2026-11-01T16:35:14+00:00 schema: INBOX, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0096` appends one `### ` line per domain. -->
 
 ## Artifacts
-- none yet
+- `backend/app/repositories/editions.py` — `Source.tags`; `load_sources` reads
+  `s.tags`.
+- `backend/app/services/compose.py` — `Feed`, `_names`, `_feed_of`; rewritten
+  `_feed_match`; `_selection_as_section` removed.
+- `backend/tests/test_compose_feed_match.py` — seven pure unit tests over the
+  matcher (no database).
+- `backend/tests/test_compose_service.py` — three integration tests
+  (`test_feed_types_keeps_a_video_out_of_the_front_page`,
+  `test_feed_tags_route_a_source_to_a_section`,
+  `test_the_front_page_preset_still_fills`).
+- `backend/tests/compose_fixtures.py` — `seed_source(tags=...)`,
+  `_paper(tags=...)`.
+- `docs/composer-design.md` §3.2 — the tolerant reader is `_feed_of`.
 
 ## Claims
-<!-- Fill at READY_FOR_REVIEW. Kinds: command_ran | file_exists | gate_passed | criterion_met -->
-- none yet
+- kind: command_ran | `uv run pytest backend/tests/test_compose_feed_match.py -q` → 7 passed.
+- kind: command_ran | `make verify-fast` → passed on this revision (831 passed, 6 skipped; svelte-check 0 errors).
+- kind: criterion_met | `feed.types: ["article"]` excludes a `video` candidate: unit `test_feed_types_filters_by_kind`, integration `test_feed_types_keeps_a_video_out_of_the_front_page`.
+- kind: criterion_met | `feed.tags: ["tech"]` matches a source tagged `tech` and not one whose name holds a `t`: unit `test_feed_tags_match_source_tags`, `test_one_letter_tag_does_not_match_a_name`.
+- kind: criterion_met | Older top-level shapes keep working: `test_older_top_level_shape_still_selects`, `test_a_block_selection_uses_the_same_vocabulary`.
+- kind: criterion_met | Empty feed takes every linked source: `test_empty_feed_takes_every_linked_source`.
+- kind: criterion_met | Golden compose still fills the front page: `test_the_front_page_preset_still_fills`.
+- kind: file_exists | `backend/tests/test_compose_feed_match.py`.
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:** not started
-- **Next action:** step 1 of the Plan
+- **Current state:** READY_FOR_REVIEW.
+- **Next action:** human review. No schema change: the seam touch on
+  `repositories/editions.py` reads an existing column. No reason code and no
+  ranker changed, so the reason-code appendix is untouched.
 - **PR:**
 - **Merge commit:**
 

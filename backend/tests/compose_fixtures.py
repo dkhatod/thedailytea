@@ -87,14 +87,15 @@ async def seed_source(
     user_id: uuid.UUID,
     alias: str,
     enabled: bool = True,
+    tags: Sequence[str] = (),
 ) -> uuid.UUID:
     config_hash = f"{alias}-{uuid.uuid4().hex}"
     row = await session.execute(
         text(
-            "INSERT INTO sources (user_id, plugin_id, name, config, enabled, config_hash)"
-            " VALUES (:u, 'test', :name, '{}'::jsonb, :e, :h) RETURNING id"
+            "INSERT INTO sources (user_id, plugin_id, name, config, enabled, config_hash, tags)"
+            " VALUES (:u, 'test', :name, '{}'::jsonb, :e, :h, :tags) RETURNING id"
         ),
-        {"u": user_id, "name": alias, "e": enabled, "h": config_hash},
+        {"u": user_id, "name": alias, "e": enabled, "h": config_hash, "tags": list(tags)},
     )
     await session.flush()
     return row.scalar_one()
