@@ -7,7 +7,6 @@
 		CONTENTS_LOOK,
 		DYNAMIC,
 		HEIGHT_CHOICES,
-		KINDS,
 		SIZED_LOOKS,
 		WIDTH_CHOICES,
 		WINDOWS,
@@ -242,18 +241,6 @@
 		)
 	);
 
-	function kindsOf(section: Section): string[] {
-		return section.feed?.types ?? [];
-	}
-
-	/** Every kind offered, plus any kind the saved feed already names. */
-	function kindChoices(section: Section): { value: string; label: string }[] {
-		const extra = kindsOf(section)
-			.filter((kind) => !KINDS.some((known) => known.value === kind))
-			.map((kind) => ({ value: kind, label: kind }));
-		return [...KINDS, ...extra];
-	}
-
 	function windowChoices(section: Section): { value: string; label: string }[] {
 		const current = section.window ?? '7d';
 		const extra = WINDOWS.some((one) => one.value === current)
@@ -396,12 +383,6 @@
 
 	function toggleDay(iso: number, on: boolean) {
 		days = on ? [...days, iso].sort((a, b) => a - b) : days.filter((one) => one !== iso);
-	}
-
-	function toggleKind(section: Section, kind: string, on: boolean) {
-		const current = new Set(kindsOf(section));
-		on ? current.add(kind) : current.delete(kind);
-		section.feed = { ...(section.feed ?? {}), types: [...current] };
 	}
 
 	function toggleSource(section: Section, alias: string, on: boolean) {
@@ -872,29 +853,6 @@
 						</div>
 						</details>
 					</div>
-
-					<fieldset class="prop flat kindsrow">
-						<span class="k">What prints</span>
-						<div class="kinds">
-							{#each kindChoices(section) as kind (kind.value)}
-								<label>
-									<input
-										type="checkbox"
-										name="sections.{index}.types"
-										value={kind.value}
-										checked={kindsOf(section).includes(kind.value)}
-										onchange={(event) =>
-											toggleKind(section, kind.value, event.currentTarget.checked)}
-										class="accent-(--pp-coffee)"
-									/>
-									{kind.label}
-								</label>
-							{/each}
-						</div>
-						<p class="hintrow" id="kinds-hint-{section.key}">
-							Nothing ticked prints every kind.
-						</p>
-					</fieldset>
 
 					{#if blocksOf(section).length}
 						<div>
@@ -1988,8 +1946,7 @@
 		white-space: nowrap;
 	}
 	/* A fieldset's legend is not a flex child, so the row wraps its contents. */
-	.prop.flat.tagrow,
-	.prop.flat.kindsrow {
+	.prop.flat.tagrow {
 		display: block;
 	}
 	.tagrow > .k {
@@ -2012,25 +1969,6 @@
 		text-decoration: underline;
 		text-underline-offset: 3px;
 		cursor: pointer;
-	}
-	.kinds {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.15rem 0.85rem;
-		font-family: var(--font-body);
-		font-size: 0.9rem;
-	}
-	.kinds label {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		cursor: pointer;
-	}
-	.kinds input {
-		width: 14px;
-		height: 14px;
-		margin: 0;
-		accent-color: var(--pp-coffee);
 	}
 	/* The block list hangs off the section's rows, so it wears no rule of its own. */
 	.blocks {

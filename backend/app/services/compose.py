@@ -139,11 +139,15 @@ def _image_url(value: object) -> str | None:
 
 @dataclass(frozen=True, slots=True)
 class Feed:
-    """What a section or block takes: source aliases, source tags, item kinds."""
+    """What a section or block takes: source aliases and source tags.
+
+    Kinds (`feed.types`: article, video, audio) are no longer a facet: a source
+    carries tags, and a tag routes an item, so a video reaches a section only
+    if its source is chosen. (A stored `types` key is ignored.)
+    """
 
     aliases: frozenset[str]
     tags: frozenset[str]
-    types: frozenset[str]
 
     @property
     def all_sources(self) -> bool:
@@ -165,7 +169,7 @@ def _names(*values: object) -> frozenset[str]:
 def _feed_of(section: Mapping[str, object]) -> Feed:
     """Read one selection rule from either stored shape (design §3.2).
 
-    Writers emit `feed: {aliases, tags, types}`; older layouts and block
+    Writers emit `feed: {aliases, tags}`; older layouts and block
     `selection` maps carry the same keys at the top level. Both shapes are
     read here, so one matcher serves a section and a block.
     """
@@ -179,7 +183,6 @@ def _feed_of(section: Mapping[str, object]) -> Feed:
             name.casefold()
             for name in _names(nested.get("tags"), section.get("tags"))
         ),
-        types=_names(nested.get("types"), section.get("types")),
     )
 
 
@@ -666,7 +669,11 @@ class ComposeService:
                     "col_span": placement.col_span,
                     "row_span": placement.row_span,
                     "block_key": placement.block_key,
-                    "role": placement.role,
+                    # The column carries the drawing role the schema allows
+                    # (main, filler, pull_quote), not the reading unit. A tile
+                    # is a main element of its block; its unit travels in
+                    # `display` (compose.walk).
+                    "role": "main" if placement.role == "tile" else placement.role,
                     "part": placement.part,
                     "parts": placement.parts,
                     "block_start": placement.block_start,
@@ -882,8 +889,6 @@ class ComposeService:
                 or not feed.tags.isdisjoint(tag.casefold() for tag in s.tags)
             }
             matched = [cand for cand in pool if cand.ref.source_alias in wanted]
-        if feed.types:
-            matched = [cand for cand in matched if cand.ref.kind in feed.types]
         return matched
 
     async def _header(

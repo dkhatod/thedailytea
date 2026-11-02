@@ -44,7 +44,7 @@ def test_an_authored_layout_with_blocks_and_a_dynamic_last_section_is_valid() ->
                 "key": "front",
                 "title": "The Front",
                 "pages": 2,
-                "feed": {"tags": ["news"], "types": ["article"]},
+                "feed": {"tags": ["news"]},
                 "window": "24h",
                 "rank": "source_priority",
                 "cap": 20,
@@ -52,7 +52,7 @@ def test_an_authored_layout_with_blocks_and_a_dynamic_last_section_is_valid() ->
                 "empty": "Nothing yet.",
                 "blocks": [
                     {"key": "lead", "max": 3},
-                    {"key": "watch", "selection": {"types": ["video"], "media": "video"}, "max": 6},
+                    {"key": "watch", "selection": {"media": "video"}, "max": 6},
                 ],
             },
             {"key": "wire", "title": "The Wire", "pages": "dynamic", "window": "7d"},
@@ -80,7 +80,7 @@ def test_an_unknown_key_is_refused_wherever_it_sits(where: str, field: str) -> N
         "section": section,
         "block": section["blocks"][0],
         "feed": section.setdefault("feed", {}),
-        "selection": section["blocks"][1].setdefault("selection", {"types": ["article"]}),
+        "selection": section["blocks"][1].setdefault("selection", {"tags": ["news"]}),
     }[where]
     target["colour"] = "red"
 
@@ -110,7 +110,7 @@ def test_the_fixed_page_budgets_may_not_promise_more_than_an_edition_prints() ->
         "key": "latest",
         "title": "Latest",
         "pages": 1,
-        "feed": {"types": ["article"]},
+        "feed": {"tags": ["news"]},
     }
     assert _errors(layout) == [{"field": "sections", "code": "out_of_range"}]
 
@@ -150,7 +150,7 @@ def test_a_block_max_must_be_in_range(maximum: object) -> None:
 
 def test_a_media_kind_outside_the_closed_set_is_refused() -> None:
     layout = _layout()
-    layout["sections"][0]["blocks"][1]["selection"] = {"types": ["video"], "media": "hologram"}
+    layout["sections"][0]["blocks"][1]["selection"] = {"tags": ["news"], "media": "hologram"}
     assert _errors(layout) == [
         {"field": "sections[0].blocks[1].selection.media", "code": "bad_value"}
     ]

@@ -3,7 +3,6 @@ import type { Block, Section } from './layout';
 import {
 	blockTitle,
 	describeArchive,
-	describeKinds,
 	describePages,
 	describeSources,
 	describeWindow,
@@ -17,7 +16,7 @@ function section(patch: Partial<Section> = {}): Section {
 		title: 'Front Page',
 		pages: 1,
 		window: '7d',
-		feed: { tags: [], aliases: [], types: [] },
+		feed: { tags: [], aliases: [] },
 		blocks: [{ key: 'lead', style: 'lead', max: 1 }],
 		...patch
 	} as Section;
@@ -26,23 +25,23 @@ function section(patch: Partial<Section> = {}): Section {
 describe('a section, in one sentence', () => {
 	it('says every source, the window, and that nothing is filtered', () => {
 		expect(summarizeSection(section(), { sources: 2 })).toBe(
-			'Prints all 2 sources from the last 7 days: every kind. Up to 1 page, in 1 block.'
+			'Prints all 2 sources from the last 7 days. Up to 1 page, in 1 block.'
 		);
 	});
 
-	it('names the tags it takes and the kinds it keeps', () => {
+	it('names the tags it takes', () => {
 		const one = section({
 			window: '24h',
-			feed: { tags: ['Tech', 'Local'], aliases: [], types: ['article'] }
+			feed: { tags: ['Tech', 'Local'], aliases: [] }
 		});
 		expect(summarizeSection(one, { sources: 3 })).toBe(
-			'Prints sources tagged “Tech” and “Local” from the last 24 hours: articles. Up to 1 page, in 1 block.'
+			'Prints sources tagged “Tech” and “Local” from the last 24 hours. Up to 1 page, in 1 block.'
 		);
 	});
 
 	it('adds pinned sources to the tag rule', () => {
 		const one = section({
-			feed: { tags: ['Tech'], aliases: ['a.feed', 'b.feed'], types: [] }
+			feed: { tags: ['Tech'], aliases: ['a.feed', 'b.feed'] }
 		});
 		expect(describeSources(one, { sources: 4 })).toBe('sources tagged “Tech”, plus 2 pinned');
 	});
@@ -57,7 +56,7 @@ describe('a section, in one sentence', () => {
 		});
 		expect(describePages(one)).toBe('as long as its items need');
 		expect(summarizeSection(one, { sources: 1 })).toBe(
-			'Prints 1 source from the last 7 days: every kind. As long as its items need, in 2 blocks.'
+			'Prints 1 source from the last 7 days. As long as its items need, in 2 blocks.'
 		);
 	});
 
@@ -72,9 +71,6 @@ describe('a section, in one sentence', () => {
 		expect(describeWindow(undefined)).toBe('the last 7 days');
 	});
 
-	it('says "every kind" when no kind is ticked', () => {
-		expect(describeKinds(section())).toBe('every kind');
-	});
 });
 
 describe('a block, in the reader’s words', () => {

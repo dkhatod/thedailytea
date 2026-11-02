@@ -38,8 +38,9 @@ def test_front_page_preset_is_named_and_returns_an_independent_layout() -> None:
     assert DEFAULT_LAYOUT["sections"]
 
 
-def test_default_layout_selects_by_type_not_alias() -> None:
-    """Presets select by type, so a new user's sources match (layout §3)."""
+def test_default_layout_selects_every_source_not_a_named_one() -> None:
+    """A new user's sources all match, and no kind filter narrows them."""
     for section in DEFAULT_LAYOUT["sections"]:
-        assert "aliases" not in section["feed"]
-        assert section["feed"]["types"]
+        feed = section.get("feed", {})
+        assert "aliases" not in feed
+        assert "types" not in feed

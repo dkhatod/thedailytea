@@ -91,9 +91,10 @@ describe('applyLayoutForm', () => {
 		expect(front.rank).toBe('source_priority');
 		expect(front.cap).toBe(20);
 		expect(front.empty).toBe('Nothing new.');
-		expect(front.feed).toEqual({ types: ['article'], tags: ['news'] });
+		// The submitted kinds are ignored, and the stored key is dropped.
+		expect(front.feed).toEqual({ tags: ['news'] });
 		expect(front.blocks?.map((block) => block.style)).toEqual(['lead', 'brief']);
-		expect(latest.feed).toEqual({ types: ['article', 'video'] });
+		expect(latest.feed).toEqual({});
 		expect(latest.pages).toBe('dynamic');
 	});
 
@@ -118,10 +119,7 @@ describe('applyLayoutForm', () => {
 		expect(parsed.ok).toBe(true);
 		if (!parsed.ok) return;
 		// A tag name is stored as-is; the composer matches it case-folded.
-		expect(parsed.layout.sections[0].feed).toEqual({
-			types: ['article'],
-			tags: ['Tech', 'Local']
-		});
+		expect(parsed.layout.sections[0].feed).toEqual({ tags: ['Tech', 'Local'] });
 	});
 
 	it('drops the tags when the reader picks none, so every source prints', () => {
@@ -140,7 +138,7 @@ describe('applyLayoutForm', () => {
 		);
 		expect(parsed.ok).toBe(true);
 		if (!parsed.ok) return;
-		expect(parsed.layout.sections[0].feed).toEqual({ types: ['article'] });
+		expect(parsed.layout.sections[0].feed).toEqual({});
 	});
 
 	it('writes chosen sources as aliases by name', () => {
@@ -159,7 +157,6 @@ describe('applyLayoutForm', () => {
 		if (!parsed.ok) return;
 		expect(parsed.layout.sections[0].feed).toEqual({
 			aliases: ['alpha', 'beta'],
-			types: ['article'],
 			tags: ['news']
 		});
 	});
@@ -180,7 +177,7 @@ describe('applyLayoutForm', () => {
 		);
 		expect(parsed.ok).toBe(true);
 		if (!parsed.ok) return;
-		expect(parsed.layout.sections[0].feed).toEqual({ types: ['article'] });
+		expect(parsed.layout.sections[0].feed).toEqual({});
 	});
 
 	it('takes a new section from the preset and gives the old last one a budget', () => {

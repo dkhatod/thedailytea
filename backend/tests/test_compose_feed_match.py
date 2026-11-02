@@ -55,14 +55,18 @@ def _aliases(matched: list[PoolCandidate]) -> list[str]:
     return [cand.ref.source_alias for cand in matched]
 
 
-def test_feed_types_filters_by_kind() -> None:
-    """The preset writes `feed.types: ["article"]`; a video must not get in."""
+def test_a_stored_kind_filter_is_ignored() -> None:
+    """Kinds are no longer a facet: a saved `types` key changes nothing.
+
+    An older paper still carries it, and a section must print the same items
+    before and after the key is read.
+    """
     pool = [_cand("alpha"), _cand("alpha", kind="video")]
     sources = [_source("alpha")]
 
     matched = ComposeService._feed_match(pool, {"feed": {"types": ["article"]}}, sources)
 
-    assert [cand.ref.kind for cand in matched] == ["article"]
+    assert [cand.ref.kind for cand in matched] == ["article", "video"]
 
 
 def test_feed_tags_match_source_tags() -> None:
@@ -104,16 +108,15 @@ def test_a_tag_that_matches_nothing_selects_nothing() -> None:
 
 
 def test_older_top_level_shape_still_selects() -> None:
-    """Layouts written before `feed` key their aliases and types at the top."""
+    """Layouts written before `feed` key their aliases at the top."""
     pool = [_cand("alpha"), _cand("beta"), _cand("beta", kind="video")]
     sources = [_source("alpha"), _source("beta")]
 
-    section = {"aliases": ["beta"], "types": ["video"]}
+    section = {"aliases": ["beta"]}
 
     matched = ComposeService._feed_match(pool, section, sources)
 
-    assert _aliases(matched) == ["beta"]
-    assert [cand.ref.kind for cand in matched] == ["video"]
+    assert _aliases(matched) == ["beta", "beta"]
 
 
 def test_a_block_selection_uses_the_same_vocabulary() -> None:

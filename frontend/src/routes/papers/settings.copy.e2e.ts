@@ -18,11 +18,11 @@ test('gives each section one sentence about what it prints', async ({ page }) =>
 	await page.goto(`/papers/${PROFILE}/settings`);
 	const first = page.getByTestId('section-summary').first();
 	await expect(first).toHaveText(
-		/^Prints (all \d+ sources|\d+ source) from the last 7 days: articles\. Up to 1 page, in 2 blocks\.$/
+		/^Prints (all \d+ sources|\d+ source) from the last 7 days\. Up to 1 page, in 2 blocks\.$/
 	);
 	// The last section may grow with its items, and says so.
 	await expect(page.getByTestId('section-summary').last()).toContainText(
-		'from the last 7 days: articles.'
+		'from the last 7 days.'
 	);
 });
 
@@ -70,5 +70,4 @@ test('says what the empty tag field means', async ({ page }) => {
 	await expect(
 		page.getByText('Leave it empty and every source prints.').first()
 	).toBeVisible();
-	await expect(page.getByText('Nothing ticked prints every kind.').first()).toBeVisible();
 });

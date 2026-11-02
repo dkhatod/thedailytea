@@ -101,7 +101,7 @@ selection rule.
 |---|---|
 | `key` | stable identifier |
 | `title` | display name |
-| `selection` | `tags`, `types`, `window`, `rank`, `repeat` |
+| `selection` | `tags`, `window`, `rank`, `repeat` |
 | `pages` | a fixed count, or `"dynamic"` for the last section only |
 | `blocks` | ordered list; order is priority (§3.3) |
 
@@ -117,11 +117,12 @@ source nothing selects never prints — so the count is a promise, not decoratio
 Auto-placement by the content itself (a ranker that decides routing) is a later
 task; it must carry structured reasons like every other ranker (§7).
 
-**The stored form is flat.** A section carries `feed: {aliases, tags, types}`,
+**The stored form is flat.** A section carries `feed: {aliases, tags}`,
 `window`, `rank`, `cap`, `repeat` and `empty` as top-level keys; a block
 carries them under `selection`. A block with no `selection` inherits the
-section's. The reader also accepts the older top-level `aliases`, `tags` and
-`types` (`services/compose._feed_of`), so an existing layout keeps working.
+section's. The reader also accepts the older top-level `aliases` and `tags`
+(`services/compose._feed_of`), so an existing layout keeps working. A stored
+`types` key is ignored (ADR-0046).
 Writers emit the flat form with `feed`.
 
 Sections appear in the paper in the user's order. Letters (A, B, C…) are
@@ -135,7 +136,7 @@ shown. It never says where it sits.
 | Field | Meaning |
 |---|---|
 | `key` | stable identifier |
-| `selection` | which items it takes: tags, types, window, and `media` (`any`, `text`, `video`, `audio`) — the kinds it accepts, never how they draw |
+| `selection` | which items it takes: tags, window, and `media` (`any`, `text`, `video`, `audio`) — the item's media, never how it draws |
 | `max` | the most items it will show |
 | `allow_archive` | whether old, never-printed items may fill it |
 | `style` | the block's **role**, from the closed set `lead`, `story`, `brief`, `rail`, `panel`. A role is a role, not a look: the composer chooses the look, and a role can rule a look out (a lead is always a story) |
@@ -531,11 +532,11 @@ that was charged. A cover that is really a banner prints no plate
 - `pages` is a positive integer, or `"dynamic"` for the last section only. A
   dynamic budget is content-driven; a continuation page is jump-driven. They
   do not mix.
-- A section's `feed` selects items: `aliases` (source aliases), `tags` (source
-  tags) and `types` (item kinds). A block's `selection` may override it. When
-  `feed` names neither `aliases` nor `tags`, the section takes every linked
-  source and `types` filters by kind. (The matcher reads `feed.types`; the
-  older top-level `types` is still accepted.)
+- A section's `feed` selects items by `aliases` (source aliases) and `tags`
+  (source tags, compared case-folded). A block's `selection` may override it.
+  When `feed` names neither, the section takes every linked source. Item kinds
+  are not a filter (ADR-0046): a stored `types` key is ignored, and an older
+  top-level `types` is read as nothing.
 - A block with no `selection` inherits the section's.
 - A block's optional `style` is a role (§3.3). Its optional `look` and `width`
   are the reader's choice, absent by default.

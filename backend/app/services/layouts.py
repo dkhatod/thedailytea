@@ -76,8 +76,8 @@ BLOCK_KEYS = frozenset(
         "tags",
     }
 )
-FEED_KEYS = frozenset({"aliases", "tags", "types"})
-BLOCK_SELECTION_KEYS = frozenset({"aliases", "tags", "types", "media"})
+FEED_KEYS = frozenset({"aliases", "tags"})
+BLOCK_SELECTION_KEYS = frozenset({"aliases", "tags", "media"})
 TYPE_KEYS = frozenset(
     {"family", "weight", "size_px", "leading_px", "column_px", "page", "margin_mm"}
 )

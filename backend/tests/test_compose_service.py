@@ -921,11 +921,15 @@ _KINDS = (
 )
 
 
-async def test_feed_types_keeps_a_video_out_of_the_front_page(
+async def test_the_front_page_takes_every_kind(
     session: AsyncSession,
 ) -> None:
-    """The preset writes `feed.types: ["article"]`; before the fix every kind
-    of item reached the front page (capture b75c22a0, finding 3)."""
+    """Kinds are not a facet: a section prints what its sources carry.
+
+    The preset used to write `feed.types: ["article"]` to keep a video out of
+    the lead module. That is gone: a source's tags decide, so a paper that does
+    not want a video on the front page does not tag it there.
+    """
     from app.core.papers import layout_preset
 
     user = await make_user(session)
@@ -945,8 +949,10 @@ async def test_feed_types_keeps_a_video_out_of_the_front_page(
         )
     edition = await _compose(session, profile)
 
-    kinds = await _rows(session, _KINDS, id=edition)
-    assert [row["type"] for row in kinds] == ["article"]
+    kinds = [row["type"] for row in await _rows(session, _KINDS, id=edition)]
+    # Every kind prints: no facet narrows a section to articles any more.
+    assert set(kinds) == {"article", "video"}
+    assert kinds[0] == "article"  # the lead is still one item, the newest
 
 
 async def test_feed_tags_route_a_source_to_a_section(session: AsyncSession) -> None:

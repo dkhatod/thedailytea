@@ -8,7 +8,7 @@
  *
  * Pure, so the sentences are unit-tested without a page.
  */
-import { DYNAMIC, KINDS, WINDOWS, type Block, type Section } from './layout';
+import { DYNAMIC, WINDOWS, type Block, type Section } from './layout';
 
 export interface Reach {
 	/** Sources this section selects today. */
@@ -19,16 +19,6 @@ export interface Reach {
 export function describeWindow(window: string | undefined): string {
 	const known = WINDOWS.find((one) => one.value === (window ?? '7d'));
 	return `the last ${known?.label ?? '7 days'}`;
-}
-
-/** The kinds named as a list, or "every kind" when nothing is ticked. */
-export function describeKinds(section: Section): string {
-	const chosen = section.feed?.types ?? [];
-	if (chosen.length === 0) return 'every kind';
-	const labels = chosen.map(
-		(kind) => KINDS.find((one) => one.value === kind)?.label.toLowerCase() ?? kind
-	);
-	return list(labels);
 }
 
 /** Whether the section takes every source, and how many that is. */
@@ -59,9 +49,9 @@ export function describePages(section: Section): string {
 export function summarizeSection(section: Section, reach: Reach): string {
 	return `Prints ${describeSources(section, reach)} from ${describeWindow(
 		section.window
-	)}: ${describeKinds(section)}. ${capital(
-		describePages(section)
-	)}${blocksOf(section).length ? `, in ${blockCount(section)}` : ''}.`;
+	)}. ${capital(describePages(section))}${
+		blocksOf(section).length ? `, in ${blockCount(section)}` : ''
+	}.`;
 }
 
 /** "2 blocks", or "1 block". */

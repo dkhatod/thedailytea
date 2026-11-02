@@ -17,6 +17,7 @@
 export type Feed = {
 	aliases?: string[];
 	tags?: string[];
+	/** Legacy: a saved layout may still carry it, and it is ignored. */
 	types?: string[];
 };
 
@@ -252,20 +253,20 @@ export function applyLayoutForm(stored: Layout, presets: Record<string, Layout>,
 		const window = text(data, `sections.${index}.window`);
 		if (window) section.window = window;
 
-		// Sources and kinds by name; tags as one field, comma-separated.
+		// Sources by name; tags as one field, comma-separated.
 		const aliases = data.getAll(`sections.${index}.sources`).map(String).filter(Boolean);
 		// A field that is absent (an older form) keeps the stored tags; a field
 		// that is present as an empty string means the reader cleared them.
 		const tagsField = `sections.${index}.tags`;
 		const tags = data.has(tagsField) ? splitTags(data.get(tagsField)) : (section.feed?.tags ?? []);
-		const types = data.getAll(`sections.${index}.types`).map(String).filter(Boolean);
 		const feed: Feed = { ...(section.feed ?? {}) };
 		delete feed.aliases;
 		if (aliases.length) feed.aliases = aliases;
 		delete feed.tags;
 		if (tags.length) feed.tags = tags;
+		// Kinds are gone from the model: a stored key is dropped, never sent,
+		// because the layout validator refuses an unknown key.
 		delete feed.types;
-		if (types.length) feed.types = types;
 		section.feed = feed;
 
 		section.blocks = readBlocks(section, data, index);

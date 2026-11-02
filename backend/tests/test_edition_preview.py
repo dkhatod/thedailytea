@@ -45,7 +45,7 @@ LAYOUT = {
             "key": "front",
             "title": "Front Page",
             "pages": 1,
-            "feed": {"types": ["article"]},
+            "feed": {},
             "window": "7d",
             "blocks": [
                 {"key": "lead", "style": "lead", "max": 1},
