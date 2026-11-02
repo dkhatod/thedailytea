@@ -86,6 +86,8 @@ test('a section prints the sources that carry its tag', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
 
 	const first = page.getByTestId('section-card').first();
+	// The outline opens folded: a section's controls are one click away.
+	await first.getByTestId('outline-open').click();
 	// One field, with the paper's tags offered as you type: a checkbox per tag
 	// would not survive a large vocabulary.
 	await first.getByLabel('Section 1 tags').fill('Tech');

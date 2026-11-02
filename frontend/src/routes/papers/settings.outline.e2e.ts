@@ -25,9 +25,11 @@ test('draws the paper beside its outline, at the paper’s own grid', async ({ p
 	// The drawing is the composed draft: the fake paper places items on a page.
 	await expect(preview.getByTestId('block-handle').first()).toBeVisible();
 	await expect(preview.getByTestId('preview-status')).toContainText('Select a block to shape it');
-	// The outline is beside it, in print order, and first is open.
+	// The outline is beside it, in print order, and folded until asked.
 	const outline = page.getByTestId('outline');
 	await expect(outline.getByTestId('section-card')).toHaveCount(2);
+	await expect(outline.getByTestId('outline-open').first()).toHaveAttribute('aria-expanded', 'false');
+	await outline.getByTestId('outline-open').first().click();
 	await expect(outline.getByTestId('outline-open').first()).toHaveAttribute('aria-expanded', 'true');
 });
 
@@ -38,7 +40,7 @@ test('a block on the drawing is the handle for that block’s controls', async (
 	// Selecting a block opens its section, and the controls for that block are
 	// the ones the reader lands on.
 	await expect(page.getByTestId('outline-open').first()).toHaveAttribute('aria-expanded', 'true');
-	await expect(page.getByLabel('Lead story look')).toBeVisible();
+	await expect(page.getByRole('radio', { name: 'Lead story: Automatic' })).toBeVisible();
 	await expect(page).toHaveURL(/\?section=/);
 });
 
@@ -69,7 +71,9 @@ test('a look change redraws the paper without a save', async ({ page }) => {
 	await expect(preview).toHaveAttribute('data-status', 'ready', { timeout: 10_000 });
 	const drawn = await preview.getByTestId('drawn-sheet').screenshot();
 
-	await page.getByLabel('Lead story look').selectOption('line');
+	await page.getByTestId('outline-open').first().click();
+	await page.getByTestId('section-card').first().getByRole('button', { name: /^Lead story/ }).click();
+	await page.getByRole('radio', { name: 'Lead story: Headlines' }).check();
 	// A compose answers the edit; the drawing is a different picture of the page.
 	await expect(preview).toHaveAttribute('data-status', 'ready', { timeout: 10_000 });
 	await expect

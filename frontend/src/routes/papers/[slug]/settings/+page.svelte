@@ -31,7 +31,7 @@ function openSection(key: string | null) {
 	<title>Paper settings · The Daily Tea</title>
 </svelte:head>
 
-<main class="surface-page">
+<main class="surface-page paper-ground">
 	<SettingsSurface
 		{data}
 		{form}
@@ -46,20 +46,14 @@ function openSection(key: string | null) {
 
 <style>
 	/*
-	 * The layout gives a `desk` route no top padding and relies on a full-bleed
-	 * screen (`.paper-screen`) to add the masthead's room back. This page is not
-	 * one of those, so it reserves the space itself, or the press-room strip
-	 * prints over the app's masthead.
+	 * Settings stands on the newsstand's ground (`.paper-ground`): the light above
+	 * the masthead comes from the page, not from a flat fill, so a reader moving
+	 * from /home to here does not change the paper under them. The layout hands
+	 * the masthead's room to a full-bleed surface, so this page reserves it.
 	 */
 	.surface-page {
 		box-sizing: border-box;
-		max-width: 1180px;
-		margin-inline: auto;
-		padding: calc(var(--masthead-space, 14rem) + 1.5rem) 1rem 4rem;
-	}
-	@media (min-width: 900px) {
-		.surface-page {
-			padding-inline: 2rem;
-		}
+		margin: 0;
+		padding: calc(var(--masthead-space, 14rem) + 1.5rem) 0 4rem;
 	}
 </style>

@@ -32,7 +32,8 @@ test('says the archive rule it switches, and the bound it can prove', async ({ p
 	await expect(rule).toContainText('older than the last 7 days that has never printed');
 	// The count comes from the block's own cap: 1 item for the lead.
 	await expect(rule).toContainText('1 more item can come from it');
-	await expect(page.getByRole('checkbox', { name: /Also use the archive/ }).first()).not.toBeChecked();
+	// The controls live in a folded block, so the box is found by its field.
+	await expect(page.locator('input[name$=".allow_archive"]').first()).not.toBeChecked();
 
 	// The brief block caps at four, so the sentence changes with it.
 	await expect(page.getByTestId('archive-rule').nth(1)).toContainText(
@@ -64,6 +65,8 @@ test('names no control after a schema field', async ({ page }) => {
 
 test('says what the empty tag field means', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
+	// The hints sit inside a section's controls; the section opens to read them.
+	await page.getByTestId('outline-open').first().click();
 	await expect(
 		page.getByText('Leave it empty and every source prints.').first()
 	).toBeVisible();

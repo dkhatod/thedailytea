@@ -8,7 +8,6 @@
 		DYNAMIC,
 		HEIGHT_CHOICES,
 		KINDS,
-		LOOK_CHOICES,
 		SIZED_LOOKS,
 		WIDTH_CHOICES,
 		WINDOWS,
@@ -24,6 +23,7 @@
 	} from '../paper/summary';
 	import { splitTags } from '../paper/layout';
 	import PaperOutline from './PaperOutline.svelte';
+	import LookPicker from './LookPicker.svelte';
 	import DrawnPreview from './DrawnPreview.svelte';
 	import { createPreview, type PreviewState } from './preview';
 	import { blockId, blockRects, type BlockRect } from './blocks';
@@ -92,6 +92,10 @@
 	let days = $state<number[]>(untrack(() => [...schedule.days]));
 	let time = $state(untrack(() => schedule.time));
 	const chosen = $derived(new Set(days));
+
+	/* One text node, so the line reads as a sentence to a screen reader and to
+	   anything that matches it as text. */
+	const pressLine = $derived(`${summarizeDays(days)} at ${time}, ${timezone} time.`);
 
 	// The server merges the draft into the stored layout on save, so a control
 	// this page does not offer is carried through untouched. `untrack` says that
@@ -168,14 +172,6 @@
 	 * worth printing; a section that already carries more keeps its number as an
 	 * extra stop, so opening this page never silently shrinks a section.
 	 */
-	function pageChoices(section: Section, index: number): (number | string)[] {
-		const current = Number(pagesOf(section, index));
-		const picks: (number | string)[] = [1, 2, 3, 4];
-		if (Number.isFinite(current) && current > 4) picks.push(current);
-		if (index === sections.length - 1) picks.push(DYNAMIC);
-		return picks;
-	}
-
 	/** A look-back label, short enough to sit in a segmented control. */
 	function shortWindow(label: string): string {
 		const daily = /^(\d+)\s+hours?$/i.exec(label);
@@ -189,6 +185,7 @@
 		if (section.pages === DYNAMIC) return index === sections.length - 1 ? DYNAMIC : '1';
 		return String(section.pages ?? 1);
 	}
+
 
 	/** The tags the reader has set on any source: the section's choices. */
 	const vocabulary = $derived.by(() => {
@@ -393,7 +390,8 @@
 
 	/** A page budget is a number or `DYNAMIC`, never the string a select gives. */
 	function setPages(section: Section, raw: string) {
-		section.pages = raw === DYNAMIC ? DYNAMIC : Number(raw);
+		const clean = raw.trim();
+		section.pages = clean === '' || clean === DYNAMIC ? DYNAMIC : Number(clean);
 	}
 
 	function toggleDay(iso: number, on: boolean) {
@@ -512,17 +510,20 @@
 
 	/**
 	 * The section whose controls are open. It lives in the URL, so a link works:
-	 * `?section=latest` opens that section on load. With no section named, the
-	 * first one is open, because a reader who arrives to edit starts at the top.
+	 * `?section=latest` opens that section on load. With no section named, every
+	 * section is closed: the page opens as a list of names, and the reader goes
+	 * straight to the section they came to change.
 	 */
 	/** What the reader just chose, so a click is not waiting on the container. */
 	let chosenKey = $state<string | null>(null);
 	const openKey = $derived(
 		chosenKey && sections.some((one) => one.key === chosenKey)
 			? chosenKey
-			: requested && sections.some((one) => one.key === requested)
-				? requested
-				: (sections[0]?.key ?? null)
+			: requested
+				? // A link to a section this paper no longer has lands on the first one,
+					// rather than on a page where nothing answers the click.
+					(sections.find((one) => one.key === requested)?.key ?? sections[0]?.key ?? null)
+				: null
 	);
 
 	function openSection(key: string | null) {
@@ -536,6 +537,8 @@
 	function chooseBlock(rect: BlockRect) {
 		selected = { id: blockId(rect), section: rect.sectionKey };
 		openSection(rect.sectionKey);
+		// The block the reader pointed at is the one whose controls they want.
+		openBlocks[rect.sectionKey] = rect.blockKey ?? '';
 		// The controls for a block sit in its section's editor, so move the
 		// reader to them rather than leaving the selection off screen.
 		requestAnimationFrame(() => {
@@ -585,6 +588,21 @@
 		return edition.items.filter((item: EditionItem) => item.sectionKey === section.key).length;
 	}
 
+	/**
+	 * Which block's controls are open, per section (the study's block rows).
+	 *
+	 * A section can hold four blocks; drawing every look picker and every prop
+	 * row at once filled the column with controls for blocks the reader was not
+	 * shaping. One block is open at a time, and none starts open: a section opens
+	 * as its list of blocks. `''` means every block is closed.
+	 */
+	let openBlocks = $state<Record<string, string>>({});
+	const openBlockOf = (section: Section) => openBlocks[section.key] ?? '';
+	function toggleBlock(section: Section, block: Block) {
+		const current = openBlockOf(section);
+		openBlocks[section.key] = current === block.key ? '' : block.key;
+	}
+
 	// Reset asks once, and names what it replaces (TASK-DK0108).
 	let resetDialog = $state<HTMLDialogElement | null>(null);
 	const sectionCount = $derived(sections.length);
@@ -601,7 +619,7 @@
 				<div>
 					<p class="kicker">Press room</p>
 					<p class="psub">
-						{summarizeDays(days)} at {time}, {timezone} time.
+						<span class="pname">{data.paperName}</span> · {pressLine}
 					</p>
 				</div>
 				<div class="phead-side">
@@ -698,7 +716,14 @@
 			{/if}
 		</p>
 
-		<div data-testid="layout-form">
+		<div data-testid="layout-form" class="panel">
+			<div class="panel-head">
+				<p class="panel-label">Sections, printed in this order</p>
+				<p class="panel-count">
+					{sections.length}
+					{sections.length === 1 ? 'section' : 'sections'}
+				</p>
+			</div>
 			<PaperOutline
 				{sections}
 				{openKey}
@@ -725,21 +750,31 @@
 					<div class="props">
 						<div class="prop">
 							<span class="k">Length</span>
-							<fieldset class="seg" aria-label="Section {index + 1} pages">
-								{#each pageChoices(section, index) as choice (String(choice))}
-									<label class="seg-opt">
-										<input
-											type="radio"
-											name="sections.{index}.pages"
-											value={String(choice)}
-											checked={pagesOf(section, index) === String(choice)}
-											onchange={() => setPages(section, String(choice))}
-										/>
-										<span>{choice === DYNAMIC ? 'As needed' : choice}</span>
-									</label>
-								{/each}
-							</fieldset>
+							<span class="length">
+								<input
+									class="length-field"
+									type="text"
+									inputmode="numeric"
+									name="sections.{index}.pages"
+									value={pagesOf(section, index) === DYNAMIC ? '' : pagesOf(section, index)}
+									placeholder="auto"
+									maxlength="2"
+									aria-label="Section {index + 1} length in pages"
+									aria-describedby="length-hint-{section.key}"
+									oninput={(event) => setPages(section, event.currentTarget.value)}
+								/>
+								<span class="unit"
+									>{pagesOf(section, index) === '1' ? 'page' : 'pages'}</span
+								>
+							</span>
 						</div>
+						<p class="hintrow length-hint" id="length-hint-{section.key}">
+							{#if index === sections.length - 1}
+								Leave it empty and this section prints as long as it needs.
+							{:else}
+								A number of pages. Only the last section can print as long as it needs.
+							{/if}
+						</p>
 
 						<div class="prop">
 							<span class="k">Look back</span>
@@ -766,7 +801,12 @@
 						<div class="tagbox">
 						<div class="chips">
 							{#each tagsOf(section) as tag (tag)}
-								<span class="chip">{tag}</span>
+								<span class="chip">{tag}<button
+										type="button"
+										onclick={() =>
+											setTags(section, tagsOf(section).filter((one) => one !== tag).join(', '))}
+										aria-label="Remove tag {tag} from section {index + 1}">×</button
+									></span>
 							{/each}
 						</div>
 						<input
@@ -858,6 +898,13 @@
 
 					{#if blocksOf(section).length}
 						<div>
+							<div class="panel-head blocks-head">
+								<p class="panel-label">Blocks, in priority order</p>
+								<p class="panel-count">
+									{blocksOf(section).length}
+									{blocksOf(section).length === 1 ? 'block' : 'blocks'}
+								</p>
+							</div>
 							<ul class="blocks">
 								{#each blocksOf(section) as block, at (block.key)}
 									<li class="settings-block text-sm" id="block-{section.key}-{block.key}">
@@ -867,7 +914,16 @@
 											value={block.key}
 										/>
 										<div class="block-head">
-										<p class="block-summary" data-testid="block-summary">
+										<button
+											type="button"
+											class="block-toggle"
+											data-testid="block-open"
+											aria-expanded={openBlockOf(section) === block.key}
+											aria-controls="block-body-{section.key}-{block.key}"
+											onclick={() => toggleBlock(section, block)}
+										>
+											<span class="chev" aria-hidden="true"></span>
+											<span class="block-summary" data-testid="block-summary">
 											<strong>{blockTitle(block)}</strong>
 											{#if blocksOf(section).length > 1}
 												{at + 1} of {blocksOf(section).length} ·
@@ -878,7 +934,8 @@
 													· {rowsOf(section, block)} rows
 												</span>
 											{/if}
-										</p>
+											</span>
+										</button>
 										<span class="block-move">
 											<button
 												type="button"
@@ -896,24 +953,22 @@
 											>
 										</span>
 										</div>
+										<div
+											class="block-body"
+											id="block-body-{section.key}-{block.key}"
+											data-open={openBlockOf(section) === block.key}
+										>
+										<div class="block-inner">
 										<div class="props">
-											<label class="prop">
+											<div class="prop look-prop">
 												<span class="k">Look</span>
-												<select
+												<LookPicker
 													name="sections.{index}.blocks.{at}.look"
 													value={block.look ?? 'auto'}
-													onchange={(event) => (block.look = event.currentTarget.value)}
-													class="max-w-40 border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
-													title={LOOK_CHOICES.find(
-														(choice) => choice.value === (block.look ?? 'auto')
-													)?.hint}
-													aria-label="{blockTitle(block)} look"
-												>
-													{#each LOOK_CHOICES as choice (choice.value)}
-														<option value={choice.value}>{choice.label}</option>
-													{/each}
-												</select>
-											</label>
+													label={blockTitle(block)}
+													onchange={(look) => (block.look = look)}
+												/>
+											</div>
 											<div class="prop">
 												<span class="k">Width</span>
 												<fieldset class="seg" aria-label="{blockTitle(block)} width">
@@ -1033,6 +1088,8 @@
 											</label>
 										</fieldset>
 									{/if}
+										</div>
+										</div>
 									</li>
 								{/each}
 							</ul>
@@ -1043,12 +1100,8 @@
 		</div>
 	</section>
 
-				<div class="mt-2 flex flex-wrap items-center gap-3">
-				<button
-					type="button"
-					class="add-section border border-(--pp-coffee) px-3 py-2 font-ui text-[11px] font-semibold tracking-[0.18em] uppercase"
-					onclick={addSection}>Add a section</button
-				>
+				<div class="panel-actions">
+				<button type="button" class="add-section" onclick={addSection}>Add a section</button>
 				<button
 					type="button"
 					class="reset-link text-sm text-(--pp-ink-2) underline decoration-(--pp-edge-2) underline-offset-4"
@@ -1099,23 +1152,25 @@
 		<!-- One save, one dirty state (TASK-DK0108). Sticky so it is in reach on
 		     a page that can run to 24 sections. -->
 		<div class="save-bar" data-testid="save-bar">
-			<p class="save-hint" role="status" data-testid="save-hint" data-dirty={dirty}>
-				{#if dirty}
-					<strong>{saveHint}</strong>
-				{:else}
-					{saveHint}
-				{/if}
-			</p>
-			<div class="save-actions">
-				{#if dirty}
-					<button type="button" class="discard" onclick={discard}>Discard</button>
-				{/if}
-				<!-- Never disabled on a clean page: without JavaScript the draft is
-				     server-rendered as clean, and a disabled button would strand the
-				     reader. A save of unchanged settings is a harmless no-op. -->
-				<button class={buttonClass} disabled={saving}>
-					{saving ? 'Saving…' : 'Save'}
-				</button>
+			<div class="save-inner">
+				<p class="save-hint" role="status" data-testid="save-hint" data-dirty={dirty}>
+					{#if dirty}
+						<strong>{saveHint}</strong>
+					{:else}
+						{saveHint}
+					{/if}
+				</p>
+				<div class="save-actions">
+					{#if dirty}
+						<button type="button" class="discard" onclick={discard}>Discard</button>
+					{/if}
+					<!-- Never disabled on a clean page: without JavaScript the draft is
+					     server-rendered as clean, and a disabled button would strand the
+					     reader. A save of unchanged settings is a harmless no-op. -->
+					<button class={buttonClass} disabled={saving}>
+						{saving ? 'Saving…' : 'Save'}
+					</button>
+				</div>
 			</div>
 		</div>
 	</form>
@@ -1147,17 +1202,34 @@
 <style>
 	/*
 	 * Settings is a page of the paper (ADR-0043 §Design): the paper ground, the
-	 * house faces, and rules instead of fills. Everything here comes from a token
-	 * the rest of the app already sets, so a later theme reaches this surface too.
+	 * house faces, and rules instead of fills.
+	 *
+	 * The region opts into the newsstand's paper here, on its own container, and
+	 * never at the root: the sheet reads the same tokens the rest of the app
+	 * already sets, so the home page and this page cannot drift apart by one hex
+	 * (RULE-010).
 	 */
 	.settings-sheet {
-		background: var(--pp-paper);
+		--pp-paper: var(--paper-sheet);
+		--pp-deep: var(--paper-band);
+		--pp-edge: var(--paper-rule);
+		--pp-edge-2: var(--paper-rule);
+		--pp-rule-2: var(--paper-rule-2);
+		--pp-ink: var(--paper-ink);
+		--pp-ink-2: var(--paper-ink-2);
+		--pp-ink-3: var(--paper-ink-3);
+		--pp-mark: var(--paper-mark);
+		--pp-mark-2: var(--paper-mark-2);
+		--pp-wash: var(--paper-wash);
+		/* The page paints the ground; the sheet stays clear so the light shows
+		   through, as the newsstand's own rows do. A dialog paints its paper. */
+		background: transparent;
 		max-width: 74rem;
 		margin-inline: auto;
 		font-family: var(--font-body);
-		/* Room for the sticky save bar, so the last section can scroll clear of
-		   it rather than behind it. */
-		padding: 0 0 5.5rem;
+		/* Room for the save bar pinned to the page's foot, so the last section can
+		   scroll clear of it rather than behind it. */
+		padding: 0 clamp(1rem, 4vw, 2rem) 5.5rem;
 	}
 
 	/*
@@ -1178,10 +1250,11 @@
 	.kicker {
 		margin: 0 0 0.15rem;
 		font-family: var(--font-ui);
-		font-size: 0.62rem;
+		font-size: 0.625rem;
+		font-weight: 600;
 		letter-spacing: 0.2em;
 		text-transform: uppercase;
-		color: var(--pp-coffee);
+		color: var(--pp-mark);
 	}
 	.psub {
 		margin: 0.35rem 0 0;
@@ -1189,6 +1262,16 @@
 		font-size: 0.95rem;
 		font-style: italic;
 		color: var(--pp-ink-2);
+	}
+	/* The paper this page shapes, in its own face: settings is personal, and the
+	   reader should not have to read the app's masthead to know whose paper
+	   these controls belong to. */
+	.pname {
+		font-family: var(--font-display);
+		font-style: normal;
+		font-weight: 600;
+		font-size: 1.05rem;
+		color: var(--pp-ink);
 	}
 	.phead-side {
 		display: flex;
@@ -1209,9 +1292,12 @@
 		color: var(--pp-ink);
 		font-weight: 600;
 	}
+	/* The study's rule: a double rule in ink, closed by one accent hairline. */
 	.hrule {
 		margin-top: 0.9rem;
+		height: 5px;
 		border-top: 3px double var(--pp-ink);
+		border-bottom: 1px solid var(--pp-mark);
 	}
 	.backlink {
 		margin: 0.5rem 0 0;
@@ -1235,24 +1321,74 @@
 	}
 	/* What the whole paper will do, before any control (study `.outcome`). */
 	.outcome {
-		max-width: 46ch;
-		margin: 0 0 0.9rem;
+		max-width: 44ch;
+		margin: 0.75rem 0 1rem;
 		font-family: var(--font-body);
-		font-size: 1.05rem;
+		font-size: 1.0625rem;
 		line-height: 1.45;
+	}
+	.outcome strong {
+		font-weight: 600;
 	}
 	.outcome .warn {
 		color: var(--pp-red);
 	}
 	.outcome a {
+		color: var(--pp-mark-2);
 		text-underline-offset: 2px;
+	}
+
+	/*
+	 * A panel is one box with rules between its rows: no inner card, no shadow
+	 * (study `.panel`). The band head names what the rows below are, so the eye
+	 * lands on a label before it lands on eight controls.
+	 */
+	.panel {
+		border: 1px solid var(--pp-edge-2);
+	}
+	.panel-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.4rem 0.85rem;
+		background: var(--pp-deep);
+		border-bottom: 1px solid var(--pp-edge-2);
+	}
+	.panel-label {
+		margin: 0;
+		font-family: var(--font-ui);
+		font-size: 0.625rem;
+		font-weight: 600;
+		letter-spacing: 0.18em;
+		text-transform: uppercase;
+		color: var(--pp-ink-3);
+	}
+	.panel-count {
+		margin: 0;
+		font-family: var(--font-body);
+		font-size: 0.8rem;
+		font-style: italic;
+		color: var(--pp-ink-3);
+		white-space: nowrap;
+	}
+	/* The block list is a band inside a section, not a second box. */
+	.blocks-head {
+		margin-top: 0.6rem;
+		border-top: 1px solid var(--pp-edge-2);
 	}
 
 	/* Inside a dialog the surface is the whole leaf: it supplies its own
 	   margins, because the dialog is the frame (ADR-0043 §1). */
+	/* A warmth in the selection, in the page's own accent. */
+	.settings-sheet ::selection {
+		background: color-mix(in srgb, var(--pp-mark) 20%, transparent);
+	}
+
 	.settings-sheet[data-variant='dialog'] {
 		max-width: none;
 		padding: 1.75rem 2rem 0.75rem;
+		background: var(--pp-paper);
 	}
 
 	.dialog-head {
@@ -1347,7 +1483,7 @@
 		min-width: 0;
 		margin: 0;
 		padding: 0;
-		border: 1px solid var(--pp-edge-2);
+		border: 1px solid var(--pp-rule-2);
 	}
 	/* A segmented choice is a radio with the input drawn as the chosen box: it
 	   keeps the form working without JavaScript, which the study's buttons do
@@ -1369,28 +1505,33 @@
 		align-items: center;
 		min-height: 28px;
 		padding: 0 0.45rem;
-		border-left: 1px solid var(--pp-edge-2);
+		border-left: 1px solid var(--pp-rule-2);
 		font-family: var(--font-ui);
 		font-size: 0.62rem;
 		font-weight: 600;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		white-space: nowrap;
-		color: var(--pp-ink-3);
+		color: var(--pp-ink-2);
+		transition:
+			background 120ms ease,
+			color 120ms ease;
 		cursor: pointer;
 	}
 	.seg-opt:first-child > span {
 		border-left: 0;
 	}
 	.seg-opt:hover > span {
-		background: color-mix(in srgb, var(--pp-coffee) 7%, transparent);
+		background: var(--pp-wash);
 	}
+	/* The chosen stop is the page's one filled mark: the accent, not the ink.
+	   A deep brown read as a disabled control beside the paper's warm ground. */
 	.seg-opt input:checked + span {
-		background: var(--pp-coffee);
+		background: var(--pp-mark);
 		color: var(--pp-paper);
 	}
 	.seg-opt input:focus-visible + span {
-		outline: 2px solid var(--pp-coffee);
+		outline: 2px solid var(--pp-mark);
 		outline-offset: -2px;
 	}
 	/* A row whose control is a group lets the group fall under the name when the
@@ -1413,7 +1554,7 @@
 		min-height: 28px;
 		padding: 0 10px;
 		border: 0;
-		border-left: 1px solid var(--pp-edge-2);
+		border-left: 1px solid var(--pp-rule-2);
 		border-radius: 0;
 		background: transparent;
 		font-family: var(--font-ui);
@@ -1421,19 +1562,20 @@
 		font-weight: 600;
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
-		color: var(--pp-ink-3);
+		color: var(--pp-ink-2);
 		cursor: pointer;
 	}
 	.seg button:first-child {
 		border-left: 0;
 	}
 	.seg button[aria-pressed='true'] {
-		background: var(--pp-coffee);
+		background: var(--pp-mark);
 		color: var(--pp-paper);
-		border-color: var(--pp-coffee);
+		border-color: var(--pp-mark);
 	}
 	.seg button:hover:not([aria-pressed='true']) {
-		background: color-mix(in srgb, var(--pp-coffee) 7%, transparent);
+		background: var(--pp-wash);
+		color: var(--pp-mark-2);
 	}
 	.seg button:disabled {
 		opacity: 0.4;
@@ -1457,53 +1599,108 @@
 	}
 
 	/*
-	 * A prop row is the study's `.prop`: a tiny uppercase name on the left and
-	 * the control on the right, divided by the same hairline as the outline. It
-	 * replaces a label stacked above a full-width control, which cost a line of
-	 * height per field and made every block twice as tall as it needed to be.
+	 * A prop row is the study's `.prop`: a tiny uppercase name in a fixed column
+	 * and the control beside it, divided by a dotted leader rather than a rule.
+	 * Eight solid rules stacked made the column read as a stack of boxes; the
+	 * dots let it read as one column.
 	 */
 	.props {
-		border-top: 1px solid var(--pp-edge-2);
+		border: 0;
 	}
 	.prop {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
-		padding: 0.4rem 0;
-		border-bottom: 1px solid var(--pp-edge-2);
+		padding: 0.45rem 0;
+		border-top: 1px dotted var(--pp-rule-2);
+	}
+	.props > .prop:first-child {
+		border-top: 0;
 	}
 	.k {
 		flex: none;
+		min-width: 5.25rem;
 		font-family: var(--font-ui);
-		font-size: 0.62rem;
+		font-size: 0.625rem;
 		font-weight: 600;
-		letter-spacing: 0.14em;
+		letter-spacing: 0.18em;
 		text-transform: uppercase;
 		color: var(--pp-ink-3);
 	}
 	/* Controls inside a row give up their box: the row is the frame. */
-	.prop > input:not([type='checkbox']),
-	.prop > select {
+	.prop > input:not([type='checkbox']) {
 		min-width: 0;
 		max-width: 15rem;
 		margin-right: 0.1rem;
-		flex: 1 1 auto;
+		flex: 0 1 auto;
 		padding: 0.15rem 0.3rem;
 		border: 0;
-		border-bottom: 1px solid var(--pp-edge-2);
+		border-bottom: 1px solid var(--pp-rule-2);
 		border-radius: 0;
 		background: transparent;
 		font-family: var(--font-body);
 		font-size: 0.95rem;
 		color: var(--pp-ink);
 	}
+	/* The page budget is a box you type in, with its unit beside it, so any
+	   number a paper can hold fits: the segmented 1-4 stops could not say 6. */
+	.length {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.35rem;
+	}
+	.length-field {
+		width: 3.1rem;
+		padding: 0.1rem 0.3rem;
+		border: 0;
+		border-bottom: 1px solid var(--pp-rule-2);
+		border-radius: 0;
+		background: transparent;
+		font-family: var(--font-body);
+		font-size: 0.95rem;
+		text-align: center;
+		color: var(--pp-ink);
+	}
+	.length-field::placeholder {
+		font-style: italic;
+		color: var(--pp-ink-3);
+	}
+	.length-field:focus-visible {
+		outline: 2px solid var(--pp-mark);
+		outline-offset: 2px;
+	}
+	.unit {
+		font-family: var(--font-body);
+		font-size: 0.85rem;
+		font-style: italic;
+		color: var(--pp-ink-3);
+	}
+	/* The hint belongs to the row above it, so it takes no rule of its own. */
+	.length-hint {
+		margin: 0 0 0.35rem;
+	}
+
+	/* The look picker is a picture grid, not a value: it takes the row's width. */
+	.prop.look-prop {
+		display: block;
+		padding: 0.55rem 0 0.65rem;
+	}
+	.prop.look-prop > .k {
+		display: block;
+		margin-bottom: 0.35rem;
+	}
 	.prop > input[type='checkbox'] {
 		flex: none;
 		width: 16px;
 		height: 16px;
 		margin: 0;
-		accent-color: var(--pp-coffee);
+		accent-color: var(--pp-mark);
+	}
+	/* Every tick in this surface is the accent: a form of ticks in near-black
+	   read as disabled beside the maroon of the chosen stops. */
+	.settings-sheet :is(input[type='checkbox'], input[type='radio']) {
+		accent-color: var(--pp-mark);
 	}
 	/* The archive switch sits at the row's end, after its own explanation, and
 	   never drops to a line of its own below it. */
@@ -1520,16 +1717,15 @@
 	.prop.archive > input[type='checkbox'] {
 		order: 2;
 	}
-	.prop > input:focus-visible,
-	.prop > select:focus-visible {
-		outline: 2px solid var(--pp-coffee);
+	.prop > input:focus-visible {
+		outline: 2px solid var(--pp-mark);
 		outline-offset: 1px;
 	}
 	.prop input[type='number'] {
 		max-width: 4.5rem;
 		margin-left: auto;
 		text-align: right;
-		border-bottom: 1px solid var(--pp-edge-2);
+		border-bottom: 1px solid var(--pp-rule-2);
 	}
 
 	/* A field's name, in the paper's margin voice. */
@@ -1559,30 +1755,35 @@
 		align-items: center;
 		min-height: 30px;
 		padding: 0 9px;
-		border: 1px solid var(--pp-edge-2);
+		border: 1px solid var(--pp-rule-2);
 		font-family: var(--font-ui);
 		font-size: 0.62rem;
 		font-weight: 600;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
 		color: var(--pp-ink-3);
+		transition:
+			background 120ms ease,
+			border-color 120ms ease,
+			color 120ms ease;
 		cursor: pointer;
 	}
 	.day-pick abbr {
 		text-decoration: none;
 	}
 	.day-pick:hover {
-		border-color: var(--pp-ink-3);
+		border-color: var(--pp-mark);
+		color: var(--pp-mark-2);
 	}
 	.day-pick:has(input:checked) {
-		border-color: var(--pp-coffee);
-		color: var(--pp-coffee);
-		background: color-mix(in srgb, var(--pp-coffee) 7%, transparent);
+		border-color: var(--pp-mark);
+		color: var(--pp-mark-2);
+		background: var(--pp-wash);
 	}
 	.day-pick:not(:has(input:checked)) abbr {
 		text-decoration: line-through;
 		text-decoration-thickness: 1px;
-		text-decoration-color: var(--pp-edge-2);
+		text-decoration-color: var(--pp-rule-2);
 	}
 	.day-pick input {
 		position: absolute;
@@ -1593,7 +1794,7 @@
 		pointer-events: none;
 	}
 	.day-pick:has(input:focus-visible) {
-		outline: 2px solid var(--pp-coffee);
+		outline: 2px solid var(--pp-mark);
 		outline-offset: 2px;
 	}
 	.timerow {
@@ -1607,14 +1808,14 @@
 	.timerow input {
 		padding: 0.1rem 0.25rem;
 		border: 0;
-		border-bottom: 1px solid var(--pp-edge-2);
+		border-bottom: 1px solid var(--pp-rule-2);
 		background: transparent;
 		font: inherit;
 		color: var(--pp-ink);
 	}
 	@supports not selector(:has(*)) {
 		.day-pick:has(input:checked) {
-			border-color: var(--pp-edge-2);
+			border-color: var(--pp-rule-2);
 		}
 		.day-pick input {
 			position: static;
@@ -1641,9 +1842,98 @@
 
 	.block-head {
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		justify-content: space-between;
 		gap: 0.5rem;
+		padding: 0.15rem 0.35rem 0.25rem;
+		border-radius: 2px;
+		transition: background 120ms ease;
+	}
+	.block-head:hover {
+		background: var(--pp-wash);
+	}
+	/* The block's name is the control that opens its shape: one row per block,
+	   so a section reads as its list of blocks before it reads as a form. */
+	.block-toggle {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: 0.5rem;
+		min-width: 0;
+		min-height: 36px;
+		padding: 0.2rem 0;
+		border: 0;
+		background: none;
+		text-align: left;
+		color: inherit;
+		cursor: pointer;
+	}
+	.block-toggle .chev {
+		flex: none;
+		width: 0.7rem;
+		font-family: var(--font-ui);
+		font-size: 0.7rem;
+		line-height: 1;
+		color: var(--pp-ink-3);
+	}
+	.block-toggle .chev::before {
+		content: '';
+		display: block;
+		width: 0;
+		height: 0;
+		margin-left: 2px;
+		border-top: 3.5px solid transparent;
+		border-bottom: 3.5px solid transparent;
+		border-left: 4.5px solid currentColor;
+		transition: rotate 150ms ease;
+	}
+	.block-toggle[aria-expanded='true'] .chev::before {
+		rotate: 90deg;
+	}
+	.block-toggle:focus-visible {
+		outline: 2px solid var(--pp-mark);
+		outline-offset: 2px;
+	}
+	.block-summary {
+		display: block;
+		min-width: 0;
+	}
+	/* The controls sit under the block's name and stop short of the panel's
+	   rule, so the block reads as one item with a fold. The fold is the same
+	   grid row as a section's, so the two open at the same rate. */
+	.block-body {
+		display: grid;
+		grid-template-rows: 0fr;
+		transition: grid-template-rows 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	.block-body[data-open='true'] {
+		grid-template-rows: 1fr;
+	}
+	.block-inner {
+		min-height: 0;
+		overflow: hidden;
+		visibility: hidden;
+		padding-left: 0.9rem;
+		transition: visibility 0s linear 220ms;
+	}
+	.block-body[data-open='true'] .block-inner {
+		visibility: visible;
+		padding-bottom: 0.35rem;
+		transition: visibility 0s;
+	}
+	/* Without JavaScript the fold cannot open, so every block shows its shape. */
+	:global(html:not([data-js])) .block-body {
+		grid-template-rows: 1fr;
+	}
+	:global(html:not([data-js])) .block-inner {
+		visibility: visible;
+		transition: none;
+		padding-bottom: 0.35rem;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.block-body {
+			transition: none;
+		}
 	}
 	.block-move {
 		display: flex;
@@ -1660,16 +1950,17 @@
 	}
 	.tag-field {
 		width: 100%;
+		transition: border-color 120ms ease;
 		padding: 0.15rem 0.3rem;
 		border: 0;
-		border-bottom: 1px solid var(--pp-edge-2);
+		border-bottom: 1px solid var(--pp-rule-2);
 		border-radius: 0;
 		background: transparent;
 		font-family: var(--font-body);
 		font-size: 0.95rem;
 	}
 	.tag-field:focus-visible {
-		outline: 2px solid var(--pp-coffee);
+		outline: 2px solid var(--pp-mark);
 		outline-offset: 1px;
 	}
 	/* A fieldset that reads as a prop row: name left, control right. */
@@ -1679,7 +1970,7 @@
 		justify-content: space-between;
 		gap: 0.75rem;
 		padding: 0.45rem 0;
-		border-bottom: 1px solid var(--pp-edge-2);
+		border-top: 1px dotted var(--pp-rule-2);
 	}
 	.prop.flat > .k {
 		padding-top: 0.15rem;
@@ -1717,6 +2008,7 @@
 	.open-sources {
 		font-family: var(--font-body);
 		font-size: 0.9rem;
+		color: var(--pp-mark-2);
 		text-decoration: underline;
 		text-underline-offset: 3px;
 		cursor: pointer;
@@ -1744,44 +2036,121 @@
 	.blocks {
 		clear: both;
 		list-style: none;
-		margin: 0.4rem 0 0;
+		margin: 0;
 		padding: 0;
 	}
 
-	/* A tag is a ruled chip, not a pill. */
+	/* A tag is a chip the reader can take off, as the study's `.chip` is: the
+	   × is the control, and the text is the value. */
 	.chip {
-		padding: 0 0.35rem;
-		border: 1px solid var(--pp-edge-2);
+		display: inline-flex;
+		align-items: center;
+		gap: 0.15rem;
+		padding: 0 0.15rem 0 0.4rem;
+		border: 1px solid var(--pp-rule-2);
+		background: var(--pp-paper);
 		font-size: 0.75rem;
-		line-height: 1.6;
+		line-height: 1.7;
+	}
+	.chip button {
+		display: grid;
+		place-items: center;
+		min-width: 20px;
+		height: 20px;
+		border: 0;
+		background: none;
+		color: var(--pp-ink-3);
+		font-family: var(--font-ui);
+		font-size: 0.8rem;
+		line-height: 1;
+		transition: color 120ms ease;
+		cursor: pointer;
+	}
+	.chip button:hover {
+		color: var(--pp-mark);
+	}
+	.chip button:focus-visible {
+		outline: 2px solid var(--pp-mark);
+		outline-offset: -1px;
 	}
 
 	/* A block's move arrows are small ruled buttons beside its name. */
 	.arrow {
-		min-height: 24px;
-		padding: 0 0.4rem;
-		border: 1px solid var(--pp-edge-2);
+		display: grid;
+		place-items: center;
+		width: 26px;
+		height: 26px;
+		padding: 0;
+		border: 1px solid var(--pp-rule-2);
 		background: transparent;
 		font-family: var(--font-ui);
-		font-size: 0.6rem;
+		font-size: 0.62rem;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
-		color: var(--pp-ink-3);
+		color: var(--pp-ink-2);
+		transition:
+			background 120ms ease,
+			border-color 120ms ease,
+			color 120ms ease;
 		cursor: pointer;
 	}
 	.arrow:hover:not(:disabled) {
-		border-color: var(--pp-coffee);
-		color: var(--pp-coffee);
+		border-color: var(--pp-mark);
+		color: var(--pp-mark);
+		background: var(--pp-wash);
 	}
 	.arrow:disabled {
 		opacity: 0.35;
 		cursor: default;
 	}
 
-	/* A block is a row in a ruled list, like a classifieds column. */
+	/*
+	 * Adding a section is the study's ruled target: a dashed box the width of the
+	 * panel, in the accent, so it reads as an empty slot in the paper rather than
+	 * a second action button.
+	 */
+	.panel-actions {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.5rem;
+		margin-top: 0.6rem;
+	}
+	.add-section {
+		width: 100%;
+		min-height: 34px;
+		padding: 0.4rem 0.7rem;
+		border: 1px dashed var(--pp-rule-2);
+		border-radius: 0;
+		background: transparent;
+		color: var(--pp-mark-2);
+		font-family: var(--font-ui);
+		font-size: 0.6rem;
+		font-weight: 600;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		transition:
+			background 120ms ease,
+			border-color 120ms ease;
+		cursor: pointer;
+	}
+	.add-section:hover {
+		border-color: var(--pp-mark);
+		background: var(--pp-wash);
+	}
+	.add-section:focus-visible {
+		outline: 2px solid var(--pp-mark);
+		outline-offset: 2px;
+	}
+
+	/* A block is a row in a ruled list, like a classifieds column: its name and
+	   its shape on one line, its controls indented under it. */
 	.settings-block {
-		border-top: 1px solid var(--pp-edge-2);
+		border-top: 1px dotted var(--pp-rule-2);
 		padding-top: 0.5rem;
+	}
+	.settings-block:first-child {
+		border-top: 0;
 	}
 
 	/* The sentence a reader can check without opening a control. */
@@ -1805,30 +2174,62 @@
 	}
 	.block-summary strong {
 		color: var(--pp-ink);
-		font-family: var(--font-ui);
-		font-size: 0.82rem;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
+		font-family: var(--font-headline);
+		font-size: 0.95rem;
+		font-weight: 600;
 	}
 
-	.settings-sheet :is(input, select) {
+	.settings-sheet input {
 		font-family: var(--font-ui);
 	}
 
 	/* One save, always in reach on a page that can run to 24 sections. */
 	.save-bar {
-		position: sticky;
-		bottom: 0;
-		z-index: 2;
+		margin-top: 1.5rem;
+		padding: 0.75rem 0;
+		border-top: 1px solid var(--pp-edge-2);
+	}
+	.save-inner {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
-		margin-top: 1.5rem;
-		padding: 0.75rem 0;
-		background: var(--pp-paper);
+	}
+	/*
+	 * On a page the bar is the page's foot, on the page's own ground (study
+	 * `.bar`): pinned to the viewport, so the outline scrolls under it instead of
+	 * being cut in half by a floating strip. Inside a dialog it stays in the
+	 * leaf, because a fixed bar would escape the dialog.
+	 */
+	.settings-sheet[data-variant='page'] .save-bar {
+		position: fixed;
+		inset-inline: 0;
+		bottom: 0;
+		z-index: 3;
+		margin: 0;
+		padding: 0.7rem 0 calc(0.7rem + env(safe-area-inset-bottom, 0px));
+		/* A veil over the ground rather than a new colour of its own, so the bar
+		   belongs to the page it sits on at any scroll depth. */
+		background: color-mix(in srgb, var(--paper-ground) 88%, transparent);
+		backdrop-filter: blur(8px) saturate(1.05);
 		border-top: 1px solid var(--pp-edge-2);
+	}
+	.settings-sheet[data-variant='page'] .save-inner {
+		max-width: 74rem;
+		margin-inline: auto;
+		padding-inline: clamp(1rem, 4vw, 2rem);
+	}
+	@supports not (backdrop-filter: blur(1px)) {
+		.settings-sheet[data-variant='page'] .save-bar {
+			background: var(--paper-ground);
+		}
+	}
+	.settings-sheet[data-variant='dialog'] .save-bar {
+		position: sticky;
+		bottom: 0;
+		z-index: 2;
+		background: var(--pp-paper);
 	}
 
 	.save-hint {
@@ -1836,6 +2237,7 @@
 		font-family: var(--font-ui);
 		font-size: 0.8rem;
 		color: var(--pp-ink-3);
+		transition: color 160ms ease;
 	}
 
 	.save-hint[data-dirty='true'] {
@@ -1856,6 +2258,13 @@
 	.save-actions :global(button) {
 		width: auto;
 		min-width: 8rem;
+		/* The one primary action wears the accent, as the study's `.btn.primary`. */
+		background: var(--pp-mark);
+		border-radius: 2px;
+		transition: background 140ms ease;
+	}
+	.save-actions :global(button:hover:not(:disabled)) {
+		background: var(--pp-mark-2);
 	}
 
 	.discard {
@@ -1867,10 +2276,26 @@
 	}
 
 	.reset-link {
+		align-self: flex-start;
 		font-family: var(--font-ui);
 	}
 
 	/* The reset confirmation is a sheet of paper, like every other surface. */
+	.reset-dialog[open] {
+		animation: reset-in 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	@keyframes reset-in {
+		from {
+			opacity: 0;
+			translate: 0 8px;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.reset-dialog[open] {
+			animation: none;
+		}
+	}
+
 	.reset-dialog {
 		max-width: 30rem;
 		padding: 1.5rem;

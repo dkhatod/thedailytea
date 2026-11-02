@@ -26,6 +26,17 @@ test.beforeEach(async ({ context }) => {
 	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
 });
 
+
+/** Sections and blocks start folded: open what this case shapes. */
+async function openSection(page: import('@playwright/test').Page, at = 0) {
+	const card = page.getByTestId('section-card').nth(at);
+	const toggle = card.getByTestId('outline-open');
+	// A section the page already opened (a new one) must not be toggled shut.
+	if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	return card;
+}
+
 test('says it is saved, and what a save will affect', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
 	const bar = page.getByTestId('save-bar');
@@ -37,6 +48,7 @@ test('says it is saved, and what a save will affect', async ({ page }) => {
 
 test('counts the unsaved changes and names them', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
+	await openSection(page);
 	await page.getByLabel('Section 1 title').fill('The Front');
 	await expect(page.getByTestId('save-hint')).toContainText('1 unsaved change');
 
@@ -47,6 +59,7 @@ test('counts the unsaved changes and names them', async ({ page }) => {
 
 test('discards back to the printed paper', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
+	await openSection(page);
 	await page.getByLabel('Section 1 title').fill('The Front');
 	await page.getByRole('button', { name: 'Discard' }).click();
 	await expect(page.getByLabel('Section 1 title')).toHaveValue('Front Page');
@@ -55,6 +68,7 @@ test('discards back to the printed paper', async ({ page }) => {
 
 test('saves the schedule and the layout in one submit', async ({ page, request }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await openSection(page);
 	await page.getByLabel('Section 1 title').fill('The Front');
 	await page.getByLabel('Press runs at').fill('09:30');
 	await page.getByRole('button', { name: 'Save' }).click();
@@ -85,6 +99,7 @@ test('warns before a refresh throws the draft away', async ({ page }) => {
 		});
 
 	expect(await asked()).toBe(false);
+	await openSection(page);
 	await page.getByLabel('Section 1 title').fill('The Front');
 	expect(await asked()).toBe(true);
 
@@ -96,6 +111,7 @@ test('warns before a refresh throws the draft away', async ({ page }) => {
 test('asks once before replacing the layout, and cancelling changes nothing', async ({ page }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 	await page.getByRole('button', { name: 'Add a section' }).click();
+	await openSection(page, 2);
 	await page.getByTestId('section-card').nth(2).getByRole('textbox').first().fill('The Wire');
 
 	await page.getByRole('button', { name: 'Reset to the Front page preset' }).click();
@@ -126,6 +142,7 @@ test('replaces the layout from the dialog, and leaves the schedule alone', async
 
 test('a refused layout keeps the draft and names the field', async ({ page }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await openSection(page);
 	await page.getByLabel('Section 1 title').fill('taken');
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('alert')).toHaveText(
@@ -140,6 +157,7 @@ test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
 	test('saves both the schedule and the layout from one button', async ({ page }) => {
+		// No scripting, so every section's controls are already open.
 		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 		await page.getByLabel('Section 1 title').fill('The Front');
 		await page.getByLabel('Press runs at').fill('09:30');

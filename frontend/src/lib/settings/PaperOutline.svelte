@@ -51,11 +51,6 @@
 		{@const letter = startsOn?.(section) ?? null}
 		<li class="row" data-testid="section-card" data-open={open} aria-current={open ? 'true' : undefined}>
 			<div class="row-head">
-				{#if letter}
-					<span class="page" aria-hidden="true">{letter}</span>
-				{:else}
-					<span class="ordinal" aria-hidden="true">{index + 1}</span>
-				{/if}
 				<button
 					type="button"
 					class="open"
@@ -64,44 +59,56 @@
 					onclick={() => onopen(open ? null : section.key)}
 					data-testid="outline-open"
 				>
-					<span class="name-line">
-						<span class="name">{section.title}</span>
-						<span class="count" data-testid="outline-count">
-							{#if drawn !== null}
-								{drawn} {drawn === 1 ? 'item' : 'items'} drawn
-							{:else if section.blocks?.length}
-								{section.blocks.length}
-								{section.blocks.length === 1 ? 'block' : 'blocks'}
-							{/if}
-						</span>
+					<span class="chev" aria-hidden="true"></span>
+					{#if letter}
+						<span class="page" aria-hidden="true">{letter}</span>
+					{:else}
+						<span class="ordinal" aria-hidden="true">{index + 1}</span>
+					{/if}
+					<span class="name">{section.title}</span>
+					<span class="count" data-testid="outline-count">
+						{#if drawn !== null}
+							{drawn} {drawn === 1 ? 'item' : 'items'} drawn
+						{:else if section.blocks?.length}
+							{section.blocks.length}
+							{section.blocks.length === 1 ? 'block' : 'blocks'}
+						{/if}
 					</span>
-					<span class="sentence" data-testid="section-summary">{sentence(section, index)}</span>
 				</button>
+
+				<div class="tools">
+					<button
+						type="button"
+						disabled={index === 0}
+						onclick={() => onmove(index, index - 1)}
+						aria-label="Move {section.title} up">↑</button
+					>
+					<button
+						type="button"
+						disabled={index === sections.length - 1}
+						onclick={() => onmove(index, index + 1)}
+						aria-label="Move {section.title} down">↓</button
+					>
+					<button
+						type="button"
+						disabled={sections.length === 1}
+						onclick={() => onremove(index)}
+						aria-label="Remove {section.title}">Remove</button
+					>
+				</div>
 			</div>
 
-			<div class="tools">
-				<button
-					type="button"
-					disabled={index === 0}
-					onclick={() => onmove(index, index - 1)}
-					aria-label="Move {section.title} up">↑</button
-				>
-				<button
-					type="button"
-					disabled={index === sections.length - 1}
-					onclick={() => onmove(index, index + 1)}
-					aria-label="Move {section.title} down">↓</button
-				>
-				<button
-					type="button"
-					disabled={sections.length === 1}
-					onclick={() => onremove(index)}
-					aria-label="Remove {section.title}">Remove</button
-				>
-			</div>
+			<p class="sentence" data-testid="section-summary">{sentence(section, index)}</p>
 
-			<div class="editor" id="section-{section.key}" hidden={!open}>
-				{@render editor(section, index)}
+			<!-- The fold is a grid row that grows from 0fr to 1fr: a height the
+			     browser can interpolate without measuring, so a fast reader who
+			     clicks three sections in a row never sees a jump. A closed section is
+			     `visibility: hidden`, so it is out of the tab order and out of a
+			     screen reader while it keeps its height at zero. -->
+			<div class="editor" id="section-{section.key}" data-open={open}>
+				<div class="editor-inner">
+					{@render editor(section, index)}
+				</div>
 			</div>
 		</li>
 	{/each}
@@ -112,49 +119,102 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		border-top: 1px solid var(--pp-edge-2);
 	}
+	/* Sections are divided by the study's dotted leader, not a rule per row: a
+	   stack of solid rules made the outline read as a form. */
 	.row {
-		border-bottom: 1px solid var(--pp-edge-2);
+		border-top: 1px dotted var(--pp-rule-2);
+	}
+	.row:first-child {
+		border-top: 0;
+	}
+	/* The open section wears the accent in the margin, so the reader can see
+	   which row the controls below belong to without hunting. */
+	.row[data-open='true'] {
+		box-shadow: inset 2px 0 0 var(--pp-mark);
+	}
+	/* The open row keeps the wash, so the accent rail has a field to sit in
+	   rather than floating beside the name. */
+	.row[data-open='true'] > .row-head {
+		background: var(--pp-wash);
 	}
 	.row-head {
 		display: flex;
-		align-items: baseline;
-		gap: 0.6rem;
-		padding: 0.6rem 0 0.3rem;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.1rem 0.55rem 0.1rem 0.4rem;
+		transition: background 120ms ease;
+	}
+	.row-head:hover {
+		background: var(--pp-wash);
+	}
+	.open {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		min-width: 0;
+		min-height: 46px;
+		padding: 0.3rem 0;
+		text-align: left;
+		background: none;
+		border: 0;
+		color: inherit;
+		cursor: pointer;
+	}
+	/* A disclosure triangle, as the study draws it: a small mark that turns. */
+	.chev {
+		flex: none;
+		width: 0.6rem;
+		font-family: var(--font-ui);
+		font-size: 0.6rem;
+		line-height: 1;
+		color: var(--pp-ink-3);
+	}
+	.chev::before {
+		content: '';
+		display: block;
+		width: 0;
+		height: 0;
+		margin-left: 2px;
+		border-top: 3.5px solid transparent;
+		border-bottom: 3.5px solid transparent;
+		border-left: 4.5px solid currentColor;
+		transition: rotate 150ms ease;
+	}
+	.open[aria-expanded='true'] .chev::before {
+		rotate: 90deg;
 	}
 	.ordinal {
 		font-family: var(--font-ui);
-		font-size: 0.7rem;
+		font-size: 0.68rem;
 		letter-spacing: 0.14em;
 		color: var(--pp-ink-3);
-		min-width: 1.2rem;
+		min-width: 1.6rem;
 	}
-	/* The page a section opens on, in the study's accent. */
+	/* The page a section opens on, in the paper's accent. */
 	.page {
 		font-family: var(--font-ui);
 		font-size: 0.62rem;
 		font-weight: 600;
 		letter-spacing: 0.14em;
-		color: var(--pp-coffee);
-		min-width: 1.5rem;
+		color: var(--pp-mark);
+		min-width: 1.6rem;
 	}
-	.open {
+	.name {
 		flex: 1;
-		display: flex;
-		flex-direction: column;
-		gap: 0.15rem;
-		text-align: left;
-		background: none;
-		border: 0;
-		padding: 0;
-		color: inherit;
-		cursor: pointer;
+		min-width: 0;
+		font-family: var(--font-display);
+		font-size: 1.2rem;
+		font-weight: 600;
+		line-height: 1.2;
+		letter-spacing: -0.012em;
+		overflow-wrap: anywhere;
 	}
 	/* A focus mark in the paper's language: a rule in the margin, not a box. */
 	.open:focus-visible {
 		outline: none;
-		box-shadow: inset 2px 0 0 var(--pp-coffee);
+		box-shadow: inset 2px 0 0 var(--pp-mark);
 		padding-left: 0.5rem;
 		margin-left: -0.5rem;
 	}
@@ -163,63 +223,102 @@
 		text-decoration-thickness: 2px;
 		text-underline-offset: 4px;
 	}
-	.name-line {
-		display: flex;
-		align-items: baseline;
-		gap: 0.6rem;
-		flex-wrap: wrap;
-	}
-	.name {
-		font-family: var(--font-headline);
-		font-size: 1.05rem;
-		font-weight: 600;
-	}
-	.sentence {
-		font-size: 0.82rem;
-		line-height: 1.35;
-		color: var(--pp-ink-2);
-	}
 	.count {
 		font-family: var(--font-ui);
-		font-size: 0.6rem;
-		letter-spacing: 0.14em;
+		font-size: 0.56rem;
+		letter-spacing: 0.1em;
 		text-transform: uppercase;
 		color: var(--pp-ink-3);
 		white-space: nowrap;
 	}
+	.sentence {
+		margin: 0;
+		padding: 0 0.9rem 0.5rem 2.75rem;
+		font-size: 0.82rem;
+		line-height: 1.4;
+		color: var(--pp-ink-2);
+	}
 	.tools {
 		display: flex;
-		gap: 0.25rem;
-		padding-bottom: 0.5rem;
-		/* Aligned under the name, clear of the ordinal. */
-		padding-left: 1.8rem;
+		flex: none;
+		gap: 2px;
+		margin-left: 0.35rem;
 	}
+	/* The row's tools are quiet until the row is touched: a list of sections
+	   should read as names, not as a column of buttons. They stay real buttons
+	   for the keyboard, and they keep their accessible names. */
 	.tools button {
-		font-family: var(--font-ui);
-		font-size: 0.68rem;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		border: 1px solid var(--pp-edge-2);
-		background: none;
-		color: var(--pp-ink-2);
-		padding: 0.15rem 0.45rem;
 		min-height: 24px;
+		padding: 0 0.35rem;
+		border: 1px solid transparent;
+		border-radius: 3px;
+		background: none;
+		color: var(--pp-ink-3);
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		opacity: 0.55;
+		transition:
+			opacity 120ms ease,
+			background 120ms ease,
+			color 120ms ease;
 		cursor: pointer;
+	}
+	.row-head:hover .tools button,
+	.row-head:focus-within .tools button,
+	.row[data-open='true'] .tools button {
+		opacity: 1;
+	}
+	.tools button:hover:not(:disabled) {
+		border-color: var(--pp-rule-2);
+		color: var(--pp-mark);
+		background: var(--pp-paper);
 	}
 	.tools button:disabled {
 		opacity: 0.35;
 		cursor: default;
 	}
 	.tools button:focus-visible {
-		outline: 2px solid var(--pp-coffee);
+		outline: 2px solid var(--pp-mark);
 		outline-offset: 2px;
 	}
-	/* The controls are indented to the section's name, and they stop short of the
-	   card's rule: a segmented group pinned to the edge reads as clipped. */
+	/* The controls indent to the section's name and stop short of the panel's
+	   rule: a segmented group pinned to the edge reads as clipped. */
 	.editor {
-		padding: 0.25rem 1rem 1rem 1.8rem;
+		display: grid;
+		grid-template-rows: 0fr;
+		transition: grid-template-rows 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
 	}
-	.editor[hidden] {
-		display: none;
+	.editor[data-open='true'] {
+		grid-template-rows: 1fr;
+		border-top: 1px solid var(--pp-rule-2);
+	}
+	.editor-inner {
+		min-height: 0;
+		overflow: hidden;
+		visibility: hidden;
+		padding: 0 0.9rem 0 2.75rem;
+		transition: visibility 0s linear 220ms;
+	}
+	.editor[data-open='true'] .editor-inner {
+		visibility: visible;
+		padding: 0.3rem 0.9rem 0.9rem 2.75rem;
+		transition: visibility 0s;
+	}
+	/* Without JavaScript there is no toggle to press, so the form shows every
+	   section's controls and a plain save still works. */
+	:global(html:not([data-js])) .editor {
+		grid-template-rows: 1fr;
+	}
+	:global(html:not([data-js])) .editor-inner {
+		visibility: visible;
+		transition: none;
+		padding: 0.3rem 0.9rem 0.9rem 2.75rem;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.editor {
+			transition: none;
+		}
 	}
 </style>

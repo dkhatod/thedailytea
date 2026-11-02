@@ -41,7 +41,7 @@ test('opens the paper from the shelf, as the same surface the page renders', asy
 	await expect(dialog).toContainText('Paper settings');
 	await expect(dialog.getByTestId('outline')).toBeVisible();
 	await expect(dialog.getByTestId('drawn-preview')).toBeVisible();
-	await expect(dialog.getByTestId('outline-open').first()).toHaveAttribute('aria-expanded', 'true');
+	await expect(dialog.getByTestId('outline-open').first()).toHaveAttribute('aria-expanded', 'false');
 
 	// Escape closes it, and the reader is back on the button that opened it.
 	await page.keyboard.press('Escape');

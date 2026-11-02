@@ -24,6 +24,23 @@ function cards(page: import('@playwright/test').Page) {
 	return page.getByTestId('section-card');
 }
 
+/** Sections and blocks start folded: open what this case shapes. */
+async function openSection(page: import('@playwright/test').Page, at = 0) {
+	const card = page.getByTestId('section-card').nth(at);
+	const toggle = card.getByTestId('outline-open');
+	// A section the page already opened (a new one) must not be toggled shut.
+	if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	return card;
+}
+
+async function openBlock(card: import('@playwright/test').Locator, at = 0) {
+	const toggle = card.getByTestId('block-open').nth(at);
+	if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
+
 test('shows the paper as sections and their blocks', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
 	const layout = page.getByRole('region', { name: 'Layout' });
@@ -39,6 +56,7 @@ test('adds a section from the preset and gives the old last one a budget', async
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 	await page.getByRole('button', { name: 'Add a section' }).click();
 	await expect(cards(page)).toHaveCount(3);
+	await openSection(page, 2);
 
 	await page.getByLabel('Section 3 title').fill('The Wire');
 	// A single source is the exception; channels are the default, so the list
@@ -50,13 +68,12 @@ test('adds a section from the preset and gives the old last one a budget', async
 
 	await page.reload();
 	await expect(page.getByLabel('Section 3 title')).toHaveValue('The Wire');
-	// "Latest" stopped being last, so its growing budget became a fixed one.
-	// The length is a segmented control, so the chosen stop is the checked radio.
-	// A collapsed section keeps its controls in the DOM, hidden, so the cards are
-	// queried by position rather than by role.
+	// "Latest" stopped being last, so its growing budget became a fixed one. The
+	// length is a box: a number, or empty for "as long as it needs". A folded
+	// section keeps its controls in the DOM, so the cards are queried by position.
 	const sectionCards = page.getByTestId('section-card');
-	await expect(sectionCards.nth(1).locator('input[name="sections.1.pages"][value="1"]')).toBeChecked();
-	await expect(sectionCards.nth(2).locator('input[name="sections.2.pages"][value="dynamic"]')).toBeChecked();
+	await expect(sectionCards.nth(1).locator('input[name="sections.1.pages"]')).toHaveValue('1');
+	await expect(sectionCards.nth(2).locator('input[name="sections.2.pages"]')).toHaveValue('');
 });
 
 test('reorders sections and saves the new order', async ({ page }) => {
@@ -72,6 +89,7 @@ test('reorders sections and saves the new order', async ({ page }) => {
 
 test('names the field when the API refuses the save', async ({ page }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await openSection(page);
 	await page.getByLabel('Section 1 title').fill('taken');
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('alert')).toHaveText(
@@ -97,26 +115,24 @@ test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
 	test('still saves the choices the reader can make', async ({ page }) => {
+		// No scripting, so every section's controls are already open.
 		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 		await page.getByLabel('Section 1 title').fill('The Front');
-		await page
-			.getByRole('group', { name: 'Section 1 pages' })
-			.getByRole('radio', { name: '2', exact: true })
-			.check();
+		await page.getByLabel('Section 1 length in pages').fill('2');
 		await page.getByRole('button', { name: 'Save' }).click();
 
 		await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 		await expect(page.getByLabel('Section 1 title')).toHaveValue('The Front');
-		await expect(
-			page.getByRole('group', { name: 'Section 1 pages' }).getByRole('radio', { name: '2', exact: true })
-		).toBeChecked();
+		await expect(page.getByLabel('Section 1 length in pages')).toHaveValue('2');
 	});
 });
 
 test('a block takes a look and a width, and the paper keeps them', async ({ page, request }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
 	// The reader shapes a block: a story printed as a list, across half a page.
-	await page.getByLabel('Lead story look').selectOption('line');
+	const front = await openSection(page);
+	await openBlock(front);
+	await page.getByRole('radio', { name: 'Lead story: Headlines' }).check();
 	await page
 		.getByRole('group', { name: 'Lead story width' })
 		.getByRole('radio', { name: 'Half' })
@@ -126,7 +142,9 @@ test('a block takes a look and a width, and the paper keeps them', async ({ page
 
 	// A reload shows the choice in the controls, not the old defaults.
 	await page.reload();
-	await expect(page.getByLabel('Lead story look')).toHaveValue('line');
+	const again = await openSection(page);
+	await openBlock(again);
+	await expect(page.getByRole('radio', { name: 'Lead story: Headlines' })).toBeChecked();
 	await expect(
 		page.getByRole('group', { name: 'Lead story width' }).getByRole('radio', { name: 'Half' })
 	).toBeChecked();
@@ -144,12 +162,14 @@ test('a contents block names later sections, and the paper keeps them (ADR-0045)
 	request
 }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
-	await page.getByLabel('Lead story look').selectOption('contents');
+	const front = await openSection(page);
+	await openBlock(front);
+	await page.getByRole('radio', { name: 'Lead story: Contents' }).check();
 
 	// The controls exist only for this look, and the count is a pointer count.
 	await expect(page.getByTestId('contents-targets')).toBeVisible();
 	await expect(page.getByLabel('Contents pointers')).toHaveValue('1');
-	await expect(page.getByLabel('Contents look')).toHaveValue('contents');
+	await expect(page.getByRole('radio', { name: 'Contents: Contents' })).toBeChecked();
 
 	// Only sections that print at or after this one can be named: the front
 	// page can name itself and Latest.
@@ -161,7 +181,9 @@ test('a contents block names later sections, and the paper keeps them (ADR-0045)
 
 	// A reload shows the targets the reader chose, not the defaults again.
 	await page.reload();
-	await expect(page.getByLabel('Contents look')).toHaveValue('contents');
+	const reopened = await openSection(page);
+	await openBlock(reopened);
+	await expect(page.getByRole('radio', { name: 'Contents: Contents' })).toBeChecked();
 	await expect(page.getByRole('checkbox', { name: 'Latest' })).toBeChecked();
 	await expect(page.getByLabel('Contents tags')).toHaveValue('tech, local');
 

@@ -102,8 +102,17 @@
 		{/if}
 	</header>
 
-	<div class="sheet-host" bind:this={host} data-testid="drawn-sheet">
-		{#if edition && page && box}
+	<!-- A compose in flight dims the old page instead of blanking it: the reader
+	     keeps their bearings while the new drawing arrives. -->
+	<div
+		class="sheet-host"
+		bind:this={host}
+		data-testid="drawn-sheet"
+		data-stale={status === 'composing' || status === 'waiting'}
+	>
+		<!-- An edition with nothing on it is not a page: a blank sheet reads as a
+		     pane that failed to load. Say what is missing instead. -->
+		{#if edition && page && box && drawnItems > 0}
 			<div class="scaler" style="width: {sheetWidth * scale}px; height: {sheetHeight * scale}px;">
 				<div
 					class="inner"
@@ -130,7 +139,7 @@
 									class="handle"
 									class:is-active={chosen}
 									style={rectStyle(rect)}
-									aria-label={`${labelOf?.(rect) ?? 'Block'} in {page.sectionKey}: edit its look and width`}
+									aria-label={`${labelOf?.(rect) ?? 'Block'}: edit its look and width`}
 									aria-pressed={chosen}
 									onclick={() => onselect?.(rect)}
 									data-testid="block-handle"
@@ -213,19 +222,40 @@
 		cursor: pointer;
 	}
 	.pages button[aria-pressed='true'] {
-		border-color: var(--pp-coffee);
-		color: var(--pp-coffee);
+		border-color: var(--pp-mark);
+		color: var(--pp-mark);
 	}
 	.sheet-host {
 		position: relative;
 		display: flex;
 		justify-content: center;
 	}
+	/* The drawn page is a sheet on the desk: one hairline, a warm inner light at
+	   the top edge, and a soft shadow under it (study `.sheet`). */
 	.scaler {
 		position: relative;
 		overflow: hidden;
-		box-shadow: 0 10px 30px rgb(47 39 28 / 0.12);
 		background: var(--paper);
+		border: 1px solid var(--pp-edge-2);
+		box-shadow:
+			0 1px 0 rgb(255 255 255 / 0.85) inset,
+			0 18px 26px -20px rgb(63 36 23 / 0.55);
+		transition: opacity 200ms ease;
+		animation: sheet-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	.sheet-host[data-stale='true'] .scaler {
+		opacity: 0.45;
+	}
+	@keyframes sheet-in {
+		from {
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.scaler {
+			animation: none;
+			transition: none;
+		}
 	}
 	.inner {
 		transform-origin: top left;
@@ -249,17 +279,17 @@
 	}
 	.handle:hover,
 	.handle:focus-visible {
-		border-color: var(--pp-coffee);
-		background: color-mix(in srgb, var(--pp-coffee) 7%, transparent);
+		border-color: var(--pp-mark);
+		background: var(--pp-wash);
 		outline: none;
 	}
 	.handle:focus-visible {
-		outline: 2px solid var(--pp-coffee);
+		outline: 2px solid var(--pp-mark);
 		outline-offset: -2px;
 	}
 	.handle.is-active {
-		border-color: var(--pp-coffee);
-		background: color-mix(in srgb, var(--pp-coffee) 11%, transparent);
+		border-color: var(--pp-mark);
+		background: color-mix(in srgb, var(--pp-mark) 11%, transparent);
 	}
 	.empty {
 		border: 1px solid var(--pp-edge-2);

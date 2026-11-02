@@ -233,8 +233,10 @@ export function applyLayoutForm(stored: Layout, presets: Record<string, Layout>,
 		}
 		section.title = title.trim();
 
-		const pages = text(data, `sections.${index}.pages`);
-		if (pages === DYNAMIC) {
+		// An empty box means "as long as it needs", the same as the sentinel below;
+		// a section that is no longer last is given a fixed budget further down.
+		const pages = (text(data, `sections.${index}.pages`) ?? '').trim();
+		if (pages === '' || pages === DYNAMIC) {
 			section.pages = DYNAMIC;
 		} else {
 			const count = int(data, `sections.${index}.pages`);
