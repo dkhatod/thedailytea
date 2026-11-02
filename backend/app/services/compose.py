@@ -570,6 +570,9 @@ class ComposeService:
             geometry=geometry,
             type_spec=type_spec,
             timezone=_owner_timezone(profile),
+            # The reader's choice: a section past its allowance either cuts the
+            # extra stories or prints them at the back (ADR-0047).
+            overflow=layout.get("overflow") == "continue",
         )
         positions: dict[str, int] = {}
         for placement in plan.placements:

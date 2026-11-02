@@ -189,6 +189,28 @@ describe('applyLayoutForm', () => {
 		expect(ITEM_KINDS).toEqual(KINDS.map((kind) => kind.value));
 	});
 
+	it('reads the overflow choice, and leaves a stored one alone when the form omits it', () => {
+		// ADR-0047: a page saved before the control existed does not show it, so its
+		// save must not reset the reader's choice to the default.
+		const entries = {
+			'sections.0.key': 'front',
+			'sections.0.title': 'Front',
+			'sections.0.pages': '1',
+			'type.page': 'a4',
+			'type.margin_mm.top': '18',
+			'type.margin_mm.right': '16',
+			'type.margin_mm.bottom': '10',
+			'type.margin_mm.left': '16'
+		};
+		const storedLayout = { ...stored(), overflow: 'continue' as const };
+
+		const stricter = applyLayoutForm(storedLayout, presets, form({ ...entries, overflow: 'strict' }));
+		expect(stricter.ok && stricter.layout.overflow).toBe('strict');
+
+		const silent = applyLayoutForm(storedLayout, presets, form(entries));
+		expect(silent.ok && silent.layout.overflow).toBe('continue');
+	});
+
 	it('drops the keys schema 3 no longer reads, at every level', () => {
 		// The shape a paper saved before ADR-0046 still has, and the reason the
 		// preview answered 422 with `unknown_key` for `sections[0].feed.types`.

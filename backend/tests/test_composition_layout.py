@@ -40,6 +40,7 @@ from app.composition.page_contract import (
 from app.composition.typography import TypeSpec, lines_of
 
 SPEC = TypeSpec()
+GEO = geometry_from_layout({})
 
 
 def _text(words: int) -> str:
@@ -490,6 +491,32 @@ def test_a_declared_page_count_is_a_budget_not_a_floor() -> None:
         if cut.item_version_id in plan.dropped
     )
     assert all(p.display.get("truncated") is None for p in plan.placements)
+
+
+def test_overflow_cuts_the_extra_stories_by_default() -> None:
+    """A section that runs past its allowance sheds the weakest items, and says
+    why (ADR-0047 §4: `strict` is what an absent key means)."""
+    sections = [_section("front", [_block("lead", *[_item(120) for _ in range(6)])], pages=1)]
+    plan = place(sections=sections, geometry=GEO, type_spec=SPEC, spans=[[12]])
+    budget_cuts = [cut for cut in plan.cuts if cut.params.get("reason") == "budget"]
+    assert budget_cuts, "the paper had no room, so something had to give"
+    assert plan.page_count == 1
+
+
+def test_overflow_continue_prints_the_extra_stories_at_the_back() -> None:
+    """`overflow: "continue"` keeps them: they print after the last section, in
+    pages the rest of the paper did not use, and nothing is cut for budget."""
+    six = [_item(120) for _ in range(6)]
+    sections = [_section("front", [_block("lead", *six)], pages=1)]
+    strict = place(sections=sections, geometry=GEO, type_spec=SPEC, spans=[[12]])
+    continued = place(
+        sections=sections, geometry=GEO, type_spec=SPEC, spans=[[12]], overflow=True
+    )
+    assert not [cut for cut in continued.cuts if cut.params.get("reason") == "budget"]
+    assert len(continued.placements) > len(strict.placements)
+    assert continued.page_count >= strict.page_count
+    # Every row still belongs to the section that selected it.
+    assert {placement.section_key for placement in continued.placements} == {"front"}
 
 
 def test_a_dynamic_section_grows_its_own_pages() -> None:

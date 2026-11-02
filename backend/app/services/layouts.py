@@ -46,7 +46,12 @@ from app.repositories.profiles import ProfileRepository
 
 # --- The vocabulary the composer reads -------------------------------------
 
-LAYOUT_KEYS = frozenset({"schema", "name", "type", "sections"})
+LAYOUT_KEYS = frozenset({"schema", "name", "type", "sections", "overflow"})
+# What a section does when it runs past its page allowance (ADR-0047). Absent
+# means "strict", so a paper saved before the key existed keeps its shape:
+# `continue` prints the extra items at the back of the paper instead of cutting
+# them.
+OVERFLOW_VALUES = frozenset({"strict", "continue"})
 # `span` and `style` are schema-2 leftovers. A schema-3 composer ignores both on
 # a section (the block names the role), but every layout created from the
 # `front_page` preset still carries them, so a save must not refuse a paper the
@@ -169,6 +174,8 @@ def validate_layout(layout: object) -> None:
         errors.append({"field": "schema", "code": "bad_value"})
     _text(layout.get("name"), "name", NAME_MAX, errors, required=True)
     _type_spec(layout.get("type"), errors)
+    if "overflow" in layout and layout.get("overflow") not in OVERFLOW_VALUES:
+        errors.append({"field": "overflow", "code": "bad_value"})
 
     sections = layout.get("sections")
     if not isinstance(sections, Sequence) or isinstance(sections, (str, bytes)):

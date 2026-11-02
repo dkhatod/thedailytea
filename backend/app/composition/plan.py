@@ -37,7 +37,7 @@ from app.composition.sheet import (
     Placement,
 )
 from app.composition.typography import TypeSpec
-from app.composition.walk import Walk, _fit_section
+from app.composition.walk import Walk, _fit_section, _walk_section
 
 __all__ = ["place", "solve"]
 
@@ -210,6 +210,7 @@ def _new_walk(
     type_spec: TypeSpec,
     measurer: Measurer,
     timezone: tzinfo | None = None,
+    overflow: bool = False,
 ) -> Walk:
     return Walk(
         paper=_first_paper(masthead=masthead),
@@ -217,7 +218,28 @@ def _new_walk(
         spec=type_spec,
         measurer=measurer,
         timezone=timezone,
+        overflow=overflow,
     )
+
+
+def _print_overflow(walk: Walk) -> Walk:
+    """Print the sections' leftovers at the back of the paper (ADR-0047).
+
+    A section that ran past its allowance handed its extra items here instead of
+    cutting them, because the reader asked for `overflow: "continue"`. The rows
+    keep their own section key, and the fragment has no allowance, so it prints
+    until the paper's ceiling. Whatever still does not fit is cut for space, so
+    the reason a reader sees is unchanged.
+    """
+    columns = walk.geometry.columns
+    for fragment in walk.shed:
+        walk = _walk_section(
+            walk,
+            fragment,
+            [columns] * len(fragment.blocks),
+            opens_paper=False,
+        )
+    return walk
 
 
 def place(
@@ -228,6 +250,7 @@ def place(
     spans: Sequence[Sequence[int]],
     masthead: bool = True,
     timezone: tzinfo | None = None,
+    overflow: bool = False,
 ) -> LayoutPlan:
     """Lay a paper out for one explicit column-span assignment.
 
@@ -246,9 +269,11 @@ def place(
         type_spec=type_spec,
         measurer=Measurer(geometry, type_spec),
         timezone=timezone,
+        overflow=overflow,
     )
     for index, (section, pattern) in enumerate(zip(sections, spans, strict=True)):
         walk = _fit_section(walk, section, pattern, opens_paper=index == 0)
+    walk = _print_overflow(walk)
     plan = _plan(walk)
     _enforce_contract(plan, sections=sections, geometry=geometry, type_spec=type_spec)
     return plan
@@ -261,6 +286,7 @@ def solve(
     type_spec: TypeSpec,
     masthead: bool = True,
     timezone: tzinfo | None = None,
+    overflow: bool = False,
 ) -> LayoutPlan:
     """The best arrangement of the candidate set (docs/composer-design.md §5).
 
@@ -283,6 +309,7 @@ def solve(
         type_spec=type_spec,
         measurer=measurer,
         timezone=timezone,
+        overflow=overflow,
     )
     for index, section in enumerate(sections):
         if not any(block.items for block in section.blocks):
@@ -323,6 +350,7 @@ def solve(
             walk = best_walk
         names.append(best_name)
 
+    walk = _print_overflow(walk)
     plan = replace(_plan(walk), candidate=",".join(names))
     _enforce_contract(plan, sections=sections, geometry=geometry, type_spec=type_spec)
     return plan

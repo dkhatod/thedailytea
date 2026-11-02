@@ -108,6 +108,13 @@
 	const savedPage = $derived(storedPageOf(saved.layout));
 	let page = $state(untrack(() => storedPageOf(saved.layout).page));
 	let margins = $state<PageMargins>(untrack(() => ({ ...storedPageOf(saved.layout).margin_mm })));
+	/** What a section does with what it cannot fit (ADR-0047). An absent key is
+	 *  `strict`, so a paper saved before the choice existed keeps its shape. */
+	let overflow = $state<'strict' | 'continue'>(
+		untrack(() => (saved.layout as { overflow?: string }).overflow) === 'continue'
+			? 'continue'
+			: 'strict'
+	);
 	/** The page controls are folded like a block's: the summary says the page. */
 	let openPage = $state(false);
 
@@ -224,6 +231,11 @@
 		return String(section.pages ?? 1);
 	}
 
+
+	const OVERFLOW_CHOICES = [
+		{ value: 'continue' as const, label: 'Print the rest at the back' },
+		{ value: 'strict' as const, label: 'Hold them for a later edition' }
+	];
 
 	/**
 	 * What the tag field offers: the item kinds a source can carry, then the words
@@ -557,6 +569,7 @@
 		return composable({
 			...data.layout,
 			sections,
+			overflow,
 			type: { ...(data.layout.type as Record<string, unknown>), page, margin_mm: { ...margins } }
 		});
 	}
@@ -833,6 +846,31 @@
 							{contentBox
 								? `Every page sets type in ${contentBox}, between ${MARGIN_MIN_MM} and ${MARGIN_MAX_MM} mm of margin.`
 								: `Margins print from ${MARGIN_MIN_MM} to ${MARGIN_MAX_MM} mm.`}
+						</p>
+					</div>
+					<div class="page-overflow">
+						<p class="page-margins-head">When a section is full</p>
+						<fieldset class="overflow-choices">
+							<legend class="sr-only"
+								>What a full section does with the stories it cannot fit</legend
+							>
+							{#each OVERFLOW_CHOICES as choice (choice.value)}
+								<label class="overflow-choice" class:is-chosen={overflow === choice.value}>
+									<input
+										type="radio"
+										name="overflow"
+										value={choice.value}
+										checked={overflow === choice.value}
+										onchange={() => (overflow = choice.value)}
+									/>
+									<span>{choice.label}</span>
+								</label>
+							{/each}
+						</fieldset>
+						<p class="page-note">
+							{overflow === 'continue'
+								? 'The extra stories print at the back of the paper, in pages the rest of it did not use.'
+								: 'The extra stories wait for a later edition and show up in what was left out.'}
 						</p>
 					</div>
 				</div>
@@ -1804,6 +1842,47 @@
 		border-bottom: 1px solid var(--pp-edge-2);
 		margin-bottom: 0.75rem;
 	}
+	.page-overflow {
+		margin-top: 1.1rem;
+		padding-top: 0.9rem;
+		border-top: 1px dotted var(--pp-edge-2);
+	}
+
+	.overflow-choices {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin: 0.35rem 0 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.overflow-choice {
+		position: relative;
+		padding: 0.3rem 0.65rem;
+		border: 1px solid var(--pp-edge-2);
+		background: var(--pp-paper);
+		font-size: 0.8rem;
+		color: var(--pp-ink-2);
+		cursor: pointer;
+	}
+
+	.overflow-choice.is-chosen {
+		border-color: var(--pp-ink);
+		color: var(--pp-ink);
+		box-shadow: inset 0 0 0 1px var(--pp-ink);
+	}
+
+	.overflow-choice input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+
 	.fillline {
 		margin: 0;
 		padding: 0.35rem 0 0;

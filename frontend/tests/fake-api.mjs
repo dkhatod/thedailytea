@@ -324,6 +324,9 @@ function deadKeys(layout) {
 const paperLayout = () => ({
 	schema: 3,
 	name: 'Front page',
+	// A preset paper fills its pages (ADR-0047): a section past its allowance
+	// continues at the back instead of being cut.
+	overflow: 'continue',
 	sections: [
 		{
 			key: 'front',

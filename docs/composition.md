@@ -21,6 +21,13 @@ jobs carry a dedupe key per profile and slot.
 
 Per section, in layout order:
 
+0. **The paper's overflow choice.** `layout.overflow` says what a section does
+   when it runs past its page allowance (ADR-0047). `strict` — the meaning of an
+   absent key — cuts the extra items as `cut_moved_for_space` with
+   `params.reason: "budget"`; they stay unseen, so a later edition can print
+   them. `continue` prints them at the back of the paper instead, keeping their
+   own section key, until the edition's ceiling cuts what still does not fit.
+   A new paper ships `continue`.
 1. **Feed match.** Sources = union of the section's `aliases` and `tags`; if
    neither is given, all enabled linked sources. Candidates are the latest
    version of each item. Muted and disabled sources are excluded.

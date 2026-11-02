@@ -67,6 +67,9 @@ export type Layout = {
 	schema: number;
 	name: string;
 	sections: Section[];
+	/** What a full section does with the stories it cannot fit (ADR-0047).
+	 *  Absent means `strict`: a paper saved before the choice keeps its shape. */
+	overflow?: 'strict' | 'continue';
 	[key: string]: unknown;
 };
 
@@ -392,9 +395,17 @@ export function applyLayoutForm(stored: Layout, presets: Record<string, Layout>,
 	const page = readPage(stored, data);
 	if (!page.ok) return { ok: false, message: page.message };
 
+	// A form that carries no `overflow` leaves the stored choice alone: an older
+	// page must not silently reset a setting it does not show (ADR-0047).
+	const sent = data.get('overflow');
+	const overflow: 'strict' | 'continue' | undefined =
+		sent === null ? stored.overflow : sent === 'continue' ? 'continue' : 'strict';
+
 	// `composable` also clears a legacy `types` a block's selection still carries,
 	// which the parse above does not visit.
-	return { ok: true, layout: composable({ ...stored, sections, type: page.type as Record<string, unknown> }) };
+	const layout: Layout = { ...stored, sections, type: page.type as Record<string, unknown> };
+	if (overflow !== undefined) layout.overflow = overflow;
+	return { ok: true, layout: composable(layout) };
 }
 
 /**

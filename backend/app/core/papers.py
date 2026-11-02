@@ -20,6 +20,10 @@ DEFAULT_WINDOW = "7d"
 DEFAULT_LAYOUT: dict[str, Any] = {
     "schema": 3,
     "name": "Front page",
+    # A new paper fills its pages with what its sections selected: a story past
+    # a section's allowance continues at the back instead of being cut
+    # (ADR-0047). A paper saved before this key keeps "strict".
+    "overflow": "continue",
     "sections": [
         {
             # The front page is two modules: the story that opens the paper, set

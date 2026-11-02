@@ -13,7 +13,7 @@ import copy
 
 import pytest
 
-from app.core.papers import DEFAULT_LAYOUT
+from app.core.papers import DEFAULT_LAYOUT, layout_preset
 from app.services.layouts import InvalidLayoutError, validate_layout
 
 
@@ -201,6 +201,23 @@ def test_the_frozen_type_must_print(type_spec: dict, field: str) -> None:
     layout = copy.deepcopy(DEFAULT_LAYOUT)
     layout["type"] = type_spec
     assert _errors(layout) == [{"field": field, "code": "bad_value"}]
+
+
+def test_overflow_is_a_closed_choice_of_two() -> None:
+    """`overflow` says what a full section does (ADR-0047). Absent is `strict`,
+    so a stored paper keeps its shape; a value outside the pair is refused."""
+    stored = copy.deepcopy(layout_preset("front_page"))
+    assert stored["overflow"] == "continue"
+
+    validate_layout({**stored, "overflow": "strict"})
+    validate_layout({**stored, "overflow": "continue"})
+    # Absent is the whole case: a paper saved before the choice existed.
+    older = {key: value for key, value in stored.items() if key != "overflow"}
+    validate_layout(older)
+
+    with pytest.raises(InvalidLayoutError) as raised:
+        validate_layout({**stored, "overflow": "sometimes"})
+    assert {"field": "overflow", "code": "bad_value"} in raised.value.errors
 
 
 @pytest.mark.parametrize("margin", [10, 40])

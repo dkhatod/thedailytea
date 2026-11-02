@@ -96,8 +96,17 @@ slices 3-5 become their own tasks when this gates.
   Backend: `select(ignore_window=...)`, `plan(fullest=...)`, `Composed.fill`.
   Frontend: the preview policy keys a drawing per (mode, draft), so a tab switch
   never recomposes.
-- Next: slice 3 (the quiet note in the flow) and the two doc corrections, then
-  overflow (slice 4) and the print check (slice 5).
+- 2026-11-02: Slice 3 partial — the two doc corrections landed (`7f59572`), so no
+  source-of-truth file claims a page a quiet section never had. Printing the note
+  is parked: it needs a row on a real page, and `editions` has nowhere to keep
+  it. The owner chose a stored `editions.notes` column; that is its own slice.
+- 2026-11-02: Slice 4 done — `layout.overflow` (`strict` | `continue`), absent
+  meaning `strict`; the composer prints a full section's leftovers at the back
+  instead of cutting them; a preset ships `continue`; the settings surface has
+  the choice under the page. The no-JS form path reads it too, and a page that
+  does not show the control leaves the stored choice alone.
+- Next: the printed quiet note with `editions.notes` (migration + read path +
+  renderer), then the print check and e2e for both.
 
 ## Recall
 ### 2026-11-02T21:37:31+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX

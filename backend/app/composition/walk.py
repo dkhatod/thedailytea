@@ -147,8 +147,10 @@ class Walk:
         "leading",
         "max_rows",
         "measurer",
+        "overflow",
         "paper",
         "placed",
+        "shed",
         "spec",
         "stopped",
         "timezone",
@@ -166,6 +168,8 @@ class Walk:
         dropped: list[uuid.UUID] | None = None,
         stopped: set[tuple[uuid.UUID, str]] | None = None,
         timezone: tzinfo | None = None,
+        overflow: bool = False,
+        shed: tuple[Section, ...] | None = None,
     ) -> None:
         self.paper = paper
         self.geometry = geometry
@@ -180,6 +184,11 @@ class Walk:
         # The owner's timezone, frozen with the edition: the agenda groups by
         # their day, and a past edition never re-groups after they move.
         self.timezone = timezone
+        # `overflow` is the layout's `overflow: "continue"` (ADR-0047): a section
+        # that runs past its allowance hands the rest to the back of the paper
+        # instead of cutting it. `shed` collects those leftovers as fragments.
+        self.overflow = overflow
+        self.shed = list(shed or ())
 
     def fork(self) -> Walk:
         return Walk(
@@ -192,6 +201,8 @@ class Walk:
             dropped=self.dropped,
             stopped=self.stopped,
             timezone=self.timezone,
+            overflow=self.overflow,
+            shed=tuple(self.shed),
         )
 
     # --- recording ---------------------------------------------------------
@@ -861,6 +872,25 @@ def _fit_section(
         take = min(over, len(squeeze))
         shed.extend(squeeze[:take])
         squeeze = squeeze[take:]
+
+    if shed and paper.overflow:
+        # `overflow: "continue"` (ADR-0047): the items past the allowance are not
+        # cut, they print at the back of the paper as a continuation. The fragment
+        # keeps the section's key, so every row still belongs to the section that
+        # selected it; only the place it prints changes.
+        dropped = {(block_index, item_index) for block_index, item_index in shed}
+        fragments = tuple(
+            replace(
+                block,
+                items=tuple(
+                    item for at, item in enumerate(block.items) if (index, at) in dropped
+                ),
+            )
+            for index, block in enumerate(section.blocks)
+            if any((index, at) in dropped for at in range(len(block.items)))
+        )
+        paper.shed.append(replace(section, pages=None, blocks=fragments))
+        return paper
 
     for block_index, item_index in shed:
         block = section.blocks[block_index]
