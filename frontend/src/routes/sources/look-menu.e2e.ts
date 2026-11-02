@@ -30,7 +30,7 @@ test.beforeEach(async ({ request }) => {
 test('says where a source prints and changes that block’s look', async ({ page, request }) => {
 	const dialog = await open(page);
 	const menu = dialog.getByLabel('How Latest prints Settings test source');
-	await expect(dialog.getByText('Where it prints')).toBeVisible();
+	await expect(dialog.getByText('Appears in')).toBeVisible();
 	await expect(menu).toBeVisible();
 
 	// The menu starts on Automatic: the block stores no look until the reader

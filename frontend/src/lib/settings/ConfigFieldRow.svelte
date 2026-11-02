@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PropertyIcon from './PropertyIcon.svelte';
 	import { valueOf, type Config, type FormField } from './schemaForm';
 	import { errorText, type FieldError } from './validate';
 
@@ -55,6 +56,7 @@
 </script>
 
 <div class="property-row">
+	<PropertyIcon kind={field.kind} />
 	{#if field.kind === 'json'}<span class="field-label">{field.label}</span>{:else}<label class="field-label" for={id}>{field.label}</label>{/if}
 	<div class="value-cell">
 		{#if field.kind === 'checkbox'}
@@ -71,7 +73,7 @@
 			</div>
 		{/if}
 		{#if field.default !== undefined}
-			{#if field.name in config}<span class="default-note">yours</span>{/if}
+			<span class="default-note">{field.name in config ? 'Custom' : 'Default'}</span>
 			{#if hydrated && field.name in config}
 				<button type="button" class="reset" aria-label={`Reset ${field.label}`} onclick={() => onreset?.()}>Reset</button>
 			{/if}
@@ -81,171 +83,32 @@
 </div>
 
 <style>
-	/*
-	 * One property of a source, in the paper's own furniture (ADR-0043 §Design;
-	 * TASK-DK0104): the label is a small-caps margin note, the value is set in
-	 * the body face, and the control is a rule under the value rather than a
-	 * boxed field. Shared with the setup card, so the two surfaces agree.
-	 */
-	.property-row {
-		display: grid;
-		grid-template-columns: minmax(7rem, 9.5rem) minmax(0, 1fr);
-		gap: 0.5rem 1rem;
-		align-items: baseline;
-		padding: 0.5rem 0;
-		border-bottom: 1px solid var(--card-line, var(--pp-edge-2));
-	}
-	.field-label {
-		min-width: 0;
-		font-family: var(--font-ui);
-		font-size: 0.62rem;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		color: var(--card-muted, var(--pp-ink-3));
-		overflow-wrap: anywhere;
-	}
-	.value-cell {
-		min-width: 0;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 0.3rem 0.5rem;
-	}
-	.control-field { position: relative; min-width: 0; flex: 1 1 8rem; }
-	.control-field :global(:is(input, select)) {
-		box-sizing: border-box;
-		width: 100%;
-		min-width: 0;
-		min-height: 30px;
-		padding: 0.15rem 0;
-		border: 0;
-		border-bottom: 1px solid var(--card-line, var(--pp-edge-2));
-		border-radius: 0;
-		background: none;
-		color: var(--card-ink, var(--pp-ink));
-		font-family: var(--font-body);
-		font-size: 0.95rem;
-		line-height: 1.4;
-	}
-	.control-field :global(:is(input, select)):hover { border-bottom-color: var(--card-muted, var(--pp-ink-3)); }
-	.control-field :global(:is(input, select))::placeholder {
-		color: var(--card-muted, var(--pp-ink-3));
-		opacity: 1;
-		font-style: italic;
-	}
-	.control-field :global(:is(input, select)):focus-visible {
-		outline: 2px solid var(--card-accent, var(--pp-coffee));
-		outline-offset: 2px;
-		border-bottom-color: var(--card-accent, var(--pp-coffee));
-	}
-	.control-field :global(:is(input, select)[aria-invalid='true']) { border-bottom-color: var(--pp-red); }
-	.control-field :global(:is(input, select)[aria-invalid='true']):focus-visible { outline-color: var(--pp-red); }
-	.number-field :global(input[type='number']) { appearance: textfield; }
-	.number-field :global(input[type='number'])::-webkit-inner-spin-button { appearance: none; margin: 0; }
-	.number-field { flex: 0 1 5rem; }
-	.select-field { flex: 0 1 9rem; }
-
-	.reset {
-		border: 0;
-		border-bottom: 1px solid transparent;
-		background: transparent;
-		color: var(--card-accent, var(--pp-coffee));
-		padding: 0;
-		font-family: var(--font-body);
-		font-size: 0.78rem;
-		font-style: italic;
-		cursor: pointer;
-	}
-	.reset:hover { border-bottom-color: currentColor; }
-	.default-note {
-		font-family: var(--font-body);
-		font-size: 0.76rem;
-		font-style: italic;
-		color: var(--card-muted, var(--pp-ink-3));
-	}
-
-	.check-value {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.55rem;
-		min-height: 30px;
-		cursor: pointer;
-		font-family: var(--font-body);
-		font-size: 0.95rem;
-	}
-	/* A drawn square with an ink tick, not a tinted pill. */
-	:global(input[type='checkbox']) {
-		appearance: none;
-		width: 15px;
-		height: 15px;
-		flex: none;
-		border: 1px solid var(--pp-ink-3);
-		background: var(--pp-paper);
-		display: inline-grid;
-		place-content: center;
-		cursor: pointer;
-	}
-	:global(input[type='checkbox'])::before {
-		content: '';
-		width: 8px;
-		height: 5px;
-		border-left: 2px solid var(--pp-paper);
-		border-bottom: 2px solid var(--pp-paper);
-		transform: translateY(-1px) rotate(-45deg);
-		visibility: hidden;
-	}
-	:global(input[type='checkbox']):checked {
-		background: var(--card-accent, var(--pp-coffee));
-		border-color: var(--card-accent, var(--pp-coffee));
-	}
-	:global(input[type='checkbox']):checked::before { visibility: visible; }
-	:global(input[type='checkbox']):focus-visible {
-		outline: 2px solid var(--card-accent, var(--pp-coffee));
-		outline-offset: 2px;
-	}
-
-	.json-value {
-		display: flex;
-		align-items: baseline;
-		gap: 0.5rem;
-		width: 100%;
-		min-width: 0;
-		min-height: 30px;
-		padding: 0.15rem 0;
-		border: 0;
-		border-bottom: 1px solid var(--card-line, var(--pp-edge-2));
-		background: none;
-		text-align: left;
-		cursor: pointer;
-		color: inherit;
-		font-family: var(--font-body);
-		font-size: 0.9rem;
-	}
-	.json-value code {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.json-value span { margin-left: auto; color: var(--card-muted, var(--pp-ink-3)); }
-	.json-value:hover { border-bottom-color: var(--card-accent, var(--pp-coffee)); }
-
-	.field-help {
-		width: 100%;
-		color: var(--card-muted, var(--pp-ink-3));
-		font-family: var(--font-body);
-		font-size: 0.78rem;
-		line-height: 1.45;
-	}
-	.field-help p { margin: 0; }
-	.error { color: var(--pp-red); }
-	:global(.json-status p) { margin: 0; }
-
-	@media (max-width: 460px) {
-		.property-row { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
-	}
-	@media (forced-colors: active) {
-		:global(input[type='checkbox']) { appearance: auto; }
-		:global(input[type='checkbox'])::before { display: none; }
-	}
+	.property-row { display:grid; grid-template-columns:16px 128px minmax(0,1fr); gap:9px; align-items:center; padding:5px 6px; min-height:38px; }
+	.field-label { min-width:0; color:var(--card-muted); font-size:12px; overflow-wrap:anywhere; }
+	.value-cell { min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px; }
+	.control-field { position:relative; min-width:0; flex:1; }
+	.control-field :global(:is(input,select)) { box-sizing:border-box; width:100%; min-width:0; min-height:29px; padding:4px 8px; border:1px solid var(--card-line, var(--pp-edge-2)); border-radius:4px; background:var(--pp-paper); color:var(--card-ink); font:inherit; font-size:var(--control-font-size); line-height:1.4; }
+	.control-field :global(:is(input,select))::placeholder { color:var(--card-muted); opacity:1; }
+	.control-field :global(:is(input,select)):hover:not(:disabled) { border-color:var(--card-accent); }
+	.control-field :global(:is(input,select)):focus-visible { outline:2px solid var(--card-accent); outline-offset:2px; }
+	.control-field :global(:is(input,select))[aria-invalid='true'] { border-color:#a03228; }
+	.control-field :global(:is(input,select)[aria-invalid='true']):focus-visible { outline-color:#a03228; }
+	.number-field :global(input[type='number']) { appearance:textfield; }
+	.number-field :global(input[type='number'])::-webkit-inner-spin-button { appearance:none; margin:0; }
+	.number-field { flex:0 1 66px; } .select-field { flex:0 1 115px; }
+	.reset { border:0; border-bottom:1px solid var(--card-edge); background:transparent; color:var(--card-accent); padding:0; font-size:10px; cursor:pointer; }
+	.default-note { font-size:10px; color:var(--card-muted); }
+	.check-value { display:inline-flex; align-items:center; gap:7px; min-height:28px; cursor:pointer; font-size:12px; }
+	:global(input[type='checkbox']) { appearance:none; width:15px; height:15px; flex:none; border:1px solid var(--pp-ink-3); border-radius:3px; background:var(--pp-paper); display:inline-grid; place-content:center; cursor:pointer; }
+	:global(input[type='checkbox'])::before { content:''; width:8px; height:5px; border-left:2px solid var(--card-paper); border-bottom:2px solid var(--card-paper); transform:translateY(-1px) rotate(-45deg); visibility:hidden; }
+	:global(input[type='checkbox']):checked { background:var(--card-accent); border-color:var(--card-accent); } :global(input[type='checkbox']):checked::before { visibility:visible; }
+	:global(input[type='checkbox']):hover { outline:2px solid color-mix(in srgb, var(--pp-tea) 35%, transparent); outline-offset:1px; }
+	.json-value { display:flex; align-items:center; gap:8px; width:100%; min-width:0; min-height:29px; padding:4px 7px; border:1px solid var(--card-line, var(--pp-edge-2)); border-radius:4px; background:var(--pp-paper); text-align:left; cursor:pointer; font-size:11px; }
+	.json-value code { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .json-value span { margin-left:auto; }
+	.json-value:hover { background:var(--pp-deep); }
+	.field-help { width:100%; color:var(--card-muted); font-size:10px; line-height:1.5; } .field-help p { margin:0; }
+	.error { color:var(--pp-red); }
+	:global(.json-status p) { margin:0; }
+	@media(max-width:420px) { .property-row { grid-template-columns:14px minmax(0,108px) minmax(0,1fr); gap:6px; } .field-label { font-size:11px; } }
+	@media(forced-colors:active) { :global(input[type='checkbox']) { appearance:auto; } :global(input[type='checkbox'])::before { display:none; } }
 </style>

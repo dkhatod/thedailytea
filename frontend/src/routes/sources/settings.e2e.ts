@@ -4,7 +4,7 @@ const JS_SOURCE = '30000000-0000-4000-8000-000000000001';
 const NATIVE_SOURCE = '30000000-0000-4000-8000-000000000002';
 const path = (id: string) => `/sources?settings=${encodeURIComponent(id)}`;
 const feedUrl = 'https://example.com/feed.xml';
-const jsonEditor = (page: Page) => page.getByRole('textbox', { name: 'The whole source as JSON, secrets excluded' });
+const jsonEditor = (page: Page) => page.getByRole('textbox', { name: 'Configuration · secrets excluded' });
 const save = (page: Page) => page.getByRole('button', { name: 'Save changes', exact: true });
 const showJson = (page: Page) => page.getByRole('button', { name: '{ } JSON' }).click();
 const showForm = (page: Page) => page.getByRole('button', { name: 'Form', exact: true }).click();

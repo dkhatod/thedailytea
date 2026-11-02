@@ -4,7 +4,7 @@ title: "Dress the source card as the paper"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e0e4cf567208a6cc77d0c6229cbf61059950b6ea"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: BLOCKED
 subproject: "layout"
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-02"
@@ -75,6 +75,17 @@ the schema, and the card matches the paper settings surface beside it.
    ("Where it prints") speak the same vocabulary.
 
 ## Progress
+- 2026-11-02: **withdrawn at the owner's request.** The redesign shipped in
+  `9581dbc` and was reviewed in the browser; the owner preferred the previous
+  compact card ("I like the previous source card, it was so sleek"), so the card,
+  its field rows, the look menu and the popup's frame were restored to `e0e4cf5`.
+  The reason is recorded rather than argued: the specimen sentence was the idea
+  worth keeping, and it can return to the existing card without the rest.
+- 2026-11-02: the owner named a second reason not to touch this card yet — the
+  "Appears in" panel assumes one paper, and sources will be organised by
+  newspaper. A source-to-block map is a multi-paper question, so the card waits
+  for that shape instead of being re-drawn twice. The existing card and its
+  "Appears in" band stay as they are until then.
 - 2026-11-02: the outcome sentence is the hero, not a decoration: it changes as
   a tick changes, so "full text on" reads as "with full text" in the paper's
   terms.
@@ -114,7 +125,9 @@ the schema, and the card matches the paper settings surface beside it.
     before/after screenshots in the task conversation.
 
 ## Blockers
-- none
+- Withdrawn, and waiting on the multi-paper shape of `/sources`: sources will be
+  grouped by newspaper, which decides what a source card is even about. Do not
+  start this task again before that shape exists.
 
 ## Terminal Status
 - **Current state:**
