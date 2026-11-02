@@ -3,6 +3,7 @@
 	 * One frozen page, drawn where the composer put it (docs/reader-rebuild-design.md (Layout and opening),
 	 * §10). Every number comes from the edition; this component measures nothing.
 	 */
+	import type { Snippet } from 'svelte';
 	import type { Edition, EditionItem, Placement } from '../layout/types';
 	import {
 		briefOf,
@@ -50,6 +51,12 @@
 		/** Where this sheet sits in the reader's coordinate space. */
 		x: number;
 		y: number;
+		/**
+		 * Extra grid items drawn over the page, in the sheet's own rows and
+		 * columns. The settings preview puts one target per block here
+		 * (TASK-DK0104); the reader passes nothing.
+		 */
+		overlay?: Snippet;
 		/** True for a sheet hidden altogether, so no sliver of the next row peeks in. */
 		off?: boolean;
 		/** Keep this sheet laid out and paint-ready while reading nearby. */
@@ -87,6 +94,7 @@
 		ready = false,
 		sectionTitle = '',
 		labelVisible = false,
+		overlay,
 		labelScale = 1,
 		onFollow,
 		highlight = false,
@@ -503,6 +511,8 @@
 				{/if}
 			</div>
 		{/each}
+
+		{@render overlay?.()}
 	</div>
 </article>
 

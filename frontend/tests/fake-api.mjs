@@ -332,6 +332,99 @@ const paperSources = {
 	]
 };
 
+
+/**
+ * A deterministic stand-in for the composer's preview (TASK-DK0103, DK0104).
+ *
+ * The real endpoint composes the draft through the solver; this one places the
+ * draft's own blocks on a page so the drawn preview has frozen placements to
+ * render. It is a double, so it does not try to be clever: a block's look and
+ * width decide its span and height, which is enough to prove that a control
+ * changes the drawing. The solver's arithmetic is proved in the backend tests.
+ */
+const PREVIEW_COLUMNS = 12;
+const PREVIEW_ROWS = 37;
+const PREVIEW_ROW_PX = 26;
+
+function previewEdition(draft) {
+	const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+	const items = [];
+	draft.sections.forEach((section, sectionIndex) => {
+		const letter = letters[sectionIndex] ?? 'Z';
+		let page = 1;
+		let row = 0;
+		for (const block of section.blocks ?? []) {
+			const look = block.look ?? 'auto';
+			const width = block.width ?? 'auto';
+			const span =
+				width === 'half' || look === 'tile' || look === 'row' ? 6 : width === 'third' ? 4 : 12;
+			const high =
+				look === 'line' ? 2 : look === 'tile' ? 8 : look === 'agenda' ? 6 : block.style === 'lead' ? 8 : 3;
+			const count = Math.max(1, Math.min(block.max ?? 1, 3));
+			let col = 0;
+			for (let at = 0; at < count; at += 1) {
+				if (col + span > PREVIEW_COLUMNS) {
+					col = 0;
+					row += high;
+				}
+				if (row + high > PREVIEW_ROWS) {
+					page += 1;
+					row = 0;
+					col = 0;
+				}
+				items.push({
+					section_key: section.key,
+					position: items.length,
+					title: `${section.title}: ${block.key} ${at + 1}`,
+					url: `https://example.com/${section.key}/${block.key}/${at + 1}`,
+					type: 'article',
+					body: [{ kind: 'paragraph', text: 'A paragraph of the composed draft.' }],
+					reasons: [{ kind: 'source', code: 'section', params: { alias: 'long-margin' } }],
+					display: { look },
+					page: `${letter}${page}`,
+					row,
+					col,
+					col_span: span,
+					row_span: high,
+					lines: high,
+					block_key: block.key,
+					role: block.style ?? 'story',
+					part: 1,
+					parts: 1
+				});
+				col += span;
+				if (col >= PREVIEW_COLUMNS) {
+					col = 0;
+					row += high;
+				}
+			}
+			if (col > 0) row += high;
+		}
+	});
+	return {
+		id: '',
+		profile_id: PROFILE,
+		number: 0,
+		composed_at: '2026-11-01T11:00:00+00:00',
+		status: 'preview',
+		frozen_layout: draft,
+		frozen_sources: sources,
+		cut_window_count: 0,
+		cut_seen_count: 0,
+		items,
+		page_count: new Set(items.map((one) => one.page)).size || 1,
+		geometry: {
+			columns: PREVIEW_COLUMNS,
+			gutter_px: 12,
+			content_width_px: 674,
+			content_height_px: PREVIEW_ROWS * PREVIEW_ROW_PX
+		},
+		type_spec: { size_px: 17, leading_px: PREVIEW_ROW_PX },
+		composer_version: 'e2e',
+		ms: 120
+	};
+}
+
 const DETAILS = {
 	'10000000-0000-4000-8000-000000000002': {
 		id: '10000000-0000-4000-8000-000000000002',
@@ -811,6 +904,13 @@ const server = http.createServer(async (req, res) => {
 			paperLayouts[id] = body.layout;
 			return send(res, 200, { layout: paperLayouts[id], presets });
 		}
+	}
+	const previewRoute = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions\/preview$/);
+	if (previewRoute && req.method === 'POST') {
+		const body = await readJson(req);
+		const draft = body && typeof body === 'object' ? body.layout : null;
+		if (!draft || !Array.isArray(draft.sections)) return send(res, 422, { code: 'invalid_layout' });
+		return send(res, 200, previewEdition(draft));
 	}
 	const detail = url.pathname.match(/^\/v1\/editions\/([^/]+)$/);
 	if (detail && req.method === 'GET') {

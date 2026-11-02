@@ -13,6 +13,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../../../lib/server/api';
 import { parseScheduleForm, type PaperSchedule } from '../../../../lib/paper/schedule';
 import { applyLayoutForm, describeLayoutFault, type Layout } from '../../../../lib/paper/layout';
+import type { Paper } from '../../../../lib/paper/types';
 import type { Actions, PageServerLoad } from './$types';
 
 export interface PaperLayout {
@@ -43,10 +44,13 @@ function sourcesPath(slug: string): string {
 
 export const load: PageServerLoad = async (event) => {
 	if (!event.cookies.get('tdt_session')) redirect(303, '/login');
-	const [schedule, paper, sources] = await Promise.all([
+	const [schedule, paper, sources, profile] = await Promise.all([
 		apiFetch<PaperSchedule>(event, schedulePath(event.params.slug)),
 		apiFetch<PaperLayout>(event, layoutPath(event.params.slug)),
-		apiFetch<SourceChoice[]>(event, sourcesPath(event.params.slug))
+		apiFetch<SourceChoice[]>(event, sourcesPath(event.params.slug)),
+		// The surface names its paper (ADR-0043 §1). A missing name is not a
+		// reason to fail the page, so this read is allowed to come back empty.
+		apiFetch<Paper>(event, '/v1/profiles/default')
 	]);
 	for (const result of [schedule, paper, sources]) {
 		if (!result.ok) {
@@ -58,6 +62,7 @@ export const load: PageServerLoad = async (event) => {
 	if (!schedule.ok || !paper.ok || !sources.ok) error(502, 'Something went wrong.');
 	return {
 		slug: event.params.slug,
+		paperName: profile.ok && profile.data.name ? profile.data.name : 'Your paper',
 		schedule: schedule.data,
 		layout: paper.data.layout,
 		presets: paper.data.presets,

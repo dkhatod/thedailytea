@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { beforeNavigate } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { buttonClass, inputClass, labelClass } from '#lib';
@@ -21,6 +22,11 @@
 		summarizeSection
 	} from '../../../../lib/paper/summary';
 	import { splitTags } from '../../../../lib/paper/layout';
+	import PaperOutline from '../../../../lib/settings/PaperOutline.svelte';
+	import DrawnPreview from '../../../../lib/settings/DrawnPreview.svelte';
+	import { createPreview, type PreviewState } from '../../../../lib/settings/preview';
+	import { blockId, type BlockRect } from '../../../../lib/settings/blocks';
+	import type { EditionItem } from '../../../../lib/layout/types';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -214,6 +220,8 @@
 		const section: Section = { ...structuredClone(template), key: freshKey('new-section'), title: 'New section' };
 		section.pages = DYNAMIC;
 		sections.push(section);
+		// A new section arrives open: the reader's next act is to name it.
+		openSection(section.key);
 	}
 
 	function removeSection(index: number) {
@@ -268,6 +276,124 @@
 				: 'Saved · no edition is scheduled yet'
 	);
 
+	/**
+	 * The drawn page (ADR-0043; TASK-DK0104). The controller owns coalescing and
+	 * cancellation; the page only says "the draft changed" (see lib/settings/
+	 * preview.ts). The first answer is asked for on mount, not on every edit.
+	 */
+	let preview = $state<PreviewState>({ status: 'idle', edition: null, ms: null, message: null });
+	let drawn = $state(false);
+
+	// The controller is built once; its name and timezone are the ones the page
+	// loaded with, so reading them here is intended (see `untrack` above).
+	const composer = createPreview({
+		paperName: untrack(() => data.paperName),
+		timezone: untrack(() => timezone),
+		onstate: (next) => {
+			preview = next;
+			drawn = next.edition !== null;
+		},
+		send: async (layout, signal) => {
+			const response = await fetch(`/papers/${encodeURIComponent(data.slug)}/settings/preview`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ layout }),
+				signal
+			});
+			if (!response.ok) {
+				const body = await response.json().catch(() => null);
+				return {
+					ok: false as const,
+					message:
+						body && typeof body.message === 'string'
+							? body.message
+							: 'The preview is unavailable right now.'
+				};
+			}
+			const body = await response.json();
+			return { ok: true as const, detail: body, ms: typeof body.ms === 'number' ? body.ms : undefined };
+		}
+	});
+
+	/** The draft as the composer reads it: the whole layout, with this page's sections. */
+	function draftLayout() {
+		return { ...data.layout, sections };
+	}
+
+	// The drawing follows the draft, debounced. The first compose waits for the
+	// page to settle: `drawn` is the only gate, so a reload does not compose twice.
+	$effect(() => {
+		const draft = draftLayout();
+		if (!mounted) return;
+		if (!drawn) composer.now(draft);
+		else composer.edit(draft);
+	});
+
+	let mounted = $state(false);
+	$effect(() => {
+		mounted = true;
+		return () => composer.dispose();
+	});
+
+	/**
+	 * The section whose controls are open. It lives in the URL, so a link works:
+	 * `?section=latest` opens that section on load. With no section named, the
+	 * first one is open, because a reader who arrives to edit starts at the top.
+	 */
+	const requested = $derived(page.url.searchParams.get('section'));
+	/** What the reader just chose, so a click is not waiting on the URL. */
+	let chosenKey = $state<string | null>(null);
+	const openKey = $derived(
+		chosenKey && sections.some((one) => one.key === chosenKey)
+			? chosenKey
+			: requested && sections.some((one) => one.key === requested)
+				? requested
+				: (sections[0]?.key ?? null)
+	);
+
+	async function openSection(key: string | null) {
+		chosenKey = key;
+		const url = new URL(page.url.href);
+		if (key) url.searchParams.set('section', key);
+		else url.searchParams.delete('section');
+		// The open section is view state: a link carries it, a click does not
+		// push a history entry or move the reader's scroll.
+		await goto(url.href, { replaceState: true, invalidateAll: false });
+	}
+
+	/** The block the reader selected on the drawing, and its section. */
+	let selected = $state<{ id: string; section: string } | null>(null);
+
+	function chooseBlock(rect: BlockRect) {
+		selected = { id: blockId(rect), section: rect.sectionKey };
+		openSection(rect.sectionKey);
+		// The controls for a block sit in its section's editor, so move the
+		// reader to them rather than leaving the selection off screen.
+		requestAnimationFrame(() => {
+			const target = document.getElementById(`block-${rect.sectionKey}-${rect.blockKey ?? ''}`);
+			(target ?? document.getElementById(`section-${rect.sectionKey}`))?.scrollIntoView({
+				block: 'nearest',
+				behavior: 'smooth'
+			});
+		});
+	}
+
+	/** A block's name in the reader's words, for the drawing's label. */
+	function labelOf(rect: BlockRect): string {
+		const section = sections.find((one) => one.key === rect.sectionKey);
+		const block = section?.blocks?.find((one) => (rect.blockKey === null ? false : one.key === rect.blockKey));
+		return block ? blockTitle(block) : (section?.title ?? 'Block');
+	}
+
+	/** How many items the preview drew for a section, or null before it drew. */
+	function printedOf(section: Section): number | null {
+		const edition = preview.edition;
+		if (!edition) return null;
+		const known = edition.items.some((item: EditionItem) => item.sectionKey === section.key);
+		if (!known) return 0;
+		return edition.items.filter((item: EditionItem) => item.sectionKey === section.key).length;
+	}
+
 	// Reset asks once, and names what it replaces (TASK-DK0108).
 	let resetDialog = $state<HTMLDialogElement | null>(null);
 	const sectionCount = $derived(sections.length);
@@ -298,6 +424,8 @@
 			};
 		}}
 	>
+	<div class="surface">
+	<div class="draft">
 	<section aria-labelledby="schedule" class="mt-2">
 		<h2 id="schedule" class="settings-h2 pb-1">Schedule</h2>
 
@@ -374,52 +502,29 @@
 			{/if}
 		</p>
 
-		<div class="mt-4 flex flex-col gap-5" data-testid="layout-form">
-			{#each sections as section, index (section.key)}
-				<article class="settings-section p-4" data-testid="section-card">
+		<div class="mt-4" data-testid="layout-form">
+			<PaperOutline
+				{sections}
+				{openKey}
+				sentence={(section, index) => summarizeSection(section, coverage.sections[index])}
+				printed={printedOf}
+				onopen={openSection}
+				onmove={(index, to) => move(sections, index, to)}
+				onremove={removeSection}
+			>
+				{#snippet editor(section, index)}
 					<input type="hidden" name="sections.{index}.key" value={section.key} />
-
-					<div class="flex items-end gap-2">
-						<label class="flex flex-1 flex-col gap-1">
-							<span class={labelClass}>Section title</span>
-							<input
-								class={inputClass}
-								name="sections.{index}.title"
-								bind:value={section.title}
-								required
-								maxlength="60"
-								aria-label="Section {index + 1} title"
-							/>
-						</label>
-						<div class="flex gap-1 pb-1">
-							<button
-								type="button"
-								class="rounded border border-(--pp-edge-2) px-2 py-1 text-sm disabled:opacity-40"
-								disabled={index === 0}
-								onclick={() => move(sections, index, index - 1)}
-								aria-label="Move {section.title} up">↑</button
-							>
-							<button
-								type="button"
-								class="rounded border border-(--pp-edge-2) px-2 py-1 text-sm disabled:opacity-40"
-								disabled={index === sections.length - 1}
-								onclick={() => move(sections, index, index + 1)}
-								aria-label="Move {section.title} down">↓</button
-							>
-							<button
-								type="button"
-								class="rounded border border-(--pp-edge-2) px-2 py-1 text-sm disabled:opacity-40"
-								disabled={sections.length === 1}
-								onclick={() => removeSection(index)}
-								aria-label="Remove {section.title}">Remove</button
-							>
-						</div>
-					</div>
-
-					<p class="section-summary mt-2" data-testid="section-summary">
-						{summarizeSection(section, coverage.sections[index])}
-					</p>
-
+					<label class="flex flex-col gap-1">
+						<span class={labelClass}>Section title</span>
+						<input
+							class={inputClass}
+							name="sections.{index}.title"
+							bind:value={section.title}
+							required
+							maxlength="60"
+							aria-label="Section {index + 1} title"
+						/>
+					</label>
 					<div class="mt-3 grid gap-3 sm:grid-cols-2">
 						<label class="flex flex-col gap-1">
 							<span class={labelClass}>Length</span>
@@ -560,7 +665,7 @@
 							<p class={labelClass}>Blocks</p>
 							<ul class="mt-1.5 flex flex-col gap-2">
 								{#each blocksOf(section) as block, at (block.key)}
-									<li class="settings-block text-sm">
+									<li class="settings-block text-sm" id="block-{section.key}-{block.key}">
 										<input
 											type="hidden"
 											name="sections.{index}.blocks.{at}.key"
@@ -579,6 +684,7 @@
 												<select
 													name="sections.{index}.blocks.{at}.look"
 													value={block.look ?? 'auto'}
+													onchange={(event) => (block.look = event.currentTarget.value)}
 													class="max-w-40 border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
 													title={LOOK_CHOICES.find(
 														(choice) => choice.value === (block.look ?? 'auto')
@@ -595,6 +701,7 @@
 												<select
 													name="sections.{index}.blocks.{at}.width"
 													value={block.width ?? 'auto'}
+													onchange={(event) => (block.width = event.currentTarget.value)}
 													class="border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
 													title={WIDTH_CHOICES.find(
 														(choice) => choice.value === (block.width ?? 'auto')
@@ -614,6 +721,7 @@
 													max="30"
 													name="sections.{index}.blocks.{at}.max"
 													value={block.max ?? 1}
+													oninput={(event) => (block.max = Number(event.currentTarget.value))}
 													class="w-16 border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
 													aria-label="{blockTitle(block)} items"
 												/>
@@ -659,10 +767,12 @@
 							</ul>
 						</div>
 					{/if}
-				</article>
-			{/each}
+				{/snippet}
+			</PaperOutline>
+		</div>
+	</section>
 
-			<div class="mt-2 flex flex-wrap items-center gap-3">
+				<div class="mt-2 flex flex-wrap items-center gap-3">
 				<button
 					type="button"
 					class="add-section rounded-md border-2 border-(--pp-coffee) px-3 py-2 font-ui text-[11px] font-semibold tracking-[0.18em] uppercase"
@@ -674,8 +784,20 @@
 					onclick={() => resetDialog?.showModal()}>Reset to the Front page preset</button
 				>
 			</div>
-		</div>
-	</section>
+	</div>
+
+	<aside class="drawing" aria-label="The paper, drawn">
+		<DrawnPreview
+			edition={preview.edition}
+			status={preview.status}
+			message={preview.message}
+			paperName={data.paperName}
+			activeId={selected?.id ?? null}
+			{labelOf}
+			onselect={chooseBlock}
+		/>
+	</aside>
+	</div>
 
 		{#if failed === 'save'}
 			<p role="alert" class="mt-3 text-sm text-(--pp-red)">{message}</p>
@@ -740,7 +862,6 @@
 		</form>
 	</dialog>
 </main>
-
 <style>
 	/*
 	 * Settings is a page of the paper (ADR-0043 §Design): the paper ground, the
@@ -753,6 +874,37 @@
 		/* Room for the sticky save bar, so the last section can scroll clear of
 		   it rather than behind it. */
 		padding-bottom: 5.5rem;
+	}
+
+	/*
+	 * The outline and the drawn page sit side by side, divided by the same rule
+	 * as a column rule in the paper. Below 900px there is no room for two
+	 * columns, so the drawing goes under the outline, sticky to the top of the
+	 * column it can no longer share (ADR-0043 §Design, "Negative").
+	 */
+	.surface {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1.5rem;
+		align-items: start;
+	}
+	.draft {
+		min-width: 0;
+	}
+	.drawing {
+		min-width: 0;
+	}
+	@media (min-width: 900px) {
+		.surface {
+			grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+			gap: 2rem;
+		}
+		.drawing {
+			position: sticky;
+			top: 1rem;
+			border-left: 1px solid var(--pp-edge-2);
+			padding-left: 2rem;
+		}
 	}
 
 	.settings-title {
