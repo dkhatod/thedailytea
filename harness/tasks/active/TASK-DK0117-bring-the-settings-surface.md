@@ -4,7 +4,7 @@ title: "Bring the settings surface into the newsstand's theme"
 owner: "Dhruv Khatod"
 branch: ""
 base: "d6720bb5466ad1883839c0b9b255d1d089a9ed5c"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-02"
