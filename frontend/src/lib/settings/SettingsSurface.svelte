@@ -37,6 +37,7 @@
 	import DrawnPreview from './DrawnPreview.svelte';
 	import { createPreview, type PreviewState } from './preview';
 	import { blockId, blockRects, type BlockRect } from './blocks';
+	import { blockCap, fillLine as describeFill } from './fill';
 	import type { Edition } from '../layout/types';
 	import { placedPages } from '../layout/page';
 	import type { EditionItem } from '../layout/types';
@@ -530,16 +531,10 @@
 		const row =
 			(key ? preview.fill.find((one) => one.sectionKey === key) : null) ?? preview.fill[0] ?? null;
 		if (!row) return null;
-		const pages =
-			row.allowance === null
-				? 'as many pages as it needs'
-				: `${row.used} of ${row.allowance} page${row.allowance === 1 ? '' : 's'}`;
-		const items = `${row.available} item${row.available === 1 ? '' : 's'}`;
-		const held = showing === 'fullest' ? `${items} held, window off` : `${items} in this window`;
-		if (row.quiet) {
-			return `${row.title} · ${pages} · nothing ${showing === 'fullest' ? 'held' : 'in this window'} — check the source if you expected news`;
-		}
-		return `${row.title} · ${pages} · ${held}`;
+		// The blocks' own caps bind before the page allowance does, so a section
+		// with ten pages can still stop at five stories (`fill.ts`).
+		const section = sections.find((one) => one.key === row.sectionKey);
+		return describeFill(row, showing === 'fullest', blockCap(section?.blocks));
 	});
 
 	/**
@@ -1033,8 +1028,8 @@
 								Leave it empty and it prints as long as it needs.
 							{:else}
 								Up to this many pages of type. What it does not use, the next section
-								gets — the paper never holds a page open. Only the last section can print as
-								long as it needs.
+								gets — the paper never holds a page open. Each block's count caps a story
+								first. Only the last section can print as long as it needs.
 							{/if}
 						</p>
 
