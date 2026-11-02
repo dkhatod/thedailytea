@@ -34,6 +34,11 @@ from app.services.plugins import (
 
 RSS_PLUGIN = "rss"
 SUBSTACK_TAG = "substack"
+# A source starts with one tag that says where it came from, so a section can
+# filter by it before the reader has named a channel. Substack keeps its own
+# word; any other feed is a `feed`; a configured plugin is tagged with its id.
+# The reader can rename or drop it on the source, so none of these is reserved.
+FEED_TAG = "feed"
 
 # A channel is a reader-named word, not a taxonomy path. These bounds keep the
 # list readable in the editor and refuse a paste that is really a document.
@@ -195,7 +200,7 @@ async def add_feed(
         config={"url": feed.feed_url},
         name=feed.name,
         alias=feed.alias,
-        tags=[],
+        tags=[FEED_TAG],
         feed_url=feed.feed_url,
     )
 
@@ -240,7 +245,7 @@ async def add_configured(
         config=stored,
         name=name,
         alias=alias,
-        tags=[],
+        tags=[plugin_id],
         feed_url=None,
     )
 

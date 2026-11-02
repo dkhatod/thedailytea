@@ -232,16 +232,26 @@ async def test_a_substack_can_be_followed_under_a_chosen_name(
     assert [s["name"] for s in listed] == ["Platformer"]
 
 
-async def test_the_source_list_says_which_sources_are_substacks(
+async def test_a_new_source_carries_the_tag_of_where_it_came_from(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
+    """A section filters by tags, so a source needs one before the reader names
+    a channel. The default is where it came from, and the reader can drop it."""
     await sign_up(api, users)
     await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     await api.post("/v1/sources/feed", json={"url": "https://hnrss.org/frontpage"})
     paper = (await api.get("/v1/profiles/default")).json()["id"]
-    listed = {s["name"]: s["tags"] for s in (await api.get(f"/v1/profiles/{paper}/sources")).json()}
-    assert listed["demo"] == ["substack"]
-    assert listed["hnrss"] == []
+    listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    by_name = {s["name"]: s for s in listed}
+    assert by_name["demo"]["tags"] == ["substack"]
+    assert by_name["hnrss"]["tags"] == ["feed"]
+
+    # The default is a channel like any other: the reader can replace it.
+    feed_id = by_name["hnrss"]["id"]
+    replaced = await api.put(f"/v1/sources/{feed_id}/tags", json={"tags": ["tech"]})
+    assert replaced.status_code == 200, replaced.text
+    again = {s["name"]: s["tags"] for s in (await api.get(f"/v1/profiles/{paper}/sources")).json()}
+    assert again["hnrss"] == ["tech"]
 
 
 async def test_the_starter_catalog_carries_a_description_for_each_card(

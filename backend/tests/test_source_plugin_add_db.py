@@ -127,6 +127,9 @@ async def test_a_valid_city_is_added_and_fetched(
     assert [(s["name"], s["plugin_id"], s["health"], s["last_run_items"]) for s in listed] == [
         ("Blacksburg", "all_events", "ok", 2)
     ]
+    # The source arrives with the tag of where it came from, so a section can
+    # filter by it before the reader names a channel.
+    assert listed[0]["tags"] == ["all_events"]
 
 
 @pytest.mark.usefixtures("worker_alive", "catalog")
