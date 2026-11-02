@@ -559,15 +559,15 @@
 <div class="settings-sheet text-(--pp-ink)" data-variant={variant}>
 	<form method="POST" action={formAction} data-testid="settings-form" onsubmit={submit}>
 	{#if variant === 'page'}
-		<!-- The header is the paper's own nameplate, not a page title (the study's
-		     `.phead`): the paper says who it is, and the press schedule sits in it
-		     because that is the one setting a reader changes without reading. -->
+		<!-- The paper's name is already in the app's masthead, so this header is
+		     the press-room strip the study gives it, without repeating the name. -->
 		<header class="phead">
 			<div class="phead-row">
 				<div>
 					<p class="kicker">Press room</p>
-					<h1 class="ptitle"><span class="the">the</span>{data.paperName}</h1>
-					<p class="psub">{summarizeDays(days)} at {time}, {timezone} time.</p>
+					<p class="psub">
+						{summarizeDays(days)} at {time}, {timezone} time.
+					</p>
 				</div>
 				<div class="phead-side">
 					<p class="next" role="status" data-testid="next-edition">
@@ -686,7 +686,7 @@
 							aria-label="Section {index + 1} title"
 						/>
 					</label>
-					<div class="mt-3 grid gap-3 sm:grid-cols-2">
+					<div class="props">
 						<label class="prop">
 							<span class="k">Length</span>
 							<select
@@ -725,45 +725,44 @@
 						</label>
 					</div>
 
-					<fieldset class="mt-3">
-						<legend class={labelClass}>Tags</legend>
-						<p class="mt-1 text-xs text-(--pp-ink-3)">
-							Every source that carries one of these tags prints here. Leave it empty and every
-							source prints. {describeReach(coverage.sections[index])} reach this section.
-						</p>
-						<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+					<fieldset class="prop flat tagrow">
+						<legend class="k">Tags</legend>
+						<div class="tagbox">
+						<div class="chips">
 							{#each tagsOf(section) as tag (tag)}
 								<span class="chip">{tag}</span>
 							{/each}
 						</div>
-						<label class="mt-1.5 flex flex-col gap-1">
-							<span class="text-xs text-(--pp-ink-3)">Separate tags with a comma, e.g. Tech, Local.</span>
-							<input
-								class={inputClass}
-								name="sections.{index}.tags"
-								value={tagsFieldOf(section)}
-								list="paper-tags"
-								placeholder="e.g. Tech, Local"
-								autocomplete="off"
-								aria-label="Section {index + 1} tags"
-								oninput={(event) => setTags(section, event.currentTarget.value)}
-							/>
-						</label>
+						<input
+							class="tag-field"
+							name="sections.{index}.tags"
+							value={tagsFieldOf(section)}
+							list="paper-tags"
+							placeholder="Add tags, e.g. Tech, Local"
+							autocomplete="off"
+							aria-label="Section {index + 1} tags"
+							aria-describedby="tags-hint-{section.key}"
+							oninput={(event) => setTags(section, event.currentTarget.value)}
+						/>
+						<p class="hintrow" id="tags-hint-{section.key}">
+							Comma separated. Leave it empty and every source prints. Otherwise a source
+							prints only if it carries one of them.
+							{describeReach(coverage.sections[index])} reach this section.
+						</p>
+						</div>
 					</fieldset>
 
-					<fieldset class="mt-3">
-						<legend class={labelClass}>Sources</legend>
-						<p class="mt-1 text-xs text-(--pp-ink-3)">
-							A tag already groups sources. Pin one only when it belongs on this page and no
-							tag says so.
-						</p>
-						<details class="mt-1.5" open={(section.feed?.aliases?.length ?? 0) > 0}>
-							<summary class="cursor-pointer text-sm underline">
-								Individual sources
+					<div class="prop flat">
+						<span class="k">Sources</span>
+						<details
+							data-testid="sources-details"
+							open={(section.feed?.aliases?.length ?? 0) > 0}
+						>
+							<summary class="open-sources">
 								{#if section.feed?.aliases?.length}
-									({section.feed.aliases.length} pinned)
+									{section.feed.aliases.length} pinned
 								{:else}
-									(none)
+									Any source a tag allows
 								{/if}
 							</summary>
 						{#if data.sources.length > 8}
@@ -796,16 +795,13 @@
 							{/each}
 						</div>
 						</details>
-					</fieldset>
+					</div>
 
-					<fieldset class="mt-3">
-						<legend class={labelClass}>What prints</legend>
-						<p class="mt-1 text-xs text-(--pp-ink-3)">
-							Tick the kinds to keep. Nothing ticked prints every kind.
-						</p>
-						<div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+					<fieldset class="prop flat kindsrow">
+						<span class="k">What prints</span>
+						<div class="kinds">
 							{#each kindChoices(section) as kind (kind.value)}
-								<label class="flex items-center gap-1.5 text-sm">
+								<label>
 									<input
 										type="checkbox"
 										name="sections.{index}.types"
@@ -819,12 +815,14 @@
 								</label>
 							{/each}
 						</div>
+						<p class="hintrow" id="kinds-hint-{section.key}">
+							Nothing ticked prints every kind.
+						</p>
 					</fieldset>
 
 					{#if blocksOf(section).length}
-						<div class="mt-3">
-							<p class={labelClass}>Blocks</p>
-							<ul class="mt-1.5 flex flex-col gap-2">
+						<div>
+							<ul class="blocks">
 								{#each blocksOf(section) as block, at (block.key)}
 									<li class="settings-block text-sm" id="block-{section.key}-{block.key}">
 										<input
@@ -832,6 +830,7 @@
 											name="sections.{index}.blocks.{at}.key"
 											value={block.key}
 										/>
+										<div class="block-head">
 										<p class="block-summary" data-testid="block-summary">
 											<strong>{blockTitle(block)}</strong>
 											{#if blocksOf(section).length > 1}
@@ -844,7 +843,24 @@
 												</span>
 											{/if}
 										</p>
-										<div class="mt-1 flex flex-wrap items-center gap-2">
+										<span class="block-move">
+											<button
+												type="button"
+												class="arrow"
+												disabled={at === 0}
+												onclick={() => move(blocksOf(section), at, at - 1)}
+												aria-label="Move {blockTitle(block)} up">↑</button
+											>
+											<button
+												type="button"
+												class="arrow"
+												disabled={at === blocksOf(section).length - 1}
+												onclick={() => move(blocksOf(section), at, at + 1)}
+												aria-label="Move {blockTitle(block)} down">↓</button
+											>
+										</span>
+										</div>
+										<div class="props">
 											<label class="prop">
 												<span class="k">Look</span>
 												<select
@@ -909,28 +925,11 @@
 													name="sections.{index}.blocks.{at}.max"
 													value={block.max ?? 1}
 													oninput={(event) => (block.max = Number(event.currentTarget.value))}
-													class="w-16 border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
 													aria-label="{blockTitle(block)} {block.look === CONTENTS_LOOK
 														? 'pointers'
 														: 'items'}"
 												/>
 											</label>
-											<span class="ml-auto flex gap-1">
-												<button
-													type="button"
-													class="arrow"
-													disabled={at === 0}
-													onclick={() => move(blocksOf(section), at, at - 1)}
-													aria-label="Move {blockTitle(block)} up">↑</button
-												>
-												<button
-													type="button"
-													class="arrow"
-													disabled={at === blocksOf(section).length - 1}
-													onclick={() => move(blocksOf(section), at, at + 1)}
-													aria-label="Move {blockTitle(block)} down">↓</button
-												>
-											</span>
 										</div>
 										<label class="prop archive">
 											<input
@@ -1145,22 +1144,6 @@
 		letter-spacing: 0.2em;
 		text-transform: uppercase;
 		color: var(--pp-coffee);
-	}
-	.ptitle {
-		margin: 0;
-		font-family: var(--font-display);
-		font-size: clamp(1.9rem, 4.4vw, 2.75rem);
-		font-weight: 800;
-		line-height: 1;
-		letter-spacing: -0.01em;
-	}
-	.ptitle .the {
-		margin-right: 0.28em;
-		font-size: 0.44em;
-		font-weight: 600;
-		font-style: italic;
-		letter-spacing: 0.02em;
-		color: var(--pp-ink-2);
 	}
 	.psub {
 		margin: 0.35rem 0 0;
@@ -1402,6 +1385,7 @@
 	.prop > select {
 		min-width: 0;
 		max-width: 15rem;
+		margin-right: 0.1rem;
 		flex: 1 1 auto;
 		padding: 0.15rem 0.3rem;
 		border: 0;
@@ -1439,7 +1423,9 @@
 	}
 	.prop input[type='number'] {
 		max-width: 4.5rem;
+		margin-left: auto;
 		text-align: right;
+		border-bottom: 1px solid var(--pp-edge-2);
 	}
 
 	/* A field's name, in the paper's margin voice. */
@@ -1547,6 +1533,115 @@
 		font-size: 1.25rem;
 		font-weight: 700;
 		border-bottom: 1px solid var(--pp-edge-2);
+	}
+
+	.block-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.block-move {
+		display: flex;
+		flex: none;
+		gap: 2px;
+	}
+	/* Rows that hold a control and its one-line explanation. */
+	.hintrow {
+		margin: 0.3rem 0 0;
+		font-family: var(--font-body);
+		font-size: 0.78rem;
+		font-style: italic;
+		color: var(--pp-ink-3);
+	}
+	.tag-field {
+		width: 100%;
+		padding: 0.15rem 0.3rem;
+		border: 0;
+		border-bottom: 1px solid var(--pp-edge-2);
+		border-radius: 0;
+		background: transparent;
+		font-family: var(--font-body);
+		font-size: 0.95rem;
+	}
+	.tag-field:focus-visible {
+		outline: 2px solid var(--pp-coffee);
+		outline-offset: 1px;
+	}
+	/* A fieldset that reads as a prop row: name left, control right. */
+	.prop.flat {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.45rem 0;
+		border-bottom: 1px solid var(--pp-edge-2);
+	}
+	.prop.flat > .k {
+		padding-top: 0.15rem;
+	}
+	/* The control side gives way before the row does: a summary is text, and a
+	   row that cannot shrink pushes its own content past the card's rule. */
+	.prop.flat > :not(.k) {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	.prop.flat summary {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	/* A fieldset's legend is not a flex child, so the row wraps its contents. */
+	.prop.flat.tagrow,
+	.prop.flat.kindsrow {
+		display: block;
+	}
+	.tagrow > .k {
+		display: block;
+		margin-bottom: 0.25rem;
+	}
+	.tagbox {
+		min-width: 0;
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+		margin-bottom: 0.25rem;
+	}
+	.open-sources {
+		font-family: var(--font-body);
+		font-size: 0.9rem;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+	.kinds {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.15rem 0.85rem;
+		font-family: var(--font-body);
+		font-size: 0.9rem;
+	}
+	.kinds label {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		cursor: pointer;
+	}
+	.kinds input {
+		width: 14px;
+		height: 14px;
+		margin: 0;
+		accent-color: var(--pp-coffee);
+	}
+	/* The block list hangs off the section's rows, so it wears no rule of its own. */
+	.blocks {
+		clear: both;
+		list-style: none;
+		margin: 0.4rem 0 0;
+		padding: 0;
 	}
 
 	/* A tag is a ruled chip, not a pill. */

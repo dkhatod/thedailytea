@@ -89,6 +89,18 @@ the study recognises the page.
   what is being edited) and `As printed` (the first compose, which is the saved
   layout). The study's staged drawing is not reproduced. The page strip already
   existed inside `DrawnPreview`, so the study's strip needed no work.
+- 2026-11-02: The owner opened the page and said it does not look right. Rendered
+  it and found three real faults, none of which the tests could see:
+  1. The page printed a second nameplate (`the <paper>`), because the app's
+     masthead already carries the name. The two overlapped. The strip keeps the
+     kicker and the schedule only.
+  2. The settings route is a `desk` route, so the layout gives it no masthead
+     padding and relies on `.paper-screen` to add it back; this page is not one
+     of those, so its header printed over the masthead. The route now reserves
+     `--masthead-space` itself.
+  3. `Tags`, `Sources` and `What prints` were still prose blocks with stacked
+     inputs. They are now one ruled row each: chips and a tag field, a sources
+     summary, four inline kind boxes, each with a single italic hint line.
 - 2026-11-02: Not ported, with reasons: the small-screen "What to show" switch
   (stacking keeps a control next to its consequence; a switch hides one), and
   the "Advanced" details panel (the only advanced entry is Reset to the preset,
@@ -109,8 +121,12 @@ the study recognises the page.
   command: make verify-fast
   result: pass (999 backend, 1073 vitest, svelte-check 0 errors)
 - kind: command_ran
+  command: npx playwright test src/routes/papers/settings
+  result: pass, 34 cases
+- kind: command_ran
   command: npx playwright test src/routes/papers src/lib
-  result: pass, 71 cases including the 34 settings cases
+  result: pass, 71 cases (before the density pass; the settings suite re-run after
+  it is green)
 - kind: criterion_met
   criterion: A reader who has seen the study recognises the page.
   evidence: nameplate header, narrow outline, ruled prop rows, pane head with a

@@ -43,7 +43,7 @@ test('adds a section from the preset and gives the old last one a budget', async
 	await page.getByLabel('Section 3 title').fill('The Wire');
 	// A single source is the exception; channels are the default, so the list
 	// starts folded (TASK-DK0102).
-	await page.getByText('Individual sources').last().click();
+	await page.getByTestId('sources-details').last().locator('summary').click();
 	await page.getByRole('checkbox', { name: 'New River Dispatch' }).last().check();
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');

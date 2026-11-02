@@ -45,11 +45,17 @@ function openSection(key: string | null) {
 </main>
 
 <style>
+	/*
+	 * The layout gives a `desk` route no top padding and relies on a full-bleed
+	 * screen (`.paper-screen`) to add the masthead's room back. This page is not
+	 * one of those, so it reserves the space itself, or the press-room strip
+	 * prints over the app's masthead.
+	 */
 	.surface-page {
 		box-sizing: border-box;
 		max-width: 1180px;
 		margin-inline: auto;
-		padding: 2.5rem 1rem 4rem;
+		padding: calc(var(--masthead-space, 14rem) + 1.5rem) 1rem 4rem;
 	}
 	@media (min-width: 900px) {
 		.surface-page {
