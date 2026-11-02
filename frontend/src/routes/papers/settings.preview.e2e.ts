@@ -1,0 +1,63 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * The two questions the settings preview answers (ADR-0047, TASK-DK0123).
+ *
+ * The preview is a real compose, so it can only promise what the next edition
+ * will print. That is the *Today* tab and it stays honest. *Fullest* asks the
+ * other question — what does this section look like when it is full — with the
+ * window and the seen items switched off. Both answer with a fill reading, which
+ * is the part that tells a quiet section from a broken source.
+ *
+ * `tests/fake-api.mjs` is the double; it cannot compose, so these cases prove the
+ * request, the answer and the sentence, not the solver
+ * (`backend/tests/test_edition_preview.py` owns that).
+ */
+const PROFILE = '00000000-0000-4000-8000-000000000007';
+
+test.beforeEach(async ({ context, request }) => {
+	await request.post(`http://localhost:4180/__layout-reset?profile=${PROFILE}`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+});
+
+test('the pane opens on Today, with the fill reading under the tabs', async ({ page }) => {
+	const modes: string[] = [];
+	await page.route('**/settings/preview', async (route) => {
+		const body = route.request().postDataJSON();
+		modes.push(body?.mode ?? 'today');
+		await route.continue();
+	});
+
+	await page.goto(`/papers/${PROFILE}/settings`);
+	await expect(page.getByTestId('pane-draft')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByTestId('pane-fill')).toContainText('of 1 page');
+	await expect(page.getByTestId('pane-fill')).toContainText('in this window');
+	expect(modes.every((mode) => mode === 'today')).toBe(true);
+});
+
+test('Fullest asks for the other question and says the window is off', async ({ page }) => {
+	const modes: string[] = [];
+	await page.route('**/settings/preview', async (route) => {
+		const body = route.request().postDataJSON();
+		modes.push(body?.mode ?? 'today');
+		await route.continue();
+	});
+
+	await page.goto(`/papers/${PROFILE}/settings`);
+	await expect(page.getByTestId('pane-fill')).toContainText('in this window');
+
+	await page.getByTestId('pane-fullest').click();
+	await expect(page.getByTestId('pane-fullest')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByTestId('pane-fill')).toContainText('window off');
+	// The drawing is still there: a fuller question is not a failed compose.
+	await expect(page.getByTestId('drawn-sheet')).toContainText('Front Page: lead 1');
+	expect(modes).toContain('fullest');
+
+	// Back to Today uses the drawing it already has, so nothing is recomposed.
+	const before = modes.length;
+	await page.getByTestId('pane-draft').click();
+	await expect(page.getByTestId('pane-fill')).toContainText('in this window');
+	expect(modes.length).toBe(before);
+});

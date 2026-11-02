@@ -30,10 +30,35 @@ export const PREVIEW_BUDGET_MS = 1500;
 
 export type PreviewStatus = 'idle' | 'waiting' | 'composing' | 'ready' | 'slow' | 'failed';
 
+/**
+ * The two questions a preview answers (ADR-0047).
+ *
+ * `today` is the paper the next edition would print. `fullest` is each section
+ * with the window and the seen set off, so the reader sees the shape instead of
+ * the day's harvest. Both are real composes of real items; the caps never move.
+ */
+export type PreviewMode = 'today' | 'fullest';
+
+/** What one section may spend, spent, and had to choose from. */
+export interface SectionFill {
+	sectionKey: string;
+	title: string;
+	/** `null` for "as needed": the section may take the rest of the paper. */
+	allowance: number | null;
+	used: number;
+	placed: number;
+	available: number;
+	quiet: boolean;
+}
+
 export interface PreviewState {
 	status: PreviewStatus;
+	/** Which question the drawing answers. */
+	mode: PreviewMode;
 	/** The last edition the composer returned, kept across failures. */
 	edition: Edition | null;
+	/** The fill reading that came with it, per section. */
+	fill: SectionFill[];
 	/** How long the last compose took, in milliseconds. */
 	ms: number | null;
 	/** Why the last request failed, or why the drawing is old. */
@@ -46,7 +71,7 @@ export type PreviewAnswer =
 
 export interface PreviewOptions {
 	/** Ask the server to compose this draft and answer with the edition. */
-	send: (layout: unknown, signal: AbortSignal) => Promise<PreviewAnswer>;
+	send: (layout: unknown, mode: PreviewMode, signal: AbortSignal) => Promise<PreviewAnswer>;
 	/** Called on every change of the state the surface draws. */
 	onstate: (state: PreviewState) => void;
 	/** The paper's name, so the drawn edition is named like the paper. */
@@ -58,12 +83,38 @@ export interface PreviewOptions {
 }
 
 export interface Preview {
-	/** The draft changed: compose it once it sits still. */
+	/** The draft changed: compose it once it sits still, in the current mode. */
 	edit(layout: unknown): void;
 	/** Compose now, without waiting: first open, or a deliberate refresh. */
 	now(layout: unknown): void;
+	/** Ask the other question. A drawing already made for this draft is reused. */
+	show(mode: PreviewMode, layout: unknown): void;
 	/** Drop the timer and the request in flight. */
 	dispose(): void;
+}
+
+/** The fill reading the API sent, or none when an older one sent none. */
+function fillOf(detail: EditionDetailDto): SectionFill[] {
+	const raw = (detail as { fill?: unknown }).fill;
+	if (!Array.isArray(raw)) return [];
+	return raw.flatMap((entry) => {
+		if (!entry || typeof entry !== 'object') return [];
+		const row = entry as Record<string, unknown>;
+		const key = row.section_key;
+		if (typeof key !== 'string') return [];
+		const count = (value: unknown) => (typeof value === 'number' ? value : 0);
+		return [
+			{
+				sectionKey: key,
+				title: typeof row.title === 'string' ? row.title : key,
+				allowance: typeof row.pages_allowance === 'number' ? row.pages_allowance : null,
+				used: count(row.pages_used),
+				placed: count(row.items_placed),
+				available: count(row.items_available),
+				quiet: row.quiet === true
+			}
+		];
+	});
 }
 
 export function createPreview(options: PreviewOptions): Preview {
@@ -71,16 +122,24 @@ export function createPreview(options: PreviewOptions): Preview {
 	const budget = options.budget ?? PREVIEW_BUDGET_MS;
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let inFlight: AbortController | null = null;
-	/** The draft the newest request was made for, as a string. */
+	/** The question the newest request was made for: mode plus draft. */
 	let wanted: string | null = null;
-	/** The draft the last successful answer was made for. */
-	let drawn: string | null = null;
+	/**
+	 * Every drawing already made, by question. Switching tabs must not re-compose
+	 * a page the reader has just seen, and the two modes are two different
+	 * questions about the same draft, so both are kept.
+	 */
+	const drawings = new Map<string, { edition: Edition; fill: SectionFill[]; ms: number }>();
 	let state: PreviewState = {
 		status: 'idle',
+		mode: 'today',
 		edition: null,
+		fill: [],
 		ms: null,
 		message: null
 	};
+
+	const question = (layout: unknown, mode: PreviewMode) => `${mode}:${JSON.stringify(layout)}`;
 
 	const publish = (next: Partial<PreviewState>) => {
 		state = { ...state, ...next };
@@ -93,28 +152,39 @@ export function createPreview(options: PreviewOptions): Preview {
 		timer = null;
 	};
 
-	const compose = async (layout: unknown) => {
+	const showKnown = (key: string, mode: PreviewMode): boolean => {
+		const known = drawings.get(key);
+		if (!known) return false;
+		publish({
+			status: known.ms > budget ? 'slow' : 'ready',
+			mode,
+			edition: known.edition,
+			fill: known.fill,
+			ms: known.ms,
+			message: null
+		});
+		return true;
+	};
+
+	const compose = async (layout: unknown, mode: PreviewMode) => {
 		clearTimer();
-		const key = JSON.stringify(layout);
+		const key = question(layout, mode);
 		wanted = key;
-		// The same draft that is already drawn costs nothing.
-		if (key === drawn && state.edition) {
-			publish({ status: state.ms !== null && state.ms > budget ? 'slow' : 'ready', message: null });
-			return;
-		}
+		// A drawing already made for this exact question costs nothing.
+		if (showKnown(key, mode)) return;
 		inFlight?.abort();
 		const controller = new AbortController();
 		inFlight = controller;
-		publish({ status: 'composing' });
+		publish({ status: 'composing', mode });
 
 		const started = Date.now();
 		let answer: PreviewAnswer;
 		try {
-			answer = await options.send(layout, controller.signal);
+			answer = await options.send(layout, mode, controller.signal);
 		} catch (error) {
 			answer = { ok: false, message: error instanceof Error ? error.message : 'Preview unavailable.' };
 		}
-		// A newer draft owns the panel now: its answer is the one that matters.
+		// A newer question owns the panel now: its answer is the one that matters.
 		if (controller.signal.aborted || wanted !== key) return;
 		inFlight = null;
 
@@ -124,13 +194,17 @@ export function createPreview(options: PreviewOptions): Preview {
 			return;
 		}
 		const ms = answer.ms ?? Date.now() - started;
-		drawn = key;
+		const edition = toEdition(answer.detail, {
+			paperName: options.paperName,
+			timezone: options.timezone
+		});
+		const fill = fillOf(answer.detail);
+		drawings.set(key, { edition, fill, ms });
 		publish({
 			status: ms > budget ? 'slow' : 'ready',
-			edition: toEdition(answer.detail, {
-				paperName: options.paperName,
-				timezone: options.timezone
-			}),
+			mode,
+			edition,
+			fill,
 			ms,
 			message:
 				ms > budget
@@ -144,11 +218,20 @@ export function createPreview(options: PreviewOptions): Preview {
 			clearTimer();
 			// Waiting is a state the surface can show: the drawing on screen is
 			// one edit behind, and saying so is cheaper than animating.
-			if (JSON.stringify(layout) !== drawn) publish({ status: 'waiting', message: null });
-			timer = setTimeout(() => void compose(layout), delay);
+			if (!drawings.has(question(layout, state.mode))) {
+				publish({ status: 'waiting', message: null });
+			}
+			timer = setTimeout(() => void compose(layout, state.mode), delay);
 		},
 		now(layout: unknown) {
-			void compose(layout);
+			void compose(layout, state.mode);
+		},
+		show(mode: PreviewMode, layout: unknown) {
+			// The same tab costs nothing, and an answer already drawn for this draft
+			// is shown at once: a tab switch must never look like a new compose.
+			if (mode === state.mode) return;
+			if (showKnown(question(layout, mode), mode)) return;
+			void compose(layout, mode);
 		},
 		dispose() {
 			clearTimer();

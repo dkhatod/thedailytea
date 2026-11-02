@@ -36,6 +36,7 @@ from app.composition.layout import (
     Block,
     BlockItem,
     BlockSpec,
+    LayoutPlan,
     Placement,
     blocks_of,
     geometry_from_layout,
@@ -107,6 +108,10 @@ class Composed:
     page_count: int
     geometry: Mapping[str, object]
     type_spec: Mapping[str, object]
+    # Per section: the pages it may spend, the pages it spent, what it placed and
+    # what its sources held (docs/paper-flow-design.md §5). The preview reads it
+    # to tell a quiet section from a broken source; a stored edition ignores it.
+    fill: tuple[Mapping[str, object], ...] = ()
 
     @property
     def item_version_ids(self) -> tuple[uuid.UUID, ...]:
@@ -116,6 +121,53 @@ class Composed:
             for version in (row.get("item_version_id") for row in self.item_rows)
             if isinstance(version, uuid.UUID)
         )
+
+
+def _fill(
+    layout: Mapping[str, object],
+    plan: LayoutPlan,
+    available: Mapping[str, int],
+    *,
+    schema: int,
+) -> tuple[Mapping[str, object], ...]:
+    """What each section may spend, spent and had to choose from.
+
+    The preview turns this into the sentence under the sheet ("2 of 4 pages —
+    your sources hold 9 items since 12 October"), which is what separates a quiet
+    section from a broken source (TASK-DK0123). `pages_used` counts the pages a
+    section *starts* a unit on, the same rule its allowance is measured by
+    (`_over_budget`), so the two numbers are comparable: a page it merely shares
+    with the section above, or a page a story continues onto, is not its spend.
+    """
+    started: dict[str, set[str]] = {}
+    placed: dict[str, set[uuid.UUID]] = {}
+    for placement in plan.placements:
+        if placement.block_start in (0, None):
+            started.setdefault(placement.section_key, set()).add(placement.page)
+        placed.setdefault(placement.section_key, set()).add(placement.item_version_id)
+
+    sections = layout.get("sections")
+    out: list[Mapping[str, object]] = []
+    for section in sections if isinstance(sections, list) else []:
+        if not isinstance(section, Mapping):
+            continue
+        key = section.get("key")
+        if not isinstance(key, str):
+            continue
+        title = section.get("title")
+        used = started.get(key, set())
+        out.append(
+            {
+                "section_key": key,
+                "title": title if isinstance(title, str) else key,
+                "pages_allowance": pages_of(section, schema),
+                "pages_used": len(used),
+                "items_placed": len(placed.get(key, set())),
+                "items_available": available.get(key, 0),
+                "quiet": not placed.get(key),
+            }
+        )
+    return tuple(out)
 
 
 def _reason(code: str, **params: object) -> dict[str, object]:
@@ -232,6 +284,7 @@ class ComposeService:
         now: datetime,
         trigger: str,
         layout: Mapping[str, object] | None = None,
+        fullest: bool = False,
     ) -> Composed:
         """Decide the edition. Reads only: no row is written.
 
@@ -239,6 +292,12 @@ class ComposeService:
         reader's preview and the printed paper at the same moment. A caller that
         passes `layout` drafts a version the paper has not saved, and then the
         profile is read without a lock: a draft must not queue behind a compose.
+
+        `fullest` is the preview's second question: what does each section look
+        like when it is full (TASK-DK0123). It turns the window and the seen set
+        off, keeps every cap and the page budget, and uses only real items, so
+        the answer is the reader's own paper at its fullest rather than a shape
+        invented for the occasion. A compose never passes it.
         """
         profile = (
             await self._reads.lock_profile(profile_id)
@@ -256,6 +315,10 @@ class ComposeService:
             now=now,
         )
         seen_ids, seen_urls = await self._reads.load_seen(profile_id=profile_id, user_id=user_id)
+        if fullest:
+            # Nothing is "already seen" in a question about what the section
+            # could hold; the caps still decide what actually prints.
+            seen_ids, seen_urls = frozenset(), frozenset()
         source_priorities = {s.alias: s.priority for s in sources}
         # O(1) candidate lookup: a cut row references the candidate by its
         # version id. A miss is a data invariant violation, not a skip.
@@ -296,6 +359,9 @@ class ComposeService:
             tuple[ItemRef, str, tuple[dict[str, object], ...]],
         ] = {}
         layout_sections: list[LayoutSection] = []
+        # What each section could print that day, before its cap and its pages
+        # (TASK-DK0123: the preview's fill reading).
+        available: dict[str, int] = {}
         # What each section selected, for the contents pass after the loop: a
         # pointer names an item that section already decided to print in full
         # (ADR-0045 §3).
@@ -360,6 +426,7 @@ class ComposeService:
                     seen=frozenset(),
                     seen_canonical_urls=frozenset(),
                     now=now,
+                    ignore_window=fullest,
                 )
             else:
                 selection = select(
@@ -368,7 +435,14 @@ class ComposeService:
                     seen=seen_ids,
                     seen_canonical_urls=seen_urls,
                     now=now,
+                    ignore_window=fullest,
                 )
+            # What the section had to choose from: the window and the seen set
+            # said yes, the cap has not spoken yet. This is the number behind
+            # "your sources hold 9 items since 12 October".
+            available[key] = len(selection.included) + sum(
+                1 for cut in selection.cuts if cut.code == CutReason.CAP
+            )
 
             window_cut_items |= selection.counters.window_items
             seen_cut_items |= selection.counters.seen_items
@@ -580,6 +654,7 @@ class ComposeService:
             for item_id in claimed
         ]
         return Composed(
+            fill=_fill(layout, plan, available, schema=schema),
             edition_id=edition_id,
             profile_id=profile_id,
             user_id=user_id,

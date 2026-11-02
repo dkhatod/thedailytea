@@ -180,6 +180,7 @@ def select(
     seen: frozenset[uuid.UUID],
     now: datetime,
     seen_canonical_urls: frozenset[str] = frozenset(),
+    ignore_window: bool = False,
 ) -> Selection:
     """Run the selection steps for one section.
 
@@ -190,6 +191,11 @@ def select(
     (docs/composition.md §2 step 3): an item that reappears under a new
     external id and URL is still recognised as seen when its canonical URL
     was already shown.
+
+    `ignore_window` drops step 2 for the whole pool. The preview's *fullest*
+    view asks what a section looks like when it is full, which is a question
+    about everything its sources hold, not about the last seven days
+    (TASK-DK0123). A compose never passes it.
     """
     cutoff = now - window_delta(section.window)
 
@@ -203,7 +209,7 @@ def select(
     seen_items: set[uuid.UUID] = set()
     for candidate in pool:
         # --- 2. window -------------------------------------------------
-        if candidate.clock < cutoff:
+        if not ignore_window and candidate.clock < cutoff:
             window_cut += 1
             window_items.add(candidate.item_id)
             continue

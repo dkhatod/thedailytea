@@ -440,7 +440,14 @@
 	 * cancellation; the page only says "the draft changed" (see lib/settings/
 	 * preview.ts). The first answer is asked for on mount, not on every edit.
 	 */
-	let preview = $state<PreviewState>({ status: 'idle', edition: null, ms: null, message: null });
+	let preview = $state<PreviewState>({
+		status: 'idle',
+		mode: 'today',
+		edition: null,
+		fill: [],
+		ms: null,
+		message: null
+	});
 	let drawn = $state(false);
 
 	/**
@@ -451,7 +458,7 @@
 	 * study's staged drawing is not reproduced: a hand-drawn page next to a real
 	 * one invites the reader to trust the fake.
 	 */
-	let showing = $state<'draft' | 'printed'>('draft');
+	let showing = $state<'today' | 'fullest' | 'printed'>('today');
 	let printed = $state<Edition | null>(null);
 
 	// The controller is built once; its name and timezone are the ones the page
@@ -467,11 +474,11 @@
 			// honestly show.
 			if (printed === null && next.edition) printed = next.edition;
 		},
-		send: async (layout, signal) => {
+		send: async (layout, mode, signal) => {
 			const response = await fetch(`/papers/${encodeURIComponent(data.slug)}/settings/preview`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ layout }),
+				body: JSON.stringify({ layout, mode }),
 				signal
 			});
 			if (!response.ok) {
@@ -495,6 +502,32 @@
 			const body = await response.json();
 			return { ok: true as const, detail: body, ms: typeof body.ms === 'number' ? body.ms : undefined };
 		}
+	});
+
+	/**
+	 * How full the section the reader is looking at came out, in one sentence.
+	 *
+	 * This is the answer to "is it quiet or is it broken": the page count says
+	 * what the section spent of its allowance, and the item count says what its
+	 * sources actually held. In Fullest the window is off, so the count is
+	 * everything the sources hold (ADR-0047).
+	 */
+	const fillLine = $derived.by(() => {
+		if (showing === 'printed') return null;
+		const key = selected?.section ?? null;
+		const row =
+			(key ? preview.fill.find((one) => one.sectionKey === key) : null) ?? preview.fill[0] ?? null;
+		if (!row) return null;
+		const pages =
+			row.allowance === null
+				? 'as many pages as it needs'
+				: `${row.used} of ${row.allowance} page${row.allowance === 1 ? '' : 's'}`;
+		const items = `${row.available} item${row.available === 1 ? '' : 's'}`;
+		const held = showing === 'fullest' ? `${items} held, window off` : `${items} in this window`;
+		if (row.quiet) {
+			return `${row.title} · ${pages} · nothing ${showing === 'fullest' ? 'held' : 'in this window'} — check the source if you expected news`;
+		}
+		return `${row.title} · ${pages} · ${held}`;
 	});
 
 	/**
@@ -1248,9 +1281,21 @@
 			<div class="seg" role="group" aria-label="What this page shows">
 				<button
 					type="button"
-					aria-pressed={showing === 'draft'}
-					onclick={() => (showing = 'draft')}
-					data-testid="pane-draft">Your draft</button
+					aria-pressed={showing === 'today'}
+					onclick={() => {
+						showing = 'today';
+						composer.show('today', draftLayout());
+					}}
+					data-testid="pane-draft">Today</button
+				>
+				<button
+					type="button"
+					aria-pressed={showing === 'fullest'}
+					onclick={() => {
+						showing = 'fullest';
+						composer.show('fullest', draftLayout());
+					}}
+					data-testid="pane-fullest">Fullest</button
 				>
 				<button
 					type="button"
@@ -1261,10 +1306,15 @@
 				>
 			</div>
 			<p class="panehint">
-				{showing === 'draft'
-					? 'What the next edition would look like.'
-					: 'The paper as it stands now.'}
+				{showing === 'today'
+					? 'What the next edition would print.'
+					: showing === 'fullest'
+						? 'Each section with the window and the seen items switched off.'
+						: 'The paper as it stands now.'}
 			</p>
+			{#if fillLine}
+				<p class="fillline" data-testid="pane-fill">{fillLine}</p>
+			{/if}
 		</div>
 		<DrawnPreview
 			edition={showing === 'printed' ? printed : preview.edition}
@@ -1752,6 +1802,15 @@
 		border-bottom: 1px solid var(--pp-edge-2);
 		margin-bottom: 0.75rem;
 	}
+	.fillline {
+		margin: 0;
+		padding: 0.35rem 0 0;
+		font-size: 0.78rem;
+		line-height: 1.45;
+		color: var(--pp-ink-2);
+		font-variant-numeric: tabular-nums;
+	}
+
 	.panehint {
 		margin: 0;
 		font-family: var(--font-body);

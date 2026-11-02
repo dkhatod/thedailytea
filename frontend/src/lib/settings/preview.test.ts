@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPreview, type PreviewAnswer, type PreviewState } from './preview';
+import { createPreview, type PreviewAnswer, type PreviewMode, type PreviewState } from './preview';
 import type { EditionDetailDto } from '../api/editions';
 
 const detail = (number: number) =>
@@ -18,10 +18,15 @@ const detail = (number: number) =>
 
 /** A send that answers when the test says so, and records every call. */
 function transport() {
-	const calls: { layout: unknown; signal: AbortSignal; resolve: (answer: PreviewAnswer) => void }[] = [];
-	const send = (layout: unknown, signal: AbortSignal) =>
+	const calls: {
+		layout: unknown;
+		mode: PreviewMode;
+		signal: AbortSignal;
+		resolve: (answer: PreviewAnswer) => void;
+	}[] = [];
+	const send = (layout: unknown, mode: PreviewMode, signal: AbortSignal) =>
 		new Promise<PreviewAnswer>((resolve) => {
-			calls.push({ layout, signal, resolve });
+			calls.push({ layout, mode, signal, resolve });
 		});
 	return { calls, send };
 }
@@ -125,6 +130,86 @@ describe('the preview policy', () => {
 		preview.now(draft(1));
 		expect(calls).toHaveLength(1);
 		expect(last().status).toBe('ready');
+	});
+
+	it('asks the fullest question, and keeps both drawings', async () => {
+		// The reader switches tabs to see the shape instead of today's harvest.
+		// Both answers belong to the same draft, so neither is worth re-composing.
+		const { calls, send } = transport();
+		const preview = createPreview({ send, onstate });
+		preview.now(draft(4));
+		calls[0].resolve({ ok: true, detail: detail(1), ms: 100 });
+		await vi.runAllTimersAsync();
+		expect(last().mode).toBe('today');
+
+		preview.show('fullest', draft(4));
+		expect(calls).toHaveLength(2);
+		expect(calls[1].mode).toBe('fullest');
+		calls[1].resolve({ ok: true, detail: detail(2), ms: 100 });
+		await vi.runAllTimersAsync();
+		expect(last().mode).toBe('fullest');
+		expect(last().edition?.number).toBe(2);
+
+		preview.show('today', draft(4));
+		expect(calls).toHaveLength(2);
+		expect(last().mode).toBe('today');
+		expect(last().edition?.number).toBe(1);
+	});
+
+	it('carries the fill reading that came with the drawing', async () => {
+		const { calls, send } = transport();
+		const preview = createPreview({ send, onstate });
+		preview.now(draft(4));
+		calls[0].resolve({
+			ok: true,
+			ms: 100,
+			detail: {
+				...detail(1),
+				fill: [
+					{
+						section_key: 'books',
+						title: 'Books',
+						pages_allowance: 4,
+						pages_used: 2,
+						items_placed: 9,
+						items_available: 9,
+						quiet: false
+					}
+				]
+			} as unknown as EditionDetailDto
+		});
+		await vi.runAllTimersAsync();
+		expect(last().fill).toEqual([
+			{ sectionKey: 'books', title: 'Books', allowance: 4, used: 2, placed: 9, available: 9, quiet: false }
+		]);
+	});
+
+	it('counts a quiet section as a drawing, not a failure', async () => {
+		// "0 of 4 pages" is an answer. The pane must show it, not "unavailable".
+		const { calls, send } = transport();
+		const preview = createPreview({ send, onstate });
+		preview.now(draft(4));
+		calls[0].resolve({
+			ok: true,
+			ms: 100,
+			detail: {
+				...detail(1),
+				fill: [
+					{
+						section_key: 'books',
+						title: 'Books',
+						pages_allowance: 4,
+						pages_used: 0,
+						items_placed: 0,
+						items_available: 0,
+						quiet: true
+					}
+				]
+			} as unknown as EditionDetailDto
+		});
+		await vi.runAllTimersAsync();
+		expect(last().status).toBe('ready');
+		expect(last().fill[0]).toMatchObject({ quiet: true, used: 0, allowance: 4 });
 	});
 
 	it('dispose drops the timer and the request in flight', async () => {

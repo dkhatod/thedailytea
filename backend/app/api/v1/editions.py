@@ -38,12 +38,25 @@ from app.schemas.editions import (
     FacetArt,
     FacetView,
     JobStatusResponse,
+    SectionFill,
 )
 from app.services.compose import Composed, ComposeService
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
 from app.services.jobs import enqueue_compose
 from app.services.layouts import validate_layout
+
+# The two questions a preview answers (ADR-0047). `today` is the paper as the
+# next edition will print it; `fullest` is each section with the window and the
+# seen set off, so a reader can see the shape rather than the day's harvest.
+PREVIEW_MODES = frozenset({"today", "fullest"})
+
+
+class PreviewModeError(AppError):
+    """A preview mode the route does not answer."""
+
+    code = "invalid_preview_mode"
+    http_status = 422
 
 
 def _facets_of(
@@ -213,10 +226,18 @@ async def post_edition_preview(
     so a preview cannot promise a page the scheduler will not print. A layout
     that would not save is refused here for the same reason: the preview is not
     a place to test a value the paper may not hold.
+
+    `mode` chooses the question: `today` (default) shows what the next edition
+    prints; `fullest` shows each section when it is full, with the window and the
+    seen set off and every cap kept. Both answer with `fill`, so a short section
+    can say *why* it is short instead of looking broken (TASK-DK0123).
     """
     await _own_profile_id(session, user.id, profile_id)
     body = await request.json()
     draft = body.get("layout") if isinstance(body, dict) else None
+    mode = body.get("mode", "today") if isinstance(body, dict) else "today"
+    if mode not in PREVIEW_MODES:
+        raise PreviewModeError()
     validate_layout(draft)
     started = perf_counter()
     composed = await ComposeService(session).plan(
@@ -224,6 +245,7 @@ async def post_edition_preview(
         now=datetime.now(UTC),
         trigger="preview",
         layout=cast("Mapping[str, Any]", draft),
+        fullest=mode == "fullest",
     )
     ms = int((perf_counter() - started) * 1000)
     entries = await _preview_entries(session, user.id, composed)
@@ -245,6 +267,8 @@ async def post_edition_preview(
         type_spec=cast("dict[str, Any]", composed.type_spec),
         composer_version=composed.composer_version,
         ms=ms,
+        mode=mode,
+        fill=cast("list[SectionFill]", composed.fill),
     )
     # A preview is not addressable and must not sit in a cache.
     return JSONResponse(body.model_dump(mode="json"), headers={"Cache-Control": "no-store"})

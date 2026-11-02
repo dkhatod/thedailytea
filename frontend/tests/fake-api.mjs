@@ -416,7 +416,7 @@ const PREVIEW_COLUMNS = 12;
 const PREVIEW_ROWS = 37;
 const PREVIEW_ROW_PX = 26;
 
-function previewEdition(draft) {
+function previewEdition(draft, mode = 'today') {
 	const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 	const items = [];
 	draft.sections.forEach((section, sectionIndex) => {
@@ -471,12 +471,35 @@ function previewEdition(draft) {
 			if (col > 0) row += high;
 		}
 	});
+	// The fill reading (`docs/paper-flow-design.md` §5). The double cannot
+	// compose, so it counts what it drew: pages a section starts a unit on, and
+	// the items it placed. `fullest` answers with one more item per section, which
+	// is how a test sees that the two tabs ask two different questions.
+	const fill = draft.sections.map((section) => {
+		const own = items.filter((one) => one.section_key === section.key);
+		const pages = new Set();
+		for (const one of own) {
+			if (!one.row || one.row === 0) pages.add(one.page);
+		}
+		const placed = own.length;
+		return {
+			section_key: section.key,
+			title: section.title ?? section.key,
+			pages_allowance: typeof section.pages === 'number' ? section.pages : null,
+			pages_used: pages.size,
+			items_placed: placed,
+			items_available: placed + (mode === 'fullest' ? 1 : 0),
+			quiet: placed === 0
+		};
+	});
 	return {
 		id: '',
 		profile_id: PROFILE,
 		number: 0,
 		composed_at: '2026-11-01T11:00:00+00:00',
 		status: 'preview',
+		mode,
+		fill,
 		frozen_layout: draft,
 		frozen_sources: sources,
 		cut_window_count: 0,
@@ -1000,7 +1023,11 @@ const server = http.createServer(async (req, res) => {
 		if (dropped.length) {
 			return send(res, 422, { code: 'invalid_layout', errors: dropped });
 		}
-		return send(res, 200, previewEdition(draft));
+		const mode = body.mode ?? 'today';
+		if (mode !== 'today' && mode !== 'fullest') {
+			return send(res, 422, { code: 'invalid_preview_mode' });
+		}
+		return send(res, 200, previewEdition(draft, mode));
 	}
 	const detail = url.pathname.match(/^\/v1\/editions\/([^/]+)$/);
 	if (detail && req.method === 'GET') {

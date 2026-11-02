@@ -1237,7 +1237,7 @@
           "editions"
         ],
         "summary": "Post Edition Preview",
-        "description": "Draw the edition a submitted layout would make, and write nothing.\n\nThe plan runs through the same reads and the same solver as a real compose,\nso a preview cannot promise a page the scheduler will not print. A layout\nthat would not save is refused here for the same reason: the preview is not\na place to test a value the paper may not hold.",
+        "description": "Draw the edition a submitted layout would make, and write nothing.\n\nThe plan runs through the same reads and the same solver as a real compose,\nso a preview cannot promise a page the scheduler will not print. A layout\nthat would not save is refused here for the same reason: the preview is not\na place to test a value the paper may not hold.\n\n`mode` chooses the question: `today` (default) shows what the next edition\nprints; `fullest` shows each section when it is full, with the window and the\nseen set off and every cap kept. Both answer with `fill`, so a short section\ncan say *why* it is short instead of looking broken (TASK-DK0123).",
         "operationId": "post_edition_preview_v1_profiles__profile_id__editions_preview_post",
         "parameters": [
           {
@@ -4423,6 +4423,18 @@
           "ms": {
             "type": "integer",
             "title": "Ms"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode",
+            "default": "today"
+          },
+          "fill": {
+            "items": {
+              "$ref": "#/components/schemas/SectionFill"
+            },
+            "type": "array",
+            "title": "Fill"
           }
         },
         "type": "object",
@@ -5784,6 +5796,57 @@
           "set"
         ],
         "title": "SecretStatus"
+      },
+      "SectionFill": {
+        "properties": {
+          "section_key": {
+            "type": "string",
+            "title": "Section Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "pages_allowance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages Allowance"
+          },
+          "pages_used": {
+            "type": "integer",
+            "title": "Pages Used"
+          },
+          "items_placed": {
+            "type": "integer",
+            "title": "Items Placed"
+          },
+          "items_available": {
+            "type": "integer",
+            "title": "Items Available"
+          },
+          "quiet": {
+            "type": "boolean",
+            "title": "Quiet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "section_key",
+          "title",
+          "pages_allowance",
+          "pages_used",
+          "items_placed",
+          "items_available",
+          "quiet"
+        ],
+        "title": "SectionFill",
+        "description": "What one section may spend, spent, and had to choose from.\n\nThe preview turns this into the sentence under the sheet (\"2 of 4 pages \u2014\nyour sources hold 9 items since 12 October\"), which is what separates a quiet\nsection from a broken source (`docs/paper-flow-design.md` \u00a75).\n\n`pages_allowance` is `null` for a section that may take the rest of the\npaper (\"as needed\", last section only), and `pages_used` counts the pages a\nsection starts a unit on \u2014 the same rule its allowance is measured by."
       },
       "SetTagsRequest": {
         "properties": {

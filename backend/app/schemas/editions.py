@@ -97,6 +97,30 @@ class EditionItemEntry(BaseModel):
     facets: FacetView
 
 
+class SectionFill(BaseModel):
+    """What one section may spend, spent, and had to choose from.
+
+    The preview turns this into the sentence under the sheet ("2 of 4 pages —
+    your sources hold 9 items since 12 October"), which is what separates a quiet
+    section from a broken source (`docs/paper-flow-design.md` §5).
+
+    `pages_allowance` is `null` for a section that may take the rest of the
+    paper ("as needed", last section only), and `pages_used` counts the pages a
+    section starts a unit on — the same rule its allowance is measured by.
+    """
+
+    section_key: str
+    title: str
+    pages_allowance: int | None
+    pages_used: int
+    items_placed: int
+    # What the section could print before its cap and its pages, under the
+    # mode's rules: the window's items in `today`, everything still held in
+    # `fullest`.
+    items_available: int
+    quiet: bool
+
+
 class QuietSection(BaseModel):
     """A section that printed nothing, and the sentence that says so."""
 
@@ -135,6 +159,10 @@ class EditionPreviewResponse(EditionDetailResponse):
     """
 
     ms: int
+    # Which question this preview answered: `today` (window and seen set as
+    # authored) or `fullest` (both off, every cap kept, real items only).
+    mode: str = "today"
+    fill: list[SectionFill] = Field(default_factory=list)
 
 
 class EditionCutEntry(BaseModel):

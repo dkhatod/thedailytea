@@ -338,6 +338,11 @@ export interface paths {
          *     so a preview cannot promise a page the scheduler will not print. A layout
          *     that would not save is refused here for the same reason: the preview is not
          *     a place to test a value the paper may not hold.
+         *
+         *     `mode` chooses the question: `today` (default) shows what the next edition
+         *     prints; `fullest` shows each section when it is full, with the window and the
+         *     seen set off and every cap kept. Both answer with `fill`, so a short section
+         *     can say *why* it is short instead of looking broken (TASK-DK0123).
          */
         post: operations["post_edition_preview_v1_profiles__profile_id__editions_preview_post"];
         delete?: never;
@@ -1135,6 +1140,13 @@ export interface components {
             composer_version?: string | null;
             /** Ms */
             ms: number;
+            /**
+             * Mode
+             * @default today
+             */
+            mode: string;
+            /** Fill */
+            fill?: components["schemas"]["SectionFill"][];
         };
         /**
          * FacetArt
@@ -1691,6 +1703,34 @@ export interface components {
         SecretStatus: {
             /** Set */
             set: boolean;
+        };
+        /**
+         * SectionFill
+         * @description What one section may spend, spent, and had to choose from.
+         *
+         *     The preview turns this into the sentence under the sheet ("2 of 4 pages —
+         *     your sources hold 9 items since 12 October"), which is what separates a quiet
+         *     section from a broken source (`docs/paper-flow-design.md` §5).
+         *
+         *     `pages_allowance` is `null` for a section that may take the rest of the
+         *     paper ("as needed", last section only), and `pages_used` counts the pages a
+         *     section starts a unit on — the same rule its allowance is measured by.
+         */
+        SectionFill: {
+            /** Section Key */
+            section_key: string;
+            /** Title */
+            title: string;
+            /** Pages Allowance */
+            pages_allowance: number | null;
+            /** Pages Used */
+            pages_used: number;
+            /** Items Placed */
+            items_placed: number;
+            /** Items Available */
+            items_available: number;
+            /** Quiet */
+            quiet: boolean;
         };
         /**
          * SetTagsRequest
