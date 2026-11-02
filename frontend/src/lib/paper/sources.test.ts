@@ -13,6 +13,8 @@ import {
 	groupSources,
 	isAdded,
 	lastSuccessText,
+	parseTags,
+	seedTagFor,
 	statusLabel
 } from './sources';
 import type { Source } from './types';
@@ -379,5 +381,23 @@ describe('a feed that reads fine but gives the paper nothing', () => {
 		expect(emptyNote({ health: 'ok', last_run_items: 5 })).toBeNull();
 		expect(emptyNote({ health: 'ok', last_run_items: null })).toBeNull();
 		expect(emptyNote({ health: 'failed', last_run_items: 0 })).toBeNull();
+	});
+});
+
+describe('tags typed while adding', () => {
+	it('splits on commas, trims each name and drops blanks', () => {
+		expect(parseTags('tech, design ,,  ')).toEqual(['tech', 'design']);
+		expect(parseTags('#tech, #design')).toEqual(['#tech', '#design']);
+	});
+
+	it('gives nothing back for an empty field, so the seed stands', () => {
+		expect(parseTags('')).toEqual([]);
+		expect(parseTags('   ,  ')).toEqual([]);
+	});
+
+	it('names the tag a blank field leaves behind', () => {
+		expect(seedTagFor('substack')).toBe('substack');
+		expect(seedTagFor('feed')).toBe('feed');
+		expect(seedTagFor('allevents')).toBe('all_events');
 	});
 });

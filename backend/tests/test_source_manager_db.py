@@ -254,6 +254,36 @@ async def test_a_new_source_carries_the_tag_of_where_it_came_from(
     assert again["hnrss"] == ["tech"]
 
 
+async def test_tags_given_while_adding_replace_the_default(
+    api: httpx.AsyncClient, users: list[str]
+) -> None:
+    """The reader names the channel as they add, in the same breath as the link.
+
+    Names are trimmed and deduplicated as on the tags endpoint, and the default
+    is gone rather than kept beside them.
+    """
+    await sign_up(api, users)
+    r = await api.post(
+        "/v1/sources/feed",
+        json={
+            "url": "https://example.com/feed",
+            "tags": [" Tech ", "tech", "  "],
+            "verify": False,
+        },
+    )
+    assert r.status_code == 201, r.text
+    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    assert [s["tags"] for s in listed] == [["Tech"]]
+
+    too_long = await api.post(
+        "/v1/sources/feed",
+        json={"url": "https://x.example/feed", "tags": ["a" * 41], "verify": False},
+    )
+    assert too_long.status_code == 422
+    assert too_long.json()["code"] == "invalid_channel"
+
+
 async def test_the_starter_catalog_carries_a_description_for_each_card(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:

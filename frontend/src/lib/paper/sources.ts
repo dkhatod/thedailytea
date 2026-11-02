@@ -130,6 +130,29 @@ export type Detected = { kind: 'allevents'; city: string } | { kind: SourceKind 
  * taken as a feed and shows a failing status if it is not one. A platform
  * with no plugin is named.
  */
+/**
+ * The tags a reader typed while adding a source: one per comma, trimmed, with
+ * blanks dropped. The paper trims, deduplicates and bounds them again, so this
+ * only spares the reader a second pass.
+ */
+export function parseTags(text: string): string[] {
+	return text
+		.split(',')
+		.map((part) => part.trim())
+		.filter(Boolean);
+}
+
+/**
+ * The tag a new source starts with, so the add form can show what leaving the
+ * field blank will do. It mirrors the service's seed: `substack`, `feed`, or
+ * the plugin's own id.
+ */
+export function seedTagFor(kind: 'substack' | 'feed' | 'allevents'): string {
+	if (kind === 'substack') return 'substack';
+	if (kind === 'allevents') return 'all_events';
+	return 'feed';
+}
+
 export function detectSource(typed: string): Detected {
 	// A protocol-relative paste ("//allevents.in/blacksburg") is the same link.
 	const value = typed.trim().replace(/^\/\//, 'https://');

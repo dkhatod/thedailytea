@@ -4,12 +4,14 @@
 	import { sourceSettingsPath } from './routes';
 	import {
 		asSourceResult,
+		detectSource,
 		emptyNote,
 		errorNote,
 		feedHost,
 		groupSources,
 		isAdded,
 		lastSuccessText,
+		seedTagFor,
 		statusLabel,
 		type ActionResultLike
 	} from './sources';
@@ -117,6 +119,15 @@
 	const shown = $derived(platform ?? 'substack');
 
 	const result = $derived(asSourceResult(form));
+
+	/**
+	 * What a blank tag field will do, so the reader sees the default before
+	 * saving: the platform's tag for what they typed so far.
+	 */
+	const tagHint = $derived.by(() => {
+		const found = detectSource(draft);
+		return 'error' in found ? 'feed' : seedTagFor(found.kind);
+	});
 	const addFail = $derived(
 		result?.action === 'addSource' && 'message' in result ? result : null
 	);
@@ -138,6 +149,8 @@
 	// entry the server sent back, so a page without JavaScript keeps it too.
 	// svelte-ignore state_referenced_locally
 	let draft = $state(addError?.source ?? '');
+	/** The tags typed with the link; blank keeps the platform's own tag. */
+	let tagsDraft = $state('');
 	// svelte-ignore state_referenced_locally
 	let addOpen = $state(addError !== null);
 	// Later rejections restore the field and open the panel the same way.
@@ -190,7 +203,10 @@
 					return async ({ result, update }) => {
 						// Clears the field after an add; an error keeps what was typed.
 						await update();
-						if (result.type === 'success') draft = '';
+						if (result.type === 'success') {
+							draft = '';
+							tagsDraft = '';
+						}
 						adding = false;
 					};
 				}}
@@ -211,6 +227,19 @@
 					/>
 					<button class="btn" disabled={adding}>{adding ? 'Checking…' : 'Add'}</button>
 				</div>
+				<div class="tags-row">
+					<label for="sm-tags" class="lbl">Tags</label>
+					<input
+						id="sm-tags"
+						name="tags"
+						autocomplete="off"
+						autocapitalize="none"
+						placeholder={tagHint}
+						aria-describedby="sm-tags-hint"
+						bind:value={tagsDraft}
+					/>
+				</div>
+				<p id="sm-tags-hint" class="hint">Comma separated. Blank uses {tagHint}.</p>
 				{#if addError}
 					<p id="sm-link-error" role="alert" class="err">{addError.message}</p>
 				{/if}
@@ -612,6 +641,35 @@
 	}
 	.link-row input[aria-invalid='true'] {
 		border-bottom-color: var(--sm-red);
+	}
+	.tags-row {
+		margin-top: 14px;
+	}
+	.tags-row input {
+		width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
+		margin-top: 6px;
+		border: 0;
+		border-bottom: 1.5px solid var(--sm-soft);
+		background: transparent;
+		padding: 6px 0;
+		font: 14px 'Source Serif 4', Georgia, serif;
+		color: var(--sm-ink);
+	}
+	.tags-row input::placeholder {
+		color: var(--sm-muted);
+		font-style: italic;
+	}
+	.tags-row input:focus {
+		outline: none;
+		border-bottom-color: var(--sm-tea);
+		box-shadow: 0 1px 0 var(--sm-tea);
+	}
+	.hint {
+		margin: 6px 0 0;
+		font-size: 12px;
+		color: var(--sm-muted);
 	}
 	.err {
 		margin: 8px 0 0;

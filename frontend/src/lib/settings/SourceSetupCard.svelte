@@ -57,6 +57,8 @@
 	// card on the open, so a new open mounts a fresh draft.
 	// svelte-ignore state_referenced_locally
 	let identityDraft = $state(link);
+	/** Tags typed here; blank leaves the source under the plugin's own id. */
+	let tagsDraft = $state('');
 	// A rejected save keeps what was typed, like the settings card keeps a draft.
 	let localResult = $state<typeof result>(null);
 	let identityError = $state('');
@@ -143,6 +145,27 @@
 						{/if}
 						<div id={`${uid}-identity-help`} class="field-help">
 							<p>{input.help}</p>
+						</div>
+					</div>
+				</div>
+				<div class="property-row">
+					<PropertyIcon kind="tags" />
+					<label class="field-label" for={`${uid}-field-tags`}>Tags</label>
+					<div class="value-cell">
+						<div class="control-field link-field">
+							<input
+								id={`${uid}-field-tags`}
+								name="tags"
+								type="text"
+								autocomplete="off"
+								autocapitalize="none"
+								placeholder={plugin.id}
+								aria-describedby={`${uid}-tags-help`}
+								bind:value={tagsDraft}
+							/>
+						</div>
+						<div id={`${uid}-tags-help`} class="field-help">
+							<p>Comma separated. Blank uses {plugin.id}.</p>
 						</div>
 					</div>
 				</div>

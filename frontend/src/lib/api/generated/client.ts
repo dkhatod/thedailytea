@@ -873,6 +873,8 @@ export interface components {
              * @default true
              */
             verify: boolean;
+            /** Tags */
+            tags?: string[] | null;
         };
         /**
          * AddPluginRequest
@@ -896,6 +898,8 @@ export interface components {
              * @default true
              */
             verify: boolean;
+            /** Tags */
+            tags?: string[] | null;
         };
         /**
          * AddSourceResponse
@@ -945,6 +949,8 @@ export interface components {
              * @default true
              */
             verify: boolean;
+            /** Tags */
+            tags?: string[] | null;
         };
         /**
          * AssignTagsRequest

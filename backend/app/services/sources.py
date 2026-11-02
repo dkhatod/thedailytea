@@ -161,8 +161,12 @@ async def add_substack(
     profile_id: uuid.UUID | None = None,
     alias: str | None = None,
     name: str | None = None,
+    tags: list[str] | None = None,
 ) -> FollowResult:
     """Follow a Substack in a paper (the default paper when none is given).
+
+    `tags` are the reader's channels, given while adding. They are kept beside
+    the paper's own `substack` marker, never instead of it.
 
     Following the same publication twice reuses the source row (total unique
     index on config hash). Nothing is fetched here — the API never fetches;
@@ -178,7 +182,7 @@ async def add_substack(
         config={"url": substack.feed_url},
         name=name or substack.name,
         alias=alias or substack.alias,
-        tags=[SUBSTACK_TAG],
+        tags=[SUBSTACK_TAG, *(normalize_channels(tags) if tags else [])],
         feed_url=substack.feed_url,
     )
 
@@ -189,8 +193,13 @@ async def add_feed(
     user_id: uuid.UUID,
     url: str,
     profile_id: uuid.UUID | None = None,
+    tags: list[str] | None = None,
 ) -> FollowResult:
-    """Follow any RSS or Atom feed by its link, the same way as `add_substack`."""
+    """Follow any RSS or Atom feed by its link, the same way as `add_substack`.
+
+    Without `tags` the source starts as `feed`, so a section can route to it
+    before the reader names a channel.
+    """
     feed = normalize_feed(url)
     return await _follow(
         session,
@@ -200,7 +209,7 @@ async def add_feed(
         config={"url": feed.feed_url},
         name=feed.name,
         alias=feed.alias,
-        tags=[FEED_TAG],
+        tags=normalize_channels(tags) if tags else [FEED_TAG],
         feed_url=feed.feed_url,
     )
 
@@ -214,8 +223,11 @@ async def add_configured(
     name: str,
     profile_id: uuid.UUID | None = None,
     alias: str | None = None,
+    tags: list[str] | None = None,
 ) -> FollowResult:
     """Follow a plugin source whose identity lives in its config document.
+
+    Without `tags` the source starts under the plugin's own id.
 
     `all_events` is the first: the config is `{"city": "blacksburg"}` and the
     city is read-only afterwards (a different city is a different source), so
@@ -245,7 +257,7 @@ async def add_configured(
         config=stored,
         name=name,
         alias=alias,
-        tags=[plugin_id],
+        tags=normalize_channels(tags) if tags else [plugin_id],
         feed_url=None,
     )
 

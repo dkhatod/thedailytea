@@ -33,6 +33,7 @@ from app.config import Settings
 from app.core.auth.service import AuthenticatedUser
 from app.services.papers import get_or_create_default, list_paper_sources
 from app.services.sources import (
+    CHANNELS_MAX,
     RESERVED_TAGS,
     FollowResult,
     LinkedSource,
@@ -99,6 +100,9 @@ class AddSubstackRequest(BaseModel):
     # Fetch it once before keeping it, so a link nothing can read is refused. A
     # catalog entry is known to work and skips the wait.
     verify: bool = True
+    # Omitted or empty: the source starts as `substack`. Given: the reader's
+    # own channels, kept beside the paper's `substack` marker.
+    tags: list[str] | None = Field(default=None, max_length=CHANNELS_MAX)
 
 
 class AddFeedRequest(BaseModel):
@@ -108,6 +112,9 @@ class AddFeedRequest(BaseModel):
     profile_id: uuid.UUID | None = None
     # Fetch it once before keeping it, so a link nothing can read is refused.
     verify: bool = True
+    # Omitted or empty: the source starts as `feed`. Given: the reader's own
+    # channels replace that default.
+    tags: list[str] | None = Field(default=None, max_length=CHANNELS_MAX)
 
 
 class AddPluginRequest(BaseModel):
@@ -124,6 +131,9 @@ class AddPluginRequest(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     # Fetch it once before keeping it, so a city nothing can read is refused.
     verify: bool = True
+    # Omitted or empty: the source starts under the plugin's id. Given: the
+    # reader's own channels replace that default.
+    tags: list[str] | None = Field(default=None, max_length=CHANNELS_MAX)
 
 
 class AddSourceResponse(BaseModel):
@@ -302,6 +312,7 @@ async def post_substack(
         handle_or_url=body.handle_or_url,
         profile_id=body.profile_id,
         name=body.name,
+        tags=body.tags,
     )
     return await _followed(session, user, result, verify=body.verify)
 
@@ -312,7 +323,9 @@ async def post_feed(
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> AddSourceResponse:
-    result = await add_feed(session, user_id=user.id, url=body.url, profile_id=body.profile_id)
+    result = await add_feed(
+        session, user_id=user.id, url=body.url, profile_id=body.profile_id, tags=body.tags
+    )
     return await _followed(session, user, result, verify=body.verify)
 
 
@@ -338,6 +351,7 @@ day in a city), so an empty result is not a refusal.
         profile_id=body.profile_id,
         alias=body.alias,
         name=body.name,
+        tags=body.tags,
     )
     return await _followed(session, user, result, verify=body.verify, allow_empty=True)
 
