@@ -187,6 +187,11 @@ async def run_ingest(
         error_code, error_detail = outcome.kind, outcome.detail[:_DETAIL_MAX]
     else:
         fetched_at = now()
+        # Valid, run-deduped items ready for the pool. The writes are three
+        # round trips for the whole run, not one chain per item (see
+        # `_store_batch`); the per-item semantics (validity, first-wins
+        # dedupe, version diff) are unchanged.
+        rows: list[dict[str, Any]] = []
         external_ids: set[str] = set()
         for raw in outcome:
             seen += 1
@@ -197,8 +202,8 @@ async def run_ingest(
             if external_id in external_ids:
                 continue  # the feed listed the same entry twice
             external_ids.add(external_id)
-            if await _store(pool, source_id, external_id, raw, fetched_at):
-                new += 1
+            rows.append(_version_row(raw))
+        new = await _store_batch(pool, source_id, rows, fetched_at)
         status = "partial" if invalid else "ok"
 
     await pool.finish_run(
@@ -225,14 +230,8 @@ async def run_ingest(
     return IngestResult(source_id, status, error_code, seen, new, invalid)
 
 
-async def _store(
-    pool: PoolRepository,
-    source_id: uuid.UUID,
-    external_id: str,
-    raw: dict[str, Any],
-    fetched_at: dt.datetime,
-) -> bool:
-    """Append a version if the content changed. True when a version was written."""
+def _version_row(raw: dict[str, Any]) -> dict[str, Any]:
+    """One version row from a fetched item. The pool owns the SQL."""
     title = raw.get("title") or None
     url = raw.get("url") or None
     published_at = raw.get("published_at")
@@ -243,23 +242,46 @@ async def _store(
         "url": url,
         "published_at": published_at.isoformat() if published_at else None,
     }
-    digest = content_hash(hashed)
-    item_id = await pool.item_id(source_id, external_id)
-    if not should_insert_version(new_hash=digest, latest_hash=await pool.latest_hash(item_id)):
-        return False
     canonical = canonical_url(url)
-    await pool.insert_version(
-        item_id=item_id,
-        type=raw["type"],
-        schema_version=raw["schema_version"],
-        title=title,
-        url=url,
-        canonical_url=canonical,
-        canonical_url_version=CANONICAL_URL_VERSION if canonical else None,
-        published_at=published_at,
-        payload=raw["payload"],
-        content_hash=digest,
-        content_hash_version=CONTENT_HASH_VERSION,
-        fetched_at=fetched_at,
-    )
-    return True
+    return {
+        "external_id": raw["external_id"].strip(),
+        "type": raw["type"],
+        "schema_version": raw["schema_version"],
+        "title": title,
+        "url": url,
+        "canonical_url": canonical,
+        "canonical_url_version": CANONICAL_URL_VERSION if canonical else None,
+        "published_at": published_at,
+        "payload": raw["payload"],
+        "content_hash": content_hash(hashed),
+        "content_hash_version": CONTENT_HASH_VERSION,
+    }
+
+
+async def _store_batch(
+    pool: PoolRepository,
+    source_id: uuid.UUID,
+    rows: list[dict[str, Any]],
+    fetched_at: dt.datetime,
+) -> int:
+    """Write the run's changed versions; returns how many were appended.
+
+    Three round trips for the whole run: resolve every identity, read every
+    latest hash, insert the changed versions in one executemany. The version
+    diff is `should_insert_version` from `app.composition.versions`, the same
+    rule the per-item path used.
+    """
+    if not rows:
+        return 0
+    item_ids = await pool.resolve_item_ids(source_id, [row["external_id"] for row in rows])
+    latest = await pool.latest_hashes([item_ids[row["external_id"]] for row in rows])
+    changed = [
+        {**row, "item_id": item_ids[row["external_id"]], "fetched_at": fetched_at}
+        for row in rows
+        if should_insert_version(
+            new_hash=row["content_hash"],
+            latest_hash=latest.get(item_ids[row["external_id"]]),
+        )
+    ]
+    await pool.insert_versions(changed)
+    return len(changed)

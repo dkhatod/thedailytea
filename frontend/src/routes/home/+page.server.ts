@@ -17,6 +17,9 @@ export const load = (async (event) => {
 		if (paper.status === 401) redirect(303, '/login');
 		return { username: null, paper: null, latest: null, editions: null, error: messageFor(paper.code), today, showDelivery };
 	}
+	// The reader's name needs no edition, so its read runs under the
+	// pagination loop instead of after it.
+	const accountPromise = apiFetch<{ username?: unknown } | null>(event, '/v1/me');
 	const path = `/v1/profiles/${encodeURIComponent(paper.data.id)}/editions`;
 	const editions = await apiFetch<unknown>(event, path);
 	if (!editions.ok && editions.status === 401) redirect(303, '/login');
@@ -47,7 +50,7 @@ export const load = (async (event) => {
 			body = next.data;
 		}
 	}
-	const account = await apiFetch<{ username?: unknown } | null>(event, '/v1/me');
+	const account = await accountPromise;
 	if (account && !account.ok && account.status === 401) redirect(303, '/login');
 	const username = account?.ok && typeof account.data?.username === 'string'
 		? account.data.username.trim() || null : null;

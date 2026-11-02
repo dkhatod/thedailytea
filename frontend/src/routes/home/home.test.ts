@@ -28,12 +28,13 @@ describe('newsstand loader', () => {
 		expect(api).not.toHaveBeenCalled();
 	});
 	it('loads the latest real edition', async () => {
-		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper', name: 'My Tea' } }).mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'edition', number: 7, item_count: 4 }] } }).mockResolvedValueOnce({ ok: true, data: { username: 'ada' } });
+		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper', name: 'My Tea' } }).mockResolvedValueOnce({ ok: true, data: { username: 'ada' } }).mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'edition', number: 7, item_count: 4 }] } });
 		expect(await load(event())).toMatchObject({ username: 'ada', paper: { id: 'paper' }, latest: { number: 7 }, error: null, showDelivery: false });
 		expect(api).toHaveBeenCalledWith(expect.anything(), '/v1/profiles/paper/editions');
 	});
 	it('follows every cursor and preserves the latest edition', async () => {
 			api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } })
+				.mockResolvedValueOnce({ ok: true, data: { username: null } })
 				.mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'a', number: 3 }], next_cursor: 'a/b' } })
 				.mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'b', number: 2 }], next_cursor: 'next' } })
 				.mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'c', number: 1 }], next_cursor: null } });
@@ -44,19 +45,29 @@ describe('newsstand loader', () => {
 		});
 		it.each(['failure', 'cycle', 'malformed'])('marks incomplete pagination unavailable: %s', async (mode) => {
 			api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } })
+				.mockResolvedValueOnce({ ok: true, data: { username: null } })
 				.mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'a', number: 3 }], next_cursor: 'next' } })
 				.mockResolvedValueOnce(mode === 'failure' ? { ok: false, status: 503 } : { ok: true, data: mode === 'cycle' ? { items: [], next_cursor: 'next' } : {} });
 			expect(await load(event())).toMatchObject({ editions: null, latest: { number: 3 }, error: null });
 		});
 		it('keeps an empty shelf distinct from a failed edition lookup', async () => {
-		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } }).mockResolvedValueOnce({ ok: true, data: [] });
+		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } }).mockResolvedValueOnce({ ok: true, data: { username: null } }).mockResolvedValueOnce({ ok: true, data: [] });
 		expect(await load(event())).toMatchObject({ latest: null, error: null });
-		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } }).mockResolvedValueOnce({ ok: false, status: 503 });
+		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } }).mockResolvedValueOnce({ ok: true, data: { username: null } }).mockResolvedValueOnce({ ok: false, status: 503 });
 		expect(await load(event())).toMatchObject({ latest: null, error: 'Unavailable' });
 	});
-	it.each([0, 1])('redirects expired authentication at lookup %i', async (step) => {
-		if (step) api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } });
-		api.mockResolvedValueOnce({ ok: false, status: 401 });
+	it.each([0, 1, 2])('redirects expired authentication at lookup %i', async (step) => {
+		if (step >= 1) api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } });
+		if (step === 2) {
+			// The reader's name is read under the editions loop; both 401s redirect.
+			api.mockResolvedValueOnce({ ok: false, status: 401 });
+			api.mockResolvedValueOnce({ ok: true, data: { items: [] } });
+		} else if (step === 1) {
+			api.mockResolvedValueOnce({ ok: true, data: { username: null } });
+			api.mockResolvedValueOnce({ ok: false, status: 401 });
+		} else {
+			api.mockResolvedValueOnce({ ok: false, status: 401 });
+		}
 		await expect(load(event())).rejects.toMatchObject({ status: 303, location: '/login' });
 	});
 });
