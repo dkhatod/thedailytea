@@ -1,18 +1,16 @@
-"""The two questions a preview answers, and the fill reading that explains them.
+"""The edition preview (ADR-0043; TASK-DK0103).
 
-**Written before the implementation** (TDD, TASK-DK0123).
+**Written before the implementation** (TDD). Marked `slow`: the guarantee is
+that a preview and a compose read the same pool and run the same solver.
 
-A preview runs the real solver on real items, so it can only say what tomorrow
-prints. That is honest and stays. What was missing is the second question — *what
-does this section look like full* — and any way to tell a quiet section from a
-broken source. Both are answered here:
+The contract:
 
-- `mode="today"`: the window and the seen set as authored.
-- `mode="fullest"`: window and seen off, the layout's caps kept, real items only.
-- `fill`: per section, its allowance, the pages it spent, what it placed, and
-  what the sources held. `docs/paper-flow-design.md` §5.
-
-Marked `slow`: a preview reads the pool from Postgres.
+- `POST /v1/profiles/{id}/editions/preview` draws the edition a submitted
+  layout would make and writes nothing: no edition, no item, no cut, no seen
+  row, and it does not consume an edition number.
+- The drawn page equals the page the composer prints for that layout.
+- A layout that would not save is refused the same way a save refuses it.
+- Another user's paper is 404, never 403.
 """
 
 from __future__ import annotations
@@ -21,16 +19,41 @@ import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import tokens
 from app.db import Database
+from app.main import create_app
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.support import app_settings, make_user
 
 pytestmark = pytest.mark.slow
 
-NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
+# The preview runs on the real clock, because the edition it predicts will be
+# composed then too. The fixtures are relative to it for the same reason.
+NOW = datetime.now(UTC)
+COOKIE = "tdt_session"
+
+LAYOUT = {
+    "schema": 3,
+    "name": "Front page",
+    "sections": [
+        {
+            "key": "front",
+            "title": "Front Page",
+            "pages": 1,
+            "feed": {},
+            "window": "7d",
+            "blocks": [
+                {"key": "lead", "style": "lead", "max": 1},
+                {"key": "rail", "style": "brief", "max": 2},
+            ],
+        }
+    ],
+}
 
 
 @pytest.fixture()
@@ -42,144 +65,197 @@ async def database() -> AsyncIterator[Database]:
         await db.dispose()
 
 
-def _layout() -> dict:
-    """Two sections: a narrow front page and a section that wants four pages."""
-    return {
-        "schema": 3,
-        "name": "Preview paper",
-        "sections": [
-            {
-                "key": "front",
-                "title": "Front Page",
-                "pages": 1,
-                "feed": {"tags": ["news"]},
-                "window": "7d",
-                "rank": "newest_first",
-                "blocks": [
-                    {"key": "lead", "style": "lead", "max": 1},
-                    {"key": "rail", "style": "brief", "max": 4},
-                ],
-            },
-            {
-                "key": "books",
-                "title": "Books",
-                "pages": 4,
-                "feed": {"tags": ["books"]},
-                "window": "7d",
-                "rank": "newest_first",
-                "blocks": [{"key": "shelf", "look": "line", "max": 20}],
-            },
-        ],
-    }
-
-
-async def _paper(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID, dict[str, uuid.UUID]]:
-    """A paper with a news source and a books source. Returns (profile, user, sources)."""
-    user = await make_user(session)
-    profile = await seed_profile(session, user_id=user, layout=_layout())
-    sources: dict[str, uuid.UUID] = {}
-    for alias, tags in (("alpha", ("news",)), ("shelf", ("books",))):
-        source_id = await seed_source(session, user_id=user, alias=alias, tags=tags)
-        await link_source(
-            session, user_id=user, profile_id=profile, source_id=source_id, alias=alias
-        )
-        sources[alias] = source_id
-    return profile, user, sources
-
-
-async def _plan(profile: uuid.UUID, session: AsyncSession, *, fullest: bool):  # type: ignore[no-untyped-def]
-    from app.services.compose import ComposeService
-
-    return await ComposeService(session).plan(
-        profile, now=NOW, trigger="preview", layout=_layout(), fullest=fullest
+@pytest.fixture()
+async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
+    app = create_app(app_settings())
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+    await app.state.engine.dispose()
+    await session.execute(
+        text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")
     )
+    await session.commit()
 
 
-def _section(composed, key: str):  # type: ignore[no-untyped-def]
-    return next(fill for fill in composed.fill if fill["section_key"] == key)
-
-
-async def test_the_day_and_the_fullest_differ_by_the_window(
-    session: AsyncSession,
+async def _auth_cookie(
+    client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID
 ) -> None:
-    """An item older than the window is not the day's news, but it is real, and
-    it is what the section would look like on a full day."""
-    profile, user, sources = await _paper(session)
-    await seed_item(
-        session,
-        user_id=user,
-        source_id=sources["shelf"],
-        external_id="old-book",
-        title="Twenty days ago",
-        url="https://books.example/old",
-        published_at=NOW - timedelta(days=20),
+    raw, digest = tokens.new_session_token()
+    await session.execute(
+        text(
+            "INSERT INTO sessions (user_id, token_hash, expires_at)"
+            " VALUES (:u, CAST(:h AS bytea), :e)"
+        ),
+        {"u": user_id, "h": digest, "e": datetime.now(UTC) + timedelta(days=1)},
     )
-
-    today = await _plan(profile, session, fullest=False)
-    assert _section(today, "books")["quiet"] is True
-    assert _section(today, "books")["items_available"] == 0
-
-    fullest = await _plan(profile, session, fullest=True)
-    books = _section(fullest, "books")
-    assert books["quiet"] is False
-    assert books["items_available"] == 1
-    assert books["items_placed"] == 1
+    await session.commit()
+    client.cookies.set(COOKIE, raw)
 
 
-async def test_the_fill_names_the_allowance_and_what_was_spent(
-    session: AsyncSession,
-) -> None:
-    """The sentence under the sheet ("2 of 4 pages") reads these numbers, so the
-    allowance comes from the layout and the spend from the plan."""
-    profile, user, sources = await _paper(session)
+async def _paper(
+    session: AsyncSession, user_id: uuid.UUID, *, layout: dict | None = None
+) -> uuid.UUID:
+    profile = await seed_profile(session, user_id=user_id, layout=layout)
+    source_id = await seed_source(session, user_id=user_id, alias="alpha")
+    await link_source(
+        session, user_id=user_id, profile_id=profile, source_id=source_id, alias="alpha"
+    )
     for index in range(3):
         await seed_item(
             session,
-            user_id=user,
-            source_id=sources["alpha"],
-            external_id=f"news-{index}",
-            title=f"Story {index}",
-            url=f"https://alpha.example/{index}",
+            user_id=user_id,
+            source_id=source_id,
+            external_id=f"a{index}",
+            title=f"Alpha {index}",
+            url=f"https://a.example/{index}",
             published_at=NOW - timedelta(hours=index + 1),
         )
-
-    composed = await _plan(profile, session, fullest=False)
-    front = _section(composed, "front")
-    assert front["pages_allowance"] == 1
-    assert front["pages_used"] == 1
-    assert front["items_placed"] == 3
-    assert front["quiet"] is False
-
-    books = _section(composed, "books")
-    # A section that printed nothing still reports its allowance: that is how the
-    # surface can say "0 of 4 pages" instead of drawing a hole.
-    assert books["pages_allowance"] == 4
-    assert books["pages_used"] == 0
-    assert books["items_placed"] == 0
-    assert books["quiet"] is True
+    await session.commit()
+    return profile
 
 
-async def test_the_seen_set_is_off_in_the_fullest_view(session: AsyncSession) -> None:
-    """A story that printed yesterday is not a candidate today, and is exactly
-    what the reader wants to see when asking what the section looks like full."""
+async def _counts(session: AsyncSession) -> dict[str, int]:
+    """Rows in every table a compose writes, so "writes nothing" is one compare."""
+    rows: dict[str, int] = {}
+    for table in ("editions", "edition_items", "edition_cuts", "profile_item_seen"):
+        # Fixed statements, not interpolation: the table names are a literal list.
+        statement = {
+            "editions": "SELECT count(*) FROM editions",
+            "edition_items": "SELECT count(*) FROM edition_items",
+            "edition_cuts": "SELECT count(*) FROM edition_cuts",
+            "profile_item_seen": "SELECT count(*) FROM profile_item_seen",
+        }[table]
+        rows[table] = int(await session.scalar(text(statement)) or 0)
+    return rows
+
+
+def _page(entries: list[dict]) -> list[tuple]:
+    """What a reader would see: where each item prints, not which row it is."""
+    return [
+        (
+            entry["section_key"],
+            entry["position"],
+            entry["page"],
+            entry["row"],
+            entry["col"],
+            entry["col_span"],
+            entry["row_span"],
+            entry["block_key"],
+            entry["role"],
+            entry["title"],
+            (entry.get("display") or {}).get("look"),
+        )
+        for entry in entries
+    ]
+
+
+async def test_a_preview_draws_the_page_the_compose_prints(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper(session, user, layout=LAYOUT)
+    await _auth_cookie(client, session, user)
+
+    # The preview predicts the *next* edition, so it runs first: a compose
+    # marks its items seen, and a preview made after it would rightly be empty.
+    preview = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
+    )
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+
     from app.services.compose import ComposeService
 
-    profile, user, sources = await _paper(session)
-    await seed_item(
-        session,
-        user_id=user,
-        source_id=sources["shelf"],
-        external_id="read-it",
-        title="Already printed",
-        url="https://books.example/read",
-        published_at=NOW - timedelta(hours=2),
+    edition_id = await ComposeService(session).compose(profile, now=NOW, trigger="manual")
+    await session.commit()
+    printed = await client.get(f"/v1/editions/{edition_id}")
+    assert printed.status_code == 200, printed.text
+
+    assert _page(body["items"]) == _page(printed.json()["items"])
+    # The same frozen page the edition was composed for.
+    assert body["page_count"] == printed.json()["page_count"]
+    assert body["geometry"] == printed.json()["geometry"]
+    assert body["quiet_sections"] == printed.json()["quiet_sections"]
+    assert body["status"] == "preview"
+    # A small paper must preview inside a second, or the page feels broken. The
+    # full 24-section budget belongs to the solver task; this is the tripwire.
+    assert 0 <= body["ms"] < 1000
+
+
+async def test_a_preview_writes_nothing(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper(session, user, layout=LAYOUT)
+    await _auth_cookie(client, session, user)
+    before = await _counts(session)
+
+    response = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
     )
-    # A real compose prints it and marks it seen.
-    await ComposeService(session).compose(profile, now=NOW, trigger="manual")
-    await session.flush()
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json()["number"] == 0
+    assert await _counts(session) == before
 
-    today = await _plan(profile, session, fullest=False)
-    assert _section(today, "books")["items_placed"] == 0
+    # And the paper's next edition still takes number 1: a preview spends none.
+    from app.services.compose import ComposeService
 
-    fullest = await _plan(profile, session, fullest=True)
-    assert _section(fullest, "books")["items_placed"] == 1
+    edition_id = await ComposeService(session).compose(profile, now=NOW, trigger="manual")
+    await session.commit()
+    number = await session.scalar(
+        text("SELECT number FROM editions WHERE id = :id"), {"id": edition_id}
+    )
+    assert number == 1
+
+
+async def test_a_preview_refuses_a_layout_a_save_would_refuse(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper(session, user, layout=LAYOUT)
+    await _auth_cookie(client, session, user)
+    draft = {
+        **LAYOUT,
+        "sections": [
+            {
+                **LAYOUT["sections"][0],
+                "blocks": [{"key": "lead", "style": "lead", "look": "collage"}],
+            }
+        ],
+    }
+
+    response = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": draft}
+    )
+    assert response.status_code == 422, response.text
+    body = response.json()
+    assert body["code"] == "invalid_layout"
+    assert body["errors"] == [{"field": "sections[0].blocks[0].look", "code": "bad_value"}]
+
+
+async def test_a_preview_of_another_paper_is_404(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    other = await make_user(session)
+    profile = await _paper(session, other, layout=LAYOUT)
+    await _auth_cookie(client, session, user)
+
+    response = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
+    )
+    assert response.status_code == 404
+
+
+async def test_a_preview_requires_authentication(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper(session, user, layout=LAYOUT)
+    response = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
+    )
+    assert response.status_code == 401
+

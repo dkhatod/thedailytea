@@ -1,0 +1,189 @@
+"""The two questions a preview answers, and the fill reading that explains them.
+
+The preview route itself is `test_edition_preview.py`; this file is the second
+question (TASK-DK0123), kept apart so a reader looking for the preview contract
+finds it unchanged.
+
+**Written before the implementation** (TDD, TASK-DK0123).
+
+A preview runs the real solver on real items, so it can only say what tomorrow
+prints. That is honest and stays. What was missing is the second question — *what
+does this section look like full* — and any way to tell a quiet section from a
+broken source. Both are answered here:
+
+- `mode="today"`: the window and the seen set as authored.
+- `mode="fullest"`: window and seen off, the layout's caps kept, real items only.
+- `fill`: per section, its allowance, the pages it spent, what it placed, and
+  what the sources held. `docs/paper-flow-design.md` §5.
+
+Marked `slow`: a preview reads the pool from Postgres.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db import Database
+from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
+from tests.support import app_settings, make_user
+
+pytestmark = pytest.mark.slow
+
+NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
+
+
+@pytest.fixture()
+async def database() -> AsyncIterator[Database]:
+    db = Database(app_settings())
+    try:
+        yield db
+    finally:
+        await db.dispose()
+
+
+def _layout() -> dict:
+    """Two sections: a narrow front page and a section that wants four pages."""
+    return {
+        "schema": 3,
+        "name": "Preview paper",
+        "sections": [
+            {
+                "key": "front",
+                "title": "Front Page",
+                "pages": 1,
+                "feed": {"tags": ["news"]},
+                "window": "7d",
+                "rank": "newest_first",
+                "blocks": [
+                    {"key": "lead", "style": "lead", "max": 1},
+                    {"key": "rail", "style": "brief", "max": 4},
+                ],
+            },
+            {
+                "key": "books",
+                "title": "Books",
+                "pages": 4,
+                "feed": {"tags": ["books"]},
+                "window": "7d",
+                "rank": "newest_first",
+                "blocks": [{"key": "shelf", "look": "line", "max": 20}],
+            },
+        ],
+    }
+
+
+async def _paper(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID, dict[str, uuid.UUID]]:
+    """A paper with a news source and a books source. Returns (profile, user, sources)."""
+    user = await make_user(session)
+    profile = await seed_profile(session, user_id=user, layout=_layout())
+    sources: dict[str, uuid.UUID] = {}
+    for alias, tags in (("alpha", ("news",)), ("shelf", ("books",))):
+        source_id = await seed_source(session, user_id=user, alias=alias, tags=tags)
+        await link_source(
+            session, user_id=user, profile_id=profile, source_id=source_id, alias=alias
+        )
+        sources[alias] = source_id
+    return profile, user, sources
+
+
+async def _plan(profile: uuid.UUID, session: AsyncSession, *, fullest: bool):  # type: ignore[no-untyped-def]
+    from app.services.compose import ComposeService
+
+    return await ComposeService(session).plan(
+        profile, now=NOW, trigger="preview", layout=_layout(), fullest=fullest
+    )
+
+
+def _section(composed, key: str):  # type: ignore[no-untyped-def]
+    return next(fill for fill in composed.fill if fill["section_key"] == key)
+
+
+async def test_the_day_and_the_fullest_differ_by_the_window(
+    session: AsyncSession,
+) -> None:
+    """An item older than the window is not the day's news, but it is real, and
+    it is what the section would look like on a full day."""
+    profile, user, sources = await _paper(session)
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["shelf"],
+        external_id="old-book",
+        title="Twenty days ago",
+        url="https://books.example/old",
+        published_at=NOW - timedelta(days=20),
+    )
+
+    today = await _plan(profile, session, fullest=False)
+    assert _section(today, "books")["quiet"] is True
+    assert _section(today, "books")["items_available"] == 0
+
+    fullest = await _plan(profile, session, fullest=True)
+    books = _section(fullest, "books")
+    assert books["quiet"] is False
+    assert books["items_available"] == 1
+    assert books["items_placed"] == 1
+
+
+async def test_the_fill_names_the_allowance_and_what_was_spent(
+    session: AsyncSession,
+) -> None:
+    """The sentence under the sheet ("2 of 4 pages") reads these numbers, so the
+    allowance comes from the layout and the spend from the plan."""
+    profile, user, sources = await _paper(session)
+    for index in range(3):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["alpha"],
+            external_id=f"news-{index}",
+            title=f"Story {index}",
+            url=f"https://alpha.example/{index}",
+            published_at=NOW - timedelta(hours=index + 1),
+        )
+
+    composed = await _plan(profile, session, fullest=False)
+    front = _section(composed, "front")
+    assert front["pages_allowance"] == 1
+    assert front["pages_used"] == 1
+    assert front["items_placed"] == 3
+    assert front["quiet"] is False
+
+    books = _section(composed, "books")
+    # A section that printed nothing still reports its allowance: that is how the
+    # surface can say "0 of 4 pages" instead of drawing a hole.
+    assert books["pages_allowance"] == 4
+    assert books["pages_used"] == 0
+    assert books["items_placed"] == 0
+    assert books["quiet"] is True
+
+
+async def test_the_seen_set_is_off_in_the_fullest_view(session: AsyncSession) -> None:
+    """A story that printed yesterday is not a candidate today, and is exactly
+    what the reader wants to see when asking what the section looks like full."""
+    from app.services.compose import ComposeService
+
+    profile, user, sources = await _paper(session)
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["shelf"],
+        external_id="read-it",
+        title="Already printed",
+        url="https://books.example/read",
+        published_at=NOW - timedelta(hours=2),
+    )
+    # A real compose prints it and marks it seen.
+    await ComposeService(session).compose(profile, now=NOW, trigger="manual")
+    await session.flush()
+
+    today = await _plan(profile, session, fullest=False)
+    assert _section(today, "books")["items_placed"] == 0
+
+    fullest = await _plan(profile, session, fullest=True)
+    assert _section(fullest, "books")["items_placed"] == 1
