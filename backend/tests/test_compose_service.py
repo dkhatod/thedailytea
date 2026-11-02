@@ -415,6 +415,122 @@ async def test_item_cut_by_cap_stays_eligible_for_later_sections(session: AsyncS
     assert [r["section_key"] for r in included] == ["lead"]
 
 
+# --- A contents block (ADR-0045) ------------------------------------------------
+
+
+def _contents_layout(**block: object) -> dict:
+    """Two schema-3 sections: a front page with a contents block, then the news.
+
+    Schema 3 because a contents block is a block, and a schema-1 section is one
+    implied block with no keys to name it (ADR-0045 §2).
+    """
+    return {
+        "schema": 3,
+        "name": "Contents paper",
+        "sections": [
+            {
+                "key": "front",
+                "title": "Front",
+                "pages": 1,
+                "feed": {"aliases": ["alpha"]},
+                # The front page takes one story: the rest belong to the news
+                # section, which is what the contents block points at.
+                "cap": 1,
+                "blocks": [
+                    {"key": "lead", "max": 1, "style": "lead"},
+                    {"key": "inside", "look": "contents", "max": 2, **block},
+                ],
+            },
+            {
+                "key": "latest",
+                "title": "Latest",
+                "feed": {"aliases": ["alpha"]},
+                "blocks": [{"key": "main", "max": 5}],
+            },
+        ],
+    }
+
+
+async def test_a_contents_block_names_the_pages_its_stories_print_on(
+    session: AsyncSession,
+) -> None:
+    user = await make_user(session)
+    profile, sources = await _paper(
+        session, user_id=user, aliases=["alpha"], layout=_contents_layout(**{"from": ["latest"]})
+    )
+    for index, tag in enumerate(["tech", "money", "tech"]):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["alpha"],
+            external_id=f"a{index}",
+            title=f"Story {index}",
+            url=f"https://a.example/{index}",
+            published_at=NOW - timedelta(minutes=index + 1),
+            payload={"tags": [tag], "blocks": [{"kind": "paragraph", "text": "Body text."}]},
+        )
+    edition = await _compose(session, profile)
+
+    rows = await _rows(
+        session,
+        "SELECT section_key, block_key, page, display FROM edition_items"
+        " WHERE edition_id = :id ORDER BY section_key, position",
+        id=edition,
+    )
+    # The story the front page prints in full is the lead, not a pointer.
+    full_page = {row["page"] for row in rows if row["block_key"] in (None, "lead", "main")}
+    pointers = [row for row in rows if row["block_key"] == "inside"]
+    assert pointers, "the contents block printed no pointer"
+    for pointer in pointers:
+        named = (pointer["display"] or {}).get("pointer")
+        # Every pointer names a page the paper really prints on.
+        assert named in full_page, f"{named} is not a page this paper prints"
+    # The newest two stories are the newest item's section's: the lead takes
+    # one, so at most `max` pointers print.
+    assert len(pointers) <= 2
+
+
+async def test_a_contents_block_keeps_only_the_tags_it_names(session: AsyncSession) -> None:
+    user = await make_user(session)
+    profile, sources = await _paper(
+        session,
+        user_id=user,
+        aliases=["alpha"],
+        layout=_contents_layout(**{"from": ["latest"], "tags": ["tech"]}),
+    )
+    for index, (external, title, tag) in enumerate(
+        [
+            ("money", "Money story", "money"),
+            ("food", "Food story", "food"),
+            ("tech", "Tech story", "tech"),
+        ]
+    ):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["alpha"],
+            external_id=external,
+            title=title,
+            url=f"https://a.example/{external}",
+            # The front page's cap takes the newest, so the newest is the lead
+            # and the other two are what the news section prints.
+            published_at=NOW - timedelta(minutes=index + 1),
+            payload={"tags": [tag], "blocks": [{"kind": "paragraph", "text": "Body."}]},
+        )
+    edition = await _compose(session, profile)
+
+    rows = await _rows(
+        session,
+        "SELECT block_key, display FROM edition_items WHERE edition_id = :id",
+        id=edition,
+    )
+    pointed = [row for row in rows if row["block_key"] == "inside"]
+    # Two stories print in the news section, and only the tech one is named.
+    assert len(pointed) == 1
+    title = ((pointed[0]["display"] or {}).get("facets") or {}).get("title")
+    assert title == "Tech story"
+
+
 # --- One transaction (no half-written editions) --------------------------------
 
 

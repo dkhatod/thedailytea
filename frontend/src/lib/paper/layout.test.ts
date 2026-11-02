@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+	HEIGHT_CHOICES,
 	LOOK_CHOICES,
+	SIZED_LOOKS,
 	WIDTH_CHOICES,
 	appearancesOf,
 	applyLayoutForm,
@@ -282,6 +284,57 @@ describe('applyLayoutForm', () => {
 		expect(blocks[1].look).toBeUndefined();
 	});
 
+	it('reads a block size, and drops one it does not know (ADR-0044)', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'sections.0.blocks.0.key': 'lead',
+				'sections.0.blocks.0.height': 'half',
+				'sections.0.blocks.1.key': 'rail',
+				'sections.0.blocks.1.height': 'tallish'
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		const blocks = parsed.layout.sections[0].blocks ?? [];
+		expect(blocks[0].height).toBe('half');
+		// A value outside the menu is the server's to refuse; the form drops it.
+		expect(blocks[1].height).toBeUndefined();
+	});
+
+	it('reads a block’s contents targets, and clears them on another look', () => {
+		const data = new FormData();
+		data.set('sections.0.key', 'front');
+		data.set('sections.0.title', 'Front');
+		data.set('sections.0.pages', '1');
+		data.set('sections.0.blocks.0.key', 'inside');
+		data.set('sections.0.blocks.0.look', 'contents');
+		data.append('sections.0.blocks.0.from', 'latest');
+		data.append('sections.0.blocks.0.from', 'money');
+		data.set('sections.0.blocks.0.tags', 'tech, Tech, local');
+		const parsed = applyLayoutForm(stored(), presets, data);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		const block = parsed.layout.sections[0].blocks?.[0];
+		expect(block?.from).toEqual(['latest', 'money']);
+		// Tags are trimmed and de-duplicated, the way a section's tags are.
+		expect(block?.tags).toEqual(['tech', 'local']);
+
+		// The same block changed to Headlines loses its targets: the save path
+		// refuses them there, so the form must not carry them (ADR-0045 §2).
+		data.set('sections.0.blocks.0.look', 'line');
+		const changed = applyLayoutForm(parsed.layout, presets, data);
+		expect(changed.ok).toBe(true);
+		if (!changed.ok) return;
+		const line = changed.layout.sections[0].blocks?.[0];
+		expect(line?.from).toBeUndefined();
+		expect(line?.tags).toBeUndefined();
+	});
+
 	it('refuses a page budget outside the range', () => {
 		const parsed = applyLayoutForm(
 			stored(),
@@ -328,6 +381,33 @@ describe('describeLayoutFault', () => {
 	});
 });
 
+
+describe('the contents look', () => {
+	it('is offered as Contents, after the other looks', () => {
+		expect(LOOK_CHOICES.at(-1)?.value).toBe('contents');
+		expect(LOOK_CHOICES.at(-1)?.label).toBe('Contents');
+	});
+
+	it('takes a size, because its entries are atomic', () => {
+		expect(SIZED_LOOKS.has('contents')).toBe(true);
+	});
+});
+
+describe('the size menu', () => {
+	it('offers "as needed" first, then the page shares (ADR-0044)', () => {
+		expect(HEIGHT_CHOICES.map((choice) => choice.value)).toEqual([
+			'auto',
+			'quarter',
+			'half',
+			'page'
+		]);
+	});
+
+	it('names only the looks that spend a size', () => {
+		expect([...SIZED_LOOKS].sort()).toEqual(['agenda', 'contents', 'line', 'row', 'tile']);
+		expect(SIZED_LOOKS.has('story')).toBe(false);
+	});
+});
 
 describe('the look and width menus', () => {
 	it('offer Automatic first, then the closed set', () => {

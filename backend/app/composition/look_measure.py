@@ -23,7 +23,7 @@ from datetime import date, tzinfo
 
 from app.composition.facets import Art, Facets
 from app.composition.measure import picture_rows
-from app.composition.page_bounds import DAY_HEADER_ROWS, LINE_MAX_LINES
+from app.composition.page_bounds import DAY_HEADER_ROWS, LINE_MAX_LINES, POINTER_MAX_LINES
 from app.composition.sheet import PageGeometry
 from app.composition.typography import TypeSpec, lines_of
 
@@ -80,6 +80,19 @@ def line_entry_px(facets: Facets, width_px: int, spec: TypeSpec) -> int:
     """One listings line: `title · subtitle · badge`, wrapped to at most two."""
     text = _joined(facets.title, facets.subtitle, facets.badge)
     lines = min(LINE_MAX_LINES, max(1, lines_of(text, _type(spec, 13, width_px))))
+    return lines * LINE_LEADING_PX + ENTRY_GAP_PX
+
+
+def contents_entry_px(facets: Facets, width_px: int, spec: TypeSpec) -> int:
+    """One contents line: a headline the pointer prints, and nothing else.
+
+    The page letter is drawn at the end of the same line, inside the rows
+    charged here (ADR-0045 §5), so a pointer cannot grow when its target page
+    appears. `docs/page-contract.md` §3.5 bounds a pointer at two headline
+    lines; the letter is measured as part of the line's width only.
+    """
+    title = facets.title
+    lines = min(POINTER_MAX_LINES, max(1, lines_of(title, _type(spec, 13, width_px))))
     return lines * LINE_LEADING_PX + ENTRY_GAP_PX
 
 
@@ -209,6 +222,8 @@ def entry_rows(
     leading = spec.leading_px
     if look == "line":
         return group_rows([line_entry_px(one, width_px, spec) for one in facets], leading)
+    if look == "contents":
+        return group_rows([contents_entry_px(one, width_px, spec) for one in facets], leading)
     if look == "row":
         # The thumbnail is a square of fixed rows at the left of the box, not a
         # fraction of the width: a full-width row would otherwise reserve a

@@ -4,9 +4,12 @@
 	import { buttonClass, inputClass, labelClass } from '#lib';
 	import { formatNextEdition, summarizeDays, WEEKDAYS } from '../paper/schedule';
 	import {
+		CONTENTS_LOOK,
 		DYNAMIC,
+		HEIGHT_CHOICES,
 		KINDS,
 		LOOK_CHOICES,
+		SIZED_LOOKS,
 		WIDTH_CHOICES,
 		WINDOWS,
 		type Block,
@@ -23,7 +26,8 @@
 	import PaperOutline from './PaperOutline.svelte';
 	import DrawnPreview from './DrawnPreview.svelte';
 	import { createPreview, type PreviewState } from './preview';
-	import { blockId, type BlockRect } from './blocks';
+	import { blockId, blockRects, type BlockRect } from './blocks';
+	import { placedPages } from '../layout/page';
 	import type { EditionItem } from '../layout/types';
 	import type { PaperSettingsData } from './data';
 
@@ -286,6 +290,22 @@
 	}
 
 	/**
+	 * The sections a contents block may name: this one and every section that
+	 * prints after it (ADR-0045 §2). A pointer names a page the reader has not
+	 * turned to yet, and the save path refuses an earlier one.
+	 */
+	function laterSections(section: Section): Section[] {
+		const at = sections.findIndex((one) => one.key === section.key);
+		return at === -1 ? [] : sections.slice(at);
+	}
+
+	/** Tick or untick one target. The boxes are in print order, so `from` is too. */
+	function toggleFrom(block: Block, key: string, on: boolean): void {
+		const from = block.from ?? [];
+		block.from = on ? [...from, key] : from.filter((one) => one !== key);
+	}
+
+	/**
 	 * One transport for both containers (TASK-DK0104): the surface posts the
 	 * same form data to a JSON endpoint, so a page and a dialog cannot save
 	 * differently. Without JavaScript the form still posts to the page's action,
@@ -481,6 +501,28 @@
 		const section = sections.find((one) => one.key === rect.sectionKey);
 		const block = section?.blocks?.find((one) => (rect.blockKey === null ? false : one.key === rect.blockKey));
 		return block ? blockTitle(block) : (section?.title ?? 'Block');
+	}
+
+	/**
+	 * The rows each block really took on the drawing, by `section:block`
+	 * (ADR-0044). A block that continues onto a second page adds both boxes,
+	 * because the reader is reading the block, not the page.
+	 */
+	const drawnRows = $derived.by(() => {
+		const rows = new Map<string, number>();
+		const edition = preview.edition;
+		if (!edition) return rows;
+		for (const page of placedPages(edition)) {
+			for (const rect of blockRects(page)) {
+				const id = `${rect.sectionKey}:${rect.blockKey ?? ''}`;
+				rows.set(id, (rows.get(id) ?? 0) + rect.rowSpan);
+			}
+		}
+		return rows;
+	});
+
+	function rowsOf(section: Section, block: Block): number | null {
+		return drawnRows.get(`${section.key}:${block.key}`) ?? null;
 	}
 
 	/** How many items the preview drew for a section, or null before it drew. */
@@ -772,6 +814,11 @@
 												{at + 1} of {blocksOf(section).length} ·
 											{/if}
 											{summarizeBlock(block)}
+											{#if rowsOf(section, block) !== null}
+												<span class="block-rows" data-testid="block-rows">
+													· {rowsOf(section, block)} rows
+												</span>
+											{/if}
 										</p>
 										<div class="mt-1 flex flex-wrap items-center gap-2">
 											<label class="flex items-center gap-1.5">
@@ -808,8 +855,27 @@
 													{/each}
 												</select>
 											</label>
+											{#if SIZED_LOOKS.has(block.look ?? '')}
+												<label class="flex items-center gap-1.5">
+													Size
+													<select
+														name="sections.{index}.blocks.{at}.height"
+														value={block.height ?? 'auto'}
+														onchange={(event) => (block.height = event.currentTarget.value)}
+														class="border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
+														title={HEIGHT_CHOICES.find(
+															(choice) => choice.value === (block.height ?? 'auto')
+														)?.hint}
+														aria-label="{blockTitle(block)} size"
+													>
+														{#each HEIGHT_CHOICES as choice (choice.value)}
+															<option value={choice.value}>{choice.label}</option>
+														{/each}
+													</select>
+												</label>
+											{/if}
 											<label class="flex items-center gap-1.5">
-												Items
+												{block.look === CONTENTS_LOOK ? 'Pointers' : 'Items'}
 												<input
 													type="number"
 													min="1"
@@ -818,7 +884,9 @@
 													value={block.max ?? 1}
 													oninput={(event) => (block.max = Number(event.currentTarget.value))}
 													class="w-16 border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
-													aria-label="{blockTitle(block)} items"
+													aria-label="{blockTitle(block)} {block.look === CONTENTS_LOOK
+														? 'pointers'
+														: 'items'}"
 												/>
 											</label>
 											<span class="ml-auto flex gap-1">
@@ -857,6 +925,51 @@
 												</span>
 											</span>
 										</label>
+									{#if block.look === CONTENTS_LOOK}
+										<fieldset
+											class="mt-2 border-t border-(--pp-edge-2) pt-1.5"
+											data-testid="contents-targets"
+										>
+											<legend class="sr-only">What the contents point at</legend>
+											<p class={labelClass}>Takes stories from</p>
+											<p class="text-xs text-(--pp-ink-3)">
+												Each story prints here once, with the page it runs on. Only sections at or
+												after this one can be named.
+											</p>
+											<div class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+												{#each laterSections(section) as target (target.key)}
+													<label class="flex items-center gap-1.5 text-sm">
+														<input
+															type="checkbox"
+															name="sections.{index}.blocks.{at}.from"
+															value={target.key}
+															checked={(block.from ?? []).includes(target.key)}
+															onchange={(event) =>
+																toggleFrom(block, target.key, event.currentTarget.checked)}
+															class="accent-(--pp-coffee)"
+														/>
+														{target.title}
+													</label>
+												{/each}
+											</div>
+											<label class="mt-1.5 flex flex-col gap-1">
+												<span class="text-xs text-(--pp-ink-3)">
+													Only these tags. Separate tags with a comma, e.g. Tech, Local.
+												</span>
+												<input
+													class={inputClass}
+													name="sections.{index}.blocks.{at}.tags"
+													value={(block.tags ?? []).join(', ')}
+													list="paper-tags"
+													placeholder="e.g. Tech, Local"
+													autocomplete="off"
+													aria-label="{blockTitle(block)} tags"
+													oninput={(event) =>
+														(block.tags = splitTags(event.currentTarget.value))}
+												/>
+											</label>
+										</fieldset>
+									{/if}
 									</li>
 								{/each}
 							</ul>
@@ -1152,6 +1265,14 @@
 		color: var(--pp-ink-2);
 	}
 
+	.block-rows {
+		font-family: var(--font-ui);
+		font-size: 0.6rem;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--pp-ink-3);
+		white-space: nowrap;
+	}
 	.block-summary strong {
 		color: var(--pp-ink);
 		font-family: var(--font-ui);

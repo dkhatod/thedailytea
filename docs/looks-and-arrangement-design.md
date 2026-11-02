@@ -206,7 +206,7 @@ class Look:
     max_span: int
     needs: frozenset[str]               # facet names the look uses as its anchor
     flow: Literal["columns", "stack", "grid", "grouped"]
-    unit: str                           # the page-contract reading unit (§5.7)
+    unit: str                           # the page-contract reading unit (§5.8)
     narrower: str | None                # the look to use when the span is too narrow
     measure: Callable[..., tuple[int, ...]]  # rows per entry, or per body block
 ```
@@ -270,7 +270,24 @@ class Look:
 - **Measure:** `DAY_HEADER_ROWS` per day change + per entry `max(stub_rows, text_rows) + gap`, pixel-summed per group.
 - **Unit:** `agenda` — title max 2 lines, meta max 1 line.
 
-### 5.7 The page contract
+### 5.7 `contents` — What's inside (ADR-0045)
+
+- **For:** a front-page block that names the stories other sections print, with
+  the page each one runs on. A paper's oldest courtesy: the contents line.
+- **Draws:** one headline (≤ 2 lines), a dot leader, and the page letter the
+  composer resolved after the solve.
+- **Where its entries come from:** the keys `from` (section keys) and `tags`
+  (item tags), not the section's feed. It prints items the named sections print
+  in full, so a cut story prints no pointer at all.
+- **Order:** the `from` order, then each section's own rank order. `max` is
+  the pointer count.
+- **Spans:** 4–12. **Flow:** stack. **Narrower:** `line`.
+- **Measure:** `POINTER_MAX_LINES` headline lines plus the entry gap, per entry,
+  pixel-summed. The page letter is drawn inside those rows, so it is free.
+- **Unit:** `line` in `docs/page-contract.md` (§3.5 bounds the pointer itself),
+  and its own `ROLE_TYPE_PX` key so the type ladder stays honest.
+
+### 5.8 The page contract
 
 New reading units `line`, `row`, `agenda` and captioned `tile` are added to
 `docs/page-contract.md` §4 and `page_bounds.py`, with line maxima and the stated

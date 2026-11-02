@@ -25,7 +25,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import cast
 
@@ -35,6 +35,7 @@ from app.composition.facets import facets_of
 from app.composition.layout import (
     Block,
     BlockItem,
+    BlockSpec,
     Placement,
     blocks_of,
     geometry_from_layout,
@@ -74,6 +75,10 @@ MAX_ITEMS_PER_EDITION = 200
 
 # "Fresh" for the source snapshot: the source produced something within a day.
 _FRESH_WINDOW = timedelta(hours=24)
+
+# How many pointers a contents block takes when it names no `max` (ADR-0045).
+# A front-page contents line is a handful of names, not a second index.
+DEFAULT_POINTERS = 5
 
 @dataclass(frozen=True)
 class Composed:
@@ -288,6 +293,13 @@ class ComposeService:
             tuple[ItemRef, str, tuple[dict[str, object], ...]],
         ] = {}
         layout_sections: list[LayoutSection] = []
+        # What each section selected, for the contents pass after the loop: a
+        # pointer names an item that section already decided to print in full
+        # (ADR-0045 §3).
+        selected_by_section: dict[str, list[ItemRef]] = {}
+        # The authored spec of each block, so the contents pass knows what a
+        # block asked for without re-reading the layout (ADR-0045 §2).
+        specs_by_section: dict[str, tuple[BlockSpec, ...]] = {}
         for section in sections:
             key = section["key"]
             spec = SectionSpec(
@@ -396,6 +408,7 @@ class ComposeService:
                     continue
                 final_included.append(ref)
 
+            specs_by_section[key] = blocks_of(section, schema)
             blocks = self._blocks_for_section(
                 section=section,
                 schema=schema,
@@ -448,6 +461,7 @@ class ComposeService:
                     )
                 )
 
+            selected_by_section[key] = list(final_included)
             layout_sections.append(
                 LayoutSection(key=key, blocks=tuple(blocks), pages=pages_of(section, schema))
             )
@@ -459,6 +473,18 @@ class ComposeService:
             # A teaser is not "seen": the full story still has to print, in this
             # edition or a later one.
             seen_ids = frozenset(seen_ids | {ref.item_id for ref in final_included} - teaser_ids)
+
+        # A contents block takes nothing from its own section, so it is filled
+        # after every section has selected (ADR-0045 §3): one loop decides what
+        # the paper prints, and one pass reads that answer.
+        layout_sections = self._fill_contents(
+            layout_sections,
+            specs_by_section=specs_by_section,
+            selected_by_section=selected_by_section,
+            cand_by_version=cand_by_version,
+            pending=pending,
+            sources=sources,
+        )
 
         # The page is solved last: only the paper as a whole knows where a
         # band ends and which page comes next.
@@ -507,6 +533,12 @@ class ComposeService:
             )
 
         cut_rows = [row for row in cut_rows if not spurious_claim(row)]
+        contents_blocks = {
+            (section.key, block.key)
+            for section in layout_sections
+            for block in section.blocks
+            if block.look == "contents"
+        }
         # A geometry failure is not a section cap. The item stays unseen so a
         # later edition can try again with a different page plan. The plan says
         # *why* it did not print: `cut_moved_for_space` when the paper had no
@@ -515,6 +547,10 @@ class ComposeService:
         # the page carries the foot line, so it is not on the Left out page.
         for cut in plan.cuts:
             if cut.params.get("partial"):
+                continue
+            if (cut.params.get("section"), cut.params.get("block")) in contents_blocks:
+                # A pointer is not the item: the story still printed, so a
+                # "left out" row would be false (ADR-0045 §3).
                 continue
             ref, section_key, _ = pending_by_version[cut.item_version_id]
             claimed.pop(ref.item_id, None)
@@ -684,6 +720,24 @@ class ComposeService:
         blocks: list[Block] = []
         source_name = {s.source_id: s.name for s in sources}
         for spec in blocks_of(section, schema):
+            if spec.look == "contents":
+                # A contents block takes no items from its own section: its
+                # pointers are filled after every section has selected
+                # (ADR-0045 §3), so it must not consume this section's items.
+                blocks.append(
+                    Block(
+                        key=spec.key,
+                        items=(),
+                        media=spec.media,
+                        style=spec.style,
+                        look=spec.look,
+                        width=spec.width,
+                        height=spec.height,
+                        from_sections=spec.from_sections,
+                        tags=spec.tags,
+                    )
+                )
+                continue
             taken: list[BlockItem] = []
             for ref in items:
                 if ref.item_version_id in assigned:
@@ -693,29 +747,7 @@ class ComposeService:
                 cand = cand_by_version[ref.item_version_id]
                 if spec.selection and not cls._selection_accepts(spec.selection, cand, sources):
                     continue
-                taken.append(
-                    BlockItem(
-                        item_version_id=ref.item_version_id,
-                        text=item_text(cand.title, cand.payload),
-                        blocks=item_blocks(cand.payload),
-                        title=cand.title,
-                        summary=_text_or_none(cand.payload.get("summary")),
-                        byline=_text_or_none(cand.payload.get("author")),
-                        image_url=_image_url(cand.payload.get("image")),
-                        item_type=cand.item_type,
-                        # The typed view a look draws, built once here and
-                        # frozen on the placement by the walk.
-                        facets=facets_of(
-                            cand.item_type,
-                            cand.title,
-                            cand.payload,
-                            published_at=cand.ref.published_at,
-                        ),
-                        # The brief's source line prints this name, on the row
-                        # the composer charges for it (docs/page-contract.md §4).
-                        source=source_name.get(cand.source_id) or None,
-                    )
-                )
+                taken.append(cls._block_item(cand, source_name))
                 assigned.add(ref.item_version_id)
             blocks.append(
                 Block(
@@ -728,6 +760,100 @@ class ComposeService:
                 )
             )
         return blocks
+
+    @staticmethod
+    def _block_item(
+        cand: PoolCandidate, source_name: Mapping[uuid.UUID, str]
+    ) -> BlockItem:
+        """One item as a block holds it, measured once for every look."""
+        return BlockItem(
+            item_version_id=cand.ref.item_version_id,
+            text=item_text(cand.title, cand.payload),
+            blocks=item_blocks(cand.payload),
+            title=cand.title,
+            summary=_text_or_none(cand.payload.get("summary")),
+            byline=_text_or_none(cand.payload.get("author")),
+            image_url=_image_url(cand.payload.get("image")),
+            item_type=cand.item_type,
+            # The typed view a look draws, built once here and frozen on the
+            # placement by the walk.
+            facets=facets_of(
+                cand.item_type,
+                cand.title,
+                cand.payload,
+                published_at=cand.ref.published_at,
+            ),
+            # The brief's source line prints this name, on the row the composer
+            # charges for it (docs/page-contract.md §4).
+            source=source_name.get(cand.source_id) or None,
+        )
+
+    @classmethod
+    def _fill_contents(
+        cls,
+        sections: Sequence[LayoutSection],
+        *,
+        specs_by_section: Mapping[str, tuple[BlockSpec, ...]],
+        selected_by_section: Mapping[str, Sequence[ItemRef]],
+        cand_by_version: Mapping[uuid.UUID, PoolCandidate],
+        pending: dict[
+            tuple[uuid.UUID, str], tuple[ItemRef, str, tuple[dict[str, object], ...]]
+        ],
+        sources: list[Source],
+    ) -> list[LayoutSection]:
+        """Point each contents block at stories the paper prints in full.
+
+        The entries are not a second selection (ADR-0045 §3): they are the items
+        the named sections already decided to print, in the order they were
+        ranked, filtered by the block's tags and capped by its `max`. The page
+        letter is resolved after the layout, not here.
+        """
+        source_name = {s.source_id: s.name for s in sources}
+        # The reasons the target's own section recorded, copied onto the pointer
+        # row so the edition can explain why the pointer prints at all.
+        reasons_by_version = {
+            version: entry[2] for (version, _block), entry in pending.items()
+        }
+        filled: list[LayoutSection] = []
+        for section in sections:
+            specs = specs_by_section.get(section.key, ())
+            blocks: list[Block] = []
+            for index, block in enumerate(section.blocks):
+                spec = specs[index] if index < len(specs) else None
+                if block.look != "contents" or spec is None:
+                    blocks.append(block)
+                    continue
+                items: list[BlockItem] = []
+                seen: set[uuid.UUID] = set()
+                wanted = {tag.casefold() for tag in spec.tags}
+                limit = spec.max_items if spec.max_items is not None else DEFAULT_POINTERS
+                for key in spec.from_sections:
+                    for ref in selected_by_section.get(key, ()):
+                        if len(items) >= limit:
+                            break
+                        if ref.item_version_id in seen:
+                            continue
+                        cand = cand_by_version.get(ref.item_version_id)
+                        if cand is None:
+                            continue
+                        tags = cand.payload.get("tags")
+                        carried = {
+                            tag.casefold()
+                            for tag in tags
+                            if isinstance(tag, str)
+                        } if isinstance(tags, list) else set()
+                        if wanted and wanted.isdisjoint(carried):
+                            continue
+                        items.append(cls._block_item(cand, source_name))
+                        seen.add(ref.item_version_id)
+                        pending[(ref.item_version_id, block.key)] = (
+                            ref,
+                            section.key,
+                            reasons_by_version.get(ref.item_version_id, ()),
+                        )
+                blocks.append(replace(block, items=tuple(items)))
+            filled.append(replace(section, blocks=tuple(blocks)))
+        return filled
 
     @classmethod
     def _selection_accepts(

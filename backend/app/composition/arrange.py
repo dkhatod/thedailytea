@@ -45,6 +45,25 @@ RAIL_SPAN = 4
 CUT_MOVED_FOR_SPACE = "cut_moved_for_space"
 CUT_UNPLACEABLE = "cut_unplaceable"
 
+# --- Height ----------------------------------------------------------------
+# A block's height is a share of the page, not a row count: rows move with the
+# type size and the margins, so a stored count would mean something else after a
+# type change (ADR-0044). `auto`/absent means the measure decides.
+HEIGHTS = frozenset({"auto", "quarter", "half", "page"})
+_HEIGHT_SHARES = {"quarter": 0.25, "half": 0.5, "page": 1.0}
+
+
+def height_rows(height: str | None, rows_per_page: int) -> int | None:
+    """The rows a height share buys on a page, or `None` when it is `auto`.
+
+    Rounded to the nearest row and never below one, so a quarter of a short page
+    still prints something. The walk spends this in whole entries.
+    """
+    share = _HEIGHT_SHARES.get(height or "")
+    if share is None:
+        return None
+    return max(1, round(rows_per_page * share))
+
 
 @dataclass(frozen=True, slots=True)
 class Cut:
@@ -78,6 +97,12 @@ class Block:
     # width; `"auto"` is the reader choosing Automatic deliberately.
     look: str | None = None
     width: str | None = None
+    # A share of the page this block may use; `None` is "the measure decides".
+    height: str | None = None
+    # A contents block's targets (ADR-0045): the sections it points at, in the
+    # order it tries them, and the tags it keeps. Empty on every other look.
+    from_sections: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,6 +152,24 @@ class BlockSpec:
     style: str | None = None
     look: str | None = None
     width: str | None = None
+    height: str | None = None
+    from_sections: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
+
+
+def _names_of(value: object) -> tuple[str, ...]:
+    """The names a layout key holds, in order and without repeats.
+
+    A hand-written layout is tolerated here and refused on save, the way a look
+    and a width are: a stale paper still composes.
+    """
+    if not isinstance(value, list):
+        return ()
+    names: list[str] = []
+    for entry in value:
+        if isinstance(entry, str) and entry and entry not in names:
+            names.append(entry)
+    return tuple(names)
 
 
 def blocks_of(section: Mapping[str, object], schema: int) -> tuple[BlockSpec, ...]:
@@ -151,6 +194,7 @@ def blocks_of(section: Mapping[str, object], schema: int) -> tuple[BlockSpec, ..
             style = entry.get("style")
             look = entry.get("look")
             width = entry.get("width")
+            height = entry.get("height")
             effective = selection if isinstance(selection, Mapping) else section
             media = effective.get("media")
             specs.append(
@@ -164,6 +208,9 @@ def blocks_of(section: Mapping[str, object], schema: int) -> tuple[BlockSpec, ..
                     # the save path is where a bad one is refused.
                     look=look if isinstance(look, str) and look in LOOK_NAMES else None,
                     width=width if isinstance(width, str) and width in WIDTHS else None,
+                    height=height if isinstance(height, str) and height in HEIGHTS else None,
+                    from_sections=_names_of(entry.get("from")),
+                    tags=_names_of(entry.get("tags")),
                 )
             )
         return tuple(specs)
@@ -391,6 +438,7 @@ def score(
 __all__ = [
     "CUT_MOVED_FOR_SPACE",
     "CUT_UNPLACEABLE",
+    "HEIGHTS",
     "Block",
     "BlockSpec",
     "Cut",
@@ -399,6 +447,7 @@ __all__ = [
     "blocks_of",
     "candidates",
     "geometry_from_layout",
+    "height_rows",
     "honours_roles",
     "pages_of",
     "score",

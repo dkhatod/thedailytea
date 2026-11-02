@@ -91,6 +91,15 @@ describe('a block, in the reader’s words', () => {
 		).toBe('4 items, as covers, full-page width');
 	});
 
+	it('names a size in the reader’s words, and only when it is set (ADR-0044)', () => {
+		expect(
+			summarizeBlock({ key: 'a', max: 6, look: 'line', height: 'half' } as Block)
+		).toBe('6 items, as headlines, half the page');
+		expect(summarizeBlock({ key: 'a', max: 6, look: 'line', height: 'auto' } as Block)).toBe(
+			'6 items, as headlines'
+		);
+	});
+
 	it('states the archive rule it switches, with the bound it can prove', () => {
 		expect(describeArchive({ key: 'a', style: 'lead', max: 3 } as Block, '24h')).toBe(
 			'Also fill from the archive: an item older than the last 24 hours that has never printed. Up to 3 more items can come from it.'

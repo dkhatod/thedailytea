@@ -5,15 +5,16 @@
  * truth for the closed set. `looks.parity.test.ts` reads that file and fails
  * when the two lists differ, so a look can never exist on one side only.
  *
- * `Line`, `Row`, `Tile` and `Agenda` are the stacked looks; `Story` and `Brief`
- * keep the page's own paths, which measure a body block (TASK-DK0093).
+ * `Line`, `Row`, `Tile`, `Agenda` and `Contents` are the stacked looks; `Story`
+ * and `Brief` keep the page's own paths, which measure a body block
+ * (TASK-DK0093). `Contents` prints pointers at other sections (ADR-0045).
  */
-export const LOOK_NAMES = ['story', 'brief', 'line', 'row', 'tile', 'agenda'] as const;
+export const LOOK_NAMES = ['story', 'brief', 'line', 'row', 'tile', 'agenda', 'contents'] as const;
 
 export type LookName = (typeof LOOK_NAMES)[number];
 
 /** The stacked looks the composer places one entry at a time (design §5.3–5.6). */
-export const ENTRY_LOOKS = ['line', 'row', 'tile', 'agenda'] as const;
+export const ENTRY_LOOKS = ['line', 'row', 'tile', 'agenda', 'contents'] as const;
 
 export type EntryLook = (typeof ENTRY_LOOKS)[number];
 

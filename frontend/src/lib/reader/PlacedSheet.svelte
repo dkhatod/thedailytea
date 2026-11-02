@@ -28,6 +28,7 @@
 		type DrawnPage
 	} from '../layout/page';
 	import Agenda from '../looks/Agenda.svelte';
+	import Contents from '../looks/Contents.svelte';
 	import Line from '../looks/Line.svelte';
 	import Row from '../looks/Row.svelte';
 	import Tile from '../looks/Tile.svelte';
@@ -128,7 +129,7 @@
 	 */
 	interface Stack {
 		key: string;
-		look: 'line' | 'row' | 'agenda';
+		look: 'line' | 'row' | 'agenda' | 'contents';
 		entries: { item: EditionItem; placement: Placement }[];
 		style: string;
 	}
@@ -152,7 +153,7 @@
 			const rows = entries.reduce((total, one) => total + one.placement.rowSpan, 0);
 			groups.push({
 				key: groupKey,
-				look: look as 'line' | 'row' | 'agenda',
+				look: look as Stack['look'],
 				entries,
 				style: `grid-row: ${first.row + 1} / span ${rows}; grid-column: ${first.col + 1} / span ${first.colSpan}`
 			});
@@ -285,6 +286,8 @@
 				{#each stack.entries as { item } (item.sectionKey + ':' + item.position)}
 					{#if stack.look === 'line'}
 						<Line {item} />
+					{:else if stack.look === 'contents'}
+						<Contents {item} />
 					{:else if stack.look === 'row'}
 						<Row {item} span={stack.entries[0].placement.colSpan} />
 					{:else}

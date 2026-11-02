@@ -72,6 +72,9 @@ export function blockCount(section: Section): string {
 
 /** A block's name in the reader's words: "Lead story", not "lead". */
 export function blockTitle(block: Block): string {
+	// A contents block is named by what it does, not by its role: it has none
+	// (ADR-0045 §1).
+	if (block.look === 'contents') return 'Contents';
 	const style = (block.style ?? 'story').toLowerCase();
 	if (style === 'lead') return 'Lead story';
 	if (style === 'brief') return 'Brief';
@@ -81,11 +84,19 @@ export function blockTitle(block: Block): string {
 /** What a block prints, in one line: look, width and how many items. */
 export function summarizeBlock(block: Block): string {
 	const items = block.max ?? 1;
+	if (block.look === 'contents') {
+		// A contents block prints pointers, and its tags are the whole filter.
+		const name = `${items} ${items === 1 ? 'pointer' : 'pointers'}`;
+		const tags = block.tags ?? [];
+		return tags.length ? `${name}, tagged ${list(tags.map((tag) => `“${tag}”`))}` : name;
+	}
 	const parts = [`${items} ${items === 1 ? 'item' : 'items'}`];
 	if ((block.look ?? 'auto') !== 'auto') {
 		parts.push(`as ${lookWord(block.look)}`);
 	}
 	if ((block.width ?? 'auto') !== 'auto') parts.push(`${widthWord(block.width)} width`);
+	// A size is only a fact for the looks that spend it (ADR-0044).
+	if ((block.height ?? 'auto') !== 'auto') parts.push(sizeWord(block.height));
 	return parts.join(', ');
 }
 
@@ -119,6 +130,20 @@ function lookWord(look: string | undefined): string {
 			return 'a calendar';
 		default:
 			return 'the type it suits';
+	}
+}
+
+/** A size's name as a noun phrase: "a quarter of the page", "the whole page". */
+function sizeWord(height: string | undefined): string {
+	switch (height) {
+		case 'quarter':
+			return 'a quarter of the page';
+		case 'half':
+			return 'half the page';
+		case 'page':
+			return 'the whole page';
+		default:
+			return 'as tall as it needs';
 	}
 }
 

@@ -124,3 +124,39 @@ test('a block takes a look and a width, and the paper keeps them', async ({ page
 	const saved = (await stored.json()).layout.sections[0].blocks[0];
 	expect([saved.look, saved.width]).toEqual(['line', 'half']);
 });
+
+test('a contents block names later sections, and the paper keeps them (ADR-0045)', async ({
+	page,
+	request
+}) => {
+	await page.goto(`/papers/${PROFILE}/settings`);
+	await page.getByLabel('Lead story look').selectOption('contents');
+
+	// The controls exist only for this look, and the count is a pointer count.
+	await expect(page.getByTestId('contents-targets')).toBeVisible();
+	await expect(page.getByLabel('Contents pointers')).toHaveValue('1');
+	await expect(page.getByLabel('Contents look')).toHaveValue('contents');
+
+	// Only sections that print at or after this one can be named: the front
+	// page can name itself and Latest.
+	await expect(page.getByTestId('contents-targets').getByRole('checkbox')).toHaveCount(2);
+	await page.getByRole('checkbox', { name: 'Latest' }).check();
+	await page.getByLabel('Contents tags').fill('tech, local');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
+
+	// A reload shows the targets the reader chose, not the defaults again.
+	await page.reload();
+	await expect(page.getByLabel('Contents look')).toHaveValue('contents');
+	await expect(page.getByRole('checkbox', { name: 'Latest' })).toBeChecked();
+	await expect(page.getByLabel('Contents tags')).toHaveValue('tech, local');
+
+	// And the composer reads exactly these keys on the next edition.
+	const stored = await request.get(`http://localhost:4180/v1/profiles/${PROFILE}/layout`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+	const saved = (await stored.json()).layout.sections[0].blocks[0];
+	expect(saved.look).toBe('contents');
+	expect(saved.from).toEqual(['latest']);
+	expect(saved.tags).toEqual(['tech', 'local']);
+});

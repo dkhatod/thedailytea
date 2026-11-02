@@ -26,6 +26,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.composition.arrange import HEIGHTS
 from app.composition.looks import LOOK_NAMES
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA
 from app.composition.page_bounds import EDITION_PAGES_MAX
@@ -60,7 +61,21 @@ SECTION_KEYS = frozenset(
         "style",
     }
 )
-BLOCK_KEYS = frozenset({"key", "selection", "max", "style", "allow_archive", "look", "width"})
+BLOCK_KEYS = frozenset(
+    {
+        "key",
+        "selection",
+        "max",
+        "style",
+        "allow_archive",
+        "look",
+        "width",
+        "height",
+        # A contents block's targets (ADR-0045).
+        "from",
+        "tags",
+    }
+)
 FEED_KEYS = frozenset({"aliases", "tags", "types"})
 BLOCK_SELECTION_KEYS = frozenset({"aliases", "tags", "types", "media"})
 TYPE_KEYS = frozenset(
@@ -174,7 +189,7 @@ def validate_layout(layout: object) -> None:
         _cap(section.get("cap"), f"{field}.cap", errors)
         _flag(section.get("repeat"), f"{field}.repeat", errors)
         _text(section.get("empty"), f"{field}.empty", EMPTY_MAX, errors, required=False)
-        _blocks(section.get("blocks"), field, errors)
+        _blocks(section.get("blocks"), field, errors, later=_later_keys(sections, index))
 
     if fixed_pages > EDITION_PAGES_MAX:
         errors.append({"field": "sections", "code": "out_of_range"})
@@ -309,7 +324,28 @@ def _flag(value: object, field: str, errors: list[dict[str, str]]) -> None:
         errors.append({"field": field, "code": "type"})
 
 
-def _blocks(value: object, section_field: str, errors: list[dict[str, str]]) -> None:
+def _later_keys(sections: Sequence[object], index: int) -> frozenset[str]:
+    """The section keys that print at or after this one.
+
+    A contents pointer names a page the reader has not turned to yet, so a
+    section that printed earlier cannot be a target (ADR-0045 §2).
+    """
+    keys: set[str] = set()
+    for section in sections[index:]:
+        if isinstance(section, Mapping):
+            key = section.get("key")
+            if isinstance(key, str):
+                keys.add(key)
+    return frozenset(keys)
+
+
+def _blocks(
+    value: object,
+    section_field: str,
+    errors: list[dict[str, str]],
+    *,
+    later: frozenset[str],
+) -> None:
     """A section's blocks. Absent is legal: the composer prints one `main` block."""
     if value is None:
         return
@@ -333,7 +369,43 @@ def _blocks(value: object, section_field: str, errors: list[dict[str, str]]) -> 
             errors.append({"field": f"{field}.style", "code": "bad_value"})
         _choice(block.get("look"), f"{field}.look", LOOK_NAMES, errors)
         _choice(block.get("width"), f"{field}.width", WIDTHS, errors)
+        _choice(block.get("height"), f"{field}.height", HEIGHTS, errors)
         _flag(block.get("allow_archive"), f"{field}.allow_archive", errors)
+        _contents(block, field, later=later, errors=errors)
+
+
+def _contents(
+    block: Mapping[str, object],
+    field: str,
+    *,
+    later: frozenset[str],
+    errors: list[dict[str, str]],
+) -> None:
+    """A contents block's targets: required on that look, refused on any other.
+
+    Two selection rules for one block is the drift this repository keeps paying
+    for, so `from` and `tags` exist only where they mean something (ADR-0045 §2).
+    """
+    is_contents = block.get("look") == "contents"
+    names = block.get("from")
+    tags = block.get("tags")
+    if not is_contents:
+        for key in ("from", "tags"):
+            if block.get(key) is not None:
+                errors.append({"field": f"{field}.{key}", "code": "bad_value"})
+        return
+    if names is None or names == []:
+        # A contents block with no target is nothing: it would print an empty
+        # band and the reader would read a bug (ADR-0045, Consequences).
+        errors.append({"field": f"{field}.from", "code": "required"})
+        return
+    _names(names, f"{field}.from", errors)
+    _names(tags, f"{field}.tags", errors)
+    if not isinstance(names, Sequence) or isinstance(names, (str, bytes)):
+        return
+    for index, name in enumerate(names):
+        if isinstance(name, str) and name not in later:
+            errors.append({"field": f"{field}.from[{index}]", "code": "bad_value"})
 
 
 def _block_selection(value: object, field: str, errors: list[dict[str, str]]) -> None:

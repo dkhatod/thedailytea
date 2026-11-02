@@ -17,7 +17,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import tzinfo
 
-from app.composition.arrange import CUT_MOVED_FOR_SPACE, CUT_UNPLACEABLE, Block, Cut, Section
+from app.composition.arrange import (
+    CUT_MOVED_FOR_SPACE,
+    CUT_UNPLACEABLE,
+    Block,
+    Cut,
+    Section,
+    height_rows,
+)
 from app.composition.facets import Facets, frozen_facets
 from app.composition.look_measure import (
     TILE_CAPTION_GAP_PX,
@@ -92,6 +99,20 @@ def _fit_part(rows: Sequence[int], start: int, room: int) -> tuple[int, int, int
         return taken, used, 0
     taken, used = _fit(rows, start, room - JUMP_ROWS)
     return taken, used, JUMP_ROWS
+
+
+def _budget_of(walk: Walk, block: Block) -> int | None:
+    """The rows a block may use, when it authored a height (ADR-0044)."""
+    return height_rows(block.height, walk.geometry.rows_per_page(walk.leading))
+
+
+def _within(budget: int | None, spent: int, want: int) -> bool:
+    """Whether `want` more rows still fit the budget.
+
+    The first entry of a block is always allowed through: a height may shrink a
+    list, never empty it.
+    """
+    return budget is None or spent == 0 or spent + want <= budget
 
 
 def _without_plate(item: BlockItem) -> BlockItem:
@@ -350,10 +371,18 @@ def _place_tile(
     tile_rows = picture_rows_needed + caption_rows
 
     items = list(block.items)
+    budget = _budget_of(walk, block)
+    spent = 0
     index = 0
     while index < len(items):
         room = walk.paper.room(walk.geometry, walk.leading, label_rows=PANEL_HEADER_ROWS)
         fits = (room - PANEL_FOOTER_ROWS) // tile_rows
+        if budget is not None:
+            # One tile row always prints, so a size can shrink a grid, not empty it.
+            fits = min(fits, max(1, (budget - spent) // tile_rows))
+        if fits < 1 and budget is not None and spent > 0:
+            # The grid is as tall as the reader asked; the rest is not drawn.
+            break
         if fits < 1:
             opened = walk.paper.new_page()
             if opened is None:
@@ -398,7 +427,18 @@ def _place_tile(
         rows_taken = (take + across - 1) // across
         footer = PANEL_FOOTER_ROWS if index + take >= len(items) else 0
         walk.paper = walk.paper.advance(PANEL_HEADER_ROWS + rows_taken * tile_rows + footer)
+        spent += rows_taken * tile_rows
         index += take
+        if budget is not None and spent >= budget:
+            break
+    for tile in items[index:]:
+        walk.cut(
+            tile,
+            CUT_MOVED_FOR_SPACE,
+            section=section.key,
+            block=block.key,
+            reason="height",
+        )
 
 
 def _place_entries(
@@ -411,10 +451,10 @@ def _place_entries(
 ) -> None:
     """Print a stacked list look: one atomic entry per item, down the block.
 
-    `line`, `row` and `agenda` differ only in what an entry draws and measures.
-    They share this path so a fourth stacked look costs a measurer, not another
-    placement routine. An entry is never split: it moves whole to the next page,
-    or it is cut with the reason the page can show.
+    `line`, `row`, `agenda` and `contents` differ only in what an entry draws
+    and measures. They share this path so a stacked look costs a measurer, not
+    another placement routine. An entry is never split: it moves whole to the
+    next page, or it is cut with the reason the page can show.
     """
     items = list(block.items)
     if look == "agenda":
@@ -432,15 +472,25 @@ def _place_entries(
     rows = entry_rows(
         look, facets, span, walk.geometry, walk.spec, timezone=walk.timezone
     )
+    budget = _budget_of(walk, block)
+    spent = 0
     index = 0
     fresh = False
     while index < len(items):
         room = walk.paper.room(walk.geometry, walk.leading, label_rows=0)
         fits = 0
         used = 0
-        while index + fits < len(items) and used + rows[index + fits] <= room:
+        while (
+            index + fits < len(items)
+            and used + rows[index + fits] <= room
+            and _within(budget, spent + used, rows[index + fits])
+        ):
             used += rows[index + fits]
             fits += 1
+        if fits == 0 and budget is not None and spent > 0:
+            # The block is as tall as the reader asked; a new page would only
+            # make it taller, so the rest is not drawn.
+            break
         if fits == 0 and fresh:
             # A blank page still cannot hold this entry, so no page ever will.
             # Cut it and carry on: looping for a new page would never end.
@@ -497,7 +547,18 @@ def _place_entries(
             )
             offset_rows += rows[at]
         walk.paper = walk.paper.advance(used)
+        spent += used
         index += fits
+        if budget is not None and spent >= budget:
+            break
+    for item in items[index:]:
+        walk.cut(
+            item,
+            CUT_MOVED_FOR_SPACE,
+            section=section.key,
+            block=block.key,
+            reason="height",
+        )
 
 
 def _place_story(
@@ -719,7 +780,7 @@ def _walk_section(
         # which, so "Why here?" can print it without re-deciding.
         width = resolve_width(block.width, look=look, style=style)
         presented[block.key] = _presented(resolved, width, span)
-        if look in ("line", "row", "agenda"):
+        if look in ("line", "row", "agenda", "contents"):
             _place_entries(walk, block, section=section, span=span, look=look)
         elif look == "tile":
             _place_tile(walk, block, section=section, span=span, look=look)

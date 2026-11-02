@@ -117,7 +117,22 @@ def _number_parts(
         ):
             placement = replace(placement, continues_on_page=target)
         pointed.append(placement)
-    return tuple(pointed)
+
+    # A contents line names the page where its story prints in full (ADR-0045).
+    # The letter is stored, so the renderer never recomputes it. A pointer whose
+    # story printed nowhere has no page to name: it is not drawn, and it writes
+    # no cut row, because the item's own section already said why it was left
+    # out. The rows it reserved stay spare.
+    contents: list[Placement] = []
+    for placement in pointed:
+        if placement.display.get("look") != "contents":
+            contents.append(placement)
+            continue
+        target = first_full_page.get(placement.item_version_id)
+        if target is None:
+            continue
+        contents.append(replace(placement, display={**placement.display, "pointer": target}))
+    return tuple(contents)
 
 
 def _plan(walk: Walk) -> LayoutPlan:
@@ -155,7 +170,14 @@ def _enforce_contract(
             part=placement.part,
             parts=placement.parts,
             role=(
-                "tile" if placement.role == "tile" else str(placement.display.get("unit", "story"))
+                "tile"
+                if placement.role == "tile"
+                # A contents line is bounded as a line: its two headline lines
+                # are a measurer fact, and the pointer's own bound counts rows,
+                # not the entry gap the listing charges (ADR-0045 §5).
+                else "line"
+                if placement.display.get("look") == "contents"
+                else str(placement.display.get("unit", "story"))
             ),
         )
         for placement in plan.placements

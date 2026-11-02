@@ -100,6 +100,18 @@ LOOKS: Mapping[str, Look] = {
         unit="agenda",
         narrower="row",
     ),
+    # A contents line names a story the paper prints later (ADR-0045). It draws
+    # as headlines and charges the pointer's headline rows, so it reuses the
+    # `line` page-contract unit rather than adding a second bound.
+    "contents": Look(
+        name="contents",
+        min_span=4,
+        max_span=12,
+        needs=frozenset({"title"}),
+        flow="stack",
+        unit="line",
+        narrower="line",
+    ),
 }
 
 #: Every name a layout may hold: Automatic plus a catalogue entry.
@@ -175,14 +187,18 @@ class Resolution:
 
 def allowed_looks(item_types: Sequence[str]) -> frozenset[str]:
     """The looks a block may use: the intersection over its item types."""
+    # An unknown type gets Briefs, Headlines, List (design §6), and a contents
+    # line, which needs only a title.
     if not item_types:
-        return GENERIC_ALLOWED
+        return GENERIC_ALLOWED | {"contents"}
     allowed = set(ALLOWED_LOOKS.get(item_types[0], GENERIC_ALLOWED))
     for item_type in item_types[1:]:
         allowed &= ALLOWED_LOOKS.get(item_type, GENERIC_ALLOWED)
     # "Every type allows Headlines" is the design's promise; an intersection
     # that lost it would offer the reader nothing, so it is restored.
-    return frozenset(allowed) or frozenset({"line"})
+    allowed = frozenset(allowed) or frozenset({"line"})
+    # A contents line needs only a title, which every type carries (ADR-0045).
+    return allowed | {"contents"}
 
 
 def default_look(item_types: Sequence[str]) -> str:

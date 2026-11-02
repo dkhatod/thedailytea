@@ -81,11 +81,13 @@ def test_rail_never_holds_a_tile() -> None:
 
 
 def test_allowed_looks_is_the_intersection_and_never_empty() -> None:
-    assert allowed_looks(["article"]) == frozenset({"story", "brief", "line"})
-    assert allowed_looks(["article", "event"]) == frozenset({"line"})
-    assert allowed_looks(["photo"]) == frozenset({"tile"})
+    # Every type also allows a contents line: a pointer needs only a title,
+    # which every item carries (ADR-0045 §1).
+    assert allowed_looks(["article"]) == frozenset({"story", "brief", "line", "contents"})
+    assert allowed_looks(["article", "event"]) == frozenset({"line", "contents"})
+    assert allowed_looks(["photo"]) == frozenset({"tile", "contents"})
     assert "line" in allowed_looks(["photo", "some_plugin_type"])
-    assert allowed_looks([]) == frozenset({"brief", "line", "row"})
+    assert allowed_looks([]) == frozenset({"brief", "line", "row", "contents"})
 
 
 def test_default_look_uses_the_first_selected_type() -> None:

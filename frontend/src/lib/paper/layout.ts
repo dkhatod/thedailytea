@@ -31,6 +31,19 @@ export type Block = {
 	look?: string;
 	/** The reader's width: "auto", "narrow", "half", "wide" or "full". */
 	width?: string;
+	/**
+	 * The reader's size: a share of the page for a list ("quarter", "half",
+	 * "page"), or absent for "as much as it needs" (ADR-0044). A story ignores
+	 * it, because a story ends where its text ends.
+	 */
+	height?: string;
+	/**
+	 * A contents block's targets: the section keys it points at, in the order it
+	 * tries them, and the item tags it keeps (ADR-0045). Both are refused on
+	 * every other look, because a block has one selection rule.
+	 */
+	from?: string[];
+	tags?: string[];
 	selection?: BlockSelection;
 	[key: string]: unknown;
 };
@@ -78,8 +91,16 @@ export const LOOK_CHOICES: { value: string; label: string; hint: string }[] = [
 	{ value: 'line', label: 'Headlines', hint: 'One line each, like an index.' },
 	{ value: 'row', label: 'List with pictures', hint: 'A line and a small picture each.' },
 	{ value: 'tile', label: 'Covers', hint: 'A grid of pictures with captions.' },
-	{ value: 'agenda', label: 'Calendar', hint: 'Grouped by day, with a date header.' }
+	{ value: 'agenda', label: 'Calendar', hint: 'Grouped by day, with a date header.' },
+	{
+		value: 'contents',
+		label: 'Contents',
+		hint: 'One headline each, with the page the story prints on.'
+	}
 ];
+
+/** The one look whose entries come from other sections (ADR-0045). */
+export const CONTENTS_LOOK = 'contents';
 
 /** The width menu: Automatic, then the four named steps (design §2). */
 export const WIDTH_CHOICES: { value: string; label: string; hint: string }[] = [
@@ -90,7 +111,22 @@ export const WIDTH_CHOICES: { value: string; label: string; hint: string }[] = [
 	{ value: 'full', label: 'Full', hint: 'The whole width of the page.' }
 ];
 
+/**
+ * The size menu: a share of the page, offered on the looks that list whole
+ * entries (ADR-0044). Absent is "as much as it needs".
+ */
+export const HEIGHT_CHOICES: { value: string; label: string; hint: string }[] = [
+	{ value: 'auto', label: 'As needed', hint: 'The entries decide how tall the block is.' },
+	{ value: 'quarter', label: 'A quarter', hint: 'A short rail: a few entries, then it stops.' },
+	{ value: 'half', label: 'Half', hint: 'Half the page, filled with whole entries.' },
+	{ value: 'page', label: 'Whole page', hint: 'The block may use the whole page.' }
+];
+
+/** The looks whose entries are atomic, so a size can stop them (ADR-0044/0045). */
+export const SIZED_LOOKS = new Set(['line', 'row', 'agenda', 'tile', 'contents']);
+
 const LOOK_VALUES = new Set(LOOK_CHOICES.map((choice) => choice.value));
+const HEIGHT_VALUES = new Set(HEIGHT_CHOICES.map((choice) => choice.value));
 const WIDTH_VALUES = new Set(WIDTH_CHOICES.map((choice) => choice.value));
 
 /**
@@ -263,6 +299,26 @@ function readBlocks(section: Section, data: FormData, index: number): Block[] | 
 		if (look !== null && LOOK_VALUES.has(look)) block.look = look;
 		const width = text(data, `${prefix}.width`);
 		if (width !== null && WIDTH_VALUES.has(width)) block.width = width;
+		const height = text(data, `${prefix}.height`);
+		if (height !== null && HEIGHT_VALUES.has(height)) block.height = height;
+		// A contents block names its targets (ADR-0045). Both keys are cleared on
+		// another look: the save path refuses them there, and the form must not
+		// carry a stale target across a look change.
+		if (block.look === CONTENTS_LOOK) {
+			const from = data.getAll(`${prefix}.from`).map(String).filter(Boolean);
+			if (from.length) block.from = from;
+			else delete block.from;
+			// The tags a contents line keeps, written the way a section's tags
+			// are. An absent field (an older form) keeps the stored ones; an
+			// empty string means the reader cleared them.
+			const tagsField = `${prefix}.tags`;
+			const tags = data.has(tagsField) ? splitTags(data.get(tagsField)) : (block.tags ?? []);
+			if (tags.length) block.tags = tags;
+			else delete block.tags;
+		} else {
+			delete block.from;
+			delete block.tags;
+		}
 		blocks.push(block);
 	}
 	return blocks;
@@ -298,6 +354,9 @@ const LEAF: Record<string, string> = {
 	max: 'Most items',
 	style: 'Look',
 	'allow_archive': 'Allow older stories',
+	height: 'Size',
+	'from': 'Takes stories from',
+	tags: 'Only these tags',
 	selection: 'Selection',
 	media: 'Media'
 };

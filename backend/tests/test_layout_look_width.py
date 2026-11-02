@@ -65,7 +65,10 @@ def test_automatic_is_accepted_for_both_keys() -> None:
 @pytest.mark.parametrize("look", sorted(LOOKS))
 def test_every_look_in_the_catalogue_is_accepted(look: str) -> None:
     """The menu offers what the composer can print, and no more."""
-    validate_layout(_layout(look=look))
+    # A contents block names what it points at, and that key is required
+    # (ADR-0045 §2), so it is the one look that carries one.
+    extra = {"from": ["latest"]} if look == "contents" else {}
+    validate_layout(_layout(look=look, **extra))
 
 
 @pytest.mark.parametrize("width", sorted(WIDTH_SPANS))

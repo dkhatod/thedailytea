@@ -9,6 +9,7 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import Agenda from './Agenda.svelte';
+import Contents from './Contents.svelte';
 import Line from './Line.svelte';
 import Row from './Row.svelte';
 import Tile from './Tile.svelte';
@@ -97,6 +98,32 @@ describe('a look prints its facets', () => {
 			props: { item: item({ title: 'Sometime' }), timezone: 'UTC' }
 		});
 		expect(text(body)).not.toContain('Sat');
+	});
+});
+
+describe('the contents look', () => {
+	it('draws the headline and the page its story prints on', () => {
+		const { body } = render(Contents, {
+			props: {
+				item: item({ title: 'A local model beats a frontier lab' }, {
+					display: { look: 'contents', unit: 'contents', pointer: 'C1' }
+				})
+			}
+		});
+		const drawn = text(body);
+		expect(drawn).toContain('A local model beats a frontier lab');
+		expect(drawn).toContain('C1');
+		// The payload title is not what prints: the frozen facet is.
+		expect(drawn).not.toContain('payload title');
+	});
+
+	it('draws no page when the pointer has none', () => {
+		const { body } = render(Contents, {
+			props: { item: item({ title: 'A story with no page' }, { display: { look: 'contents' } }) }
+		});
+		const drawn = text(body);
+		expect(drawn).toContain('A story with no page');
+		expect(drawn).not.toMatch(/[A-F]\d/);
 	});
 });
 

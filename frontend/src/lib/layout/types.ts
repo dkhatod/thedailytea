@@ -235,6 +235,12 @@ export interface ItemDisplay {
   day?: string;
   /** The block's one tile aspect, `[width, height]` (design §5.5). */
   aspect?: [number, number];
+  /**
+   * The page a contents line points at, e.g. "B1": the page where its story
+   * prints in full (ADR-0045). Stored by the composer after the solve, so the
+   * renderer prints the letter and never recomputes it.
+   */
+  pointer?: string;
 }
 
 /** The closed set of body block kinds the RSS plugin emits (ADR-0010 §1). */

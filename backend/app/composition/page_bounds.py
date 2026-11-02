@@ -140,6 +140,9 @@ ROLE_TYPE_PX: dict[str, int] = {
     "row": 13,
     "agenda": 13,
     "tile": 10,
+    # A contents line is a listings line: same step, so a page that mixes them
+    # does not pay a second reading size (ADR-0045 §5).
+    "contents": 13,
 }
 
 # --- 6. Furniture and the foot ---------------------------------------------

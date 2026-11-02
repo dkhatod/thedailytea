@@ -448,6 +448,11 @@ function displayFrom(
   if (unit) display.unit = unit;
   const day = text(raw.day);
   if (day) display.day = day;
+  // The page a contents line names, resolved by the composer after the solve
+  // (ADR-0045). Absent on every other look, and on a pointer whose story was
+  // cut: the page would have nothing to show.
+  const pointer = text(raw.pointer);
+  if (pointer) display.pointer = pointer;
   const aspect = raw.aspect;
   if (Array.isArray(aspect) && aspect.length === 2) {
     const [wide, tall] = aspect.map((one) => (typeof one === "number" ? one : 0));

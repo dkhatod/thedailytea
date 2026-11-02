@@ -49,7 +49,16 @@ describe('the source look menu', () => {
 		const page = html([pinned]);
 		const options = [...page.matchAll(/<option value="([a-z]+)"[^>]*>/g)].map((one) => one[1]);
 		expect(options[0]).toBe('auto');
-		expect(options).toEqual(['auto', 'story', 'brief', 'line', 'row', 'tile', 'agenda']);
+		expect(options).toEqual([
+			'auto',
+			'story',
+			'brief',
+			'line',
+			'row',
+			'tile',
+			'agenda',
+			'contents'
+		]);
 		expect(page).toMatch(/<option value="row"[^>]*selected/);
 	});
 
