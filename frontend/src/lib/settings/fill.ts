@@ -1,4 +1,4 @@
-import type { SectionFill } from './preview';
+import type { PreviewMode, SectionFill } from './preview';
 
 /**
  * Who stopped the section: its blocks, or the pool.
@@ -26,14 +26,19 @@ export function blockCap(blocks: readonly { max?: number }[] | undefined): numbe
  * stories the sources held. The reason is appended only when it is not obvious
  * from the numbers alone.
  */
-export function fillLine(row: SectionFill, fullest: boolean, cap: number | null): string {
+export function fillLine(row: SectionFill, mode: PreviewMode, cap: number | null): string {
 	const pages =
 		row.allowance === null
 			? 'as many pages as it needs'
 			: `${row.used} of ${row.allowance} page${row.allowance === 1 ? '' : 's'}`;
-	const scope = fullest ? 'held, window off' : 'in this window';
+	// A sketch's "available" counts the samples it made, so saying "held" there
+	// would be a lie about the reader's own sources.
+	const scope =
+		mode === 'today' ? 'in this window' : mode === 'fullest' ? 'held, window off' : 'as samples';
 	if (row.quiet) {
-		return `${row.title} · ${pages} · nothing ${scope} — check the source if you expected news`;
+		return mode === 'sketch'
+			? `${row.title} · ${pages} · nothing to sketch from — add a source that carries it`
+			: `${row.title} · ${pages} · nothing ${scope} — check the source if you expected news`;
 	}
 	const stories = `${row.placed} of ${row.available} item${row.available === 1 ? '' : 's'}`;
 	const line = `${row.title} · ${pages} · ${stories} ${scope}`;

@@ -341,8 +341,10 @@ export interface paths {
          *
          *     `mode` chooses the question: `today` (default) shows what the next edition
          *     prints; `fullest` shows each section when it is full, with the window and the
-         *     seen set off and every cap kept. Both answer with `fill`, so a short section
-         *     can say *why* it is short instead of looking broken (TASK-DK0123).
+         *     seen set off and every cap kept; `sketch` fills each allowance with sample
+         *     type from the reader's own items, copied, so the shape can be judged before
+         *     the stories exist. All of them answer with `fill`, so a short section can say
+         *     *why* it is short instead of looking broken (TASK-DK0123).
          */
         post: operations["post_edition_preview_v1_profiles__profile_id__editions_preview_post"];
         delete?: never;

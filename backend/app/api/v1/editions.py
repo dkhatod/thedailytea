@@ -47,10 +47,12 @@ from app.services.editions import quiet_sections
 from app.services.jobs import enqueue_compose
 from app.services.layouts import validate_layout
 
-# The two questions a preview answers (ADR-0047). `today` is the paper as the
-# next edition will print it; `fullest` is each section with the window and the
-# seen set off, so a reader can see the shape rather than the day's harvest.
-PREVIEW_MODES = frozenset({"today", "fullest"})
+# The questions a preview answers (ADR-0047). `today` is the paper as the next
+# edition will print it; `fullest` is each section with the window and the seen
+# set off, so a reader can see the shape rather than the day's harvest; `sketch`
+# composes the shape with sample type, so a reader with three stories can still
+# judge a ten-page section (`docs/paper-flow-design.md` §5).
+PREVIEW_MODES = frozenset({"today", "fullest", "sketch"})
 
 
 class PreviewModeError(AppError):
@@ -230,8 +232,10 @@ async def post_edition_preview(
 
     `mode` chooses the question: `today` (default) shows what the next edition
     prints; `fullest` shows each section when it is full, with the window and the
-    seen set off and every cap kept. Both answer with `fill`, so a short section
-    can say *why* it is short instead of looking broken (TASK-DK0123).
+    seen set off and every cap kept; `sketch` fills each allowance with sample
+    type from the reader's own items, copied, so the shape can be judged before
+    the stories exist. All of them answer with `fill`, so a short section can say
+    *why* it is short instead of looking broken (TASK-DK0123).
     """
     await _own_profile_id(session, user.id, profile_id)
     body = await request.json()
@@ -246,7 +250,8 @@ async def post_edition_preview(
         now=datetime.now(UTC),
         trigger="preview",
         layout=cast("Mapping[str, Any]", draft),
-        fullest=mode == "fullest",
+        fullest=mode in ("fullest", "sketch"),
+        sketch=mode == "sketch",
     )
     ms = int((perf_counter() - started) * 1000)
     entries = await _preview_entries(session, user.id, composed)

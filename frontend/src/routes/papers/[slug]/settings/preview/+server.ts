@@ -9,17 +9,25 @@
  * A draft costs a compose, so the caller sends the layout it already has and
  * the answer carries `ms`, which the page turns into "that took too long, show
  * thumbnails instead" rather than a spinner nobody can predict.
+ *
+ * `mode` names the question (ADR-0047): `today`, `fullest` or `sketch`. It is
+ * forwarded, not assumed — for a while this route sent only the layout, so every
+ * tab asked the composer the same question and the pane's own labels were the
+ * only thing that changed.
  */
 import { json } from "@sveltejs/kit";
 import type { EditionDetailDto } from "../../../../../lib/api/editions";
 import { apiFetch } from "../../../../../lib/server/api";
 import type { RequestHandler } from "./$types";
 
+/** The questions the preview answers (ADR-0047). Anything else is `today`. */
+const PREVIEW_MODES = new Set(["today", "fullest", "sketch"]);
+
 export const POST: RequestHandler = async (event) => {
   if (!event.cookies.get("tdt_session"))
     return json({ code: "unauthenticated" }, { status: 401 });
 
-  let body: { layout?: unknown } | null = null;
+  let body: { layout?: unknown; mode?: unknown } | null = null;
   try {
     body = await event.request.json();
   } catch {
@@ -29,10 +37,11 @@ export const POST: RequestHandler = async (event) => {
     return json({ code: "invalid_layout" }, { status: 422 });
   }
 
+  const mode = PREVIEW_MODES.has(String(body.mode)) ? String(body.mode) : "today";
   const result = await apiFetch<EditionDetailDto>(
     event,
     `/v1/profiles/${encodeURIComponent(event.params.slug)}/editions/preview`,
-    { method: "POST", body: { layout: body.layout } },
+    { method: "POST", body: { layout: body.layout, mode } },
   );
   if (!result.ok) {
     return json(

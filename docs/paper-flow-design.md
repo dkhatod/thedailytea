@@ -1,4 +1,4 @@
-# The paper flows: allowance, quiet notes, and two previews
+# The paper flows: allowance, quiet notes, and three previews
 
 > Source of truth for: what a quiet section prints in the paper, how
 > cross-references survive a shared sheet, what overflow does, and the two
@@ -121,18 +121,22 @@ after pagination). Flow makes this load-bearing, so the rules are explicit:
 `plan.page_count` only. A sheet with no placements is not emitted, so an empty
 section can never produce a blank printed page.
 
-## 5. The two previews
+## 5. The three previews
 
 `POST /v1/profiles/{id}/editions/preview` gains `mode`:
 
-| Mode | Window | Seen state | Answers |
-|---|---|---|---|
-| `"today"` (default) | as authored | respected | "What does tomorrow print?" |
-| `"fullest"` | off | off | "What does this section look like full?" |
+| Mode | Window | Seen state | Supply | Answers |
+|---|---|---|---|---|
+| `"today"` (default) | as authored | respected | the reader's own items | "What does tomorrow print?" |
+| `"fullest"` | off | off | the reader's own items | "How much could this section hold?" |
+| `"sketch"` | off | off | the reader's items, copied and reworded | "What does a full one look like?" |
 
-Both modes use real items, the same caps, and the same layout. A mode that
-cannot fill an allowance says so instead of pretending: the response carries a
-per-section reading.
+All three use the same caps, the same page budget and the same layout, and all
+three answer with a per-section reading. Only `sketch` enlarges the supply, and
+it does so in the composer, not in the pane: placeholder text drawn by the
+browser would be a second renderer that drifts from the printed sheet
+(RULE-006). The copies keep each item's payload structure, so rows measure like
+rows; the words are samples, and the reading says *as samples*, never *held*.
 
 ```json
 "fill": [
@@ -145,7 +149,10 @@ The surface turns that into one sentence under the sheet: "2 of 4 pages — your
 sources hold 9 items since 12 October." That sentence is the diagnostic that
 separates quiet from broken, and it is the reason the mode exists.
 
-Tabs in the pane become **Today · Fullest · As printed**. A refusal from the API
+Tabs in the pane become **Today · Fullest · Sketch · As printed**. Fullest draws
+the unspent allowance as empty sheets under the drawing; Sketch fills that
+allowance with sample type, so the two together answer *how much* and *what it
+looks like*. A refusal from the API
 still names the field (`describeLayoutFault`) — a preview that fails must never
 read "unavailable".
 
@@ -170,7 +177,7 @@ read "unavailable".
    the risk is a rewrite of the accounting for no visible benefit.
 2. **`overflow` defaults to `"strict"` when absent**, so no stored paper changes
    behaviour on upgrade.
-3. **Tab names** Today / Fullest / As printed.
+3. **Tab names** Today / Fullest / Sketch / As printed.
 4. **One ADR covers both documents** the rule touches, because it is one
    decision about paper and space.
 5. **The quiet note names the section and the date**, never an apology and never
@@ -209,7 +216,10 @@ the owner, and each slice stands alone.
 3. **Spare sheets, done.** Fullest draws the allowance a section has not spent
    as empty sheets, so a shape that needs stories the reader has not found yet is
    still visible. Nothing is invented and nothing prints on them.
-4. **The doc corrections, done.** Both sentences now describe what the composer
+4. **Sketch, done.** `mode: "sketch"` copies the reader's own items until every
+   allowance can be met, then composes for real. Three items and a ten-page
+   section compose ten pages. Nothing is written and nothing prints on it.
+5. **The doc corrections, done.** Both sentences now describe what the composer
    does, and the Length hint says the page count is an allowance.
    **Printing the quiet note is parked on one decision:** the line needs a row on
    a real page, so its position has to survive into a stored edition, and

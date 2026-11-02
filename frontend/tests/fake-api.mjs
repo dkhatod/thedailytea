@@ -422,9 +422,13 @@ const PREVIEW_ROW_PX = 26;
 function previewEdition(draft, mode = 'today') {
 	const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 	const items = [];
-	draft.sections.forEach((section, sectionIndex) => {
-		const letter = letters[sectionIndex] ?? 'Z';
-		let page = 1;
+	// One section's blocks, packed into pages from `pageOffset`. Pulled out so
+	// the sketch can draw the same section again on the next sheet: the real
+	// composer copies the pool to fill an allowance, and the double mimics that
+	// by repeating the section until the allowance is spent.
+	const draw = (section, letter, pageOffset) => {
+		const drawn = [];
+		let page = 1 + pageOffset;
 		let row = 0;
 		for (const block of section.blocks ?? []) {
 			const look = block.look ?? 'auto';
@@ -445,11 +449,13 @@ function previewEdition(draft, mode = 'today') {
 					row = 0;
 					col = 0;
 				}
-				items.push({
+				drawn.push({
 					section_key: section.key,
-					position: items.length,
+					// Renumbered after every sheet is drawn: a sketch repeats a
+					// section, so a per-sheet index would collide.
+					position: 0,
 					title: `${section.title}: ${block.key} ${at + 1}`,
-					url: `https://example.com/${section.key}/${block.key}/${at + 1}`,
+					url: `https://example.com/${section.key}/${block.key}/${at + 1}?sketch=${pageOffset}`,
 					type: 'article',
 					body: [{ kind: 'paragraph', text: 'A paragraph of the composed draft.' }],
 					reasons: [{ kind: 'source', code: 'section', params: { alias: 'long-margin' } }],
@@ -473,7 +479,19 @@ function previewEdition(draft, mode = 'today') {
 			}
 			if (col > 0) row += high;
 		}
+		return drawn;
+	};
+
+	draft.sections.forEach((section, sectionIndex) => {
+		const letter = letters[sectionIndex] ?? 'Z';
+		// The form sends numbers as strings, as the real API's model coerces them.
+		const allowance = Math.min(Number(section.pages) || 1, 20);
+		const sheets = mode === 'sketch' ? allowance : 1;
+		for (let sheet = 0; sheet < sheets; sheet += 1) {
+			items.push(...draw(section, letter, sheet));
+		}
 	});
+	items.forEach((one, at) => (one.position = at));
 	// The fill reading (`docs/paper-flow-design.md` §5). The double cannot
 	// compose, so it counts what it drew: pages a section starts a unit on, and
 	// the items it placed. `fullest` answers with one more item per section, which
@@ -488,7 +506,7 @@ function previewEdition(draft, mode = 'today') {
 		return {
 			section_key: section.key,
 			title: section.title ?? section.key,
-			pages_allowance: typeof section.pages === 'number' ? section.pages : null,
+			pages_allowance: Number(section.pages) || null,
 			pages_used: pages.size,
 			items_placed: placed,
 			items_available: placed + (mode === 'fullest' ? 1 : 0),
@@ -1032,7 +1050,7 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 422, { code: 'invalid_layout', errors: dropped });
 		}
 		const mode = body.mode ?? 'today';
-		if (mode !== 'today' && mode !== 'fullest') {
+		if (mode !== 'today' && mode !== 'fullest' && mode !== 'sketch') {
 			return send(res, 422, { code: 'invalid_preview_mode' });
 		}
 		return send(res, 200, previewEdition(draft, mode));

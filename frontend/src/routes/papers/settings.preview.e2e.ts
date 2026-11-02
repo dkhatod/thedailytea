@@ -39,10 +39,13 @@ test('the pane opens on Today, with the fill reading under the tabs', async ({ p
 
 test('Fullest asks for the other question and says the window is off', async ({ page }) => {
 	const modes: string[] = [];
+	const answered: string[] = [];
 	await page.route('**/settings/preview', async (route) => {
 		const body = route.request().postDataJSON();
 		modes.push(body?.mode ?? 'today');
-		await route.continue();
+		const answer = await route.fetch();
+		answered.push((await answer.json())?.mode ?? 'none');
+		await route.fulfill({ response: answer });
 	});
 
 	await page.goto(`/papers/${PROFILE}/settings`);
@@ -54,6 +57,9 @@ test('Fullest asks for the other question and says the window is off', async ({ 
 	// The drawing is still there: a fuller question is not a failed compose.
 	await expect(page.getByTestId('drawn-sheet')).toContainText('Front Page: lead 1');
 	expect(modes).toContain('fullest');
+	// The answered mode, not the asked one: the browser talks to SvelteKit, which
+	// talks to FastAPI, and that second hop used to drop `mode`.
+	expect(answered).toContain('fullest');
 
 	// Back to Today uses the drawing it already has, so nothing is recomposed.
 	const before = modes.length;
@@ -85,4 +91,40 @@ test('Fullest draws the allowance a section has not spent', async ({ page }) => 
 
 	await page.getByTestId('pane-draft').click();
 	await expect(page.getByTestId('spare-sheets')).toHaveCount(0);
+});
+
+test('Sketch fills an allowance the sources cannot fill', async ({ page }) => {
+	// A reader with three stories and ten pages of allowance cannot judge the
+	// shape from a one-page drawing. Sketch composes the allowance with sample
+	// type, so the paper can be read at the size it would print.
+	const modes: string[] = [];
+	const answered: string[] = [];
+	await page.route('**/settings/preview', async (route) => {
+		const body = route.request().postDataJSON();
+		modes.push(body?.mode ?? 'today');
+		const answer = await route.fetch();
+		answered.push((await answer.json())?.mode ?? 'none');
+		await route.fulfill({ response: answer });
+	});
+
+	await page.goto(`/papers/${PROFILE}/settings`);
+	await page.getByRole('button', { name: /Latest/ }).first().click();
+	const length = page.locator('input[name="sections.1.pages"]');
+	await length.fill('10');
+	await length.blur();
+
+	await page.getByTestId('pane-sketch').click();
+	await expect(page.getByTestId('pane-sketch')).toHaveAttribute('aria-pressed', 'true');
+	expect(modes).toContain('sketch');
+
+	// The pane says the drawing is samples, and names the allowance it filled.
+	await expect(page.getByTestId('pane-fill')).toContainText('as samples');
+	// Ten pages of Latest, after the front page: the pane pages through every
+	// sheet, not only the one the sources could fill.
+	await expect(page.locator('.pages button')).toHaveCount(11);
+	// And no spare strip: the sketch spent the allowance instead of reserving it.
+	await expect(page.getByTestId('spare-sheets')).toHaveCount(0);
+	// The server answered the question that was asked. `mode` used to die on the
+	// SvelteKit hop, so the pane relabelled itself and asked the same question.
+	expect(answered).toContain('sketch');
 });

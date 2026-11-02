@@ -55,6 +55,7 @@ from app.composition.pipeline import (
     SectionSpec,
     select,
 )
+from app.composition.sketch import sketch_pool
 from app.core.papers import DEFAULT_WINDOW
 from app.core.schedule import parse_timezone
 from app.rankers import RankContext, get_ranker
@@ -319,6 +320,7 @@ class ComposeService:
         trigger: str,
         layout: Mapping[str, object] | None = None,
         fullest: bool = False,
+        sketch: bool = False,
     ) -> Composed:
         """Decide the edition. Reads only: no row is written.
 
@@ -332,6 +334,13 @@ class ComposeService:
         off, keeps every cap and the page budget, and uses only real items, so
         the answer is the reader's own paper at its fullest rather than a shape
         invented for the occasion. A compose never passes it.
+
+        `sketch` is the third question (ADR-0047 §3): *what does this shape look
+        like with type in it?* It copies the reader's own items until every
+        allowance can be met (`app.composition.sketch`), then composes for real —
+        same caps, same page budget, same looks, same measures. Only the supply
+        is pretend, nothing is written, and every sheet it draws says so. A
+        compose never passes it.
         """
         profile = (
             await self._reads.lock_profile(profile_id)
@@ -349,10 +358,12 @@ class ComposeService:
             now=now,
         )
         seen_ids, seen_urls = await self._reads.load_seen(profile_id=profile_id, user_id=user_id)
-        if fullest:
+        if fullest or sketch:
             # Nothing is "already seen" in a question about what the section
             # could hold; the caps still decide what actually prints.
             seen_ids, seen_urls = frozenset(), frozenset()
+        if sketch:
+            pool = sketch_pool(pool)
         source_priorities = {s.alias: s.priority for s in sources}
         # O(1) candidate lookup: a cut row references the candidate by its
         # version id. A miss is a data invariant violation, not a skip.
@@ -460,7 +471,7 @@ class ComposeService:
                     seen=frozenset(),
                     seen_canonical_urls=frozenset(),
                     now=now,
-                    ignore_window=fullest,
+                    ignore_window=fullest or sketch,
                 )
             else:
                 selection = select(
@@ -469,7 +480,7 @@ class ComposeService:
                     seen=seen_ids,
                     seen_canonical_urls=seen_urls,
                     now=now,
-                    ignore_window=fullest,
+                    ignore_window=fullest or sketch,
                 )
             # What the section had to choose from: the window and the seen set
             # said yes, the cap has not spoken yet. This is the number behind

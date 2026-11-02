@@ -471,7 +471,7 @@
 	 * study's staged drawing is not reproduced: a hand-drawn page next to a real
 	 * one invites the reader to trust the fake.
 	 */
-	let showing = $state<'today' | 'fullest' | 'printed'>('today');
+	let showing = $state<'today' | 'fullest' | 'sketch' | 'printed'>('today');
 	let printed = $state<Edition | null>(null);
 
 	// The controller is built once; its name and timezone are the ones the page
@@ -534,7 +534,7 @@
 		// The blocks' own caps bind before the page allowance does, so a section
 		// with ten pages can still stop at five stories (`fill.ts`).
 		const section = sections.find((one) => one.key === row.sectionKey);
-		return describeFill(row, showing === 'fullest', blockCap(section?.blocks));
+		return describeFill(row, showing, blockCap(section?.blocks));
 	});
 
 	/**
@@ -1334,6 +1334,15 @@
 				>
 				<button
 					type="button"
+					aria-pressed={showing === 'sketch'}
+					onclick={() => {
+						showing = 'sketch';
+						composer.show('sketch', draftLayout());
+					}}
+					data-testid="pane-sketch">Sketch</button
+				>
+				<button
+					type="button"
 					aria-pressed={showing === 'printed'}
 					onclick={() => (showing = 'printed')}
 					disabled={printed === null}
@@ -1345,7 +1354,9 @@
 					? 'What the next edition would print.'
 					: showing === 'fullest'
 						? 'Each section with the window and the seen items switched off.'
-						: 'The paper as it stands now.'}
+						: showing === 'sketch'
+							? 'Each section filled to its allowance with sample type. Nothing prints.'
+							: 'The paper as it stands now.'}
 			</p>
 			{#if fillLine}
 				<p class="fillline" data-testid="pane-fill">{fillLine}</p>

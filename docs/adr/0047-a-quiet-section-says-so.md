@@ -1,4 +1,4 @@
-# 0047 — A quiet section says so on the page, and the preview shows two days
+# 0047 — A quiet section says so on the page, and the preview answers three questions
 
 - **Status:** proposed
 - **Date:** 2026-11-02
@@ -63,31 +63,44 @@ promised otherwise is false.
    labelled *2 of 10* and so on, under a line that says nothing prints on them.
    They are paper, not content: no item is invented, no row is charged, and
    *Today* draws none, because today is about what prints.
-4. **The note stands where the section would have printed.** The composer holds
+4. **Sketch composes the shape, rather than drawing a promise.** The owner's
+   next ask, in their words: *"any user with whatever sources can see how their
+   paper could look like with lets say 10 pages and work with that data"*. Empty
+   sheets answer *how much*, not *what it looks like*: type has to be there.
+   The pane cannot invent that type — it draws frozen placements and must not
+   re-derive an arrangement (RULE-006) — so `mode="sketch"` enlarges the pool
+   before selection runs (`app.composition/sketch.py`), copying the reader's own
+   items and rewording the text inside their real payload structure. Every cap,
+   page budget, look and measure is the real one; only the supply is pretend.
+   Three items and a ten-page section now compose ten pages (97 rows placed).
+   Nothing is written, and the sketc says so: the fill line reads *as samples*,
+   never *held*.
+5. **The note stands where the section would have printed.** The composer holds
    a quiet section in line and writes its row at the top of the next section that
    does print — one row, above that section's band, so the band's own blocks
    never overwrite it. When the quiet sections are the last ones, the notes close
    the paper instead of being dropped. The title and the sentence come from the
    layout, so the paper and the settings surface never disagree, and
    `quiet_sections()` stays for the chrome.
-5. **Cross-references resolve after layout, and name a page only when the target
+6. **Cross-references resolve after layout, and name a page only when the target
    prints on a different, later page.** A contents line whose target lands on its
    own page is skipped and the block tries its next target; a quiet section named
    by a contents block prints "quiet today" with no letter; a continued story
    names both ends ("continued on A6", "from A2"), frozen with the edition.
-4. **Overflow may continue later**, `layout.overflow: "strict" | "continue"`.
+7. **Overflow may continue later**, `layout.overflow: "strict" | "continue"`.
    `strict` cuts past a section's allowance as today. `continue` prints those
    items later, in pages the rest of the paper did not use. Absent means
    `strict`, so no stored paper changes shape; a preset written after this ADR
    says `continue`. This is the one place the old ask — "if more is filled, fill
    it properly" — is honoured without letting a section's own size drift.
-5. **The preview answers two questions.** `mode: "today"` (window and seen state
-   as authored) and `mode: "fullest"` (window and seen state off, caps kept, real
-   items only — never synthetic text), both returning a per-section fill reading
+8. **The preview answers three questions.** `mode: "today"` (window and seen
+   state as authored), `mode: "fullest"` (both off, caps kept, real items only)
+   and `mode: "sketch"` (both off, caps kept, items *copied and reworded* so an
+   allowance can be filled — never stored, never printed). All three return a per-section fill reading
    (`pages_allowance`, `pages_used`, `items_placed`, `items_available`, `quiet`).
    The surface says "2 of 4 pages — your sources hold 9 items since 12 October",
    which is what separates a quiet section from a broken source.
-6. **The settings surface stops implying a reservation.** The field is "up to N
+9. **The settings surface stops implying a reservation.** The field is "up to N
    pages of type", and the section summary says the same, because that is what
    the composer has always done.
 
@@ -99,8 +112,20 @@ promised otherwise is false.
 - A reader who prints the paper sees "Books — nothing new today" instead of a
   section that silently vanished, at the cost of one line.
 - The preview can show a full section, and can say why a short one was short.
+- A reader with three stories can see the ten-page shape they are designing,
+  in type, at print size — which is what "design my layout" actually needs.
 - "If more is filled, fill it properly" is available without the paper's shape
   drifting: it is a setting, and it defaults off for stored papers.
+
+### Honest limits of the sketch
+
+- A sketch repeats the reader's own items, so a small pool reads as a rhythm of
+  the same few stories. It is labelled, but it is not a forecast of variety.
+- Reworded text follows a fixed length schedule, so the sketch is more evenly
+  measured than a real news day. A day of one long feature and six shorts will
+  still surprise the reader — the sketch cannot show supply it was never given.
+- The sketch is the composer's, not the press's: it proves what the *layout*
+  does, not what the sources will do tomorrow.
 - Two docs stop asserting a page that nobody ever rendered.
 
 ### Negative

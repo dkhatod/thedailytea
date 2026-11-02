@@ -1237,7 +1237,7 @@
           "editions"
         ],
         "summary": "Post Edition Preview",
-        "description": "Draw the edition a submitted layout would make, and write nothing.\n\nThe plan runs through the same reads and the same solver as a real compose,\nso a preview cannot promise a page the scheduler will not print. A layout\nthat would not save is refused here for the same reason: the preview is not\na place to test a value the paper may not hold.\n\n`mode` chooses the question: `today` (default) shows what the next edition\nprints; `fullest` shows each section when it is full, with the window and the\nseen set off and every cap kept. Both answer with `fill`, so a short section\ncan say *why* it is short instead of looking broken (TASK-DK0123).",
+        "description": "Draw the edition a submitted layout would make, and write nothing.\n\nThe plan runs through the same reads and the same solver as a real compose,\nso a preview cannot promise a page the scheduler will not print. A layout\nthat would not save is refused here for the same reason: the preview is not\na place to test a value the paper may not hold.\n\n`mode` chooses the question: `today` (default) shows what the next edition\nprints; `fullest` shows each section when it is full, with the window and the\nseen set off and every cap kept; `sketch` fills each allowance with sample\ntype from the reader's own items, copied, so the shape can be judged before\nthe stories exist. All of them answer with `fill`, so a short section can say\n*why* it is short instead of looking broken (TASK-DK0123).",
         "operationId": "post_edition_preview_v1_profiles__profile_id__editions_preview_post",
         "parameters": [
           {

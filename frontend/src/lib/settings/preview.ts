@@ -37,7 +37,16 @@ export type PreviewStatus = 'idle' | 'waiting' | 'composing' | 'ready' | 'slow' 
  * with the window and the seen set off, so the reader sees the shape instead of
  * the day's harvest. Both are real composes of real items; the caps never move.
  */
-export type PreviewMode = 'today' | 'fullest';
+/**
+ * The questions the drawing answers (ADR-0047).
+ *
+ * `today` is the paper as the next edition prints it. `fullest` turns the window
+ * and the seen set off, and shows the allowance a section has not spent.
+ * `sketch` composes the shape with sample type, so a section the sources cannot
+ * fill can still be judged — and, on the paper that prints, nothing leaks: the
+ * preview writes nothing and a compose never asks for it.
+ */
+export type PreviewMode = 'today' | 'fullest' | 'sketch';
 
 /** What one section may spend, spent, and had to choose from. */
 export interface SectionFill {

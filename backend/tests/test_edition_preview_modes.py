@@ -1,4 +1,4 @@
-"""The two questions a preview answers, and the fill reading that explains them.
+"""The questions a preview answers, and the fill reading that explains them.
 
 The preview route itself is `test_edition_preview.py`; this file is the second
 question (TASK-DK0123), kept apart so a reader looking for the preview contract
@@ -13,6 +13,8 @@ broken source. Both are answered here:
 
 - `mode="today"`: the window and the seen set as authored.
 - `mode="fullest"`: window and seen off, the layout's caps kept, real items only.
+- `mode="sketch"`: as fullest, plus the reader's own items copied until every
+  allowance can be met, so a shape can be judged before the stories exist.
 - `fill`: per section, its allowance, the pages it spent, what it placed, and
   what the sources held. `docs/paper-flow-design.md` §5.
 
@@ -187,3 +189,109 @@ async def test_the_seen_set_is_off_in_the_fullest_view(session: AsyncSession) ->
 
     fullest = await _plan(profile, session, fullest=True)
     assert _section(fullest, "books")["items_placed"] == 1
+
+
+async def _sketch(profile: uuid.UUID, session: AsyncSession):  # type: ignore[no-untyped-def]
+    from app.services.compose import ComposeService
+
+    return await ComposeService(session).plan(
+        profile, now=NOW, trigger="preview", layout=_layout(), fullest=True, sketch=True
+    )
+
+
+async def test_the_sketch_fills_an_allowance_its_sources_cannot_fill(
+    session: AsyncSession,
+) -> None:
+    """The owner's case: one book, an allowance of four pages. Fullest can only
+    say "1 of 4 pages"; the sketch composes the shape, so the reader can see what
+    four pages of that section does to the paper."""
+    profile, user, sources = await _paper(session)
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["shelf"],
+        external_id="one-book",
+        title="One book",
+        url="https://books.example/one",
+        published_at=NOW - timedelta(hours=1),
+    )
+
+    fullest = await _plan(profile, session, fullest=True)
+    assert _section(fullest, "books")["pages_used"] == 1
+
+    sketch = await _sketch(profile, session)
+    books = _section(sketch, "books")
+    assert books["items_placed"] > 1
+    # The allowance is the ceiling either way: a sketch cannot outgrow it.
+    assert books["pages_used"] <= books["pages_allowance"]
+    # And it fills the sheet it was given rather than one item on it.
+    assert sketch.page_count >= 1
+
+
+async def test_the_sketch_keeps_every_cap(session: AsyncSession) -> None:
+    """A sketch fills the shape; it does not lift the limits that shape has.
+    A block that takes one item still takes one."""
+    profile, user, sources = await _paper(session)
+    for index in range(2):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["alpha"],
+            external_id=f"news-{index}",
+            title=f"Story {index}",
+            url=f"https://alpha.example/{index}",
+            published_at=NOW - timedelta(hours=index + 1),
+        )
+
+    sketch = await _sketch(profile, session)
+    front = _section(sketch, "front")
+    # Lead takes one, rail takes four: the front page block caps decide.
+    assert front["items_placed"] == 5
+    assert front["pages_used"] == 1
+
+
+async def test_the_sketch_draws_the_same_paper_twice(session: AsyncSession) -> None:
+    """Determinism is what lets the pane cache an answer per (mode, draft) and a
+    screenshot test compare pixels."""
+    profile, user, sources = await _paper(session)
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["shelf"],
+        external_id="one-book",
+        title="One book",
+        url="https://books.example/one",
+        published_at=NOW - timedelta(hours=1),
+    )
+
+    first = await _sketch(profile, session)
+    second = await _sketch(profile, session)
+    assert first.item_version_ids == second.item_version_ids
+    assert [row.get("title") for row in first.item_rows] == [
+        row.get("title") for row in second.item_rows
+    ]
+
+
+async def test_the_sketch_never_writes(session: AsyncSession) -> None:
+    """A sketch is a question, not an edition: the pool is copied in memory and
+    no row is added for any of it."""
+    from sqlalchemy import text
+
+    profile, user, sources = await _paper(session)
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["shelf"],
+        external_id="one-book",
+        title="One book",
+        url="https://books.example/one",
+        published_at=NOW - timedelta(hours=1),
+    )
+    before = (
+        await session.execute(text("SELECT count(*) FROM item_versions"))
+    ).scalar_one()
+
+    await _sketch(profile, session)
+
+    after = (await session.execute(text("SELECT count(*) FROM item_versions"))).scalar_one()
+    assert after == before
