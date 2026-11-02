@@ -4,7 +4,7 @@ title: "Choose a source's tags while adding it"
 owner: "Dhruv Khatod"
 branch: ""
 base: "7a33bc158d5cafee31f782df3eb7970b33b7ec36"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-02"
