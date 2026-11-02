@@ -55,14 +55,22 @@ promised otherwise is false.
    edition composed before the column and a paper whose sections all printed read
    the same. The renderer draws each note at its row and measures nothing, which
    is the same rule every other row follows.
-3. **The note stands where the section would have printed.** The composer holds
+3. **Fullest draws the allowance a section has not spent.** A section's `pages`
+   is a ceiling on how much the paper may spend, not a promise that stories
+   exist to fill it — so Fullest used to answer "what is full" with a drawing
+   that stopped where the pool stopped, and a reader designing a shape could not
+   see the shape. Fullest now draws the unspent sheets as empty, hatched sheets
+   labelled *2 of 10* and so on, under a line that says nothing prints on them.
+   They are paper, not content: no item is invented, no row is charged, and
+   *Today* draws none, because today is about what prints.
+4. **The note stands where the section would have printed.** The composer holds
    a quiet section in line and writes its row at the top of the next section that
    does print — one row, above that section's band, so the band's own blocks
    never overwrite it. When the quiet sections are the last ones, the notes close
    the paper instead of being dropped. The title and the sentence come from the
    layout, so the paper and the settings surface never disagree, and
    `quiet_sections()` stays for the chrome.
-4. **Cross-references resolve after layout, and name a page only when the target
+5. **Cross-references resolve after layout, and name a page only when the target
    prints on a different, later page.** A contents line whose target lands on its
    own page is skipped and the block tries its next target; a quiet section named
    by a contents block prints "quiet today" with no letter; a continued story

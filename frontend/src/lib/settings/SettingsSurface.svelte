@@ -1356,6 +1356,8 @@
 			status={preview.status}
 			message={preview.message}
 			paperName={data.paperName}
+			fill={preview.fill}
+			fullest={showing === 'fullest'}
 			activeId={selected?.id ?? null}
 			{labelOf}
 			onselect={chooseBlock}

@@ -13,7 +13,8 @@
 	import { pageBox, placedPages, type DrawnPage } from '../layout/page';
 	import type { Edition } from '../layout/types';
 	import { blockId, blockRects, rectStyle, type BlockRect } from './blocks';
-	import type { PreviewStatus } from './preview';
+	import { spareSheets } from './spare';
+	import type { PreviewStatus, SectionFill } from './preview';
 
 	interface Props {
 		/** The composed draft, or null before the first answer. */
@@ -23,6 +24,10 @@
 		message?: string | null;
 		/** The paper's name, for the empty state and the caption. */
 		paperName: string;
+		/** What each section may spend and spent, for the spare sheets. */
+		fill?: readonly SectionFill[];
+		/** True in Fullest: the tab that may show an allowance unspent. */
+		fullest?: boolean;
 		/** The block the outline has open, drawn as chosen. */
 		activeId?: string | null;
 		/** A block's own name, from the layout: "Lead story", "Brief". */
@@ -35,6 +40,8 @@
 		status,
 		message = null,
 		paperName,
+		fill = [],
+		fullest = false,
 		activeId = null,
 		labelOf,
 		onselect
@@ -63,6 +70,12 @@
 
 	const boxes = $derived(page ? blockRects(page) : []);
 	const drawnItems = $derived(pagesList.reduce((sum, one) => sum + one.items.length, 0));
+	/**
+	 * The allowance a section was given and did not fill. Fullest draws it, so a
+	 * shape that needs stories the reader has not found yet is still visible
+	 * (ADR-0047). Nothing prints on these sheets and each one says so.
+	 */
+	const spares = $derived(spareSheets(fill, fullest));
 
 	// A new answer may have fewer pages than the one on screen.
 	$effect(() => {
@@ -166,6 +179,31 @@
 			</div>
 		{/if}
 	</div>
+
+	{#if spares.length}
+		<!-- The unspent allowance, drawn as paper. A reader designing a paper has
+		     to see the shape a full section would take, even when the sources hold
+		     fewer stories than the shape needs (ADR-0047). -->
+		<div class="spares" data-testid="spare-sheets">
+			<p class="spares-head">
+				{spares.length} spare {spares.length === 1 ? 'sheet' : 'sheets'} — allowance the
+				sections have not spent. Nothing prints on
+				{spares.length === 1 ? 'it' : 'them'}.
+			</p>
+			<div class="spares-row">
+				{#each spares as spare (`${spare.sectionKey}:${spare.at}`)}
+					<figure
+						class="spare"
+						style="aspect-ratio: {(box?.content_width_px ?? 674) + MARGIN * 2} / {(box?.content_height_px ?? 987) + MARGIN * 2};"
+						title="{spare.title} · page {spare.at} of {spare.of}"
+					>
+						<span class="spare-title font-label">{spare.title}</span>
+						<span class="spare-count">{spare.at} of {spare.of}</span>
+					</figure>
+				{/each}
+			</div>
+		</div>
+	{/if}
 
 	<p class="caption" role="status" data-testid="preview-status">
 		{#if statusText}
@@ -314,6 +352,60 @@
 		font-size: 0.8rem;
 		color: var(--pp-ink-3);
 	}
+	.spares {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		margin-top: 0.2rem;
+	}
+
+	.spares-head {
+		margin: 0;
+		font-size: 0.72rem;
+		font-style: italic;
+		color: var(--pp-ink-3);
+	}
+
+	.spares-row {
+		display: flex;
+		gap: 0.3rem;
+		overflow-x: auto;
+		padding-bottom: 0.2rem;
+	}
+
+	.spare {
+		flex: 0 0 auto;
+		width: 3.2rem;
+		margin: 0;
+		border: 1px dashed var(--pp-edge-2);
+		background: repeating-linear-gradient(
+			135deg,
+			var(--pp-paper),
+			var(--pp-paper) 5px,
+			rgba(0, 0, 0, 0.02) 5px,
+			rgba(0, 0, 0, 0.02) 10px
+		);
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		padding: 0.25rem;
+		color: var(--pp-ink-3);
+	}
+
+	.spare-title {
+		font-size: 0.5rem;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.spare-count {
+		font-size: 0.55rem;
+		align-self: flex-end;
+	}
+
 	.caption {
 		margin: 0;
 		font-family: var(--font-ui);

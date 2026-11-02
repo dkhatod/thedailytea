@@ -206,7 +206,10 @@ the owner, and each slice stands alone.
    describes behaviour that does not exist yet.
 2. **Preview `mode` and `fill`, then the surface.** This is the owner's first
    ask: see a section full, and see why a short one was short.
-3. **The doc corrections, done.** Both sentences now describe what the composer
+3. **Spare sheets, done.** Fullest draws the allowance a section has not spent
+   as empty sheets, so a shape that needs stories the reader has not found yet is
+   still visible. Nothing is invented and nothing prints on them.
+4. **The doc corrections, done.** Both sentences now describe what the composer
    does, and the Length hint says the page count is an allowance.
    **Printing the quiet note is parked on one decision:** the line needs a row on
    a real page, so its position has to survive into a stored edition, and

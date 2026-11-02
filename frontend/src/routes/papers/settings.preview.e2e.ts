@@ -61,3 +61,28 @@ test('Fullest asks for the other question and says the window is off', async ({ 
 	await expect(page.getByTestId('pane-fill')).toContainText('in this window');
 	expect(modes.length).toBe(before);
 });
+
+test('Fullest draws the allowance a section has not spent', async ({ page }) => {
+	// The owner's case: Latest is allowed ten pages and the sources hold three
+	// stories. The shape is still part of the layout they are designing, so
+	// Fullest draws the nine unspent sheets and says nothing prints on them
+	// (ADR-0047). Today draws none, because today is about what prints.
+	await page.goto(`/papers/${PROFILE}/settings`);
+	await expect(page.getByTestId('pane-fill')).toContainText('in this window');
+
+	await page.getByRole('button', { name: /Latest/ }).first().click();
+	const length = page.locator('input[name="sections.1.pages"]');
+	await length.fill('10');
+	await length.blur();
+
+	await page.getByTestId('pane-fullest').click();
+	const spares = page.getByTestId('spare-sheets');
+	await expect(spares).toBeVisible();
+	await expect(spares.locator('.spare')).toHaveCount(9);
+	// The last sheet names the last page of the allowance ("10 of 10").
+	await expect(spares.locator('.spare').last()).toContainText('10 of 10');
+	await expect(spares).toContainText('Nothing prints on them');
+
+	await page.getByTestId('pane-draft').click();
+	await expect(page.getByTestId('spare-sheets')).toHaveCount(0);
+});
