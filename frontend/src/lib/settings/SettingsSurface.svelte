@@ -6,11 +6,21 @@
 	import {
 		CONTENTS_LOOK,
 		DYNAMIC,
+		DEFAULT_MARGINS,
 		HEIGHT_CHOICES,
+		ITEM_KINDS,
+		MARGIN_MAX_MM,
+		MARGIN_MIN_MM,
+		PAGE_CHOICES,
+		PAGE_EDGES,
 		SIZED_LOOKS,
 		WIDTH_CHOICES,
 		WINDOWS,
+		composable,
+		describeLayoutFault,
+		pageOf as storedPageOf,
 		type Block,
+		type PageMargins,
 		type Section
 	} from '../paper/layout';
 	import { coverageOf, describeReach, groupSources, tagReach } from '../paper/coverage';
@@ -91,6 +101,34 @@
 	// `reloadDraft` re-reads it after a save.
 	let days = $state<number[]>(untrack(() => [...schedule.days]));
 	let time = $state(untrack(() => schedule.time));
+
+	/* The page the paper prints on: the size it is set to, and its four margins.
+	   It is part of the same draft, so one Save applies the paper and the page
+	   together, and Discard returns both. */
+	const savedPage = $derived(storedPageOf(saved.layout));
+	let page = $state(untrack(() => storedPageOf(saved.layout).page));
+	let margins = $state<PageMargins>(untrack(() => ({ ...storedPageOf(saved.layout).margin_mm })));
+	/** The page controls are folded like a block's: the summary says the page. */
+	let openPage = $state(false);
+
+	const chosenPage = $derived(
+		PAGE_CHOICES.find((choice) => choice.value === page) ?? PAGE_CHOICES[0]
+	);
+	/** What is left for type, in millimetres, or null while a box is empty. */
+	const contentBox = $derived.by(() => {
+		const edges = PAGE_EDGES.map(({ key }) => margins[key]);
+		if (!edges.every((value) => Number.isFinite(value))) return null;
+		const [top, right, bottom, left] = edges as number[];
+		const width = chosenPage.width - left - right;
+		const height = chosenPage.height - top - bottom;
+		if (width <= 0 || height <= 0) return null;
+		return `${width} × ${height} mm`;
+	});
+	const marginsLine = $derived(
+		PAGE_EDGES.map(({ key }) => margins[key]).some((value) => !Number.isFinite(value))
+			? 'Margins need a number'
+			: `Margins ${margins.top} / ${margins.right} / ${margins.bottom} / ${margins.left} mm`
+	);
 	const chosen = $derived(new Set(days));
 
 	/* One text node, so the line reads as a sentence to a screen reader and to
@@ -113,11 +151,15 @@
 		sections = structuredClone(saved.layout.sections);
 		days = [...saved.schedule.days];
 		time = saved.schedule.time;
+		page = savedPage.page;
+		margins = { ...savedPage.margin_mm };
 	}
 
 	/** Re-read only the layout. A Reset replaces the layout, not the schedule. */
 	function reloadLayoutDraft() {
 		sections = structuredClone(saved.layout.sections);
+		page = savedPage.page;
+		margins = { ...savedPage.margin_mm };
 	}
 
 	/** The saved copy, serialized once: the base every comparison uses. */
@@ -130,7 +172,11 @@
 	const scheduleDirty = $derived(
 		JSON.stringify({ days: [...days].sort(), time }) !== savedSchedule
 	);
-	const dirty = $derived(layoutDirty || scheduleDirty);
+	const pageDirty = $derived(
+		page !== savedPage.page ||
+			PAGE_EDGES.some(({ key }) => margins[key] !== savedPage.margin_mm[key])
+	);
+	const dirty = $derived(layoutDirty || scheduleDirty || pageDirty);
 
 	/** How many things are unsaved: the schedule, plus each changed section. */
 	const changeCount = $derived.by(() => {
@@ -143,7 +189,7 @@
 		const removed = [...before.keys()].filter(
 			(key) => !sections.some((one) => one.key === key)
 		).length;
-		return changedSections + removed + (scheduleDirty ? 1 : 0);
+		return changedSections + removed + (scheduleDirty ? 1 : 0) + (pageDirty ? 1 : 0);
 	});
 
 	/** Back to the last saved paper. */
@@ -179,16 +225,25 @@
 	}
 
 
-	/** The tags the reader has set on any source: the section's choices. */
+	/**
+	 * What the tag field offers: the item kinds a source can carry, then the words
+	 * the reader has put on a source.
+	 *
+	 * ADR-0046 dropped the kind *filter* and kept the kinds as a vocabulary, so a
+	 * source that a plugin emits articles from arrives tagged `article`. Offering
+	 * the four kinds first is how a reader learns the word exists without reading
+	 * a manual (TASK-DK0122).
+	 */
 	const vocabulary = $derived.by(() => {
 		const seen = new Map<string, string>();
+		for (const kind of ITEM_KINDS) seen.set(kind.toLowerCase(), kind);
 		for (const source of data.sources) {
 			for (const channel of source.channels ?? []) {
 				const key = channel.toLowerCase();
 				if (!seen.has(key)) seen.set(key, channel);
 			}
 		}
-		return [...seen.values()].sort((a, b) => a.localeCompare(b));
+		return [...seen.values()];
 	});
 
 	/** A section's tags as one field: what the input shows and posts. */
@@ -421,12 +476,20 @@
 			});
 			if (!response.ok) {
 				const body = await response.json().catch(() => null);
+				// The API answers a refused draft with `{errors: [{field, code}]}`.
+				// Naming the field is the difference between "unavailable" and a
+				// reader knowing what to change.
+				const fault =
+					body && Array.isArray(body.errors) && body.errors[0]
+						? describeLayoutFault(body.errors[0])
+						: null;
 				return {
 					ok: false as const,
 					message:
-						body && typeof body.message === 'string'
+						fault ??
+						(body && typeof body.message === 'string'
 							? body.message
-							: 'The preview is unavailable right now.'
+							: 'The preview is unavailable right now.')
 				};
 			}
 			const body = await response.json();
@@ -449,9 +512,20 @@
 		return found;
 	});
 
-	/** The draft as the composer reads it: the whole layout, with this page's sections. */
+	/**
+	 * The draft as the composer reads it: the whole layout, with this page's
+	 * sections and this page's paper. Both halves of the draft go, so a wider
+	 * margin moves the drawing instead of waiting for the save.
+	 */
 	function draftLayout() {
-		return { ...data.layout, sections };
+		// `composable` drops the keys schema 3 no longer reads: a paper saved before
+		// ADR-0046 still carries `feed.types`, and the compose would be refused for
+		// a key nobody reads.
+		return composable({
+			...data.layout,
+			sections,
+			type: { ...(data.layout.type as Record<string, unknown>), page, margin_mm: { ...margins } }
+		});
 	}
 
 	// The drawing follows the draft, debounced. The first compose waits for the
@@ -659,6 +733,80 @@
 		{#each vocabulary as tag (tag)}<option value={tag}></option>{/each}
 	</datalist>
 
+	<section aria-label="The page" data-testid="page-settings">
+		<div class="panel page-panel">
+			<div class="panel-head">
+				<p class="panel-label">The page</p>
+				<p class="panel-count" data-testid="page-shape">
+					{chosenPage.label}{contentBox ? ` · ${contentBox} of type` : ''}
+				</p>
+			</div>
+			<!-- Folded like a block: the row already says the page, so the controls
+			     are one click away instead of always on screen. -->
+			<button
+				type="button"
+				class="block-toggle page-toggle"
+				data-testid="page-open"
+				aria-expanded={openPage}
+				aria-controls="page-body"
+				onclick={() => (openPage = !openPage)}
+			>
+				<span class="chev" aria-hidden="true"></span>
+				<span class="block-summary"><strong>{chosenPage.label}</strong> · {marginsLine}</span>
+			</button>
+			<div class="block-body" id="page-body" data-open={openPage}>
+				<div class="block-inner page-inner">
+					<fieldset class="page-sizes">
+						<legend>Paper</legend>
+						{#each PAGE_CHOICES as choice (choice.value)}
+							<label class="page-size" class:is-chosen={page === choice.value}>
+								<input type="radio" name="type.page" value={choice.value} bind:group={page} />
+								<span
+									class="page-sheet"
+									aria-hidden="true"
+									style="aspect-ratio: {choice.width} / {choice.height}"
+								></span>
+								<span class="page-size-text">
+									<strong>{choice.label}</strong>
+									<small>{choice.width} × {choice.height} mm</small>
+								</span>
+							</label>
+						{/each}
+					</fieldset>
+					<div class="page-margins">
+						<p class="page-margins-head">Margins, in millimetres</p>
+						<div class="margin-row">
+							{#each PAGE_EDGES as edge (edge.key)}
+								<label class="margin-box">
+									<span>{edge.label}</span>
+									<input
+										type="number"
+										name="type.margin_mm.{edge.key}"
+										inputmode="numeric"
+										step="1"
+										aria-label="{edge.label} margin"
+										bind:value={margins[edge.key]}
+									/>
+								</label>
+							{/each}
+							<button
+								type="button"
+								class="linkish"
+								data-testid="page-margins-reset"
+								onclick={() => (margins = { ...DEFAULT_MARGINS })}>Default</button
+							>
+						</div>
+						<p class="page-note">
+							{contentBox
+								? `Every page sets type in ${contentBox}, between ${MARGIN_MIN_MM} and ${MARGIN_MAX_MM} mm of margin.`
+								: `Margins print from ${MARGIN_MIN_MM} to ${MARGIN_MAX_MM} mm.`}
+						</p>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
 	<section aria-label="Layout">
 		<!-- One sentence says what the whole paper will do, before any control
 		     (the study's `.outcome`). The region keeps the name `Layout` so the
@@ -862,7 +1010,8 @@
 						/>
 						<p class="hintrow" id="tags-hint-{section.key}">
 							Comma separated. Leave it empty and every source prints. Otherwise a source
-							prints only if it carries one of them.
+							prints only if it carries one of them — a word you put on it, or the kind it
+							carries, such as <i>article</i>.
 							{describeReach(coverage.sections[index])}
 						</p>
 						</div>
@@ -1356,6 +1505,156 @@
 		color: var(--pp-ink-3);
 		white-space: nowrap;
 	}
+	/* --- The page -------------------------------------------------------
+	   Two choices, drawn: the sheet at its true shape, and the band of margin
+	   that leaves the type. A reader picks a calmer page by seeing the box
+	   shrink, not by reading four numbers. */
+	.page-panel {
+		margin-bottom: 1rem;
+	}
+	.page-toggle {
+		width: 100%;
+	}
+	.page-inner {
+		display: grid;
+		gap: 0.9rem;
+		padding: 0.7rem 0.85rem 0.85rem;
+	}
+	.page-sizes {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.page-sizes legend,
+	.page-margins-head {
+		width: 100%;
+		margin: 0 0 0.15rem;
+		padding: 0;
+		font-family: var(--font-ui);
+		font-size: 0.625rem;
+		font-weight: 600;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		color: var(--pp-ink-3);
+	}
+	.page-size {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		padding: 0.4rem 0.7rem 0.4rem 0.45rem;
+		background: var(--pp-deep);
+		border: 1px solid var(--pp-edge-2);
+		cursor: pointer;
+		transition:
+			border-color 160ms ease,
+			box-shadow 160ms ease;
+	}
+	.page-size:hover {
+		border-color: var(--pp-edge);
+	}
+	.page-size.is-chosen {
+		border-color: var(--pp-mark);
+		box-shadow: inset 0 0 0 1px var(--pp-mark);
+	}
+	/* The radio covers its tile: the whole card is the target, the keyboard still
+	   reaches a real radio, and nothing is drawn twice. */
+	.page-size input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+	.page-size:focus-within {
+		outline: 2px solid var(--pp-mark);
+		outline-offset: 2px;
+	}
+	/* The sheet at its own shape, so A4 and Letter differ where they really do:
+	   in height. The hairline is the page edge; the tint is the margin. */
+	.page-sheet {
+		display: block;
+		height: 2.4rem;
+		/* A page with type on it at thumbnail scale: four hairlines read as a
+		   text block, where a solid tint read as a colour swatch. */
+		background:
+			linear-gradient(var(--pp-edge), var(--pp-edge)) 28% 30% / 44% 1px no-repeat,
+			linear-gradient(var(--pp-edge), var(--pp-edge)) 28% 46% / 44% 1px no-repeat,
+			linear-gradient(var(--pp-edge), var(--pp-edge)) 28% 62% / 34% 1px no-repeat,
+			linear-gradient(var(--pp-edge), var(--pp-edge)) 28% 78% / 44% 1px no-repeat,
+			var(--pp-paper);
+		border: 1px solid var(--pp-edge-2);
+		box-shadow: 0 1px 0 rgb(26 24 23 / 0.06);
+	}
+	.page-size.is-chosen .page-sheet {
+		border-color: var(--pp-mark);
+	}
+	.page-size-text {
+		display: grid;
+		line-height: 1.15;
+	}
+	.page-size-text strong {
+		font-family: var(--font-ui);
+		font-size: 0.8rem;
+		font-weight: 600;
+	}
+	.page-size-text small {
+		font-family: var(--font-body);
+		font-size: 0.7rem;
+		font-style: italic;
+		color: var(--pp-ink-3);
+	}
+	.margin-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: 0.45rem;
+	}
+	.margin-box {
+		display: grid;
+		gap: 0.1rem;
+		font-family: var(--font-ui);
+		font-size: 0.625rem;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--pp-ink-3);
+	}
+	.margin-box input {
+		width: 3.6rem;
+		padding: 0.22rem 0.35rem;
+		font-family: var(--font-body);
+		font-size: 0.85rem;
+		color: var(--pp-ink);
+		background: var(--pp-paper);
+		border: 1px solid var(--pp-edge-2);
+	}
+	.margin-box input:focus-visible {
+		outline: 2px solid var(--pp-mark);
+		outline-offset: 1px;
+	}
+	.linkish {
+		padding: 0.2rem 0.1rem;
+		font-family: var(--font-ui);
+		font-size: 0.7rem;
+		color: var(--pp-mark);
+		background: none;
+		border: 0;
+		border-bottom: 1px solid currentColor;
+		cursor: pointer;
+	}
+	.page-note {
+		margin: 0.45rem 0 0;
+		font-family: var(--font-body);
+		font-size: 0.78rem;
+		font-style: italic;
+		color: var(--pp-ink-3);
+	}
+
 	/* The block list is a band inside a section, not a second box. */
 	.blocks-head {
 		margin-top: 0.6rem;

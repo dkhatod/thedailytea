@@ -133,6 +133,98 @@ export const HEIGHT_CHOICES: { value: string; label: string; hint: string; share
 ];
 
 /** The looks whose entries are atomic, so a size can stop them (ADR-0044/0045). */
+/**
+ * The page a paper prints on: the size name, and four margins in millimetres.
+ *
+ * The names and the printable band are the composer's, not this file's:
+ * `PAGE_SIZES_MM`, `MARGIN_MIN_MM` and `MARGIN_MAX_MM` in
+ * `backend/app/composition/sheet.py`, and the defaults are the ones `Margins`
+ * carries. The API refuses a page outside them when the paper is saved, so these
+ * are the same bound restated — not a second opinion.
+ */
+export const MARGIN_MIN_MM = 10;
+export const MARGIN_MAX_MM = 40;
+
+export type PageMargins = { top: number; right: number; bottom: number; left: number };
+
+export type PageSettings = { page: string; margin_mm: PageMargins };
+
+export type PageChoice = {
+	value: string;
+	label: string;
+	/** The sheet in millimetres, so the surface can draw its true shape. */
+	width: number;
+	height: number;
+	hint: string;
+};
+
+export const PAGE_CHOICES: PageChoice[] = [
+	{ value: 'a4', label: 'A4', width: 210, height: 297, hint: 'The taller sheet' },
+	{ value: 'letter', label: 'US Letter', width: 216, height: 279, hint: 'The shorter sheet' }
+];
+
+/** The four edges, in the order they print around the page. */
+export const PAGE_EDGES: { key: keyof PageMargins; label: string }[] = [
+	{ key: 'top', label: 'Head' },
+	{ key: 'right', label: 'Right' },
+	{ key: 'bottom', label: 'Foot' },
+	{ key: 'left', label: 'Left' }
+];
+
+export const DEFAULT_MARGINS: PageMargins = { top: 18, right: 16, bottom: 10, left: 16 };
+
+/** The page as it is stored, with the composer's defaults filled in. */
+export function pageOf(layout: Layout): PageSettings {
+	const type = (layout.type ?? {}) as Record<string, unknown>;
+	const stored = (type.margin_mm ?? {}) as Partial<PageMargins>;
+	const fallback = PAGE_CHOICES[0]!.value;
+	return {
+		page: typeof type.page === 'string' ? type.page : fallback,
+		margin_mm: {
+			top: typeof stored.top === 'number' ? stored.top : DEFAULT_MARGINS.top,
+			right: typeof stored.right === 'number' ? stored.right : DEFAULT_MARGINS.right,
+			bottom: typeof stored.bottom === 'number' ? stored.bottom : DEFAULT_MARGINS.bottom,
+			left: typeof stored.left === 'number' ? stored.left : DEFAULT_MARGINS.left
+		}
+	};
+}
+
+/**
+ * Drop the keys schema 3 no longer reads, so a draft is exactly what a save
+ * writes (ADR-0046).
+ *
+ * `feed.types` is gone from the model: the validator refuses the key, a save
+ * already drops it, and the composer ignores it. A paper saved before that change
+ * still carries it, so anything that sends a layout — the preview most of all —
+ * has to strip it first. Otherwise the compose is refused for a key nobody reads
+ * and the pane says only "unavailable".
+ */
+export function composable(layout: Layout): Layout {
+	return {
+		...layout,
+		sections: layout.sections.map((section) => {
+			const clean: Section = { ...section };
+			delete clean.types;
+			// A `feed` that was there stays, even when empty: "no source named" is a
+			// rule the paper keeps, and dropping the key would rewrite the shape.
+			if (section.feed) {
+				const feed: Feed = { ...section.feed };
+				delete feed.types;
+				clean.feed = feed;
+			}
+			if (section.blocks) {
+				clean.blocks = section.blocks.map((block) => {
+					if (!block.selection) return { ...block };
+					const selection: BlockSelection = { ...block.selection };
+					delete selection.types;
+					return { ...block, selection };
+				});
+			}
+			return clean;
+		})
+	};
+}
+
 export const SIZED_LOOKS = new Set(['line', 'row', 'agenda', 'tile', 'contents']);
 
 const LOOK_VALUES = new Set(LOOK_CHOICES.map((choice) => choice.value));
@@ -150,6 +242,16 @@ export const KINDS: { value: string; label: string }[] = [
 	{ value: 'audio', label: 'Audio' },
 	{ value: 'event', label: 'Events' }
 ];
+
+/**
+ * The item kinds as tag words, for the field a reader types in.
+ *
+ * ADR-0046 removed the kind *filter* from the model and kept the kinds as a
+ * vocabulary: a source is seeded with the kind its plugin emits, and a section
+ * routes by that word like any other tag. This list is the suggestion, not a
+ * constraint — a reader may type anything.
+ */
+export const ITEM_KINDS = KINDS.map((kind) => kind.value);
 
 /** Read a form field that may be absent. */
 function text(data: FormData, name: string): string | null {
@@ -287,7 +389,60 @@ export function applyLayoutForm(stored: Layout, presets: Record<string, Layout>,
 		if (at < sections.length - 1 && section.pages === DYNAMIC) section.pages = 1;
 	});
 
-	return { ok: true, layout: { ...stored, sections } };
+	const page = readPage(stored, data);
+	if (!page.ok) return { ok: false, message: page.message };
+
+	// `composable` also clears a legacy `types` a block's selection still carries,
+	// which the parse above does not visit.
+	return { ok: true, layout: composable({ ...stored, sections, type: page.type as Record<string, unknown> }) };
+}
+
+/**
+ * The page fields, merged into the stored type spec.
+ *
+ * A field the form does not carry keeps the stored page: the surface hosts the
+ * same form as a page and as a dialog, and an older form must not reset a paper's
+ * page. A value the composer cannot print is refused here, before the save, so
+ * the reader reads one sentence instead of a refusal from the API.
+ */
+function readPage(
+	stored: Layout,
+	data: FormData
+): { ok: true; type: Record<string, unknown> } | { ok: false; message: string } {
+	const type = { ...((stored.type ?? {}) as Record<string, unknown>) };
+	const storedPage = pageOf(stored);
+
+	// A form that carries no page at all leaves the stored one exactly as it is:
+	// saving through a surface without these controls must not materialise the
+	// defaults into a sparse layout.
+	const carried = ['type.page', ...PAGE_EDGES.map(({ key }) => `type.margin_mm.${key}`)];
+	if (!carried.some((name) => data.has(name))) return { ok: true, type };
+
+	const chosen = text(data, 'type.page') ?? storedPage.page;
+	if (!PAGE_CHOICES.some((choice) => choice.value === chosen)) {
+		return { ok: false, message: 'Page: choose A4 or US Letter.' };
+	}
+
+	const margins = { ...storedPage.margin_mm };
+	for (const { key } of PAGE_EDGES) {
+		const raw = text(data, `type.margin_mm.${key}`);
+		if (raw === null) continue;
+		const value = Number(raw.trim());
+		if (
+			!raw.trim() ||
+			!Number.isInteger(value) ||
+			value < MARGIN_MIN_MM ||
+			value > MARGIN_MAX_MM
+		) {
+			return {
+				ok: false,
+				message: `Page: the ${key} margin must be ${MARGIN_MIN_MM} to ${MARGIN_MAX_MM} mm.`
+			};
+		}
+		margins[key] = value;
+	}
+
+	return { ok: true, type: { ...type, page: chosen, margin_mm: margins } };
 }
 
 /** A section's blocks, in the submitted order, merged by key. */

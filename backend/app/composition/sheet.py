@@ -70,6 +70,13 @@ PAGE_SIZES_MM: dict[str, tuple[int, int]] = {
     "letter": (216, 279),
 }
 
+#: The margins a page can print. Below the floor the foot rule and its label do
+#: not fit; above the ceiling an A4 page keeps 130 x 217 mm of type, which is
+#: still a page a reader recognises. The save path refuses the rest, so a client
+#: cannot blank a paper by asking for 300 mm margins.
+MARGIN_MIN_MM = 10
+MARGIN_MAX_MM = 40
+
 
 @dataclass(frozen=True, slots=True)
 class Margins:

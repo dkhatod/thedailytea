@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -34,11 +35,33 @@ from app.services.plugins import (
 
 RSS_PLUGIN = "rss"
 SUBSTACK_TAG = "substack"
-# A source starts with one tag that says where it came from, so a section can
-# filter by it before the reader has named a channel. Substack keeps its own
-# word; any other feed is a `feed`; a configured plugin is tagged with its id.
-# The reader can rename or drop it on the source, so none of these is reserved.
+# A source starts with tags that say where it came from and what it carries, so a
+# section can route to it before the reader has named a channel. Substack keeps
+# its own word; any other feed is a `feed`; a configured plugin is tagged with its
+# id. The reader can rename or drop any of them on the source, so none of these is
+# reserved.
 FEED_TAG = "feed"
+
+
+def kind_tags(produces: Sequence[str] | None) -> list[str]:
+    """The item kinds a plugin emits, as tags a section can route by.
+
+    A manifest declares `produces = ["article@1"]`; the part before the `@` is the
+    item kind, which is also the word the settings surface offers. ADR-0046
+    dropped the kind *filter* and kept the kinds as a vocabulary, so a source's
+    kind is a tag like any other and the composer needs no special case.
+    """
+    kinds: list[str] = []
+    for entry in produces or ():
+        kind = entry.split("@", 1)[0].strip()
+        if kind and kind not in kinds:
+            kinds.append(kind)
+    return kinds
+
+
+#: What an RSS or Atom feed carries. The plugin's own `produces` says the same;
+#: it is written here because following a feed never loads the manifest.
+RSS_KINDS = ["article"]
 
 # A channel is a reader-named word, not a taxonomy path. These bounds keep the
 # list readable in the editor and refuse a paste that is really a document.
@@ -182,7 +205,7 @@ async def add_substack(
         config={"url": substack.feed_url},
         name=name or substack.name,
         alias=alias or substack.alias,
-        tags=[SUBSTACK_TAG, *(normalize_channels(tags) if tags else [])],
+        tags=[SUBSTACK_TAG, *RSS_KINDS, *(normalize_channels(tags) if tags else [])],
         feed_url=substack.feed_url,
     )
 
@@ -209,7 +232,7 @@ async def add_feed(
         config={"url": feed.feed_url},
         name=feed.name,
         alias=feed.alias,
-        tags=normalize_channels(tags) if tags else [FEED_TAG],
+        tags=[*(normalize_channels(tags) if tags else [FEED_TAG]), *RSS_KINDS],
         feed_url=feed.feed_url,
     )
 
@@ -257,7 +280,10 @@ async def add_configured(
         config=stored,
         name=name,
         alias=alias,
-        tags=normalize_channels(tags) if tags else [plugin_id],
+        tags=[
+            *(normalize_channels(tags) if tags else [plugin_id]),
+            *kind_tags(manifest.get("produces")),
+        ],
         feed_url=None,
     )
 

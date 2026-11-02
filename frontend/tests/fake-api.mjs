@@ -42,6 +42,11 @@ export const LAYOUT_PROFILE = '00000000-0000-4000-8000-000000000004';
 export const TAGS_PROFILE = '00000000-0000-4000-8000-000000000005';
 /** A paper of its own for the outline spec (TASK-DK0104). */
 export const OUTLINE_PROFILE = '00000000-0000-4000-8000-000000000006';
+/** A paper of its own for the page-settings spec (TASK-DK0121). */
+export const PAGE_PROFILE = '00000000-0000-4000-8000-000000000007';
+/** A paper saved before ADR-0046: it still carries `feed.types`, which the
+ *  validator refuses and the preview must not send. */
+export const LEGACY_PROFILE = '00000000-0000-4000-8000-000000000008';
 
 // Separate mutable settings for enhanced and native form submissions.
 /** Sources the setup card created in this fake: the e2e asserts the create. */
@@ -115,6 +120,18 @@ const schedules = {
 		next_compose_at: '2026-10-13T11:00:00Z'
 	},
 	[TAGS_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[PAGE_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[LEGACY_PROFILE]: {
 		days: [1, 2, 3, 4, 5],
 		time: '07:00',
 		timezone: 'America/New_York',
@@ -275,6 +292,29 @@ const sources = {
 };
 
 /**
+ * The keys schema 3 no longer reads, reported the way the validator reports them
+ * (`docs/adr/0046-tags-replace-item-kinds.md`). `feed.types` is the only one a
+ * paper can still carry: it was in every preset before the filter was dropped.
+ */
+function deadKeys(layout) {
+	const out = [];
+	(layout.sections ?? []).forEach((section, index) => {
+		if (section && typeof section === 'object') {
+			if ('types' in section) out.push({ field: `sections[${index}].types`, code: 'unknown_key' });
+			if (section.feed && 'types' in section.feed) {
+				out.push({ field: `sections[${index}].feed.types`, code: 'unknown_key' });
+			}
+			(section.blocks ?? []).forEach((block, at) => {
+				if (block?.selection && 'types' in block.selection) {
+					out.push({ field: `sections[${index}].blocks[${at}].selection.types`, code: 'unknown_key' });
+				}
+			});
+		}
+	});
+	return out;
+}
+
+/**
  * Paper layouts (ADR-0038; TASK-DK0098). The page saves through the SvelteKit
  * action, which merges the form into the stored layout and PUTs it. This double
  * stores what is saved and refuses a section titled "taken" so a test can see
@@ -289,7 +329,9 @@ const paperLayout = () => ({
 			key: 'front',
 			title: 'Front Page',
 			pages: 1,
-			feed: { types: ['article'] },
+			// No `types`: ADR-0046 dropped the item-kind filter, and the validator
+			// refuses the key. The legacy paper below keeps it on purpose.
+			feed: {},
 			window: '7d',
 			rank: 'newest_first',
 			cap: 20,
@@ -302,7 +344,7 @@ const paperLayout = () => ({
 		{
 			key: 'latest',
 			title: 'Latest',
-			feed: { types: ['article'] },
+			feed: {},
 			window: '7d',
 			rank: 'newest_first',
 			cap: 20,
@@ -312,11 +354,26 @@ const paperLayout = () => ({
 			blocks: [
 				// The source card's look shortcut needs a block that names a source
 				// this fake can also open a settings card for (TASK-DK0094).
-				{ key: 'picks', selection: { aliases: ['Settings test source'], types: ['article'] }, max: 4 }
+				{ key: 'picks', selection: { aliases: ['Settings test source'] }, max: 4 }
 			]
 		}
 	]
 });
+/**
+ * A paper saved before ADR-0046 dropped the item-kind filter: the stored layout
+ * still carries `feed.types` and a block's `selection.types`. The real validator
+ * refuses that key and the composer ignores it, so this shape is what proves the
+ * preview strips it instead of answering 422.
+ */
+const legacyLayout = () => {
+	const layout = paperLayout();
+	layout.sections[0].feed = { ...layout.sections[0].feed, types: ['article'] };
+	layout.sections[1].blocks[0].selection = {
+		...layout.sections[1].blocks[0].selection,
+		types: ['article']
+	};
+	return layout;
+};
 const presets = { front_page: paperLayout() };
 const paperLayouts = {
 	[PROFILE]: paperLayout(),
@@ -324,7 +381,9 @@ const paperLayouts = {
 	[SAVE_PROFILE]: paperLayout(),
 	[LAYOUT_PROFILE]: paperLayout(),
 	[TAGS_PROFILE]: paperLayout(),
-	[OUTLINE_PROFILE]: paperLayout()
+	[OUTLINE_PROFILE]: paperLayout(),
+	[PAGE_PROFILE]: paperLayout(),
+	[LEGACY_PROFILE]: legacyLayout()
 };
 const paperSources = {
 	[SETTINGS_PROFILE]: [
@@ -554,7 +613,16 @@ const server = http.createServer(async (req, res) => {
 		const only = url.searchParams.get('profile');
 		const ids = only
 			? [only]
-			: [PROFILE, SETTINGS_PROFILE, SAVE_PROFILE, LAYOUT_PROFILE, TAGS_PROFILE, OUTLINE_PROFILE];
+			: [
+					PROFILE,
+					SETTINGS_PROFILE,
+					SAVE_PROFILE,
+					LAYOUT_PROFILE,
+					TAGS_PROFILE,
+					OUTLINE_PROFILE,
+					PAGE_PROFILE,
+					LEGACY_PROFILE
+				];
 		for (const id of ids) {
 			if (paperLayouts[id]) paperLayouts[id] = paperLayout();
 			// The schedule is settings too, and a spec that saves one must not
@@ -765,7 +833,7 @@ const server = http.createServer(async (req, res) => {
 	const paperSourceList = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
 	if (paperSourceList && paperSources[paperSourceList[1]]) return send(res, 200, paperSources[paperSourceList[1]]);
 	const anySources = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
-	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE].includes(anySources[1])) return send(res, 200,
+	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, LEGACY_PROFILE].includes(anySources[1])) return send(res, 200,
 		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })));
 	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [
 		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
@@ -906,6 +974,10 @@ const server = http.createServer(async (req, res) => {
 			if (!Array.isArray(sections) || sections.length === 0) {
 				return send(res, 422, { code: 'invalid_layout', errors: [{ field: 'sections', code: 'required' }] });
 			}
+			const dropped = deadKeys(body.layout);
+			if (dropped.length) {
+				return send(res, 422, { code: 'invalid_layout', errors: dropped });
+			}
 			if (sections.some((section) => section.title === 'taken')) {
 				return send(res, 422, {
 					code: 'invalid_layout',
@@ -921,6 +993,13 @@ const server = http.createServer(async (req, res) => {
 		const body = await readJson(req);
 		const draft = body && typeof body === 'object' ? body.layout : null;
 		if (!draft || !Array.isArray(draft.sections)) return send(res, 422, { code: 'invalid_layout' });
+		// The real API validates the draft before composing it, so a key the model
+		// dropped is refused here too: a preview that quietly accepted it would hide
+		// a draft the save path will reject.
+		const dropped = deadKeys(draft);
+		if (dropped.length) {
+			return send(res, 422, { code: 'invalid_layout', errors: dropped });
+		}
 		return send(res, 200, previewEdition(draft));
 	}
 	const detail = url.pathname.match(/^\/v1\/editions\/([^/]+)$/);

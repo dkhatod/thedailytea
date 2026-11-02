@@ -119,9 +119,12 @@ async def test_bulk_assign_adds_one_channel_to_many_sources(
     assert r.json() == {"updated": 2}
 
     tags = await _channels(api, paper)
-    assert tags[source_ids[0]] == ["Tech"]
-    assert tags[source_ids[1]] == ["Tech"]
-    assert tags[source_ids[2]] == []
+    # Each Substack still carries its seeded kind; the bulk edit adds to it.
+    assert tags[source_ids[0]] == ["article", "Tech"]
+    assert tags[source_ids[1]] == ["article", "Tech"]
+    # Untouched, so it still has only what it arrived with. `substack` is the
+    # paper's own marker and is not in this list; the kind is the reader's to keep.
+    assert tags[source_ids[2]] == ["article"]
 
 
 async def test_bulk_assign_keeps_what_a_source_already_had(

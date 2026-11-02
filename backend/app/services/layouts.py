@@ -31,7 +31,13 @@ from app.composition.looks import LOOK_NAMES
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA
 from app.composition.page_bounds import EDITION_PAGES_MAX
 from app.composition.pipeline import window_delta
-from app.composition.sheet import PAGE_SIZES_MM, Margins, PageGeometry
+from app.composition.sheet import (
+    MARGIN_MAX_MM,
+    MARGIN_MIN_MM,
+    PAGE_SIZES_MM,
+    Margins,
+    PageGeometry,
+)
 from app.composition.typography import FACE_FILES, TypeSpec
 from app.composition.widths import WIDTHS
 from app.core.errors import AppError
@@ -482,6 +488,10 @@ def _type_spec(value: object, errors: list[dict[str, str]]) -> None:
             and all(isinstance(v, int) and not isinstance(v, bool) for v in margins.values())
         )
         if not whole:
+            errors.append({"field": "type.margin_mm", "code": "bad_value"})
+        elif not all(MARGIN_MIN_MM <= v <= MARGIN_MAX_MM for v in margins.values()):
+            # A margin the page cannot hold is refused here, not at compose: a
+            # paper printed with no room for type has no page to draw.
             errors.append({"field": "type.margin_mm", "code": "bad_value"})
         else:
             try:

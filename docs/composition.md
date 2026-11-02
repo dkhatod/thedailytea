@@ -22,9 +22,15 @@ jobs carry a dedupe key per profile and slot.
 Per section, in layout order:
 
 1. **Feed match.** Sources = union of the section's `aliases` and `tags`; if
-   neither is given, all enabled linked sources. Then filter by `types` if
-   given. Candidates are the latest version of each item. Muted and disabled
-   sources are excluded.
+   neither is given, all enabled linked sources. Candidates are the latest
+   version of each item. Muted and disabled sources are excluded.
+
+   A tag is a word on a source (ADR-0046). Every new source is seeded with the
+   word for where it came from — `substack`, `feed`, or a plugin's id — and with
+   the kind its plugin emits (`article` for a feed, `event` for an events
+   plugin), so a section can route to articles without the reader naming
+   anything. The item-kind *filter* is gone: a kind is one more tag, and a
+   renderer that draws a video badly in a lead module is fixed in the renderer.
 2. **Window.** Apply the time window (`24h`, `7d`, `today`, and so on),
    measured from the item's **window clock** — never the fetch time. Versions
    are pruned and re-fetched, so a fetch-based clock would make an old, undated

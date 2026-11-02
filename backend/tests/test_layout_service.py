@@ -191,12 +191,29 @@ def test_a_schema_2_layout_is_refused_on_save() -> None:
         ({"size_px": 0}, "type"),
         ({"margin_mm": {"top": -1}}, "type.margin_mm"),
         ({"margin_mm": {"top": 10, "inset": 2}}, "type.margin_mm"),
+        # A margin the page cannot hold leaves no room for type, so the paper
+        # that saved it would print no page at all.
+        ({"margin_mm": {"top": 9, "right": 16, "bottom": 10, "left": 16}}, "type.margin_mm"),
+        ({"margin_mm": {"top": 18, "right": 41, "bottom": 10, "left": 16}}, "type.margin_mm"),
     ],
 )
 def test_the_frozen_type_must_print(type_spec: dict, field: str) -> None:
     layout = copy.deepcopy(DEFAULT_LAYOUT)
     layout["type"] = type_spec
     assert _errors(layout) == [{"field": field, "code": "bad_value"}]
+
+
+@pytest.mark.parametrize("margin", [10, 40])
+def test_a_margin_the_page_can_hold_is_accepted(margin: int) -> None:
+    """The floor and the ceiling are both printable, so a reader can reach them."""
+    layout = copy.deepcopy(DEFAULT_LAYOUT)
+    layout["type"] = {
+        "family": "source-serif-4",
+        "weight": 400,
+        "page": "a4",
+        "margin_mm": {"top": margin, "right": margin, "bottom": margin, "left": margin},
+    }
+    validate_layout(layout)
 
 
 def test_a_valid_type_spec_is_accepted() -> None:

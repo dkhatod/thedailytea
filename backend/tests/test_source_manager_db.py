@@ -236,15 +236,18 @@ async def test_a_new_source_carries_the_tag_of_where_it_came_from(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     """A section filters by tags, so a source needs one before the reader names
-    a channel. The default is where it came from, and the reader can drop it."""
+    a channel. The default is where it came from and what it carries, and the
+    reader can drop either."""
     await sign_up(api, users)
     await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     await api.post("/v1/sources/feed", json={"url": "https://hnrss.org/frontpage"})
     paper = (await api.get("/v1/profiles/default")).json()["id"]
     listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
     by_name = {s["name"]: s for s in listed}
-    assert by_name["demo"]["tags"] == ["substack"]
-    assert by_name["hnrss"]["tags"] == ["feed"]
+    # Where it came from, then the kind it carries (ADR-0046 kept kinds as a
+    # vocabulary; a source's kind is a tag, so a section routes by it).
+    assert by_name["demo"]["tags"] == ["substack", "article"]
+    assert by_name["hnrss"]["tags"] == ["feed", "article"]
 
     # The default is a channel like any other: the reader can replace it.
     feed_id = by_name["hnrss"]["id"]
@@ -259,8 +262,10 @@ async def test_tags_given_while_adding_replace_the_default(
 ) -> None:
     """The reader names the channel as they add, in the same breath as the link.
 
-    Names are trimmed and deduplicated as on the tags endpoint, and the default
-    is gone rather than kept beside them.
+    Names are trimmed and deduplicated as on the tags endpoint. Their words
+    replace the default *origin* tag rather than sitting beside it — but the kind
+    the plugin emits stays, because that is a fact about the source and it is what
+    routes a section to articles or events (ADR-0046 §3).
     """
     await sign_up(api, users)
     r = await api.post(
@@ -274,7 +279,7 @@ async def test_tags_given_while_adding_replace_the_default(
     assert r.status_code == 201, r.text
     paper = (await api.get("/v1/profiles/default")).json()["id"]
     listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
-    assert [s["tags"] for s in listed] == [["Tech"]]
+    assert [s["tags"] for s in listed] == [["Tech", "article"]]
 
     too_long = await api.post(
         "/v1/sources/feed",

@@ -23,6 +23,7 @@ from app.composition.layout import (
     BlockItem,
     PageGeometry,
     Section,
+    geometry_from_layout,
     item_text,
     place,
     solve,
@@ -89,6 +90,40 @@ def test_letter_is_shorter_than_a4() -> None:
     assert PageGeometry(page="letter").content_height_px < (
         PageGeometry(page="a4").content_height_px
     )
+
+
+def test_the_layout_s_margins_decide_how_much_type_a_page_holds() -> None:
+    """Compose reads the page from the layout, so the reader's margins move the type.
+
+    The save path refuses a margin outside the printable band; inside it, a wider
+    margin prints fewer rows on the same paper, which is what a reader asking for
+    a calmer page is asking for.
+    """
+    tight = geometry_from_layout({"type": {"page": "a4"}})
+    wide = geometry_from_layout(
+        {
+            "type": {
+                "page": "a4",
+                "margin_mm": {"top": 40, "right": 40, "bottom": 40, "left": 40},
+            }
+        }
+    )
+    assert wide.content_width_px < tight.content_width_px
+    assert wide.rows_per_page(SPEC.leading_px) < tight.rows_per_page(SPEC.leading_px)
+
+
+def test_a_layout_asking_for_nothing_printable_still_composes() -> None:
+    """A stored layout must never make composing fail, so a bad size falls back."""
+    geometry = geometry_from_layout(
+        {
+            "type": {
+                "page": "tabloid",
+                "margin_mm": {"top": 0, "right": 0, "bottom": 0, "left": 0},
+            }
+        }
+    )
+    assert geometry.page == "a4"
+    assert geometry.rows_per_page(SPEC.leading_px) > 0
 
 
 def test_an_unknown_page_size_is_rejected() -> None:

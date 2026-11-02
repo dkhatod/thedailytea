@@ -6,7 +6,11 @@ import {
 	WIDTH_CHOICES,
 	appearancesOf,
 	applyLayoutForm,
+	ITEM_KINDS,
+	KINDS,
+	composable,
 	describeLayoutFault,
+	pageOf,
 	setBlockLook,
 	splitTags,
 	type Layout
@@ -42,6 +46,9 @@ function form(entries: Record<string, string | string[]>): FormData {
 function stored(): Layout {
 	return {
 		...preset(),
+		// The paper's frozen type: the page fields sit inside it, so a save that
+		// touches the page must carry the face through.
+		type: { family: 'source-serif-4', weight: 400 },
 		sections: [
 			{
 				key: 'front',
@@ -96,6 +103,133 @@ describe('applyLayoutForm', () => {
 		expect(front.blocks?.map((block) => block.style)).toEqual(['lead', 'brief']);
 		expect(latest.feed).toEqual({});
 		expect(latest.pages).toBe('dynamic');
+	});
+
+	it('writes the page the reader chose, and keeps the rest of the type', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'sections.1.key': 'latest',
+				'sections.1.title': 'Latest',
+				'sections.1.pages': 'dynamic',
+				'type.page': 'letter',
+				'type.margin_mm.top': '22',
+				'type.margin_mm.right': '12',
+				'type.margin_mm.bottom': '10',
+				'type.margin_mm.left': '12'
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		expect(parsed.layout.type).toEqual({
+			family: 'source-serif-4',
+			weight: 400,
+			page: 'letter',
+			margin_mm: { top: 22, right: 12, bottom: 10, left: 12 }
+		});
+	});
+
+	it('keeps the stored page when the form does not carry one', () => {
+		// The dialog and any older form post sections only; a surface that does
+		// not offer the page must not reset it.
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({ 'sections.0.key': 'front', 'sections.0.title': 'Front', 'sections.0.pages': '1' })
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		expect(parsed.layout.type).toEqual(stored().type);
+	});
+
+	it('refuses a page the paper cannot print, naming the field', () => {
+		const size = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'type.page': 'tabloid'
+			})
+		);
+		expect(size).toEqual({ ok: false, message: 'Page: choose A4 or US Letter.' });
+
+		for (const [edge, value] of [
+			['top', '9'],
+			['right', '41'],
+			['bottom', ''],
+			['left', '1.5']
+		]) {
+			const margin = applyLayoutForm(
+				stored(),
+				presets,
+				form({
+					'sections.0.key': 'front',
+					'sections.0.title': 'Front',
+					'sections.0.pages': '1',
+					[`type.margin_mm.${edge}`]: value
+				})
+			);
+			expect(margin).toEqual({
+				ok: false,
+				message: `Page: the ${edge} margin must be 10 to 40 mm.`
+			});
+		}
+	});
+
+	it('offers the item kinds the composer knows, as tag words', () => {
+		// ADR-0046: a kind is a tag on a source, not a filter on a section. The
+		// field suggests exactly the kinds an item can be.
+		expect(ITEM_KINDS).toEqual(['article', 'video', 'audio', 'event']);
+		expect(ITEM_KINDS).toEqual(KINDS.map((kind) => kind.value));
+	});
+
+	it('drops the keys schema 3 no longer reads, at every level', () => {
+		// The shape a paper saved before ADR-0046 still has, and the reason the
+		// preview answered 422 with `unknown_key` for `sections[0].feed.types`.
+		const legacy: Layout = {
+			schema: 3,
+			name: 'Legacy',
+			types: ['article'],
+			sections: [
+				{
+					key: 'front',
+					title: 'Front',
+					pages: 1,
+					types: ['article'],
+					feed: { aliases: ['wire'], types: ['article', 'video'], tags: ['tech'] },
+					blocks: [
+						{ key: 'lead', style: 'lead', selection: { aliases: ['wire'], types: ['article'] } }
+					]
+				}
+			]
+		};
+
+		const clean = composable(legacy);
+		const [section] = clean.sections;
+		expect(section).not.toHaveProperty('types');
+		expect(section.feed).toEqual({ aliases: ['wire'], tags: ['tech'] });
+		expect(section.blocks?.[0]?.selection).toEqual({ aliases: ['wire'] });
+		// Nothing else moved, and the caller's layout is untouched.
+		expect(section.title).toBe('Front');
+		expect(section.blocks?.[0]?.style).toBe('lead');
+		expect(legacy.sections[0]?.feed?.types).toEqual(['article', 'video']);
+	});
+
+	it('reads the stored page with its defaults', () => {
+		expect(pageOf(stored())).toEqual({
+			page: 'a4',
+			margin_mm: { top: 18, right: 16, bottom: 10, left: 16 }
+		});
+		expect(pageOf({ schema: 3, name: 'x', sections: [], type: { page: 'letter' } })).toEqual({
+			page: 'letter',
+			margin_mm: { top: 18, right: 16, bottom: 10, left: 16 }
+		});
 	});
 
 	it('reads one tag field, splitting commas and dropping a case repeat', () => {

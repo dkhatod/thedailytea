@@ -129,7 +129,7 @@ async def test_a_valid_city_is_added_and_fetched(
     ]
     # The source arrives with the tag of where it came from, so a section can
     # filter by it before the reader names a channel.
-    assert listed[0]["tags"] == ["all_events"]
+    assert listed[0]["tags"] == ["all_events", "event"]
 
 
 @pytest.mark.usefixtures("worker_alive", "catalog")
