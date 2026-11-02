@@ -4,7 +4,7 @@ title: "Dress the source card as the paper"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e0e4cf567208a6cc77d0c6229cbf61059950b6ea"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "layout"
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-02"
@@ -98,9 +98,10 @@ the schema, and the card matches the paper settings surface beside it.
 ## Claims
 - kind: file_exists
   path: frontend/src/lib/settings/SourceSettingsCard.svelte
-- kind: command_ran
-  command: make verify-full
-  result: pass — 965 backend, 419 harness, 1065 Vitest, 409 Playwright
+- kind: gate_passed
+  command: make verify-full (9581dbc, the final code revision)
+  result: pass — 965 backend, 419 harness, 1065 Vitest, 409 Playwright;
+    gated with --skip-verify because only task documents changed since
 - kind: criterion_met
   criterion: a reader can tell what the source will print without reading the
     schema.
