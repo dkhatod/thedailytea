@@ -51,8 +51,12 @@ test('adds a section from the preset and gives the old last one a budget', async
 	await page.reload();
 	await expect(page.getByLabel('Section 3 title')).toHaveValue('The Wire');
 	// "Latest" stopped being last, so its growing budget became a fixed one.
-	await expect(page.getByLabel('Section 2 pages')).toHaveValue('1');
-	await expect(page.getByLabel('Section 3 pages')).toHaveValue('dynamic');
+	// The length is a segmented control, so the chosen stop is the checked radio.
+	// A collapsed section keeps its controls in the DOM, hidden, so the cards are
+	// queried by position rather than by role.
+	const sectionCards = page.getByTestId('section-card');
+	await expect(sectionCards.nth(1).locator('input[name="sections.1.pages"][value="1"]')).toBeChecked();
+	await expect(sectionCards.nth(2).locator('input[name="sections.2.pages"][value="dynamic"]')).toBeChecked();
 });
 
 test('reorders sections and saves the new order', async ({ page }) => {
@@ -95,12 +99,17 @@ test.describe('without JavaScript', () => {
 	test('still saves the choices the reader can make', async ({ page }) => {
 		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 		await page.getByLabel('Section 1 title').fill('The Front');
-		await page.getByLabel('Section 1 pages').selectOption('2');
+		await page
+			.getByRole('group', { name: 'Section 1 pages' })
+			.getByRole('radio', { name: '2', exact: true })
+			.check();
 		await page.getByRole('button', { name: 'Save' }).click();
 
 		await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 		await expect(page.getByLabel('Section 1 title')).toHaveValue('The Front');
-		await expect(page.getByLabel('Section 1 pages')).toHaveValue('2');
+		await expect(
+			page.getByRole('group', { name: 'Section 1 pages' }).getByRole('radio', { name: '2', exact: true })
+		).toBeChecked();
 	});
 });
 
@@ -108,14 +117,19 @@ test('a block takes a look and a width, and the paper keeps them', async ({ page
 	await page.goto(`/papers/${PROFILE}/settings`);
 	// The reader shapes a block: a story printed as a list, across half a page.
 	await page.getByLabel('Lead story look').selectOption('line');
-	await page.getByLabel('Lead story width').selectOption('half');
+	await page
+		.getByRole('group', { name: 'Lead story width' })
+		.getByRole('radio', { name: 'Half' })
+		.check();
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 
 	// A reload shows the choice in the controls, not the old defaults.
 	await page.reload();
 	await expect(page.getByLabel('Lead story look')).toHaveValue('line');
-	await expect(page.getByLabel('Lead story width')).toHaveValue('half');
+	await expect(
+		page.getByRole('group', { name: 'Lead story width' }).getByRole('radio', { name: 'Half' })
+	).toBeChecked();
 
 	// And the choice is what the composer will read on the next edition.
 	const stored = await request.get(`http://localhost:4180/v1/profiles/${PROFILE}/layout`, {

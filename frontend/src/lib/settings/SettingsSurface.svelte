@@ -163,7 +163,27 @@
 	});
 
 	// The same range the validator enforces and the design documents (1–24).
-	const PAGE_CHOICES = Array.from({ length: 24 }, (_, index) => index + 1);
+	/**
+	 * The page budget a reader can pick with one click. Four covers every paper
+	 * worth printing; a section that already carries more keeps its number as an
+	 * extra stop, so opening this page never silently shrinks a section.
+	 */
+	function pageChoices(section: Section, index: number): (number | string)[] {
+		const current = Number(pagesOf(section, index));
+		const picks: (number | string)[] = [1, 2, 3, 4];
+		if (Number.isFinite(current) && current > 4) picks.push(current);
+		if (index === sections.length - 1) picks.push(DYNAMIC);
+		return picks;
+	}
+
+	/** A look-back label, short enough to sit in a segmented control. */
+	function shortWindow(label: string): string {
+		const daily = /^(\d+)\s+hours?$/i.exec(label);
+		if (daily) return `${daily[1]}h`;
+		const days = /^(\d+)\s+days?$/i.exec(label);
+		if (days) return `${days[1]}d`;
+		return label;
+	}
 
 	function pagesOf(section: Section, index: number): string {
 		if (section.pages === DYNAMIC) return index === sections.length - 1 ? DYNAMIC : '1';
@@ -455,6 +475,21 @@
 		}
 	});
 
+	/**
+	 * The page each section opens on, from the preview the composer returned.
+	 * A section the draft no longer places has no page yet, so the row falls back
+	 * to its order rather than claiming a page the paper does not print.
+	 */
+	const pageOf = $derived.by(() => {
+		const found = new Map<string, string>();
+		const edition = preview.edition;
+		if (!edition) return found;
+		for (const page of placedPages(edition)) {
+			if (!found.has(page.sectionKey)) found.set(page.sectionKey, page.key);
+		}
+		return found;
+	});
+
 	/** The draft as the composer reads it: the whole layout, with this page's sections. */
 	function draftLayout() {
 		return { ...data.layout, sections };
@@ -669,6 +704,7 @@
 				{openKey}
 				sentence={(section, index) => summarizeSection(section, coverage.sections[index])}
 				printed={printedOf}
+				startsOn={(section) => pageOf.get(section.key) ?? null}
 				onopen={openSection}
 				onmove={(index, to) => move(sections, index, to)}
 				onremove={removeSection}
@@ -687,42 +723,42 @@
 						/>
 					</label>
 					<div class="props">
-						<label class="prop">
+						<div class="prop">
 							<span class="k">Length</span>
-							<select
-								class={inputClass}
-								name="sections.{index}.pages"
-								aria-label="Section {index + 1} pages"
-								onchange={(event) => setPages(section, event.currentTarget.value)}
-							>
-								{#each PAGE_CHOICES as count (count)}
-									<option value={count} selected={pagesOf(section, index) === String(count)}
-										>{count}</option
-									>
+							<fieldset class="seg" aria-label="Section {index + 1} pages">
+								{#each pageChoices(section, index) as choice (String(choice))}
+									<label class="seg-opt">
+										<input
+											type="radio"
+											name="sections.{index}.pages"
+											value={String(choice)}
+											checked={pagesOf(section, index) === String(choice)}
+											onchange={() => setPages(section, String(choice))}
+										/>
+										<span>{choice === DYNAMIC ? 'As needed' : choice}</span>
+									</label>
 								{/each}
-								{#if index === sections.length - 1}
-									<option value={DYNAMIC} selected={pagesOf(section, index) === DYNAMIC}
-										>As long as the items need</option
-									>
-								{/if}
-							</select>
-						</label>
+							</fieldset>
+						</div>
 
-						<label class="prop">
+						<div class="prop">
 							<span class="k">Look back</span>
-							<select
-								class={inputClass}
-								name="sections.{index}.window"
-								aria-label="Section {index + 1} look back"
-								onchange={(event) => (section.window = event.currentTarget.value)}
-							>
+							<fieldset class="seg" aria-label="Section {index + 1} look back">
 								{#each windowChoices(section) as one (one.value)}
-									<option value={one.value} selected={section.window === one.value}
-										>{one.label}</option
-									>
+									<label class="seg-opt">
+										<input
+											type="radio"
+											name="sections.{index}.window"
+											value={one.value}
+											checked={section.window === one.value}
+											onchange={() => (section.window = one.value)}
+											title={one.label}
+										/>
+										<span>{shortWindow(one.label)}</span>
+									</label>
 								{/each}
-							</select>
-						</label>
+							</fieldset>
+						</div>
 					</div>
 
 					<fieldset class="prop flat tagrow">
@@ -878,41 +914,43 @@
 													{/each}
 												</select>
 											</label>
-											<label class="prop">
+											<div class="prop">
 												<span class="k">Width</span>
-												<select
-													name="sections.{index}.blocks.{at}.width"
-													value={block.width ?? 'auto'}
-													onchange={(event) => (block.width = event.currentTarget.value)}
-													class="border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
-													title={WIDTH_CHOICES.find(
-														(choice) => choice.value === (block.width ?? 'auto')
-													)?.hint}
-													aria-label="{blockTitle(block)} width"
-												>
+												<fieldset class="seg" aria-label="{blockTitle(block)} width">
 													{#each WIDTH_CHOICES as choice (choice.value)}
-														<option value={choice.value}>{choice.label}</option>
+														<label class="seg-opt">
+															<input
+																type="radio"
+																name="sections.{index}.blocks.{at}.width"
+																value={choice.value}
+																checked={(block.width ?? 'auto') === choice.value}
+																onchange={() => (block.width = choice.value)}
+																title={choice.hint}
+															/>
+															<span>{choice.label}</span>
+														</label>
 													{/each}
-												</select>
-											</label>
+												</fieldset>
+											</div>
 											{#if SIZED_LOOKS.has(block.look ?? '')}
-												<label class="prop">
-													Size
-													<select
-														name="sections.{index}.blocks.{at}.height"
-														value={block.height ?? 'auto'}
-														onchange={(event) => (block.height = event.currentTarget.value)}
-														class="border border-(--pp-edge-2) bg-(--pp-paper) px-1.5 py-1"
-														title={HEIGHT_CHOICES.find(
-															(choice) => choice.value === (block.height ?? 'auto')
-														)?.hint}
-														aria-label="{blockTitle(block)} size"
-													>
+												<div class="prop">
+													<span class="k">Size</span>
+													<fieldset class="seg" aria-label="{blockTitle(block)} size">
 														{#each HEIGHT_CHOICES as choice (choice.value)}
-															<option value={choice.value}>{choice.label}</option>
+															<label class="seg-opt">
+																<input
+																	type="radio"
+																	name="sections.{index}.blocks.{at}.height"
+																	value={choice.value}
+																	checked={(block.height ?? 'auto') === choice.value}
+																	onchange={() => (block.height = choice.value)}
+																	title={choice.hint}
+																/>
+																<span>{choice.label}</span>
+															</label>
 														{/each}
-													</select>
-												</label>
+													</fieldset>
+												</div>
 											{/if}
 											<label class="prop">
 												<span class="k"
@@ -1305,7 +1343,71 @@
 	/* The study's segmented control: a rule-boxed group, never a pill. */
 	.seg {
 		display: inline-flex;
+		flex-wrap: wrap;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
 		border: 1px solid var(--pp-edge-2);
+	}
+	/* A segmented choice is a radio with the input drawn as the chosen box: it
+	   keeps the form working without JavaScript, which the study's buttons do
+	   not. */
+	.seg-opt {
+		position: relative;
+		display: inline-flex;
+		min-width: 0;
+	}
+	.seg-opt input {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		opacity: 0;
+	}
+	.seg-opt > span {
+		display: inline-flex;
+		align-items: center;
+		min-height: 28px;
+		padding: 0 0.45rem;
+		border-left: 1px solid var(--pp-edge-2);
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		white-space: nowrap;
+		color: var(--pp-ink-3);
+		cursor: pointer;
+	}
+	.seg-opt:first-child > span {
+		border-left: 0;
+	}
+	.seg-opt:hover > span {
+		background: color-mix(in srgb, var(--pp-coffee) 7%, transparent);
+	}
+	.seg-opt input:checked + span {
+		background: var(--pp-coffee);
+		color: var(--pp-paper);
+	}
+	.seg-opt input:focus-visible + span {
+		outline: 2px solid var(--pp-coffee);
+		outline-offset: -2px;
+	}
+	/* A row whose control is a group lets the group fall under the name when the
+	   column is too narrow to hold both. */
+	.prop {
+		flex-wrap: wrap;
+	}
+	/* The group takes the room it is given and wraps its own stops, rather than
+	   pushing its last stop past the card's rule. */
+	.prop > .seg {
+		/* Hug the stops; shrink only when the row cannot hold them, then let the
+		   stops wrap inside the group. Growing would draw an empty box. */
+		flex: 0 1 auto;
+		width: fit-content;
+		max-width: 100%;
+		box-sizing: border-box;
+		justify-content: flex-end;
 	}
 	.seg button {
 		min-height: 28px;
@@ -1403,9 +1505,11 @@
 		margin: 0;
 		accent-color: var(--pp-coffee);
 	}
-	/* The archive switch sits at the row's end, after its own explanation. */
+	/* The archive switch sits at the row's end, after its own explanation, and
+	   never drops to a line of its own below it. */
 	.prop.archive {
 		align-items: flex-start;
+		flex-wrap: nowrap;
 	}
 	.prop.archive > span {
 		flex: 1 1 auto;

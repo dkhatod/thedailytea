@@ -101,6 +101,21 @@ the study recognises the page.
   3. `Tags`, `Sources` and `What prints` were still prose blocks with stacked
      inputs. They are now one ruled row each: chips and a tag field, a sources
      summary, four inline kind boxes, each with a single italic hint line.
+- 2026-11-02: Owner asked to follow the study fully ("still like the ui of the
+  mockup the best; if we need to pivot to that style go ahead"), so the
+  dropdowns are gone: Length, Look back, Size and Width are the study's
+  segmented controls. They are radios drawn as the study's stops, not buttons,
+  so each still submits without JavaScript. Length offers 1-4 plus "As needed"
+  on the last section, and a section already set above 4 keeps its number as an
+  extra stop, so opening this page never shrinks a section.
+- 2026-11-02: The outline row now wears the page a section opens on ("A1"), read
+  from the preview's own placements; a section the draft no longer places falls
+  back to its order rather than naming a page the paper does not print.
+- 2026-11-02: Rendered both 1440px and 760px and fixed what the render showed:
+  the segmented groups drew an empty stretched box (they now hug their stops and
+  shrink only when the row cannot hold them), the card's editor had no right
+  padding so every group sat flush on its rule, and the archive switch dropped
+  below its own explanation instead of ending the row.
 - 2026-11-02: Not ported, with reasons: the small-screen "What to show" switch
   (stacking keeps a control next to its consequence; a switch hides one), and
   the "Advanced" details panel (the only advanced entry is Reset to the preset,
@@ -131,6 +146,10 @@ the study recognises the page.
   criterion: A reader who has seen the study recognises the page.
   evidence: nameplate header, narrow outline, ruled prop rows, pane head with a
     view switch, and no rounded corners left on this surface.
+- kind: criterion_met
+  criterion: A control reads as a stop, not a dropdown.
+  evidence: Length, Look back, Size and Width are segmented radio groups; the
+    chosen stop is filled, and each still submits without JavaScript.
 - kind: criterion_met
   criterion: The behaviour behind the layout is unchanged.
   evidence: all five settings e2e files pass with the same accessible names,

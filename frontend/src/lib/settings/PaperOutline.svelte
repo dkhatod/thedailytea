@@ -18,6 +18,12 @@
 		sentence: (section: Section, index: number) => string;
 		/** How many items the preview drew for this section, when it drew any. */
 		printed?: (section: Section) => number | null;
+		/**
+		 * The page this section opens on ("A1"), when the preview knows it. The
+		 * study's row wears the page letter, because that is what a reader looks
+		 * for when the paper says "continued on B1".
+		 */
+		startsOn?: (section: Section) => string | null;
 		/** The controls for an open section. */
 		editor: Snippet<[Section, number]>;
 		onopen: (key: string | null) => void;
@@ -30,6 +36,7 @@
 		openKey,
 		sentence,
 		printed,
+		startsOn,
 		editor,
 		onopen,
 		onmove,
@@ -41,9 +48,14 @@
 	{#each sections as section, index (section.key)}
 		{@const open = openKey === section.key}
 		{@const drawn = printed?.(section) ?? null}
+		{@const letter = startsOn?.(section) ?? null}
 		<li class="row" data-testid="section-card" data-open={open} aria-current={open ? 'true' : undefined}>
 			<div class="row-head">
-				<span class="ordinal" aria-hidden="true">{index + 1}</span>
+				{#if letter}
+					<span class="page" aria-hidden="true">{letter}</span>
+				{:else}
+					<span class="ordinal" aria-hidden="true">{index + 1}</span>
+				{/if}
 				<button
 					type="button"
 					class="open"
@@ -117,6 +129,15 @@
 		letter-spacing: 0.14em;
 		color: var(--pp-ink-3);
 		min-width: 1.2rem;
+	}
+	/* The page a section opens on, in the study's accent. */
+	.page {
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		color: var(--pp-coffee);
+		min-width: 1.5rem;
 	}
 	.open {
 		flex: 1;
@@ -193,8 +214,10 @@
 		outline: 2px solid var(--pp-coffee);
 		outline-offset: 2px;
 	}
+	/* The controls are indented to the section's name, and they stop short of the
+	   card's rule: a segmented group pinned to the edge reads as clipped. */
 	.editor {
-		padding: 0.25rem 0 1rem 1.8rem;
+		padding: 0.25rem 1rem 1rem 1.8rem;
 	}
 	.editor[hidden] {
 		display: none;
