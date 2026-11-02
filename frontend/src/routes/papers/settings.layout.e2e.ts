@@ -6,14 +6,15 @@ import { expect, test } from '@playwright/test';
  * proved in `backend/tests/test_layout_service.py`; this file proves the page,
  * the merge and the save path a reader actually uses.
  */
-const PROFILE = '00000000-0000-4000-8000-000000000001';
-const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000002';
+// A paper this file owns, so a parallel spec's reset cannot land mid-save.
+const PROFILE = '00000000-0000-4000-8000-000000000004';
+const SETTINGS_PROFILE = PROFILE;
 
 test.beforeEach(async ({ context, request }) => {
 	// Each case starts from the preset: the double stores what is saved. This
 	// reset is scoped to layouts, because the shared one also clears the
 	// onboarding job counter that another spec is polling.
-	await request.post('http://localhost:4180/__layout-reset', {
+	await request.post(`http://localhost:4180/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
 	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
@@ -44,8 +45,8 @@ test('adds a section from the preset and gives the old last one a budget', async
 	// starts folded (TASK-DK0102).
 	await page.getByText('Individual sources').last().click();
 	await page.getByRole('checkbox', { name: 'New River Dispatch' }).last().check();
-	await page.getByRole('button', { name: 'Save layout' }).click();
-	await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 
 	await page.reload();
 	await expect(page.getByLabel('Section 3 title')).toHaveValue('The Wire');
@@ -57,8 +58,8 @@ test('adds a section from the preset and gives the old last one a budget', async
 test('reorders sections and saves the new order', async ({ page }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 	await page.getByRole('button', { name: 'Move Latest up' }).click();
-	await page.getByRole('button', { name: 'Save layout' }).click();
-	await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 
 	await page.reload();
 	await expect(page.getByLabel('Section 1 title')).toHaveValue('Latest');
@@ -68,7 +69,7 @@ test('reorders sections and saves the new order', async ({ page }) => {
 test('names the field when the API refuses the save', async ({ page }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 	await page.getByLabel('Section 1 title').fill('taken');
-	await page.getByRole('button', { name: 'Save layout' }).click();
+	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('alert')).toHaveText(
 		'Section 1: Pages must be a whole number in range.'
 	);
@@ -79,7 +80,12 @@ test('resets to the preset', async ({ page }) => {
 	await page.getByRole('button', { name: 'Add a section' }).click();
 	await expect(cards(page)).toHaveCount(3);
 	await page.getByRole('button', { name: 'Reset to the Front page preset' }).click();
-	await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
+	// It asks once, and names what it will replace.
+	await expect(page.getByTestId('reset-dialog')).toContainText(
+		'This replaces 3 sections and 4 blocks with the Front page preset.'
+	);
+	await page.getByRole('button', { name: 'Replace layout' }).click();
+	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 	await expect(cards(page)).toHaveCount(2);
 });
 
@@ -90,9 +96,9 @@ test.describe('without JavaScript', () => {
 		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 		await page.getByLabel('Section 1 title').fill('The Front');
 		await page.getByLabel('Section 1 pages').selectOption('2');
-		await page.getByRole('button', { name: 'Save layout' }).click();
+		await page.getByRole('button', { name: 'Save' }).click();
 
-		await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
+		await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 		await expect(page.getByLabel('Section 1 title')).toHaveValue('The Front');
 		await expect(page.getByLabel('Section 1 pages')).toHaveValue('2');
 	});
@@ -103,8 +109,8 @@ test('a block takes a look and a width, and the paper keeps them', async ({ page
 	// The reader shapes a block: a story printed as a list, across half a page.
 	await page.getByLabel('Lead story look').selectOption('line');
 	await page.getByLabel('Lead story width').selectOption('half');
-	await page.getByRole('button', { name: 'Save layout' }).click();
-	await expect(page.getByText('Layout saved. It applies to the next edition.')).toBeVisible();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 
 	// A reload shows the choice in the controls, not the old defaults.
 	await page.reload();

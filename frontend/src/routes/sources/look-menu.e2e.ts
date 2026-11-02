@@ -22,7 +22,7 @@ async function open(page: Page) {
 
 test.beforeEach(async ({ request }) => {
 	// The double remembers a saved layout, so each case starts from the preset.
-	await request.post('http://localhost:4180/__layout-reset', {
+	await request.post(`http://localhost:4180/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
 });

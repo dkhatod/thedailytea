@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { beforeNavigate } from '$app/navigation';
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { buttonClass, inputClass, labelClass } from '#lib';
@@ -24,27 +25,85 @@
 
 	let { data, form }: PageProps = $props();
 	let saving = $state(false);
-	let savingLayout = $state(false);
 	let resetting = $state(false);
 
 	const schedule = $derived(data.schedule);
-	const chosen = $derived(new Set(schedule.days));
+	const timezone = $derived(schedule.timezone);
 
-	// The draft the reader edits. The server merges it into the stored layout on
-	// save, so a control this page does not offer is carried through untouched.
-	// The draft starts from the saved paper once; `reloadDraft` re-reads it after
-	// a save. `untrack` says that capture is intended, not a stale read.
+	// The draft the reader edits (TASK-DK0108). It is the single truth the page
+	// draws from, so a Discard is one assignment and a dirty state is a
+	// comparison, not a per-keystroke flag. It starts from the saved paper once;
+	// `reloadDraft` re-reads it after a save.
+	let days = $state<number[]>(untrack(() => [...schedule.days]));
+	let time = $state(untrack(() => schedule.time));
+	const chosen = $derived(new Set(days));
+
+	// The server merges the draft into the stored layout on save, so a control
+	// this page does not offer is carried through untouched. `untrack` says that
+	// starting from the saved copy is intended, not a stale read.
 	let sections = $state<Section[]>(untrack(() => structuredClone(data.layout.sections)));
 
-	const saved = $derived(form && 'saved' in form ? String(form.saved) : null);
-	// One `form` object serves both cards, so each message names its action.
+	// One save serves the whole page (TASK-DK0108), so one message does too.
 	const failed = $derived(form && 'action' in form ? String(form.action) : null);
 	const message = $derived(form && 'message' in form ? String(form.message) : null);
 
-	/** Re-read the draft from the saved paper (after a save or a reset). */
+	/** Re-read the whole draft from the saved paper (after a save). */
 	function reloadDraft() {
 		sections = structuredClone(data.layout.sections);
+		days = [...data.schedule.days];
+		time = data.schedule.time;
 	}
+
+	/** Re-read only the layout. A Reset replaces the layout, not the schedule. */
+	function reloadLayoutDraft() {
+		sections = structuredClone(data.layout.sections);
+	}
+
+	/** The saved copy, serialized once: the base every comparison uses. */
+	const savedLayout = $derived(JSON.stringify(data.layout.sections));
+	const savedSchedule = $derived(
+		JSON.stringify({ days: [...data.schedule.days].sort(), time: data.schedule.time })
+	);
+
+	const layoutDirty = $derived(JSON.stringify(sections) !== savedLayout);
+	const scheduleDirty = $derived(
+		JSON.stringify({ days: [...days].sort(), time }) !== savedSchedule
+	);
+	const dirty = $derived(layoutDirty || scheduleDirty);
+
+	/** How many things are unsaved: the schedule, plus each changed section. */
+	const changeCount = $derived.by(() => {
+		const before = new Map(
+			data.layout.sections.map((one) => [one.key, JSON.stringify(one)])
+		);
+		const changedSections = sections.filter(
+			(one) => before.get(one.key) !== JSON.stringify(one)
+		).length;
+		const removed = [...before.keys()].filter(
+			(key) => !sections.some((one) => one.key === key)
+		).length;
+		return changedSections + removed + (scheduleDirty ? 1 : 0);
+	});
+
+	/** Back to the last saved paper. */
+	function discard() {
+		reloadDraft();
+	}
+
+	// A refresh, a closed tab and a link out all warn while a draft is unsaved.
+	$effect(() => {
+		if (!dirty) return;
+		const warn = (event: BeforeUnloadEvent) => {
+			event.preventDefault();
+			event.returnValue = '';
+		};
+		addEventListener('beforeunload', warn);
+		return () => removeEventListener('beforeunload', warn);
+	});
+	beforeNavigate(({ cancel }) => {
+		if (!dirty) return;
+		if (!confirm('You have unsaved changes to this paper. Leave without saving?')) cancel();
+	});
 
 	// The same range the validator enforces and the design documents (1–24).
 	const PAGE_CHOICES = Array.from({ length: 24 }, (_, index) => index + 1);
@@ -172,10 +231,47 @@
 		return section.blocks ?? [];
 	}
 
-	function onLayoutSaved(result: { type: string }) {
-		savingLayout = false;
+	function onSaved(result: { type: string }) {
+		saving = false;
+		// A full save re-reads the draft from the server. A refusal leaves the
+		// reader's edits where they are, so a wrong field can be corrected.
 		if (result.type === 'success') reloadDraft();
 	}
+
+	/** A page budget is a number or `DYNAMIC`, never the string a select gives. */
+	function setPages(section: Section, raw: string) {
+		section.pages = raw === DYNAMIC ? DYNAMIC : Number(raw);
+	}
+
+	function toggleDay(iso: number, on: boolean) {
+		days = on ? [...days, iso].sort((a, b) => a - b) : days.filter((one) => one !== iso);
+	}
+
+	function toggleKind(section: Section, kind: string, on: boolean) {
+		const current = new Set(kindsOf(section));
+		on ? current.add(kind) : current.delete(kind);
+		section.feed = { ...(section.feed ?? {}), types: [...current] };
+	}
+
+	function toggleSource(section: Section, alias: string, on: boolean) {
+		const current = new Set(section.feed?.aliases ?? []);
+		on ? current.add(alias) : current.delete(alias);
+		section.feed = { ...(section.feed ?? {}), aliases: [...current] };
+	}
+
+	/** What the dirty bar says, in the reader's words. */
+	const saveHint = $derived(
+		dirty
+			? `${changeCount} unsaved ${changeCount === 1 ? 'change' : 'changes'} · applies to the next edition`
+			: schedule.next_compose_at
+				? `Saved · applies to the edition on ${formatNextEdition(schedule.next_compose_at, timezone)}`
+				: 'Saved · no edition is scheduled yet'
+	);
+
+	// Reset asks once, and names what it replaces (TASK-DK0108).
+	let resetDialog = $state<HTMLDialogElement | null>(null);
+	const sectionCount = $derived(sections.length);
+	const blockTotal = $derived(sections.reduce((sum, one) => sum + blocksOf(one).length, 0));
 </script>
 
 <svelte:head>
@@ -189,7 +285,20 @@
 
 	<p class="mt-4 text-sm"><a href="/home" class="underline">← Back to your paper</a></p>
 
-	<section aria-labelledby="schedule" class="mt-6">
+	<form
+		method="POST"
+		action="?/save"
+		class="mt-6"
+		data-testid="settings-form"
+		use:enhance={() => {
+			saving = true;
+			return async ({ result, update }) => {
+				await update({ reset: false });
+				onSaved(result);
+			};
+		}}
+	>
+	<section aria-labelledby="schedule" class="mt-2">
 		<h2 id="schedule" class="settings-h2 pb-1">Schedule</h2>
 
 		<p role="status" class="mt-3 text-base" data-testid="next-edition">
@@ -200,23 +309,11 @@
 			{/if}
 		</p>
 		<p class="mt-1 text-sm text-(--pp-ink-2)">
-			{summarizeDays(schedule.days)} at {schedule.time}, {schedule.timezone} time. A new edition is
-			waiting the next time you visit after it is made.
+			{summarizeDays(days)} at {time}, {timezone} time. A new edition is waiting the next time you
+			visit after it is made.
 		</p>
 
-		<form
-			method="POST"
-			action="?/schedule"
-			class="mt-4 flex flex-col gap-4"
-			use:enhance={() => {
-				saving = true;
-				return async ({ update }) => {
-					// Keep the user's edits on failure; reload the server data on success.
-					await update({ reset: false });
-					saving = false;
-				};
-			}}
-		>
+		<div class="mt-4 flex flex-col gap-4">
 			<fieldset>
 				<legend class="text-sm font-semibold">Days</legend>
 				<div class="mt-1.5 flex flex-wrap gap-2">
@@ -229,6 +326,7 @@
 								name="day"
 								value={day.iso}
 								checked={chosen.has(day.iso)}
+								onchange={(event) => toggleDay(day.iso, event.currentTarget.checked)}
 								class="accent-(--pp-coffee)"
 							/>
 							<abbr title={day.long} class="no-underline">{day.short}</abbr>
@@ -238,20 +336,17 @@
 			</fieldset>
 
 			<label class="flex max-w-48 flex-col gap-1.5 text-sm font-semibold">
-				Time ({schedule.timezone})
-				<input type="time" name="time" required value={schedule.time} step="60" class={inputClass} />
+				Time ({timezone})
+				<input
+					type="time"
+					name="time"
+					required
+					bind:value={time}
+					step="60"
+					class={inputClass}
+				/>
 			</label>
-
-			<div class="max-w-48">
-				<button disabled={saving} class={buttonClass}>Save schedule</button>
-			</div>
-
-			{#if failed === 'schedule'}
-				<p role="alert" class="text-sm text-(--pp-red)">{message}</p>
-			{:else if saved === 'schedule'}
-				<p role="status" class="text-sm text-(--pp-ink-2)">Schedule saved.</p>
-			{/if}
-		</form>
+		</div>
 	</section>
 
 	<datalist id="paper-tags">
@@ -279,19 +374,7 @@
 			{/if}
 		</p>
 
-		<form
-			method="POST"
-			action="?/layout"
-			class="mt-4 flex flex-col gap-5"
-			data-testid="layout-form"
-			use:enhance={() => {
-				savingLayout = true;
-				return async ({ result, update }) => {
-					await update({ reset: false });
-					onLayoutSaved(result);
-				};
-			}}
-		>
+		<div class="mt-4 flex flex-col gap-5" data-testid="layout-form">
 			{#each sections as section, index (section.key)}
 				<article class="settings-section p-4" data-testid="section-card">
 					<input type="hidden" name="sections.{index}.key" value={section.key} />
@@ -302,7 +385,7 @@
 							<input
 								class={inputClass}
 								name="sections.{index}.title"
-								value={section.title}
+								bind:value={section.title}
 								required
 								maxlength="60"
 								aria-label="Section {index + 1} title"
@@ -344,6 +427,7 @@
 								class={inputClass}
 								name="sections.{index}.pages"
 								aria-label="Section {index + 1} pages"
+								onchange={(event) => setPages(section, event.currentTarget.value)}
 							>
 								{#each PAGE_CHOICES as count (count)}
 									<option value={count} selected={pagesOf(section, index) === String(count)}
@@ -364,6 +448,7 @@
 								class={inputClass}
 								name="sections.{index}.window"
 								aria-label="Section {index + 1} look back"
+								onchange={(event) => (section.window = event.currentTarget.value)}
 							>
 								{#each windowChoices(section) as one (one.value)}
 									<option value={one.value} selected={section.window === one.value}
@@ -432,6 +517,8 @@
 										name="sections.{index}.sources"
 										value={source.alias}
 										checked={section.feed?.aliases?.includes(source.alias) ?? false}
+										onchange={(event) =>
+											toggleSource(section, source.alias, event.currentTarget.checked)}
 										class="accent-(--pp-coffee)"
 									/>
 									{source.name}
@@ -458,6 +545,8 @@
 										name="sections.{index}.types"
 										value={kind.value}
 										checked={kindsOf(section).includes(kind.value)}
+										onchange={(event) =>
+											toggleKind(section, kind.value, event.currentTarget.checked)}
 										class="accent-(--pp-coffee)"
 									/>
 									{kind.label}
@@ -550,7 +639,8 @@
 											<input
 												type="checkbox"
 												name="sections.{index}.blocks.{at}.allow_archive"
-												checked={block.allow_archive ?? false}
+												onchange={(event) =>
+													(block.allow_archive = event.currentTarget.checked)}
 												class="mt-0.5 accent-(--pp-coffee)"
 												aria-describedby="archive-rule-{section.key}-{block.key}"
 											/>
@@ -572,43 +662,83 @@
 				</article>
 			{/each}
 
-			<div class="flex flex-wrap items-center gap-3">
+			<div class="mt-2 flex flex-wrap items-center gap-3">
 				<button
 					type="button"
-					class="rounded-md border-2 border-(--pp-coffee) px-3 py-2 font-ui text-[11px] font-semibold tracking-[0.18em] uppercase"
+					class="add-section rounded-md border-2 border-(--pp-coffee) px-3 py-2 font-ui text-[11px] font-semibold tracking-[0.18em] uppercase"
 					onclick={addSection}>Add a section</button
 				>
-				<div class="w-48">
-					<button disabled={savingLayout} class={buttonClass}>Save layout</button>
-				</div>
+				<button
+					type="button"
+					class="reset-link text-sm text-(--pp-ink-2) underline decoration-(--pp-edge-2) underline-offset-4"
+					onclick={() => resetDialog?.showModal()}>Reset to the Front page preset</button
+				>
 			</div>
+		</div>
+	</section>
 
-			{#if failed === 'layout'}
-				<p role="alert" class="text-sm text-(--pp-red)">{message}</p>
-			{:else if saved === 'layout'}
-				<p role="status" class="text-sm text-(--pp-ink-2)">Layout saved. It applies to the next edition.</p>
-			{/if}
-		</form>
+		{#if failed === 'save'}
+			<p role="alert" class="mt-3 text-sm text-(--pp-red)">{message}</p>
+		{/if}
 
+		<!-- One save, one dirty state (TASK-DK0108). Sticky so it is in reach on
+		     a page that can run to 24 sections. -->
+		<div class="save-bar" data-testid="save-bar">
+			<p class="save-hint" role="status" data-testid="save-hint" data-dirty={dirty}>
+				{#if dirty}
+					<strong>{saveHint}</strong>
+				{:else}
+					{saveHint}
+				{/if}
+			</p>
+			<div class="save-actions">
+				{#if dirty}
+					<button type="button" class="discard" onclick={discard}>Discard</button>
+				{/if}
+				<!-- Never disabled on a clean page: without JavaScript the draft is
+				     server-rendered as clean, and a disabled button would strand the
+				     reader. A save of unchanged settings is a harmless no-op. -->
+				<button class={buttonClass} disabled={saving}>
+					{saving ? 'Saving…' : 'Save'}
+				</button>
+			</div>
+		</div>
+	</form>
+
+	<dialog
+		bind:this={resetDialog}
+		class="reset-dialog"
+		aria-labelledby="reset-title"
+		data-testid="reset-dialog"
+	>
 		<form
 			method="POST"
 			action="?/reset"
-			class="mt-3"
 			use:enhance={() => {
 				resetting = true;
 				return async ({ update }) => {
 					await update({ reset: false });
 					resetting = false;
-					reloadDraft();
+					reloadLayoutDraft();
+					resetDialog?.close();
 				};
 			}}
 		>
-			<button
-				class="text-sm text-(--pp-ink-2) underline decoration-(--pp-edge-2) underline-offset-4 disabled:opacity-40"
-				disabled={resetting}>Reset to the Front page preset</button
-			>
+			<h2 id="reset-title">Replace this layout?</h2>
+			<p>
+				This replaces {sectionCount} {sectionCount === 1 ? 'section' : 'sections'} and {blockTotal}
+				{blockTotal === 1 ? 'block' : 'blocks'} with the Front page preset. Your schedule stays.
+			</p>
+			<div class="reset-actions">
+				<button
+					type="button"
+					class="reset-cancel text-sm underline"
+					onclick={() => resetDialog?.close()}>Keep my layout</button
+				>
+				<button class={buttonClass} disabled={resetting}>Replace layout</button>
+			</div>
 		</form>
-	</section>
+	</dialog>
 </main>
 
 <style>
@@ -620,6 +750,9 @@
 	.settings-sheet {
 		background: var(--pp-paper);
 		font-family: var(--font-body);
+		/* Room for the sticky save bar, so the last section can scroll clear of
+		   it rather than behind it. */
+		padding-bottom: 5.5rem;
 	}
 
 	.settings-title {
@@ -671,5 +804,98 @@
 
 	.settings-sheet :is(input, select) {
 		font-family: var(--font-ui);
+	}
+
+	/* One save, always in reach on a page that can run to 24 sections. */
+	.save-bar {
+		position: sticky;
+		bottom: 0;
+		z-index: 2;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		margin-top: 1.5rem;
+		padding: 0.75rem 0;
+		background: var(--pp-paper);
+		border-top: 1px solid var(--pp-edge-2);
+	}
+
+	.save-hint {
+		margin: 0;
+		font-family: var(--font-ui);
+		font-size: 0.8rem;
+		color: var(--pp-ink-3);
+	}
+
+	.save-hint[data-dirty='true'] {
+		color: var(--pp-ink);
+	}
+
+	.save-hint strong {
+		font-weight: 600;
+	}
+
+	.save-actions {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		margin-left: auto;
+	}
+
+	.save-actions :global(button) {
+		width: auto;
+		min-width: 8rem;
+	}
+
+	.discard {
+		font-family: var(--font-ui);
+		font-size: 0.8rem;
+		color: var(--pp-ink-2);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.reset-link {
+		font-family: var(--font-ui);
+	}
+
+	/* The reset confirmation is a sheet of paper, like every other surface. */
+	.reset-dialog {
+		max-width: 30rem;
+		padding: 1.5rem;
+		color: var(--pp-ink);
+		background: var(--pp-paper);
+		border: 1px solid var(--pp-edge-2);
+		border-radius: 6px;
+		box-shadow: 0 18px 48px rgb(47 39 28 / 0.16);
+	}
+
+	.reset-dialog::backdrop {
+		background: rgb(47 39 28 / 0.28);
+	}
+
+	.reset-dialog h2 {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: 1.4rem;
+	}
+
+	.reset-dialog p {
+		margin: 0.5rem 0 1.25rem;
+		font-size: 0.9rem;
+		color: var(--pp-ink-2);
+	}
+
+	.reset-actions {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 1rem;
+	}
+
+	.reset-actions :global(button) {
+		width: auto;
 	}
 </style>

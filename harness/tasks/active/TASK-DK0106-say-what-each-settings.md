@@ -4,7 +4,7 @@ title: "Say what each settings control does"
 owner: "Dhruv Khatod"
 branch: ""
 base: "fe31da9325901f1dc518a18bfb40ba2fc5bdeacf"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "frontend"
 depends_on: []
 created: "2026-11-01"
@@ -57,12 +57,24 @@ rule it switches and how many items it would add.
 - on_budget_exhausted: block_with_incomplete_list
 
 ## Plan
-1.
-2.
-3.
+1. `lib/paper/summary.ts`: the sentences, pure, unit-tested per rule
+   (window, kinds, reach, page budget, block, archive bound).
+2. The page prints one sentence per section and per block, and every label
+   states the outcome instead of the field name.
+3. `settings.copy.e2e.ts`: read the sentences without opening a control, and
+   fail when any control's accessible name is a bare field name.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-01: the archive count is the block's cap ("Up to 4 more items can
+  come from it"), on the owner's decision. The settings page never reads items,
+  so a true count would be a compose-shaped read per page load.
+- 2026-11-01: renamed the controls to their outcomes — Length, How far back,
+  What prints, Items — and the empty tag field and unticked kinds now say what
+  they mean ("Leave it empty and every source prints", "Nothing ticked prints
+  every kind"). Blocks are "Lead story", "Brief", "Story".
+- 2026-11-01: the block look and width also carried their hint in a `title`
+  attribute, which is invisible on touch and to a screen reader. The block's own
+  sentence now says it ("4 items, as covers, full-page width").
 
 ## Recall
 ### 2026-11-01T23:12:42+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
@@ -76,21 +88,31 @@ rule it switches and how many items it would add.
 ## Claims
 <!-- Structured, verifiable assertions. Fill in at terminal status.
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
-- kind: command_ran
-  command: make verify-fast
-  result: pass
 - kind: file_exists
-  path: backend/app/plugins/rss.py
+  path: frontend/src/lib/paper/summary.ts
+- kind: file_exists
+  path: frontend/src/routes/papers/settings.copy.e2e.ts
+- kind: command_ran
+  command: make verify-full
+  result: pass — 965 backend, 419 harness, 1043 vitest, 402 Playwright
 - kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  criterion: no control is named after a schema field; each section prints one
+    plain sentence about what it will contain; the archive switch names the rule
+    and the bound.
+  evidence: `settings.copy.e2e.ts` (4 cases) and `lib/paper/summary.test.ts`
+    (10 cases).
+- **Not proved:** the true number of archived items a block would add; the
+  sentence states the cap instead, by the owner's decision.
 
 ## Blockers
-- none
+- The validator still says "Pages" in a refusal while the control says
+  "Length". Cosmetic, and TASK-DK0104 rewrites that copy.
 
 ## Terminal Status
-- **Current state:** NOT_STARTED. Review recorded in ADR-0043.
-- **Next action:** step 1 of the Plan.
+- **Current state:** done for every control the page offers.
+- **Next action:** none. The validator's fault copy still says "Pages"
+  (`FIELD_LABELS` in `lib/paper/layout.ts`) while the control says "Length";
+  unify it in TASK-DK0104, which rewrites that surface.
 - **PR:**
 - **Merge commit:**
 

@@ -34,9 +34,9 @@ test.describe('without JavaScript', () => {
 		}
 		await page.getByRole('checkbox', { name: 'Sat' }).check();
 		await page.getByLabel('Time (America/New_York)').fill('09:30');
-		await page.getByRole('button', { name: 'Save schedule' }).click();
+		await page.getByRole('button', { name: 'Save' }).click();
 
-		await expect(page.getByText('Schedule saved.')).toBeVisible();
+		await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 		await expect(page.getByTestId('next-edition')).toHaveText(
 			'Next edition: Saturday, October 17 at 9:30 AM'
 		);
@@ -48,7 +48,7 @@ test.describe('without JavaScript', () => {
 		for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
 			await page.getByRole('checkbox', { name: day }).uncheck();
 		}
-		await page.getByRole('button', { name: 'Save schedule' }).click();
+		await page.getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('alert')).toHaveText('Pick at least one day.');
 	});
 

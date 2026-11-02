@@ -1,0 +1,152 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * One save, a dirty state, a Discard and a confirmed Reset (TASK-DK0108).
+ *
+ * The page keeps one draft and one saved copy, and compares them. These cases
+ * prove what a reader relies on: a change is announced, a refresh warns, a
+ * Discard returns to the printed paper, and a Reset cannot wipe a layout by
+ * accident.
+ */
+const PROFILE = '00000000-0000-4000-8000-000000000001';
+// A profile no other spec saves to: a save and its assertions are one step, and
+// a parallel file's reset must not land between them.
+const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000003';
+
+// This spec owns SETTINGS_PROFILE, so it resets only that paper: an unscoped
+// reset would land in another file's test while it runs in parallel.
+test.beforeAll(async ({ request }) => {
+	await request.post(
+		`http://localhost:4180/__layout-reset?profile=${SETTINGS_PROFILE}`,
+		{ headers: { cookie: 'tdt_session=e2e' } }
+	);
+});
+
+test.beforeEach(async ({ context }) => {
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+});
+
+test('says it is saved, and what a save will affect', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/settings`);
+	const bar = page.getByTestId('save-bar');
+	// The date is the API's next compose time, not this page's business.
+	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition on');
+	// Nothing to discard or undo on a clean page.
+	await expect(bar.getByRole('button', { name: 'Discard' })).toHaveCount(0);
+});
+
+test('counts the unsaved changes and names them', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/settings`);
+	await page.getByLabel('Section 1 title').fill('The Front');
+	await expect(page.getByTestId('save-hint')).toContainText('1 unsaved change');
+
+	// A schedule change is one more.
+	await page.getByRole('checkbox', { name: 'Sat' }).check();
+	await expect(page.getByTestId('save-hint')).toContainText('2 unsaved changes');
+});
+
+test('discards back to the printed paper', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/settings`);
+	await page.getByLabel('Section 1 title').fill('The Front');
+	await page.getByRole('button', { name: 'Discard' }).click();
+	await expect(page.getByLabel('Section 1 title')).toHaveValue('Front Page');
+	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
+});
+
+test('saves the schedule and the layout in one submit', async ({ page, request }) => {
+	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await page.getByLabel('Section 1 title').fill('The Front');
+	await page.getByLabel('Time (America/New_York)').fill('09:30');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
+
+	// Both halves reached the API.
+	const layout = await request.get(`http://localhost:4180/v1/profiles/${SETTINGS_PROFILE}/layout`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+	expect((await layout.json()).layout.sections[0].title).toBe('The Front');
+	const schedule = await request.get(
+		`http://localhost:4180/v1/profiles/${SETTINGS_PROFILE}/schedule`,
+		{ headers: { cookie: 'tdt_session=e2e' } }
+	);
+	expect((await schedule.json()).time).toBe('09:30');
+});
+
+test('warns before a refresh throws the draft away', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/settings`);
+
+	// The browser asks its own question when `beforeunload` is cancelled. Ask
+	// the page directly, so the answer is the handler's, not a browser prompt.
+	const asked = () =>
+		page.evaluate(() => {
+			const event = new Event('beforeunload', { cancelable: true });
+			window.dispatchEvent(event);
+			return event.defaultPrevented;
+		});
+
+	expect(await asked()).toBe(false);
+	await page.getByLabel('Section 1 title').fill('The Front');
+	expect(await asked()).toBe(true);
+
+	// And it stops asking once the draft is gone.
+	await page.getByRole('button', { name: 'Discard' }).click();
+	expect(await asked()).toBe(false);
+});
+
+test('asks once before replacing the layout, and cancelling changes nothing', async ({ page }) => {
+	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await page.getByRole('button', { name: 'Add a section' }).click();
+	await page.getByTestId('section-card').nth(2).getByRole('textbox').first().fill('The Wire');
+
+	await page.getByRole('button', { name: 'Reset to the Front page preset' }).click();
+	await expect(page.getByTestId('reset-dialog')).toBeVisible();
+	await expect(page.getByTestId('reset-dialog')).toContainText(
+		'This replaces 3 sections and 4 blocks with the Front page preset.'
+	);
+	await page.getByRole('button', { name: 'Keep my layout' }).click();
+
+	await expect(page.getByTestId('section-card')).toHaveCount(3);
+	await expect(page.getByTestId('section-card').nth(2).getByRole('textbox').first()).toHaveValue(
+		'The Wire'
+	);
+	await expect(page.getByTestId('save-hint')).toContainText('unsaved');
+});
+
+test('replaces the layout from the dialog, and leaves the schedule alone', async ({ page }) => {
+	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await page.getByRole('checkbox', { name: 'Sat' }).check();
+	await page.getByRole('button', { name: 'Add a section' }).click();
+	await page.getByRole('button', { name: 'Reset to the Front page preset' }).click();
+	await page.getByRole('button', { name: 'Replace layout' }).click();
+
+	await expect(page.getByTestId('section-card')).toHaveCount(2);
+	// The schedule edit was never saved, so a reset of the layout keeps it.
+	await expect(page.getByRole('checkbox', { name: 'Sat' })).toBeChecked();
+});
+
+test('a refused layout keeps the draft and names the field', async ({ page }) => {
+	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await page.getByLabel('Section 1 title').fill('taken');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('alert')).toHaveText(
+		'Section 1: Pages must be a whole number in range.'
+	);
+	// The reader's edit is still there to correct.
+	await expect(page.getByLabel('Section 1 title')).toHaveValue('taken');
+	await expect(page.getByTestId('save-hint')).toContainText('1 unsaved change');
+});
+
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('saves both the schedule and the layout from one button', async ({ page }) => {
+		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+		await page.getByLabel('Section 1 title').fill('The Front');
+		await page.getByLabel('Time (America/New_York)').fill('09:30');
+		await page.getByRole('button', { name: 'Save' }).click();
+
+		await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
+		await expect(page.getByLabel('Section 1 title')).toHaveValue('The Front');
+		await expect(page.getByText(/Weekdays at 09:30, America\/New_York time\./)).toBeVisible();
+	});
+});

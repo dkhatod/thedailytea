@@ -34,15 +34,25 @@ const ALL_EVENTS_SCHEMA = JSON.parse(
 );
 export const PROFILE = '00000000-0000-4000-8000-000000000001';
 export const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000002';
+/** A paper of its own for the save-path spec (TASK-DK0108). */
+export const SAVE_PROFILE = '00000000-0000-4000-8000-000000000003';
+/** A paper of its own for the layout editor spec (TASK-DK0098, DK0108). */
+export const LAYOUT_PROFILE = '00000000-0000-4000-8000-000000000004';
+/** A paper of its own for the tag spec (TASK-DK0102). */
+export const TAGS_PROFILE = '00000000-0000-4000-8000-000000000005';
 
 // Separate mutable settings for enhanced and native form submissions.
 /** Sources the setup card created in this fake: the e2e asserts the create. */
 const createdSources = [];
 
 const sourceSettings = Object.fromEntries(
-	['30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002'].map((id, index) => [id, {
+	[
+		'30000000-0000-4000-8000-000000000001',
+		'30000000-0000-4000-8000-000000000002',
+		'30000000-0000-4000-8000-000000000003'
+	].map((id, index) => [id, {
 		id,
-		name: index === 0 ? 'Settings test source' : 'Second test source',
+		name: ['Settings test source', 'Second test source', 'Tag test source'][index],
 		plugin_id: 'test.feed',
 		tags: ['test'],
 		channels: [],
@@ -68,6 +78,13 @@ const sourceSettings = Object.fromEntries(
 	}])
 );
 
+const defaultSchedule = () => ({
+	days: [1, 2, 3, 4, 5],
+	time: '07:00',
+	timezone: 'America/New_York',
+	next_compose_at: '2026-10-13T11:00:00Z'
+});
+
 const schedules = {
 	[PROFILE]: {
 		days: [1, 2, 3, 4, 5],
@@ -76,6 +93,26 @@ const schedules = {
 		next_compose_at: '2026-10-13T11:00:00Z'
 	},
 	[SETTINGS_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	// A paper of its own for the save-path spec, so no other file's reset can
+	// land in the middle of a save (TASK-DK0108).
+	[SAVE_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[LAYOUT_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[TAGS_PROFILE]: {
 		days: [1, 2, 3, 4, 5],
 		time: '07:00',
 		timezone: 'America/New_York',
@@ -273,9 +310,23 @@ const paperLayout = () => ({
 	]
 });
 const presets = { front_page: paperLayout() };
-const paperLayouts = { [PROFILE]: paperLayout(), [SETTINGS_PROFILE]: paperLayout() };
+const paperLayouts = {
+	[PROFILE]: paperLayout(),
+	[SETTINGS_PROFILE]: paperLayout(),
+	[SAVE_PROFILE]: paperLayout(),
+	[LAYOUT_PROFILE]: paperLayout(),
+	[TAGS_PROFILE]: paperLayout()
+};
 const paperSources = {
 	[SETTINGS_PROFILE]: [
+		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: [] },
+		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [], channels: [] }
+	],
+	[SAVE_PROFILE]: [
+		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: [] },
+		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [], channels: [] }
+	],
+	[LAYOUT_PROFILE]: [
 		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: [] },
 		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [], channels: [] }
 	]
@@ -394,9 +445,19 @@ const server = http.createServer(async (req, res) => {
 	// needs a fresh layout must ask for that alone: clearing the counter while
 	// the onboarding reveal polls stalls its first paper forever.
 	if (url.pathname === '/__layout-reset' && req.method === 'POST') {
-		paperLayouts[PROFILE] = paperLayout();
-		paperLayouts[SETTINGS_PROFILE] = paperLayout();
-		return send(res, 200, { reset: true });
+		// `?profile=` resets one paper, so a spec that owns its own paper cannot
+		// disturb another file mid-test.
+		const only = url.searchParams.get('profile');
+		const ids = only
+			? [only]
+			: [PROFILE, SETTINGS_PROFILE, SAVE_PROFILE, LAYOUT_PROFILE, TAGS_PROFILE];
+		for (const id of ids) {
+			if (paperLayouts[id]) paperLayouts[id] = paperLayout();
+			// The schedule is settings too, and a spec that saves one must not
+			// change what another file reads next (TASK-DK0108).
+			if (schedules[id]) schedules[id] = defaultSchedule();
+		}
+		return send(res, 200, { reset: ids });
 	}
 	// Test-only fault switch: browser routing cannot intercept the SSR load.
 	if (url.pathname === '/__notebook-prefs-status' && req.method === 'POST') {
@@ -599,7 +660,8 @@ const server = http.createServer(async (req, res) => {
 	if (url.pathname === '/v1/profiles/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
 	const paperSourceList = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
 	if (paperSourceList && paperSources[paperSourceList[1]]) return send(res, 200, paperSources[paperSourceList[1]]);
-	if (url.pathname === `/v1/profiles/${PROFILE}/sources`) return send(res, 200,
+	const anySources = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
+	if (anySources && [PROFILE, TAGS_PROFILE].includes(anySources[1])) return send(res, 200,
 		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })));
 	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [
 		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
