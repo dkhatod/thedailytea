@@ -916,7 +916,8 @@ async def test_an_upcoming_event_is_still_selectable_a_week_later(
 # --- Feed matching (TASK-DK0096; design §2 finding 3) -----------------------
 
 _KINDS = (
-    "SELECT v.type FROM edition_items e JOIN item_versions v ON v.id = e.item_version_id"
+    "SELECT e.section_key AS section, v.type FROM edition_items e"
+    " JOIN item_versions v ON v.id = e.item_version_id"
     " WHERE e.edition_id = :id ORDER BY e.section_key, e.position"
 )
 
@@ -949,10 +950,13 @@ async def test_the_front_page_takes_every_kind(
         )
     edition = await _compose(session, profile)
 
-    kinds = [row["type"] for row in await _rows(session, _KINDS, id=edition)]
-    # Every kind prints: no facet narrows a section to articles any more.
-    assert set(kinds) == {"article", "video"}
-    assert kinds[0] == "article"  # the lead is still one item, the newest
+    rows = await _rows(session, _KINDS, id=edition)
+    # Every kind prints: no facet narrows a section to articles any more, so
+    # both kinds reach the front page's own blocks. Which one lands in the lead
+    # depends on the ranking, not on the kind, so the claim is the set.
+    front = {row["type"] for row in rows if row["section"] == "front"}
+    assert front == {"article", "video"}
+    assert {row["type"] for row in rows} == {"article", "video"}
 
 
 async def test_feed_tags_route_a_source_to_a_section(session: AsyncSession) -> None:

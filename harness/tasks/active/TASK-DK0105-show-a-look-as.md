@@ -4,11 +4,11 @@ title: "Show a look as a drawing, not a word"
 owner: "Dhruv Khatod"
 branch: ""
 base: "fe31da9325901f1dc518a18bfb40ba2fc5bdeacf"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "layout"
 depends_on: ["TASK-DK0103"]
 created: "2026-11-01"
-updated: "2026-11-01"
+updated: "2026-11-02"
 ---
 
 ## Goal
@@ -57,19 +57,45 @@ every hint is visible text, not a `title` attribute.
 - on_budget_exhausted: block_with_incomplete_list
 
 ## Plan
-1.
-2.
-3.
+1. `LookPicker` drops `title`: each tile's hint is a visually hidden sentence the
+   radio names through `aria-describedby`, and the chosen look's sentence prints
+   under the tiles.
+2. `SpanPicker` replaces the Width and Size text segments: a page box with a band
+   of ink at the share the choice takes (`WIDTH_CHOICES.span`, 12 columns:
+   `HEIGHT_CHOICES.share`). Same tiles as the look menu, same hint rule.
+3. The Look back menu stops hiding its labels in a `title` too — the segment now
+   prints "7 days" rather than "7d".
+4. Render tests per menu; Playwright proves no `title` survives in a block's
+   controls and that the hint is visible text.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-02: Look tiles already drew CSS miniatures, so the work was the hint
+  and the two text menus. A `title` is invisible to touch and the keyboard;
+  `aria-describedby` plus a caption under the menu serves both.
+- 2026-11-02: First drawing pass used twelve outlined cells per width tile and
+  read as a barcode. Replaced with one page box and an ink band: the fill says
+  the share, and Size is the same drawing turned ninety degrees.
 
 ## Recall
+### 2026-11-02T20:17:08+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
+## Verification
+- `make verify-full` on this revision: PASS (command run on the final tree) (ruff, Pyrefly, import-linter,
+  999 fast + 426 slow pytest, svelte-check 0/0, Vitest 1089, Playwright 414).
+
 ## Artifacts
 - design: ADR-0043 (`docs/adr/0043-the-paper-settings-surface.md`)
+
+## Claims
+- A look, a width and a size are all drawn: `menus.render.test.ts` asserts the
+  band's share per choice (4/12, 6/12, 8/12, 12/12; 25%, 50%, 100%).
+- No hint is a `title`: the render test fails on any `title=` in either menu,
+  and Playwright fails on any `[title]` inside a block's controls.
+- Every radio is described by its own hint (`aria-describedby` → an sr-only
+  sentence), so a screen reader offers the words after the name.
+- The choice still posts without JavaScript: every tile is a radio in the form.
 
 ## Claims
 <!-- Structured, verifiable assertions. Fill in at terminal status.

@@ -335,8 +335,10 @@ const paperSources = {
 		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: [] },
 		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [], channels: [] }
 	],
+	// One source carries a channel, so a section's tag can reach it and the
+	// settings surface can prove its grouping (TASK-DK0107).
 	[LAYOUT_PROFILE]: [
-		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: [] },
+		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: ['substack'] },
 		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [], channels: [] }
 	]
 };

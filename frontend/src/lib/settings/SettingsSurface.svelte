@@ -13,7 +13,7 @@
 		type Block,
 		type Section
 	} from '../paper/layout';
-	import { coverageOf, describeReach } from '../paper/coverage';
+	import { coverageOf, describeReach, groupSources, tagReach } from '../paper/coverage';
 	import {
 		blockTitle,
 		describeArchive,
@@ -23,13 +23,14 @@
 	import { splitTags } from '../paper/layout';
 	import PaperOutline from './PaperOutline.svelte';
 	import LookPicker from './LookPicker.svelte';
+	import SpanPicker from './SpanPicker.svelte';
 	import DrawnPreview from './DrawnPreview.svelte';
 	import { createPreview, type PreviewState } from './preview';
 	import { blockId, blockRects, type BlockRect } from './blocks';
 	import type { Edition } from '../layout/types';
 	import { placedPages } from '../layout/page';
 	import type { EditionItem } from '../layout/types';
-	import type { PaperSettingsData } from './data';
+	import type { PaperSettingsData, SourceChoice } from './data';
 
 	interface Props {
 		/** The paper as the server read it: the draft's starting point. */
@@ -172,14 +173,6 @@
 	 * extra stop, so opening this page never silently shrinks a section.
 	 */
 	/** A look-back label, short enough to sit in a segmented control. */
-	function shortWindow(label: string): string {
-		const daily = /^(\d+)\s+hours?$/i.exec(label);
-		if (daily) return `${daily[1]}h`;
-		const days = /^(\d+)\s+days?$/i.exec(label);
-		if (days) return `${days[1]}d`;
-		return label;
-	}
-
 	function pagesOf(section: Section, index: number): string {
 		if (section.pages === DYNAMIC) return index === sections.length - 1 ? DYNAMIC : '1';
 		return String(section.pages ?? 1);
@@ -215,19 +208,6 @@
 	/** A per-section source search: at hundreds of sources a flat list is noise. */
 	let queries = $state<Record<string, string>>({});
 
-	/** Sources to show: the search's matches, plus any already chosen. */
-	function sourcesShown(section: Section, key: string): typeof data.sources {
-		const chosen = new Set(section.feed?.aliases ?? []);
-		const query = (queries[key] ?? '').trim().toLowerCase();
-		if (!query) return data.sources;
-		return data.sources.filter(
-			(source) =>
-				chosen.has(source.alias) ||
-				`${source.name} ${source.alias} ${(source.channels ?? []).join(' ')}`
-					.toLowerCase()
-					.includes(query)
-		);
-	}
 
 	/**
 	 * What the draft actually lets print. The composer's rule, live: a source no
@@ -705,6 +685,86 @@
 					{sections.length === 1 ? 'section' : 'sections'}
 				</p>
 			</div>
+	{#snippet sourcePicker(section: Section, index: number)}
+		{@const groups = groupSources(section, data.sources, {
+			query: queries[section.key],
+			text: (source) => `${source.name} ${source.alias} ${source.channels.join(' ')}`
+		})}
+		{#if !data.sources.length}
+			<p class="text-sm text-(--pp-ink-3)">
+				You follow no sources yet. <a class="underline" href="/sources">Add one</a>.
+			</p>
+		{:else if groups.single}
+			<div class="source-list" data-group="all">
+				{#each [...groups.pinned, ...groups.reached, ...groups.others] as source (source.id)}
+					{@render sourceRow(section, index, source)}
+				{/each}
+				{#if !groups.pinned.length && !groups.reached.length && !groups.others.length}
+					<p class="text-sm text-(--pp-ink-3)">No source matches that search.</p>
+				{/if}
+			</div>
+		{:else}
+			{@render sourceGroup(section, index, 'Reached by your tags', groups.reached, false)}
+			{@render sourceGroup(section, index, 'Pinned to this section', groups.pinned, false)}
+			{@render sourceGroup(section, index, 'Not reached', groups.others, groups.others.length > 8)}
+			{#if !groups.pinned.length && !groups.reached.length && !groups.others.length}
+				<p class="text-sm text-(--pp-ink-3)">No source matches that search.</p>
+			{/if}
+		{/if}
+	{/snippet}
+
+	{#snippet sourceRow(section: Section, index: number, source: SourceChoice)}
+		<label class="source-row">
+			<input
+				type="checkbox"
+				name="sections.{index}.sources"
+				value={source.alias}
+				checked={section.feed?.aliases?.includes(source.alias) ?? false}
+				onchange={(event) => toggleSource(section, source.alias, event.currentTarget.checked)}
+				class="accent-(--pp-coffee)"
+			/>
+			<span class="source-name">{source.name}</span>
+			{#if tagReach(section, source).length}
+				<span class="source-tags"
+					>{#each tagReach(section, source) as tag (tag)}#{tag}{' '}{/each}</span
+				>
+			{/if}
+		</label>
+	{/snippet}
+
+	{#snippet sourceGroup(
+		section: Section,
+		index: number,
+		title: string,
+		list: SourceChoice[],
+		folded: boolean
+	)}
+		{@const key = title.toLowerCase().replaceAll(' ', '-')}
+		{#if list.length}
+			{#if folded}
+				<details class="source-group" data-group={key}>
+					<summary>{title} <span class="source-count">{list.length}</span></summary>
+					<div class="source-list">
+						{#each list as source (source.id)}
+							{@render sourceRow(section, index, source)}
+						{/each}
+					</div>
+				</details>
+			{:else}
+				<div class="source-group" data-group={key}>
+					<p class="source-group-head">
+						{title} <span class="source-count">{list.length}</span>
+					</p>
+					<div class="source-list">
+						{#each list as source (source.id)}
+							{@render sourceRow(section, index, source)}
+						{/each}
+					</div>
+				</div>
+			{/if}
+		{/if}
+	{/snippet}
+
 			<PaperOutline
 				{sections}
 				{openKey}
@@ -768,9 +828,8 @@
 											value={one.value}
 											checked={section.window === one.value}
 											onchange={() => (section.window = one.value)}
-											title={one.label}
 										/>
-										<span>{shortWindow(one.label)}</span>
+										<span>{one.label}</span>
 									</label>
 								{/each}
 							</fieldset>
@@ -804,7 +863,7 @@
 						<p class="hintrow" id="tags-hint-{section.key}">
 							Comma separated. Leave it empty and every source prints. Otherwise a source
 							prints only if it carries one of them.
-							{describeReach(coverage.sections[index])} reach this section.
+							{describeReach(coverage.sections[index])}
 						</p>
 						</div>
 					</fieldset>
@@ -831,26 +890,7 @@
 								bind:value={queries[section.key]}
 							/>
 						{/if}
-						<div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-							{#each sourcesShown(section, section.key) as source (source.id)}
-								<label class="flex items-center gap-1.5 text-sm">
-									<input
-										type="checkbox"
-										name="sections.{index}.sources"
-										value={source.alias}
-										checked={section.feed?.aliases?.includes(source.alias) ?? false}
-										onchange={(event) =>
-											toggleSource(section, source.alias, event.currentTarget.checked)}
-										class="accent-(--pp-coffee)"
-									/>
-									{source.name}
-								</label>
-							{:else}
-								<p class="text-sm text-(--pp-ink-3)">
-									You follow no sources yet. <a class="underline" href="/sources">Add one</a>.
-								</p>
-							{/each}
-						</div>
+						{@render sourcePicker(section, index)}
 						</details>
 					</div>
 
@@ -929,40 +969,26 @@
 											</div>
 											<div class="prop">
 												<span class="k">Width</span>
-												<fieldset class="seg" aria-label="{blockTitle(block)} width">
-													{#each WIDTH_CHOICES as choice (choice.value)}
-														<label class="seg-opt">
-															<input
-																type="radio"
-																name="sections.{index}.blocks.{at}.width"
-																value={choice.value}
-																checked={(block.width ?? 'auto') === choice.value}
-																onchange={() => (block.width = choice.value)}
-																title={choice.hint}
-															/>
-															<span>{choice.label}</span>
-														</label>
-													{/each}
-												</fieldset>
+												<SpanPicker
+													name="sections.{index}.blocks.{at}.width"
+													value={block.width ?? 'auto'}
+													label={blockTitle(block)}
+													axis="width"
+													choices={WIDTH_CHOICES}
+													onchange={(width) => (block.width = width)}
+												/>
 											</div>
 											{#if SIZED_LOOKS.has(block.look ?? '')}
 												<div class="prop">
 													<span class="k">Size</span>
-													<fieldset class="seg" aria-label="{blockTitle(block)} size">
-														{#each HEIGHT_CHOICES as choice (choice.value)}
-															<label class="seg-opt">
-																<input
-																	type="radio"
-																	name="sections.{index}.blocks.{at}.height"
-																	value={choice.value}
-																	checked={(block.height ?? 'auto') === choice.value}
-																	onchange={() => (block.height = choice.value)}
-																	title={choice.hint}
-																/>
-																<span>{choice.label}</span>
-															</label>
-														{/each}
-													</fieldset>
+													<SpanPicker
+														name="sections.{index}.blocks.{at}.height"
+														value={block.height ?? 'auto'}
+														label={blockTitle(block)}
+														axis="height"
+														choices={HEIGHT_CHOICES}
+														onchange={(height) => (block.height = height)}
+													/>
 												</div>
 											{/if}
 											<label class="prop">
@@ -1969,6 +1995,74 @@
 		text-decoration: underline;
 		text-underline-offset: 3px;
 		cursor: pointer;
+	}
+	/* A section's sources, grouped by what its tags already reach: the list
+	   answers "what does this print?" before it asks "what do I pin?". */
+	.source-group {
+		margin-top: 0.5rem;
+	}
+	.source-group > summary {
+		display: flex;
+		align-items: baseline;
+		gap: 0.4rem;
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		font-weight: 700;
+		letter-spacing: 0.09em;
+		text-transform: uppercase;
+		color: var(--pp-ink-3);
+		cursor: pointer;
+	}
+	.source-group-head {
+		gap: 0.4rem;
+		margin: 0 0 0.15rem;
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		font-weight: 700;
+		letter-spacing: 0.09em;
+		text-transform: uppercase;
+		color: var(--pp-ink-3);
+	}
+	.source-count {
+		font-variant-numeric: tabular-nums;
+		font-weight: 600;
+		color: var(--pp-ink-3);
+		opacity: 0.8;
+	}
+	.source-list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+		gap: 0.1rem 1rem;
+		margin-top: 0.2rem;
+	}
+	.source-row {
+		display: flex;
+		align-items: baseline;
+		gap: 0.45rem;
+		padding: 0.12rem 0;
+		font-size: 0.85rem;
+		color: var(--pp-ink-2);
+		cursor: pointer;
+	}
+	.source-row:hover .source-name {
+		color: var(--pp-mark-2);
+	}
+	.source-row input {
+		flex: none;
+		translate: 0 1px;
+	}
+	.source-name {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	/* Why a source is in this group: the channels the section names. */
+	.source-tags {
+		margin-left: auto;
+		font-family: var(--font-ui);
+		font-size: 0.66rem;
+		color: var(--pp-mark-2);
+		white-space: nowrap;
 	}
 	/* The block list hangs off the section's rows, so it wears no rule of its own. */
 	.blocks {

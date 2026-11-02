@@ -5,7 +5,8 @@
 	 * Eight look names in a dropdown is a list to read and a word to guess. The
 	 * same eight choices as small pages are a thing to see: the reader picks the
 	 * shape they want instead of decoding a name. Each tile is a radio, so the
-	 * form still posts the choice without JavaScript.
+	 * form still posts the choice without JavaScript, and the hint is text under
+	 * the menu rather than a `title` nobody can hover on a phone.
 	 */
 	import { LOOK_CHOICES } from '../paper/layout';
 
@@ -20,12 +21,14 @@
 	}
 
 	let { name, value, label, onchange }: Props = $props();
+
+	const chosen = $derived(LOOK_CHOICES.find((choice) => choice.value === value) ?? LOOK_CHOICES[0]);
 </script>
 
 <fieldset class="looks">
 	<legend class="sr-only">{label} look</legend>
 	{#each LOOK_CHOICES as choice (choice.value)}
-		<label class="look" title={choice.hint}>
+		<label class="look">
 			<input
 				type="radio"
 				{name}
@@ -33,6 +36,7 @@
 				checked={value === choice.value}
 				onchange={() => onchange(choice.value)}
 				aria-label="{label}: {choice.label}"
+				aria-describedby="{name}-hint-{choice.value}"
 			/>
 			<span class="mini" data-look={choice.value} aria-hidden="true">
 				<i></i><i></i><i></i><i></i>
@@ -40,6 +44,14 @@
 			<span class="lookname">{choice.label}</span>
 		</label>
 	{/each}
+	<!-- The hints sit outside the tiles, so a tile's name stays its label and the
+	     sentence is a description a screen reader offers after it. -->
+	<div class="sr-only">
+		{#each LOOK_CHOICES as choice (choice.value)}
+			<span id="{name}-hint-{choice.value}">{choice.hint}</span>
+		{/each}
+	</div>
+	<p class="caption" data-testid="look-hint">{chosen.hint}</p>
 </fieldset>
 
 <style>
@@ -67,6 +79,7 @@
 	}
 	.look {
 		position: relative;
+		overflow: hidden;
 		display: flex;
 		flex-direction: column;
 		gap: 0.35rem;
@@ -99,6 +112,18 @@
 		margin: 0;
 		opacity: 0;
 		cursor: pointer;
+	}
+	/* The chosen look's sentence: the same words the tile carried as a `title`,
+	   now readable on touch, on the keyboard and by everyone else. */
+	.caption {
+		grid-column: 1 / -1;
+		margin: 0;
+		border-right: 1px solid var(--pp-rule-2);
+		padding: 0.4rem 0.45rem 0;
+		font-family: var(--font-ui);
+		font-size: 0.75rem;
+		line-height: 1.35;
+		color: var(--pp-ink-3);
 	}
 	.lookname {
 		margin-top: auto;
@@ -222,12 +247,12 @@
 	.mini[data-look='contents'] i {
 		position: relative;
 		width: auto;
-		margin-right: 9px;
+		margin-right: 10px;
 	}
 	.mini[data-look='contents'] i::after {
 		content: '';
 		position: absolute;
-		right: -9px;
+		right: -8px;
 		top: -2px;
 		width: 5px;
 		height: 5px;

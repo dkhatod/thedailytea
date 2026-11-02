@@ -63,8 +63,10 @@ test('JSON mode shows the tags too, so both views agree', async ({ page }) => {
 
 	// Back in the form view, the field the tags came from shows the same word.
 	await page.getByRole('button', { name: 'Form' }).click();
-	// Scoped to the settings dialog: the add panel has a Tags field too.
-	await expect(page.getByRole('dialog').getByLabel('Tags')).toHaveValue('Jazz');
+	// Scoped to this source's own card: the add panel has a Tags field too, and
+	// both live inside a dialog, so a dialog-wide lookup matches two controls.
+	const edited = page.getByRole('form', { name: /Tag test source/ });
+	await expect(edited.getByLabel('Tags')).toHaveValue('Jazz');
 });
 
 test('the source search finds a source by its tag', async ({ page }) => {

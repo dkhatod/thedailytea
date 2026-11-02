@@ -103,24 +103,33 @@ export const LOOK_CHOICES: { value: string; label: string; hint: string }[] = [
 /** The one look whose entries come from other sections (ADR-0045). */
 export const CONTENTS_LOOK = 'contents';
 
-/** The width menu: Automatic, then the four named steps (design §2). */
-export const WIDTH_CHOICES: { value: string; label: string; hint: string }[] = [
+/**
+ * The width menu: Automatic, then the four named steps (design §2). `span` is
+ * the number of the page's twelve columns the step fills, so a menu can draw the
+ * choice instead of naming it.
+ */
+export const WIDTH_CHOICES: { value: string; label: string; hint: string; span?: number }[] = [
 	{ value: 'auto', label: 'Automatic', hint: 'The composer chooses the width.' },
-	{ value: 'narrow', label: 'Narrow', hint: 'Four columns: a rail beside a story.' },
-	{ value: 'half', label: 'Half', hint: 'Six columns: half the page.' },
-	{ value: 'wide', label: 'Wide', hint: 'Eight columns, with a rail beside it.' },
-	{ value: 'full', label: 'Full', hint: 'The whole width of the page.' }
+	{ value: 'narrow', label: 'Narrow', hint: 'Four columns: a rail beside a story.', span: 4 },
+	{ value: 'half', label: 'Half', hint: 'Six columns: half the page.', span: 6 },
+	{ value: 'wide', label: 'Wide', hint: 'Eight columns, with a rail beside it.', span: 8 },
+	{ value: 'full', label: 'Full', hint: 'The whole width of the page.', span: 12 }
 ];
 
 /**
  * The size menu: a share of the page, offered on the looks that list whole
  * entries (ADR-0044). Absent is "as much as it needs".
  */
-export const HEIGHT_CHOICES: { value: string; label: string; hint: string }[] = [
+export const HEIGHT_CHOICES: { value: string; label: string; hint: string; share?: number }[] = [
 	{ value: 'auto', label: 'As needed', hint: 'The entries decide how tall the block is.' },
-	{ value: 'quarter', label: 'A quarter', hint: 'A short rail: a few entries, then it stops.' },
-	{ value: 'half', label: 'Half', hint: 'Half the page, filled with whole entries.' },
-	{ value: 'page', label: 'Whole page', hint: 'The block may use the whole page.' }
+	{
+		value: 'quarter',
+		label: 'A quarter',
+		hint: 'A short rail: a few entries, then it stops.',
+		share: 0.25
+	},
+	{ value: 'half', label: 'Half', hint: 'Half the page, filled with whole entries.', share: 0.5 },
+	{ value: 'page', label: 'Whole page', hint: 'The block may use the whole page.', share: 1 }
 ];
 
 /** The looks whose entries are atomic, so a size can stop them (ADR-0044/0045). */

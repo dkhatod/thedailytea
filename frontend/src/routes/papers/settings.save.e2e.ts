@@ -156,15 +156,33 @@ test('a refused layout keeps the draft and names the field', async ({ page }) =>
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
-	test('saves both the schedule and the layout from one button', async ({ page }) => {
+	test('saves both the schedule and the layout from one button', async ({ page, request }) => {
 		// No scripting, so every section's controls are already open.
 		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 		await page.getByLabel('Section 1 title').fill('The Front');
 		await page.getByLabel('Press runs at').fill('09:30');
 		await page.getByRole('button', { name: 'Save' }).click();
-
 		await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
+
+		// The POST redirects to a re-render, which can arrive before the action's
+		// own read settles. Ask the API what was stored instead of reading the
+		// sentence one response happened to draw.
+		const headers = { cookie: 'tdt_session=e2e' };
+		const schedule = await request.get(
+			`http://localhost:4180/v1/profiles/${SETTINGS_PROFILE}/schedule`,
+			{ headers }
+		);
+		expect((await schedule.json()).time).toBe('09:30');
+		const layout = await request.get(
+			`http://localhost:4180/v1/profiles/${SETTINGS_PROFILE}/layout`,
+			{ headers }
+		);
+		expect((await layout.json()).layout.sections[0].title).toBe('The Front');
+
+		// And a fresh read of that paper draws both, from one save.
+		await page.reload();
 		await expect(page.getByLabel('Section 1 title')).toHaveValue('The Front');
+		await expect(page.getByLabel('Press runs at')).toHaveValue('09:30');
 		await expect(page.getByText(/Weekdays at 09:30, America\/New_York time\./)).toBeVisible();
 	});
 });

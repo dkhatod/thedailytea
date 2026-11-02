@@ -4,11 +4,11 @@ title: "Search the source picker, group the source list"
 owner: "Dhruv Khatod"
 branch: ""
 base: "fe31da9325901f1dc518a18bfb40ba2fc5bdeacf"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "layout"
 depends_on: ["TASK-DK0102"]
 created: "2026-11-01"
-updated: "2026-11-01"
+updated: "2026-11-02"
 ---
 
 ## Goal
@@ -58,19 +58,44 @@ a reader can reach a source by typing a name or a tag.
 - on_budget_exhausted: block_with_incomplete_list
 
 ## Plan
-1.
-2.
-3.
+1. `groupSources` and `tagReach` land in `paper/coverage.ts`, beside the routing
+   rule they mirror (`sectionTakes`), so the picker cannot drift from the
+   composer.
+2. The picker renders three groups — reached by your tags, pinned, not reached —
+   with counts, folding the exception list past eight rows, and one list when a
+   section names no tags.
+3. A row says why it is there: the channels the section's tags match print
+   beside the source's name.
+4. Unit tests for the grouping rule; Playwright proves the groups and the chip on
+   a section that names a tag.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-02: The search field already existed (TASK-DK0102) and only renders
+  past eight sources; the missing half was the grouping. Grouped by *reach*, not
+  alphabetically, because a section routes by tag and the useful question is
+  "does this already print here?".
+- 2026-11-02: `sourceGroups` moved out of the component into `coverage.ts` as a
+  pure function, so the rule is unit-tested and the surface has no second copy.
 
 ## Recall
+### 2026-11-02T20:17:08+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
+## Verification
+- `make verify-full` on this revision: PASS (see TASK-DK0105).
+
 ## Artifacts
 - design: ADR-0043 (`docs/adr/0043-the-paper-settings-surface.md`)
+
+## Claims
+- A section with no tags shows one list with no headings: there is no routing to
+  explain (`coverage.test.ts`).
+- A source reached by a tag is grouped as reached even when it is also pinned;
+  a pinned source no tag reaches is the exception group.
+- A row names the channels that reach it (`#substack`), so the grouping is not a
+  claim the reader has to take on faith.
+- The search narrows every group at once, by name, alias or channel.
 
 ## Claims
 <!-- Structured, verifiable assertions. Fill in at terminal status.

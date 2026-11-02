@@ -157,6 +157,53 @@ test('a block takes a look and a width, and the paper keeps them', async ({ page
 	expect([saved.look, saved.width]).toEqual(['line', 'half']);
 });
 
+test('the width and size menus draw the page, and say the hint in text (TASK-DK0105)', async ({
+	page
+}) => {
+	await page.goto(`/papers/${PROFILE}/settings`);
+	const front = await openSection(page);
+	await openBlock(front);
+
+	// The width menu is a drawing: Narrow inks four of the page's twelve columns.
+	const width = page.getByRole('group', { name: 'Lead story width' });
+	await width.getByRole('radio', { name: 'Narrow' }).check();
+	await expect(width.getByTestId('span-hint')).toHaveText('Four columns: a rail beside a story.');
+
+	// No hint hides in a `title`: touch and the keyboard cannot reach one.
+	await expect(front.locator('[title]')).toHaveCount(0);
+	// The look menu says its chosen sentence under the tiles, not above them.
+	await expect(
+		page.getByRole('group', { name: 'Lead story look' }).getByTestId('look-hint')
+	).not.toBeEmpty();
+
+	// The choice is what the form posts, so the API stores it.
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
+});
+
+test('sources say which ones your tags already reach (TASK-DK0107)', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/settings`);
+	const front = await openSection(page);
+	// One source carries `substack`; with the tag set, the section reaches it.
+	await page.getByLabel('Section 1 tags').fill('substack');
+
+	await front.getByTestId('sources-details').locator('summary').click();
+	const reached = front.locator('[data-group="reached-by-your-tags"]');
+	const others = front.locator('[data-group="not-reached"]');
+	await expect(reached).toContainText('The Long Margin');
+	// The row says why: the channel the section names.
+	await expect(reached).toContainText('#substack');
+	await expect(others).toContainText('New River Dispatch');
+	await expect(others).not.toContainText('The Long Margin');
+
+	// Two sources need no search box: the field earns its place at scale, and the
+	// narrowing is proved where the rule lives (`paper/coverage.test.ts`).
+	await expect(front.getByRole('searchbox', { name: /Search sources/ })).toHaveCount(0);
+
+	// Pinning is still an exception the reader can reach: the row is a checkbox.
+	await expect(others.getByRole('checkbox', { name: 'New River Dispatch' })).not.toBeChecked();
+});
+
 test('a contents block names later sections, and the paper keeps them (ADR-0045)', async ({
 	page,
 	request
