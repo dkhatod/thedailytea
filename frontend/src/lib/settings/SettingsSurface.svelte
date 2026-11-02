@@ -992,9 +992,11 @@
 						</div>
 						<p class="hintrow length-hint" id="length-hint-{section.key}">
 							{#if index === sections.length - 1}
-								Leave it empty and this section prints as long as it needs.
+								Leave it empty and it prints as long as it needs.
 							{:else}
-								A number of pages. Only the last section can print as long as it needs.
+								Up to this many pages of type. What it does not use, the next section
+								gets — the paper never holds a page open. Only the last section can print as
+								long as it needs.
 							{/if}
 						</p>
 

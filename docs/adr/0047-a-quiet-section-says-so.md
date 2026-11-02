@@ -40,33 +40,39 @@ promised otherwise is false.
 
 ## Decision
 
-1. **A quiet section prints one line where the section would have been.** The
-   composer emits a note placement at the quiet section's position: section
-   title, then the section's own `empty` copy (default "Nothing new today"), at
-   one line plus its rules. The next section continues on the same row, so the
-   paper still spends no sheet on it. `quiet_sections()` stays for the chrome,
-   so a reader who scrolls past all pages still sees which sections were quiet.
-2. **Cross-references resolve after layout, and name a page only when the target
+1. **The docs stop promising a page that never existed.** `docs/composition.md`
+   §9 and `docs/layout-and-rendering.md` §6 now say what the composer does: a
+   quiet section charges no band and no page, and the edition page plus the
+   reader's chrome name it with the section's own `empty` copy (TASK-DK0102).
+2. **Printing that note inside the paper is deferred to its own decision.** The
+   one line has to reserve a row on a real page, which means remembering where
+   the row went, and `editions` has no place to keep it: `frozen_layout` is the
+   reader's input, `edition_items` is per item, and no generic JSONB column
+   exists. The choice is between a nullable `editions.notes` JSONB column and a
+   renderer that draws the notice in space the composer did not charge — the
+   second breaks the rule that the composer owns every row. This ADR does not
+   pick one; `docs/paper-flow-design.md` §10 records the fork.
+3. **Cross-references resolve after layout, and name a page only when the target
    prints on a different, later page.** A contents line whose target lands on its
    own page is skipped and the block tries its next target; a quiet section named
    by a contents block prints "quiet today" with no letter; a continued story
    names both ends ("continued on A6", "from A2"), frozen with the edition.
-3. **Overflow may continue later**, `layout.overflow: "strict" | "continue"`.
+4. **Overflow may continue later**, `layout.overflow: "strict" | "continue"`.
    `strict` cuts past a section's allowance as today. `continue` prints those
    items later, in pages the rest of the paper did not use. Absent means
    `strict`, so no stored paper changes shape; a preset written after this ADR
    says `continue`. This is the one place the old ask — "if more is filled, fill
    it properly" — is honoured without letting a section's own size drift.
-4. **The preview answers two questions.** `mode: "today"` (window and seen state
+5. **The preview answers two questions.** `mode: "today"` (window and seen state
    as authored) and `mode: "fullest"` (window and seen state off, caps kept, real
    items only — never synthetic text), both returning a per-section fill reading
    (`pages_allowance`, `pages_used`, `items_placed`, `items_available`, `quiet`).
    The surface says "2 of 4 pages — your sources hold 9 items since 12 October",
    which is what separates a quiet section from a broken source.
-5. **The settings surface stops implying a reservation.** The field is "up to N
+6. **The settings surface stops implying a reservation.** The field is "up to N
    pages of type", and the section summary says the same, because that is what
    the composer has always done.
-6. **The two doc sentences are corrected** to describe rule 1.
+
 
 ## Consequences
 

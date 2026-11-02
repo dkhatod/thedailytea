@@ -171,10 +171,13 @@ depth paper, one media paper.
   a sidebar in the reader toolbar: it opens in place and links to each edition.
   The newest page of editions loads with the reader, so it works without
   JavaScript; when older editions are left out, the sidebar says so.
-- **Empty sections do not collapse.** A section that selected nothing renders
-  an empty state on its page — a short notice ("Nothing new since the last
-  edition") and any declared filler. The page count is unchanged; only its
-  contents vary.
+- **A quiet section prints nothing, and the edition says which one it was.** A
+  section that selected nothing charges no band and no page, so the next section
+  continues on the same sheet. The edition page and the reader's chrome list the
+  quiet sections with their own `empty` copy, because a section that silently
+  vanished is indistinguishable from one that was never set up (TASK-DK0102).
+  Printing that notice inside the paper is deferred: it has to reserve a row,
+  which means remembering where the row went (`docs/paper-flow-design.md` §10).
 
 ## 7. Print
 

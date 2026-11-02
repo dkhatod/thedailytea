@@ -206,7 +206,12 @@ the owner, and each slice stands alone.
    describes behaviour that does not exist yet.
 2. **Preview `mode` and `fill`, then the surface.** This is the owner's first
    ask: see a section full, and see why a short one was short.
-3. **Quiet note in the flow** (R3), plus the `quiet_sections` docstring and the
-   two doc sentences. A quiet section starts printing its own line.
+3. **The doc corrections, done.** Both sentences now describe what the composer
+   does, and the Length hint says the page count is an allowance.
+   **Printing the quiet note is parked on one decision:** the line needs a row on
+   a real page, so its position has to survive into a stored edition, and
+   `editions` has nowhere to keep it. Fork: a nullable `editions.notes` JSONB
+   column, or a renderer that draws the note in space the composer did not
+   charge (which breaks "the composer owns every row").
 4. **Overflow `continue`** (R4) and the cross-reference rules (R5).
 5. Print check and e2e.

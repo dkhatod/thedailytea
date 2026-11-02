@@ -241,9 +241,12 @@ wins).
 
 ## 9. Quiet days and the masthead window
 
-Empty sections do not collapse; their pages render an empty state. An edition
-with nothing new says so plainly. A paper that can say "that's all" is the
-anti-FOMO feature.
+A quiet section prints no band and no page: the composer leaves the sheet where
+it is for the next section, so paper is never spent on a section that had
+nothing. The edition page and the reader's chrome name the sections that printed
+nothing, with each section's own `empty` copy (TASK-DK0102), so a quiet section
+does not look like a broken one. An edition with nothing new says so plainly. A
+paper that can say "that's all" is the anti-FOMO feature.
 
 **The masthead describes the edition's window, not any one section's.** The
 edition's window is derived from the schedule (daily, weekly, and so on).
