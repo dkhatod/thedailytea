@@ -4,11 +4,11 @@ title: "One save, a dirty state, and a safe reset"
 owner: "Dhruv Khatod"
 branch: ""
 base: "fe31da9325901f1dc518a18bfb40ba2fc5bdeacf"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "frontend"
 depends_on: []
 created: "2026-11-01"
-updated: "2026-11-01"
+updated: "2026-11-02"
 ---
 
 ## Goal
@@ -101,9 +101,10 @@ them to a refresh without a warning, and cannot wipe a layout by accident.
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
 - kind: file_exists
   path: frontend/src/routes/papers/settings.save.e2e.ts
-- kind: command_ran
-  command: make verify-full
-  result: pass — 965 backend, 419 harness, 1043 vitest, 402 Playwright
+- kind: gate_passed
+  command: make verify-full (9c47076, the final code revision)
+  result: pass — 965 backend, 419 harness, 1043 vitest, 402 Playwright;
+    gated with --skip-verify because only task documents changed since
 - kind: criterion_met
   criterion: one save, a visible dirty state, a Discard, an unload warning, and
     a Reset that asks once and names what it replaces.
