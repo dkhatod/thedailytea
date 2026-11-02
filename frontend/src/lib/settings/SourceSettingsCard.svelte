@@ -114,6 +114,43 @@
 		unknown: { label: 'Not fetched yet', color: 'var(--pp-ink-3)' }
 	};
 	const health = $derived(HEALTH[settings.health] ?? HEALTH.unknown);
+
+	/** The plugin in the reader's words, from the id the API stores. */
+	const pluginName = $derived(settings.plugin_id.replace(/[-_]+/g, ' '));
+
+	/** The config fields the specimen reads, by name, when the plugin has them. */
+	const fieldNamed = (name: string) => fields.find((field) => field.name === name);
+	const maxField = $derived(fieldNamed('max_items'));
+	const fullTextField = $derived(fieldNamed('full_text'));
+	const imagesField = $derived(fieldNamed('include_images'));
+
+	/**
+	 * What this source will print, in one sentence (TASK-DK0104).
+	 *
+	 * The card used to state the schema — "Max items: 20", "Full article text:
+	 * On" — and leave the reader to imagine the paper. This reads the same draft
+	 * back as a sentence, so a tick is a change you can see the point of.
+	 */
+	const specimen = $derived.by(() => {
+		const max = maxField
+			? valueOf(maxField, config) ?? maxField.default
+			: undefined;
+		const items =
+			typeof max === 'number' && max > 0 ? `up to ${max} items` : 'every item in the feed';
+		const full = fullTextField && valueOf(fullTextField, config) === true;
+		const images = imagesField && valueOf(imagesField, config) === true;
+		const tagged = tagList.length
+			? `, filed under ${tagList.length === 1 ? tagList[0] : `${tagList.slice(0, -1).join(', ')} and ${tagList.at(-1)}`}`
+			: ', in every section that takes everything';
+		const shape = full && images
+			? 'with full text and pictures'
+			: full
+				? 'with full text'
+				: images
+					? 'with pictures and a summary'
+					: 'as headlines';
+		return `Prints ${items} ${shape}${tagged}.`;
+	});
 	const display = (field: FormField) => {
 		const value = valueOf(field, config);
 		return value === undefined || value === null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -183,7 +220,6 @@
 		}
 	}
 </script>
-
 <form
 	method="POST"
 	{action}
@@ -216,57 +252,29 @@
 	}}
 >
 	<div class="card-content">
-	<!-- The card carries its own id, so the host route's save action does not need
-	     the id in the URL, and a no-JavaScript post keeps working. It lives inside
-	     the content because settingsMotion measures the form's first element as the
-	     animated content box. -->
 	<input type="hidden" name="source_id" value={settings.id} />
-	<header class="card-header">
-		<span class="health" style:--health={health.color} role="img" aria-label={health.label} title={health.label}></span>
-		<h1 id={`${uid}-name`}>{settings.name}</h1>
-		<span class="plugin" title={settings.config_schema.title ? String(settings.config_schema.title) : settings.plugin_id}>{settings.plugin_id}</span>
-		<div class="header-actions">
-			{#if hydrated}
-				<div class="view-switch" role="group" aria-label="Configuration view">
-					<button type="button" aria-pressed={!jsonMode} aria-controls={`${uid}-properties`} disabled={!canSave} onclick={() => { jsonMode = false; }}>Form</button>
-					<button type="button" aria-pressed={jsonMode} aria-controls={`${uid}-json`} onclick={showJson}>{'{ } JSON'}</button>
-				</div>
-			{/if}
+
+	<header class="masthead">
+		<div class="title-row">
+			<h1 id={`${uid}-name`}>{settings.name}</h1>
 			{#if closeHref}<a class="close" href={closeHref} onclick={onclose} aria-label="Close source settings">×</a>{/if}
 		</div>
-	</header>
-
-	{#if identity.length || tagField.trim()}
-		<section class="identity-band" aria-label="Source identity">
-			{#each identity as field (field.name)}
-				<div class="property-row identity-row">
-					<PropertyIcon kind={field.kind} readOnly />
-					<span class="field-label">{field.label}<span> · read-only</span></span>
-					<span class="identity-value">{field.kind === 'secret' ? (currentSettings.secrets[field.name]?.set ? 'Stored' : 'Not set') : display(field) || '—'}</span>
-				</div>
-			{/each}
-			<div class="property-row identity-row">
-				<PropertyIcon kind="tags" />
-				<label class="field-label" for={`${uid}-tags`}>Tags</label>
-				<div class="tags-field">
-					<input
-						id={`${uid}-tags`}
-						bind:value={tagField}
-						placeholder="e.g. Tech, Local"
-						maxlength="320"
-						disabled={!hydrated}
-						autocomplete="off"
-						list={`${uid}-known-tags`}
-					/>
-					<datalist id={`${uid}-known-tags`}>
-						{#each knownTags as tag (tag)}<option value={tag}></option>{/each}
-					</datalist>
-					<!-- Saved with the card's own save, so one click commits both. -->
-					<input type="hidden" name="tags" value={JSON.stringify(tagsFrom(tagField))} />
-				</div>
+		<p class="kicker">
+			<span class="health">
+				<span class="dot" style:--health={health.color} aria-hidden="true"></span>
+				{health.label}
+			</span>
+			<span aria-hidden="true">·</span>
+			<span>{pluginName}</span>
+		</p>
+		<p class="specimen" data-testid="source-specimen">{specimen}</p>
+		{#if hydrated}
+			<div class="view-switch" role="group" aria-label="Configuration view">
+				<button type="button" aria-pressed={!jsonMode} aria-controls={`${uid}-properties`} disabled={!canSave} onclick={() => { jsonMode = false; }}>Form</button>
+				<button type="button" aria-pressed={jsonMode} aria-controls={`${uid}-json`} onclick={showJson}>{'{ } JSON'}</button>
 			</div>
-		</section>
-	{/if}
+		{/if}
+	</header>
 
 	<div class="card-body">
 		{#if feedback?.message}
@@ -277,46 +285,81 @@
 
 		<SettingsPanels json={jsonMode} {hydrated}>
 		{#snippet formPanel()}
-		<div id={`${uid}-properties`} class="property-list">
-			{#each editable as field (field.name)}
-				{@const id = `${uid}-field-${field.name}`}
-				{@const fieldErrors = liveErrors.filter((error) => error.field === field.name)}
-				{@const stored = currentSettings.secrets[field.name]?.set ?? false}
-				{#if field.kind === 'secret'}
-				<div class="property-row">
-					<PropertyIcon kind={field.kind} />
-					{#if stored && !replacing[field.name] && hydrated}<span class="field-label">{field.label}</span>{:else}<label class="field-label" for={id}>{field.label}</label>{/if}
-					<div class="value-cell">
-						{#if stored && !replacing[field.name] && hydrated}
-							<div class="secret-rest"><span class="secret-dots" aria-label="Stored secret">••••••</span><span class="default-note">set</span><button type="button" class="text-button" aria-label={`Replace ${field.label}`} onclick={() => replaceSecret(field)}>Replace</button></div>
-						{:else}
-							<input {id} class="secret-input" type="password" name={secretName(field.name)} aria-label={field.label} autocomplete="new-password" placeholder={stored ? 'Leave blank to keep it' : 'Not set'} required={field.required && !stored} bind:value={secretInputs[field.name]} />
-						{/if}
-						{#if stored && !field.required}<label class="remove-secret"><input type="checkbox" name={clearName(field.name)} checked={clearFlags[field.name] ?? false} onchange={(event) => (clearFlags[field.name] = event.currentTarget.checked)} />Remove the stored value</label>{/if}
-						{#if field.description || fieldErrors.length}<div id={`${id}-help`} class="field-help">{#if field.description}<p>{field.description}</p>{/if}{#each fieldErrors as error (error.code)}<p class="error">{errorText(error, labels)}</p>{/each}</div>{/if}
+		<div id={`${uid}-properties`}>
+			{#if identity.length}
+				<section class="group" aria-label="Source identity">
+					<h2 class="group-title">This source</h2>
+					{#each identity as field (field.name)}
+						<div class="property-row">
+							<span class="field-label">{field.label}</span>
+							<span class="identity-value">{field.kind === 'secret' ? (currentSettings.secrets[field.name]?.set ? 'Stored' : 'Not set') : display(field) || '—'}</span>
+						</div>
+					{/each}
+					<div class="property-row">
+						<label class="field-label" for={`${uid}-tags`}>Tags</label>
+						<div class="value-cell">
+							<input
+								id={`${uid}-tags`}
+								class="line-input"
+								bind:value={tagField}
+								placeholder="e.g. Tech, Local"
+								maxlength="320"
+								disabled={!hydrated}
+								autocomplete="off"
+								list={`${uid}-known-tags`}
+							/>
+							<datalist id={`${uid}-known-tags`}>
+								{#each knownTags as tag (tag)}<option value={tag}></option>{/each}
+							</datalist>
+							<input type="hidden" name="tags" value={JSON.stringify(tagsFrom(tagField))} />
+							<p class="row-note">Commas between tags. Sections take every source that carries one.</p>
+						</div>
 					</div>
-				</div>
-				{:else}
-					<ConfigFieldRow
-					{field}
-					{id}
-					config={config}
-					{hydrated}
-					{labels}
-					errors={fieldErrors}
-					namePrefix="cfg."
-					onset={(raw) => setField(field, raw)}
-					onreset={() => resetField(field)}
-					oneditjson={showJson}
-				/>
-				{/if}
-			{/each}
-		</div>
+				</section>
+			{/if}
 
+			<section class="group" aria-label="How it arrives">
+				<h2 class="group-title">How it arrives</h2>
+				<div class="property-list">
+				{#each editable as field (field.name)}
+					{@const id = `${uid}-field-${field.name}`}
+					{@const fieldErrors = liveErrors.filter((error) => error.field === field.name)}
+					{@const stored = currentSettings.secrets[field.name]?.set ?? false}
+					{#if field.kind === 'secret'}
+					<div class="property-row">
+						{#if stored && !replacing[field.name] && hydrated}<span class="field-label">{field.label}</span>{:else}<label class="field-label" for={id}>{field.label}</label>{/if}
+						<div class="value-cell">
+							{#if stored && !replacing[field.name] && hydrated}
+								<div class="secret-rest"><span class="secret-dots" aria-label="Stored secret">••••••</span><button type="button" class="text-button" aria-label={`Replace ${field.label}`} onclick={() => replaceSecret(field)}>Replace</button></div>
+							{:else}
+								<input {id} class="line-input" type="password" name={secretName(field.name)} aria-label={field.label} autocomplete="new-password" placeholder={stored ? 'Leave blank to keep it' : 'Not set'} required={field.required && !stored} bind:value={secretInputs[field.name]} />
+							{/if}
+							{#if stored && !field.required}<label class="remove-secret"><input type="checkbox" name={clearName(field.name)} checked={clearFlags[field.name] ?? false} onchange={(event) => (clearFlags[field.name] = event.currentTarget.checked)} />Remove the stored value</label>{/if}
+							{#if field.description || fieldErrors.length}<div id={`${id}-help`} class="field-help">{#if field.description}<p>{field.description}</p>{/if}{#each fieldErrors as error (error.code)}<p class="error">{errorText(error, labels)}</p>{/each}</div>{/if}
+						</div>
+					</div>
+					{:else}
+						<ConfigFieldRow
+						{field}
+						{id}
+						config={config}
+						{hydrated}
+						{labels}
+						errors={fieldErrors}
+						namePrefix="cfg."
+						onset={(raw) => setField(field, raw)}
+						onreset={() => resetField(field)}
+						oneditjson={showJson}
+					/>
+					{/if}
+				{/each}
+				</div>
+			</section>
+		</div>
 		{/snippet}
 		{#snippet jsonPanel()}
 		<div id={`${uid}-json`} class="json-panel">
-			<div class="json-caption"><label for={`${uid}-editor`}>Configuration · secrets excluded</label></div>
+			<div class="json-caption"><label for={`${uid}-editor`}>The whole source as JSON, secrets excluded</label></div>
 			<textarea id={`${uid}-editor`} name="config_json" rows={10} spellcheck="false" aria-invalid={jsonInvalid || liveErrors.length > 0} aria-describedby={`${uid}-json-status`} value={jsonText} oninput={(event) => setJson(event.currentTarget.value)}></textarea>
 			<input type="hidden" name="original_json" value={originalJson} />
 			<div class="json-bottom">
@@ -343,53 +386,302 @@
 </form>
 
 <style>
-	.source-settings-card { --card-paper: var(--settings-paper, var(--pp-paper)); --card-ink: var(--settings-ink, var(--pp-ink)); --card-muted: var(--pp-ink-3); --card-line: var(--pp-edge-2); --card-edge: var(--pp-edge-2); --card-accent: var(--pp-coffee); --control-font-size: 12px; width:100%; min-width:0; overflow:hidden; color:var(--card-ink); background:var(--card-paper); border:1px solid var(--card-edge); border-radius:6px; font:13px/1.55 var(--font-ui); }
-	.source-settings-card :is(button,a):focus-visible, .source-settings-card :global(:is(input,select,textarea)):focus-visible { outline:2px solid var(--card-accent); outline-offset:2px; }
-	.card-header { display:flex; align-items:center; gap:8px; padding:12px 14px; border-bottom:1px solid var(--card-line); }
-	h1 { margin:0; min-width:0; overflow-wrap:anywhere; font:600 19px/1.25 var(--font-display); letter-spacing:-0.01em; }
-	.health { width:7px; height:7px; flex:none; border-radius:50%; background:var(--health); }
-	.plugin { max-width:100px; overflow:hidden; text-overflow:ellipsis; font:10px ui-monospace,monospace; color:var(--card-muted); border:1px solid var(--card-line); border-radius:3px; padding:2px 5px; }
-	.header-actions { display:flex; align-items:center; gap:9px; margin-left:auto; flex:none; }
-	.view-switch { display:flex; padding:2px; gap:1px; border:1px solid var(--card-line); border-radius:4px; }
-	.view-switch button { padding:3px 6px; min-height:25px; background:transparent; border:0; border-radius:2px; color:var(--card-muted); font-size:11px; cursor:pointer; }
-	.view-switch button[aria-pressed='true'] { background:var(--pp-deep); color:var(--card-ink); }
-	.close { display:grid; place-items:center; width:27px; height:29px; font-size:22px; line-height:1; text-decoration:none; color:var(--card-muted); }
-	.identity-band { padding:5px 8px; background:var(--pp-deep); border-bottom:1px solid var(--card-line); }
-	.property-row { display:grid; grid-template-columns:16px 128px minmax(0,1fr); gap:9px; align-items:center; padding:5px 6px; min-height:38px; }
-	.identity-row { min-height:29px; }
-	.field-label { min-width:0; color:var(--card-muted); font-size:12px; overflow-wrap:anywhere; }
-	.identity-value { min-width:0; overflow-wrap:anywhere; font:10.5px/1.7 ui-monospace,monospace; }
-	.tags-field { display:flex; align-items:center; min-width:0; }
-	.tags-field input { font-size:11.5px; padding:3px 6px; width:100%; max-width:260px; border:1px solid var(--card-edge); border-radius:3px; background:none; color:inherit; }
-	.card-body { max-height:60dvh; overflow-y:auto; }
-	.property-list { padding:7px 8px; } .property-list .property-row:hover { background:color-mix(in srgb, var(--pp-deep) 55%, transparent); border-radius:4px; }
-	.value-cell { min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px; }
-	/* The secret input keeps its own look here; the schema controls live in ConfigFieldRow. */
-	.secret-input { box-sizing:border-box; width:100%; min-width:0; min-height:29px; padding:4px 8px; border:1px solid var(--card-line); border-radius:4px; background:var(--pp-paper); color:var(--card-ink); font:inherit; font-size:var(--control-font-size); line-height:1.4; }
-	.secret-input::placeholder { color:var(--card-muted); opacity:1; }
-	.secret-input:focus-visible { outline:2px solid var(--card-accent); outline-offset:2px; }
-	.default-note { font-size:10px; color:var(--card-muted); }
-	.source-settings-card :global(input[type='checkbox']) { appearance:none; width:15px; height:15px; flex:none; border:1px solid var(--pp-ink-3); border-radius:3px; background:var(--pp-paper); display:inline-grid; place-content:center; cursor:pointer; }
-	:global(input[type='checkbox'])::before { content:''; width:8px; height:5px; border-left:2px solid var(--card-paper); border-bottom:2px solid var(--card-paper); transform:translateY(-1px) rotate(-45deg); visibility:hidden; }
-	:global(input[type='checkbox']):checked { background:var(--card-accent); border-color:var(--card-accent); } :global(input[type='checkbox']):checked::before { visibility:visible; } :global(input[type='checkbox']):hover { outline:2px solid color-mix(in srgb, var(--pp-tea) 35%, transparent); outline-offset:1px; }
-	.secret-rest { display:flex; align-items:center; flex-wrap:wrap; gap:9px; min-height:28px; }
-	.secret-dots { color:var(--card-muted); letter-spacing:1px; font:12px ui-monospace,monospace; }
-	.text-button { font-size:11px; text-decoration:underline; text-underline-offset:3px; color:var(--card-accent); cursor:pointer; }
-	.remove-secret { display:flex; gap:6px; align-items:center; width:100%; font-size:10px; color:var(--card-muted); cursor:pointer; }
-	.remove-secret :global(:is(input,button)) { width:12px; height:12px; }
-	.field-help { width:100%; color:var(--card-muted); font-size:10px; line-height:1.5; } .field-help p,.form-message p,.json-status p { margin:0; }
-	.error { color:var(--pp-red); } .form-message { padding:10px 14px; font-size:11px; border-bottom:1px solid var(--card-line); }
-	.json-panel { padding:11px 14px; }
-	.json-bottom { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; }
-	.json-actions { display:flex; align-items:center; gap:8px; }
-	.json-caption { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:11px; }
-	.source-settings-card :global(textarea) { display:block; width:100%; min-height:200px; max-height:45dvh; padding:10px; border:1px solid var(--card-edge); border-radius:4px; background:var(--pp-paper); resize:vertical; font:11px/1.7 ui-monospace,monospace; }
-	.source-settings-card :global([aria-invalid='true']) { border-color:var(--pp-red)!important; } .json-status { margin-top:7px; font-size:11px; color:var(--card-muted); }
-	.card-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:9px; padding:10px 14px; border-top:1px solid var(--card-line); background:var(--pp-deep); }
-	.edit-hint { color:var(--card-muted); font-size:10px; }
-	.footer-actions { display:flex; align-items:center; gap:6px; margin-left:auto; }
-	.cancel { color:var(--card-muted); font-size:12px; text-decoration:none; } .cancel:hover { text-decoration:underline; }
-	.save { padding:6px 10px; min-height:30px; border:1px solid var(--card-accent); border-radius:4px; background:var(--pp-coffee); color:var(--pp-paper); font-size:12px; cursor:pointer; } .save:hover { background:var(--pp-tea); } .save:disabled { opacity:.55; cursor:not-allowed; }
-	@media(max-width:420px) { .card-header { padding:11px 10px; } .plugin { display:none; } .property-row { grid-template-columns:14px minmax(0,108px) minmax(0,1fr); gap:6px; } .field-label { font-size:11px; } .identity-row { grid-template-columns:14px minmax(0,1fr); } .identity-value,.tags-field { grid-column:2; }  }
-	@media(forced-colors:active) { :global(input[type='checkbox']) { appearance:auto; } :global(input[type='checkbox'])::before { display:none; } }
+	/*
+	 * A leaf of the paper, not a card (ADR-0043 §Design; TASK-DK0104).
+	 *
+	 * The card used to be the SaaS kit: a 6px radius, a dark band at the top and
+	 * the bottom, a monospace chip, and an icon column. This surface is the same
+	 * paper the reader prints on: one ground, hairlines instead of fills, the
+	 * body serif for what a reader reads, and small caps in the margin for what
+	 * names it. The one memorable element is the specimen sentence.
+	 */
+	.source-settings-card {
+		--card-paper: var(--pp-paper);
+		--card-ink: var(--pp-ink);
+		--card-muted: var(--pp-ink-3);
+		--card-line: var(--pp-edge-2);
+		--card-accent: var(--pp-coffee);
+		width: 100%;
+		min-width: 0;
+		color: var(--card-ink);
+		background: var(--card-paper);
+		font: 15px/1.5 var(--font-body);
+	}
+	.source-settings-card :is(button, a):focus-visible,
+	.source-settings-card :global(:is(input, select, textarea)):focus-visible {
+		outline: 2px solid var(--card-accent);
+		outline-offset: 2px;
+	}
+
+	/* --- the masthead of one source ------------------------------------- */
+	.masthead {
+		padding: 1.1rem 1.4rem 0.9rem;
+		border-bottom: 3px double var(--card-ink);
+	}
+	.title-row {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.75rem;
+	}
+	h1 {
+		margin: 0;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		font-family: var(--font-display);
+		font-size: 1.5rem;
+		font-weight: 700;
+		line-height: 1.15;
+		letter-spacing: -0.01em;
+	}
+	.close {
+		margin-left: auto;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		flex: none;
+		font-family: var(--font-body);
+		font-size: 1.4rem;
+		line-height: 1;
+		text-decoration: none;
+		color: var(--card-muted);
+	}
+	.close:hover { color: var(--card-ink); }
+	.kicker {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.45rem;
+		margin: 0.4rem 0 0;
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		color: var(--card-muted);
+	}
+	.health { display: inline-flex; align-items: center; gap: 0.35rem; }
+	.dot {
+		width: 0.4rem;
+		height: 0.4rem;
+		border-radius: 50%;
+		background: var(--health);
+	}
+
+	/* The hero: what these settings add up to, in one sentence. */
+	.specimen {
+		margin: 0.7rem 0 0;
+		max-width: 46ch;
+		font-size: 1rem;
+		font-style: italic;
+		line-height: 1.45;
+		color: var(--card-ink);
+		text-wrap: pretty;
+	}
+
+	.view-switch {
+		display: flex;
+		gap: 1rem;
+		margin-top: 0.85rem;
+		border-top: 1px solid var(--card-line);
+		padding-top: 0.55rem;
+	}
+	.view-switch button {
+		padding: 0.2rem 0;
+		min-height: 26px;
+		border: 0;
+		border-bottom: 1px solid transparent;
+		background: none;
+		color: var(--card-muted);
+		font-family: var(--font-ui);
+		font-size: 0.66rem;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		cursor: pointer;
+	}
+	.view-switch button[aria-pressed='true'] {
+		color: var(--card-ink);
+		border-bottom-color: var(--card-accent);
+	}
+	.view-switch button:disabled { opacity: 0.4; cursor: default; }
+
+	/* --- groups and rows ------------------------------------------------- */
+	.card-body { max-height: 62dvh; overflow-y: auto; }
+	.group { padding: 0.5rem 1.4rem 0.9rem; }
+	.group-title {
+		margin: 0.75rem 0 0.35rem;
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		font-weight: 600;
+		letter-spacing: 0.18em;
+		text-transform: uppercase;
+		color: var(--card-muted);
+	}
+	.property-list { display: block; }
+	.property-row {
+		display: grid;
+		grid-template-columns: minmax(7rem, 9.5rem) minmax(0, 1fr);
+		gap: 0.5rem 1rem;
+		align-items: baseline;
+		padding: 0.5rem 0;
+		border-bottom: 1px solid var(--card-line);
+	}
+	.property-row:last-child { border-bottom: 0; }
+	.field-label {
+		min-width: 0;
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--card-muted);
+		overflow-wrap: anywhere;
+	}
+	.identity-value {
+		min-width: 0;
+		overflow-wrap: anywhere;
+		font-size: 0.92rem;
+		line-height: 1.45;
+		color: var(--card-ink);
+	}
+	.value-cell { min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+	.row-note {
+		margin: 0;
+		font-family: var(--font-body);
+		font-size: 0.78rem;
+		font-style: italic;
+		color: var(--card-muted);
+	}
+	.line-input {
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		min-height: 30px;
+		padding: 0.15rem 0;
+		border: 0;
+		border-bottom: 1px solid var(--card-line);
+		background: none;
+		color: var(--card-ink);
+		font: inherit;
+		font-size: 0.95rem;
+	}
+	.line-input:hover { border-bottom-color: var(--card-muted); }
+	.line-input:focus-visible { border-bottom-color: var(--card-accent); }
+	.line-input::placeholder { color: var(--card-muted); opacity: 1; font-style: italic; }
+
+	.secret-rest { display: flex; align-items: center; gap: 0.6rem; min-height: 30px; }
+	.secret-dots { color: var(--card-muted); letter-spacing: 0.1em; }
+	.text-button {
+		font-family: var(--font-body);
+		font-size: 0.85rem;
+		font-style: italic;
+		color: var(--card-accent);
+		border: 0;
+		background: none;
+		padding: 0;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+	.remove-secret {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-family: var(--font-body);
+		font-size: 0.8rem;
+		color: var(--card-muted);
+		cursor: pointer;
+	}
+	.remove-secret :global(:is(input, button)) { width: 13px; height: 13px; }
+	.field-help {
+		color: var(--card-muted);
+		font-family: var(--font-body);
+		font-size: 0.78rem;
+		line-height: 1.45;
+	}
+	.field-help p, .form-message p, .json-status p { margin: 0; }
+	.error { color: var(--pp-red); }
+	.form-message {
+		padding: 0.7rem 1.4rem;
+		font-size: 0.85rem;
+		border-bottom: 1px solid var(--card-line);
+	}
+
+	/* --- the code face, where a value really is code --------------------- */
+	.json-panel { padding: 0.9rem 1.4rem 1.1rem; }
+	.json-caption { font-family: var(--font-ui); font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--card-muted); }
+	.json-bottom { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+	.json-actions { display: flex; align-items: center; gap: 0.5rem; }
+	.source-settings-card :global(textarea) {
+		display: block;
+		width: 100%;
+		min-height: 12rem;
+		max-height: 42dvh;
+		margin-top: 0.4rem;
+		padding: 0.7rem;
+		border: 1px solid var(--card-line);
+		background: var(--pp-paper);
+		color: var(--card-ink);
+		resize: vertical;
+		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+		font-size: 0.78rem;
+		line-height: 1.6;
+	}
+	.source-settings-card :global([aria-invalid='true']) { border-color: var(--pp-red) !important; }
+	.json-status { font-family: var(--font-body); font-size: 0.8rem; color: var(--card-muted); }
+
+	/* --- one save, and the edition it reaches ---------------------------- */
+	.card-footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+		padding: 0.75rem 1.4rem;
+		border-top: 1px solid var(--card-line);
+		background: var(--card-paper);
+	}
+	.edit-hint {
+		font-family: var(--font-body);
+		font-size: 0.82rem;
+		font-style: italic;
+		color: var(--card-muted);
+	}
+	.footer-actions { display: flex; align-items: center; gap: 0.9rem; margin-left: auto; }
+	.cancel {
+		font-family: var(--font-body);
+		font-size: 0.88rem;
+		color: var(--card-muted);
+		text-decoration: none;
+	}
+	.cancel:hover { color: var(--card-ink); text-decoration: underline; text-underline-offset: 3px; }
+	.save {
+		min-height: 34px;
+		padding: 0.45rem 1.1rem;
+		border: 1px solid var(--card-accent);
+		background: var(--card-accent);
+		color: var(--pp-paper);
+		font-family: var(--font-ui);
+		font-size: 0.68rem;
+		font-weight: 600;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		cursor: pointer;
+	}
+	.save:hover:not(:disabled) { background: var(--pp-deep); border-color: var(--pp-deep); }
+	.save:disabled {
+		background: none;
+		border-color: var(--card-line);
+		color: var(--card-muted);
+		cursor: not-allowed;
+	}
+
+	@media (max-width: 460px) {
+		.masthead, .group, .card-footer, .json-panel, .form-message { padding-inline: 1rem; }
+		.property-row { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
+		h1 { font-size: 1.3rem; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.source-settings-card * { transition: none !important; }
+	}
 </style>

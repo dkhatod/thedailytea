@@ -8,6 +8,9 @@
 	import { homeWeather } from '../../lib/weather/context';
 	import WeatherBackdrop from '../../lib/weather/WeatherBackdrop.svelte';
 	import { readerPath } from '../../lib/paper/routes';
+	import SettingsDialog from '../../lib/settings/SettingsDialog.svelte';
+	import { page } from '$app/state';
+	import { replaceState } from '$app/navigation';
 	import DeliveryScene from './DeliveryScene.svelte';
 		import { getDeliveryLifecycle } from '../../lib/delivery';
 	import type { HomePageData } from './+page.server';
@@ -62,6 +65,29 @@
 		? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(data.latest.composed_at)) : null);
 	const href = $derived(data.paper && data.latest ? readerPath(data.paper.id, data.latest.number) : null);
 	const count = $derived(data.latest?.item_count);
+
+	/**
+	 * Paper settings as a popup, from the shelf (ADR-0043; TASK-DK0104). It is
+	 * the same surface as the settings page, so a reader can shape the paper
+	 * without leaving the newsstand. `?paper-settings` opens it, so a link and a
+	 * reload both land here; closing drops the key.
+	 */
+	let paperSettings = $state(false);
+	/** The button that opens the popup: focus comes back here on close. */
+	let shelfSettingsButton = $state<HTMLButtonElement | null>(null);
+	onMount(() => {
+		if (page.url.searchParams.has('paper-settings')) paperSettings = true;
+	});
+	function togglePaperSettings(open: boolean) {
+		paperSettings = open;
+		if (!open) shelfSettingsButton?.focus({ preventScroll: true });
+		const url = new URL(page.url.href);
+		if (open) url.searchParams.set('paper-settings', '');
+		else url.searchParams.delete('paper-settings');
+		// The popup is view state: rewriting the URL must not re-load the
+		// newsstand, which would replace the button that holds focus.
+		replaceState(url, {});
+	}
 </script>
 
 <svelte:window onstorage={readStorageChanged} onpageshow={refreshReadStatus} onfocus={refreshReadStatus} />
@@ -72,6 +98,9 @@
      fade reveals the root masthead and Home together. -->
 {#if showDelivery}
 	<DeliveryScene {theme} {date} onstart={() => { if (weather) weather.delivering = true; }} oncomplete={finishDelivery} />
+{/if}
+{#if data.paper && paperSettings}
+	<SettingsDialog slug={data.paper.id} onclose={() => togglePaperSettings(false)} />
 {/if}
 <div class="newsstand" data-weather={theme} data-delivery-pending={!deliveryReady}>
 	<div class="homepage-content" inert={delivering}>
@@ -104,6 +133,14 @@
 							<p class="kicker">On your shelf</p><p class={['reading-status', { 'is-read': readStatus === 'read' }]} role="status" title="Read means opened in this browser, not necessarily finished.">{readLabel}</p><h3>{data.paper.name}</h3>
 							<dl><div><dt>Issue</dt><dd>No. {data.latest.number}</dd></div>{#if composed}<div><dt>Composed</dt><dd>{composed}</dd></div>{/if}{#if count !== undefined}<div><dt>Inside</dt><dd>{count} item{count === 1 ? '' : 's'}</dd></div>{/if}</dl>
 							<a class="read-link" {href}>Settle in and read <span aria-hidden="true">→</span></a><p class="meta">No endless feed. This edition has an end.</p>
+							<button
+								type="button"
+								class="paper-settings-link"
+								bind:this={shelfSettingsButton}
+								onclick={() => togglePaperSettings(true)}
+							>
+								Shape this paper
+							</button>
 						</aside>
 					</div>
 				{:else}
@@ -162,6 +199,29 @@
 	dl { margin: 0 0 24px; }
 	dl div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--home-line); padding: 10px 0; }
 	dt { font-style: italic; color: var(--home-soft); } dd { margin: 0; }
+	/* The shelf's one quiet door into settings: a ruled link, not a button kit. */
+	.paper-settings-link {
+		align-self: start;
+		margin-top: 0.75rem;
+		padding: 0.35rem 0;
+		border: 0;
+		border-bottom: 1px solid var(--home-line);
+		background: none;
+		color: var(--home-soft);
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 14px;
+		font-style: italic;
+		cursor: pointer;
+	}
+	.paper-settings-link:hover {
+		color: var(--home-ink);
+		border-bottom-color: var(--home-ink);
+	}
+	.paper-settings-link:focus-visible {
+		outline: 2px solid var(--home-ink);
+		outline-offset: 3px;
+	}
+
 	.read-link { font: 600 12px system-ui, sans-serif; letter-spacing: .06em; text-underline-offset: 5px; }
 	.meta { font-size: 13px; font-style: italic; color: var(--home-muted); margin-top: 18px; }
 	.list { max-width: 880px; margin: 30px auto; }

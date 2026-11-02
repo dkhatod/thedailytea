@@ -52,17 +52,19 @@
 					onclick={() => onopen(open ? null : section.key)}
 					data-testid="outline-open"
 				>
-					<span class="name">{section.title}</span>
+					<span class="name-line">
+						<span class="name">{section.title}</span>
+						<span class="count" data-testid="outline-count">
+							{#if drawn !== null}
+								{drawn} {drawn === 1 ? 'item' : 'items'} drawn
+							{:else if section.blocks?.length}
+								{section.blocks.length}
+								{section.blocks.length === 1 ? 'block' : 'blocks'}
+							{/if}
+						</span>
+					</span>
 					<span class="sentence" data-testid="section-summary">{sentence(section, index)}</span>
 				</button>
-				<span class="count" data-testid="outline-count">
-					{#if drawn !== null}
-						{drawn} {drawn === 1 ? 'item' : 'items'} drawn
-					{:else if section.blocks?.length}
-						{section.blocks.length}
-						{section.blocks.length === 1 ? 'block' : 'blocks'}
-					{/if}
-				</span>
 			</div>
 
 			<div class="tools">
@@ -103,9 +105,6 @@
 	.row {
 		border-bottom: 1px solid var(--pp-edge-2);
 	}
-	.row[data-open='true'] {
-		background: color-mix(in srgb, var(--pp-edge-2) 10%, transparent);
-	}
 	.row-head {
 		display: flex;
 		align-items: baseline;
@@ -131,18 +130,28 @@
 		color: inherit;
 		cursor: pointer;
 	}
+	/* A focus mark in the paper's language: a rule in the margin, not a box. */
 	.open:focus-visible {
-		outline: 2px solid var(--pp-coffee);
-		outline-offset: 3px;
+		outline: none;
+		box-shadow: inset 2px 0 0 var(--pp-coffee);
+		padding-left: 0.5rem;
+		margin-left: -0.5rem;
+	}
+	.open:focus-visible .name {
+		text-decoration: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 4px;
+	}
+	.name-line {
+		display: flex;
+		align-items: baseline;
+		gap: 0.6rem;
+		flex-wrap: wrap;
 	}
 	.name {
 		font-family: var(--font-headline);
 		font-size: 1.05rem;
 		font-weight: 600;
-	}
-	.row[data-open='true'] .name::after {
-		content: ' ·';
-		color: var(--pp-coffee);
 	}
 	.sentence {
 		font-size: 0.82rem;
@@ -151,8 +160,8 @@
 	}
 	.count {
 		font-family: var(--font-ui);
-		font-size: 0.68rem;
-		letter-spacing: 0.08em;
+		font-size: 0.6rem;
+		letter-spacing: 0.14em;
 		text-transform: uppercase;
 		color: var(--pp-ink-3);
 		white-space: nowrap;

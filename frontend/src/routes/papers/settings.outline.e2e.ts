@@ -8,8 +8,8 @@ import { expect, test } from '@playwright/test';
  * a printed block is the handle for its own controls, and the open section is a
  * link. The compose policy itself is unit-tested in lib/settings/preview.test.ts.
  */
-// A paper of its own, so a parallel spec's reset cannot land mid-save.
-const PROFILE = '00000000-0000-4000-8000-000000000004';
+// A paper of its own, so a parallel spec's reset cannot land mid-test.
+const PROFILE = '00000000-0000-4000-8000-000000000006';
 
 test.beforeEach(async ({ context, request }) => {
 	await request.post(`http://localhost:4180/__layout-reset?profile=${PROFILE}`, {

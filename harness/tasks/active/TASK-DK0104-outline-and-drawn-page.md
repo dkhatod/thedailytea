@@ -72,7 +72,8 @@ from `/home`, `/sources` and each paper, with the open section in the URL.
    (the reader's `PlacedSheet` scaled, with a block target per box).
 3. The page keeps one draft and draws both: outline on the left, drawing on the
    right, `?section=` in the URL, stacked below 900px.
-4. The dialog container and its real trigger on `/home` (blocked, see Blockers).
+4. The dialog container, its one real trigger on `/home`, and one transport for
+   both containers.
 
 ## Progress
 - 2026-11-01: owner decisions — page plus a dialog host with one real trigger
@@ -97,6 +98,30 @@ from `/home`, `/sources` and each paper, with the open section in the URL.
   new components before any review.
 - 2026-11-01: `make verify-full` on this revision: 965 backend, 419 harness,
   1063 Vitest, 406 Playwright, svelte-check clean.
+- 2026-11-02: owner said dialog now, and stacked below 720px. The blocker was
+  real: `use:enhance` only works on the page that owns the action. The fix is
+  one transport — the surface posts its `FormData` to
+  `/papers/<slug>/settings/draft` from either container, the page's `?/save` and
+  `?/reset` actions stay for the no-JavaScript submit, and the endpoint answers
+  with the paper it just wrote so no container re-loads to find out.
+- 2026-11-02: the read and both writes moved to `lib/server/paperSettings.ts`,
+  because a page and a dialog that each own "validate both, write the layout,
+  then the schedule" will disagree within a week.
+- 2026-11-02: the surface is now `lib/settings/SettingsSurface.svelte`; the page
+  is a container with a URL, the dialog is a container with local state, and
+  neither knows how the other saves.
+- 2026-11-02: `SettingsDialog` reuses `modalAttach` (now a module, shared with
+  the source popup), so focus returns to the shelf button and the page behind it
+  cannot scroll.
+- 2026-11-02: two bugs the dialog found, both from a `$state` proxy meeting
+  `structuredClone`: the saved snapshot and the dialog's payload must be
+  `$state.raw`, or reloading the draft throws `DataCloneError`.
+- 2026-11-02: the open section moved from `goto` to `replaceState`: a click on a
+  row must not re-run the paper's load and steal focus from the row.
+- 2026-11-02: the e2e suite's third instance of one flake class — the new spec
+  shared `LAYOUT_PROFILE` with the layout spec, so one file's reset landed
+  inside another's test. Each mutating spec owns a profile; four consecutive
+  full runs of the papers and sources suites then passed.
 
 ## Recall
 ### 2026-11-02T00:15:20+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
@@ -133,27 +158,36 @@ from `/home`, `/sources` and each paper, with the open section in the URL.
   criterion: the open section lives in the URL.
   evidence: `settings.outline.e2e.ts` — `?section=` survives a reload, a shared
     link opens that section, and an unknown key falls back to the first.
+- kind: file_exists
+  path: frontend/src/lib/settings/SettingsDialog.svelte
+- kind: criterion_met
+  criterion: the same surface opens as a page and inside a dialog for a named
+    paper, and saves the same way in both.
+  evidence: `settings.dialog.e2e.ts` (3 cases) — it opens from the shelf, draws
+    the outline and the page, saves through the shared endpoint, closes on
+    Escape with focus back on the trigger, and `?paper-settings` opens it from a
+    link.
+- kind: criterion_met
+  criterion: one save path for two containers.
+  evidence: `lib/server/paperSettings.ts` is the only writer; the page's actions
+    and `settings/draft` both call it, and `?/save` is kept only for the
+    no-JavaScript submit (proved by `settings.layout.e2e.ts` without JS).
 
 ## Blockers
-- **The dialog container and its `/home` trigger are not built.** Sharing the
-  surface between a page and a dialog needs one transport: today the form posts
-  to the page's `?/save` action through `use:enhance`, which only works on the
-  page that owns the action. The dialog has to post the same draft from another
-  route. The fix is to make the surface post to one JSON endpoint
-  (`/papers/<slug>/settings/draft`) for both containers and keep the action for
-  the no-JavaScript submit, which is a refactor of the form, not a new feature.
-  The owner chose page-plus-dialog; this finding arrived after that choice, so
-  it is recorded rather than absorbed.
-- **The mobile shape is stacked, not the toggle the Definition asks for** below
-  720px. Stacked is honest and tested; a toggle is a further change.
+- **Two of the three doors are not wired.** The dialog opens from `/home`'s
+  shelf. The ADR also asks for a popup from `/sources` and from each paper; both
+  are the same component and a two-line trigger, but neither has a place chosen
+  yet, and `/sources` already has a popup for a *source*, so a second door needs
+  a decision about which one the masthead opens.
+- **Below 720px the surface stacks; the Definition asks for the drawing as a
+  toggle.** Stacked is tested and calm, and the owner chose it. A toggle remains
+  available if the stacked version feels long on a phone.
 
 ## Terminal Status
-- **Current state:** the page, the outline, the drawn preview, the block handle
-  and the deep link are done and gated by `make verify-full`. The dialog
-  container is not built (see Blockers).
-- **Next action:** either close the task as the page slice and open the dialog
-  as its own task, or refactor the form's transport to one JSON endpoint and
-  finish the container.
+- **Current state:** the page, the outline, the drawn preview, the block handle,
+  the deep link and the dialog from `/home` are done, on one save path, green
+  under `make verify-full`.
+- **Next action:** review. The two remaining doors are the only open item.
 - **PR:**
 - **Merge commit:**
 

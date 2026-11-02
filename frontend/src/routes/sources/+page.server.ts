@@ -319,7 +319,7 @@ export const actions: Actions = {
 	},
 
 	/**
-	 * Change the look of the block a source card names ("Appears in Listening as
+	 * Change the look of the block a source card names ("Where it prints: Listening as
 	 * Covers") — design §12. The card sends the block; the alias, the section title
 	 * and the look's label are read here, so the form cannot point at another
 	 * user's block or at a block that does not print this source.

@@ -35,7 +35,7 @@
 </script>
 
 <section class="appears" aria-label="Where this source prints">
-	<h3>Appears in</h3>
+	<h3>Where it prints</h3>
 
 	{#if pinned.length === 0 && byTag.length === 0}
 		<p class="quiet">
@@ -49,7 +49,7 @@
 			<input type="hidden" name="source_id" value={sourceId} />
 			<input type="hidden" name="section_index" value={one.sectionIndex} />
 			<input type="hidden" name="block_key" value={one.blockKey} />
-			<span class="where">{one.section}<span class="quiet"> · {one.blockLabel}</span></span>
+			<span class="where">{one.section}<span class="quiet">, {one.blockLabel.toLowerCase()}</span></span>
 			<label>
 				<span class="sr">How {one.section} prints {sourceName}</span>
 				<select name="look">
@@ -58,7 +58,7 @@
 					{/each}
 				</select>
 			</label>
-			<button type="submit">Set</button>
+			<button type="submit">Keep this look</button>
 		</form>
 	{/each}
 
@@ -74,61 +74,90 @@
 </section>
 
 <style>
+	/*
+	 * Where one source prints, in the paper's own furniture (ADR-0043 §Design;
+	 * TASK-DK0104). It sits under the source card as the same leaf: no band, no
+	 * card of its own — a rule, a small-caps title, and rows a reader can read
+	 * down.
+	 */
 	.appears {
-		/* A band under the card, so it reads as part of the same sheet. */
-		padding: 0.7rem 0.9rem 0.8rem;
-		background: var(--pp-deep);
-		border-top: 1px solid var(--card-line, var(--pp-edge-2));
-		font-size: 0.875rem;
+		padding: 0.9rem 1.4rem 1.1rem;
+		border-top: 1px solid var(--pp-edge-2);
+		background: var(--pp-paper);
+		font-family: var(--font-body);
 	}
 	h3 {
-		font-size: 0.7rem;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		opacity: 0.7;
 		margin: 0 0 0.4rem;
-		font-weight: 700;
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		font-weight: 600;
+		letter-spacing: 0.18em;
+		text-transform: uppercase;
+		color: var(--pp-ink-3);
+	}
+	.quiet {
+		margin: 0;
+		font-size: 0.85rem;
+		font-style: italic;
+		line-height: 1.45;
+		color: var(--pp-ink-3);
+	}
+	.quiet a {
+		color: var(--pp-coffee);
+		text-underline-offset: 3px;
 	}
 	.row {
 		display: flex;
+		align-items: baseline;
 		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
-		padding: 0.25rem 0 0.4rem;
+		gap: 0.4rem 0.75rem;
+		padding: 0.45rem 0;
+		border-bottom: 1px solid var(--pp-edge-2);
 	}
+	.row:last-of-type { border-bottom: 0; }
 	.where {
-		font-weight: 600;
+		font-size: 0.95rem;
 	}
+	.row label { margin-left: auto; }
 	select {
-		border: 1px solid currentColor;
-		background: transparent;
-		padding: 0.15rem 0.3rem;
-		font: inherit;
+		min-height: 30px;
+		padding: 0.1rem 0;
+		border: 0;
+		border-bottom: 1px solid var(--pp-edge-2);
+		border-radius: 0;
+		background: none;
+		color: var(--pp-ink);
+		font-family: var(--font-body);
+		font-size: 0.9rem;
 	}
-	button {
-		border: 1px solid currentColor;
-		background: transparent;
-		padding: 0.15rem 0.5rem;
-		font: inherit;
+	select:focus-visible {
+		outline: 2px solid var(--pp-coffee);
+		outline-offset: 2px;
+	}
+	button[type='submit'] {
+		min-height: 30px;
+		padding: 0.2rem 0;
+		border: 0;
+		border-bottom: 1px solid var(--pp-edge-2);
+		background: none;
+		color: var(--pp-coffee);
+		font-family: var(--font-body);
+		font-size: 0.85rem;
+		font-style: italic;
 		cursor: pointer;
 	}
-	button:hover {
-		background: currentColor;
-		color: canvas;
+	button[type='submit']:hover { border-bottom-color: var(--pp-coffee); }
+	button[type='submit']:focus-visible {
+		outline: 2px solid var(--pp-coffee);
+		outline-offset: 2px;
 	}
-	.quiet {
-		opacity: 0.75;
-	}
-	.tag {
-		margin: 0.2rem 0;
-	}
+	.tag { padding-top: 0.4rem; }
 	.note {
-		margin: 0.4rem 0 0;
+		margin: 0.5rem 0 0;
+		font-size: 0.85rem;
+		font-style: italic;
+		color: var(--pp-ink-2);
 	}
-	a {
-		text-decoration: underline;
-	}
-	/* Names the control for a screen reader; the row reads as words. */
 	.sr {
 		position: absolute;
 		width: 1px;
@@ -136,5 +165,9 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
+	}
+	@media (max-width: 460px) {
+		.appears { padding-inline: 1rem; }
+		.row label { margin-left: 0; }
 	}
 </style>

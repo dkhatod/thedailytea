@@ -54,8 +54,12 @@
 
 	const sheetWidth = $derived((box?.content_width_px ?? 674) + MARGIN * 2);
 	const sheetHeight = $derived((box?.content_height_px ?? 987) + MARGIN * 2);
+	/** The tallest the drawing may be: a page must not run past the column. */
+	const MAX_HEIGHT = 620;
 	/** How much to shrink the sheet so it fits the column it is drawn in. */
-	const scale = $derived(width > 0 ? Math.min(1, width / sheetWidth) : 0.5);
+	const scale = $derived(
+		width > 0 ? Math.min(1, width / sheetWidth, MAX_HEIGHT / sheetHeight) : 0.4
+	);
 
 	const boxes = $derived(page ? blockRects(page) : []);
 	const drawnItems = $derived(pagesList.reduce((sum, one) => sum + one.items.length, 0));

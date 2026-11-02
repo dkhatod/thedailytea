@@ -37,7 +37,7 @@ const html = (appearances: Appearance[], result: { message?: string } | null = n
 describe('the source look menu', () => {
 	it('names the block that pins the source, and posts the three keys back', () => {
 		const page = html([pinned]);
-		expect(page).toContain('Appears in');
+		expect(page).toContain('Where it prints');
 		expect(page).toContain('Listening');
 		expect(page).toMatch(/name="source_id" value="source-1"/);
 		expect(page).toMatch(/name="section_index" value="0"/);

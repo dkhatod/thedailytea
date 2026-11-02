@@ -44,13 +44,27 @@ const html = () =>
 	}).body;
 
 describe('the source settings card over sources', () => {
-	it('hosts the reusable card in a popup with a separate identity band', () => {
+	it('hosts the reusable card in a popup, opening with what it says it prints', () => {
 		const page = html();
 		expect(page).toMatch(/<dialog[^>]*aria-label="Source settings"/);
 		expect(page).toContain('source-settings-card');
-		expect(page).toContain('Source identity');
+		expect(page).toContain('This source');
+		expect(page).toContain('How it arrives');
 		expect(page).toContain('Feed URL');
 		expect(page).not.toMatch(/name="cfg.url"/);
+	});
+
+	it('states the outcome as a sentence before any control (TASK-DK0104)', () => {
+		// 20 items, full text on (the schema's default), pictures off, filed
+		// under one tag: the card says so in one line.
+		const page = html();
+		expect(page).toContain('Prints up to 20 items with full text, filed under tech.');
+	});
+
+	it('has no SaaS card chrome: no radius, no icon column, no monospace name', () => {
+		const page = html();
+		expect(page).not.toContain('rounded-l');
+		expect(page).not.toContain('ui-monospace; color:var(--card-muted)');
 	});
 
 	it('keeps real native fields and secret inputs available without JavaScript', () => {
@@ -73,7 +87,7 @@ describe('the source settings card over sources', () => {
 		expect(page).toContain('"full_text": true');
 		expect(page).toContain('"max_items": 20');
 		expect(page).toContain('"include_images": false');
-		expect(page).toContain('Default');
+		expect(page).toContain('yours');
 		expect(page).not.toContain('"api_key":');
 	});
 });
