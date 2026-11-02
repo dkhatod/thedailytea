@@ -69,6 +69,10 @@ editions = Table(
     Column("geometry", JSONB()),
     Column("type_spec", JSONB()),
     Column("layout_schema", SmallInteger(), nullable=False),
+    # The quiet sections' one-line notes, with the page and row the composer
+    # charged (ADR-0047). Nullable: an edition composed before the column has
+    # none, and a paper whose sections all printed has none either.
+    Column("notes", JSONB()),
 )
 
 edition_items = Table(

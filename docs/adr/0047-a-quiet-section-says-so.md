@@ -5,9 +5,11 @@
 - **Task:** TASK-DK0123
 - **Touches:** `backend/app/composition/` (`walk.py`, `plan.py`),
   `backend/app/services/layouts.py` (`LAYOUT_KEYS`), `backend/app/services/editions.py`,
-  `backend/app/api/v1/editions.py`, `frontend/src/lib/settings/`,
-  `frontend/src/lib/layout/QuietNotice.svelte`, `docs/composition.md` §9,
-  `docs/layout-and-rendering.md` §6
+  `backend/app/api/v1/editions.py`, `backend/app/models/__init__.py`,
+  `backend/migrations/versions/20261102_0900_0015_edition_notes.py`,
+  `frontend/src/lib/settings/`, `frontend/src/lib/layout/` (`page.ts`,
+  `QuietNotice.svelte`), `frontend/src/lib/reader/PlacedSheet.svelte`,
+  `docs/composition.md` §9, `docs/layout-and-rendering.md` §6
 - **Supersedes:** the sentence "empty sections do not collapse; their pages
   render an empty state" in both docs — the page it describes never existed.
   Extends ADR-0045 with the rules a shared sheet needs.
@@ -44,15 +46,23 @@ promised otherwise is false.
    §9 and `docs/layout-and-rendering.md` §6 now say what the composer does: a
    quiet section charges no band and no page, and the edition page plus the
    reader's chrome name it with the section's own `empty` copy (TASK-DK0102).
-2. **Printing that note inside the paper is deferred to its own decision.** The
-   one line has to reserve a row on a real page, which means remembering where
-   the row went, and `editions` has no place to keep it: `frozen_layout` is the
-   reader's input, `edition_items` is per item, and no generic JSONB column
-   exists. The choice is between a nullable `editions.notes` JSONB column and a
-   renderer that draws the notice in space the composer did not charge — the
-   second breaks the rule that the composer owns every row. This ADR does not
-   pick one; `docs/paper-flow-design.md` §10 records the fork.
-3. **Cross-references resolve after layout, and name a page only when the target
+2. **The note is stored on the edition, in a nullable `notes` column.** The one
+   line reserves a row on a real page, so its position has to survive into a
+   stored edition. `frozen_layout` is the input the paper was composed from,
+   `edition_items` is one row per printed item, and a note has no item, so
+   `editions.notes` (JSONB, migration `000000000015`) carries
+   `[{section_key, title, text, page, row}]`. Null means "nothing to add": an
+   edition composed before the column and a paper whose sections all printed read
+   the same. The renderer draws each note at its row and measures nothing, which
+   is the same rule every other row follows.
+3. **The note stands where the section would have printed.** The composer holds
+   a quiet section in line and writes its row at the top of the next section that
+   does print — one row, above that section's band, so the band's own blocks
+   never overwrite it. When the quiet sections are the last ones, the notes close
+   the paper instead of being dropped. The title and the sentence come from the
+   layout, so the paper and the settings surface never disagree, and
+   `quiet_sections()` stays for the chrome.
+4. **Cross-references resolve after layout, and name a page only when the target
    prints on a different, later page.** A contents line whose target lands on its
    own page is skipped and the block tries its next target; a quiet section named
    by a contents block prints "quiet today" with no letter; a continued story

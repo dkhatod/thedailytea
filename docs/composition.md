@@ -251,8 +251,9 @@ wins).
 A quiet section prints no band and no page: the composer leaves the sheet where
 it is for the next section, so paper is never spent on a section that had
 nothing. The edition page and the reader's chrome name the sections that printed
-nothing, with each section's own `empty` copy (TASK-DK0102), so a quiet section
-does not look like a broken one. An edition with nothing new says so plainly. A
+nothing, with each section's own `empty` copy (TASK-DK0102), and so does the
+paper: the composer charges one row for that line at the top of the next section
+that prints, and stores the row with the edition (`editions.notes`, ADR-0047). An edition with nothing new says so plainly. A
 paper that can say "that's all" is the anti-FOMO feature.
 
 **The masthead describes the edition's window, not any one section's.** The

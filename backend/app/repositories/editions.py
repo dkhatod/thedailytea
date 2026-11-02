@@ -272,6 +272,7 @@ class EditionWriteRepo:
         frozen_sources: Mapping[str, object],
         composer_version: str,
         user_id: uuid.UUID,
+        notes: Sequence[Mapping[str, object]] | None = None,
     ) -> uuid.UUID:
         """Insert the edition row the plan already named.
 
@@ -292,6 +293,7 @@ class EditionWriteRepo:
                 frozen_sources=frozen_sources,
                 composer_version=composer_version,
                 user_id=user_id,
+                notes=list(notes) if notes else None,
             )
             .returning(editions.c.id)
         )

@@ -33,6 +33,7 @@ from app.schemas.editions import (
     EditionDetailResponse,
     EditionItemEntry,
     EditionListResponse,
+    EditionNote,
     EditionPreviewResponse,
     EditionSummary,
     FacetArt,
@@ -262,6 +263,7 @@ async def post_edition_preview(
         cut_seen_count=composed.seen_cuts,
         items=entries,
         quiet_sections=quiet_sections(composed.frozen_layout, seen_sections),
+        notes=cast("list[EditionNote]", composed.notes),
         page_count=composed.page_count,
         geometry=cast("dict[str, Any]", composed.geometry),
         type_spec=cast("dict[str, Any]", composed.type_spec),
@@ -367,7 +369,7 @@ async def get_edition(
         text(
             "SELECT e.id, e.profile_id, e.number, e.composed_at, e.status, e.frozen_layout,"
             " e.frozen_sources, e.cut_window_count, e.cut_seen_count, e.page_count,"
-            " e.geometry, e.type_spec, e.composer_version"
+            " e.geometry, e.type_spec, e.composer_version, e.notes"
             " FROM editions e WHERE e.id = :id AND e.user_id = :u"
         ),
         {"id": edition_id, "u": user.id},
@@ -411,6 +413,7 @@ async def get_edition(
         quiet_sections=quiet_sections(
             edition["frozen_layout"], {entry.section_key for entry in entries}
         ),
+        notes=cast("list[EditionNote]", edition["notes"] or []),
     )
     return await _etag_body(body.model_dump(mode="json"), _IMMUTABLE_CACHE)
 

@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from app.composition.looks import LOOK_NAMES, resolve_look
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA, BlockItem
 from app.composition.page_contract import GRID_COLUMNS, STRIP_ROWS
-from app.composition.sheet import Margins, PageGeometry, Placement
+from app.composition.sheet import Margins, Note, PageGeometry, Placement
 from app.composition.typography import TypeSpec
 from app.composition.widths import AUTOMATIC, WIDTHS, resolve_width
 
@@ -136,6 +136,9 @@ class LayoutPlan:
     dropped: tuple[uuid.UUID, ...] = ()
     cuts: tuple[Cut, ...] = ()
     candidate: str = ""
+    # One line per quiet section, at the row it was charged (ADR-0047). Empty for
+    # a paper whose sections all printed.
+    notes: tuple[Note, ...] = ()
 
 
 # --- Layout file -----------------------------------------------------------

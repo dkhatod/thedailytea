@@ -25,6 +25,7 @@ import type {
   ItemDisplay,
   ItemImage,
   LayoutBlock,
+  EditionNote,
   LayoutSection,
   PageContract,
   PageGeometry,
@@ -263,6 +264,7 @@ export function toEdition(
     layout: layoutFrom(detail.frozen_layout),
     items,
     quietSections: quietFrom(detail),
+    notes: notesFrom(detail),
     pageCount: detail.page_count ?? undefined,
     composerVersion: text(detail.composer_version) ?? undefined,
     cuts: cutsFrom(detail),
@@ -516,6 +518,18 @@ function quietFrom(detail: EditionDetailDto): QuietSection[] | undefined {
     key: section.section_key,
     title: section.title,
     empty: section.empty,
+  }));
+}
+
+function notesFrom(detail: EditionDetailDto): EditionNote[] | undefined {
+  const notes = detail.notes ?? [];
+  if (notes.length === 0) return undefined;
+  return notes.map((note) => ({
+    key: note.section_key,
+    title: note.title,
+    text: note.text,
+    page: note.page,
+    row: note.row,
   }));
 }
 

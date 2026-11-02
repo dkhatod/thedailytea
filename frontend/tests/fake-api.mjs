@@ -530,6 +530,11 @@ const DETAILS = {
 		status: 'ready',
 		frozen_layout: layout,
 		quiet_sections: [{ section_key: 'latest', title: 'Latest', empty: 'Nothing else in this window.' }],
+		// The same section as the printed line the composer charged (ADR-0047):
+		// below the Front Page's blocks, in one row of its own.
+		notes: [
+			{ section_key: 'latest', title: 'Latest', text: 'Nothing else in this window.', page: 'A1', row: 14 }
+		],
 		frozen_sources: sources,
 		cut_window_count: 0,
 		cut_seen_count: 0,

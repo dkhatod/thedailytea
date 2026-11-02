@@ -293,6 +293,19 @@ export interface QuietSection {
   empty: string;
 }
 
+/** A quiet section's line, where the composer charged it (ADR-0047). */
+export interface EditionNote {
+  /** The section it stands for. */
+  key: string;
+  title: string;
+  /** The section's own sentence, the same one the settings surface shows. */
+  text: string;
+  /** The page letter the note prints on. */
+  page: string;
+  /** The absolute grid row it was charged, so the sheet draws it and measures nothing. */
+  row: number;
+}
+
 export interface SourceNotice {
   sectionKey: string;
   source: string;
@@ -333,6 +346,8 @@ export interface Edition {
   notices?: SourceNotice[];
   /** Sections that printed nothing, so the page can say so. */
   quietSections?: QuietSection[];
+  /** Those same sections as a printed line each, where they would have stood. */
+  notes?: EditionNote[];
   /** The page the edition was composed for. Absent before schema 3. */
   pageCount?: number;
   geometry?: PageGeometry;

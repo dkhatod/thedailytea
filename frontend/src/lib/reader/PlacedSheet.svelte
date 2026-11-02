@@ -23,6 +23,7 @@
 		panelGroups,
 		roleOf,
 		ROLES,
+		quietNotes,
 		sectionLabels,
 		blockLabels,
 		type DrawnPage
@@ -116,6 +117,8 @@
 	// The page contract the composer froze (docs/page-contract.md): the band,
 	// the department label, the panel furniture and every reading size.
 	const contract = $derived(pageContract(edition));
+	/** The quiet sections' lines that print on this sheet, in row order. */
+	const notes = $derived(quietNotes(page, edition));
 	const labelPx = $derived(typePx(edition, 'label'));
 	const microPx = $derived(typePx(edition, 'micro'));
 	const sources = $derived(new Set(edition.items.map((item) => item.source).filter(Boolean)).size);
@@ -248,6 +251,20 @@
 				style="grid-row: {group.footerRow + 1}; grid-column: {group.col + 1} / span {group.colSpan}; font-size: {microPx}px;"
 			>
 				Frozen in this edition
+			</div>
+		{/each}
+
+		{#each notes as note (note.key)}
+			<!-- A section that printed nothing still says so, in the one row the
+			     composer charged it (ADR-0047). The row comes from the edition, so
+			     the sheet measures nothing and a past paper reads the same. -->
+			<div
+				class="quiet-note"
+				style="grid-row: {note.row + 1}; grid-column: 1 / -1; font-size: {microPx}px;"
+				data-testid="quiet-note"
+			>
+				<span class="quiet-note-title font-label">{note.title}</span>
+				<span class="quiet-note-text">{note.text}</span>
 			</div>
 		{/each}
 
@@ -612,6 +629,24 @@
 		white-space: nowrap;
 	}
 	/* A department label for a section that starts below another one. */
+	.quiet-note {
+		align-self: center;
+		display: flex;
+		gap: 0.4em;
+		align-items: baseline;
+		color: var(--ink-3);
+	}
+
+	.quiet-note-title {
+		letter-spacing: 0.18em;
+		text-transform: uppercase;
+		color: var(--accent);
+	}
+
+	.quiet-note-text {
+		font-style: italic;
+	}
+
 	.section-label {
 		align-self: end;
 		border-top: 1px solid var(--rule-strong);

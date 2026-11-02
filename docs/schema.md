@@ -494,6 +494,7 @@ CREATE TABLE editions (
     geometry JSONB,
     type_spec JSONB,
     layout_schema INT GENERATED ALWAYS AS ... STORED,
+    notes JSONB,
     PRIMARY KEY (id),
     CHECK ((cut_seen_count >= 0)),
     CHECK ((cut_window_count >= 0)),
@@ -772,6 +773,16 @@ CREATE TABLE item_reads (
     item_id UUID NOT NULL,
     read_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (user_id, edition_id, item_id)
+);
+```
+
+``` sql
+CREATE TABLE note_aside_marks (
+    note_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    highlight_id UUID NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (note_id, highlight_id)
 );
 ```
 

@@ -141,6 +141,7 @@ def _plan(walk: Walk) -> LayoutPlan:
         page_count=walk.paper.page_count,
         dropped=tuple(walk.dropped),
         cuts=tuple(walk.cuts),
+        notes=tuple(walk.notes),
     )
 
 
@@ -222,6 +223,17 @@ def _new_walk(
     )
 
 
+def _print_quiet(walk: Walk) -> Walk:
+    """Write the notes of the sections that never found a section after them.
+
+    A quiet section normally prints its line at the top of the next section that
+    does print. When the last sections are the quiet ones there is no such
+    section, so the notes close the paper instead of being dropped.
+    """
+    walk.note_quiet()
+    return walk
+
+
 def _print_overflow(walk: Walk) -> Walk:
     """Print the sections' leftovers at the back of the paper (ADR-0047).
 
@@ -239,7 +251,7 @@ def _print_overflow(walk: Walk) -> Walk:
             [columns] * len(fragment.blocks),
             opens_paper=False,
         )
-    return walk
+    return _print_quiet(walk)
 
 
 def place(

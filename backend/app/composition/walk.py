@@ -51,7 +51,7 @@ from app.composition.page_contract import (
     SHARED_LABEL_ROWS,
     min_reading_span,
 )
-from app.composition.sheet import PageGeometry, Paper, Part, Placement, letter_for
+from app.composition.sheet import Note, PageGeometry, Paper, Part, Placement, letter_for
 from app.composition.typography import TypeSpec
 from app.composition.widths import AUTOMATIC, WidthResolution, resolve_width
 
@@ -147,8 +147,10 @@ class Walk:
         "leading",
         "max_rows",
         "measurer",
+        "notes",
         "overflow",
         "paper",
+        "pending_quiet",
         "placed",
         "shed",
         "spec",
@@ -170,6 +172,8 @@ class Walk:
         timezone: tzinfo | None = None,
         overflow: bool = False,
         shed: tuple[Section, ...] | None = None,
+        notes: list[Note] | None = None,
+        pending_quiet: list[str] | None = None,
     ) -> None:
         self.paper = paper
         self.geometry = geometry
@@ -189,6 +193,13 @@ class Walk:
         # instead of cutting it. `shed` collects those leftovers as fragments.
         self.overflow = overflow
         self.shed = list(shed or ())
+        # `notes` is what a quiet section was charged, one row each, recorded so
+        # a stored edition prints it where the section would have been.
+        # `pending_quiet` holds the sections that found nothing yet: they are
+        # written at the top of the next section that does print, which is where
+        # they would have stood (ADR-0047).
+        self.notes = list(notes or ())
+        self.pending_quiet = list(pending_quiet or ())
 
     def fork(self) -> Walk:
         return Walk(
@@ -203,9 +214,49 @@ class Walk:
             timezone=self.timezone,
             overflow=self.overflow,
             shed=tuple(self.shed),
+            notes=self.notes,
+            pending_quiet=self.pending_quiet,
         )
 
     # --- recording ---------------------------------------------------------
+
+    def note_quiet(self) -> Paper:
+        """Write a line for every quiet section waiting, at the cursor.
+
+        One row each, charged before the next section prints, so the paper says
+        "Books — nothing new today" instead of silently skipping Books. The row
+        is recorded, because the renderer draws it and measures nothing.
+        """
+        if not self.pending_quiet:
+            return self.paper
+        rows = len(self.pending_quiet)
+        paper = self.paper
+        page = paper.page
+        row = page.grid_row()
+        self.notes.extend(
+            Note(section_key=section_key, page=page.ref, row=row + at)
+            for at, section_key in enumerate(self.pending_quiet)
+        )
+        # The note sits above the band rather than inside it: `new_block` starts
+        # every block at the band's own row, so a note charged there would be
+        # overwritten by the section's first block. Moving the band's top down
+        # keeps the note's rows, and the section below it (`docs/page-contract.md`).
+        if not page.committed:
+            page = replace(page, committed=True)
+            paper = replace(
+                paper,
+                pages=(*paper.pages, page.ref),
+                own_pages=paper.own_pages + 1,
+                masthead=paper.masthead or page.ref,
+            )
+        page = replace(
+            page,
+            band_top=page.band_top + rows,
+            band_height=max(page.band_height, rows),
+        )
+        self.paper = replace(paper, page=page)
+        self.pending_quiet = []
+        return self.paper
 
     def cut(self, item: BlockItem, code: str, *, partial: bool = False, **params: object) -> None:
         """Record why an item (or the rest of one) did not print."""
@@ -740,7 +791,10 @@ def _walk_section(
     walk = walk.fork()
     if not any(block.items for block in section.blocks):
         # Nothing to print: leave the sheet where it is for the next section
-        # rather than charging it for a band nobody sees.
+        # rather than charging it for a band nobody sees. The section stands in
+        # line for its one-line note, which prints where it would have been.
+        if section.key not in walk.pending_quiet:
+            walk.pending_quiet.append(section.key)
         return walk
 
     started = walk.paper.start_section(letter_for(walk.paper.printed), walk.geometry, walk.leading)
@@ -756,6 +810,9 @@ def _walk_section(
                 )
         return walk
     walk.paper = started
+    # The quiet sections that came before this one take their rows here, at the
+    # top of the band: the place they would have printed (ADR-0047).
+    walk.note_quiet()
 
     narrowest = min_reading_span(
         walk.spec,

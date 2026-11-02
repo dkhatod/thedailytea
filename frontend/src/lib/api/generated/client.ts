@@ -1005,6 +1005,8 @@ export interface components {
             items: components["schemas"]["EditionItemEntry"][];
             /** Quiet Sections */
             quiet_sections?: components["schemas"]["QuietSection"][];
+            /** Notes */
+            notes?: components["schemas"]["EditionNote"][];
             /** Page Count */
             page_count?: number | null;
             /** Geometry */
@@ -1089,6 +1091,26 @@ export interface components {
             facets: components["schemas"]["FacetView"];
         };
         /**
+         * EditionNote
+         * @description A quiet section's line, where the composer charged it (ADR-0047).
+         *
+         *     A note is not an item: it names the section, the sentence the section itself
+         *     carries, and the page and row it takes. The renderer draws it there and
+         *     measures nothing, the same rule every other row follows.
+         */
+        EditionNote: {
+            /** Section Key */
+            section_key: string;
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+            /** Page */
+            page: string;
+            /** Row */
+            row: number;
+        };
+        /**
          * EditionPreviewResponse
          * @description An edition the composer has drawn but not written.
          *
@@ -1126,6 +1148,8 @@ export interface components {
             items: components["schemas"]["EditionItemEntry"][];
             /** Quiet Sections */
             quiet_sections?: components["schemas"]["QuietSection"][];
+            /** Notes */
+            notes?: components["schemas"]["EditionNote"][];
             /** Page Count */
             page_count?: number | null;
             /** Geometry */

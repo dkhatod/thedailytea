@@ -129,6 +129,21 @@ class QuietSection(BaseModel):
     empty: str
 
 
+class EditionNote(BaseModel):
+    """A quiet section's line, where the composer charged it (ADR-0047).
+
+    A note is not an item: it names the section, the sentence the section itself
+    carries, and the page and row it takes. The renderer draws it there and
+    measures nothing, the same rule every other row follows.
+    """
+
+    section_key: str
+    title: str
+    text: str
+    page: str
+    row: int
+
+
 class EditionDetailResponse(BaseModel):
     id: str
     profile_id: str
@@ -143,6 +158,9 @@ class EditionDetailResponse(BaseModel):
     # Sections the layout had that this edition printed nothing for. No band and
     # no page was spent on them; the page says so instead.
     quiet_sections: list[QuietSection] = Field(default_factory=list)
+    # The same quiet sections as a line each, with the page and row they print
+    # on. Absent for an edition composed before notes existed.
+    notes: list[EditionNote] = Field(default_factory=list)
     # The page the edition was composed for, frozen with it.
     page_count: int | None = None
     geometry: dict[str, object] | None = None

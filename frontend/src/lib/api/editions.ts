@@ -72,6 +72,15 @@ export interface QuietSectionDto {
 	empty: string;
 }
 
+/** A quiet section's printed line, from `GET /v1/editions/{id}` (ADR-0047). */
+export interface EditionNoteDto {
+	section_key: string;
+	title: string;
+	text: string;
+	page: string;
+	row: number;
+}
+
 /** `GET /v1/editions/{id}`. */
 export interface EditionDetailDto {
 	id: string;
@@ -86,6 +95,8 @@ export interface EditionDetailDto {
 	items: EditionItemEntryDto[];
 	/** Sections the layout had that printed nothing (`title` + the sentence). */
 	quiet_sections?: QuietSectionDto[];
+	/** The same sections as a line each, with the page and row they print on. */
+	notes?: EditionNoteDto[];
 	/** The frozen page grid (ADR-0013). Absent on editions before schema 3. */
 	page_count?: number | null;
 	geometry?: Record<string, unknown> | null;

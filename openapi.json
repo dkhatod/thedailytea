@@ -3933,6 +3933,13 @@
             "type": "array",
             "title": "Quiet Sections"
           },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/EditionNote"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
           "page_count": {
             "anyOf": [
               {
@@ -4319,6 +4326,40 @@
         ],
         "title": "EditionItemEntry"
       },
+      "EditionNote": {
+        "properties": {
+          "section_key": {
+            "type": "string",
+            "title": "Section Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "page": {
+            "type": "string",
+            "title": "Page"
+          },
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          }
+        },
+        "type": "object",
+        "required": [
+          "section_key",
+          "title",
+          "text",
+          "page",
+          "row"
+        ],
+        "title": "EditionNote",
+        "description": "A quiet section's line, where the composer charged it (ADR-0047).\n\nA note is not an item: it names the section, the sentence the section itself\ncarries, and the page and row it takes. The renderer draws it there and\nmeasures nothing, the same rule every other row follows."
+      },
       "EditionPreviewResponse": {
         "properties": {
           "id": {
@@ -4373,6 +4414,13 @@
             },
             "type": "array",
             "title": "Quiet Sections"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/EditionNote"
+            },
+            "type": "array",
+            "title": "Notes"
           },
           "page_count": {
             "anyOf": [

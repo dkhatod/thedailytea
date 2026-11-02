@@ -176,8 +176,9 @@ depth paper, one media paper.
   continues on the same sheet. The edition page and the reader's chrome list the
   quiet sections with their own `empty` copy, because a section that silently
   vanished is indistinguishable from one that was never set up (TASK-DK0102).
-  Printing that notice inside the paper is deferred: it has to reserve a row,
-  which means remembering where the row went (`docs/paper-flow-design.md` §10).
+  The paper prints it too: the composer charges one row for the line and stores
+  where it went (`editions.notes`, ADR-0047), so the sheet draws it at that row
+  and measures nothing.
 
 ## 7. Print
 

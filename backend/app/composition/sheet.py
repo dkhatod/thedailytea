@@ -225,6 +225,22 @@ class Placement:
 
 
 @dataclass(frozen=True, slots=True)
+class Note:
+    """A quiet section's line, at the place the section would have printed.
+
+    A note is not a placement: it names no item, cuts nothing, and no block owns
+    it. It costs one row of the paper, and the composer records the page and row
+    so a stored edition prints it where it was charged (ADR-0047). The title and
+    the sentence come from the layout at compose time, so the note never repeats
+    the section's own copy.
+    """
+
+    section_key: str
+    page: str
+    row: int
+
+
+@dataclass(frozen=True, slots=True)
 class Part:
     """One part of a story that still needs a page of its own.
 

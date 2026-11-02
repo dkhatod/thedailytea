@@ -298,6 +298,24 @@ describe('the frozen page reaches the reader', () => {
 		]);
 	});
 
+	it('reads the quiet sections\' printed lines, with the row they were charged', () => {
+		// ADR-0047: the composer charges one row for a quiet section, and stores
+		// where. The sheet draws it there without measuring anything.
+		const edition = toEdition({
+			...detail,
+			notes: [
+				{ section_key: 'books', title: 'Books', text: 'Nothing new today.', page: 'A2', row: 41 }
+			]
+		});
+		expect(edition.notes).toEqual([
+			{ key: 'books', title: 'Books', text: 'Nothing new today.', page: 'A2', row: 41 }
+		]);
+	});
+
+	it('leaves notes off when the API reports none', () => {
+		expect(toEdition(detail).notes).toBeUndefined();
+	});
+
 	it('leaves quietSections off when the API reports none', () => {
 		expect(toEdition(detail).quietSections).toBeUndefined();
 	});

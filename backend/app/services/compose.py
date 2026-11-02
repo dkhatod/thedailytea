@@ -65,6 +65,7 @@ from app.repositories.editions import (
     Profile,
     Source,
 )
+from app.services.editions import DEFAULT_QUIET
 
 logger = logging.getLogger("app.services.compose")
 
@@ -112,6 +113,10 @@ class Composed:
     # what its sources held (docs/paper-flow-design.md §5). The preview reads it
     # to tell a quiet section from a broken source; a stored edition ignores it.
     fill: tuple[Mapping[str, object], ...] = ()
+    # One line per quiet section, where the composer charged it (ADR-0047). The
+    # stored edition prints them, so a reader of a past paper also learns that
+    # Books had nothing, instead of wondering where it went.
+    notes: tuple[Mapping[str, object], ...] = ()
 
     @property
     def item_version_ids(self) -> tuple[uuid.UUID, ...]:
@@ -165,6 +170,35 @@ def _fill(
                 "items_placed": len(placed.get(key, set())),
                 "items_available": available.get(key, 0),
                 "quiet": not placed.get(key),
+            }
+        )
+    return tuple(out)
+
+
+def _notes(layout: Mapping[str, object], plan: LayoutPlan) -> tuple[Mapping[str, object], ...]:
+    """The quiet sections' lines, with the copy the layout already owns.
+
+    The composer knows *where* a note goes; the layout knows *what it says*. A
+    note repeats neither: its title and its sentence are read from the section,
+    so the paper and the settings surface never disagree.
+    """
+    by_key: dict[str, Mapping[str, object]] = {}
+    sections = layout.get("sections")
+    for section in sections if isinstance(sections, list) else []:
+        if isinstance(section, Mapping) and isinstance(section.get("key"), str):
+            by_key[section["key"]] = section
+    out: list[Mapping[str, object]] = []
+    for note in plan.notes:
+        section = by_key.get(note.section_key, {})
+        title = section.get("title")
+        empty = section.get("empty")
+        out.append(
+            {
+                "section_key": note.section_key,
+                "title": title if isinstance(title, str) else note.section_key,
+                "text": empty if isinstance(empty, str) else DEFAULT_QUIET,
+                "page": note.page,
+                "row": note.row,
             }
         )
     return tuple(out)
@@ -658,6 +692,7 @@ class ComposeService:
         ]
         return Composed(
             fill=_fill(layout, plan, available, schema=schema),
+            notes=_notes(layout, plan),
             edition_id=edition_id,
             profile_id=profile_id,
             user_id=user_id,
@@ -694,6 +729,7 @@ class ComposeService:
             frozen_sources=composed.frozen_sources,
             composer_version=composed.composer_version,
             user_id=composed.user_id,
+            notes=composed.notes,
         )
         await self._writes.add_items(composed.item_rows)
         await self._writes.add_cuts(composed.cut_rows)

@@ -10,6 +10,7 @@
  * `plan.ts`, which is still the right page for them.
  */
 import type {
+  EditionNote,
   BodyBlock,
   BriefDisplay,
   Edition,
@@ -416,6 +417,19 @@ export interface SectionLabel {
  * the reader has to see the department change, so every section after the first
  * one on a sheet gets a label in the rows the composer reserved for it.
  */
+/**
+ * The quiet sections' lines that print on this sheet, in row order.
+ *
+ * The composer charges one row for a section that printed nothing and stores
+ * where (ADR-0047). The sheet draws each note at that row and measures nothing,
+ * so a past edition reads exactly as it printed.
+ */
+export function quietNotes(page: DrawnPage, edition: Edition): EditionNote[] {
+  return (edition.notes ?? [])
+    .filter((note) => note.page === page.key)
+    .sort((a, b) => a.row - b.row);
+}
+
 export function sectionLabels(
   page: DrawnPage,
   layout?: FrozenLayout,

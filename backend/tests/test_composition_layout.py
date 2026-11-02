@@ -179,7 +179,11 @@ def test_the_masthead_band_follows_the_page_the_paper_starts_on() -> None:
     )
     only = plan.placements[0]
     assert only.page == "A1"
-    assert only.row == MASTHEAD_ROWS
+    # The empty front section still says so (ADR-0047): its one-line note takes
+    # the row just under the masthead, and the first story starts below it.
+    assert [note.section_key for note in plan.notes] == ["front"]
+    assert plan.notes[0].row == MASTHEAD_ROWS
+    assert only.row == MASTHEAD_ROWS + 1
 
 
 # --- Blocks and bands ------------------------------------------------------
@@ -491,6 +495,38 @@ def test_a_declared_page_count_is_a_budget_not_a_floor() -> None:
         if cut.item_version_id in plan.dropped
     )
     assert all(p.display.get("truncated") is None for p in plan.placements)
+
+
+def test_a_quiet_section_records_one_note_where_it_would_have_printed() -> None:
+    """A section with nothing to print charges no band and no page, but it is not
+    silent: it records a one-row note (ADR-0047), at the top of the next section
+    that does print — the place it would have stood."""
+    sections = [
+        _section("front", [_block("lead", _item(120))]),
+        _section("books", []),
+        _section("latest", [_block("lead", _item(120))]),
+    ]
+    plan = place(sections=sections, geometry=GEO, type_spec=SPEC, spans=[[12], [], [12]])
+
+    assert [note.section_key for note in plan.notes] == ["books"]
+    note = plan.notes[0]
+    first_latest = next(one for one in plan.placements if one.section_key == "latest")
+    # The note stands above the section that took its place, on that page.
+    assert (note.page, note.row) < (first_latest.page, first_latest.row)
+    assert note.page == first_latest.page
+
+
+def test_a_trailing_quiet_section_closes_the_paper_with_its_note() -> None:
+    """No section follows, so there is no band to stand at the top of: the note
+    closes the paper instead of being dropped."""
+    sections = [
+        _section("front", [_block("lead", _item(120))]),
+        _section("books", []),
+    ]
+    plan = place(sections=sections, geometry=GEO, type_spec=SPEC, spans=[[12], []])
+    assert [note.section_key for note in plan.notes] == ["books"]
+    last = plan.placements[-1]
+    assert plan.notes[0].page == last.page or plan.notes[0].page > last.page
 
 
 def test_overflow_cuts_the_extra_stories_by_default() -> None:

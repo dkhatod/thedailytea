@@ -29,6 +29,7 @@ import {
 	printedBlocks,
 	plateAndCuts,
 	sectionLabels,
+	quietNotes,
 	showsTitle,
 	textColumns,
 	type DrawnPage
@@ -339,6 +340,26 @@ describe('section labels on a shared sheet', () => {
 	it('labels nothing when a sheet holds one section', () => {
 		const page = placedPages(paper([items[0]]))[0];
 		expect(sectionLabels(page, layout)).toEqual([]);
+	});
+});
+
+describe('quietNotes', () => {
+	it('keeps only the notes charged to this page, in row order', () => {
+		const edition = {
+			notes: [
+				{ key: 'books', title: 'Books', text: 'Nothing new today.', page: 'A1', row: 42 },
+				{ key: 'local', title: 'Local', text: 'Quiet.', page: 'A2', row: 3 },
+				{ key: 'sport', title: 'Sport', text: 'Quiet.', page: 'A1', row: 9 }
+			]
+		} as unknown as Edition;
+		expect(quietNotes({ key: 'A1' } as DrawnPage, edition).map((note) => note.key)).toEqual([
+			'sport',
+			'books'
+		]);
+	});
+
+	it('says nothing for an edition composed before notes existed', () => {
+		expect(quietNotes({ key: 'A1' } as DrawnPage, {} as Edition)).toEqual([]);
 	});
 });
 
