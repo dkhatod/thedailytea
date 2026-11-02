@@ -60,8 +60,12 @@ describe('the source look menu', () => {
 		expect(page).not.toMatch(/name="block_key"/);
 	});
 
-	it('says so when no block names the source yet', () => {
-		expect(html([])).toContain('No block names Spotify daily yet');
+	it('says so in one line when no block names the source yet', () => {
+		const page = html([]);
+		expect(page).toContain('Not in a paper yet');
+		expect(page).toMatch(/href="\/papers"/);
+		// The empty state is a line, not a paragraph: no sentence about sections.
+		expect(page).not.toContain('Add it to a section');
 	});
 
 	it('reports the save in the card, not as a page-wide banner', () => {

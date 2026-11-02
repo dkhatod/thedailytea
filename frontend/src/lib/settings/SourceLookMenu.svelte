@@ -34,14 +34,15 @@
 		LOOK_CHOICES.find((choice) => choice.value === look)?.label ?? 'Automatic';
 </script>
 
-<section class="appears" aria-label="Where this source prints">
+<section
+	class="appears"
+	class:none={pinned.length === 0 && byTag.length === 0}
+	aria-label="Where this source prints"
+>
 	<h3>Appears in</h3>
 
 	{#if pinned.length === 0 && byTag.length === 0}
-		<p class="quiet">
-			No block names {sourceName} yet. Add it to a section under
-			<a href="/papers">Paper settings</a>, and its look can be chosen here.
-		</p>
+		<p class="quiet empty">Not in a paper yet. <a href="/papers">Add it</a></p>
 	{/if}
 
 	{#each pinned as one (one.sectionIndex + ':' + one.blockKey)}
@@ -80,6 +81,20 @@
 		background: var(--pp-deep);
 		border-top: 1px solid var(--card-line, var(--pp-edge-2));
 		font-size: 0.875rem;
+	}
+	/* Nothing to name: the band collapses to one line instead of a paragraph. */
+	.none {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.55rem;
+		padding-block: 0.45rem;
+	}
+	.none h3 {
+		margin: 0;
+	}
+	.empty {
+		margin: 0;
 	}
 	h3 {
 		font-size: 0.7rem;
