@@ -4,7 +4,7 @@ title: "Tags replace item kinds"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e68ef64cefcdd4bfaf8413fcc558b295e3bfacba"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-02"
