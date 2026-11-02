@@ -1135,14 +1135,6 @@
 		border-bottom: 1px solid var(--pp-edge-2);
 	}
 
-	/* A section is a ruled block, not a raised card. */
-	/* A section is a row in the outline, not a card: the rule above the row and
-	   the indent under it do the work (ADR-0043 §Design). */
-	.settings-section {
-		border: 0;
-		background: none;
-	}
-
 	/* A block is a row in a ruled list, like a classifieds column. */
 	.settings-block {
 		border-top: 1px solid var(--pp-edge-2);
