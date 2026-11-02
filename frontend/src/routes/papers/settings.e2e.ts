@@ -30,10 +30,10 @@ test.describe('without JavaScript', () => {
 	test('saves new days and a new time', async ({ page }) => {
 		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 		for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
-			await page.getByRole('checkbox', { name: day }).uncheck();
+			await page.locator('label.day-pick', { hasText: day }).click();
 		}
-		await page.getByRole('checkbox', { name: 'Sat' }).check();
-		await page.getByLabel('Time (America/New_York)').fill('09:30');
+		await page.locator('label.day-pick', { hasText: 'Sat' }).click();
+		await page.getByLabel('Press runs at').fill('09:30');
 		await page.getByRole('button', { name: 'Save' }).click();
 
 		await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
@@ -46,7 +46,7 @@ test.describe('without JavaScript', () => {
 	test('asks for at least one day', async ({ page }) => {
 		await page.goto(`/papers/${PROFILE}/settings`);
 		for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
-			await page.getByRole('checkbox', { name: day }).uncheck();
+			await page.locator('label.day-pick', { hasText: day }).click();
 		}
 		await page.getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('alert')).toHaveText('Pick at least one day.');

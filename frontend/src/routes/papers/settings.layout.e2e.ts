@@ -160,3 +160,21 @@ test('a contents block names later sections, and the paper keeps them (ADR-0045)
 	expect(saved.from).toEqual(['latest']);
 	expect(saved.tags).toEqual(['tech', 'local']);
 });
+
+test('the pane shows the draft, then the paper as printed', async ({ page }) => {
+	await page.goto(`/papers/${PROFILE}/settings`);
+
+	// The draft is the default view, and the switch says what each view means.
+	await expect(page.getByTestId('pane-draft')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByText('What the next edition would look like.')).toBeVisible();
+
+	// "As printed" is offered only once the page has composed the saved layout.
+	await expect(page.getByRole('group', { name: 'Drawn page' })).toBeVisible();
+	await page.getByTestId('pane-printed').click();
+	await expect(page.getByTestId('pane-printed')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByText('The paper as it stands now.')).toBeVisible();
+
+	// Switching back must not lose the draft drawing.
+	await page.getByTestId('pane-draft').click();
+	await expect(page.getByRole('group', { name: 'Drawn page' })).toBeVisible();
+});

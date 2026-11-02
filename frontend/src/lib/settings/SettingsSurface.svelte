@@ -27,6 +27,7 @@
 	import DrawnPreview from './DrawnPreview.svelte';
 	import { createPreview, type PreviewState } from './preview';
 	import { blockId, blockRects, type BlockRect } from './blocks';
+	import type { Edition } from '../layout/types';
 	import { placedPages } from '../layout/page';
 	import type { EditionItem } from '../layout/types';
 	import type { PaperSettingsData } from './data';
@@ -408,6 +409,17 @@
 	let preview = $state<PreviewState>({ status: 'idle', edition: null, ms: null, message: null });
 	let drawn = $state(false);
 
+	/**
+	 * The two states the pane can show (the study's view switch, with both of
+	 * its states made true). `draft` is the compose of what the reader is
+	 * editing; `printed` is the first compose of the page as it loaded, which is
+	 * the saved layout, so a reader can see what a change would alter. The
+	 * study's staged drawing is not reproduced: a hand-drawn page next to a real
+	 * one invites the reader to trust the fake.
+	 */
+	let showing = $state<'draft' | 'printed'>('draft');
+	let printed = $state<Edition | null>(null);
+
 	// The controller is built once; its name and timezone are the ones the page
 	// loaded with, so reading them here is intended (see `untrack` above).
 	const composer = createPreview({
@@ -416,6 +428,10 @@
 		onstate: (next) => {
 			preview = next;
 			drawn = next.edition !== null;
+			// The first answer is the saved layout, because that is the draft the
+			// page loaded with. Keep it: it is the only "as printed" the page can
+			// honestly show.
+			if (printed === null && next.edition) printed = next.edition;
 		},
 		send: async (layout, signal) => {
 			const response = await fetch(`/papers/${encodeURIComponent(data.slug)}/settings/preview`, {
@@ -541,12 +557,49 @@
 </script>
 
 <div class="settings-sheet text-(--pp-ink)" data-variant={variant}>
+	<form method="POST" action={formAction} data-testid="settings-form" onsubmit={submit}>
 	{#if variant === 'page'}
-		<header class="border-b-4 border-double border-(--pp-ink) pb-4 text-center">
-			<h1 class="settings-title mt-1 text-4xl">Paper settings</h1>
+		<!-- The header is the paper's own nameplate, not a page title (the study's
+		     `.phead`): the paper says who it is, and the press schedule sits in it
+		     because that is the one setting a reader changes without reading. -->
+		<header class="phead">
+			<div class="phead-row">
+				<div>
+					<p class="kicker">Press room</p>
+					<h1 class="ptitle"><span class="the">the</span>{data.paperName}</h1>
+					<p class="psub">{summarizeDays(days)} at {time}, {timezone} time.</p>
+				</div>
+				<div class="phead-side">
+					<p class="next" role="status" data-testid="next-edition">
+						{#if schedule.next_compose_at}
+							Next edition: <b>{formatNextEdition(schedule.next_compose_at, schedule.timezone)}</b>
+						{:else}
+							No edition scheduled
+						{/if}
+					</p>
+					<div class="days" role="group" aria-label="Days this paper prints">
+						{#each WEEKDAYS as day (day.iso)}
+							<label class="day-pick">
+								<input
+									type="checkbox"
+									name="day"
+									value={day.iso}
+									checked={chosen.has(day.iso)}
+									onchange={(event) => toggleDay(day.iso, event.currentTarget.checked)}
+								/>
+								<abbr title={day.long}>{day.short}</abbr>
+							</label>
+						{/each}
+					</div>
+					<label class="timerow">
+						Press runs at
+						<input type="time" name="time" required bind:value={time} step="60" />
+					</label>
+				</div>
+			</div>
 		</header>
-
-		<p class="mt-4 text-sm"><a href="/home" class="underline">← Back to your paper</a></p>
+		<div class="hrule" aria-hidden="true"></div>
+		<p class="backlink"><a href="/home">← Back to your paper</a></p>
 	{:else}
 		<header class="dialog-head">
 			<p class="dialog-kicker">Paper settings</p>
@@ -555,91 +608,62 @@
 				<button type="button" class="dialog-close" onclick={onclose} aria-label="Close paper settings">×</button>
 			{/if}
 		</header>
+		<!-- The dialog has no nameplate to carry the schedule, so it keeps the row. -->
+		<div class="dialog-press">
+			<div class="days" role="group" aria-label="Days this paper prints">
+				{#each WEEKDAYS as day (day.iso)}
+					<label class="day-pick">
+						<input
+							type="checkbox"
+							name="day"
+							value={day.iso}
+							checked={chosen.has(day.iso)}
+							onchange={(event) => toggleDay(day.iso, event.currentTarget.checked)}
+						/>
+						<abbr title={day.long}>{day.short}</abbr>
+					</label>
+				{/each}
+			</div>
+			<label class="timerow">
+				Press runs at
+				<input type="time" name="time" required bind:value={time} step="60" />
+			</label>
+			<p class="next" role="status" data-testid="next-edition">
+				{#if schedule.next_compose_at}
+					Next edition: <b>{formatNextEdition(schedule.next_compose_at, schedule.timezone)}</b>
+				{:else}
+					No edition scheduled
+				{/if}
+			</p>
+		</div>
 	{/if}
 
-	<form
-		method="POST"
-		action={formAction}
-		class="mt-6"
-		data-testid="settings-form"
-		onsubmit={submit}
-	>
 	<div class="surface">
 	<div class="draft">
-	<section aria-labelledby="schedule" class="mt-2">
-		<h2 id="schedule" class="settings-h2 pb-1">Schedule</h2>
-
-		<p role="status" class="mt-3 text-base" data-testid="next-edition">
-			{#if schedule.next_compose_at}
-				Next edition: <strong>{formatNextEdition(schedule.next_compose_at, schedule.timezone)}</strong>
-			{:else}
-				No edition is scheduled. Save a schedule to start one.
-			{/if}
-		</p>
-		<p class="mt-1 text-sm text-(--pp-ink-2)">
-			{summarizeDays(days)} at {time}, {timezone} time. A new edition is waiting the next time you
-			visit after it is made.
-		</p>
-
-		<div class="mt-4 flex flex-col gap-4">
-			<fieldset>
-				<legend class="field-legend">Days</legend>
-				<div class="mt-1.5 flex flex-wrap gap-2">
-					{#each WEEKDAYS as day (day.iso)}
-						<label class="day-pick">
-							<input
-								type="checkbox"
-								name="day"
-								value={day.iso}
-								checked={chosen.has(day.iso)}
-								onchange={(event) => toggleDay(day.iso, event.currentTarget.checked)}
-							/>
-							<abbr title={day.long} class="no-underline">{day.short}</abbr>
-						</label>
-					{/each}
-				</div>
-			</fieldset>
-
-			<label class="time-pick">
-				<span class="field-legend">Time ({timezone})</span>
-				<input
-					type="time"
-					name="time"
-					required
-					bind:value={time}
-					step="60"
-					class={inputClass}
-				/>
-			</label>
-		</div>
-	</section>
 
 	<datalist id="paper-tags">
 		{#each vocabulary as tag (tag)}<option value={tag}></option>{/each}
 	</datalist>
 
-	<section aria-labelledby="layout" class="mt-10">
-		<h2 id="layout" class="settings-h2 pb-1">Layout</h2>
-		<p class="mt-2 text-sm text-(--pp-ink-2)">
-			Your paper is built from sections, printed in this order. A change applies to the next
-			edition; editions already printed keep the shape they were composed with.
-		</p>
-		<p class="mt-2 text-sm" data-testid="coverage">
+	<section aria-label="Layout">
+		<!-- One sentence says what the whole paper will do, before any control
+		     (the study's `.outcome`). The region keeps the name `Layout` so the
+		     page still has one landmark for the composer. -->
+		<p class="outcome" data-testid="coverage">
 			<strong>{coverage.routed}</strong> of <strong>{data.sources.length}</strong> sources print in
-			a section.
+			a section, over {blockTotal} blocks.
 			{#if coverage.silent.length}
-				<span class="text-(--pp-red)">
+				<span class="warn">
 					{coverage.silent.length}
 					{coverage.silent.length === 1 ? 'source is' : 'sources are'} in no section, so
 					{coverage.silent.length === 1 ? 'it' : 'they'} will not print. Give
 					{coverage.silent.length === 1 ? 'it' : 'them'} a tag on the
-					<a class="underline" href="/sources">sources page</a>, or leave a section open to every
-					source.
+					<a href="/sources">sources page</a>, or leave a section open to every source.
 				</span>
 			{/if}
 		</p>
 
-		<div class="mt-4" data-testid="layout-form">
+		<div data-testid="layout-form">
 			<PaperOutline
 				{sections}
 				{openKey}
@@ -651,8 +675,8 @@
 			>
 				{#snippet editor(section, index)}
 					<input type="hidden" name="sections.{index}.key" value={section.key} />
-					<label class="flex flex-col gap-1">
-						<span class={labelClass}>Section title</span>
+					<label class="prop">
+						<span class="k">Title</span>
 						<input
 							class={inputClass}
 							name="sections.{index}.title"
@@ -663,8 +687,8 @@
 						/>
 					</label>
 					<div class="mt-3 grid gap-3 sm:grid-cols-2">
-						<label class="flex flex-col gap-1">
-							<span class={labelClass}>Length</span>
+						<label class="prop">
+							<span class="k">Length</span>
 							<select
 								class={inputClass}
 								name="sections.{index}.pages"
@@ -684,8 +708,8 @@
 							</select>
 						</label>
 
-						<label class="flex flex-col gap-1">
-							<span class={labelClass}>How far back</span>
+						<label class="prop">
+							<span class="k">Look back</span>
 							<select
 								class={inputClass}
 								name="sections.{index}.window"
@@ -709,7 +733,7 @@
 						</p>
 						<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
 							{#each tagsOf(section) as tag (tag)}
-								<span class="rounded border border-(--pp-edge-2) px-1.5 text-xs">{tag}</span>
+								<span class="chip">{tag}</span>
 							{/each}
 						</div>
 						<label class="mt-1.5 flex flex-col gap-1">
@@ -821,8 +845,8 @@
 											{/if}
 										</p>
 										<div class="mt-1 flex flex-wrap items-center gap-2">
-											<label class="flex items-center gap-1.5">
-												Look
+											<label class="prop">
+												<span class="k">Look</span>
 												<select
 													name="sections.{index}.blocks.{at}.look"
 													value={block.look ?? 'auto'}
@@ -838,8 +862,8 @@
 													{/each}
 												</select>
 											</label>
-											<label class="flex items-center gap-1.5">
-												Width
+											<label class="prop">
+												<span class="k">Width</span>
 												<select
 													name="sections.{index}.blocks.{at}.width"
 													value={block.width ?? 'auto'}
@@ -856,7 +880,7 @@
 												</select>
 											</label>
 											{#if SIZED_LOOKS.has(block.look ?? '')}
-												<label class="flex items-center gap-1.5">
+												<label class="prop">
 													Size
 													<select
 														name="sections.{index}.blocks.{at}.height"
@@ -874,8 +898,10 @@
 													</select>
 												</label>
 											{/if}
-											<label class="flex items-center gap-1.5">
-												{block.look === CONTENTS_LOOK ? 'Pointers' : 'Items'}
+											<label class="prop">
+												<span class="k"
+													>{block.look === CONTENTS_LOOK ? 'Pointers' : 'Items'}</span
+												>
 												<input
 													type="number"
 													min="1"
@@ -892,21 +918,21 @@
 											<span class="ml-auto flex gap-1">
 												<button
 													type="button"
-													class="rounded border border-(--pp-edge-2) px-2 py-0.5 disabled:opacity-40"
+													class="arrow"
 													disabled={at === 0}
 													onclick={() => move(blocksOf(section), at, at - 1)}
 													aria-label="Move {blockTitle(block)} up">↑</button
 												>
 												<button
 													type="button"
-													class="rounded border border-(--pp-edge-2) px-2 py-0.5 disabled:opacity-40"
+													class="arrow"
 													disabled={at === blocksOf(section).length - 1}
 													onclick={() => move(blocksOf(section), at, at + 1)}
 													aria-label="Move {blockTitle(block)} down">↓</button
 												>
 											</span>
 										</div>
-										<label class="mt-1.5 flex items-start gap-1.5 text-xs text-(--pp-ink-2)">
+										<label class="prop archive">
 											<input
 												type="checkbox"
 												name="sections.{index}.blocks.{at}.allow_archive"
@@ -916,7 +942,7 @@
 												aria-describedby="archive-rule-{section.key}-{block.key}"
 											/>
 											<span>
-												<span class="font-semibold">Also use the archive</span>
+												<span class="k">Also use the archive</span>
 												<span
 													id="archive-rule-{section.key}-{block.key}"
 													data-testid="archive-rule"
@@ -983,7 +1009,7 @@
 				<div class="mt-2 flex flex-wrap items-center gap-3">
 				<button
 					type="button"
-					class="add-section rounded-md border-2 border-(--pp-coffee) px-3 py-2 font-ui text-[11px] font-semibold tracking-[0.18em] uppercase"
+					class="add-section border border-(--pp-coffee) px-3 py-2 font-ui text-[11px] font-semibold tracking-[0.18em] uppercase"
 					onclick={addSection}>Add a section</button
 				>
 				<button
@@ -995,8 +1021,30 @@
 	</div>
 
 	<aside class="drawing" aria-label="The paper, drawn">
+		<div class="panehead">
+			<div class="seg" role="group" aria-label="What this page shows">
+				<button
+					type="button"
+					aria-pressed={showing === 'draft'}
+					onclick={() => (showing = 'draft')}
+					data-testid="pane-draft">Your draft</button
+				>
+				<button
+					type="button"
+					aria-pressed={showing === 'printed'}
+					onclick={() => (showing = 'printed')}
+					disabled={printed === null}
+					data-testid="pane-printed">As printed</button
+				>
+			</div>
+			<p class="panehint">
+				{showing === 'draft'
+					? 'What the next edition would look like.'
+					: 'The paper as it stands now.'}
+			</p>
+		</div>
 		<DrawnPreview
-			edition={preview.edition}
+			edition={showing === 'printed' ? printed : preview.edition}
 			status={preview.status}
 			message={preview.message}
 			paperName={data.paperName}
@@ -1075,6 +1123,110 @@
 		padding: 0 0 5.5rem;
 	}
 
+	/*
+	 * The page header is the paper's nameplate (study `.phead`): the paper's own
+	 * name in the display face, the schedule beside it, and one double rule
+	 * under both.
+	 */
+	.phead {
+		padding-top: 1.1rem;
+	}
+	.phead-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 1rem 2rem;
+	}
+	.kicker {
+		margin: 0 0 0.15rem;
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		letter-spacing: 0.2em;
+		text-transform: uppercase;
+		color: var(--pp-coffee);
+	}
+	.ptitle {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: clamp(1.9rem, 4.4vw, 2.75rem);
+		font-weight: 800;
+		line-height: 1;
+		letter-spacing: -0.01em;
+	}
+	.ptitle .the {
+		margin-right: 0.28em;
+		font-size: 0.44em;
+		font-weight: 600;
+		font-style: italic;
+		letter-spacing: 0.02em;
+		color: var(--pp-ink-2);
+	}
+	.psub {
+		margin: 0.35rem 0 0;
+		font-family: var(--font-body);
+		font-size: 0.95rem;
+		font-style: italic;
+		color: var(--pp-ink-2);
+	}
+	.phead-side {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 0.5rem;
+	}
+	.next {
+		margin: 0;
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		color: var(--pp-ink-3);
+		text-align: right;
+	}
+	.next b {
+		color: var(--pp-ink);
+		font-weight: 600;
+	}
+	.hrule {
+		margin-top: 0.9rem;
+		border-top: 3px double var(--pp-ink);
+	}
+	.backlink {
+		margin: 0.5rem 0 0;
+		font-family: var(--font-ui);
+		font-size: 0.75rem;
+	}
+	.backlink a {
+		color: var(--pp-ink-2);
+		text-underline-offset: 3px;
+	}
+	/* The dialog has no nameplate, so its schedule rides in one compact row. */
+	.dialog-press {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.9rem;
+		padding: 0.6rem 0 0;
+	}
+	.dialog-press .next {
+		margin-left: auto;
+	}
+	/* What the whole paper will do, before any control (study `.outcome`). */
+	.outcome {
+		max-width: 46ch;
+		margin: 0 0 0.9rem;
+		font-family: var(--font-body);
+		font-size: 1.05rem;
+		line-height: 1.45;
+	}
+	.outcome .warn {
+		color: var(--pp-red);
+	}
+	.outcome a {
+		text-underline-offset: 2px;
+	}
+
 	/* Inside a dialog the surface is the whole leaf: it supplies its own
 	   margins, because the dialog is the frame (ADR-0043 §1). */
 	.settings-sheet[data-variant='dialog'] {
@@ -1115,7 +1267,7 @@
 		width: 2.2rem;
 		height: 2.2rem;
 		border: 0;
-		border-radius: 50%;
+		border-radius: 0;
 		background: none;
 		color: var(--pp-ink-3);
 		font-family: var(--font-body);
@@ -1149,10 +1301,65 @@
 	.drawing {
 		min-width: 0;
 	}
+	/* The pane's own head carries the view switch, as the study's does. */
+	.panehead {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding-bottom: 0.5rem;
+		border-bottom: 1px solid var(--pp-edge-2);
+		margin-bottom: 0.75rem;
+	}
+	.panehint {
+		margin: 0;
+		font-family: var(--font-body);
+		font-size: 0.8rem;
+		font-style: italic;
+		color: var(--pp-ink-3);
+	}
+	/* The study's segmented control: a rule-boxed group, never a pill. */
+	.seg {
+		display: inline-flex;
+		border: 1px solid var(--pp-edge-2);
+	}
+	.seg button {
+		min-height: 28px;
+		padding: 0 10px;
+		border: 0;
+		border-left: 1px solid var(--pp-edge-2);
+		border-radius: 0;
+		background: transparent;
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		font-weight: 600;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--pp-ink-3);
+		cursor: pointer;
+	}
+	.seg button:first-child {
+		border-left: 0;
+	}
+	.seg button[aria-pressed='true'] {
+		background: var(--pp-coffee);
+		color: var(--pp-paper);
+		border-color: var(--pp-coffee);
+	}
+	.seg button:hover:not([aria-pressed='true']) {
+		background: color-mix(in srgb, var(--pp-coffee) 7%, transparent);
+	}
+	.seg button:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
 	@media (min-width: 900px) {
 		.surface {
-			grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-			gap: 2rem;
+			/* The outline is a control column, not a half of the page: the study
+			   gives it 330-470px and the paper the rest (`.desk`). */
+			grid-template-columns: minmax(330px, 470px) minmax(0, 1fr);
+			gap: clamp(1.25rem, 3vw, 3rem);
 		}
 		.drawing {
 			position: sticky;
@@ -1162,6 +1369,77 @@
 			/* Clear of the sticky save bar, so the caption is never cut. */
 			padding-bottom: 6rem;
 		}
+	}
+
+	/*
+	 * A prop row is the study's `.prop`: a tiny uppercase name on the left and
+	 * the control on the right, divided by the same hairline as the outline. It
+	 * replaces a label stacked above a full-width control, which cost a line of
+	 * height per field and made every block twice as tall as it needed to be.
+	 */
+	.props {
+		border-top: 1px solid var(--pp-edge-2);
+	}
+	.prop {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.4rem 0;
+		border-bottom: 1px solid var(--pp-edge-2);
+	}
+	.k {
+		flex: none;
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--pp-ink-3);
+	}
+	/* Controls inside a row give up their box: the row is the frame. */
+	.prop > input:not([type='checkbox']),
+	.prop > select {
+		min-width: 0;
+		max-width: 15rem;
+		flex: 1 1 auto;
+		padding: 0.15rem 0.3rem;
+		border: 0;
+		border-bottom: 1px solid var(--pp-edge-2);
+		border-radius: 0;
+		background: transparent;
+		font-family: var(--font-body);
+		font-size: 0.95rem;
+		color: var(--pp-ink);
+	}
+	.prop > input[type='checkbox'] {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		margin: 0;
+		accent-color: var(--pp-coffee);
+	}
+	/* The archive switch sits at the row's end, after its own explanation. */
+	.prop.archive {
+		align-items: flex-start;
+	}
+	.prop.archive > span {
+		flex: 1 1 auto;
+		order: 1;
+		font-size: 0.8rem;
+		color: var(--pp-ink-2);
+	}
+	.prop.archive > input[type='checkbox'] {
+		order: 2;
+	}
+	.prop > input:focus-visible,
+	.prop > select:focus-visible {
+		outline: 2px solid var(--pp-coffee);
+		outline-offset: 1px;
+	}
+	.prop input[type='number'] {
+		max-width: 4.5rem;
+		text-align: right;
 	}
 
 	/* A field's name, in the paper's margin voice. */
@@ -1174,63 +1452,86 @@
 		color: var(--pp-ink-3);
 	}
 
-	/* Days are a row of small caps with a drawn box, not seven filled pills. */
+	/*
+	 * Days are the study's day buttons: small caps in a box, struck through when
+	 * the paper does not print that day. They stay real checkboxes because the
+	 * form must save without JavaScript, so the input is hidden but focusable
+	 * through the label.
+	 */
+	.days {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px;
+	}
 	.day-pick {
+		position: relative;
 		display: inline-flex;
 		align-items: center;
-		gap: 0.4rem;
-		padding: 0.25rem 0.5rem 0.25rem 0.35rem;
-		border: 1px solid transparent;
-		font-family: var(--font-body);
-		font-size: 0.95rem;
+		min-height: 30px;
+		padding: 0 9px;
+		border: 1px solid var(--pp-edge-2);
+		font-family: var(--font-ui);
+		font-size: 0.62rem;
+		font-weight: 600;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--pp-ink-3);
 		cursor: pointer;
 	}
+	.day-pick abbr {
+		text-decoration: none;
+	}
 	.day-pick:hover {
-		border-color: var(--pp-edge-2);
+		border-color: var(--pp-ink-3);
 	}
 	.day-pick:has(input:checked) {
 		border-color: var(--pp-coffee);
 		color: var(--pp-coffee);
+		background: color-mix(in srgb, var(--pp-coffee) 7%, transparent);
+	}
+	.day-pick:not(:has(input:checked)) abbr {
+		text-decoration: line-through;
+		text-decoration-thickness: 1px;
+		text-decoration-color: var(--pp-edge-2);
 	}
 	.day-pick input {
-		appearance: none;
-		width: 13px;
-		height: 13px;
-		border: 1px solid var(--pp-ink-3);
-		background: var(--pp-paper);
-		display: inline-grid;
-		place-content: center;
-		cursor: pointer;
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		opacity: 0;
+		pointer-events: none;
 	}
-	.day-pick input::before {
-		content: '';
-		width: 7px;
-		height: 4px;
-		border-left: 2px solid var(--pp-paper);
-		border-bottom: 2px solid var(--pp-paper);
-		transform: translateY(-1px) rotate(-45deg);
-		visibility: hidden;
-	}
-	.day-pick input:checked {
-		background: var(--pp-coffee);
-		border-color: var(--pp-coffee);
-	}
-	.day-pick input:checked::before {
-		visibility: visible;
-	}
-	.day-pick input:focus-visible {
+	.day-pick:has(input:focus-visible) {
 		outline: 2px solid var(--pp-coffee);
 		outline-offset: 2px;
 	}
-	.time-pick {
+	.timerow {
 		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-		max-width: 14rem;
+		align-items: center;
+		gap: 0.5rem;
+		font-family: var(--font-body);
+		font-size: 0.875rem;
+		color: var(--pp-ink-2);
+	}
+	.timerow input {
+		padding: 0.1rem 0.25rem;
+		border: 0;
+		border-bottom: 1px solid var(--pp-edge-2);
+		background: transparent;
+		font: inherit;
+		color: var(--pp-ink);
 	}
 	@supports not selector(:has(*)) {
 		.day-pick:has(input:checked) {
 			border-color: var(--pp-edge-2);
+		}
+		.day-pick input {
+			position: static;
+			width: 13px;
+			height: 13px;
+			opacity: 1;
+			pointer-events: auto;
 		}
 	}
 
@@ -1246,6 +1547,36 @@
 		font-size: 1.25rem;
 		font-weight: 700;
 		border-bottom: 1px solid var(--pp-edge-2);
+	}
+
+	/* A tag is a ruled chip, not a pill. */
+	.chip {
+		padding: 0 0.35rem;
+		border: 1px solid var(--pp-edge-2);
+		font-size: 0.75rem;
+		line-height: 1.6;
+	}
+
+	/* A block's move arrows are small ruled buttons beside its name. */
+	.arrow {
+		min-height: 24px;
+		padding: 0 0.4rem;
+		border: 1px solid var(--pp-edge-2);
+		background: transparent;
+		font-family: var(--font-ui);
+		font-size: 0.6rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--pp-ink-3);
+		cursor: pointer;
+	}
+	.arrow:hover:not(:disabled) {
+		border-color: var(--pp-coffee);
+		color: var(--pp-coffee);
+	}
+	.arrow:disabled {
+		opacity: 0.35;
+		cursor: default;
 	}
 
 	/* A block is a row in a ruled list, like a classifieds column. */
@@ -1347,7 +1678,7 @@
 		color: var(--pp-ink);
 		background: var(--pp-paper);
 		border: 1px solid var(--pp-edge-2);
-		border-radius: 6px;
+		border-radius: 0;
 		box-shadow: 0 18px 48px rgb(47 39 28 / 0.16);
 	}
 

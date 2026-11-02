@@ -41,7 +41,7 @@ test('counts the unsaved changes and names them', async ({ page }) => {
 	await expect(page.getByTestId('save-hint')).toContainText('1 unsaved change');
 
 	// A schedule change is one more.
-	await page.getByRole('checkbox', { name: 'Sat' }).check();
+	await page.locator('label.day-pick', { hasText: 'Sat' }).click();
 	await expect(page.getByTestId('save-hint')).toContainText('2 unsaved changes');
 });
 
@@ -56,7 +56,7 @@ test('discards back to the printed paper', async ({ page }) => {
 test('saves the schedule and the layout in one submit', async ({ page, request }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 	await page.getByLabel('Section 1 title').fill('The Front');
-	await page.getByLabel('Time (America/New_York)').fill('09:30');
+	await page.getByLabel('Press runs at').fill('09:30');
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 
@@ -114,7 +114,7 @@ test('asks once before replacing the layout, and cancelling changes nothing', as
 
 test('replaces the layout from the dialog, and leaves the schedule alone', async ({ page }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
-	await page.getByRole('checkbox', { name: 'Sat' }).check();
+	await page.locator('label.day-pick', { hasText: 'Sat' }).click();
 	await page.getByRole('button', { name: 'Add a section' }).click();
 	await page.getByRole('button', { name: 'Reset to the Front page preset' }).click();
 	await page.getByRole('button', { name: 'Replace layout' }).click();
@@ -142,7 +142,7 @@ test.describe('without JavaScript', () => {
 	test('saves both the schedule and the layout from one button', async ({ page }) => {
 		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 		await page.getByLabel('Section 1 title').fill('The Front');
-		await page.getByLabel('Time (America/New_York)').fill('09:30');
+		await page.getByLabel('Press runs at').fill('09:30');
 		await page.getByRole('button', { name: 'Save' }).click();
 
 		await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
