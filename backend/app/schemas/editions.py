@@ -117,6 +117,10 @@ class SectionFill(BaseModel):
     title: str
     pages_allowance: int | None
     pages_used: int
+    # The letter the section begins at, derived after the page is solved. `None`
+    # for a quiet section: the paper charges it no page, so there is no map to
+    # give (ADR-0047).
+    starts_on: str | None = None
     items_placed: int
     # What the section could print before its cap and its pages, under the
     # mode's rules: the window's items in `today`, everything still held in

@@ -9,6 +9,7 @@ function row(over: Partial<SectionFill> = {}): SectionFill {
 		title: 'Latest',
 		allowance: 10,
 		used: 2,
+		startsOn: 'B1',
 		placed: 5,
 		available: 5,
 		quiet: false,

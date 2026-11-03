@@ -295,3 +295,39 @@ async def test_the_sketch_never_writes(session: AsyncSession) -> None:
 
     after = (await session.execute(text("SELECT count(*) FROM item_versions"))).scalar_one()
     assert after == before
+
+
+async def test_the_fill_names_the_letter_each_section_starts_on(
+    session: AsyncSession,
+) -> None:
+    """A reader navigates by letter, and the letter is derived after the page is
+    solved: it is not authored, and it moves when a section above spends less.
+    The reading therefore has to carry it, or the pane and the paper each guess.
+    """
+    profile, user, sources = await _paper(session)
+    for index in range(3):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["alpha"],
+            external_id=f"news-{index}",
+            title=f"Story {index}",
+            url=f"https://alpha.example/{index}",
+            published_at=NOW - timedelta(hours=index + 1),
+        )
+
+    composed = await _plan(profile, session, fullest=False)
+    front = _section(composed, "front")
+    books = _section(composed, "books")
+
+    # The first section starts the paper; the second starts after its pages.
+    assert front["starts_on"] == "A1"
+    # Books printed nothing, so it gets no letter: a map to nowhere is worse than
+    # no map (ADR-0047).
+    assert books["quiet"] is True
+    assert books["starts_on"] is None
+    # And the letter the reading gives is the letter the drawing uses.
+    pages = {
+        row["page"] for row in composed.item_rows if row["section_key"] == "front"
+    }
+    assert front["starts_on"] in pages

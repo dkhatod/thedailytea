@@ -140,14 +140,21 @@ rows; the words are samples, and the reading says *as samples*, never *held*.
 
 ```json
 "fill": [
-  { "key": "front", "pages_allowance": 1, "pages_used": 1, "items_placed": 6, "items_available": 6, "quiet": false },
-  { "key": "books", "pages_allowance": 4, "pages_used": 2, "items_placed": 9, "items_available": 9, "quiet": false }
+  { "key": "front", "pages_allowance": 1, "pages_used": 1, "starts_on": "A1", "items_placed": 6, "items_available": 6, "quiet": false },
+  { "key": "books", "pages_allowance": 4, "pages_used": 2, "starts_on": "B1", "items_placed": 9, "items_available": 9, "quiet": false }
 ]
 ```
 
-The surface turns that into one sentence under the sheet: "2 of 4 pages — your
-sources hold 9 items since 12 October." That sentence is the diagnostic that
-separates quiet from broken, and it is the reason the mode exists.
+The surface turns that into one sentence under the sheet: "Books · starts B1 ·
+2 of 4 pages — your sources hold 9 items since 12 October." That sentence is the
+diagnostic that separates quiet from broken, and it is the reason the mode
+exists.
+
+`starts_on` is the letter the section begins at, derived after the page is
+solved and never authored. It is `null` for a quiet section: the paper charges it
+no page, so there is no map to give. The letter is the reading contract a reader
+navigates by, so a section that moves must be able to say where it moved to
+rather than let the pane guess from the section's order.
 
 Tabs in the pane become **Today · Fullest · Sketch · As printed**. Fullest draws
 the unspent allowance as empty sheets under the drawing; Sketch fills that

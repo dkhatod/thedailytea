@@ -55,6 +55,12 @@ export interface SectionFill {
 	/** `null` for "as needed": the section may take the rest of the paper. */
 	allowance: number | null;
 	used: number;
+	/**
+	 * The letter the section starts at, or `null` when it printed nothing. The
+	 * composer derives it after the page is solved (ADR-0047), so it is the same
+	 * letter the paper prints — never a guess from the section's order.
+	 */
+	startsOn: string | null;
 	placed: number;
 	available: number;
 	quiet: boolean;
@@ -118,6 +124,7 @@ function fillOf(detail: EditionDetailDto): SectionFill[] {
 				title: typeof row.title === 'string' ? row.title : key,
 				allowance: typeof row.pages_allowance === 'number' ? row.pages_allowance : null,
 				used: count(row.pages_used),
+				startsOn: typeof row.starts_on === 'string' ? row.starts_on : null,
 				placed: count(row.items_placed),
 				available: count(row.items_available),
 				quiet: row.quiet === true

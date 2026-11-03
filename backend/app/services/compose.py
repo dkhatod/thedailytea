@@ -144,13 +144,22 @@ def _fill(
     section *starts* a unit on, the same rule its allowance is measured by
     (`_over_budget`), so the two numbers are comparable: a page it merely shares
     with the section above, or a page a story continues onto, is not its spend.
+
+    `starts_on` is the letter the section begins at, which is the only thing a
+    reader can navigate by. It is derived after the page is solved, never
+    authored, and it is `None` for a quiet section: the paper charges it no page
+    (ADR-0047), so claiming one would be a map to nowhere.
     """
     started: dict[str, set[str]] = {}
     placed: dict[str, set[uuid.UUID]] = {}
+    first_page: dict[str, str] = {}
     for placement in plan.placements:
         if placement.block_start in (0, None):
             started.setdefault(placement.section_key, set()).add(placement.page)
         placed.setdefault(placement.section_key, set()).add(placement.item_version_id)
+        # The solve emits placements in reading order, so a section's first
+        # placement names the page it starts on.
+        first_page.setdefault(placement.section_key, placement.page)
 
     sections = layout.get("sections")
     out: list[Mapping[str, object]] = []
@@ -168,6 +177,7 @@ def _fill(
                 "title": title if isinstance(title, str) else key,
                 "pages_allowance": pages_of(section, schema),
                 "pages_used": len(used),
+                "starts_on": first_page.get(key),
                 "items_placed": len(placed.get(key, set())),
                 "items_available": available.get(key, 0),
                 "quiet": not placed.get(key),

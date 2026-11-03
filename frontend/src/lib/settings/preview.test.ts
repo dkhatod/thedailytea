@@ -171,6 +171,7 @@ describe('the preview policy', () => {
 						title: 'Books',
 						pages_allowance: 4,
 						pages_used: 2,
+						starts_on: 'C1',
 						items_placed: 9,
 						items_available: 9,
 						quiet: false
@@ -180,7 +181,16 @@ describe('the preview policy', () => {
 		});
 		await vi.runAllTimersAsync();
 		expect(last().fill).toEqual([
-			{ sectionKey: 'books', title: 'Books', allowance: 4, used: 2, placed: 9, available: 9, quiet: false }
+			{
+				sectionKey: 'books',
+				title: 'Books',
+				allowance: 4,
+				used: 2,
+				startsOn: 'C1',
+				placed: 9,
+				available: 9,
+				quiet: false
+			}
 		]);
 	});
 

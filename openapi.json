@@ -5875,6 +5875,17 @@
             "type": "integer",
             "title": "Pages Used"
           },
+          "starts_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
           "items_placed": {
             "type": "integer",
             "title": "Items Placed"

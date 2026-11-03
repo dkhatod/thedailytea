@@ -110,6 +110,7 @@ slices 3-5 become their own tasks when this gates.
 
 ## Recall
 ### 2026-11-02T21:37:31+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
+### 2026-11-03T23:27:02+00:00 testing: RULE-012, RULE-007, RULE-005, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 

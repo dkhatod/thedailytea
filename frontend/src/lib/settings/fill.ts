@@ -31,6 +31,9 @@ export function fillLine(row: SectionFill, mode: PreviewMode, cap: number | null
 		row.allowance === null
 			? 'as many pages as it needs'
 			: `${row.used} of ${row.allowance} page${row.allowance === 1 ? '' : 's'}`;
+	// The letter is what a reader navigates by. It comes from the composer, so
+	// "Art · B1" is the page the paper prints, not the page it is expected to.
+	const where = row.startsOn ? `starts ${row.startsOn} · ` : '';
 	// A sketch's "available" counts the samples it made, so saying "held" there
 	// would be a lie about the reader's own sources.
 	const scope =
@@ -41,7 +44,7 @@ export function fillLine(row: SectionFill, mode: PreviewMode, cap: number | null
 			: `${row.title} · ${pages} · nothing ${scope} — check the source if you expected news`;
 	}
 	const stories = `${row.placed} of ${row.available} item${row.available === 1 ? '' : 's'}`;
-	const line = `${row.title} · ${pages} · ${stories} ${scope}`;
+	const line = `${row.title} · ${where}${pages} · ${stories} ${scope}`;
 	if (row.placed >= row.available) return line;
 	if (cap !== null && row.placed >= cap) {
 		return `${line} — its blocks take ${cap} at most`;

@@ -9,6 +9,7 @@ function row(over: Partial<SectionFill> = {}): SectionFill {
 		title: 'Latest',
 		allowance: 10,
 		used: 1,
+		startsOn: null,
 		placed: 5,
 		available: 9,
 		quiet: false,
@@ -61,5 +62,17 @@ describe('fillLine', () => {
 		expect(fillLine(row({ quiet: true, placed: 0, used: 0, available: 0 }), 'sketch', 5)).toBe(
 			'Latest · 0 of 10 pages · nothing to sketch from — add a source that carries it'
 		);
+	});
+
+	it('names the letter the composer gave the section, not the one expected', () => {
+		// The letter is derived after the page is solved, so it moves when a
+		// section above spends less. The line repeats the composer's answer.
+		expect(fillLine(row({ startsOn: 'B3', placed: 3, available: 3 }), 'today', 5)).toBe(
+			'Latest · starts B3 · 1 of 10 pages · 3 of 3 items in this window'
+		);
+		// A quiet section has no letter to give, so the sentence names none.
+		expect(
+			fillLine(row({ quiet: true, startsOn: null, placed: 0, used: 0, available: 0 }), 'today', 5)
+		).not.toContain('starts');
 	});
 });
