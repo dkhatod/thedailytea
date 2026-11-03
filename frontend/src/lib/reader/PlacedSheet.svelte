@@ -331,6 +331,35 @@
 			>
 				{#if stacked}
 					<!-- Drawn once, inside its block's stack above. -->
+				{:else if item.sketch}
+					<!-- A sketch sample, not a story (ADR-0047 §4). Its rows are the
+					     composer's, measured on real text of the same length; only the
+					     words are missing, because they were borrowed to measure and
+					     were never stored or printed. Placeholder rules stand in for
+					     the body, so the shape stays honest without invented prose. -->
+					<div class="sketch-item">
+						{#if showsTitle(item)}
+							<h3
+								class="story-headline font-headline font-bold"
+								style="font-size: {ROLES[role]?.titlePx ?? 17}px; line-height: 1.14;"
+							>
+								{headlineOf(item) ?? 'Sample story'}
+							</h3>
+						{/if}
+						<div
+							class="sketch-body"
+							data-testid="sketch-lines"
+							style="--sketch-line: 0.4em;"
+							aria-hidden="true"
+						>
+							{#each Array(role === 'brief' || role === 'rail' ? 3 : 7) as _, line (line)}
+								<span
+									class="sketch-line"
+									style="width: {line === 2 || line === 6 ? 44 : 92 + ((line * 7) % 8)}%;"
+								></span>
+							{/each}
+						</div>
+					</div>
 				{:else if look === 'tile'}
 					<!-- The tile look: the picture in the block's one aspect, under
 					     it a caption of the two lines the composer charged. -->
@@ -673,6 +702,30 @@
 	   body face, at a leading that fits its charged rows (docs/in-brief-rail-
 	design.md): the double class outranks the reader-size utilities above.
 	   The reader setting keeps acting on lead and story, never on the rail. */
+	.sketch-item {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5em;
+	}
+
+	.sketch-body {
+		display: flex;
+		flex-direction: column;
+		gap: 0.55em;
+		overflow: hidden;
+		color: var(--ink);
+	}
+
+	.sketch-line {
+		display: block;
+		height: var(--sketch-line);
+		border-radius: 1px;
+		/* Placeholder text, not a rule: soft enough to read as unset type, solid
+		   enough to show where the lines land. */
+		background: currentColor;
+		opacity: 0.22;
+	}
+
 	.story-body.brief-body {
 		font-size: 13px;
 		line-height: 1.42;

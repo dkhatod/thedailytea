@@ -251,6 +251,7 @@ export function toEdition(
       itemVersionId: text(entry.item_version_id) ?? undefined,
       itemId: text(entry.item_id) ?? undefined,
       display: displayFrom(entry.display),
+      sketch: entry.sketch === true,
       placement: placementFrom(entry),
     };
   });

@@ -170,6 +170,12 @@ export interface EditionItem {
   reasons: Reason[];
   /** What a bounded reading unit prints: a brief's clipped text, a cut story's foot. */
   display?: ItemDisplay;
+  /**
+   * A sample the preview's sketch composed, not a stored story: the pane draws
+   * placeholder type in the rows the composer measured (`spare.ts`' sibling,
+   * `sketch`). A sample carries no body — the words were borrowed to measure.
+   */
+  sketch?: boolean;
   /** Where the composer put this item. Absent before schema 3 (see `Placement`). */
   placement?: Placement;
   /** Derived on read (TASK-DK0092); sample data may omit it. */

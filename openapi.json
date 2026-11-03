@@ -4147,6 +4147,11 @@
             "type": "array",
             "title": "Reasons"
           },
+          "sketch": {
+            "type": "boolean",
+            "title": "Sketch",
+            "default": false
+          },
           "page": {
             "anyOf": [
               {

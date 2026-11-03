@@ -457,7 +457,13 @@ function previewEdition(draft, mode = 'today') {
 					title: `${section.title}: ${block.key} ${at + 1}`,
 					url: `https://example.com/${section.key}/${block.key}/${at + 1}?sketch=${pageOffset}`,
 					type: 'article',
-					body: [{ kind: 'paragraph', text: 'A paragraph of the composed draft.' }],
+					// A sketch sends no prose: the pane draws placeholders in the
+					// rows the composer measured (ADR-0047 §4).
+					body:
+						mode === 'sketch'
+							? []
+							: [{ kind: 'paragraph', text: 'A paragraph of the composed draft.' }],
+					sketch: mode === 'sketch',
 					reasons: [{ kind: 'source', code: 'section', params: { alias: 'long-margin' } }],
 					display: { look },
 					page: `${letter}${page}`,

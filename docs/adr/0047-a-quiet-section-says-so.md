@@ -73,8 +73,14 @@ promised otherwise is false.
    items and rewording the text inside their real payload structure. Every cap,
    page budget, look and measure is the real one; only the supply is pretend.
    Three items and a ten-page section now compose ten pages (97 rows placed).
-   Nothing is written, and the sketc says so: the fill line reads *as samples*,
+   Nothing is written, and the sketch says so: the fill line reads *as samples*,
    never *held*.
+   **The sample carries no prose.** A copy has no stored version, so reading its
+   content back would drop every row and draw ten empty sheets — and sending the
+   borrowed words would ship text the paper never printed. The plan therefore
+   carries the sample's own row, marked `sketch`, with its headline and no body;
+   the pane draws placeholder rules in the rows the composer measured. The
+   geometry is real, the words are not, and neither is stored.
 5. **The note stands where the section would have printed.** The composer holds
    a quiet section in line and writes its row at the top of the next section that
    does print — one row, above that section's band, so the band's own blocks

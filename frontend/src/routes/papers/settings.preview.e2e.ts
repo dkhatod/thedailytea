@@ -124,6 +124,9 @@ test('Sketch fills an allowance the sources cannot fill', async ({ page }) => {
 	await expect(page.locator('.pages button')).toHaveCount(11);
 	// And no spare strip: the sketch spent the allowance instead of reserving it.
 	await expect(page.getByTestId('spare-sheets')).toHaveCount(0);
+	// The sample carries no prose. Placeholder rules stand in for the body, at the
+	// rows the composer measured, so the shape is honest without invented words.
+	await expect(page.getByTestId('sketch-lines').first()).toBeVisible();
 	// The server answered the question that was asked. `mode` used to die on the
 	// SvelteKit hop, so the pane relabelled itself and asked the same question.
 	expect(answered).toContain('sketch');

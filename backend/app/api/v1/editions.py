@@ -112,6 +112,7 @@ def _entry(r: Mapping[str, Any]) -> EditionItemEntry:
         author=payload.get("author"),
         image=payload.get("image"),
         reasons=reasons,
+        sketch=bool(r.get("sketch")),
         page=r["page"],
         row=r["row"],
         col=r["col"],
@@ -298,6 +299,14 @@ async def _preview_entries(
     content = {row["id"]: row for row in rows.mappings()}
     entries: list[EditionItemEntry] = []
     for row in composed.item_rows:
+        if row.get("sketch"):
+            # A sample has no stored version: the plan carried what the row needs
+            # and the reader draws placeholder type. Sending invented words would
+            # be content the paper never printed (ADR-0047 §4).
+            entries.append(
+                _entry({**row, "payload": {}, "frozen_sources": composed.frozen_sources})
+            )
+            continue
         version = row.get("item_version_id")
         source = content.get(version)
         if source is None:

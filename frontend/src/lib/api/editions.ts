@@ -63,6 +63,11 @@ export interface EditionItemEntryDto {
 	continued_from_page?: string | null;
 	/** What a bounded reading unit prints (docs/page-contract.md). */
 	display?: Record<string, unknown> | null;
+	/**
+	 * A sample the preview's sketch composed, not a stored story (ADR-0047 §4).
+	 * It carries no body: the pane draws placeholder type in the measured rows.
+	 */
+	sketch?: boolean;
 }
 
 /** A section that printed nothing, from `GET /v1/editions/{id}`. */

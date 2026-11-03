@@ -362,8 +362,16 @@ class ComposeService:
             # Nothing is "already seen" in a question about what the section
             # could hold; the caps still decide what actually prints.
             seen_ids, seen_urls = frozenset(), frozenset()
+        # The copies a sketch invented. A preview cannot read their content back
+        # from the database — they are not rows — so the plan carries their
+        # headline and the reader draws placeholder type in their measured space.
+        sketch_versions: frozenset[uuid.UUID] = frozenset()
         if sketch:
+            real_versions = {cand.ref.item_version_id for cand in pool}
             pool = sketch_pool(pool)
+            sketch_versions = frozenset(
+                cand.ref.item_version_id for cand in pool
+            ) - real_versions
         source_priorities = {s.alias: s.priority for s in sources}
         # O(1) candidate lookup: a cut row references the candidate by its
         # version id. A miss is a data invariant violation, not a skip.
@@ -624,17 +632,30 @@ class ComposeService:
             ref, section_key, reasons = pending[(placement.item_version_id, placement.block_key)]
             position = positions.get(section_key, 0)
             positions[section_key] = position + 1
-            item_rows.append(
-                self._item_row(
-                    edition_id=edition_id,
-                    user_id=user_id,
-                    section_key=section_key,
-                    position=position,
-                    ref=ref,
-                    reasons=(*reasons, _reason("placed_by_block", block=placement.block_key)),
-                    placement=placement,
-                )
+            row = self._item_row(
+                edition_id=edition_id,
+                user_id=user_id,
+                section_key=section_key,
+                position=position,
+                ref=ref,
+                reasons=(*reasons, _reason("placed_by_block", block=placement.block_key)),
+                placement=placement,
             )
+            if placement.item_version_id in sketch_versions:
+                # A sample has no row to join to, so the plan names it here. The
+                # pane draws placeholder type at the measured rows; the words it
+                # borrowed to measure are not sent (ADR-0047 §4).
+                cand = cand_by_version[placement.item_version_id]
+                row.update(
+                    {
+                        "sketch": True,
+                        "title": cand.title,
+                        "url": cand.url,
+                        "type": cand.item_type,
+                        "published_at": ref.published_at,
+                    }
+                )
+            item_rows.append(row)
 
         # A dropped story was never printed. Do not claim it in another section
         # or say it was already printed there: that decision predates the solve.

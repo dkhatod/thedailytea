@@ -259,3 +259,54 @@ async def test_a_preview_requires_authentication(
     )
     assert response.status_code == 401
 
+
+
+async def test_a_sketch_draws_rows_that_are_not_in_the_database(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The sketch composes copies of the reader's items, so most of its rows name
+    a version no table holds. A preview that reads content back by version would
+    drop every one of them and draw ten empty sheets — the shape would be a
+    promise with no type in it. The plan carries the sample's own row instead,
+    marked `sketch`, and the pane draws placeholder type at the measured rows.
+    """
+    user = await make_user(session)
+    # A section whose blocks can take many stories: a cap of five would stop the
+    # sketch at one page and say nothing about the allowance.
+    layout = {
+        "schema": LAYOUT["schema"],
+        "name": LAYOUT["name"],
+        "sections": [
+            {
+                "key": "latest",
+                "title": "Latest",
+                "pages": 6,
+                "feed": {"tags": []},
+                "window": "7d",
+                "rank": "newest_first",
+                "blocks": [{"key": "body", "style": "story", "max": 30}],
+            }
+        ],
+    }
+    profile = await _paper(session, user, layout=layout)
+    await _auth_cookie(client, session, user)
+
+    preview = await client.post(
+        f"/v1/profiles/{profile}/editions/preview",
+        json={"layout": layout, "mode": "sketch"},
+    )
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+
+    assert body["mode"] == "sketch"
+    # More pages than three stories could ever fill, and more printed rows than
+    # the pool holds: the sketch invented supply, and none of it was stored.
+    assert body["page_count"] > 1
+    assert len(body["items"]) > 3
+    # The reader's own three stories stay themselves; every copy is marked.
+    assert sum(1 for item in body["items"] if item["sketch"]) > 3
+    assert any(not item["sketch"] for item in body["items"])
+    # No invented words travel: the pane draws placeholders, not prose.
+    assert all(not item["body"] for item in body["items"] if item["sketch"])
+    # A placeholder still names the shape it stands in for.
+    assert all(item["title"] for item in body["items"])

@@ -1058,6 +1058,11 @@ export interface components {
             reasons: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Sketch
+             * @default false
+             */
+            sketch: boolean;
             /** Page */
             page?: string | null;
             /** Row */

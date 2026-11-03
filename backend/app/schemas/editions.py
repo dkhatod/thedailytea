@@ -71,6 +71,10 @@ class EditionItemEntry(BaseModel):
     author: str | None = None
     image: dict[str, object] | None = None
     reasons: list[dict[str, object]]
+    # A sample the preview's sketch composed, not a stored item: the reader draws
+    # placeholder type in the rows the composer measured (ADR-0047 §4). `body` is
+    # empty for it, because the words were borrowed to measure, not to print.
+    sketch: bool = False
     # Where the composer placed this item (docs/composer-design.md §5.1). Null
     # on editions composed before schema 3, which the reader still flows.
     page: str | None = None
