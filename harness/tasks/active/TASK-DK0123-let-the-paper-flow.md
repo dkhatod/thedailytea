@@ -105,8 +105,22 @@ slices 3-5 become their own tasks when this gates.
   instead of cutting them; a preset ships `continue`; the settings surface has
   the choice under the page. The no-JS form path reads it too, and a page that
   does not show the control leaves the stored choice alone.
-- Next: the printed quiet note with `editions.notes` (migration + read path +
-  renderer), then the print check and e2e for both.
+- 2026-11-03: The printed quiet note landed (`998750d`): `editions.notes`, the
+  composer's row, the sheet draws it. Sketch samples travel as their own row
+  (`1210aa1`) after the version lookup dropped every row a plan-only preview
+  produced.
+- 2026-11-03: `fill[*].starts_on` (`f443a96`): the composer's own letter per
+  section, so the pane states the letter the paper prints. Quiet sections report
+  `null`.
+- 2026-11-03: The index line (`d9b1823`, ADR-0048). One row under the nameplate
+  when the paper has two or more sections; letters read from the placements; a
+  quiet section is not named. Furniture yields to the news: a front page that
+  cannot start its lead in the rows the index leaves is solved again without it.
+  Two older bugs surfaced: the sheet drew a section band on page 1 that the
+  composer never charged (two labels on one row), and the `looks` fixture lost
+  its opening section when page 1 shrank by a row.
+- Next: measure the drift ("Art: B1 in 18 of 20 editions") from stored editions,
+  then e2e for the quiet note, and the 16 tasks are ready to gate.
 
 ## Recall
 ### 2026-11-02T21:37:31+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
