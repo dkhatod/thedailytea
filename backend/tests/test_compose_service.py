@@ -22,7 +22,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.layout import MASTHEAD_ROWS
+from app.composition.layout import INSIDE_ROWS, MASTHEAD_ROWS
 from app.db import Database
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.support import app_settings, make_user
@@ -653,9 +653,11 @@ async def test_compose_stores_where_each_item_sits(session: AsyncSession) -> Non
     assert len(items) == 1
     item = items[0]
     assert item["page"] == "A1"
-    # Rows are page rows: the masthead is drawn above the first block, and the
-    # paper's first page carries no section band (docs/page-contract.md §7).
-    assert (item["row"], item["col"]) == (MASTHEAD_ROWS, 0)
+    # Rows are page rows: the nameplate and the index line are drawn above the
+    # first block, and the paper's first page carries no section band
+    # (docs/page-contract.md §7). The fixture paper has two sections, so the
+    # index row is charged.
+    assert (item["row"], item["col"]) == (MASTHEAD_ROWS + INSIDE_ROWS, 0)
     assert item["col_span"] == 12
     assert item["row_span"] == item["lines"] >= 1
     assert item["block_key"] == "lead"

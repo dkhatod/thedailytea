@@ -220,13 +220,31 @@
 				/>
 			</div>
 		{/if}
+		{#if page.insideRows && page.inside?.length}
+			<!-- The index line: where each section begins, drawn in the row the
+			     composer charged for it. A reader navigates by letter, and the
+			     letter is derived from the placement rows, so this line cannot
+			     disagree with the page it names (ADR-0047). -->
+			<p
+				class="inside-line font-label flex flex-wrap items-baseline gap-x-3 gap-y-0 border-y border-(--rule) py-0.5 tracking-[0.14em] uppercase"
+				style="grid-row: {page.mastheadRows + 1} / span {page.insideRows}; grid-column: 1 / -1; font-size: {microPx}px;"
+			>
+				<span class="tracking-[0.28em] font-bold">Inside</span>
+				{#each page.inside as entry, index (entry.letter + entry.title)}
+					<span class="text-(--muted)">
+						{index > 0 ? '· ' : ''}{entry.title}
+						<span class="font-bold text-(--ink)">{entry.letter}</span>
+					</span>
+				{/each}
+			</p>
+		{/if}
 		{#if page.sectionStart && headRows > 0}
 			<!-- The band the composer reserved follows the nameplate on A1. It is
 			     label type and a rule, not a display letter: a 64px glyph is four
 			     rows of the page spent on one character (docs/page-contract.md §7). -->
 			<div
 				class="section-band flex items-baseline gap-2"
-				style="grid-row: {page.mastheadRows + 1} / span {headRows}; grid-column: 1 / -1; font-size: {labelPx}px;"
+				style="grid-row: {page.mastheadRows + (page.insideRows ?? 0) + 1} / span {headRows}; grid-column: 1 / -1; font-size: {labelPx}px;"
 			>
 				<span class="section-band-letter font-label font-bold">{letter}</span>
 				<span class="tracking-[0.28em] uppercase">{sectionTitle || page.sectionKey}</span>

@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from app.composition.layout import (
+    INSIDE_ROWS,
     MASTHEAD_ROWS,
     Block,
     BlockItem,
@@ -190,10 +191,11 @@ def test_edition_no1_recomposed_conforms_and_finishes_its_lead() -> None:
         if row.part > 1:
             assert (row.col, row.span) == (0, snapshot.columns)
 
-    # The paper's first page carries the nameplate and no section band: the
-    # nameplate already names the paper (docs/page-contract.md §7).
+    # The paper's first page carries the nameplate, the index line, and no
+    # section band: the nameplate already names the paper
+    # (docs/page-contract.md §7).
     first_rows = [row for row in snapshot.rows if row.page == "A1"]
-    assert min(row.row for row in first_rows) == MASTHEAD_ROWS
+    assert min(row.row for row in first_rows) == MASTHEAD_ROWS + INSIDE_ROWS
 
     # Briefs are bounded and atomic.
     briefs = [row for row in snapshot.rows if row.role == "brief"]

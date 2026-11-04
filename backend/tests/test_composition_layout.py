@@ -15,6 +15,7 @@ import uuid
 import pytest
 
 from app.composition.layout import (
+    INSIDE_ROWS,
     MASTHEAD_ROWS,
     SECTION_BAND_ROWS,
     SHARED_LABEL_ROWS,
@@ -182,8 +183,35 @@ def test_the_masthead_band_follows_the_page_the_paper_starts_on() -> None:
     # The empty front section still says so (ADR-0047): its one-line note takes
     # the row just under the masthead, and the first story starts below it.
     assert [note.section_key for note in plan.notes] == ["front"]
-    assert plan.notes[0].row == MASTHEAD_ROWS
-    assert only.row == MASTHEAD_ROWS + 1
+    # Two sections means the paper prints an index row under the nameplate, so
+    # the note and the first story sit one row lower than on a one-section paper.
+    assert plan.notes[0].row == MASTHEAD_ROWS + INSIDE_ROWS
+    assert only.row == MASTHEAD_ROWS + INSIDE_ROWS + 1
+
+
+def test_an_index_row_is_charged_when_the_paper_names_two_sections() -> None:
+    """The index line costs one row of the paper's first page.
+
+    It is charged before the solve, because the number of sections is known up
+    front and a row taken afterwards would shift every page below it — the map
+    would be wrong on the only day it is printed (ADR-0047). A paper with one
+    section pays nothing: an index of one entry is noise.
+    """
+    blocks = [_block("lead", _item(80), _item(80))]
+    single = place(
+        sections=[_section("front", blocks)],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        spans=[[12]],
+    )
+    double = place(
+        sections=[_section("front", blocks), _section("quiet", [], pages=1)],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        spans=[[12], []],
+    )
+    assert single.placements[0].row == MASTHEAD_ROWS
+    assert double.placements[0].row == MASTHEAD_ROWS + INSIDE_ROWS
 
 
 # --- Blocks and bands ------------------------------------------------------

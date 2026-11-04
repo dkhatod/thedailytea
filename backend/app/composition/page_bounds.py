@@ -158,6 +158,13 @@ FURNITURE_ROWS_MAX = 3
 # paper's, the band is a section's first page, the label is a section that
 # starts below another one on a shared sheet.
 MASTHEAD_ROWS = 6
+# The index line under the nameplate: "Inside · Front Page A1 · Art B3". It is
+# one row of the paper's own furniture, and the composer reserves it before the
+# page is solved because the number of sections is known up front. It comes out
+# of FURNITURE_ROWS_MAX, so a first page still spends at most 6 + 3 rows above
+# its first block. Skipped when the paper has one section: an index of one entry
+# is noise, and the paper would pay a row for it (ADR-0047).
+INSIDE_ROWS = 1
 SECTION_BAND_ROWS = 2
 SHARED_LABEL_ROWS = 2
 

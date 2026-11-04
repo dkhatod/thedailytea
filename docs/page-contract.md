@@ -231,6 +231,10 @@ running head, the foot rule.
 
 1. **The nameplate** is the paper's, not a section's: page 1 only, at most
    `NAMEPLATE_ROWS_MAX = 6` rows.
+   **The index line** follows it in `INSIDE_ROWS = 1` row when the paper has two
+   or more sections (ADR-0048). It is furniture, not a setting: the composer
+   charges the row before the page is solved, and the renderer draws the line in
+   the rows already reserved. A one-section paper charges nothing.
 2. **Every other furniture block** on a page comes out of
    `FURNITURE_ROWS_MAX = 3` rows: a section band is 2 rows (a letter and the
    department name in label type, plus a rule — **no 64 px display letter**), a

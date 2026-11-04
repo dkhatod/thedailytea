@@ -15,6 +15,7 @@ from dataclasses import replace
 from datetime import tzinfo
 
 from app.composition.arrange import (
+    CUT_MOVED_FOR_SPACE,
     LayoutPlan,
     Section,
     candidates,
@@ -24,6 +25,7 @@ from app.composition.arrange import (
 )
 from app.composition.measure import Measurer
 from app.composition.page_contract import (
+    INSIDE_ROWS,
     MASTHEAD_ROWS,
     PageContractError,
     PageSnapshot,
@@ -197,16 +199,25 @@ def _enforce_contract(
         raise PageContractError(errors)
 
 
-def _first_paper(*, masthead: bool) -> Paper:
+def _first_paper(*, masthead: bool, inside_rows: int = 0) -> Paper:
+    """The paper's opening sheet.
+
+    `inside_rows` is the index line the first page reserves under the nameplate.
+    The composer charges it before solving, because a row taken afterwards would
+    shift every page below it and make the map it prints wrong on the day it
+    prints.
+    """
+    rows = MASTHEAD_ROWS + inside_rows if masthead else 0
     return Paper(
-        page=Cursor(letter="A", number=1, content_top=MASTHEAD_ROWS if masthead else 0),
-        masthead_rows=MASTHEAD_ROWS if masthead else 0,
+        page=Cursor(letter="A", number=1, content_top=rows),
+        masthead_rows=rows,
     )
 
 
 def _new_walk(
     *,
     masthead: bool,
+    inside_rows: int = 0,
     geometry: PageGeometry,
     type_spec: TypeSpec,
     measurer: Measurer,
@@ -214,7 +225,7 @@ def _new_walk(
     overflow: bool = False,
 ) -> Walk:
     return Walk(
-        paper=_first_paper(masthead=masthead),
+        paper=_first_paper(masthead=masthead, inside_rows=inside_rows),
         geometry=geometry,
         spec=type_spec,
         measurer=measurer,
@@ -268,6 +279,7 @@ def place(
 
     Kept separate from `solve` so the grid mechanics can be tested directly,
     without depending on which arrangement the objective happens to prefer.
+    The index rule is the same as `solve`'s: furniture yields to the news.
     """
     if len(spans) != len(sections):
         raise ValueError("one span pattern per section is required")
@@ -275,8 +287,46 @@ def place(
         if len(pattern) != len(section.blocks):
             raise ValueError(f"section {section.key!r}: one span per block is required")
 
+    inside_rows = INSIDE_ROWS if len(sections) > 1 else 0
+    plan = _place_once(
+        sections=sections,
+        geometry=geometry,
+        type_spec=type_spec,
+        spans=spans,
+        masthead=masthead,
+        timezone=timezone,
+        overflow=overflow,
+        inside_rows=inside_rows,
+    )
+    if not inside_rows or not _front_page_yielded(plan):
+        return plan
+    roomy = _place_once(
+        sections=sections,
+        geometry=geometry,
+        type_spec=type_spec,
+        spans=spans,
+        masthead=masthead,
+        timezone=timezone,
+        overflow=overflow,
+        inside_rows=0,
+    )
+    return roomy if len(roomy.placements) > len(plan.placements) else plan
+
+
+def _place_once(
+    *,
+    sections: Sequence[Section],
+    geometry: PageGeometry,
+    type_spec: TypeSpec,
+    spans: Sequence[Sequence[int]],
+    masthead: bool,
+    timezone: tzinfo | None,
+    overflow: bool,
+    inside_rows: int,
+) -> LayoutPlan:
     walk = _new_walk(
         masthead=masthead,
+        inside_rows=inside_rows,
         geometry=geometry,
         type_spec=type_spec,
         measurer=Measurer(geometry, type_spec),
@@ -302,6 +352,61 @@ def solve(
 ) -> LayoutPlan:
     """The best arrangement of the candidate set (docs/composer-design.md §5).
 
+    The index line under the nameplate is furniture, and furniture yields to the
+    news: a front page that cannot start its lead in the rows the index leaves is
+    asked again without the index, and the wider paper wins. The reader loses a
+    map on those days; on the alternative they would lose the lead. The renderer
+    draws the index from the rows the composer reserved, so it prints exactly
+    when the map was affordable (ADR-0047).
+    """
+    inside_rows = INSIDE_ROWS if len(sections) > 1 else 0
+    plan = _solve_once(
+        sections=sections,
+        geometry=geometry,
+        type_spec=type_spec,
+        masthead=masthead,
+        timezone=timezone,
+        overflow=overflow,
+        inside_rows=inside_rows,
+    )
+    if not inside_rows or not _front_page_yielded(plan):
+        return plan
+    roomy = _solve_once(
+        sections=sections,
+        geometry=geometry,
+        type_spec=type_spec,
+        masthead=masthead,
+        timezone=timezone,
+        overflow=overflow,
+        inside_rows=0,
+    )
+    return roomy if len(roomy.placements) > len(plan.placements) else plan
+
+
+def _front_page_yielded(plan: LayoutPlan) -> bool:
+    """True when an opening unit was cut because the first page had no room.
+
+    That cut is the signal that the page is one row short of its own lead, which
+    is the only cost the index line can impose that a reader would notice.
+    """
+    return any(
+        cut.code == CUT_MOVED_FOR_SPACE and cut.params.get("reason") == "front_page"
+        for cut in plan.cuts
+    )
+
+
+def _solve_once(
+    *,
+    sections: Sequence[Section],
+    geometry: PageGeometry,
+    type_spec: TypeSpec,
+    masthead: bool,
+    timezone: tzinfo | None,
+    overflow: bool,
+    inside_rows: int,
+) -> LayoutPlan:
+    """One whole-paper solve at a fixed furniture budget.
+
     Each section is walked once per candidate, on the sheet the previous
     section's winner left. A section's score therefore sees the state its choice
     really produces, the sheet is carried forward instead of the paper being
@@ -317,6 +422,7 @@ def solve(
     names: list[str] = []
     walk = _new_walk(
         masthead=masthead,
+        inside_rows=inside_rows,
         geometry=geometry,
         type_spec=type_spec,
         measurer=measurer,

@@ -93,7 +93,7 @@ export function buildPagePlan(edition: Edition): PagePlan {
 	const itemCount = edition.items.length;
 	const sourceCount = new Set(edition.items.map((item) => item.source)).size;
 
-	// An edition with nothing new says so plainly (composition.md §9).
+	// An edition with nothing new says so plainly (composition.md §10).
 	if (itemCount === 0) {
 		return { format: 'quiet', notice: null, rows: [], narrow: false, itemCount, sourceCount };
 	}

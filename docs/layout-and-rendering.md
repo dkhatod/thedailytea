@@ -159,7 +159,7 @@ depth paper, one media paper.
 ## 6. Chrome (MVP)
 
 - Masthead with paper name, edition number, date, and the edition's window
-  (see `docs/composition.md` §9). The window line is derived from the schedule,
+  (see `docs/composition.md` §10). The window line is derived from the schedule,
   not from any one section's selection rule.
 - Footer with an item and source count and a plain **end-of-paper marker**.
 - A native `<details>` "why is this here?" disclosure on each item, rendered
@@ -179,6 +179,14 @@ depth paper, one media paper.
   The paper prints it too: the composer charges one row for the line and stores
   where it went (`editions.notes`, ADR-0047), so the sheet draws it at that row
   and measures nothing.
+- **The paper prints an index line on page 1**: `Inside · Front Page A1 ·
+  Latest B3` (ADR-0048). The composer reserves its row when the paper has two or
+  more sections; the sheet draws the line in the rows reserved, reading each
+  letter from that section's first placement. A section that printed nothing is
+  not named, and a one-section paper charges nothing. When the front page cannot
+  start its lead in the rows the index leaves, the composer prints the wider
+  paper and the index does not appear. A map is worth a row; it is not worth the
+  lead.
 
 ## 7. Print
 

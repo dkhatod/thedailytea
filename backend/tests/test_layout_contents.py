@@ -175,7 +175,7 @@ def test_a_contents_line_is_measured_as_a_headline_only() -> None:
     plan = _solve(
         Section(
             key="latest",
-            pages=2,
+            pages=3,
             blocks=(Block(key="main", items=(story,), look="story"),),
         ),
         Section(

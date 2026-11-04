@@ -28,7 +28,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.layout import MASTHEAD_ROWS
+from app.composition.layout import INSIDE_ROWS, MASTHEAD_ROWS
 from app.core.auth import tokens
 from app.db import Database
 from app.main import create_app
@@ -357,7 +357,9 @@ async def test_get_edition_returns_the_stored_placement(
     assert body["page_count"] >= 1
     (item,) = body["items"]
     assert item["page"] == "A1"
-    assert item["row"] == MASTHEAD_ROWS
+    # The nameplate and the index line are drawn above the first block; this
+    # paper has two sections, so the index row is charged (ADR-0047).
+    assert item["row"] == MASTHEAD_ROWS + INSIDE_ROWS
     # The reading unit travels with the placement (docs/page-contract.md).
     assert item["display"]["unit"] in {"lead", "story", "brief"}
     assert item["col"] == 0

@@ -70,6 +70,7 @@ from app.composition.measure import (
 )
 from app.composition.page_contract import (
     GRID_COLUMNS,
+    INSIDE_ROWS,
     JUMP_ROWS,
     MASTHEAD_ROWS,
     PANEL_HEADER_ROWS,
@@ -98,6 +99,7 @@ __all__ = [
     "CUT_UNPLACEABLE",
     "GRID_COLUMNS",
     "HEIGHTS",
+    "INSIDE_ROWS",
     "JUMP_ROWS",
     "MASTHEAD_ROWS",
     "PAGE_SIZES_MM",

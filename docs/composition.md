@@ -246,7 +246,21 @@ page show the next compose time in the owner's timezone.
 state. Multiple editions per day are allowed (`number` is sequential, latest
 wins).
 
-## 9. Quiet days and the masthead window
+## 9. The index row, and why furniture yields
+
+The paper prints one index line on its first page: `Inside · Front Page A1 ·
+Latest B3 · Art C1` (ADR-0048). The composer charges its row before the page is
+solved, because a row taken afterwards would move every page below it and make
+the line wrong on the day it printed.
+
+That row is a real cost on the paper's most valuable page. So furniture yields to
+the news: if the front page cannot start its lead in the rows the index leaves,
+the composer solves again without it and keeps the wider paper. The signal is a
+`cut_moved_for_space` cut with `params.reason = "front_page"`. The index then
+prints only when the map was affordable, and the renderer draws it from the rows
+the composer reserved.
+
+## 10. Quiet days and the masthead window
 
 A quiet section prints no band and no page: the composer leaves the sheet where
 it is for the next section, so paper is never spent on a section that had
@@ -264,7 +278,7 @@ section's header, not the masthead. `editions` stores the edition window
 separately (`window_start`, `window_end`); per-section windows live in the
 frozen layout.
 
-## 10. The global ceiling and The Wire
+## 11. The global ceiling and The Wire
 
 The global per-edition ceiling (`editions.ceiling`, default 200) applies to
 every paper. A section that declares no cap (such as The Wire's single section)
