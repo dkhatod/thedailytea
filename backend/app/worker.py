@@ -31,6 +31,7 @@ from app import db
 from app.config import Settings, load_settings
 from app.fetch import build_client
 from app.fetch.render import RenderService
+from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
 from app.services.jobs import COMPOSE, INGEST
 
@@ -374,19 +375,26 @@ async def _run_compose(
     from app.services.jobs import finish_job
     from app.services.scheduler import effective_trigger
 
-    if job.trigger == "manual":
-        await _refresh(
-            session_factory,
-            user_id,
-            job.profile_id,
-            plugins,
-            http,
-            None,
-            secrets_key,
-            render,
-        )
-    trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
+    started = time.monotonic()
+    stage = "refresh" if job.trigger == "manual" else "compose"
+    logger.info(
+        "compose job started",
+        extra={"job_id": job.id, "job_kind": job.kind, "stage": stage, "outcome": "started"},
+    )
     try:
+        if job.trigger == "manual":
+            await _refresh(
+                session_factory,
+                user_id,
+                job.profile_id,
+                plugins,
+                http,
+                None,
+                secrets_key,
+                render,
+            )
+        stage = "compose"
+        trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
         edition_id = await ComposeService(session).compose(job.profile_id, now=now, trigger=trigger)
         await session.commit()
         await finish_job(
@@ -397,9 +405,29 @@ async def _run_compose(
             now=datetime.now(UTC),
             result={"edition_id": str(edition_id)},
         )
-    except Exception:
-        # Error code only, never prose (§13: no content logging).
-        logger.exception("compose job %s failed", job.id)
+        logger.info(
+            "compose job succeeded",
+            extra={
+                "job_id": job.id,
+                "job_kind": job.kind,
+                "stage": "compose",
+                "outcome": "succeeded",
+                "duration_ms": round((time.monotonic() - started) * 1000),
+            },
+        )
+    except Exception as exc:
+        # Do not attach exc_info: other handlers may print raw exception text.
+        logger.error(
+            "compose job failed",
+            extra={
+                "job_id": job.id,
+                "job_kind": job.kind,
+                "stage": stage,
+                "outcome": "failed",
+                "duration_ms": round((time.monotonic() - started) * 1000),
+                "exception": safe_exception(exc),
+            },
+        )
         await session.rollback()
         await finish_job(
             session,

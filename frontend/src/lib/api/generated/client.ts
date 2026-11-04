@@ -353,6 +353,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/jobs/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Failed Paper Jobs */
+        get: operations["list_failed_paper_jobs_v1_jobs_failures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -1217,6 +1234,30 @@ export interface components {
             badge?: string | null;
             /** Summary */
             summary?: string | null;
+        };
+        /** FailedPaperJobResponse */
+        FailedPaperJobResponse: {
+            /** Id */
+            id: number;
+            /**
+             * Profile Id
+             * Format: uuid
+             */
+            profile_id: string;
+            /** Status */
+            status: string;
+            /** Error */
+            error: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** FailedPaperJobsResponse */
+        FailedPaperJobsResponse: {
+            /** Items */
+            items: components["schemas"]["FailedPaperJobResponse"][];
         };
         /** FetchNowResponse */
         FetchNowResponse: {
@@ -2678,6 +2719,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EditionPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_failed_paper_jobs_v1_jobs_failures_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedPaperJobsResponse"];
                 };
             };
             /** @description Validation Error */

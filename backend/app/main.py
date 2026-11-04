@@ -43,12 +43,14 @@ from app.api.v1.schedules import router as schedules_router
 from app.api.v1.sources import router as sources_router
 from app.config import Settings, load_settings
 from app.core.auth.touch import SessionToucher
+from app.logging_utils import safe_exception
 from app.migrations import alembic_config
 
 REDACTED = "[REDACTED]"
 
 # Bearer tokens and `name=value` / `name: value` credential pairs. Deliberate
 # small pattern set: this masks the common accidents, not arbitrary content.
+_URL_RE = re.compile(r"https?://[^\s\"'<>]+", re.IGNORECASE)
 _BEARER_RE = re.compile(r"Bearer\s+[A-Za-z0-9._\-]+")
 _CRED_RE = re.compile(
     r"(?i)\b(password|passwd|token|secret|authorization|api_key)\b(\s*[:=]\s*)(\S+)"
@@ -57,6 +59,7 @@ _CRED_RE = re.compile(
 
 def redact(message: str) -> str:
     """Mask credential-shaped substrings in a log line."""
+    message = _URL_RE.sub(REDACTED, message)
     message = _BEARER_RE.sub(f"Bearer {REDACTED}", message)
     message = _CRED_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}{REDACTED}", message)
     return message
@@ -67,22 +70,26 @@ request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 class _RedactionFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        if isinstance(record.msg, str):
-            record.msg = redact(record.msg)
+        record.msg = redact(record.getMessage())
+        record.args = ()
         return True
 
 
 class _JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
-        return json.dumps(
-            {
-                "ts": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
-                "level": record.levelname,
-                "logger": record.name,
-                "request_id": request_id_var.get(),
-                "msg": record.getMessage(),
-            }
-        )
+        data: dict[str, object] = {
+            "ts": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
+            "level": record.levelname,
+            "logger": record.name,
+            "request_id": request_id_var.get(),
+            "msg": redact(record.getMessage()),
+        }
+        for key in ("job_id", "job_kind", "stage", "outcome", "duration_ms", "exception"):
+            if key in record.__dict__:
+                data[key] = record.__dict__[key]
+        if record.exc_info and record.exc_info[1]:
+            data["exception"] = safe_exception(record.exc_info[1])
+        return json.dumps(data)
 
 
 def setup_logging() -> None:

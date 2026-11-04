@@ -150,6 +150,39 @@ async def test_post_editions_requires_authentication(
 # --- Job status ------------------------------------------------------------------
 
 
+async def test_recent_failed_jobs_are_bounded_and_scoped(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    from app.services.jobs import enqueue_compose
+
+    user = await make_user(session)
+    other = await make_user(session)
+    profile = await seed_profile(session, user_id=user)
+    other_profile = await seed_profile(session, user_id=other)
+    own = await enqueue_compose(session, user_id=user, profile_id=profile, slot="one", now=NOW)
+    foreign = await enqueue_compose(
+        session, user_id=other, profile_id=other_profile, slot="two", now=NOW
+    )
+    await session.execute(
+        text("UPDATE jobs SET state='failed', last_error='compose_failed' WHERE id IN (:a, :b)"),
+        {"a": own, "b": foreign},
+    )
+    await session.commit()
+    await _auth_cookie(client, session, user)
+
+    result = await client.get("/v1/jobs/failures?limit=1")
+    assert result.status_code == 200, result.text
+    assert len(result.json()["items"]) == 1
+    assert result.json()["items"][0]["id"] == own
+    assert result.json()["items"][0]["profile_id"] == str(profile)
+    assert result.json()["items"][0]["error"] == "compose_failed"
+    all_items = (await client.get("/v1/jobs/failures?limit=100")).json()["items"]
+    assert [item["id"] for item in all_items] == [own]
+    assert (await client.get("/v1/jobs/failures?limit=101")).status_code == 422
+    client.cookies.clear()
+    assert (await client.get("/v1/jobs/failures")).status_code == 401
+
+
 async def test_get_job_returns_status_for_its_owner(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
@@ -285,9 +318,7 @@ async def test_get_edition_returns_reading_fields(
     assert datetime.fromisoformat(item["published_at"]) == NOW - timedelta(hours=1)
 
 
-async def test_get_edition_returns_facets(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
+async def test_get_edition_returns_facets(client: httpx.AsyncClient, session: AsyncSession) -> None:
     """The reader draws one typed view, derived on read (ADR-0039 §4)."""
     user = await make_user(session)
     profile = await _paper_with_item(

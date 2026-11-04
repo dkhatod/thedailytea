@@ -76,6 +76,7 @@ test.describe('first paper reveal', () => {
 		// source manager rewrote this step on main; the reveal below is this
 		// branch's).
 		await page.goto('/onboarding');
+		await expect(page.locator('.mastbar')).toHaveCount(0);
 		await expect(page.getByText('a starter mix of Substacks already added')).toBeVisible();
 		await page.getByRole('button', { name: 'Create my paper' }).click();
 
@@ -84,5 +85,6 @@ test.describe('first paper reveal', () => {
 		await expect(page.locator('.done-line')).toHaveText('Your paper is ready.', { timeout: 30_000 });
 		await page.waitForURL(READER, { timeout: 30_000 });
 		await expect(page.locator('.preparing-scene')).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.locator('.mastbar')).toBeVisible();
 	});
 });

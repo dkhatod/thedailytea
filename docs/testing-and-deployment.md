@@ -110,4 +110,17 @@ See `docs/auth-and-api.md` §1 for accepted formats and account behavior.
 - The admin operations page reads existing tables (`jobs`, `source_runs`,
   `plugins`, `worker_heartbeat`): queue depth, stuck jobs, failing sources,
   plugin and model load status.
+- Compose jobs emit structured `job_id`, `job_kind`, `stage`, `outcome`, and
+  elapsed `duration_ms` fields. A failure also carries the exception type and
+  stack locations and, for database errors, a SQLSTATE code, without the
+  exception message, source lines, or local values.
+  Search the worker logs by job ID. A `refresh` failure happened before
+  composition; `compose` covers planning and persistence. The job record keeps
+  the stable `compose_failed` code, not the exception details.
+- An authenticated reader can call `GET /v1/jobs/failures?limit=20` for up to
+  100 recent failed or dead compose jobs on their own papers. This endpoint does
+  not expose diagnostic stack details and is not an alerting system.
+- Old logs cannot recover exception details the formatter did not record.
+  Logs alone do not notify operators; connect the standard output stream to
+  a monitoring system if alerts or log retention are required.
 - Prometheus metrics and error-reporting hooks are post-MVP.

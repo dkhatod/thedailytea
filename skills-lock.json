@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "faster-chrome-devtools-skill": {
+      "source": "zeke/faster-chrome-devtools-skill",
+      "sourceType": "github",
+      "skillPath": "skills/faster-chrome-devtools-skill/SKILL.md",
+      "computedHash": "00feed1bf95b8c05efd3575675b6206258f718d8f2546a2b4bd29ed13c9e9930"
+    }
+  }
+}

@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import TypedDict
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -87,6 +88,42 @@ async def enqueue_compose(
         run_at=now,
         payload={"trigger": "manual"},
     )
+
+
+class FailedPaperJob(TypedDict):
+    id: int
+    profile_id: uuid.UUID
+    status: str
+    error: str | None
+    updated_at: datetime
+
+
+async def recent_failed_paper_jobs(
+    session: AsyncSession, *, user_id: uuid.UUID, limit: int
+) -> list[FailedPaperJob]:
+    """Return only this user's failed compose jobs for papers they still own."""
+    rows = await session.execute(
+        text(
+            "SELECT j.id, p.id AS profile_id, j.state AS status,"
+            " j.last_error AS error, j.updated_at"
+            " FROM jobs j JOIN profiles p ON p.id::text = j.payload->>'profile_id'"
+            " AND p.user_id = :u WHERE j.user_id = :u AND j.kind = 'compose'"
+            " AND j.state IN ('failed', 'dead') ORDER BY j.updated_at DESC, j.id DESC LIMIT :limit"
+        ),
+        {"u": user_id, "limit": limit},
+    )
+    return [
+        FailedPaperJob(
+            id=row["id"],
+            profile_id=row["profile_id"],
+            status=row["status"],
+            error=row["error"]
+            if row["error"] in {"compose_failed", "bad_payload", "stale_running"}
+            else None,
+            updated_at=row["updated_at"],
+        )
+        for row in rows.mappings()
+    ]
 
 
 WORKER_ALIVE_WITHIN = timedelta(seconds=60)

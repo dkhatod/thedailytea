@@ -7,6 +7,7 @@ workers and future route modules without pulling in the router.
 from __future__ import annotations
 
 from datetime import datetime
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -14,6 +15,18 @@ from pydantic import BaseModel, Field
 class JobStatusResponse(BaseModel):
     status: str
     error: str | None = None
+
+
+class FailedPaperJobResponse(BaseModel):
+    id: int
+    profile_id: UUID
+    status: str
+    error: str | None
+    updated_at: datetime
+
+
+class FailedPaperJobsResponse(BaseModel):
+    items: list[FailedPaperJobResponse]
 
 
 class EditionSummary(BaseModel):

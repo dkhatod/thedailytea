@@ -38,13 +38,15 @@ from app.schemas.editions import (
     EditionSummary,
     FacetArt,
     FacetView,
+    FailedPaperJobResponse,
+    FailedPaperJobsResponse,
     JobStatusResponse,
     SectionFill,
 )
 from app.services.compose import Composed, ComposeService
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
-from app.services.jobs import enqueue_compose
+from app.services.jobs import enqueue_compose, recent_failed_paper_jobs
 from app.services.layouts import validate_layout
 
 # The questions a preview answers (ADR-0047). `today` is the paper as the next
@@ -317,6 +319,16 @@ async def _preview_entries(
         merged.update(cast("Mapping[str, Any]", source))
         entries.append(_entry(merged))
     return entries
+
+
+@router.get("/jobs/failures")
+async def list_failed_paper_jobs(
+    session: AsyncSession = Depends(get_session),
+    user: auth_service.AuthenticatedUser = Depends(require_user),
+    limit: int = Query(default=20, ge=1, le=100),
+) -> FailedPaperJobsResponse:
+    jobs = await recent_failed_paper_jobs(session, user_id=user.id, limit=limit)
+    return FailedPaperJobsResponse(items=[FailedPaperJobResponse(**job) for job in jobs])
 
 
 @router.get("/jobs/{job_id}")

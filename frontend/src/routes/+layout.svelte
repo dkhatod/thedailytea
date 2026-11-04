@@ -125,7 +125,7 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-{#if !desk && page.url.pathname !== '/login'}
+{#if !desk && page.url.pathname !== '/login' && page.url.pathname !== '/onboarding'}
 <Mastbar inert={(page.url.pathname === '/home' && weather.delivering) || phase !== 'idle'}>
 	{#snippet weatherControl()}
 		{#if page.url.pathname === '/home'}
@@ -134,7 +134,7 @@
 	{/snippet}
 </Mastbar>
 {/if}
-<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:desk={desk} inert={phase !== 'idle'}>
+<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:onboarding={page.url.pathname === '/onboarding'} class:desk={desk} inert={phase !== 'idle'}>
 	{@render children()}
 </div>
 
@@ -177,6 +177,10 @@
 	.app-content > :global(.paper-screen),
 	.app-content > :global(.paper-ground) {
 		padding-top: var(--masthead-space);
+	}
+
+	.app-content.onboarding > :global(.paper-screen) {
+		padding-top: 40px;
 	}
 
 	.app-content > :global(.profile-desk) {
