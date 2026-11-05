@@ -34,12 +34,14 @@ def _published(slug: str) -> dt.datetime:
     return _PUBLISHED.setdefault(slug, _BASE - dt.timedelta(hours=len(_PUBLISHED) + 1))
 
 
-def feed(*posts: tuple[str, str]) -> bytes:
+def feed(*posts: tuple[str, str], generator: str | None = None) -> bytes:
     """An RSS document with `(slug, title)` posts, each with a stable, recent date.
 
     Every post carries `content:encoded`: full content only (ADR-0010), so a
-    description-only entry is not an item.
+    description-only entry is not an item. `generator="Substack"` makes it a
+    feed the `substack` plugin filters for paid posts (ADR-0027).
     """
+    channel_generator = f"<generator>{generator}</generator>" if generator else ""
     items = "".join(
         f"<item><title>{title}</title>"
         f"<link>https://demo.substack.com/p/{slug}</link>"
@@ -51,12 +53,14 @@ def feed(*posts: tuple[str, str]) -> bytes:
     )
     return (
         "<rss version='2.0' xmlns:content='http://purl.org/rss/1.0/modules/content/'>"
-        f"<channel><title>Demo</title>{items}</channel></rss>"
+        f"<channel><title>Demo</title>{channel_generator}{items}</channel></rss>"
     ).encode()
 
 
 class FakeWeb:
-    """One feed body per host. `None` answers 500; `"hang"` never answers."""
+    """One body per host, or per `host + path` (e.g. a Substack's
+    `demo.substack.com/api/v1/archive`), which wins over the host's.
+    `None` answers 500; `"hang"` never answers."""
 
     def __init__(self) -> None:
         self.bodies: dict[str, bytes | str | None] = {}
@@ -64,7 +68,9 @@ class FakeWeb:
 
     async def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request.url.host)
-        body = self.bodies.get(request.url.host)
+        host = request.url.host
+        path_key = f"{host}{request.url.path}"
+        body = self.bodies[path_key] if path_key in self.bodies else self.bodies.get(host)
         if body == "hang":
             await asyncio.sleep(60)
         if not isinstance(body, bytes):

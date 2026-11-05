@@ -154,13 +154,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_repo_builtin_rss_plugin_loads() -> None:
-    """The host loads the repo's first-party plugin, and a bad config is a
-    typed failure, not an exception. Parsing is covered in test_plugin_rss.py."""
+    """The host loads the repo's first-party plugins, and a bad config is a
+    typed failure, not an exception. Parsing is covered in test_plugin_rss.py
+    and test_plugin_substack.py."""
     loaded, skipped = PluginHost(REPO_ROOT / "plugins").discover()
     assert skipped == []
-    assert [p.manifest.id for p in loaded] == ["rss"]
-    rss = loaded[0]
-    assert rss.manifest.produces == ("article@1",)
-    result = asyncio.run(rss.module.fetch(None, {}))
-    assert isinstance(result, TypedFailure)
-    assert result.kind == "schema_violation"
+    assert [p.manifest.id for p in loaded] == ["rss", "substack"]
+    for plugin in loaded:
+        assert plugin.manifest.produces == ("article@1",)
+        result = asyncio.run(plugin.module.fetch(None, {}))
+        assert isinstance(result, TypedFailure)
+        assert result.kind == "schema_violation"

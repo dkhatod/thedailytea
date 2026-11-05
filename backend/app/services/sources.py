@@ -1,4 +1,4 @@
-"""Following sources. Substack creators are RSS sources (docs/plugins.md §4)."""
+"""Following sources. Substack creators are `substack` plugin sources (docs/adr/0027)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from app.repositories.sources import Source, SourceRepository
 from app.services.papers import get_or_create_default
 from app.services.plugins import SettingsUnavailableError
 
-RSS_PLUGIN = "rss"
+SUBSTACK_PLUGIN = "substack"
 SUBSTACK_TAG = "substack"
 
 
@@ -56,7 +56,7 @@ async def add_substack(
     config = {"url": substack.feed_url}
     sources = SourceRepository(session, user_id=user_id)
     source_id, created = await sources.create_or_unarchive(
-        plugin_id=RSS_PLUGIN,
+        plugin_id=SUBSTACK_PLUGIN,
         name=name or substack.name,
         config=config,
         config_hash=config_hash(identity_config(config)),

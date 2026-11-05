@@ -154,7 +154,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_worker_registers_the_plugin_host() -> None:
-    """The repo's rss plugin loads through the worker's registration path."""
+    """The repo's built-in plugins load through the worker's registration path."""
     loaded, skipped = register_plugins(REPO_ROOT / "plugins", None)
-    assert [p.manifest.id for p in loaded] == ["rss"]
+    assert [p.manifest.id for p in loaded] == ["rss", "substack"]
     assert skipped == []

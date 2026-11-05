@@ -1,0 +1,15 @@
+# plugins/substack/plugin.toml — first-party Substack plugin.
+#
+# Fetches one Substack publication's RSS feed (`config.url`) and, unless the
+# source includes paid posts, drops posts Substack marks as paid-only
+# (docs/adr/0027). "Add a Substack" creates a source of this plugin.
+
+id = "substack"
+name = "Substack"
+version = "1.0.0"
+sdk = ">=1.1,<2.0"
+produces = ["article@1"]
+data_class = "public"
+
+[config]
+schema = "config.schema.json"

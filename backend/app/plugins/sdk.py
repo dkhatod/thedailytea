@@ -25,8 +25,9 @@ from typing import Literal, Protocol, TypedDict
 import httpx
 
 # The SDK contract version this package implements. A manifest's `sdk` range
-# is checked against it at load time (step 6).
-SDK_VERSION = "1.0.0"
+# is checked against it at load time (step 6). 1.1: `app.plugins.feedparse`
+# (shared feed parsing) joined the SDK, additively (docs/adr/0027).
+SDK_VERSION = "1.1.0"
 
 # §6: the closed set of typed errors every ingest records.
 FailureKind = Literal[

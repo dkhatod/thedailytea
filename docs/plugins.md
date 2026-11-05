@@ -4,7 +4,7 @@
 > failure handling, source configuration.
 
 A plugin is a folder with a manifest and a Python module. First-party plugins
-(`rss`) have the same structure as anything in `PLUGINS_DIR`.
+(`rss`, `substack`) have the same structure as anything in `PLUGINS_DIR`.
 
 ## 1. Manifest
 
@@ -45,6 +45,19 @@ items or a typed failure. `ctx` provides:
 - `ctx.log` and `ctx.now`.
 
 Plugins have **no database access**.
+
+The SDK is `app.plugins.sdk` (the types above) plus `app.plugins.feedparse`
+(SDK 1.1): shared RSS / Atom parsing — `parse_feed`, the body-block
+converter, and `http_failure` for feed status codes. Plugins import the SDK,
+never each other, so code two plugins need lives here (docs/adr/0027).
+
+**First-party plugins.**
+
+- `rss` — any RSS / Atom feed.
+- `substack` — a Substack publication's feed. Unless the source sets
+  `include_paid`, it skips posts Substack's archive endpoint
+  (`/api/v1/archive`) marks as paid-only, and fails the run rather than
+  guess when the archive can't be read (docs/adr/0027).
 
 ## 3. Items
 

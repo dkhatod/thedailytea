@@ -91,7 +91,7 @@ async def test_get_returns_schema_and_config(
     r = await api.get(f"/v1/sources/{added['source_id']}/settings")
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["plugin_id"] == "rss"
+    assert body["plugin_id"] == "substack"
     assert body["tags"] == ["substack"]
     assert body["health"] == "unknown"  # not fetched yet
     assert body["config"] == {"url": added["feed_url"]}
@@ -330,3 +330,52 @@ async def test_changed_setting_affects_only_the_next_fetch(
     new = [row for row in rows if row["id"] != before["id"]]
     assert [row["title"] for row in new] == ["First post", "Second post"]
     assert all("body" not in row["payload"] for row in new)
+
+
+# --- Substack paid posts (ADR-0027) ---------------------------------------------
+
+
+async def test_paid_substack_posts_are_skipped_until_the_source_includes_them(
+    api: httpx.AsyncClient,
+    session: AsyncSession,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+    catalog: None,
+) -> None:
+    added = await _paper_with_source(api, users, "demo")
+    source_id = added["source_id"]
+    user_id = (
+        await session.execute(text("SELECT user_id FROM sources WHERE id = :id"), {"id": source_id})
+    ).scalar_one()
+    settings = (await api.get(f"/v1/sources/{source_id}/settings")).json()
+    assert settings["plugin_id"] == "substack"
+    assert settings["config_schema"]["properties"]["include_paid"]["default"] is False
+
+    web.bodies["demo.substack.com"] = feed(
+        ("free-one", "Free one"), ("paid-one", "Paid one"), generator="Substack"
+    )
+    web.bodies["demo.substack.com/api/v1/archive"] = (
+        b'[{"slug": "free-one", "audience": "everyone"},'
+        b' {"slug": "paid-one", "audience": "only_paid"}]'
+    )
+    stored = text("SELECT title FROM item_versions WHERE user_id = :u ORDER BY title")
+
+    async with web.client() as http:
+        await run_ingest(session, user_id=user_id, source_id=source_id, plugins=plugins, http=http)
+    await session.commit()
+    assert (await session.execute(stored, {"u": user_id})).scalars().all() == ["Free one"]
+
+    r = await api.put(
+        f"/v1/sources/{source_id}/settings",
+        json={"config": {"url": added["feed_url"], "include_paid": True}},
+    )
+    assert r.status_code == 200, r.text
+
+    async with web.client() as http:
+        await run_ingest(session, user_id=user_id, source_id=source_id, plugins=plugins, http=http)
+    await session.commit()
+    assert (await session.execute(stored, {"u": user_id})).scalars().all() == [
+        "Free one",
+        "Paid one",
+    ]
