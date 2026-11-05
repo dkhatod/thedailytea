@@ -34,7 +34,8 @@ export interface SourceGroup {
  * change to appear (docs/plugins.md §3's promise, applied to sources).
  */
 export const PLUGIN_GROUPS: Record<string, { key: string; label: string }> = {
-	all_events: { key: 'events', label: 'Local events' }
+	all_events: { key: 'events', label: 'Local events' },
+	anilist: { key: 'anime', label: 'Anime & manga' }
 };
 
 /** The container a source belongs to. Substack is a tag; the rest is its plugin. */
@@ -53,7 +54,7 @@ export function groupOf(source: Source): { key: string; label: string } {
  * containers, any other plugin, then plain feeds. An empty container is left out.
  */
 export function groupSources(sources: Source[]): SourceGroup[] {
-	const order = ['substack', 'events'];
+	const order = ['substack', 'events', 'anime'];
 	const groups = new Map<string, SourceGroup>();
 	for (const source of sources) {
 		const { key, label } = groupOf(source);
@@ -132,13 +133,18 @@ export function looksLikeFeedAddress(pathAndQuery: string): boolean {
 	);
 }
 
-export type Detected = { kind: 'allevents'; city: string } | { kind: SourceKind } | { error: string };
+export type Detected =
+	| { kind: 'allevents'; city: string }
+	| { kind: 'anilist'; username: string }
+	| { kind: SourceKind }
+	| { error: string };
 
 /**
  * Which plugin takes what was pasted, from the text alone: the API never
  * fetches (ADR-0009), so a link is never opened here. A handle or a
  * `*.substack.com` address is a Substack. An `allevents.in/<city>` link is an
- * AllEvents source, and the city is read from the path. Any other link is
+ * AllEvents source, and the city is read from the path. An
+ * `anilist.co/user/<name>` link is an AniList source. Any other link is
  * taken as a feed and shows a failing status if it is not one. A platform
  * with no plugin is named.
  */
@@ -158,6 +164,12 @@ export function detectSource(typed: string): Detected {
 		return 'error' in allevents
 			? { error: allevents.error }
 			: { kind: 'allevents', city: allevents.city };
+	}
+	const anilist = parseAnilistUser(value);
+	if (anilist !== null) {
+		return 'error' in anilist
+			? { error: anilist.error }
+			: { kind: 'anilist', username: anilist.username };
 	}
 	if (
 		onList(host, UNSUPPORTED_HOSTS) &&
@@ -267,6 +279,48 @@ function cityOfPath(path: string): { city: string } | { error: string } {
 	return { city };
 }
 
+/** An AniList username as the plugin stores it (`config.schema.json`). */
+const ANILIST_NAME = /^[a-z0-9_-]{1,20}$/;
+const ANILIST_HOST = /^(?:www\.)?anilist\.co$/i;
+
+/**
+ * One AniList parse for every caller. `null` when the value is not an
+ * anilist.co address at all; a typed reason when it is one but names no user.
+ * `https://anilist.co/user/Name/animelist` -> `name`: AniList names are
+ * case-insensitive, and the lowercase name is the source's identity, so
+ * `Name` and `name` are one source.
+ */
+export function parseAnilistUser(value: string): { username: string } | { error: string } | null {
+	const trimmed = value.trim().replace(/^\/\//, 'https://');
+	const parts = /^(?:https?:\/\/)?([^/?#:\s]+)(\S*)$/i.exec(trimmed);
+	if (!parts || !ANILIST_HOST.test(parts[1])) return null;
+	const segments = parts[2].split(/[?#]/)[0].split('/').filter(Boolean);
+	const name = segments[0]?.toLowerCase() === 'user' ? segments[1]?.toLowerCase() : undefined;
+	if (!name || !ANILIST_NAME.test(name)) {
+		return { error: 'Paste an AniList profile link, like https://anilist.co/user/yourname.' };
+	}
+	return { username: name };
+}
+
+/**
+ * The AniList setup card's input: a profile link, or the username alone
+ * (`@` allowed). A link to another site is refused, never slugged into a name.
+ */
+export function anilistUserFromInput(value: string): { username: string } | { error: string } {
+	const trimmed = value.trim();
+	if (!trimmed) return { error: 'Paste your AniList profile link, or type your username.' };
+	const parsed = parseAnilistUser(trimmed);
+	if (parsed !== null) return parsed;
+	if (/^(?:https?:)?\/\//i.test(trimmed) || /^[a-z0-9.-]+\.[a-z]{2,}(?:\/|$)/i.test(trimmed)) {
+		return { error: 'That link is not an AniList profile.' };
+	}
+	const name = trimmed.replace(/^@/, '').toLowerCase();
+	if (!ANILIST_NAME.test(name)) {
+		return { error: 'An AniList username is letters and numbers, up to 20 of them.' };
+	}
+	return { username: name };
+}
+
 export function statusLabel(source: Pick<Source, 'health' | 'last_run_status'>): string {
 	if (source.health === 'ok') return 'OK';
 	if (source.health === 'degraded') return 'Retrying';
@@ -295,14 +349,31 @@ const ERRORS: Record<string, { text: string; retries: boolean }> = {
 	}
 };
 
+/**
+ * Where a code means something more specific for one plugin. AniList has no
+ * login here (public profiles only, ADR-0045): `auth_required` is a private
+ * profile, which only the reader can change, on AniList.
+ */
+const PLUGIN_ERRORS: Record<string, Record<string, { text: string; retries: boolean }>> = {
+	anilist: {
+		auth_required: {
+			text: 'This AniList profile is private. Make it public on AniList to follow it.',
+			retries: false
+		},
+		not_found: { text: 'There is no AniList user with that name.', retries: false }
+	}
+};
+
 const RETRY = 'It will be tried again before your next edition.';
 
 /** The "Last error" line, or null when the source is fine or has no error. */
 export function errorNote(
-	source: Pick<Source, 'health' | 'last_run_status' | 'last_run_error'>
+	source: Pick<Source, 'health' | 'last_run_status' | 'last_run_error'> & { plugin_id?: string }
 ): string | null {
 	if (source.health === 'ok' || source.last_run_status !== 'failed') return null;
-	const known = source.last_run_error ? ERRORS[source.last_run_error] : undefined;
+	const own = source.plugin_id ? PLUGIN_ERRORS[source.plugin_id] : undefined;
+	const code = source.last_run_error;
+	const known = code ? (own?.[code] ?? ERRORS[code]) : undefined;
 	const text = known?.text ?? 'Could not be fetched.';
 	return known?.retries && source.health === 'degraded' ? `${text} ${RETRY}` : text;
 }

@@ -82,6 +82,13 @@
 			host: 'allevents.in',
 			blurb:
 				'What is on in a city, from allevents.in. Pick the city when you add it — a pasted link or just the city name.'
+		},
+		anilist: {
+			label: 'AniList',
+			genre: 'Anime & manga',
+			host: 'anilist.co',
+			blurb:
+				'New and upcoming episodes of the shows you are watching, and what is trending in anime and manga. Add your public AniList profile.'
 		}
 	};
 	const copyFor = (plugin: PluginOut) =>

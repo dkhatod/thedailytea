@@ -80,7 +80,7 @@ export const sourceActions = {
 			if (result.status === 401) redirect(303, '/login');
 			return fail(result.status >= 500 ? 502 : result.status, {
 				action: 'setupSource' as const,
-				message: messageFor(result.code),
+				message: (result.code && input.messages?.[result.code]) || messageFor(result.code),
 				errors: result.errors
 			});
 		}
@@ -105,6 +105,9 @@ export const sourceActions = {
 		// Add button does: one surface for the city and the options.
 		if (detected.kind === 'allevents') {
 			redirect(303, `/sources?setup=all_events&link=${encodeURIComponent(typed)}`);
+		}
+		if (detected.kind === 'anilist') {
+			redirect(303, `/sources?setup=anilist&link=${encodeURIComponent(typed)}`);
 		}
 		const result =
 			detected.kind === 'feed'

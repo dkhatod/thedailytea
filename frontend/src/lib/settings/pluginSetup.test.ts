@@ -24,6 +24,23 @@ describe('the setup card input, per plugin', () => {
 		expect(input.name('winston-salem')).toBe('Winston Salem');
 	});
 
+	it('reads an AniList profile link or username into the stored user', () => {
+		const input = setupInputFor({
+			id: 'anilist',
+			config_schema: {
+				type: 'object',
+				properties: { username: { type: 'string', readOnly: true, title: 'AniList user' } }
+			}
+		});
+		expect(input.field).toBe('username');
+		expect(input.parse('https://anilist.co/user/Reader')).toEqual({ value: 'reader' });
+		expect(input.parse('reader')).toEqual({ value: 'reader' });
+		expect(input.parse('https://example.com')).toHaveProperty('error');
+		expect(input.name('reader')).toBe('AniList · reader');
+		// A private profile fails the add check as unsupported_source: say why.
+		expect(input.messages?.unsupported_source).toMatch(/public on AniList/);
+	});
+
 	it('falls back to the schema identity field for an unknown plugin', () => {
 		// A second configured plugin needs no entry here and no component edit:
 		// the schema's first readOnly property is the identity, slugged plainly.
