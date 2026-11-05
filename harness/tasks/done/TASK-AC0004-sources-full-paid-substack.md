@@ -4,7 +4,7 @@ title: "sources: full paid Substack posts with the reader's login cookie"
 owner: "Andy Chang"
 branch: "feat/substack-login"
 base: "92c7363eae44e40fd9d3b19c697be5846b9997c2"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-AC0003"]        # e.g. ["TASK-041"]
 created: "2026-11-05"
@@ -130,7 +130,7 @@ any item, URL, log or failure.
 - **Next action:** owner tests with a paid subscription if one is available,
   then PR. READY_FOR_REVIEW set with `--skip-verify` (no `make` on this
   machine; the commands it runs were run by hand, see Claims).
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/94
 - **Merge commit:**
 
 ## Verification
