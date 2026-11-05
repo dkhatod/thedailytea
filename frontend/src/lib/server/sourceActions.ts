@@ -1,0 +1,174 @@
+/**
+ * The source manager's form actions, shared by every page that mounts
+ * `SourceManager` (home and setup): add a source, fetch one now, remove one.
+ *
+ * A card from the starter catalog is followed by its feed; anything else is a
+ * handle or a link, and the platform is read from it (`detectSource`). "Fetch now" waits for the
+ * worker (`POST /v1/sources/{id}/fetch`); "Remove" is a soft delete.
+ */
+import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { detectSource, findStarter, type Detected } from '../paper/sources';
+import { configFromForm } from '../settings/schemaForm';
+import { setupInputFor } from '../settings/pluginSetup';
+import type { FieldError } from '../settings/validate';
+import type {
+	AddSourceResponse,
+	FetchNowResponse,
+	PluginOut,
+	StarterSource
+} from '../paper/types';
+import { apiFetch, messageFor } from './api';
+
+type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
+
+export const sourceActions = {
+	/**
+	 * Creates the plugin source the setup card filled in.
+	 *
+	 * The plugin, its schema and its identity affordance all come from the
+	 * server, not from the submitted form: the action reads the catalog, then
+	 * derives the identity field from the schema's `readOnly` annotation and
+	 * parses the typed value with the plugin's registered input. The schema
+	 * controls are read back **by kind** (`configFromForm`), so a checkbox
+	 * arrives as a boolean and a numeric string stays a string. Nothing here
+	 * hardcodes a plugin's fields.
+	 *
+	 * The verify fetch runs worker-side; a refused value answers with a typed
+	 * reason and the card keeps its drafts. A created source redirects back to
+	 * the list, which closes the card.
+	 */
+	setupSource: async (event: RequestEvent) => {
+		const form = await event.request.formData();
+		const pluginId = String(form.get('plugin_id') ?? '');
+		const typed = String(form.get('identity') ?? '').trim();
+
+		const plugins = await apiFetch<PluginOut[]>(event, '/v1/plugins');
+		if (!plugins.ok) {
+			if (plugins.status === 401) redirect(303, '/login');
+			return fail(plugins.status >= 500 ? 502 : plugins.status, {
+				action: 'setupSource' as const,
+				message: messageFor(plugins.code)
+			});
+		}
+		const plugin = plugins.data.find((entry) => entry.id === pluginId);
+		if (!plugin) {
+			return fail(404, {
+				action: 'setupSource' as const,
+				message: 'That kind of source is not available on this instance.'
+			});
+		}
+
+		const input = setupInputFor(plugin);
+		const identity = input.parse(typed);
+		if ('error' in identity) {
+			return fail(422, {
+				action: 'setupSource' as const,
+				message: identity.error,
+				errors: [{ field: input.field, code: 'identity' } as FieldError]
+			});
+		}
+		const { config } = configFromForm(plugin.config_schema, form);
+		const result = await apiFetch<AddSourceResponse>(event, '/v1/sources/plugin', {
+			method: 'POST',
+			body: {
+				plugin_id: plugin.id,
+				config: { ...config, [input.field]: identity.value },
+				name: input.name(identity.value)
+			}
+		});
+		if (!result.ok) {
+			if (result.status === 401) redirect(303, '/login');
+			return fail(result.status >= 500 ? 502 : result.status, {
+				action: 'setupSource' as const,
+				message: messageFor(result.code),
+				errors: result.errors
+			});
+		}
+		// Created: back to the list, which is the visible confirmation and
+		// closes the card (the popup opens from `?setup=`).
+		redirect(303, '/sources');
+	},
+
+	addSource: async (event: RequestEvent) => {
+		const form = await event.request.formData();
+		const typed = String(form.get('source') ?? '').trim();
+
+		// A card from the starter catalog is followed by its feed. Anything else is
+		// a handle or a link, and the platform is read from it.
+		const catalog = await apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog');
+		const starter = catalog.ok ? findStarter(catalog.data, typed) : undefined;
+		const detected: Detected = starter ? { kind: 'substack' } : detectSource(typed);
+		if ('error' in detected) {
+			return fail(422, { action: 'addSource' as const, message: detected.error, source: typed });
+		}
+		// A pasted allevents link opens the setup card prefilled, like the card's
+		// Add button does: one surface for the city and the options.
+		if (detected.kind === 'allevents') {
+			redirect(303, `/sources?setup=all_events&link=${encodeURIComponent(typed)}`);
+		}
+		const result =
+			detected.kind === 'feed'
+				? await apiFetch<AddSourceResponse>(event, '/v1/sources/feed', {
+						method: 'POST',
+						body: { url: typed }
+					})
+				: await apiFetch<AddSourceResponse>(event, '/v1/sources/substack', {
+							method: 'POST',
+							body: starter
+								? { handle_or_url: starter.feed_url, name: starter.name, verify: false }
+								: { handle_or_url: typed }
+						});
+		if (!result.ok) {
+			if (result.status === 401) redirect(303, '/login');
+			return fail(result.status >= 500 ? 502 : result.status, {
+				action: 'addSource' as const,
+				message: messageFor(result.code),
+				source: typed
+			});
+		}
+		return {
+			action: 'addSource' as const,
+			added: result.data.name,
+			already: result.data.already_following
+		};
+	},
+
+	fetchNow: async (event: RequestEvent) => {
+		const form = await event.request.formData();
+		const id = String(form.get('id') ?? '');
+		const result = await apiFetch<FetchNowResponse>(
+			event,
+			`/v1/sources/${encodeURIComponent(id)}/fetch`,
+			{
+				method: 'POST'
+			}
+		);
+		if (!result.ok) {
+			if (result.status === 401) redirect(303, '/login');
+			return fail(result.status >= 500 ? 502 : result.status, {
+				action: 'fetchNow' as const,
+				id,
+				message: messageFor(result.code)
+			});
+		}
+		return { action: 'fetchNow' as const, id, finished: result.data.finished };
+	},
+
+	removeSource: async (event: RequestEvent) => {
+		const form = await event.request.formData();
+		const id = String(form.get('id') ?? '');
+		const name = String(form.get('name') ?? '');
+		const result = await apiFetch<null>(event, `/v1/sources/${encodeURIComponent(id)}`, {
+			method: 'DELETE'
+		});
+		if (!result.ok) {
+			if (result.status === 401) redirect(303, '/login');
+			return fail(result.status >= 500 ? 502 : result.status, {
+				action: 'removeSource' as const,
+				id,
+				message: messageFor(result.code)
+			});
+		}
+		return { action: 'removeSource' as const, removed: name };
+	}
+};

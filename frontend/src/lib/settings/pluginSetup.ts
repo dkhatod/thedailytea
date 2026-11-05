@@ -1,0 +1,81 @@
+/**
+ * How a configured plugin's setup card takes its identity (ADR-0037 follow-up).
+ *
+ * The *form* is schema-driven: `ConfigFieldRow` renders whatever the plugin's
+ * `config.schema.json` declares, so a new options field needs no frontend code.
+ * One thing a JSON Schema cannot express is the **affordance** for the identity
+ * field: an allevents.in city is pasted as a link and parsed out of the path,
+ * a feed address is a URL, a handle is a handle. That lives here, keyed by
+ * plugin id, in one table.
+ *
+ * The identity *field* itself is not hardcoded: it is the schema's first
+ * `readOnly` property (`identityField`), which is the same annotation the
+ * settings card uses to lock it. A plugin that declares no read-only field
+ * falls back to a plain slug over the whole input.
+ */
+import { cityFromInput, cityName, citySlug } from '../paper/sources';
+import { identityField, type JsonSchema } from './schemaForm';
+
+export interface SetupInput {
+	/** The config key the typed value becomes (the schema's identity field). */
+	field: string;
+	label: string;
+	placeholder: string;
+	help: string;
+	/** The input's text into the stored identity value, or a typed reason. */
+	parse: (value: string) => { value: string } | { error: string };
+	/** The source's display name from the identity value. */
+	name: (value: string) => string;
+}
+
+/** Longest name the API takes (`AddPluginRequest.name`). */
+const NAME_MAX = 100;
+
+/** A plain slug: lowercase, one dash between words. The safe default. */
+export function defaultParse(value: string): { value: string } | { error: string } {
+	const slug = citySlug(value.replace(/^\/+/, ''));
+	if (!slug) return { error: 'Type the value this source is for.' };
+	if (slug.length > 63) return { error: 'That value is too long.' };
+	return { value: slug };
+}
+
+const titleCase = (slug: string) =>
+	slug
+		.split('-')
+		.filter(Boolean)
+		.map((part) => part[0].toUpperCase() + part.slice(1))
+		.join(' ')
+		.slice(0, NAME_MAX);
+
+/**
+ * Per-plugin input affordances. A plugin that is absent still works: the card
+ * falls back to the schema's identity field with a plain slug.
+ */
+const INPUTS: Record<string, Omit<SetupInput, 'field'>> = {
+	all_events: {
+		label: 'City',
+		placeholder: 'https://allevents.in/blacksburg — or just blacksburg',
+		help:
+			'Open the city on allevents.in, copy the link, and paste it here. ' +
+			'The city is the part after the slash.',
+		parse: (value) => {
+			const parsed = cityFromInput(value);
+			return 'error' in parsed ? { error: parsed.error } : { value: parsed.city };
+		},
+		name: (value) => cityName(value),
+	}
+};
+
+/** The setup input for a plugin: its registered affordance, or the schema default. */
+export function setupInputFor(plugin: { id: string; config_schema: JsonSchema }): SetupInput {
+	const field = identityField(plugin.config_schema);
+	const fieldName = field?.name ?? 'identity';
+	const fallback: Omit<SetupInput, 'field'> = {
+		label: field?.label ?? 'Value',
+		placeholder: field?.description ?? '',
+		help: field?.description ?? '',
+		parse: defaultParse,
+		name: (value) => titleCase(value) || value.slice(0, NAME_MAX)
+	};
+	return { field: fieldName, ...(INPUTS[plugin.id] ?? fallback) };
+}

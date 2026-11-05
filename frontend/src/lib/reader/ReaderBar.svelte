@@ -26,6 +26,9 @@
 		onGallery: () => void;
 		onZoom: (direction: -1 | 1) => void;
 		onSettings: () => void;
+		/** Present when the reader has a notebook to open. Absent, no link is shown. */
+		notebookHref?: string | null;
+		onNotebook?: () => void;
 		onReturn?: () => void;
 	}
 
@@ -46,6 +49,8 @@
 		onGallery,
 		onZoom,
 		onSettings,
+		notebookHref = null,
+		onNotebook,
 		onReturn
 	}: Props = $props();
 
@@ -95,6 +100,14 @@
 		<rect x="11.4" y="2.6" width="6" height="6" rx="1" />
 		<rect x="2.6" y="11.4" width="6" height="6" rx="1" />
 		<rect x="11.4" y="11.4" width="6" height="6" rx="1" />
+	</svg>
+{/snippet}
+
+{#snippet notebookIcon()}
+	<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+		<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" />
+		<path d="M8 4v16" />
+		<path d="M11.5 8.5h4" />
 	</svg>
 {/snippet}
 
@@ -193,6 +206,13 @@
 		</div>
 
 		<span class="hair" aria-hidden="true"></span>
+
+		{#if notebookHref}
+			<a class="notebook" href={notebookHref} data-sveltekit-preload-code="eager" onclick={onNotebook} title="Open the notebook">
+				{@render notebookIcon()}
+				<span>Notebook</span>
+			</a>
+		{/if}
 
 		<button
 			type="button"
@@ -385,6 +405,37 @@
 		height: 32px;
 		border-radius: 8px;
 	}
+
+	.notebook {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 27px;
+		padding: 0 9px 0 7px;
+		border-radius: 7px;
+		color: rgb(244 236 217 / 0.72);
+		font-family: var(--bar-label, system-ui, sans-serif);
+		font-size: 10px;
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		text-decoration: none;
+		white-space: nowrap;
+		transition: color 120ms ease, background 120ms ease;
+	}
+
+	.notebook:hover,
+	.notebook:focus-visible {
+		color: var(--bar-ink, #f4ecd9);
+		background: rgb(255 255 255 / 0.07);
+	}
+
+	.notebook svg {
+		width: 17px;
+		height: 17px;
+	}
+
 	.return {
 		display: inline-flex;
 		align-items: center;
@@ -460,9 +511,12 @@
 		}
 		.tools {
 			gap: 4px;
+			flex-wrap: wrap;
+			justify-content: flex-end;
+			max-width: 100%;
 		}
 		.scale .readout {
-			display: none;
+			min-width: 36px;
 		}
 		.mode,
 		.icon {

@@ -1,7 +1,7 @@
 """The feed HTML-to-blocks converter (ADR-0010). No network.
 
 It moved from the RSS plugin into the SDK (`app.plugins.feedparse`,
-docs/adr/0027) unchanged; these tests did not change with it.
+docs/adr/0043) unchanged; these tests did not change with it.
 """
 
 from __future__ import annotations

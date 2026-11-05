@@ -1,0 +1,22 @@
+# plugins/all_events/plugin.toml — first-party AllEvents city plugin.
+#
+# Renders one `https://allevents.in/<city>` listing (Cloudflare-walled, so it
+# goes through `ctx.render`, ADR-0036) and returns one `event@1` item per
+# event card. The item's external_id is the site's stable numeric event id
+# (`data-eid`), so cards that move between listings never fork an item.
+
+id = "all_events"
+name = "AllEvents city"
+version = "1.0.0"
+# 1.1: the ctx.render member. Earlier SDKs cannot call render at all.
+sdk = ">=1.1,<2.0"
+produces = ["event@1"]
+data_class = "public"
+# A stealth render launches a browser and solves the Cloudflare interstitial;
+# a cold render of the walled target measures ~20s with subresources off
+# (~5 minutes with them on). The 180s budget is the outer bound on the whole
+# plugin fetch.
+timeout_s = 180
+
+[config]
+schema = "config.schema.json"

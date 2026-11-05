@@ -126,6 +126,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sources/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Feed */
+        post: operations["post_feed_v1_sources_feed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources/plugin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Plugin
+         * @description Follow a source whose identity is a config document (all_events: a city).
+         *
+         *         The config is validated against the plugin's schema, with the same guards
+         *         an edit has (`validate_create`): no secret in the plain config column, and
+         *         schema defaults filled in. `verify` then checks it with one worker fetch;
+         *         a configured plugin's first fetch may legitimately hold nothing (a quiet
+         *     day in a city), so an empty result is not a refusal.
+         */
+        post: operations["post_plugin_v1_sources_plugin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sources/{source_id}/settings": {
         parameters: {
             query?: never;
@@ -138,6 +181,40 @@ export interface paths {
         /** Put Settings Route */
         put: operations["put_settings_route_v1_sources__source_id__settings_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Source Route */
+        delete: operations["delete_source_route_v1_sources__source_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources/{source_id}/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Fetch Now */
+        post: operations["post_fetch_now_v1_sources__source_id__fetch_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -254,8 +331,38 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Onboarding Catalog */
+        /**
+         * Get Onboarding Catalog
+         * @description The starter catalog: suggestions for the add field, not a requirement.
+         *
+         *     Static (a curated list, no database), so it answers even before the worker
+         *     has written the plugin catalog. The loaded plugins are `GET /v1/plugins`.
+         */
         get: operations["get_onboarding_catalog_v1_onboarding_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/onboarding/paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Onboarding Paper
+         * @description The paper setup works on, with the starter sources already followed.
+         *
+         *     Idempotent: the first call creates it, later calls return the same paper
+         *     and never re-add a source the user removed. It builds no edition; that is
+         *     `POST /v1/onboarding`. (A GET that writes, like `GET /v1/profiles/default`.)
+         */
+        get: operations["get_onboarding_paper_v1_onboarding_paper_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -281,6 +388,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plugins
+         * @description Every loaded plugin. An empty list is a startup state, not an error.
+         */
+        get: operations["get_plugins_v1_plugins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reader/prefs": {
         parameters: {
             query?: never;
@@ -292,6 +419,24 @@ export interface paths {
         get: operations["read_prefs_v1_reader_prefs_get"];
         /** Save Prefs */
         put: operations["save_prefs_v1_reader_prefs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notebook/prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Prefs */
+        get: operations["read_prefs_v1_notebook_prefs_get"];
+        /** Save Prefs */
+        put: operations["save_prefs_v1_notebook_prefs_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -349,6 +494,165 @@ export interface paths {
         head?: never;
         /** Edit Highlight */
         patch: operations["edit_highlight_v1_highlights__highlight_id__patch"];
+        trace?: never;
+    };
+    "/v1/item-versions/{item_version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Version */
+        get: operations["get_version_v1_item_versions__item_version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/items/{item_id}/latest-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest Version */
+        get: operations["latest_version_v1_items__item_id__latest_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/items/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Items */
+        post: operations["search_items_v1_items_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Notes */
+        get: operations["list_notes_v1_notes_get"];
+        put?: never;
+        /** Create Note */
+        post: operations["create_note_v1_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Note */
+        get: operations["get_note_v1_notes__note_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Note */
+        delete: operations["delete_note_v1_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit Note */
+        patch: operations["edit_note_v1_notes__note_id__patch"];
+        trace?: never;
+    };
+    "/v1/notes/{note_id}/kept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kept Material */
+        get: operations["kept_material_v1_notes__note_id__kept_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{note_id}/marks/{highlight_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Keep Mark */
+        put: operations["keep_mark_v1_notes__note_id__marks__highlight_id__put"];
+        post?: never;
+        /** Unkeep Mark */
+        delete: operations["unkeep_mark_v1_notes__note_id__marks__highlight_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{note_id}/sources/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Keep Source */
+        put: operations["keep_source_v1_notes__note_id__sources__item_id__put"];
+        post?: never;
+        /** Unkeep Source */
+        delete: operations["unkeep_source_v1_notes__note_id__sources__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{note_id}/aside/{highlight_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Aside */
+        put: operations["set_aside_v1_notes__note_id__aside__highlight_id__put"];
+        post?: never;
+        /** Clear Aside */
+        delete: operations["clear_aside_v1_notes__note_id__aside__highlight_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/editions/{edition_id}/reads": {
@@ -467,15 +771,50 @@ export interface components {
             /** Timezone */
             timezone?: string | null;
         };
-        /** AddSubstackRequest */
-        AddSubstackRequest: {
-            /** Handle Or Url */
-            handle_or_url: string;
+        /** AddFeedRequest */
+        AddFeedRequest: {
+            /** Url */
+            url: string;
             /** Profile Id */
             profile_id?: string | null;
+            /**
+             * Verify
+             * @default true
+             */
+            verify: boolean;
         };
-        /** AddSubstackResponse */
-        AddSubstackResponse: {
+        /**
+         * AddPluginRequest
+         * @description A plugin source whose identity is a config document (all_events: its city).
+         */
+        AddPluginRequest: {
+            /** Plugin Id */
+            plugin_id: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Profile Id */
+            profile_id?: string | null;
+            /** Alias */
+            alias?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Verify
+             * @default true
+             */
+            verify: boolean;
+        };
+        /**
+         * AddSourceResponse
+         * @description A source that was just followed, by any of the three add routes.
+         *
+         *     One response shape for a feed, a Substack and a configured plugin source:
+         *     they differ in what they need (`feed_url` is None for a plugin source) and
+         *     in how they are checked, not in what the caller gets back.
+         */
+        AddSourceResponse: {
             /**
              * Source Id
              * Format: uuid
@@ -491,9 +830,30 @@ export interface components {
             /** Name */
             name: string;
             /** Feed Url */
-            feed_url: string;
+            feed_url: string | null;
             /** Created */
             created: boolean;
+            /** Already Following */
+            already_following: boolean;
+            /**
+             * Checked
+             * @default false
+             */
+            checked: boolean;
+        };
+        /** AddSubstackRequest */
+        AddSubstackRequest: {
+            /** Handle Or Url */
+            handle_or_url: string;
+            /** Profile Id */
+            profile_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Verify
+             * @default true
+             */
+            verify: boolean;
         };
         /** EditionDetailResponse */
         EditionDetailResponse: {
@@ -545,6 +905,8 @@ export interface components {
             position: number;
             /** Item Id */
             item_id?: string | null;
+            /** Item Version Id */
+            item_version_id?: string | null;
             /** Type */
             type?: string | null;
             /** Title */
@@ -603,6 +965,12 @@ export interface components {
             display?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** FetchNowResponse */
+        FetchNowResponse: {
+            /** Finished */
+            finished: boolean;
+            source: components["schemas"]["SourceOut"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -675,12 +1043,154 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** ItemSearchRequest */
+        ItemSearchRequest: {
+            /**
+             * Query
+             * @default
+             */
+            query: string;
+            /**
+             * Limit
+             * @default 20
+             */
+            limit: number;
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Seen Only
+             * @default true
+             */
+            seen_only: boolean;
+        };
+        /** ItemSearchResponse */
+        ItemSearchResponse: {
+            /** Items */
+            items: components["schemas"]["ItemSearchResult"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** ItemSearchResult */
+        ItemSearchResult: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Item Version Id
+             * Format: uuid
+             */
+            item_version_id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Name */
+            source_name: string;
+            /** Type */
+            type: string;
+            /** Title */
+            title: string | null;
+            /** Url */
+            url: string | null;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+        };
+        /** ItemVersionOut */
+        ItemVersionOut: {
+            /**
+             * Item Version Id
+             * Format: uuid
+             */
+            item_version_id: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Type */
+            type: string;
+            /** Title */
+            title: string | null;
+            /** Url */
+            url: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
         /** JobStatusResponse */
         JobStatusResponse: {
             /** Status */
             status: string;
             /** Error */
             error?: string | null;
+        };
+        /**
+         * KeptMarkOut
+         * @description A kept mark, with what the notebook draws it from.
+         */
+        KeptMarkOut: {
+            /**
+             * Highlight Id
+             * Format: uuid
+             */
+            highlight_id: string;
+            /**
+             * Item Version Id
+             * Format: uuid
+             */
+            item_version_id: string;
+            /** Block Index */
+            block_index: number;
+            /** Quote */
+            quote: string;
+            /** Colour */
+            colour: string;
+            /** Item Title */
+            item_title: string | null;
+            /** Item Url */
+            item_url: string | null;
+        };
+        /**
+         * KeptOut
+         * @description What one note keeps, in the order the reader kept it.
+         *
+         *     Joined content, not ids: the notebook draws the quote and the article title, so
+         *     the alternative is a second round trip per kept row. Ids stay in the payload
+         *     because releasing a keep names the row.
+         */
+        KeptOut: {
+            /** Marks */
+            marks: components["schemas"]["KeptMarkOut"][];
+            /** Sources */
+            sources: components["schemas"]["KeptSourceOut"][];
+            /** Aside */
+            aside: string[];
+        };
+        /**
+         * KeptSourceOut
+         * @description A kept article, enough to name it and open it.
+         */
+        KeptSourceOut: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Title */
+            item_title: string | null;
+            /** Item Url */
+            item_url: string | null;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -707,6 +1217,115 @@ export interface components {
             role: string;
             /** Onboarded */
             onboarded: boolean;
+        };
+        /** NoteCreate */
+        NoteCreate: {
+            /** Title */
+            title: string;
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /** Properties */
+            properties?: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** NoteList */
+        NoteList: {
+            /** Items */
+            items: components["schemas"]["NoteOut"][];
+        };
+        /** NoteOut */
+        NoteOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /** Properties */
+            properties: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** NotePatch */
+        NotePatch: {
+            /** Title */
+            title?: string | null;
+            /** Body */
+            body?: string | null;
+            /** Properties */
+            properties?: {
+                [key: string]: unknown;
+            }[] | null;
+        };
+        /** NotebookPrefsPayload */
+        NotebookPrefsPayload: {
+            /**
+             * Theme
+             * @enum {string}
+             */
+            theme: "light" | "sepia" | "night";
+            /**
+             * Accent
+             * @enum {string}
+             */
+            accent: "default" | "blue" | "sage" | "plum";
+            /**
+             * Font
+             * @enum {string}
+             */
+            font: "serif" | "sans" | "mono";
+            /** Size */
+            size: number;
+            /**
+             * Width
+             * @enum {string}
+             */
+            width: "focused" | "full";
+            /**
+             * Density
+             * @enum {string}
+             */
+            density: "comfortable" | "compact";
+            /** Source Mode */
+            source_mode: boolean;
+        };
+        /** NotebookPrefsResponse */
+        NotebookPrefsResponse: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Saved */
+            saved: boolean;
+            preferences: components["schemas"]["NotebookPrefsPayload"];
+        };
+        /** OnboardingPaperResponse */
+        OnboardingPaperResponse: {
+            /**
+             * Profile Id
+             * Format: uuid
+             */
+            profile_id: string;
+            /** Name */
+            name: string;
         };
         /** OnboardingRequest */
         OnboardingRequest: {
@@ -748,6 +1367,24 @@ export interface components {
              * Format: password
              */
             new_password: string;
+        };
+        /**
+         * PluginOut
+         * @description A loaded plugin from the catalog the worker writes.
+         */
+        PluginOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Config Schema */
+            config_schema: {
+                [key: string]: unknown;
+            };
+            /** Timeout S */
+            timeout_s?: number | null;
         };
         /** ReadMarkPayload */
         ReadMarkPayload: {
@@ -853,6 +1490,8 @@ export interface components {
             name: string;
             /** Plugin Id */
             plugin_id: string;
+            /** Tags */
+            tags: string[];
             /** Feed Url */
             feed_url: string | null;
             /** Health */
@@ -863,6 +1502,10 @@ export interface components {
             last_run_error: string | null;
             /** Last Run At */
             last_run_at: string | null;
+            /** Last Success At */
+            last_success_at: string | null;
+            /** Last Run Items */
+            last_run_items: number | null;
         };
         /** SourceSettingsOut */
         SourceSettingsOut: {
@@ -900,6 +1543,8 @@ export interface components {
             name: string;
             /** Genre */
             genre: string;
+            /** Description */
+            description: string;
             /** Feed Url */
             feed_url: string;
         };
@@ -1250,7 +1895,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AddSubstackResponse"];
+                    "application/json": components["schemas"]["AddSourceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_feed_v1_sources_feed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddFeedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddSourceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_plugin_v1_sources_plugin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPluginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddSourceResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1321,6 +2036,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_source_route_v1_sources__source_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_fetch_now_v1_sources__source_id__fetch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchNowResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1597,6 +2376,37 @@ export interface operations {
             };
         };
     };
+    get_onboarding_paper_v1_onboarding_paper_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingPaperResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     post_onboarding_v1_onboarding_post: {
         parameters: {
             query?: never;
@@ -1628,6 +2438,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OnboardingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plugins_v1_plugins_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginOut"][];
                 };
             };
             /** @description Validation Error */
@@ -1694,6 +2535,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReaderPrefsPayload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_prefs_v1_notebook_prefs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookPrefsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_prefs_v1_notebook_prefs_put: {
+        parameters: {
+            query?: {
+                only_if_unset?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotebookPrefsPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookPrefsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1831,6 +2740,499 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HighlightOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_version_v1_item_versions__item_version_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_version_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemVersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    latest_version_v1_items__item_id__latest_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemVersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_items_v1_items_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notes_v1_notes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_note_v1_notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_note_v1_notes__note_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_note_v1_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_note_v1_notes__note_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    kept_material_v1_notes__note_id__kept_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_mark_v1_notes__note_id__marks__highlight_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+                highlight_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unkeep_mark_v1_notes__note_id__marks__highlight_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+                highlight_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_source_v1_notes__note_id__sources__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+                item_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unkeep_source_v1_notes__note_id__sources__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+                item_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_aside_v1_notes__note_id__aside__highlight_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+                highlight_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_aside_v1_notes__note_id__aside__highlight_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+                highlight_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

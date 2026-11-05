@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { beforeNavigate, goto } from '$app/navigation';
+	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 	import { onDestroy } from 'svelte';
 	import { page } from '$app/state';
 	import HomeOverview from './HomeOverview.svelte';
 	import SettingsPopup from '../../lib/settings/SettingsPopup.svelte';
 	import SourceSettingsCard from '../../lib/settings/SourceSettingsCard.svelte';
+	import SourceSetupCard from '../../lib/settings/SourceSetupCard.svelte';
 	import { type SourceSettings } from '../../lib/settings/schemaForm';
 	import { type FieldError } from '../../lib/settings/validate';
 	import {
@@ -24,14 +25,29 @@
 	const popupSettings = $derived(
 		(typeof window !== 'undefined' ? page.state.sourceSettings : undefined) ?? data.openSettings ?? undefined
 	);
-	const settingsOpen = $derived(Boolean(popupSettings) || data.settingsError !== null);
+	// The setup card opens from `?setup=<plugin>` (the AllEvents card's Add
+	// button, or a pasted allevents link): create mode for the settings card.
+	const setupOpen = $derived(Boolean(data.openSetup));
+	const settingsOpen = $derived(Boolean(popupSettings) || setupOpen || data.settingsError !== null);
 	const working = $derived(data.job?.status === 'pending' || data.job?.status === 'running');
+	// The pour covers this page while it runs, so it must not reload the document
+	// under the sheet: it asks for fresh data instead, and the scene follows it.
+	const pouring = $derived(Boolean(data.reveal));
+	$effect(() => {
+		if (!pouring || !working) return;
+		const timer = setInterval(() => void invalidateAll(), 2000);
+		return () => clearInterval(timer);
+	});
 	// `form` carries every action on this route. Save results are the only ones
 	// with `saved` or `errors`, so detect them by field rather than by action name.
 	const saveResult = $derived(
 		form && ('saved' in form || 'errors' in form)
 			? (form as { message?: string; errors?: FieldError[]; saved?: boolean })
 			: null
+	);
+	// The setup card's own result shape (a failed create keeps its drafts).
+	const setupResult = $derived(
+		form && form.action === 'setupSource' ? (form as { message?: string; errors?: FieldError[] }) : null
 	);
 
 	// --- opening the card -------------------------------------------------
@@ -133,8 +149,9 @@
 
 <svelte:head>
 	<title>Your paper · The Daily Tea</title>
-	{#if working && !loadingSettings && !settingsOpen}
-		<!-- Poll the generate job without JavaScript: reload until it finishes. -->
+	{#if working && !pouring && !loadingSettings && !settingsOpen}
+		<!-- Poll the generate job without JavaScript: reload until it finishes.
+		     The pour keeps its own beat (below) so the sheet never restarts. -->
 		<meta http-equiv="refresh" content="2" />
 	{/if}
 </svelte:head>
@@ -159,6 +176,17 @@
 					closeHref="/sources"
 					onclose={closeSettings}
 					onsaved={savedSettings}
+				/>
+			{/key}
+		{:else if setupOpen && data.openSetup}
+			{#key `${data.openSetup.id}:${data.setupLink ?? ''}`}
+				<SourceSetupCard
+					plugin={data.openSetup}
+					link={data.setupLink ?? ''}
+					result={setupResult}
+					action="?/setupSource"
+					closeHref="/sources"
+					onclose={closeSettings}
 				/>
 			{/key}
 		{:else}

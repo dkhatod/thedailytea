@@ -23,7 +23,7 @@ by migration with identity and settings intact.
 
 - Logging in to receive premium posts (later story; ADR-0014 secrets are the hook).
 - Hiding paid posts already stored before this ships (they age out of the
-  window; ADR-0027 Negative).
+  window; ADR-0043 Negative).
 - Paid posts on other platforms (e.g. Ghost); the editable-URL issue.
 
 ## Definition
@@ -64,10 +64,10 @@ by migration with identity and settings intact.
 - on_budget_exhausted: block_with_incomplete_list
 
 ## Plan
-1. Move the RSS parser into `app.plugins.feedparse` (SDK 1.1); `rss` re-exports.
+1. Move the RSS parser into `app.plugins.feedparse` (SDK 1.2); `rss` re-exports.
 2. `plugins/substack` (manifest, schema with `include_paid`, archive filter).
-3. `add_substack` and onboarding starters use `substack`; migration 0012.
-4. Tests (pure, end-to-end, migration), ADR-0027, docs/plugins.md, ADR-0009 note.
+3. `add_substack` and onboarding starters use `substack`; migration 0015.
+4. Tests (pure, end-to-end, migration), ADR-0043, docs/plugins.md, ADR-0009 note.
 
 ## Progress
 - 2026-10-28: Live probes: RSS has no paid marker; the archive endpoint gives
@@ -78,8 +78,15 @@ by migration with identity and settings intact.
   through unfiltered instead of failing every run.
 - 2026-10-28: Implemented and verified. Dev database NOT migrated by the agent
   (switching back to `main` would then fail its migration-head check); the
-  disposable test database was migrated to 0012 for the slow suite.
+  disposable test database was migrated to 0015 for the slow suite.
 - 2026-10-28: Budget note: over 50 tool calls.
+- 2026-11-05: Merged main (168 commits). Renumbered: migration 0012 -> 0015
+  (main took 0012-0014; the old revision id collided), ADR 0027 -> 0043
+  (main took 0027-0042), SDK 1.1.0 -> 1.2.0 (main used 1.1.0 for `render`).
+  Fitted main's source manager: `add_substack` uses the `substack` plugin via
+  `_follow`; `IDENTITY_KEYS["substack"] = ("url",)`; SourceManager excludes
+  `substack` from generic plugin setup cards (`setupPlugins`, unit-tested and
+  mutation-checked) so "Substack" is not listed twice.
 
 ## Recall
 ### 2026-10-28T22:43:25+00:00 sources: INBOX
@@ -90,9 +97,9 @@ by migration with identity and settings intact.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- docs/adr/0027-substack-plugin-and-paid-posts.md (new); status notes on ADR-0009
+- docs/adr/0043-substack-plugin-and-paid-posts.md (new); status notes on ADR-0009
 - plugins/substack/ (new plugin); backend/app/plugins/feedparse.py (moved parser)
-- backend/migrations/versions/20261028_0900_0012_substack_plugin.py
+- backend/migrations/versions/20261030_0900_0015_substack_plugin.py
 - backend/tests/test_plugin_substack.py, test_migration_substack.py (new);
   end-to-end test in test_source_settings_db.py; FakeWeb path-aware
 - PR: <to be added by `harness task done`>
@@ -100,11 +107,18 @@ by migration with identity and settings intact.
 ## Claims
 - kind: command_ran
   command: uv run pytest backend/tests -q
-  result: 892 passed, 6 skipped, 1 failed — test_page_contract (pre-existing
-    Windows cp1252 decode of a doc file; file and test untouched by this task)
+  result: after merging main (2026-11-05) — 1122 passed, 6 skipped, 3 failed,
+    all outside this task's files: test_page_contract (Windows cp1252 decode
+    of a doc) and two test_plugin_all_events tests (main's plugin; files
+    identical to main)
 - kind: command_ran
-  command: uv run ruff check . ; uv run pyrefly check . ; uv run lint-imports
-  result: pass (0 errors; 5/5 contracts kept); no OpenAPI drift
+  command: uv run ruff check . ; uv run pyrefly check . ; uv run lint-imports ; uv run alembic heads
+  result: ruff pass; lint-imports 5/5; one head (000000000015); pyrefly 2
+    errors, both `fontTools` in main's frontend/scripts/subset-fonts.py; no
+    OpenAPI drift
+- kind: command_ran
+  command: cd frontend; npm ci; npm run check; npx vitest --run
+  result: 0 svelte-check errors; 975/975 Vitest
 - kind: criterion_met
   criterion: paid Substack posts are not ingested by default
   evidence: live run on blackbirdspyplane.com — 20 feed posts, 8 kept (all
@@ -122,8 +136,9 @@ by migration with identity and settings intact.
 - none
 
 ## Terminal Status
-- **Current state:** implemented and verified locally; uncommitted on
-  `feat/substack-paid-posts` for the owner to review, commit and push.
+- **Current state:** implemented, merged with main (2026-11-05) and verified
+  locally; the merge is uncommitted on `feat/substack-paid-posts` for the owner
+  to review, commit and push.
 - **Next action:** owner migrates the dev DB (`uv run python scripts/migrate.py`),
   restarts the worker, checks the settings card shows "Include paid posts";
   then PR. READY_FOR_REVIEW set with `--skip-verify` (no `make` on this

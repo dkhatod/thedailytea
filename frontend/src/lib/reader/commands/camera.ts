@@ -6,7 +6,7 @@
  * the new transform is committed, and no turn ever animates. The pinch session
  * eases the live camera toward a target instead of stepping it.
  */
-import { anchorZoom, clampCamera, settle, topAligned, type Camera } from '../camera';
+import { anchorZoom, clampCamera, panBy as panCamera, settle, topAligned, type Camera } from '../camera';
 import { MOTION, MOVE_END_MS } from '../motion';
 import { ZOOM_MAX, type ReaderState } from '../state.svelte';
 
@@ -144,9 +144,14 @@ export function zoomTo(r: ReaderState, from: Camera, factor: number, x: number, 
 	} else setCamera(r, next, false);
 }
 
-/** Move the paper by a drag or a wheel delta, inside the box a pan may travel in. */
+/** Move the paper by a drag or a wheel delta, inside the box a pan may travel in.
+ *
+ * The pointer delta moves the *content* with it, so the camera offset goes the
+ * opposite way: the sign flip is the command's only rule, the move itself is
+ * the pure `panBy` (../camera).
+ */
 export function panBy(r: ReaderState, dx: number, dy: number) {
-	const next = clampCamera({ ...r.cam, x: r.cam.x - dx, y: r.cam.y - dy }, r.panBox(), r.viewport, {
+	const next = clampCamera(panCamera(r.cam, -dx, -dy), r.panBox(), r.viewport, {
 		x: 24,
 		y: 24
 	});

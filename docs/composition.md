@@ -26,9 +26,20 @@ Per section, in layout order:
    given. Candidates are the latest version of each item. Muted and disabled
    sources are excluded.
 2. **Window.** Apply the time window (`24h`, `7d`, `today`, and so on),
-   measured from `coalesce(published_at, items.created_at)` — never the fetch
-   time. Versions are pruned and re-fetched, so a fetch-based clock would make
-   an old, undated item look new after every prune; item identity is permanent.
+   measured from the item's **window clock** — never the fetch time. Versions
+   are pruned and re-fetched, so a fetch-based clock would make an old, undated
+   item look new after every prune; item identity is permanent.
+
+   The clock is **type-declared** (ADR-0037, `app.composition.itemtime`): a
+   type names the payload key that carries its own time, and that time wins.
+   Today only `event` does (`payload.starts_at`). So an event is aged by when
+   it *happens*: an event three weeks out stays inside every window until it
+   starts, and one that has started leaves the window by its start. Every
+   other type uses `coalesce(published_at, items.created_at)`.
+
+   An item whose own time is well past (an event that already happened) is not
+   in the pool at all: the same module decides that, with the composer's
+   injected clock and a grace buffer for an unsynchronised source clock.
 3. **Seen filter.** Drop items already shown in this paper unless
    `repeat: true`. The seen set is keyed per item and matched on the stored
    `canonical_url` as well, so an item that reappears under a new URL is still
@@ -111,8 +122,15 @@ Rules:
   output, and touches nothing else. Model calls and network calls belong to the
   reserved `DecisionProvider` stage, which records its answers.
 
-The MVP ships `newest_first` and `source_priority` (priority descending, then
-newest).
+The MVP ships three:
+
+- `newest_first` — by the window clock, descending (so an event's own start
+  order it, not its ingest time).
+- `soonest_first` — by the item's own time axis, ascending: the ranker an
+  "upcoming" section wants ("what is next", not "what arrived last"). Items
+  with no time axis keep the newest order among themselves and sort after the
+  dated ones, so a mixed section stays stable.
+- `source_priority` — priority descending, then newest.
 
 ## 4. Reserved decision-model stage
 
@@ -140,6 +158,7 @@ sentence from a template.
 | `within_window` | The item is inside the section's time window. |
 | `unseen` | The paper has not shown this item before. |
 | `rank_newest` | The newest-first ranker placed the item here. |
+| `rank_soonest` | The soonest-first ranker placed the item here. `params.starts_at` names the item's own time (null for an item with no time axis). |
 | `rank_priority` | The source-priority ranker placed the item here. |
 
 **Cut reasons.**
@@ -148,6 +167,8 @@ sentence from a template.
 |---|---|
 | `cut_cap` | A cap removed the item. `params.source` names which: `"section"`, `"module"`, `"ceiling"`, or `"dangling_pointer"`. |
 | `cut_unplaceable` | The layout could not fit an indivisible body block; `params.section` names the attempted section. The item was not printed or marked seen. |
+| `cut_moved_for_space` | The paper had no room for the item that day: its section had spent its pages (`"budget"`), the edition reached its page ceiling (`EDITION_PAGES_MAX`, `"ceiling"`), or the item could not start under the nameplate (`"front_page"`). `params.block` names the block and `params.reason` the cause. The item was not printed or marked seen, so a later edition may print it. |
+| `cut_moved_for_space` (`partial`) | The same code with `params.partial = true`: the item printed at least one part and the rest was cut for space. The page carries the foot line (`display.truncated`), so no Left out row is written. |
 | `cut_window` | The item is outside the section's time window. |
 | `cut_seen` | The paper already showed this item. |
 | `cut_claimed_by_section` | An earlier section already included the item as a full placement. |

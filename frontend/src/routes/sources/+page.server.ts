@@ -1,7 +1,9 @@
 /**
  * Home: the signed-in user's paper controls.
  *
- * - "Add a Substack" (`POST /v1/sources/substack`) and the source list.
+ * - The source manager: add a source (a starter name, a Substack handle or a feed
+ *   link), see each source's status, fetch one now, remove one. Those actions
+ *   are shared with setup (`lib/server/sourceActions.ts`).
  * - "Generate my paper": `POST /v1/profiles/{id}/editions` (TASK-DK0003)
  *   queues a compose and answers with a job id. The page then reloads itself
  *   (meta refresh, so it works without JavaScript) until `GET /v1/jobs/{id}`
@@ -15,12 +17,13 @@ import { fail, isRedirect, redirect, type RequestEvent } from '@sveltejs/kit';
 import { apiFetch, messageFor, postAuth } from '../../lib/server/api';
 import {
 	editionRows,
-	type AddSubstackResponse,
 	type GenerateResponse,
 	type JobStatus,
 	type Paper,
 	type PaperOverview,
-	type Source
+	type Source,
+	type PluginOut,
+	type StarterSource
 } from '../../lib/paper/types';
 import {
 	directUpdateFromForm,
@@ -29,6 +32,9 @@ import {
 	type SourceSettings
 } from '../../lib/settings/schemaForm';
 import type { FieldError } from '../../lib/settings/validate';
+import { sourceActions } from '../../lib/server/sourceActions';
+import { readerPath } from '../../lib/paper/routes';
+import { sceneFor } from '../../lib/onboarding/work';
 import type { Actions, PageServerLoad } from '../home/$types';
 
 type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
@@ -53,24 +59,49 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 	} catch (e) {
 		// defaultPaper redirects to /login on 401; that redirect must win.
 		if (isRedirect(e)) throw e;
-		return { paper: null, sources: [], job: null, latest: null, error: messageFor('unavailable') };
+		return {
+			paper: null,
+			sources: [],
+			catalog: [],
+			plugins: [],
+			job: null,
+			latest: null,
+			error: messageFor('unavailable')
+		};
 	}
 
-	const jobId = event.url.searchParams.get('job');
-	const [sources, job, editions] = await Promise.all([
+	// `?build=` is the pour: only the Generate button mints it, and it is what
+	// makes this page's data carry a scene. Plain `?job=` stays a quiet,
+	// bookmarkable job indicator.
+	const jobId = event.url.searchParams.get('build') ?? event.url.searchParams.get('job');
+	const [sources, catalog, plugins, job, editions] = await Promise.all([
 		apiFetch<Source[]>(event, `/v1/profiles/${paper.id}/sources`),
+		apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
+		apiFetch<PluginOut[]>(event, '/v1/plugins'),
 		jobId && /^[\w-]{1,64}$/.test(jobId)
 			? apiFetch<JobStatus>(event, `/v1/jobs/${jobId}`)
 			: Promise.resolve(null),
 		apiFetch<unknown>(event, `/v1/profiles/${paper.id}/editions`)
 	]);
 
+	const latest = editions.ok ? (editionRows(editions.data)[0] ?? null) : null;
+	const building = event.url.searchParams.has('build');
+
 	return {
 		paper,
 		sources: sources.ok ? sources.data : [],
+		// Suggestions are a convenience: without them the field still takes a link.
+		catalog: catalog.ok ? catalog.data : [],
+		// The setup card opens on one; like the catalog, it is a convenience.
+		plugins: plugins.ok ? plugins.data : [],
 		job: job?.ok ? job.data : null,
-		latest: editions.ok ? (editionRows(editions.data)[0] ?? null) : null,
-		error: null
+		latest,
+		error: null,
+		// The same scene as setup: it pours while the worker runs, then opens the
+		// edition it built. Data, not a client flag, so it is server-rendered.
+		reveal: building && job?.ok
+			? sceneFor(job.data.status, sources.ok ? sources.data : null, latest ? readerPath(paper.id, latest.number) : null)
+			: null
 	};
 }
 
@@ -80,7 +111,30 @@ export const load: PageServerLoad = async (event) => {
 	// real page: a reload or a link renders the card server-side, and without
 	// JavaScript the form below still posts and validates.
 	const requested = event.url.searchParams.get('settings');
-	if (!requested) return { ...overview, openSettings: null, settingsError: null };
+	if (!requested) {
+		// `?setup=<plugin_id>` opens the setup card (create mode): the plugin is
+		// read from the catalog the worker wrote, with the same tolerance as the
+		// suggestions — without it the link field still works.
+		const setupId = event.url.searchParams.get('setup');
+		if (!setupId) return { ...overview, openSettings: null, settingsError: null, openSetup: null, setupLink: null };
+		const plugin = overview.plugins.find((entry) => entry.id === setupId);
+		if (!plugin) {
+			return {
+				...overview,
+				openSettings: null,
+				settingsError: null,
+				openSetup: null,
+				setupLink: event.url.searchParams.get('link') ?? ''
+			};
+		}
+		return {
+			...overview,
+			openSettings: null,
+			settingsError: null,
+			openSetup: plugin,
+			setupLink: event.url.searchParams.get('link') ?? ''
+		};
+	}
 
 	const result = await apiFetch<SourceSettings>(
 		event,
@@ -90,7 +144,7 @@ export const load: PageServerLoad = async (event) => {
 		if (result.status === 401) redirect(303, '/login');
 		return { ...overview, openSettings: null, settingsError: messageFor(result.code) };
 	}
-	return { ...overview, openSettings: result.data, settingsError: null };
+	return { ...overview, openSettings: result.data, settingsError: null, openSetup: null, setupLink: null };
 };
 
 export const actions: Actions = {
@@ -152,27 +206,7 @@ export const actions: Actions = {
 		return { action: 'save' as const, saved: true as const, settings: result.data };
 	},
 
-	addSubstack: async (event) => {
-		const form = await event.request.formData();
-		const handle = String(form.get('handle') ?? '').trim();
-		const result = await apiFetch<AddSubstackResponse>(event, '/v1/sources/substack', {
-			method: 'POST',
-			body: { handle_or_url: handle }
-		});
-		if (!result.ok) {
-			if (result.status === 401) redirect(303, '/login');
-			return fail(result.status >= 500 ? 502 : result.status, {
-				action: 'addSubstack' as const,
-				message: messageFor(result.code),
-				handle
-			});
-		}
-		return {
-			action: 'addSubstack' as const,
-			added: result.data.alias,
-			created: result.data.created
-		};
-	},
+	...sourceActions,
 
 	generate: async (event) => {
 		const paper = await defaultPaper(event);
@@ -188,7 +222,8 @@ export const actions: Actions = {
 				message: messageFor(result.code)
 			});
 		}
-		redirect(303, `/sources?job=${encodeURIComponent(String(result.data.job_id))}`);
+		// `build` asks the page for the pour; `job` alone only marks a job in flight.
+		redirect(303, `/sources?build=${encodeURIComponent(String(result.data.job_id))}`);
 	},
 
 	logout: async (event) => {

@@ -171,10 +171,22 @@ async def test_another_reader_sees_nothing_and_cannot_touch_it(
     client.cookies.clear()
     await _reader(client, session)
 
-    assert (await client.get(f"/v1/items/{version_id}/highlights")).json()["items"] == []
+    # An owned mark cannot be created against another reader's private version.
+    refused = await client.post("/v1/highlights", json=_mark(version_id))
+    assert refused.status_code == 404
+    assert (await client.get(f"/v1/items/{version_id}/highlights")).status_code == 404
     patched = await client.patch(f"/v1/highlights/{mark['id']}", json={"note": "x"})
     assert patched.status_code == 404
     assert (await client.delete(f"/v1/highlights/{mark['id']}")).status_code == 404
+
+
+async def test_a_missing_version_cannot_be_marked_or_listed(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    await _reader(client, session)
+    version_id = uuid.uuid4()
+    assert (await client.get(f"/v1/items/{version_id}/highlights")).status_code == 404
+    assert (await client.post("/v1/highlights", json=_mark(version_id))).status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -207,6 +219,56 @@ async def test_the_same_range_twice_is_still_one_mark(
     assert first.status_code == 201
     assert second.status_code == 200
     assert second.json()["id"] == first.json()["id"]
+    listed = await client.get(f"/v1/items/{version_id}/highlights")
+    assert len(listed.json()["items"]) == 1
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\n\t "])
+async def test_a_comment_cannot_be_empty(
+    client: httpx.AsyncClient, session: AsyncSession, blank: str
+) -> None:
+    user_id = await _reader(client, session)
+    version_id = await _version(session, user_id)
+
+    refused = await client.post("/v1/highlights", json=_mark(version_id, note=blank))
+    assert refused.status_code == 422
+
+    mark = (await client.post("/v1/highlights", json=_mark(version_id))).json()
+    refused_edit = await client.patch(f"/v1/highlights/{mark['id']}", json={"note": blank})
+    assert refused_edit.status_code == 422
+    # The mark and its silence survive a refused edit.
+    listed = await client.get(f"/v1/items/{version_id}/highlights")
+    assert listed.json()["items"][0]["note"] is None
+
+
+async def test_a_comment_is_stored_trimmed(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await _reader(client, session)
+    version_id = await _version(session, user_id)
+
+    created = await client.post("/v1/highlights", json=_mark(version_id, note="  ask about this  "))
+
+    assert created.status_code == 201
+    assert created.json()["note"] == "ask about this"
+
+
+async def test_a_second_comment_on_the_same_range_joins_the_first(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await _reader(client, session)
+    version_id = await _version(session, user_id)
+
+    first = await client.post("/v1/highlights", json=_mark(version_id, note="First thought."))
+    second = await client.post("/v1/highlights", json=_mark(version_id, note="Second thought."))
+    repeat = await client.post("/v1/highlights", json=_mark(version_id, note="Second thought."))
+
+    assert first.status_code == 201
+    assert second.status_code == 200
+    assert second.json()["id"] == first.json()["id"]
+    assert second.json()["note"] == "First thought.\n\nSecond thought."
+    # The same words again are not appended twice.
+    assert repeat.json()["note"] == "First thought.\n\nSecond thought."
     listed = await client.get(f"/v1/items/{version_id}/highlights")
     assert len(listed.json()["items"]) == 1
 

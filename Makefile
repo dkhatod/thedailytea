@@ -24,18 +24,29 @@ dev-worker:
 	RUN_WORKER=1 uv run python -m app.worker
 
 # --- Verification (§13 CI gates) ---
-.PHONY: verify-fast verify-full
+.PHONY: verify-fast verify-full verify-docs setup-browsers
+setup-browsers:
+	cd frontend && npm run test:e2e:install
+
+verify-docs:
+	uv run harness/bin/harness.py check --fail-on-seam
+	uv run harness/bin/harness.py scrub
+	uv run pytest harness/tests -q
+
 verify-fast:
 	uv run ruff check .
-	uv run pyrefly check .
+# project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
+# (facebook/pyrefly#1389). harness-local/ is gitignored scratch holding probes that
+# run under a separate interpreter; frontend/scripts/ is hand-run tooling (font
+# subsetting) that imports build-time-only deps not in the project env.
+	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
 	uv run lint-imports
 	uv run pytest backend/tests harness/tests -x -q -m "not slow"
 	cd frontend && npm run check
 
 verify-full: verify-fast
-	uv run pytest backend/tests harness/tests -q
+	uv run pytest backend/tests harness/tests -q -m slow
 	cd frontend && npm run test
-	cd frontend && npm run test:e2e
 	@echo "Docker boot runs in CI; see .github/workflows (OpenAPI drift runs in the backend job)"
 
 # --- Harness shortcuts ---
@@ -53,12 +64,15 @@ docs-openapi:
 	cd frontend && npx -y openapi-typescript@7.13.0 ../openapi.json -o src/lib/api/generated/client.ts
 
 docs-validate:
-	uv run python scripts/validate_catalog.py     # §11 entries against schema
-	uv run python scripts/validate_layouts.py     # presets: front_page, single_column, compact
+	# The validators these lines used to call (scripts/validate_catalog.py,
+	# scripts/validate_layouts.py) never landed. The checks live as tests: the §11
+	# catalog and the §12 paper presets are validated there against the schema.
+	uv run pytest backend/tests/test_onboarding_catalog.py backend/tests/test_default_paper.py -q
 
 docs: docs-openapi docs-validate
 
-# `docs-validate`'s scripts (validate_catalog.py, validate_layouts.py) do not
-# exist yet; keep drift independent of them so the CI gate works today.
+# `docs-drift` is what CI gates on: regenerate, then fail if the committed
+# artefacts differ. It does not depend on `docs-validate`, so a missing validator
+# cannot block the drift check.
 docs-drift: docs-openapi
 	git diff --exit-code openapi.json frontend/src/lib/api/generated

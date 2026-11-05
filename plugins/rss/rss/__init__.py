@@ -2,7 +2,7 @@
 
 Reads one feed URL (`config["url"]`) through `ctx.http` and returns one
 `article@1` item per entry. Substack publications have their own plugin
-(`substack`, docs/adr/0027), which shares this parser.
+(`substack`, docs/adr/0043), which shares this parser.
 
 Two optional config keys customize extraction per source (docs/adr/0013),
 both defaulting to today's behavior: `full_text` (default `true`) — pull the

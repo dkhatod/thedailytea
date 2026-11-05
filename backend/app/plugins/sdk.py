@@ -7,8 +7,9 @@ here is a boundary violation (AGENTS.md invariant, enforced by import-linter).
 Two rules shape this file:
 
 1. **No database handle anywhere in the types.** `FetchContext` exposes
-   exactly `http`, `state`, `log`, `now`. `backend/tests/test_plugins_sdk.py`
-   asserts the member set, so adding a fifth member fails the suite.
+   exactly `http`, `render`, `state`, `log`, `now`. `backend/tests/test_plugins_sdk.py`
+   asserts the member set, so adding a member without the ADR fails the
+   suite (ADR-0036 added `render`).
 2. **No imports from other app layers.** The import-linter contract
    "Plugins import only the plugin SDK" forbids `app.plugins` from importing
    `app.config`, `app.db`, services, repositories and the rest. This module
@@ -17,7 +18,7 @@ Two rules shape this file:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol, TypedDict
@@ -25,9 +26,10 @@ from typing import Literal, Protocol, TypedDict
 import httpx
 
 # The SDK contract version this package implements. A manifest's `sdk` range
-# is checked against it at load time (step 6). 1.1: `app.plugins.feedparse`
-# (shared feed parsing) joined the SDK, additively (docs/adr/0027).
-SDK_VERSION = "1.1.0"
+# is checked against it at load time (step 6). 1.1.0: `render` member added
+# (ADR-0036); the `>=1.0,<2.0` range still matches. 1.2.0: `app.plugins.feedparse`
+# (shared feed parsing) joined the SDK, additively (docs/adr/0043).
+SDK_VERSION = "1.2.0"
 
 # §6: the closed set of typed errors every ingest records.
 FailureKind = Literal[
@@ -95,6 +97,19 @@ class Item(TypedDict):
 FetchResult = list[Item] | TypedFailure
 
 
+@dataclass(frozen=True)
+class RenderedPage:
+    """The result of a stealth render (ADR-0036). No network access here.
+
+    `html` is the fully rendered document; parsing is the plugin's job
+    (stdlib, or the same plain conversion the feed path uses).
+    """
+
+    html: str
+    final_url: str
+    status: int
+
+
 class FetchContext(Protocol):
     """What a plugin sees at fetch time (§2). No database access.
 
@@ -103,6 +118,7 @@ class FetchContext(Protocol):
     """
 
     http: httpx.AsyncClient  # the shared fetch layer; the only route to the network
+    render: Callable[[str], Awaitable[RenderedPage]]  # stealth render; worker-only (ADR-0036)
     state: Mapping[str, object]  # per-source values persisted between runs (ETag, cursor)
     log: Callable[..., None]  # (level, message, ...) — structured, host-side
     now: Callable[[], datetime]  # injectable clock
@@ -118,6 +134,5 @@ class PluginManifest:
     sdk: str  # version range the plugin targets, e.g. ">=1.0,<2.0"
     produces: tuple[str, ...]  # "type@schema_version" pairs
     data_class: Literal["public", "personal"] = "public"  # reserved
-    capabilities: tuple[str, ...] = ()  # e.g. "llm", "browser"; reserved
     timeout_s: int = 30  # capped by the instance; reserved
     config_schema: dict[str, object] | None = None  # parsed config.schema.json, if present

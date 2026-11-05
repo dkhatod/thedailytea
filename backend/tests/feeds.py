@@ -39,7 +39,7 @@ def feed(*posts: tuple[str, str], generator: str | None = None) -> bytes:
 
     Every post carries `content:encoded`: full content only (ADR-0010), so a
     description-only entry is not an item. `generator="Substack"` makes it a
-    feed the `substack` plugin filters for paid posts (ADR-0027).
+    feed the `substack` plugin filters for paid posts (ADR-0043).
     """
     channel_generator = f"<generator>{generator}</generator>" if generator else ""
     items = "".join(

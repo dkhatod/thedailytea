@@ -1,0 +1,295 @@
+"""The plan a solved walk produces: numbering, pointers, contract, `place`, `solve`.
+
+The walk (`walk.py`) fills the paper; this module reads what it printed and
+turns it into a `LayoutPlan`: a story's parts are numbered, jump pointers are
+hung, a cut tail is marked, and the winner is refused if it breaks the page
+contract. `place` lays one explicit column-span assignment out; `solve` scores
+the candidate set and keeps the best (docs/composer-design.md §5).
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Sequence
+from dataclasses import replace
+
+from app.composition.arrange import (
+    LayoutPlan,
+    Section,
+    candidates,
+    honours_roles,
+    score,
+)
+from app.composition.measure import Measurer
+from app.composition.page_contract import (
+    MASTHEAD_ROWS,
+    PageContractError,
+    PageSnapshot,
+    PlacementRow,
+    check,
+)
+from app.composition.sheet import (
+    Cursor,
+    PageGeometry,
+    Paper,
+    Placement,
+)
+from app.composition.typography import TypeSpec
+from app.composition.walk import Walk, _fit_section
+
+__all__ = ["place", "solve"]
+
+
+def _number_parts(
+    placements: Sequence[Placement],
+    stopped: set[tuple[uuid.UUID, str]],
+) -> tuple[Placement, ...]:
+    """Number a story's parts, hang the jump pointers, and mark a cut tail.
+
+    Done once, after the whole paper is solved, because the number of parts is
+    only known then. Parts are numbered per *placement*, not per item: a brief on
+    the front page and the full story it points at are two units of the same
+    item, and neither continues the other.
+    """
+
+    def unit_key(placement: Placement) -> tuple[uuid.UUID, str]:
+        return (placement.item_version_id, placement.block_key)
+
+    totals: dict[tuple[uuid.UUID, str], int] = {}
+    for placement in placements:
+        totals[unit_key(placement)] = totals.get(unit_key(placement), 0) + 1
+    seen: dict[tuple[uuid.UUID, str], int] = {}
+    numbered: list[Placement] = []
+    for placement in placements:
+        key = unit_key(placement)
+        position = seen.get(key, 0) + 1
+        seen[key] = position
+        numbered.append(replace(placement, part=position, parts=totals[key]))
+
+    linked: list[Placement] = []
+    for index, placement in enumerate(numbered):
+        following = numbered[index + 1] if index + 1 < len(numbered) else None
+        previous = numbered[index - 1] if index > 0 else None
+        continues = (
+            following.page
+            if following is not None and unit_key(following) == unit_key(placement)
+            else None
+        )
+        continued = (
+            previous.page
+            if previous is not None and unit_key(previous) == unit_key(placement)
+            else None
+        )
+        linked.append(
+            replace(placement, continues_on_page=continues, continued_from_page=continued)
+        )
+
+    # A unit whose tail stopped at the ceiling says so on its last part, so the
+    # page prints the cut rather than the story simply ending (page-contract §4).
+    last_of_unit: dict[tuple[uuid.UUID, str], int] = {}
+    for index, placement in enumerate(linked):
+        last_of_unit[unit_key(placement)] = index
+    marked = [
+        replace(placement, display={**placement.display, "truncated": True})
+        if unit_key(placement) in stopped and last_of_unit[unit_key(placement)] == index
+        else placement
+        for index, placement in enumerate(linked)
+    ]
+
+    # A brief on the front page is a pointer: the same item prints in full
+    # later in the paper, so the teaser names that page (docs/page-contract.md
+    # §3). The pointer is not a continuation; the brief is still one part.
+    first_full_page: dict[uuid.UUID, str] = {}
+    for placement in marked:
+        unit = placement.display.get("unit")
+        if unit in ("lead", "story") and placement.item_version_id not in first_full_page:
+            first_full_page[placement.item_version_id] = placement.page
+    pointed: list[Placement] = []
+    for placement in marked:
+        target = first_full_page.get(placement.item_version_id)
+        if (
+            placement.display.get("unit") in ("brief", "rail")
+            and placement.continues_on_page is None
+            and target is not None
+            and target != placement.page
+        ):
+            placement = replace(placement, continues_on_page=target)
+        pointed.append(placement)
+    return tuple(pointed)
+
+
+def _plan(walk: Walk) -> LayoutPlan:
+    return LayoutPlan(
+        placements=_number_parts(walk.placed, walk.stopped),
+        page_count=walk.paper.page_count,
+        dropped=tuple(walk.dropped),
+        cuts=tuple(walk.cuts),
+    )
+
+
+def _enforce_contract(
+    plan: LayoutPlan,
+    *,
+    sections: Sequence[Section],
+    geometry: PageGeometry,
+    type_spec: TypeSpec,
+) -> None:
+    """Refuse a plan that breaks the page contract (docs/page-contract.md).
+
+    The composer does not hope a page is legal: it builds the same snapshot the
+    conformance check reads and raises if any bound is broken. A violation here
+    is a composer bug, not a reader's problem.
+    """
+    rows = [
+        PlacementRow(
+            item=str(placement.item_version_id),
+            section=placement.section_key,
+            block=placement.block_key,
+            page=placement.page,
+            row=placement.row,
+            col=placement.col,
+            span=placement.col_span,
+            rows=placement.row_span,
+            part=placement.part,
+            parts=placement.parts,
+            role=(
+                "tile" if placement.role == "tile" else str(placement.display.get("unit", "story"))
+            ),
+        )
+        for placement in plan.placements
+    ]
+    snapshot = PageSnapshot(
+        rows=tuple(rows),
+        page_count=plan.page_count,
+        rows_per_page=geometry.rows_per_page(type_spec.leading_px),
+        section_pages={section.key: section.pages for section in sections},
+        columns=geometry.columns,
+        content_width_px=geometry.content_width_px,
+        gutter_px=geometry.gutter_px,
+    )
+    errors = tuple(v for v in check(snapshot, type_spec=type_spec) if v.severity == "error")
+    if errors:
+        raise PageContractError(errors)
+
+
+def _first_paper(*, masthead: bool) -> Paper:
+    return Paper(
+        page=Cursor(letter="A", number=1, content_top=MASTHEAD_ROWS if masthead else 0),
+        masthead_rows=MASTHEAD_ROWS if masthead else 0,
+    )
+
+
+def _new_walk(
+    *,
+    masthead: bool,
+    geometry: PageGeometry,
+    type_spec: TypeSpec,
+    measurer: Measurer,
+) -> Walk:
+    return Walk(
+        paper=_first_paper(masthead=masthead),
+        geometry=geometry,
+        spec=type_spec,
+        measurer=measurer,
+    )
+
+
+def place(
+    *,
+    sections: Sequence[Section],
+    geometry: PageGeometry,
+    type_spec: TypeSpec,
+    spans: Sequence[Sequence[int]],
+    masthead: bool = True,
+) -> LayoutPlan:
+    """Lay a paper out for one explicit column-span assignment.
+
+    Kept separate from `solve` so the grid mechanics can be tested directly,
+    without depending on which arrangement the objective happens to prefer.
+    """
+    if len(spans) != len(sections):
+        raise ValueError("one span pattern per section is required")
+    for section, pattern in zip(sections, spans, strict=True):
+        if len(pattern) != len(section.blocks):
+            raise ValueError(f"section {section.key!r}: one span per block is required")
+
+    walk = _new_walk(
+        masthead=masthead,
+        geometry=geometry,
+        type_spec=type_spec,
+        measurer=Measurer(geometry, type_spec),
+    )
+    for index, (section, pattern) in enumerate(zip(sections, spans, strict=True)):
+        walk = _fit_section(walk, section, pattern, opens_paper=index == 0)
+    plan = _plan(walk)
+    _enforce_contract(plan, sections=sections, geometry=geometry, type_spec=type_spec)
+    return plan
+
+
+def solve(
+    *,
+    sections: Sequence[Section],
+    geometry: PageGeometry,
+    type_spec: TypeSpec,
+    masthead: bool = True,
+) -> LayoutPlan:
+    """The best arrangement of the candidate set (docs/composer-design.md §5).
+
+    Each section is walked once per candidate, on the sheet the previous
+    section's winner left. A section's score therefore sees the state its choice
+    really produces, the sheet is carried forward instead of the paper being
+    rebuilt, and every item is measured once for the whole solve (TASK-DK0072).
+    A candidate the contract would refuse cannot be built, not raised: the gate
+    runs once, on the winner.
+
+    Keeping content outranks a prettier page: a candidate that drops items only
+    wins when every candidate drops some. A section sheds to its budget either
+    way (§9), so the term now compares like with like: fewer sheds, better page.
+    """
+    measurer = Measurer(geometry, type_spec)
+    names: list[str] = []
+    walk = _new_walk(
+        masthead=masthead,
+        geometry=geometry,
+        type_spec=type_spec,
+        measurer=measurer,
+    )
+    for index, section in enumerate(sections):
+        if not any(block.items for block in section.blocks):
+            names.append("stack")
+            continue
+        best: tuple[int, int, int] | None = None
+        best_walk: Walk | None = None
+        best_name = "stack"
+        for candidate_index, (name, pattern) in enumerate(candidates(len(section.blocks))):
+            if not honours_roles(section, pattern):
+                # A block authored as a brief or a rail keeps a narrow column: a
+                # rail is something beside a story, not a full-width band.
+                continue
+            trial = _fit_section(walk, section, pattern, opens_paper=index == 0)
+            key = (
+                len(trial.dropped),
+                score(
+                    trial.placed[len(walk.placed) :],
+                    geometry=geometry,
+                    type_spec=type_spec,
+                    shared_page=walk.paper.page.ref if walk.paper.page.committed else None,
+                    shared_bottom=(
+                        walk.paper.page.content_top
+                        + walk.paper.page.band_top
+                        + walk.paper.page.band_height
+                    ),
+                ),
+                candidate_index,
+            )
+            if best is None or key < best:
+                best = key
+                best_walk = trial
+                best_name = name
+        if best_walk is not None:
+            walk = best_walk
+        names.append(best_name)
+
+    plan = replace(_plan(walk), candidate=",".join(names))
+    _enforce_contract(plan, sections=sections, geometry=geometry, type_spec=type_spec)
+    return plan

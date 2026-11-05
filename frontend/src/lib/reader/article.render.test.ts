@@ -73,6 +73,17 @@ describe('the article reader', () => {
 		expect(body.match(/opening/g)?.length).toBeGreaterThan(0);
 	});
 
+	it('offers anchored production comments without turning selected prose into a button', () => {
+		const body = render(ArticleReader, { props: { ...props, anchoredComments: true } }).body;
+		expect(body).toContain('data-annotation-study="false"');
+		// The prose stays a `mark`; only the words inside it carry the control, and
+		// the card names the passage it is about.
+		expect(body).toMatch(/<mark[^>]*data-mark-id="mark-1"[^>]*><span[^>]*>opening<\/span><\/mark>/);
+		expect(body).toContain('aria-label="Open comment"');
+		expect(body).toContain('“opening”');
+		expect(body).toContain('Worth remembering.');
+	});
+
 	it('keeps the source link real and its address out of the body text', () => {
 		const body = render(ArticleReader, { props }).body;
 		expect(body).toContain('href="https://example.com/story"');

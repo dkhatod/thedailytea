@@ -18,11 +18,17 @@
   full history, complementing `scrub`).
 - **Where the full Playwright suite runs.** `make verify-full` is the proof, and
   `harness task update --status READY_FOR_REVIEW` refuses without it, so the
-  suite runs on the machine making the change. PRs therefore run only the cases
-  tagged `@smoke` (one flow per surface) for early signal; the whole
-  CI-eligible suite runs nightly on `main`. The reader, gesture and geometry
-  suites stay local-only: they measure printed-page geometry, which differs
-  between Linux and macOS.
+  full suite runs on the machine making the change. On CI, pushes and PRs run
+  only the cases tagged `@smoke` (one flow per surface, ten today) in the `e2e`
+  job of `verify.yml`, for a fail-fast signal; `nightly.yml` runs the whole
+  CI-eligible suite on `main` every night, and on demand. A nightly failure is a
+  report, not a merge gate.
+- **What "CI-eligible" means.** `frontend/playwright.config.ts` names it: its
+  `testIgnore` list — reader, gestures, page geometry — measures printed-page
+  geometry, which differs between Linux and macOS, so those files stay
+  local-only. Everything else runs in CI. The smoke job's cost is `npm ci`,
+  Chromium, and the `vite build` its webServer runs, not the ten tests: the
+  signal is early, not cheap.
 - **Contract tests for every plugin and ranker.** Plugins must return valid
   items or a typed failure, and must touch the network only via `ctx.http`.
   Rankers must give a reason for every item.

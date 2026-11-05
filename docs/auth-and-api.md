@@ -108,11 +108,13 @@ URLs.
 | Papers | CRUD on `/profiles`, including schedule; `PUT .../layout` validates on save |
 | Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls); `GET /jobs/{id}` (poll; the caller's own jobs, 404 otherwise) |
 | History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts` |
+| Saved reading | `GET /item-versions/{item_version_id}` (exact owned version); `GET /items/{item_id}/latest-version` (explicit latest-saved attachment; ADR-0027). Payload blocks are returned unchanged; foreign/missing targets are 404. `POST /items/search` (read-only JSON search; ADR-0028) pages all owned stored reading, including uncomposed and archived-source items, over deterministic latest versions. Literal keywords match title, current source name, summary and textual body/list blocks; result rows contain metadata only, no total count. |
+| Notebook appearance | `GET/PUT /notebook/prefs` (ADR-0026); authenticated account defaults, no device geometry. GET distinguishes no row from an unavailable service; `PUT ?only_if_unset=true` is atomic, explicit legacy import. |
 | Reader | `GET/PUT /reader/prefs`; `POST /editions/{id}/reads`, `DELETE /editions/{id}/reads/{item_id}`, `GET /editions/{id}/reads`; `GET /items/{item_version_id}/highlights`, `POST /highlights`, `PATCH /highlights/{id}`, `DELETE /highlights/{id}` |
-| Sources | CRUD on `/sources`; `POST /sources/substack` (handle or URL → `rss` source in a paper, ADR-0009); `GET`/`PUT /sources/{id}/settings` (schema-driven config, write-only secrets, ADR-0014); `GET /profiles/{id}/sources`; link to papers with alias, priority, mute; `POST /sources/{id}/fetch`; `GET /sources/{id}/runs` |
-| Catalog and plugins | `GET /plugins` (manifests and config schemas), `GET /catalog`, `GET /presets` |
+| Sources | CRUD on `/sources`; `POST /sources/substack` (handle or URL → `rss` source in a paper, ADR-0009); `POST /sources/feed` (any RSS or Atom link); `POST /sources/plugin` (a plugin source with its config document, schema-validated, secrets refused, defaults applied; verify-on-add like the feed); `GET /plugins` (every loaded plugin from the worker-recorded catalog: id, name, version, config schema, fetch budget — the setup card builds its form from it); `DELETE /sources/{id}` (soft delete); `GET`/`PUT /sources/{id}/settings` (schema-driven config, write-only secrets, ADR-0014); `GET /profiles/{id}/sources`; link to papers with alias, priority, mute; `POST /sources/{id}/fetch`; `GET /sources/{id}/runs` |
+| Catalog and presets | `GET /catalog` (static starter suggestions), `GET /presets` (paper presets) |
 | Sharing | `GET .../export`; `POST /profiles/import` with a `dry_run` flag |
-| Onboarding | `POST /onboarding` |
+| Onboarding | `GET /onboarding/paper` (prepare the paper with its starter sources; idempotent), `POST /onboarding` (build the first edition), `GET /onboarding/catalog` (the static starter suggestions) |
 | Ops | `/healthz`, `/readyz` (unauthenticated); `/v1/admin/*` |
 
 ## 5. SvelteKit side
@@ -121,6 +123,36 @@ Page `load` functions call the API on the internal network through the generated
 client, forwarding the session cookie. A catch-all `/api/*` proxy serves
 browser-initiated calls (strips hop-by-hop headers, caps body size, performs the
 Origin check). The app sets security headers including a strict CSP.
+
+Notebook appearance uses the dedicated SvelteKit `/api/notebook/prefs` route
+(GET/PUT). It forwards the session, browser Origin and public host to the
+internal API, preserves the upstream status, and sends `Cache-Control: private,
+no-store`. The `/notes` server load reads account appearance alongside notes;
+a failed preference response never triggers a default write. Seven closed,
+bounded fields are stored: theme, accent, writing font, size, page width, list
+density and source editor mode. Pane visibility and margin width remain local,
+keyed by the authenticated account id rather than a session token. Ordinary
+appearance edits are serialized per page and use last-accepted-write semantics
+across devices; this is not collaborative field merging. API failure is shown
+separately from note saving, with explicit retry. Legacy browser appearance is
+imported only by a deliberate action and only if the account still has no row.
+
+Saved-source inspection uses the dedicated `/api/item-versions/{id}` and
+`/api/items/{id}/latest-version` SvelteKit proxies. These and annotation CRUD
+forward the authenticated session, mutation Origin and public host through the
+same internal API helper; responses use `Cache-Control: private, no-store`.
+An unavailable annotation list or failed deletion retains its non-success status,
+not a successful empty list/deletion. The notebook offers retry without replacing
+the current writing or silently substituting another source version.
+
+Saved-reading discovery uses the authenticated JSON `POST /api/items/search`
+proxy (ADR-0028), forwarding the session, browser Origin and public host to the
+internal read-only search. Search terms stay out of URLs and appearance storage.
+Non-success and malformed upstream responses remain failures, never empty results.
+Both writing-side Sources and the margin open the same bounded discovery view.
+Preview does not attach; explicit item attachments use the existing kept-material
+API and preserve the writing target and search context. Initial kept loading is
+not an outage; known attached state remains usable while a refresh waits.
 
 ## 6. Instance configuration
 

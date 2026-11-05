@@ -13,16 +13,18 @@ now and painful to retrofit.
 | **User context and decision-model categorization** | `DecisionProvider` and the reserved stage in `docs/composition.md` | An `item_annotations` side table (item version, question, provider, model, answer, probability, confidence, optional profile ID when user-context dependent); a `user_context` field; `labels` in layout feeds |
 | **Summarization for blurb and teaser modules** | A `Summarizer` interface, separate from `DecisionProvider` | A per-item cached summary keyed by item version and provider; the module falls back to first-sentence extraction when no summarizer is configured. The blurb and teaser modules are the first consumers |
 | **Catalogues and moodboards** | A feature module | `collections` and `collection_entries` that pin item versions under the same retention rule; free-form positions live in the *entry*, so the paper layout rule is untouched |
-| **Agent research, discount finder, friend tracker** | Plugins (that is, sources) | New item types (`report`, `offer`, `person_update`) need no migration thanks to the open envelope. Price history comes free, since each price change is a new item version. Browser automation arrives as a plugin with the `browser` capability |
+| **Agent research, discount finder, friend tracker** | Plugins (that is, sources) | New item types (`report`, `offer`, `person_update`) need no migration thanks to the open envelope. Price history comes free, since each price change is a new item version. Browser automation is a **fetch-layer capability** (`ctx.render`, ADR-0036), not a manifest field: the plugin asks for a rendered page and never holds a browser. The `capabilities` manifest field was retired — nothing read it, and a field that reserves a decision you have already made is a lie |
 | **Sharing** | A feature module | A `shares` table pinning an item version, with a token and expiry, and a public read-only route |
 | **Community sources** | Catalog and bundle formats | A catalog loader reading several providers (built-in, local directory, later a remote index). **Code plugins never install from the web**, so the trust model holds |
 | **Models folder and discovery** | `MODELS_DIR` plus `DecisionProvider` | Instance-level, like plugins. Later: suggestions and Hugging Face download |
 
 ## 2. Reserved now (all cheap)
 
-1. Manifest fields `data_class`, `capabilities`, `timeout_s`. `data_class`
-   governs sharing, whether a hosted model may see an item, whether the fetch
-   cache is bypassed, and what export strips.
+1. Manifest fields `data_class` and `timeout_s`. `data_class` governs sharing,
+   whether a hosted model may see an item, whether the fetch cache is bypassed,
+   and what export strips; `timeout_s` is enforced as the fetch budget.
+   `capabilities` was removed: it reserved a decision the fetch layer now owns
+   (`ctx.render`, ADR-0036).
 2. `sources.allow_external_processing` (default false).
 3. `sources.catalog_ref` (nullable), for "update available" and attribution.
 4. **A retention registry** listing every table with a foreign key to
@@ -63,11 +65,12 @@ interface for it now.
   not seams.)
 - **Ranker I/O.** Rankers stay pure and do no I/O in the MVP. Model calls go
   through the reserved `DecisionProvider` stage.
-- **Layout `style` values.** The enum is closed — currently `lead`,
-  `secondary`, `feature`, `list`, `brief-list`, `briefs`, `grid`, `rows`,
-  `compact`, `pointer`, `weather`, `left-out`, `end-marker`. New styles are a
-  core change. Plugin-supplied renderers are the future path, and they are
-  deferred.
+- **Layout `style` values and look names.** Both sets are closed. A block's
+  `style` is a **role**: `lead`, `story`, `brief`, `rail`, `panel`. How a block
+  prints is its **look**: `story`, `brief`, `line`, `row`, `tile`, `agenda`
+  (`docs/looks-and-arrangement-design.md` §5). A new role or a new look is a
+  core change with an ADR and a page-contract unit. Plugin-supplied renderers
+  are the future path, and they are deferred.
 - **Plugin upload from the web.** Plugin code installation stays operator-only
   on the filesystem. The admin UI only enables or disables a loaded plugin.
 - **Page-mode geometry.** Page dimensions, the 12-column grid scoped to a page,

@@ -5,7 +5,7 @@
 (docs/adr/0013): `full_text` (pull the full article body, or a summary only)
 and `include_images` (keep images in the body and as the lead image).
 
-Moved here from the `rss` plugin unchanged (docs/adr/0027) so the `substack`
+Moved here from the `rss` plugin unchanged (docs/adr/0043) so the `substack`
 plugin can share it: plugins may import the SDK, never each other.
 
 Like every SDK module, this imports the standard library and

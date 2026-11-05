@@ -169,6 +169,56 @@ export function withValue(config: Config, field: FormField, raw: string | boolea
 	return next;
 }
 
+/**
+ * The config a **create** form describes, typed from the schema.
+ *
+ * This is the no-JavaScript path and the only path: the form posts one control
+ * per editable schema field, and this reads them back by the field's *kind*
+ * (`checkbox` -> boolean, `number` -> number, else string). Inferring a type
+ * from the submitted text ("digits look like a number") breaks a checkbox and
+ * a string that happens to be numeric, so the schema decides.
+ *
+ * A control that is absent stays absent: the server applies the schema default
+ * (`validate_create`), so the default lives in the schema, not in this form.
+ * Secrets and JSON-only fields are not settable here at all — the server
+ * refuses a secret in a plain config, and a JSON document needs the settings
+ * card's editor.
+ */
+export function configFromForm(
+	schema: JsonSchema,
+	form: FormData,
+	prefix = SETUP_FIELD_PREFIX
+): { config: Config } {
+	let config: Config = {};
+	for (const field of formFields(schema)) {
+		if (field.kind === 'secret' || field.kind === 'json') continue;
+		const name = prefix + field.name;
+		if (field.kind === 'checkbox') {
+			if (form.has(name)) config = withValue(config, field, true);
+			continue;
+		}
+		const value = form.get(name);
+		if (typeof value !== 'string' || value === '') continue;
+		config = withValue(config, field, value);
+	}
+	return { config };
+}
+
+/** The name prefix a create (setup) form uses for its schema controls. */
+export const SETUP_FIELD_PREFIX = 'field.';
+
+/**
+ * The schema's identity field: the first `readOnly` property.
+ *
+ * Creation is the only place an identity is set (docs/adr/0013), so the setup
+ * card owns exactly this one control and renders every other field through
+ * the shared row. Keying off `readOnly` — instead of a hardcoded field name —
+ * is what makes a second configured plugin need no component change.
+ */
+export function identityField(schema: JsonSchema): FormField | undefined {
+	return formFields(schema).find((field) => field.readOnly);
+}
+
 /** Form-field names. Prefixed so a plugin field cannot collide with ours. */
 export const fieldName = (name: string) => `cfg.${name}`;
 export const secretName = (name: string) => `secret.${name}`;

@@ -8,12 +8,15 @@
   this for every ranker in the registry.
 - A ranker does no I/O: it reads its inputs and returns.
 
-`newest_first` and `source_priority` are the two MVP rankers.
+`newest_first`, `soonest_first` and `source_priority` are the MVP rankers.
 `source_priority` orders by source priority descending, then newest.
+`soonest_first` orders by the item's own time axis (an event's start,
+ADR-0037).
 """
 
 from __future__ import annotations
 
+import dataclasses
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -153,11 +156,74 @@ async def test_source_priority_reason_is_rank_priority() -> None:
     assert any(r["code"] == "rank_priority" for r in ranked[0].reasons)
 
 
+# --- soonest_first ----------------------------------------------------------
+
+
+def event_ref(minutes_from_now: int, alias: str = "events") -> ItemRef:
+    """An `event` candidate whose start is `minutes_from_now` away (negative: past)."""
+    starts = NOW + timedelta(minutes=minutes_from_now)
+    return ItemRef(
+        item_id=uuid.uuid4(),
+        item_version_id=uuid.uuid4(),
+        canonical_url=f"https://example.com/event/{minutes_from_now}",
+        published_at=None,
+        first_seen_at=NOW - timedelta(hours=1),
+        source_alias=alias,
+        kind="event",
+        event_at=starts,
+    )
+
+
+async def test_soonest_first_orders_by_the_events_own_start() -> None:
+    later = event_ref(60 * 24 * 5)
+    sooner = event_ref(60)
+    soonest = event_ref(10)
+    ranked = await get_ranker("soonest_first").rank([later, soonest, sooner], ctx())
+    assert [r.item_version_id for r in ranked] == [
+        soonest.item_version_id,
+        sooner.item_version_id,
+        later.item_version_id,
+    ]
+
+
+async def test_soonest_first_keeps_undated_items_after_dated_ones() -> None:
+    # A mixed section stays stable: an item with no time axis cannot claim a
+    # slot ahead of one that names its start.
+    article = ref(5, "a")
+    event = event_ref(60 * 24 * 30)
+    ranked = await get_ranker("soonest_first").rank([article, event], ctx())
+    assert [r.item_version_id for r in ranked] == [
+        event.item_version_id,
+        article.item_version_id,
+    ]
+
+
+async def test_soonest_first_reason_is_rank_soonest_with_the_start() -> None:
+    ranked = await get_ranker("soonest_first").rank([event_ref(60)], ctx())
+    reason = ranked[0].reasons[0]
+    assert reason["code"] == "rank_soonest"
+    assert reason["params"] == {
+        "section": "lead",
+        "starts_at": (NOW + timedelta(minutes=60)).isoformat(),
+    }
+
+
+async def test_newest_first_reads_the_events_own_time_axis() -> None:
+    # The window clock is the time axis, so an event an hour away is "newer"
+    # than one a month away, whatever the fetch order was.
+    soon = event_ref(60)
+    far = event_ref(60 * 24 * 30)
+    soon = dataclasses.replace(soon, first_seen_at=NOW - timedelta(days=9))
+    ranked = await get_ranker("newest_first").rank([far, soon], ctx())
+    assert ranked[0].item_version_id == far.item_version_id
+    assert ranked[1].item_version_id == soon.item_version_id
+
+
 # --- Registry ----------------------------------------------------------------
 
 
 def test_registry_contains_exactly_the_mvp_rankers() -> None:
-    assert set(RANKERS) == {"newest_first", "source_priority"}
+    assert set(RANKERS) == {"newest_first", "soonest_first", "source_priority"}
 
 
 def test_get_ranker_rejects_an_unknown_name() -> None:

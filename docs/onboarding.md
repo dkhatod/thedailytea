@@ -18,34 +18,53 @@ onboarding and settings cannot drift apart. Every step can be skipped.
    requiring preference selection.
 4. **Schedule:** days and local time. The default is weekdays at 07:00.
 
-The welcome screen offers “Skip setup and create my paper” and “Skip to full
-settings.” The first opens a confirmation that previews the starter set; only
-confirmation creates data. The full-settings link leaves onboarding for the
-paper controls.
+The welcome screen opens on the default paper, already made, with the starter
+set already followed. It shows the paper's sources in the same source manager
+as the paper controls (add by starter name, handle or link; status; fetch now;
+remove), then offers "Create my paper" and "Skip to full settings." Only "Create
+my paper" builds the first edition. The full-settings link leaves onboarding for
+the paper controls.
 
 ## 2. Creation
 
-**Creation is one transaction** (`POST /v1/onboarding`, called by SvelteKit
-when the user confirms). `GET /v1/onboarding/catalog` supplies the preview from
-the versioned catalog. Creation does the following:
+Creation has two steps, both idempotent:
 
-1. Creates or reuses the user's first paper with the `front_page` layout.
-2. Links the approved catalog entries as ordinary user-owned RSS sources.
-3. Saves the default weekday 07:00 schedule in the user's timezone.
-4. Sets `users.onboarded_at`.
-5. Queues a compose job that refreshes sources and builds the first edition.
+1. **Prepare the paper** (`GET /v1/onboarding/paper`, called by SvelteKit when
+   the welcome screen opens; a GET that writes, like `GET /v1/profiles/default`).
+   It creates or reuses the user's first paper with the `front_page` layout,
+   saves the default weekday 07:00 schedule in the user's timezone, and follows
+   the approved catalog entries as ordinary user-owned RSS sources. The starter
+   set is followed once, when the paper has never had a source: a source the
+   user removes stays removed, and opening the screen again adds nothing back.
+   `GET /v1/onboarding/catalog` supplies the suggestions for the Add field.
+2. **Build the first edition** (`POST /v1/onboarding`, one transaction, called
+   when the user presses "Create my paper"). It prepares the paper if setup did
+   not, sets `users.onboarded_at`, and queues a compose job that refreshes
+   sources and builds the first edition.
 
 The endpoint serializes retries per user and reuses an active or successful
 onboarding job. A failed job can be retried. Until `onboarded_at` is set, login
-redirects into onboarding. Abandoning the confirmation creates nothing.
+redirects into onboarding. Leaving before pressing "Create my paper" builds no
+edition; the prepared paper and its sources remain.
 
 ## 3. First edition
 
-After creation, the user sees a "preparing your first paper" page that polls
-`GET /v1/jobs/{job_id}`. On success, SvelteKit opens the first edition in the
-reader at `/papers/{profile_id}/editions/{number}`, as ADR-0023 requires. A job
-failure shows a retry action; it does not silently strand the user. Slow or
-failing sources do not prevent the backend from creating an edition.
+After creation, the reader sees the preparing scene: a kettle pours tea into a
+cup on a sheet of paper while the worker builds the edition. The scene is
+server-rendered from the onboarding route's own data (`reveal`), so it is the
+first paint after "Create my paper" — there is no progress card in front of it.
+The page polls `GET /v1/jobs/{job_id}`; SvelteKit opens the first edition in the
+reader at `/papers/{profile_id}/editions/{number}` when the job succeeds, as
+ADR-0023 requires. A job failure shows a retry action; it does not silently
+strand the user. Slow or failing sources do not prevent the backend from
+creating an edition.
+
+The pour follows the work, not a timer. Every source the worker fetches writes a
+`source_runs` row when it starts and finishes, and the scene reads those rows
+through `GET /v1/profiles/{id}/sources`: each finished source lifts the tea a
+notch, and the sheet prints the count (`Fetching 3 of 6 sources`). Composing has
+no honest fraction, so the rule goes indeterminate rather than inventing a
+percentage. Only a finished edition fills the cup.
 
 ## 4. Interests and transparency
 

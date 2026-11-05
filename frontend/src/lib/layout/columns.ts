@@ -23,7 +23,7 @@ export function pageSpan(span: number): string {
 }
 
 /** How many text columns a story of this width is set in (never more than two). */
-export function textColumns(span: number): string {
+export function textColumnClass(span: number): string {
 	return COLUMNS[clamp(span)];
 }
 

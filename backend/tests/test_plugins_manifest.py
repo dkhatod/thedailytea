@@ -45,15 +45,13 @@ def test_valid_manifest_loads_fields(p: Path) -> None:
     assert m.sdk == ">=1.0,<2.0"
     assert m.produces == ("article@1",)
     assert m.data_class == "public"
-    assert m.capabilities == ()
     assert m.timeout_s == 30
 
 
 def test_defaults_are_documented(p: Path) -> None:
-    """§1: data_class, capabilities and timeout_s have the documented defaults."""
+    """§1: data_class and timeout_s have the documented defaults."""
     m = load_manifest(write(p, VALID))
     assert m.data_class == "public"
-    assert m.capabilities == ()
     assert m.timeout_s == 30
 
 
@@ -93,14 +91,14 @@ def test_bad_data_class_is_rejected(p: Path) -> None:
 
 
 def test_sdk_range_must_include_current_sdk(p: Path) -> None:
-    assert SDK_VERSION == "1.1.0"
+    assert SDK_VERSION == "1.2.0"
     for spec, ok in [
         (">=1.0,<2.0", True),
-        (">=1.1.0,<1.2.0", True),
-        (">=1.0.0,<1.1.0", False),  # a plugin pinned below 1.1 is refused
+        (">=1.0.0,<1.3.0", True),
+        (">=1.0.0,<1.2.0", False),  # 1.2.0 (feedparse) is outside
         (">=2.0", False),
         ("<1.0", False),
-        (">=0.9", True),  # no upper bound: 1.1.0 included
+        (">=0.9", True),  # no upper bound: 1.2.0 included
     ]:
         body = VALID.replace('sdk = ">=1.0,<2.0"', f'sdk = "{spec}"')
         if ok:

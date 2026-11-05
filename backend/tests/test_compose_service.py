@@ -577,6 +577,36 @@ async def test_unplaceable_story_is_cut_truthfully_not_as_a_cap(session: AsyncSe
     assert cuts[0]["reasons"][0]["code"] == "cut_unplaceable"
 
 
+async def test_an_item_the_paper_has_no_room_for_is_cut_moved_for_space(
+    session: AsyncSession,
+) -> None:
+    """The ceiling cuts by name: the item did not fit the paper that day."""
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    body = [{"kind": "paragraph", "text": " ".join(["harbour"] * 30)} for _ in range(4)]
+    for index in range(40):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["alpha"],
+            external_id=f"n{index}",
+            title=f"The harbour report, part {index}",
+            url=f"https://a.example/{index}",
+            published_at=NOW - timedelta(minutes=index),
+            payload={"body": body},
+        )
+    edition = await _compose(session, profile)
+    cuts = await _rows(
+        session, "SELECT reasons FROM edition_cuts WHERE edition_id = :id", id=edition
+    )
+    codes = {reason["code"] for row in cuts for reason in row["reasons"]}
+    assert "cut_moved_for_space" in codes
+    pages = await _rows(
+        session, "SELECT page FROM edition_items WHERE edition_id = :id", id=edition
+    )
+    assert len({row["page"] for row in pages}) <= 24
+
+
 async def test_a_short_section_shares_the_sheet_above_it(session: AsyncSession) -> None:
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha", "beta"])
@@ -610,3 +640,124 @@ async def test_a_short_section_shares_the_sheet_above_it(session: AsyncSession) 
         await _rows(session, "SELECT page_count FROM editions WHERE id = :id", id=edition)
     )[0]
     assert edition_row["page_count"] == 1
+
+
+# --- The pool ---------------------------------------------------------------
+
+
+async def test_the_pool_keeps_live_events_and_excludes_over_ones(
+    session: AsyncSession,
+) -> None:
+    """An ended event must not re-surface from an old ingest row: the pool drops
+    event items whose start is past the grace buffer, whatever the ranker would
+    do with them. The rule is the composition layer's and reads the injected
+    clock (ADR-0037), not `now()` in SQL."""
+    from datetime import timedelta as _td
+
+    from app.repositories.editions import EditionReadRepo
+
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    now = datetime.now(tz=UTC)
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="e-over",
+        title="Over event",
+        url="https://a.example/over",
+        published_at=None,
+        item_type="event",
+        payload={"starts_at": (now - _td(hours=24)).isoformat()},
+    )
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="e-live",
+        title="Live event",
+        url="https://a.example/live",
+        published_at=None,
+        item_type="event",
+        payload={"starts_at": (now + _td(hours=3)).isoformat()},
+    )
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a-plain",
+        title="A plain article",
+        url="https://a.example/1",
+        published_at=now - _td(hours=1),
+    )
+    pool = await EditionReadRepo(session).load_pool(
+        profile_id=profile, user_id=user, source_ids=[sources["alpha"]], now=now
+    )
+    titles = {c.title for c in pool}
+    assert titles == {"Live event", "A plain article"}
+    live = next(c for c in pool if c.title == "Live event")
+    # The event carries its own time axis, so the window and the rankers read
+    # the start, not the ingest time.
+    assert live.ref.event_at is not None
+    assert live.ref.clock == live.ref.event_at
+
+
+async def test_a_drifted_event_payload_does_not_break_the_pool(
+    session: AsyncSession,
+) -> None:
+    """A payload that is not a timestamp must not fail the read (the old SQL
+    cast did): the item simply has no time axis."""
+    from app.repositories.editions import EditionReadRepo
+
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    now = datetime.now(tz=UTC)
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="e-drift",
+        title="Drifted event",
+        url="https://a.example/drift",
+        published_at=None,
+        item_type="event",
+        payload={"starts_at": "soon"},
+    )
+    pool = await EditionReadRepo(session).load_pool(
+        profile_id=profile, user_id=user, source_ids=[sources["alpha"]], now=now
+    )
+    assert [c.title for c in pool] == ["Drifted event"]
+    assert pool[0].ref.event_at is None
+
+
+async def test_an_upcoming_event_is_still_selectable_a_week_later(
+    session: AsyncSession,
+) -> None:
+    """The review's finding 2: with an article clock, an upcoming event printed
+    once and then fell out of every window forever. Its own start keeps it
+    eligible until it happens (ADR-0037)."""
+    from app.repositories.editions import EditionReadRepo
+
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    first_seen = datetime.now(tz=UTC) - timedelta(days=7)
+    starts = datetime.now(tz=UTC) + timedelta(days=14)
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="e-upcoming",
+        title="Upcoming event",
+        url="https://a.example/upcoming",
+        published_at=None,
+        item_type="event",
+        payload={"starts_at": starts.isoformat()},
+        created_at=first_seen,
+    )
+    pool = await EditionReadRepo(session).load_pool(
+        profile_id=profile,
+        user_id=user,
+        source_ids=[sources["alpha"]],
+        now=datetime.now(tz=UTC),
+    )
+    assert [c.title for c in pool] == ["Upcoming event"]

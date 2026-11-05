@@ -27,6 +27,10 @@ dependencies = [
   # --- outbound network (§6, §13) --------------------------------------------
   # The plugin SDK's ctx.http is typed against this. Plugins get nothing else.
   "httpx>=0.28,<0.29",
+  # The walled-source door (ADR-0036): imported only by app/fetch/render.py,
+  # reached by plugins as ctx.render. [fetchers] pulls the stealth browser
+  # engine; the browser binaries are installed at image build, not here.
+  "scrapling[fetchers]>=0.5,<1",
   # --- ingestion (§5) --------------------------------------------------------
   # Boilerplate removal: the RSS plugin asks for the article, not the page
   # around it (ads, nav, subscribe appeals). Pinned to a major: extraction
@@ -129,6 +133,8 @@ ignore = [
 # S112 is `try/except: continue` when skipping a malformed JSON file.
 "harness/bin/harness.py" = ["T20", "S112", "S602", "S603", "S607"]
 "scripts/**" = ["T20"]
+# Frontend hand-run scripts (font subsetting) are the same: stdout is the output.
+"frontend/scripts/**" = ["T20"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
@@ -143,8 +149,8 @@ venv = ".venv"
 [tool.pyrefly]
 project-includes = ["backend"]
 # project-excludes is intentionally NOT set here: pyrefly 1.3 silently ignores
-# it from the config file (facebook/pyrefly#1389). The excludes live on the
-# `verify-fast` invocation in the Makefile instead.
+# it from the config file (facebook/pyrefly#1389). The exclude lives on the
+# `verify-fast` invocation in the Makefile and in .github/workflows/verify.yml.
 
 
 [tool.importlinter]

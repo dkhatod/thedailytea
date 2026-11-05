@@ -1,4 +1,4 @@
-"""The `substack` plugin skips paid posts (ADR-0027). No real network.
+"""The `substack` plugin skips paid posts (ADR-0043). No real network.
 
 Two requests per fetch: the feed, then Substack's archive endpoint, which says
 each post's `audience`. Both are served by an `httpx.MockTransport` that

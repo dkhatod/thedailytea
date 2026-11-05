@@ -1434,9 +1434,18 @@ def cmd_task(a) -> int:
         if a.status:
             gate_statuses = CFG.get("verify", {}).get("gate_statuses", ["READY_FOR_REVIEW"])
             if a.status in gate_statuses and not a.skip_verify:
-                key = "full" if a.full else "fast"
-                cmd = CFG.get("verify", {}).get(key, "make verify-fast")
-                print(f"[gate] running {cmd} before setting status={a.status}...", file=sys.stderr)
+                key = "docs" if a.docs_only else "full" if a.full else "fast"
+                cmd = CFG.get("verify", {}).get(key, "" if a.docs_only else "make verify-fast")
+                if not isinstance(cmd, str) or not cmd.strip():
+                    print(
+                        f"[gate] verify.{key} is missing or empty; status NOT changed",
+                        file=sys.stderr,
+                    )
+                    return 1
+                print(
+                    f"[gate] {key}: running {cmd} before setting status={a.status}...",
+                    file=sys.stderr,
+                )
                 # shlex.split, no shell: cmd comes from harness.toml, a config
                 # value, and must never reach a shell.
                 r = subprocess.run(shlex.split(cmd), cwd=ROOT, text=True, capture_output=True)
@@ -1673,10 +1682,14 @@ def main() -> int:
         choices=["NOT_STARTED", "IN_PROGRESS", "BLOCKED", "READY_FOR_REVIEW"],
     )
     tu.add_argument("--skip-verify", action="store_true")
-    tu.add_argument(
+    level = tu.add_mutually_exclusive_group()
+    level.add_argument(
         "--full",
         action="store_true",
         help="run verify.full (make verify-full) in the gate instead of verify.fast",
+    )
+    level.add_argument(
+        "--docs-only", action="store_true", help="run verify.docs for a docs-only task"
     )
     tsp.add_parser("list")
     ts = tsp.add_parser("show")

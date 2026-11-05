@@ -1,4 +1,4 @@
-"""Migration 0012 moves Substack sources to the `substack` plugin (ADR-0027).
+"""Migration 0015 moves Substack sources to the `substack` plugin (ADR-0043).
 
 Runs the migration's own SQL against a real Postgres inside a transaction
 that is rolled back, so the shared test database is left as it was.
@@ -25,12 +25,12 @@ MIGRATION = (
     Path(__file__).resolve().parents[1]
     / "migrations"
     / "versions"
-    / "20261028_0900_0012_substack_plugin.py"
+    / "20261030_0900_0015_substack_plugin.py"
 )
 
 
 def _migration():
-    spec = importlib.util.spec_from_file_location("migration_0012", MIGRATION)
+    spec = importlib.util.spec_from_file_location("migration_0015", MIGRATION)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -45,7 +45,7 @@ async def _source(
         plugin_id=plugin_id,
         name=url,
         config=config,
-        config_hash=config_hash(identity_config(config)),
+        config_hash=config_hash(identity_config(plugin_id, config)),
         tags=tags,
     )
     return source_id

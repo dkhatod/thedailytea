@@ -1,4 +1,4 @@
-"""Substack plugin — first-party, operator-trusted (docs/plugins.md, docs/adr/0027).
+"""Substack plugin — first-party, operator-trusted (docs/plugins.md, docs/adr/0043).
 
 Reads one publication's RSS feed (`config["url"]`, `https://<host>/feed`)
 through `ctx.http` and returns one `article@1` item per post, parsed by the

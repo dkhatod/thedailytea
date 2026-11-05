@@ -7,12 +7,15 @@ from typing import Any
 import pytest
 
 from app.core.sources.settings import (
+    InvalidConfigError,
     InvalidSettingsError,
     apply_update,
     read_only_fields,
     secret_fields,
     secret_status,
     validate_config,
+    validate_create,
+    with_defaults,
 )
 
 SCHEMA: dict[str, Any] = {
@@ -132,3 +135,55 @@ def test_errors_never_carry_the_offending_value() -> None:
 
 def test_validate_config_on_a_valid_document_is_empty() -> None:
     assert validate_config(SCHEMA, {"url": "u", "token": "t"}) == []
+
+
+# --- Creation: the second door into the `sources` table ---------------------
+
+
+def create_codes(e: pytest.ExceptionInfo[InvalidConfigError]) -> list[tuple[str, str]]:
+    return [(err["field"], err["code"]) for err in e.value.errors]
+
+
+def test_creation_refuses_a_secret_in_the_plain_config() -> None:
+    """The same guard an edit has: a `secret` field never reaches the plain
+    `config` column, where it would be stored unencrypted (ADR-0014)."""
+    with pytest.raises(InvalidConfigError) as e:
+        validate_create(SCHEMA, {"url": "u", "token": "leaked"})
+    assert create_codes(e) == [("token", "secret_in_config")]
+
+
+def test_creation_fills_in_the_schema_defaults() -> None:
+    """A stored config is explicit: the default lives in the schema, so the
+    settings card shows a real value and the plugin needs no second copy."""
+    schema = {
+        "type": "object",
+        "properties": {
+            "city": {"type": "string", "readOnly": True},
+            "window": {"type": "string", "enum": ["all", "today"], "default": "all"},
+            "limit": {"type": "integer", "default": 50},
+        },
+    }
+    assert validate_create(schema, {"city": "blacksburg"}) == {
+        "city": "blacksburg",
+        "window": "all",
+        "limit": 50,
+    }
+
+
+def test_creation_still_validates_after_the_defaults() -> None:
+    with pytest.raises(InvalidConfigError) as e:
+        validate_create(SCHEMA, {"url": "u", "full_text": "yes"})
+    assert create_codes(e) == [("full_text", "type"), ("token", "required")]
+
+
+def test_creation_cannot_escape_the_schema_with_an_extra_key() -> None:
+    schema = {**SCHEMA, "required": ["url"]}
+    with pytest.raises(InvalidConfigError) as e:
+        validate_create(schema, {"url": "u", "extra": 1})
+    assert create_codes(e) == [("extra", "additionalProperties")]
+
+
+def test_with_defaults_never_overwrites_a_given_value() -> None:
+    schema = {"type": "object", "properties": {"limit": {"type": "integer", "default": 50}}}
+    assert with_defaults(schema, {"limit": 10}) == {"limit": 10}
+    assert with_defaults(schema, {}) == {"limit": 50}

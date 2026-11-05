@@ -332,7 +332,7 @@ async def test_changed_setting_affects_only_the_next_fetch(
     assert all("body" not in row["payload"] for row in new)
 
 
-# --- Substack paid posts (ADR-0027) ---------------------------------------------
+# --- Substack paid posts (ADR-0043) ---------------------------------------------
 
 
 async def test_paid_substack_posts_are_skipped_until_the_source_includes_them(

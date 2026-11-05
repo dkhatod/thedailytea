@@ -39,6 +39,21 @@ class InvalidSettingsError(AppError):
         self.errors = errors
 
 
+class InvalidConfigError(AppError):
+    """A source-creation config the plugin's schema refuses.
+
+    Creation is where read-only identity fields (a city, an address) are set,
+    so the same `{field, code}` list travels back to the form that typed it.
+    """
+
+    code = "invalid_config"
+    http_status = 422
+
+    def __init__(self, errors: list[dict[str, str]]) -> None:
+        super().__init__("the source settings are not valid")
+        self.errors = errors
+
+
 def _properties(schema: dict[str, Any]) -> dict[str, Any]:
     properties = schema.get("properties", {})
     return properties if isinstance(properties, dict) else {}
@@ -89,6 +104,48 @@ def validate_config(schema: dict[str, Any], document: dict[str, Any]) -> list[di
         {"field": _field(e), "code": str(e.validator)} for e in validator.iter_errors(document)
     ]
     return sorted(errors, key=lambda e: (e["field"], e["code"]))
+
+
+def with_defaults(schema: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]:
+    """`document` with each absent property's declared default filled in.
+
+    Creation goes through this so a stored config is **explicit**: the default
+    lives in the schema (one home), the settings card shows a real value, and
+    the plugin's own fallback is only for rows written before this rule.
+    """
+    result = dict(document)
+    for name, prop in _properties(schema).items():
+        if name in result or not isinstance(prop, dict) or "default" not in prop:
+            continue
+        result[name] = prop["default"]
+    return result
+
+
+def validate_create(schema: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]:
+    """The config to store for a **new** source, or `InvalidConfigError`.
+
+    Creation is the second door into the `sources` table and it carries the
+    same guards as an edit (`apply_update`), because a door that skips a guard
+    is the bug class:
+
+    - a `"secret": true` field never reaches the plain `config` column — it
+      would be stored unencrypted (docs/adr/0014);
+    - an absent field takes its schema default, so defaults have one home;
+    - the document must satisfy the schema, read-only identity fields included
+      (creation is where they are set).
+    """
+    errors = [
+        {"field": name, "code": "secret_in_config"}
+        for name in sorted(document)
+        if name in secret_fields(schema)
+    ]
+    if errors:
+        raise InvalidConfigError(errors)
+    config = with_defaults(schema, document)
+    errors = validate_config(schema, config)
+    if errors:
+        raise InvalidConfigError(errors)
+    return config
 
 
 def apply_update(

@@ -38,7 +38,10 @@ Principles, in priority order when they conflict:
    the composer and frozen into the edition. The reader never re-paginates, so
    an edition composed last month renders exactly as it did.
 4. **User-configured.** Sources, schedule and layout are user-owned. Layout and
-   source definitions are shareable JSON.
+   source definitions are shareable JSON. Every decision the composer makes —
+   length, density, freshness, filler, arrangement — is a setting with a default
+   that needs no setup, so a reader can tune the paper without configuring it
+   first.
 5. **Fail small.** A failing source degrades its own slot. It never fails a
    run, an edition, or another user.
 6. **Self-hostable, no lock-in.** Plain Postgres, our own auth, no required
@@ -70,8 +73,9 @@ Principles, in priority order when they conflict:
 | **Operator** | Whoever runs the instance. Has filesystem access and installs plugins. Distinct from the in-app **admin** role. |
 | **Worker** | The background process. Runs the scheduler, ingest jobs, compose jobs, retention, account deletion, and later inference. Has no HTTP surface. The only place plugin code runs. |
 
-Reserved terms (Jev, Clef, `data_class`, `capabilities`) are defined in
-`docs/composition.md` and `docs/extension-seams.md`.
+Reserved terms (Jev, Clef, `data_class`) are defined in `docs/composition.md`
+and `docs/extension-seams.md`. `capabilities` was retired (ADR-0036): the
+browser is a fetch-layer capability, not a manifest field.
 
 ## 3. Scope
 
@@ -181,8 +185,11 @@ repository module per aggregate, split into Read and Write classes.
 its plugin and appends item versions to the pool. A compose job applies each
 section's rules to the pool, then paginates the selected items onto pages and
 resolves pointer modules, and writes an immutable edition with decision
-records. **The reading UI only ever reads editions**, never the pool, so
-retention and pool changes cannot alter history.
+records. **The newspaper reading UI only ever reads editions**, never the
+pool, so retention and pool changes cannot alter history. Notebook source
+inspection is separate (ADR-0027): it can recover the owned immutable version a
+kept mark names, or explicitly inspect an attachment's latest saved version.
+Neither operation recomposes a newspaper or changes a frozen edition.
 
 ## 6. Doc map
 

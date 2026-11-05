@@ -184,3 +184,48 @@ def test_advisory_mode_never_fails(harness_repo: Path) -> None:
     r = _run(harness_repo, "check")
     assert r.returncode == 0
     assert "seam touches detected" in r.stderr
+
+
+@pytest.mark.parametrize("configured", [None, "", "false", "true"])
+def test_docs_gate_selection_and_failure_preserves_status(
+    harness_repo: Path, configured: str | None
+) -> None:
+    tid = _make_task(harness_repo)
+    config = harness_repo / "harness/harness.toml"
+    text = config.read_text()
+    text = text.replace('docs          = "make verify-docs"\n', "")
+    if configured is not None:
+        text = text.replace("[verify]", f'[verify]\ndocs = "{configured}"')
+    config.write_text(text)
+    task = next(harness_repo.glob("harness/tasks/active/TASK-0001-*.md"))
+    before = task.read_text()
+    result = _run(
+        harness_repo, "task", "update", tid, "--status", "READY_FOR_REVIEW", "--docs-only"
+    )
+    if configured == "true":
+        assert result.returncode == 0
+        assert "docs" in result.stderr and "true" in result.stderr
+        assert "status: READY_FOR_REVIEW" in task.read_text()
+    else:
+        assert result.returncode != 0
+        assert task.read_text() == before
+        assert "docs" in result.stderr.lower()
+
+
+def test_docs_and_full_are_mutually_exclusive(harness_repo: Path) -> None:
+    result = subprocess.run(
+        [
+            sys.executable,
+            "harness/bin/harness.py",
+            "task",
+            "update",
+            "TASK-0001",
+            "--full",
+            "--docs-only",
+        ],
+        cwd=harness_repo,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    assert "not allowed" in result.stderr

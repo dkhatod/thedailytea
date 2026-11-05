@@ -16,8 +16,7 @@ version = "1.0.0"
 sdk = ">=1.0,<2.0"            # contract version it targets
 produces = ["article@1"]      # item types + schema versions
 data_class = "public"         # "public" | "personal"          (reserved)
-capabilities = []             # e.g. "llm", "browser"; default none (reserved)
-timeout_s = 30                # capped by the instance        (reserved)
+timeout_s = 30                # the fetch budget, enforced by the host
 
 [config]                       # JSON Schema: validates JSON config and drives the settings UI
 schema = "config.schema.json"  # fields may be marked "secret": true or "personal": true
@@ -40,6 +39,13 @@ One function, `async fetch(ctx, config) -> FetchResult`. A result is a list of
 items or a typed failure. `ctx` provides:
 
 - `ctx.http`: the shared fetch client.
+- `ctx.render(url)`: a stealth render of a walled page (ADR-0036). Returns
+  `RenderedPage {html, final_url, status}`. Worker-only; one call is one
+  browser launch (a cold render of the walled target measures ~20s with
+  subresources off, ADR-0036), so use it for sources `ctx.http` cannot reach
+  and keep it out of hot paths. The host gives it the plugin's `timeout_s`
+  as the budget; the entry-point SSRF guard is the caller's URL only, not
+  every redirect.
 - `ctx.state`: a small per-source value persisted between runs (ETag, cursor,
   last-seen ID), so fetches are incremental.
 - `ctx.log` and `ctx.now`.
@@ -47,9 +53,9 @@ items or a typed failure. `ctx` provides:
 Plugins have **no database access**.
 
 The SDK is `app.plugins.sdk` (the types above) plus `app.plugins.feedparse`
-(SDK 1.1): shared RSS / Atom parsing — `parse_feed`, the body-block
+(SDK 1.2): shared RSS / Atom parsing — `parse_feed`, the body-block
 converter, and `http_failure` for feed status codes. Plugins import the SDK,
-never each other, so code two plugins need lives here (docs/adr/0027).
+never each other, so code two plugins need lives here (docs/adr/0043).
 
 **First-party plugins.**
 
@@ -57,7 +63,7 @@ never each other, so code two plugins need lives here (docs/adr/0027).
 - `substack` — a Substack publication's feed. Unless the source sets
   `include_paid`, it skips posts Substack's archive endpoint
   (`/api/v1/archive`) marks as paid-only, and fails the run rather than
-  guess when the archive can't be read (docs/adr/0027).
+  guess when the archive can't be read (docs/adr/0043).
 
 ## 3. Items
 
@@ -69,6 +75,14 @@ First-party types (`article`, `release`, `status_event`) are a typed
 discriminated union in the OpenAPI schema. Unknown types, such as a type from a
 dropped-in plugin, render through the generic fallback, so plugin types need no
 frontend rebuild.
+
+**An item may carry its own time axis.** A type names the payload key that
+holds it (`app.composition.itemtime`; today only `event` → `payload.starts_at`).
+The composer then ages that item by when it *happens*, not by when it was first
+fetched: an event three weeks out stays inside every section window until it
+starts, and a `soonest_first` section orders upcoming events by their start
+(ADR-0037). A value that is not a timezone-aware ISO 8601 string is ignored, so
+a drifted payload never breaks the pool.
 
 **`length_hint`** is `{ kind: "words" | "duration", value: number }`. Plugins
 populate it when the source provides the data — word count for text, duration
@@ -123,6 +137,33 @@ validation errors never echo a value. Ingest decrypts them into the config
 of the plugin that declared them (docs/adr/0014). Export strips them. Declarative sources
 ("this RSS feed", "this CSS selector on this page") are just config for
 first-party plugins. Users never submit code.
+
+### 4.1 Adding a configured source
+
+`POST /v1/sources/plugin` takes a plugin ID, a config document and a name.
+Creation carries the same guards as an edit (`validate_create`): a
+`"secret": true` field is refused in the plain config (it belongs in the
+encrypted column), absent fields take their schema default, and the document
+must satisfy `config.schema.json` before any row is written. An unknown plugin
+is `404 plugin_unknown`.
+
+With `verify` (the default) the request queues one worker fetch and waits up to
+the plugin's own `timeout_s` (plus margin, capped): a first fetch that fails
+removes the source and the request is refused with a typed reason — the same
+guarantee as adding a feed. A **configured plugin's first fetch may hold
+nothing**: an events listing on a quiet day is a normal answer, so an empty
+result keeps the source (a feed that holds no print-ready article is still
+refused).
+
+Read-only identity fields (an all_events city slug) can only be set there: the
+settings card shows them read-only, so creating the source is the only place
+they can be set. The setup card takes the identity from the schema's first
+`readOnly` property, so a second configured plugin needs no frontend change.
+`all_events` is the first configured plugin: one source per city, rendered
+through `ctx.render` (ADR-0036).
+
+The catalog the client builds that form from is `GET /v1/plugins`: every loaded
+plugin with its name, version, config schema and `timeout_s`.
 
 ## 5. Shared fetch layer
 

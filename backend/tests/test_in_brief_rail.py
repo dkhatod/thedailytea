@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import uuid
 from itertools import pairwise
@@ -38,8 +39,12 @@ def _article(title: str, words: int) -> BlockItem:
 
 
 def _front(lead_words: int = 60, count: int = 3, style: str | None = "lead") -> Section:
+    # No page budget: these tests are about where the rail prints, not about how
+    # many pages the section may spend (that rule has its own tests in
+    # test_layout_pages.py).
     return Section(
         key="front",
+        pages=None,
         blocks=(
             Block(key="lead", style=style, items=(_article("The morning report", lead_words),)),
             Block(
@@ -88,6 +93,23 @@ def test_a_brief_below_another_band_still_names_its_group() -> None:
     lead, first, *_ = plan.placements
     assert first.display.get("label") == "In Brief"
     assert first.row == lead.row + lead.row_span + SHARED_LABEL_ROWS
+
+
+def test_a_brief_rail_over_budget_is_cut_for_space() -> None:
+    """A one-page front keeps the lead and as many briefs as the page holds."""
+    front = dataclasses.replace(_front(count=9), pages=1)
+    plan = place(
+        sections=[front], geometry=PageGeometry(), type_spec=TypeSpec(), spans=[[8, 4]]
+    )
+
+    rail = [p for p in plan.placements if p.block_key == "rail"]
+    assert rail, "the rail prints what the page holds"
+    assert len(rail) < 9, "the rest of the rail needs a page the section does not have"
+    assert len({p.page for p in plan.placements}) == 1
+    shed = [cut for cut in plan.cuts if cut.params.get("reason") == "budget"]
+    assert len(shed) == 9 - len(rail)
+    assert all(cut.params.get("block") == "rail" for cut in shed)
+    assert len(plan.dropped) == len(shed)
 
 
 def test_a_four_line_brief_reserves_compact_pixels_not_four_body_rows() -> None:

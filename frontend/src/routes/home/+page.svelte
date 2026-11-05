@@ -4,8 +4,7 @@
 	import { onDestroy, onMount, tick } from 'svelte';
 		import { greeting, todayCounts } from './summary';
 	import { readEditionView, VIEW_STORAGE_PREFIX } from '../../lib/paper/editionViews';
-	import '@fontsource/playfair-display/600.css';
-	import '@fontsource/playfair-display/800.css';
+	// Playfair Display is declared in src/lib/fonts/fonts.css (subset).
 	import { homeWeather } from '../../lib/weather/context';
 	import WeatherBackdrop from '../../lib/weather/WeatherBackdrop.svelte';
 	import { readerPath } from '../../lib/paper/routes';

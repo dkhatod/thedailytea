@@ -27,7 +27,6 @@ import uuid
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import cast
-from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,6 +52,7 @@ from app.composition.pipeline import (
     select,
 )
 from app.core.papers import DEFAULT_WINDOW
+from app.core.schedule import parse_timezone
 from app.rankers import RankContext, get_ranker
 from app.repositories.editions import (
     EditionReadRepo,
@@ -64,7 +64,7 @@ from app.repositories.editions import (
 
 logger = logging.getLogger("app.services.compose")
 
-COMPOSER_VERSION = "6"
+COMPOSER_VERSION = "7"
 
 # Global per-edition ceiling (docs/composition.md §2 step 7): editions stay
 # finite. Sections without a cap show everything eligible, up to this.
@@ -93,45 +93,15 @@ def _image_url(value: object) -> str | None:
     return _text_or_none(value.get("url"))
 
 
-def compute_next_compose_at(schedule: dict, now: datetime) -> datetime | None:
-    """The next slot of a stored schedule, in the owner's timezone.
+def _local_date(now: datetime, schedule: dict) -> date:
+    """The edition's `local_date`: the owner's calendar day, UTC on failure.
 
-    One function owns the computation (rule L): the composer and any future
-    scheduler both call it. A bad timezone, a corrupt schedule or a slot that
-    does not exist (DST gap) returns `None` — the caller records why and moves
-    on. One bad paper must not stop every other paper's editions (principle 4:
-    fail small).
+    The schedule contract (parsing, DST rules, slot math) is
+    `app.core.schedule` (rule L); here only the calendar day is needed.
     """
     try:
-        days = {int(d) for d in schedule["days"]}
-        if not 1 <= len(days) <= 7 or not days <= set(range(1, 8)):
-            raise ValueError(f"bad days: {sorted(days)}")
-        hour, minute = (int(p) for p in str(schedule["time"]).split(":"))
-        if not (0 <= hour <= 23 and 0 <= minute <= 59):
-            raise ValueError(f"bad time: {schedule['time']!r}")
-        tz = ZoneInfo(str(schedule["timezone"]))
-    except Exception:
-        logger.warning("next_compose_at: skipping malformed schedule %r", schedule)
-        return None
-
-    # Seven look-ahead days always contain a slot: `days` has 1-7 entries.
-    for offset in range(7):
-        local_day = (now + timedelta(days=offset)).astimezone(tz).date()
-        if local_day.isoweekday() not in days:
-            continue
-        slot = datetime.combine(local_day, datetime.min.time(), tzinfo=tz).replace(
-            hour=hour, minute=minute
-        )
-        if slot > now:
-            return slot
-    return None
-
-
-def _local_date(now: datetime, schedule: dict) -> date:
-    """The edition's `local_date`: the owner's calendar day, UTC on failure."""
-    try:
-        tz = ZoneInfo(str(schedule["timezone"]))
-    except Exception:
+        tz = parse_timezone(schedule["timezone"])
+    except (KeyError, ValueError):
         return now.astimezone(UTC).date()
     return now.astimezone(tz).date()
 
@@ -154,6 +124,7 @@ class ComposeService:
             profile_id=profile_id,
             user_id=user_id,
             source_ids=[s.source_id for s in sources],
+            now=now,
         )
         seen_ids, seen_urls = await self._reads.load_seen(profile_id=profile_id, user_id=user_id)
         source_priorities = {s.alias: s.priority for s in sources}
@@ -242,6 +213,12 @@ class ComposeService:
             reasons_by_version = {r.item_version_id: r.reasons for r in ranked}
             by_version = {ref.item_version_id: ref for ref in candidates}
             ordered = [by_version[r.item_version_id] for r in ranked]
+            # A cut names the *item*, not the version, and a cut can outnumber
+            # the pool: index the ranked list once instead of scanning it per
+            # cut. First-wins keeps the old scan's first-match semantics.
+            first_by_item: dict[uuid.UUID, ItemRef] = {}
+            for ref in ordered:
+                first_by_item.setdefault(ref.item_id, ref)
 
             if included_total >= MAX_ITEMS_PER_EDITION:
                 selection = select(
@@ -266,10 +243,8 @@ class ComposeService:
 
             for cut in selection.cuts:
                 # `cut.item_id` is the *item* (not version) id: find the
-                # candidate whose ref matches, then its version id. Look up in
-                # the full pool, not `matched`: a duplicate's twin may come
-                # from a source this section does not feed on.
-                matched_ref = next((r for r in ordered if r.item_id == cut.item_id), None)
+                # candidate whose ref matches, then its version id.
+                matched_ref = first_by_item.get(cut.item_id)
                 if matched_ref is None:
                     raise ValueError(
                         f"section {key!r}: cut item {cut.item_id} missing from ranked candidates"
@@ -410,17 +385,23 @@ class ComposeService:
 
         cut_rows = [row for row in cut_rows if not spurious_claim(row)]
         # A geometry failure is not a section cap. The item stays unseen so a
-        # later edition can try again with a different page plan.
-        for version_id in plan.dropped:
-            ref, section_key, _ = pending_by_version[version_id]
+        # later edition can try again with a different page plan. The plan says
+        # *why* it did not print: `cut_moved_for_space` when the paper had no
+        # room for it, `cut_unplaceable` when no page could hold its block
+        # (ADR-0016). A partial cut means the item printed and its tail did not;
+        # the page carries the foot line, so it is not on the Left out page.
+        for cut in plan.cuts:
+            if cut.params.get("partial"):
+                continue
+            ref, section_key, _ = pending_by_version[cut.item_version_id]
             claimed.pop(ref.item_id, None)
             cut_rows.append(
                 self._cut_row(
                     edition_id=edition_id,
                     user_id=user_id,
                     section_key=section_key,
-                    cand=cand_by_version[version_id],
-                    reasons=(_reason(CutReason.UNPLACEABLE, section=section_key),),
+                    cand=cand_by_version[cut.item_version_id],
+                    reasons=(_reason(CutReason(cut.code), **cut.params),),
                 )
             )
 

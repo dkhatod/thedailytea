@@ -1,11 +1,17 @@
 /** Response shapes the /home page reads. */
 import type { components } from '../api/generated/client';
+import type { SceneData } from '../onboarding/work';
 
 type Schemas = components['schemas'];
 
 export type Paper = Schemas['PaperOut'];
 export type Source = Schemas['SourceOut'];
-export type AddSubstackResponse = Schemas['AddSubstackResponse'];
+export type AddSourceResponse = Schemas['AddSourceResponse'];
+export type FetchNowResponse = Schemas['FetchNowResponse'];
+export type StarterSource = Schemas['StarterSourceResponse'];
+
+/** A loaded plugin from the catalog the worker writes; the setup card opens on one. */
+export type PluginOut = Schemas['PluginOut'];
 
 /** `GET /v1/jobs/{id}`: `status` is pending | running | succeeded | failed | dead. */
 export type JobStatus = Schemas['JobStatusResponse'];
@@ -33,8 +39,14 @@ export interface EditionSummary {
 /** What the home page renders: the paper, its sources, the compose job and the
  * newest edition. The route `load` composes it; the view reads it. */
 export interface PaperOverview {
+	/** The preparing scene to paint over this page while a build runs (`?build=`). */
+	reveal?: SceneData | null;
 	paper: Paper | null;
 	sources: Source[];
+	/** The starter catalog, offered as suggestions when adding a source. */
+	catalog: StarterSource[];
+	/** The loaded plugins; the setup card opens on one. */
+	plugins: PluginOut[];
 	job: JobStatus | null;
 	latest: EditionSummary | null;
 	error: string | null;
@@ -47,20 +59,4 @@ export function editionRows(body: unknown): EditionSummary[] {
 		return (body as { items: EditionSummary[] }).items;
 	}
 	return [];
-}
-
-const SOURCE_ERRORS: Record<string, string> = {
-	timeout: 'timed out',
-	unreachable: 'could not be reached',
-	not_found: 'could not be found',
-	parse_error: 'did not return a readable feed',
-	auth_required: 'needs a login',
-	rate_limited: 'asked us to slow down',
-	plugin_crash: 'failed unexpectedly',
-	schema_violation: 'is misconfigured'
-};
-
-/** A typed fetch failure (docs/plugins.md §6) in plain words. */
-export function sourceErrorText(code: string | null | undefined): string {
-	return (code && SOURCE_ERRORS[code]) || 'is unavailable';
 }

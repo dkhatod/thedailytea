@@ -36,6 +36,8 @@ class EditionItemEntry(BaseModel):
     section_key: str
     position: int
     item_id: str | None = None
+    # The immutable snapshot this row prints; the reader anchors marks to it.
+    item_version_id: str | None = None
     type: str | None = None
     title: str | None = None
     url: str | None = None

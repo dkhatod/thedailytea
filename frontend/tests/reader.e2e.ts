@@ -194,6 +194,9 @@ test('an in-app reader close pops its own history entry', async ({ page, baseURL
 });
 
 test('article appearance, notes and keyboard marking', async ({ page, baseURL }) => {
+	// This case starts with an unmarked article. The shared stand-in also serves
+	// notebook cases with persisted marks, so declare that starting state locally.
+	await page.route('**/api/highlights/**', (route) => route.request().method() === 'GET' ? route.fulfill({ json: { items: [] } }) : route.continue());
 	await openReader(page, baseURL);
 	await page.locator('.placed-sheet .story-headline').first().click();
 
@@ -204,18 +207,60 @@ test('article appearance, notes and keyboard marking', async ({ page, baseURL })
 	await page.getByRole('button', { name: 'Reading appearance' }).click();
 	await expect(page.getByRole('dialog', { name: 'Reading appearance' })).toHaveCount(0);
 
-	await page.getByRole('button', { name: /Notes/ }).click();
-	await expect(page.locator('#article-notes')).toBeVisible();
-	await expect(page.getByText('Nothing marked yet')).toBeVisible();
-
 	await page.locator('[data-block-index="0"]').focus();
 	await page.keyboard.press('n');
-	await expect(page.locator('.note-form')).toBeVisible();
-	await expect(page.locator('#new-note')).toBeEditable();
+	await expect(page.getByRole('textbox', { name: 'Add comment' })).toBeEditable();
 
 	await page.keyboard.press('Escape');
-	await expect(page.locator('#article-notes')).toHaveCount(0);
+	await expect(page.getByRole('textbox', { name: 'Add comment' })).toHaveCount(0);
 	await expect(page.locator('.article-surface')).toBeVisible();
+});
+
+// The comment composer must sit beside the block it was opened on, not pinned
+// to the top of the gutter. Regression: the gutter composer lacked the
+// `card-slot` (position:absolute) rule, so its computed `top` was ignored and it
+// rendered at the top of the gutter for every block (the "top-right" report).
+test('the comment composer sits beside its block, not at the top of the gutter', async ({
+	page,
+	baseURL
+}) => {
+	// A gutter needs a centred 720px column plus 286px of margin beside it.
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	await expect(page.locator('.article-surface')).toBeVisible();
+	await page.locator('[data-block-index="3"]').focus();
+	await page.keyboard.press('n');
+	await expect(page.getByRole('textbox', { name: 'Add comment' })).toBeEditable();
+	await page.waitForTimeout(300); // placeInline runs after first paint
+	const offset = await page.evaluate(() => {
+		const composer = document.querySelector('[data-inline-card="__composer"]');
+		const block = document.querySelector('[data-block-index="3"]');
+		if (!composer || !block) return null;
+		return Math.abs(composer.getBoundingClientRect().top - block.getBoundingClientRect().top);
+	});
+	expect(offset).not.toBeNull();
+	expect(offset!).toBeLessThan(40);
+});
+
+// Starting a comment must not move the reading. Regression: the composer was
+// focused while it still sat at the top of the column, so the browser scrolled
+// the article to the top and the passage ended up at the bottom of the screen.
+test('starting a comment keeps the reading where it is', async ({ page, baseURL }) => {
+	await page.setViewportSize({ width: 1440, height: 700 });
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await page.locator('[data-block-index="3"]').focus();
+	await surface.evaluate((element) => {
+		element.scrollTop = 240;
+	});
+	const before = await surface.evaluate((element) => element.scrollTop);
+	expect(before).toBeGreaterThan(0);
+
+	await page.keyboard.press('n');
+	await expect(page.getByRole('textbox', { name: 'Add comment' })).toBeFocused();
+	await expect.poll(() => surface.evaluate((element) => element.scrollTop)).toBe(before);
 });
 
 test('magazine: folds back to its cover, and opens on the title leaf', async ({ page, baseURL }) => {
@@ -324,25 +369,30 @@ test('gallery remembers the open spread and pointer zoom fits the selected newsp
 });
 
 test('newspaper arrows slide in the requested axis even across shelf rows', async ({ page, baseURL }) => {
+	// Wait for the slide to actually move instead of sampling a fixed two frames:
+	// under load the first animation frames can still be at the identity transform.
+	const slideDelta = () =>
+		page.locator('.page-slide').first().evaluate(async (element) => {
+			let matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+			for (let frame = 0; frame < 120; frame++) {
+				if (Math.abs(matrix.m41) + Math.abs(matrix.m42) > 1) break;
+				await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+				matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+			}
+			return { x: matrix.m41, y: matrix.m42 };
+		});
+
 	await openReader(page, baseURL);
 	await page.keyboard.press('ArrowRight');
 	await expect(page.locator('.page-slide[data-axis="x"]')).toHaveCount(2);
-	const horizontal = await page.locator('.page-slide').first().evaluate(async (element) => {
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
-		return { x: matrix.m41, y: matrix.m42 };
-	});
+	const horizontal = await slideDelta();
 	expect(horizontal.x).toBeLessThan(-1);
 	expect(Math.abs(horizontal.y)).toBeLessThan(1);
 	await expect(page.locator('.range')).toHaveText('B1–C1');
 	await expect(page.locator('.page-slide')).toHaveCount(0);
 	await page.keyboard.press('ArrowDown');
 	await expect(page.locator('.page-slide[data-axis="y"]')).toHaveCount(2);
-	const vertical = await page.locator('.page-slide').first().evaluate(async (element) => {
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
-		return { x: matrix.m41, y: matrix.m42 };
-	});
+	const vertical = await slideDelta();
 	expect(vertical.y).toBeLessThan(-1);
 	expect(Math.abs(vertical.x)).toBeLessThan(1);
 	await expect(page.locator('.range')).toHaveText('D1');
@@ -600,7 +650,9 @@ test('the paper remembers the page you were reading', async ({ page, baseURL }) 
 
 test('newspaper keeps only the open and adjacent spreads ready for fast turns', async ({ page, baseURL }) => {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
-	await page.goto('/papers/contract/editions/1', { waitUntil: 'networkidle' });
+	// Not `networkidle`: the reader keeps prefetching, so the network can stay busy
+	// and the wait runs to the timeout under parallel load. `.range` is the signal.
+	await page.goto('/papers/contract/editions/1', { waitUntil: 'domcontentloaded' });
 	await expect(page.locator('.range')).toHaveText('A1–A2');
 	const visibility = () => page.locator('.placed-sheet').evaluateAll((sheets) =>
 		Object.fromEntries(sheets.map((sheet) => [
@@ -641,7 +693,9 @@ test('newspaper keeps only the open and adjacent spreads ready for fast turns', 
 
 test('newspaper keeps down and up wheel turns paint-ready too', async ({ page, baseURL }) => {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
-	await page.goto('/papers/contract/editions/1', { waitUntil: 'networkidle' });
+	// Not `networkidle`: the reader keeps prefetching, so the network can stay busy
+	// and the wait runs to the timeout under parallel load. `.range` is the signal.
+	await page.goto('/papers/contract/editions/1', { waitUntil: 'domcontentloaded' });
 	await expect(page.locator('.range')).toHaveText('A1–A2');
 	await page.locator('.stage').hover();
 

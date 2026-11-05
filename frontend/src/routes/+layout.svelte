@@ -1,17 +1,122 @@
 <script lang="ts">
 	import './layout.css';
+	import '#lib/fonts/fonts.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 	import Mastbar from '#lib/layout/Mastbar.svelte';
+	import { onDestroy } from 'svelte';
 	import { page } from '$app/state';
 	import WeatherControl from '#lib/weather/WeatherControl.svelte';
 	import { provideHomeWeather, type HomeWeather } from '../lib/weather/context';
 
 	import { createDeliveryLifecycle, provideDeliveryLifecycle } from '../lib/delivery';
+	import { HOLD_MS, LIFT_MS, reducedMotion, type RevealPhase } from '../lib/reveal';
+	import { sceneFrom, type SceneData } from '../lib/onboarding/work';
+	import RevealCurtain from '../lib/onboarding/RevealCurtain.svelte';
+	import { goto } from '$app/navigation';
 
-		provideDeliveryLifecycle(createDeliveryLifecycle(() => window.sessionStorage));
-		const weather = $state<HomeWeather>({ theme: 'neutral', delivering: false });
+	provideDeliveryLifecycle(createDeliveryLifecycle(() => window.sessionStorage));
+	const weather = $state<HomeWeather>({ theme: 'neutral', delivering: false });
 	provideHomeWeather(weather);
+
+	// The preparing scene lives here, not in the onboarding page: it has to
+	// survive the navigation it ends with (the layout outlives both pages).
+	//
+	// What the scene shows comes from the route's own data. `/onboarding` puts a
+	// `reveal` on it and the scene renders from that in the server HTML, so the
+	// first paint after "Create my paper" is the pour — not a progress card that
+	// hydration later replaces. Every other route has no `reveal`, which is how
+	// the scene leaves.
+	const scene = $derived(sceneFrom(page.data));
+
+	// The departure is the layout's own episode: a ready scene holds, navigates,
+	// lifts, and only then lets go. `held` freezes the ready snapshot, because
+	// the reader's data has no `reveal` and the scene must not vanish mid-lift.
+	type Departure = 'none' | 'holding' | 'navigating' | 'lifting' | 'done';
+	let departure = $state<Departure>('none');
+	let held = $state<SceneData | null>(null);
+
+	const shown = $derived(departure === 'none' ? scene : held);
+	const phase = $derived<RevealPhase>(
+		departure === 'lifting' ? 'lifting' : (shown?.phase ?? 'idle')
+	);
+
+	function stopDeparture() {
+		if (departureTimer) clearTimeout(departureTimer);
+		departureTimer = null;
+	}
+
+	/** Drop the scene: the edition failed, the reader left, or the lift finished. */
+	function release() {
+		stopDeparture();
+		departure = 'done';
+		held = null;
+	}
+
+	async function depart(target: string) {
+		// Arm before navigating: the reader's data replaces this route's while the
+		// navigation is in flight, and the snapshot is what keeps the scene up.
+		departure = 'navigating';
+		try {
+			// Replace, not push: the build URL (`?job=`/`?build=`) is consumed by
+			// the pour. Pushing would leave it in history, and going back would
+			// replay the ready sheet and navigate forward again.
+			await goto(target, { replaceState: true });
+		} catch {
+			// The paper could not be opened: let the scene go so the error under it
+			// is visible.
+			release();
+			return;
+		}
+		departure = 'lifting';
+		departureTimer = setTimeout(
+			() => {
+				departure = 'done';
+				held = null;
+			},
+			reducedMotion() ? 0 : LIFT_MS
+		);
+	}
+
+	// The happy path: a ready scene holds so the pour can land, then departs.
+	// No cleanup here on purpose — this effect re-runs the moment it sets
+	// `departure`, and a cleanup would cancel the hold it just armed. The hold is
+	// cancelled by the effect below, which is the only case that needs it.
+	$effect(() => {
+		if (departure !== 'none' || scene?.phase !== 'ready' || !scene.target) return;
+		const ready = scene;
+		held = ready;
+		departure = 'holding';
+		departureTimer = setTimeout(() => {
+			departureTimer = null;
+			void depart(ready.target as string);
+		}, reducedMotion() ? 0 : HOLD_MS);
+	});
+
+	// The reader left, or the build failed, while the sheet was waiting.
+	$effect(() => {
+		if (departure === 'holding' && !scene) release();
+	});
+
+	// A finished episode is over, not forever: opening the build URL again (a
+	// retry, a refresh, a back navigation) starts a new one.
+	$effect(() => {
+		if (departure === 'done' && scene) {
+			departure = 'none';
+			held = null;
+		}
+	});
+
+	let departureTimer: ReturnType<typeof setTimeout> | null = null;
+	onDestroy(stopDeparture);
+
+	// A standalone desk (a notebook) renders its own chrome, not the paper's
+	// masthead, and fills the viewport. The reader keeps the masthead — it *is*
+	// the paper.
+	const DESK_PATHS = ['/notes'];
+	const desk = $derived(
+		DESK_PATHS.some((p) => page.url.pathname === p || page.url.pathname.startsWith(`${p}/`))
+	);
 
 	let { children }: LayoutProps = $props();
 </script>
@@ -20,8 +125,8 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-{#if page.url.pathname !== '/login'}
-<Mastbar inert={page.url.pathname === '/home' && weather.delivering}>
+{#if !desk && page.url.pathname !== '/login'}
+<Mastbar inert={(page.url.pathname === '/home' && weather.delivering) || phase !== 'idle'}>
 	{#snippet weatherControl()}
 		{#if page.url.pathname === '/home'}
 			<WeatherControl />
@@ -29,11 +134,21 @@
 	{/snippet}
 </Mastbar>
 {/if}
-<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'}>
+<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:desk={desk} inert={phase !== 'idle'}>
 	{@render children()}
 </div>
 
+{#if phase !== 'idle' && shown}
+	<RevealCurtain {phase} work={shown.work} target={shown.target} />
+{/if}
+
 <style>
+	/* While the preparing scene is on screen the page behind it cannot scroll.
+	   The element only exists with JavaScript, so no scripting gate is needed. */
+	:global(html:has(.preparing-scene)) {
+		overflow: hidden;
+	}
+
 	/* Tab eligibility is browser-only. Keep SSR readable without JS and never
 	   hide reduced-motion content while waiting for the hydration decision. */
 	@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
@@ -50,12 +165,14 @@
 
 	/* Reserve space inside the route surface so its background also paints
 	   behind the transparent masthead, including Home's weather effects. */
-	.app-content:has(> :global(.newsstand, .archive, .profile-desk)) {
+	.app-content:has(> :global(.newsstand, .archive, .profile-desk, .sources-desk, .paper-screen)) {
 		padding-top: 0;
 	}
 
 	.app-content > :global(.newsstand),
-	.app-content > :global(.archive) {
+	.app-content > :global(.archive),
+	.app-content > :global(.sources-desk),
+	.app-content > :global(.paper-screen) {
 		padding-top: var(--masthead-space);
 	}
 
@@ -68,6 +185,11 @@
 	}
 
 	.app-content.auth-route {
+		padding-top: 0;
+	}
+
+	/* A standalone desk owns the full viewport; reserve no masthead space for it. */
+	.app-content.desk {
 		padding-top: 0;
 	}
 
