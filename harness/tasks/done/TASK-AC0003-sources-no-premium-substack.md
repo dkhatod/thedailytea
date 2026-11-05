@@ -4,11 +4,11 @@ title: "sources: no premium Substack posts (substack plugin)"
 owner: "Andy Chang"
 branch: "feat/substack-paid-posts"
 base: "b80bc33ef345d6885f9d25f6ac6fa6f39e77d43a"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-28"
-updated: "2026-10-28"
+updated: "2026-11-05"
 ---
 
 ## Goal
@@ -143,7 +143,7 @@ by migration with identity and settings intact.
   restarts the worker, checks the settings card shows "Include paid posts";
   then PR. READY_FOR_REVIEW set with `--skip-verify` (no `make` on this
   machine; the commands it runs were run by hand, see Claims).
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/93
 - **Merge commit:**
 
 ## Verification
