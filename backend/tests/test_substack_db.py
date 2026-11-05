@@ -29,7 +29,7 @@ pytestmark = pytest.mark.slow
 # --- Add a Substack -----------------------------------------------------------
 
 
-async def test_add_substack_links_an_rss_source_to_the_default_paper(
+async def test_add_substack_links_a_substack_source_to_the_default_paper(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     await sign_up(api, users)
@@ -45,7 +45,7 @@ async def test_add_substack_links_an_rss_source_to_the_default_paper(
 
     sources = (await api.get(f"/v1/profiles/{paper['id']}/sources")).json()
     assert len(sources) == 1
-    assert sources[0]["plugin_id"] == "rss"
+    assert sources[0]["plugin_id"] == "substack"
     assert sources[0]["feed_url"] == "https://demo.substack.com/feed"
     assert sources[0]["health"] == "unknown"
     assert sources[0]["last_run_status"] is None

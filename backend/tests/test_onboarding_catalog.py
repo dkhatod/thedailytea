@@ -13,7 +13,7 @@ def test_starter_set_contains_the_approved_genre_mix() -> None:
         "https://newsletter.doomberg.com/feed",
         "https://velvetnoise.substack.com/feed",
     }
-    assert all(source.plugin_id == "rss" for source in STARTER_SOURCES)
+    assert all(source.plugin_id == "substack" for source in STARTER_SOURCES)
 
 
 def test_starter_sources_have_unique_aliases_and_substack_tags() -> None:

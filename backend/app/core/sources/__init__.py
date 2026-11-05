@@ -114,6 +114,8 @@ def config_hash(config: dict[str, Any]) -> str:
 # picks a field when a plugin renames one (docs/adr/0013).
 IDENTITY_KEYS: Mapping[str, tuple[str, ...]] = {
     "rss": ("url",),
+    # Same key as RSS, so a source moved from `rss` keeps its config_hash (ADR-0043).
+    "substack": ("url",),
     "all_events": ("city",),
 }
 

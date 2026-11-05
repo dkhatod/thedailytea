@@ -1,6 +1,8 @@
 # ADR-0009: Substack sources, the fetch layer, ingest, and refresh-before-compose
 
-- **Status:** proposed
+- **Status:** proposed; "a Substack is an `rss` source" is superseded by
+  ADR-0043 (Substack has its own `substack` plugin). The fetch layer, ingest
+  and refresh-before-compose decisions stand.
 - **Date:** 2026-10-12
 - **Deciders:** achang252024S (review: team)
 - **Related:** TASK-AS0001, TASK-DK0003, docs/plugins.md §2-6,

@@ -1,4 +1,4 @@
-"""Following sources. Substack creators are RSS sources (docs/plugins.md §4)."""
+"""Following sources. Substack creators are `substack` plugin sources (docs/adr/0043)."""
 
 from __future__ import annotations
 
@@ -32,6 +32,7 @@ from app.services.plugins import (
 )
 
 RSS_PLUGIN = "rss"
+SUBSTACK_PLUGIN = "substack"
 SUBSTACK_TAG = "substack"
 
 
@@ -69,7 +70,7 @@ async def add_substack(
         session,
         user_id=user_id,
         profile_id=profile_id,
-        plugin_id=RSS_PLUGIN,
+        plugin_id=SUBSTACK_PLUGIN,
         config={"url": substack.feed_url},
         name=name or substack.name,
         alias=alias or substack.alias,

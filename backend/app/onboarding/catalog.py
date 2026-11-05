@@ -15,7 +15,7 @@ class StarterSource:
     description: str
     publication_url: str
     feed_url: str
-    plugin_id: str = "rss"
+    plugin_id: str = "substack"
     tags: tuple[str, ...] = ("substack",)
 
 

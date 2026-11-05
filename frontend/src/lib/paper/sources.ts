@@ -5,9 +5,21 @@
  * (`unknown | ok | degraded | failed`, docs/plugins.md §6); the error is a
  * typed code, never prose.
  */
-import type { Source, StarterSource } from './types';
+import type { PluginOut, Source, StarterSource } from './types';
 
 export type SourceKind = 'substack' | 'feed';
+
+/**
+ * Plugins added through a platform of their own on the sources page, never a
+ * generic setup card: Substack is added by handle, link or starter, and the
+ * `substack` plugin (ADR-0043) only fetches what that flow creates.
+ */
+const OWN_PLATFORM = new Set(['substack']);
+
+/** The loaded plugins that get a generic platform and setup card. */
+export function setupPlugins(plugins: PluginOut[]): PluginOut[] {
+	return plugins.filter((plugin) => !OWN_PLATFORM.has(plugin.id));
+}
 
 /** A container on the sources page: the sources on one platform. */
 export interface SourceGroup {

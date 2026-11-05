@@ -13,9 +13,29 @@ import {
 	groupSources,
 	isAdded,
 	lastSuccessText,
+	setupPlugins,
 	statusLabel
 } from './sources';
-import type { Source } from './types';
+import type { PluginOut, Source } from './types';
+
+describe('plugins that get a generic setup card', () => {
+	const plugin = (id: string): PluginOut => ({
+		id,
+		name: id,
+		version: '1.0.0',
+		config_schema: {},
+		timeout_s: 30
+	});
+
+	it('leaves out substack, which has its own platform (ADR-0043)', () => {
+		// Kept in, it would be a second "Substack" platform with the same key,
+		// and a setup card that adds a Substack around its own add flow.
+		const ids = setupPlugins([plugin('all_events'), plugin('rss'), plugin('substack')]).map(
+			(p) => p.id
+		);
+		expect(ids).toEqual(['all_events', 'rss']);
+	});
+});
 
 const base = { health: 'ok', last_run_status: 'ok', last_run_error: null };
 

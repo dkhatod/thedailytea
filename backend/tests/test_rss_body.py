@@ -1,21 +1,19 @@
-"""The RSS plugin's HTML-to-blocks converter (ADR-0010). No network."""
+"""The feed HTML-to-blocks converter (ADR-0010). No network.
+
+It moved from the RSS plugin into the SDK (`app.plugins.feedparse`,
+docs/adr/0043) unchanged; these tests did not change with it.
+"""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from app.plugins.host import PluginHost
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from app.plugins import feedparse
 
 
 @pytest.fixture(scope="module")
 def rss():
-    loaded, skipped = PluginHost(REPO_ROOT / "plugins").discover()
-    assert skipped == []
-    return next(p for p in loaded if p.manifest.id == "rss").module
+    return feedparse
 
 
 def test_paragraph(rss) -> None:
