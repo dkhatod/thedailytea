@@ -1,21 +1,19 @@
-"""The RSS plugin's HTML-to-blocks converter (ADR-0010). No network."""
+"""The feed HTML-to-blocks converter (ADR-0010). No network.
+
+It moved from the RSS plugin into the SDK (`app.plugins.feedparse`,
+docs/adr/0043) unchanged; these tests did not change with it.
+"""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from app.plugins.host import PluginHost
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from app.plugins import feedparse
 
 
 @pytest.fixture(scope="module")
 def rss():
-    loaded, skipped = PluginHost(REPO_ROOT / "plugins").discover()
-    assert skipped == []
-    return next(p for p in loaded if p.manifest.id == "rss").module
+    return feedparse
 
 
 def test_paragraph(rss) -> None:
@@ -401,3 +399,52 @@ def test_one_matching_item_does_not_smuggle_a_promo_list(rss) -> None:
         for block in blocks
         if block["kind"] == "paragraph"
     )
+
+
+# --- with_body_html: an item rebuilt from a fuller copy (ADR-0044) ---------------
+
+
+def _preview_item(rss):
+    items = rss.parse_feed(
+        b"<rss version='2.0' xmlns:content='http://purl.org/rss/1.0/modules/content/'>"
+        b"<channel><title>T</title><item><title>Post</title>"
+        b"<link>https://a.example/p/post</link><guid>post</guid>"
+        b"<content:encoded><![CDATA[<p>Only the preview.</p>]]></content:encoded>"
+        b"</item></channel></rss>"
+    )
+    assert isinstance(items, list)
+    return items[0]
+
+
+def test_with_body_html_replaces_body_summary_and_picture(rss) -> None:
+    item = _preview_item(rss)
+    full = rss.with_body_html(
+        item, '<p>The whole story.</p><img src="https://a.example/pic.jpg" alt="A pic"><p>More.</p>'
+    )
+    texts = [b.get("text") for b in full["payload"]["body"] if b["kind"] == "paragraph"]
+    assert texts == ["The whole story.", "More."]
+    assert full["payload"]["summary"].startswith("The whole story.")
+    assert full["payload"]["image"] == {"url": "https://a.example/pic.jpg", "alt": "A pic"}
+    # Identity is untouched: the same item, a fuller version.
+    assert (full["external_id"], full["url"], full["title"]) == (
+        item["external_id"],
+        item["url"],
+        item["title"],
+    )
+    assert item["payload"]["body"][0]["text"] == "Only the preview."  # input not mutated
+
+
+def test_with_body_html_keeps_images_out_when_asked(rss) -> None:
+    full = rss.with_body_html(
+        _preview_item(rss),
+        '<p>Words.</p><img src="https://a.example/pic.jpg">',
+        include_images=False,
+    )
+    assert all(b["kind"] != "image" for b in full["payload"]["body"])
+    assert "image" not in full["payload"]
+
+
+def test_with_body_html_with_nothing_readable_keeps_the_item(rss) -> None:
+    item = _preview_item(rss)
+    assert rss.with_body_html(item, "   ") == item
+    assert rss.with_body_html(item, "<script>x()</script>") == item

@@ -1,0 +1,365 @@
+"""The `substack` plugin skips paid posts (ADR-0043). No real network.
+
+Two requests per fetch: the feed, then Substack's archive endpoint, which says
+each post's `audience`. Both are served by an `httpx.MockTransport` that
+branches on the path.
+"""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+
+from app.plugins.host import PluginHost
+from app.plugins.sdk import TypedFailure
+from app.services.ingest import HostContext
+from tests.feeds import REPO_ROOT, feed
+
+FEED_URL = "https://demo.substack.com/feed"
+POSTS = (("free-post", "Free post"), ("paid-post", "Paid post"), ("founders", "Founders"))
+ARCHIVE = [
+    {"slug": "free-post", "audience": "everyone"},
+    {"slug": "paid-post", "audience": "only_paid"},
+    {"slug": "founders", "audience": "founding"},
+]
+
+
+@pytest.fixture(scope="module")
+def substack():
+    loaded, skipped = PluginHost(REPO_ROOT / "plugins").discover()
+    assert skipped == []
+    return next(p for p in loaded if p.manifest.id == "substack").module
+
+
+class FakeSubstack:
+    """Serves one feed and one archive response; records every URL asked for."""
+
+    def __init__(self, document: bytes, archive: httpx.Response | None = None) -> None:
+        self.document = document
+        self.archive = archive or httpx.Response(200, json=ARCHIVE)
+        self.urls: list[str] = []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        self.urls.append(str(request.url))
+        if request.url.path == "/feed":
+            return httpx.Response(200, content=self.document)
+        if request.url.path == "/api/v1/archive":
+            return self.archive
+        return httpx.Response(404)
+
+    def ctx(self) -> HostContext:
+        transport = httpx.MockTransport(self.handler)
+        return HostContext(http=httpx.AsyncClient(transport=transport, follow_redirects=True))
+
+
+def titles(result) -> list[str]:
+    assert isinstance(result, list), result
+    return sorted(item["title"] for item in result)
+
+
+async def test_only_free_posts_are_kept_by_default(substack) -> None:
+    web = FakeSubstack(feed(*POSTS, generator="Substack"))
+    result = await substack.fetch(web.ctx(), {"url": FEED_URL})
+    assert titles(result) == ["Free post"]  # only_paid and founding are dropped
+    assert web.urls[1] == "https://demo.substack.com/api/v1/archive?sort=new&offset=0&limit=50"
+
+
+async def test_include_paid_keeps_everything_without_asking_the_archive(substack) -> None:
+    web = FakeSubstack(feed(*POSTS, generator="Substack"))
+    result = await substack.fetch(web.ctx(), {"url": FEED_URL, "include_paid": True})
+    assert titles(result) == ["Founders", "Free post", "Paid post"]
+    assert web.urls == [FEED_URL]
+
+
+async def test_only_free_audience_counts_as_free(substack) -> None:
+    archive = httpx.Response(200, json=[{"slug": "free-post", "audience": "only_free"}])
+    web = FakeSubstack(feed(("free-post", "Free post"), generator="Substack"), archive)
+    assert titles(await substack.fetch(web.ctx(), {"url": FEED_URL})) == ["Free post"]
+
+
+async def test_a_post_the_archive_does_not_list_is_dropped(substack) -> None:
+    """Fail closed: an unknown audience could be paid."""
+    web = FakeSubstack(feed(*POSTS, ("unlisted", "Unlisted"), generator="Substack"))
+    assert titles(await substack.fetch(web.ctx(), {"url": FEED_URL})) == ["Free post"]
+
+
+async def test_a_feed_substack_did_not_generate_is_not_filtered(substack) -> None:
+    """A publication that left Substack (e.g. for Ghost) has no Substack paywall."""
+    web = FakeSubstack(feed(*POSTS, generator="Ghost 6.73"))
+    result = await substack.fetch(web.ctx(), {"url": FEED_URL})
+    assert titles(result) == ["Founders", "Free post", "Paid post"]
+    assert web.urls == [FEED_URL]
+
+
+@pytest.mark.parametrize(
+    ("archive", "kind"),
+    [
+        (httpx.Response(429), "rate_limited"),
+        (httpx.Response(500), "unreachable"),
+        (httpx.Response(403), "auth_required"),
+        (httpx.Response(200, content=b"<html>not json</html>"), "parse_error"),
+        (httpx.Response(200, json={"posts": []}), "parse_error"),
+    ],
+)
+async def test_an_unreadable_archive_fails_the_run(substack, archive, kind) -> None:
+    """Never guess: without the archive, no post is known to be free."""
+    web = FakeSubstack(feed(*POSTS, generator="Substack"), archive)
+    result = await substack.fetch(web.ctx(), {"url": FEED_URL})
+    assert isinstance(result, TypedFailure)
+    assert result.kind == kind
+
+
+async def test_the_archive_is_asked_on_the_host_the_feed_redirected_to(substack) -> None:
+    custom = "https://www.custom.example/feed"
+    document = feed(*POSTS, generator="Substack")
+    urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        urls.append(str(request.url))
+        if request.url.host == "demo.substack.com":
+            return httpx.Response(301, headers={"Location": custom})
+        if request.url.path == "/feed":
+            return httpx.Response(200, content=document)
+        return httpx.Response(200, content=json.dumps(ARCHIVE).encode())
+
+    ctx = HostContext(
+        http=httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=True)
+    )
+    assert titles(await substack.fetch(ctx, {"url": FEED_URL})) == ["Free post"]
+    assert urls[-1].startswith("https://www.custom.example/api/v1/archive?")
+
+
+async def test_feed_errors_map_like_rss(substack) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404)
+
+    ctx = HostContext(http=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    result = await substack.fetch(ctx, {"url": FEED_URL})
+    assert isinstance(result, TypedFailure)
+    assert result.kind == "not_found"
+
+
+async def test_settings_still_shape_extraction(substack) -> None:
+    web = FakeSubstack(feed(("free-post", "Free post"), generator="Substack"))
+    result = await substack.fetch(web.ctx(), {"url": FEED_URL, "full_text": False})
+    assert isinstance(result, list)
+    assert "body" not in result[0]["payload"]  # summary only, as for RSS
+
+
+def test_post_slug_reads_only_post_links(substack) -> None:
+    assert substack.post_slug({"url": "https://a.example/p/hello-world"}) == "hello-world"
+    assert substack.post_slug({"url": "https://a.example/p/hello/extra"}) is None
+    assert substack.post_slug({"url": "https://a.example/about"}) is None
+    assert substack.post_slug({"url": ""}) is None
+
+
+def test_manifest_schema_defaults_paid_posts_off() -> None:
+    loaded, _ = PluginHost(REPO_ROOT / "plugins").discover()
+    manifest = next(p for p in loaded if p.manifest.id == "substack").manifest
+    schema = manifest.config_schema
+    assert schema is not None
+    properties = schema["properties"]
+    assert isinstance(properties, dict)
+    include_paid = properties["include_paid"]
+    assert (include_paid["type"], include_paid["default"]) == ("boolean", False)
+    assert include_paid["title"] == "Include paid posts"
+    # Same identity key as RSS, so moving a source between them keeps config_hash.
+    assert properties["url"]["readOnly"] is True
+    assert schema["required"] == ["url"]
+
+
+# --- Signed in: the reader's own login reads paid posts in full (ADR-0044) ---------
+
+COOKIE = "s%3Acookie-value-not-for-display.abc123"
+FULL = {
+    "paid-post": "<p>The whole paid post, every paragraph of it.</p><p>Second part.</p>",
+    "founders": "<p>The founders' letter in full.</p>",
+}
+
+
+PROFILE = "https://demo.substack.com/api/v1/user/profile/self"
+
+
+class SignedInSubstack(FakeSubstack):
+    """Also serves the login check and `/api/v1/posts/<slug>`, and records
+    each request's Cookie. `profile` is the login check's answer."""
+
+    def __init__(
+        self,
+        posts: dict[str, httpx.Response] | None = None,
+        profile: httpx.Response | None = None,
+    ) -> None:
+        super().__init__(feed(*POSTS, generator="Substack"))
+        self.posts = posts or {
+            slug: httpx.Response(200, json={"slug": slug, "body_html": html})
+            for slug, html in FULL.items()
+        }
+        self.profile = profile or httpx.Response(200, json={"id": 1})
+        self.cookies: list[tuple[str, str | None]] = []  # (url, Cookie header)
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        self.cookies.append((str(request.url), request.headers.get("cookie")))
+        if request.url.path == "/api/v1/user/profile/self":
+            return self.profile
+        if request.url.path.startswith("/api/v1/posts/"):
+            self.urls.append(str(request.url))
+            slug = request.url.path.rsplit("/", 1)[-1]
+            return self.posts.get(slug, httpx.Response(404))
+        return super().handler(request)
+
+
+def signed_in(**extra: object) -> dict[str, object]:
+    return {"url": FEED_URL, "include_paid": True, "session_cookie": COOKIE, **extra}
+
+
+def body_text(item) -> str:
+    return " ".join(str(block.get("text", "")) for block in item["payload"].get("body", []))
+
+
+async def test_signed_in_paid_posts_come_in_full(substack) -> None:
+    web = SignedInSubstack()
+    result = await substack.fetch(web.ctx(), signed_in())
+    assert isinstance(result, list)
+    by_title = {item["title"]: item for item in result}
+    assert "every paragraph of it" in body_text(by_title["Paid post"])
+    assert "Second part." in body_text(by_title["Paid post"])
+    assert "in full" in body_text(by_title["Founders"])
+    assert body_text(by_title["Free post"]) == "Body of Free post."  # the feed body, untouched
+    assert by_title["Paid post"]["payload"]["summary"].startswith("The whole paid post")
+
+
+async def test_the_login_goes_only_to_the_check_and_post_reads_on_the_feed_host(
+    substack,
+) -> None:
+    web = SignedInSubstack()
+    await substack.fetch(web.ctx(), signed_in())
+    with_cookie = sorted(url for url, cookie in web.cookies if cookie)
+    assert with_cookie == [
+        "https://demo.substack.com/api/v1/posts/founders",
+        "https://demo.substack.com/api/v1/posts/paid-post",
+        PROFILE,
+    ]  # not the feed, not the archive, not the free post
+    assert all(cookie == f"substack.sid={COOKIE}" for _, cookie in web.cookies if cookie)
+    assert all(COOKIE not in url for url, _ in web.cookies)  # never in a URL
+
+
+async def test_the_login_never_reaches_an_item(substack) -> None:
+    result = await substack.fetch(SignedInSubstack().ctx(), signed_in())
+    assert COOKIE not in json.dumps(result, default=str)
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"url": FEED_URL, "include_paid": True},  # no login: previews, as before
+        {"url": FEED_URL, "session_cookie": COOKIE},  # paid posts are skipped anyway
+        {"url": FEED_URL, "include_paid": True, "session_cookie": COOKIE, "full_text": False},
+    ],
+)
+async def test_no_post_is_read_unless_signed_in_with_paid_posts_on(substack, config) -> None:
+    web = SignedInSubstack()
+    await substack.fetch(web.ctx(), config)
+    assert not any("/api/v1/posts/" in url for url, _ in web.cookies)
+
+
+@pytest.mark.parametrize("status", [401, 403])
+async def test_a_refused_login_fails_the_run_without_naming_it(substack, status) -> None:
+    web = SignedInSubstack({"paid-post": httpx.Response(status)})
+    result = await substack.fetch(web.ctx(), signed_in())
+    assert isinstance(result, TypedFailure)
+    assert result.kind == "auth_required"
+    assert COOKIE not in result.detail
+
+
+@pytest.mark.parametrize("status", [401, 403])
+async def test_an_expired_login_is_caught_before_any_post_is_read(substack, status) -> None:
+    """A post read with a bad login answers 200 with the preview, so the login
+    is checked first: the reader sees the source needs a new one."""
+    web = SignedInSubstack(profile=httpx.Response(status, json={"errors": [{"msg": "x"}]}))
+    result = await substack.fetch(web.ctx(), signed_in())
+    assert isinstance(result, TypedFailure)
+    assert (result.kind, result.detail) == ("auth_required", "substack login rejected")
+    assert not any("/api/v1/posts/" in url for url, _ in web.cookies)
+
+
+async def test_a_login_check_server_error_still_reads_the_posts(substack) -> None:
+    """A 5xx says nothing about the login; the post reads decide."""
+    web = SignedInSubstack(profile=httpx.Response(503))
+    result = await substack.fetch(web.ctx(), signed_in())
+    assert isinstance(result, list)
+    assert "in full" in body_text(next(i for i in result if i["title"] == "Founders"))
+
+
+async def test_one_unreadable_post_keeps_its_preview(substack) -> None:
+    web = SignedInSubstack(
+        {
+            "paid-post": httpx.Response(500),
+            "founders": httpx.Response(200, json={"body_html": FULL["founders"]}),
+        }
+    )
+    result = await substack.fetch(web.ctx(), signed_in())
+    assert isinstance(result, list)
+    by_title = {item["title"]: item for item in result}
+    assert body_text(by_title["Paid post"]) == "Body of Paid post."  # the feed preview
+    assert "in full" in body_text(by_title["Founders"])
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(200, content=b"<html>not json</html>"),
+        httpx.Response(200, json={"body_html": "   "}),
+        httpx.Response(200, json=["not", "a", "post"]),
+    ],
+)
+async def test_an_unusable_post_answer_keeps_the_preview(substack, response) -> None:
+    web = SignedInSubstack({"paid-post": response, "founders": response})
+    result = await substack.fetch(web.ctx(), signed_in())
+    assert isinstance(result, list)
+    assert {body_text(i) for i in result} == {
+        "Body of Free post.",
+        "Body of Paid post.",
+        "Body of Founders.",
+    }
+
+
+async def test_the_login_does_not_follow_a_redirect(substack) -> None:
+    """httpx drops a Cookie header on redirect; the other host never sees it."""
+    web = SignedInSubstack(
+        {"paid-post": httpx.Response(302, headers={"Location": "https://elsewhere.example/x"})}
+    )
+    await substack.fetch(web.ctx(), signed_in())
+    assert [cookie for url, cookie in web.cookies if "elsewhere.example" in url] == [None]
+
+
+@pytest.mark.parametrize(
+    ("pasted", "value"),
+    [
+        ("abc123", "abc123"),
+        ("  substack.sid=abc123  ", "abc123"),
+        ("", None),
+        ("   ", None),
+        ("abc; other=1", None),
+        ("abc\r\nX-Injected: 1", None),
+        (None, None),
+    ],
+)
+def test_session_cookie_reads_what_a_browser_shows(substack, pasted, value) -> None:
+    assert substack.session_cookie(pasted) == value
+
+
+def test_manifest_schema_declares_the_login_as_a_secret() -> None:
+    loaded, _ = PluginHost(REPO_ROOT / "plugins").discover()
+    manifest = next(p for p in loaded if p.manifest.id == "substack").manifest
+    assert manifest.timeout_s == 60
+    schema = manifest.config_schema
+    assert schema is not None
+    properties = schema["properties"]
+    assert isinstance(properties, dict)
+    login = properties["session_cookie"]
+    assert (login["type"], login["secret"]) == ("string", True)
+    required = schema["required"]
+    assert isinstance(required, list)
+    assert "session_cookie" not in required  # optional

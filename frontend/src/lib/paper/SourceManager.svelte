@@ -12,6 +12,7 @@
 		isAdded,
 		lastSuccessText,
 		seedTagFor,
+		setupPlugins,
 		statusLabel,
 		type ActionResultLike
 	} from './sources';
@@ -99,13 +100,16 @@
 		{ key: 'spotify', label: 'Spotify' }
 	];
 
+	/** Loaded plugins without a platform of their own (not `substack`). */
+	const configurable = $derived(setupPlugins(plugins));
+
 	/** One platform per loaded plugin, then the ones still to come. */
 	const platforms = $derived([
 		{ key: 'substack', label: 'Substack' },
-		...plugins.map((plugin) => ({ key: plugin.id, label: copyFor(plugin).label })),
+		...configurable.map((plugin) => ({ key: plugin.id, label: copyFor(plugin).label })),
 		...SOON
 	]);
-	const ready = $derived(new Set(['substack', ...plugins.map((plugin) => plugin.id)]));
+	const ready = $derived(new Set(['substack', ...configurable.map((plugin) => plugin.id)]));
 	const platformLabel = $derived(
 		platforms.find((option) => option.key === platform)?.label ?? 'Sources'
 	);
@@ -326,7 +330,7 @@
 							{/each}
 						</ul>
 					{:else}
-						{#each plugins.filter((plugin) => plugin.id === shown) as plugin (plugin.id)}
+						{#each configurable.filter((plugin) => plugin.id === shown) as plugin (plugin.id)}
 							{@const copy = copyFor(plugin)}
 							<ul class="cards">
 								<li class="card">

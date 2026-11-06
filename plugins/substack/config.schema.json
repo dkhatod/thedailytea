@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Substack",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["url"],
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "readOnly": true,
+      "title": "Feed URL",
+      "description": "The publication's feed. To follow a different Substack, add it as a new source."
+    },
+    "include_paid": {
+      "type": "boolean",
+      "default": false,
+      "title": "Include paid posts",
+      "description": "Off: posts for paid subscribers are skipped. On: their free preview is included."
+    },
+    "session_cookie": {
+      "type": "string",
+      "secret": true,
+      "minLength": 1,
+      "maxLength": 4096,
+      "title": "Substack login (session cookie)",
+      "description": "Optional. For paid posts you subscribe to: with Include paid posts on, paste the value of the substack.sid cookie from your browser while signed in to Substack. Stored encrypted and never shown again."
+    },
+    "full_text": {
+      "type": "boolean",
+      "default": true,
+      "title": "Full article text",
+      "description": "Off: keep a summary only, even for a post with no full content."
+    },
+    "include_images": {
+      "type": "boolean",
+      "default": true,
+      "title": "Include images",
+      "description": "Off: drop the lead image and any images inside the article body."
+    }
+  }
+}
