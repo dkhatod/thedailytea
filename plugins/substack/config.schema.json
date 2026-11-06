@@ -18,6 +18,14 @@
       "title": "Include paid posts",
       "description": "Off: posts for paid subscribers are skipped. On: their free preview is included."
     },
+    "session_cookie": {
+      "type": "string",
+      "secret": true,
+      "minLength": 1,
+      "maxLength": 4096,
+      "title": "Substack login (session cookie)",
+      "description": "Optional. For paid posts you subscribe to: with Include paid posts on, paste the value of the substack.sid cookie from your browser while signed in to Substack. Stored encrypted and never shown again."
+    },
     "full_text": {
       "type": "boolean",
       "default": true,

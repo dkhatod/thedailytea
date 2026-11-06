@@ -54,8 +54,10 @@ Plugins have **no database access**.
 
 The SDK is `app.plugins.sdk` (the types above) plus `app.plugins.feedparse`
 (SDK 1.2): shared RSS / Atom parsing — `parse_feed`, the body-block
-converter, and `http_failure` for feed status codes. Plugins import the SDK,
-never each other, so code two plugins need lives here (docs/adr/0043).
+converter, and `http_failure` for feed status codes; SDK 1.3 adds
+`with_body_html`, which rebuilds an item from a fuller copy of the post.
+Plugins import the SDK, never each other, so code two plugins need lives here
+(docs/adr/0043, 0044).
 
 **First-party plugins.**
 
@@ -63,7 +65,11 @@ never each other, so code two plugins need lives here (docs/adr/0043).
 - `substack` — a Substack publication's feed. Unless the source sets
   `include_paid`, it skips posts Substack's archive endpoint
   (`/api/v1/archive`) marks as paid-only, and fails the run rather than
-  guess when the archive can't be read (docs/adr/0043).
+  guess when the archive can't be read (docs/adr/0043). With
+  `include_paid` and the reader's own login (`session_cookie`, a write-only
+  secret), paid posts they subscribe to come in full from
+  `/api/v1/posts/<slug>`; a refused login fails the run as `auth_required`
+  (docs/adr/0044).
 
 ## 3. Items
 
