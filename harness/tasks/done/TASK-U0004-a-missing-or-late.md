@@ -4,7 +4,7 @@ title: "A missing or late paper says why"
 owner: "unchangingConstant"
 branch: "feat/paper-status-messages"
 base: "92c7363eae44e40fd9d3b19c697be5846b9997c2"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-06"
@@ -28,7 +28,7 @@ Done means each code below is derived, served, rendered, and tested.
 
 When more than one status applies, show one, in this order: `press_stopped`,
 `unavailable`, `edition_failed`, `running_late`. The `catchup` note is not a
-status: READY_FOR_REVIEW
+status: DONE
 
 `{ref}` is a short code with no content (e.g. `no_schedule`, `job_dead:1234`).
 
@@ -201,7 +201,7 @@ status: READY_FOR_REVIEW
   run with only pre-existing or environmental failures (Progress).
 - **Next action:** human review of ADR-0044 (proposed) alongside the code;
   open a PR when the requester asks.
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/95
 - **Merge commit:**
 
 ## Verification
