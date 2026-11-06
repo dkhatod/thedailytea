@@ -110,7 +110,7 @@ describe('the preview policy', () => {
 		expect(last().edition?.number).toBe(3);
 	});
 
-	it('says so when a compose passes the budget, and keeps the drawing', async () => {
+	it('keeps a slow drawing without an unnecessary message', async () => {
 		const { calls, send } = transport();
 		const preview = createPreview({ send, onstate, budget: 1500 });
 		preview.now(draft(1));
@@ -118,7 +118,7 @@ describe('the preview policy', () => {
 		await vi.runAllTimersAsync();
 		expect(last().status).toBe('slow');
 		expect(last().edition?.number).toBe(4);
-		expect(last().message).toContain('takes a moment');
+		expect(last().message).toBeNull();
 	});
 
 	it('does not compose a draft that is already drawn', async () => {

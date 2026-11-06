@@ -26,6 +26,8 @@
 		startsOn?: (section: Section) => string | null;
 		/** The controls for an open section. */
 		editor: Snippet<[Section, number]>;
+		/** The unenhanced form renders each section here. */
+		inlineEditor?: boolean;
 		onopen: (key: string | null) => void;
 		onmove: (index: number, to: number) => void;
 		onremove: (index: number) => void;
@@ -38,25 +40,44 @@
 		printed,
 		startsOn,
 		editor,
+		inlineEditor = true,
 		onopen,
 		onmove,
 		onremove
 	}: Props = $props();
+	let dragging = $state<number | null>(null);
+	let announcement = $state('');
+	function moveSection(from: number, to: number) {
+		if (from === to || to < 0 || to >= sections.length) return;
+		const title = sections[from].title;
+		onmove(from, to);
+		announcement = `${title} moved to position ${to + 1} of ${sections.length}.`;
+	}
+	function closeMenu(event: MouseEvent) {
+		const details = (event.currentTarget as HTMLElement).closest('details');
+		if (details) details.open = false;
+	}
 </script>
 
-<ol class="outline" data-testid="outline">
+{#if openKey}
+	<button type="button" class="back-to-sections" onclick={() => onopen(null)}>← All sections</button>
+{/if}
+<ol class="outline" data-testid="outline" class:editing={openKey !== null}>
 	{#each sections as section, index (section.key)}
 		{@const open = openKey === section.key}
 		{@const drawn = printed?.(section) ?? null}
 		{@const letter = startsOn?.(section) ?? null}
-		<li class="row" data-testid="section-card" data-open={open} aria-current={open ? 'true' : undefined}>
+		<li class="row" data-testid="section-card" data-open={open} aria-current={open ? 'true' : undefined} ondragover={(event) => { if (dragging !== null) event.preventDefault(); }} ondrop={(event) => { if (dragging !== null) { event.preventDefault(); moveSection(dragging, index); dragging = null; } }}>
 			<div class="row-head">
 				<button
 					type="button"
 					class="open"
+					draggable={!inlineEditor}
+					ondragstart={(event) => { dragging = index; event.dataTransfer?.setData('text/plain', section.key); }}
+					ondragend={() => { dragging = null; }}
 					aria-expanded={open}
 					aria-controls="section-{section.key}"
-					onclick={() => onopen(open ? null : section.key)}
+					onclick={() => onopen(section.key)}
 					data-testid="outline-open"
 				>
 					<span class="chev" aria-hidden="true"></span>
@@ -65,7 +86,7 @@
 					{:else}
 						<span class="ordinal" aria-hidden="true">{index + 1}</span>
 					{/if}
-					<span class="name">{section.title}</span>
+					<span class="name"><span data-testid="section-name">{section.title}</span><span class="compact-summary" aria-hidden="true">{section.pages === 'dynamic' ? 'As needed' : `Up to ${section.pages ?? 1} ${(section.pages ?? 1) === 1 ? 'page' : 'pages'}`}</span></span>
 					<span class="count" data-testid="outline-count">
 						{#if drawn !== null}
 							{drawn} {drawn === 1 ? 'item' : 'items'} drawn
@@ -76,7 +97,7 @@
 					</span>
 				</button>
 
-				<div class="tools">
+				{#if inlineEditor}<div class="tools">
 					<button
 						type="button"
 						disabled={index === 0}
@@ -95,7 +116,16 @@
 						onclick={() => onremove(index)}
 						aria-label="Remove {section.title}">Remove</button
 					>
-				</div>
+				</div>{:else}
+				<details class="actions">
+					<!-- svelte-ignore a11y_no_redundant_roles: Chromium exposes a labelled summary as generic without this role. -->
+					<summary role="button" aria-label="Section actions for {section.title}">⋯</summary>
+					<div class="action-menu">
+						<button type="button" disabled={index === 0} onclick={(event) => { closeMenu(event); moveSection(index, index - 1); }}>Move {section.title} up</button>
+						<button type="button" disabled={index === sections.length - 1} onclick={(event) => { closeMenu(event); moveSection(index, index + 1); }}>Move {section.title} down</button>
+						<button type="button" disabled={sections.length === 1} onclick={(event) => { closeMenu(event); onremove(index); }}>Remove {section.title}</button>
+					</div>
+				</details>{/if}
 			</div>
 
 			<p class="sentence" data-testid="section-summary">{sentence(section, index)}</p>
@@ -105,25 +135,51 @@
 			     clicks three sections in a row never sees a jump. A closed section is
 			     `visibility: hidden`, so it is out of the tab order and out of a
 			     screen reader while it keeps its height at zero. -->
-			<div class="editor" id="section-{section.key}" data-open={open}>
-				<div class="editor-inner">
-					{@render editor(section, index)}
+			{#if inlineEditor}
+				<div class="editor" id="section-{section.key}" data-open={open}>
+					<div class="editor-inner">
+						{@render editor(section, index)}
+					</div>
 				</div>
-			</div>
+			{/if}
 		</li>
 	{/each}
 </ol>
+<p class="sr-status" role="status">{announcement}</p>
 
 <style>
+	.sr-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	.actions summary { display: grid; place-items: center; flex: none; width: 2rem; height: 2.5rem; padding: 0; border: 0; background: transparent; color: var(--pp-ink-3); font: 1.15rem/1 var(--font-ui); cursor: pointer; }
+	.actions summary:focus-visible, .action-menu button:focus-visible { outline: 2px solid var(--pp-mark); outline-offset: 1px; }
+	.actions { position: relative; flex: none; }
+	.actions summary { list-style: none; }
+	.actions summary::-webkit-details-marker { display: none; }
+	.actions[open] summary, .actions summary:hover { color: var(--pp-mark); }
+	.action-menu { position: absolute; z-index: 20; right: 0; top: 100%; width: max-content; min-width: 10rem; padding: .25rem; border: 1px solid var(--pp-rule-2); background: var(--pp-paper); box-shadow: 0 7px 12px color-mix(in srgb, var(--pp-ink) 13%, transparent); }
+	.action-menu button { display: block; width: 100%; padding: .5rem .65rem; border: 0; background: transparent; color: var(--pp-ink); text-align: left; font: .8rem/1.3 var(--font-ui); cursor: pointer; }
+	.action-menu button:hover:not(:disabled) { background: var(--pp-wash); }
+	.action-menu button:disabled { opacity: .4; cursor: default; }
+	.back-to-sections { border: 0; background: transparent; color: var(--pp-mark); cursor: pointer; padding: .5rem 0; font: 600 .75rem var(--font-ui); }
+	.back-to-sections:focus-visible { outline: 2px solid var(--pp-mark); outline-offset: 3px; }
+	/* Keep the whole table of contents in view while the folio is open. */
 	.outline {
+		outline: none;
 		list-style: none;
 		margin: 0;
 		padding: 0;
 	}
-	/* Sections are divided by the study's dotted leader, not a rule per row: a
-	   stack of solid rules made the outline read as a form. */
+	/* A fine rule ties the outline to the rest of the proofing table. */
 	.row {
-		border-top: 1px dotted var(--pp-rule-2);
+		border-top: 1px solid var(--pp-rule-3);
+		/* A new section fades in rather than appearing mid-list. A moved row is
+		   the same node, so it does not animate. */
+		animation: row-in 160ms ease-out;
+	}
+	@keyframes row-in {
+		from {
+			opacity: 0;
+			translate: 0 4px;
+		}
 	}
 	.row:first-child {
 		border-top: 0;
@@ -248,7 +304,7 @@
 	   should read as names, not as a column of buttons. They stay real buttons
 	   for the keyboard, and they keep their accessible names. */
 	.tools button {
-		min-height: 24px;
+		min-height: 36px;
 		padding: 0 0.35rem;
 		border: 1px solid transparent;
 		border-radius: 3px;
@@ -316,9 +372,60 @@
 		transition: none;
 		padding: 0.3rem 0.9rem 0.9rem 2.75rem;
 	}
+	@media (min-width: 1200px) {
+		:global(html[data-js]) .row-head { display: block; padding: .3rem .55rem; }
+		:global(html[data-js]) .open { width: 100%; min-height: 2.75rem; }
+		:global(html[data-js]) .open .name { font-size: 1rem; }
+		:global(html[data-js]) .open .count { display: none; }
+		:global(html[data-js]) .tools { display: flex; margin: 0 0 .2rem 1.5rem; opacity: 0; }
+		:global(html[data-js]) .row:hover .tools,
+		:global(html[data-js]) .row:focus-within .tools,
+		:global(html[data-js]) .row[data-open='true'] .tools { opacity: 1; }
+		:global(html[data-js]) .tools button { min-height: 1.8rem; }
+		:global(html[data-js]) .sentence { padding: 0 .5rem .8rem 2.25rem; font-size: .72rem; }
+	}
+	@media (max-width: 899px) {
+		:global(html[data-js]) .outline { display: flex; overflow-x: auto; gap: .35rem; overscroll-behavior-inline: contain; }
+		:global(html[data-js]) .row { flex: 0 0 11rem; min-width: 0; border: 0; }
+		:global(html[data-js]) .row-head { display: block; }
+		:global(html[data-js]) .open { width: 100%; }
+		:global(html[data-js]) .count { display: none; }
+		:global(html[data-js]) .tools { margin-left: 1rem; }
+	}
+	@media (max-width: 640px) {
+		.sentence { padding-left: 1rem; }
+		.editor-inner,
+		.editor[data-open='true'] .editor-inner,
+		:global(html:not([data-js])) .editor-inner { padding-left: 1rem; padding-right: 0.5rem; }
+	}
+	/* Compact study cards: the index is the navigation; the editing tools remain
+	   reachable on hover and keyboard focus, without occupying a permanent row. */
+	:global(html[data-js]) .back-to-sections { display: none; }
+	:global(html[data-js]) .outline { display: grid; gap: .5rem; }
+	:global(html[data-js]) .row { position: relative; border: 0; border-radius: .5rem; }
+	:global(html[data-js]) .row[data-open='true'] { background: var(--pp-wash); }
+	:global(html[data-js]) .row[data-open='true'] > .row-head { background: transparent; }
+	:global(html[data-js]) .row-head { border-radius: .5rem; }
+	:global(html[data-js]) .row-head { display: flex; gap: 0; padding: 0 0 0 .65rem; align-items: center; }
+	:global(html[data-js]) .actions summary { width: 22px; }
+	:global(html[data-js]) .open { width: auto; min-height: 4.75rem; align-items: start; gap: .5rem; padding: 1rem 0; }
+	:global(html[data-js]) .ordinal, :global(html[data-js]) .page { min-width: 19px; font: 14px/1.1 Georgia, serif; letter-spacing: 0; color: var(--desk-number); }
+	:global(html[data-js]) .compact-summary { display: block; margin-top: .35rem; color: var(--pp-ink-3); font: 400 .6875rem/1.3 var(--font-ui); }
+	:global(html[data-js]) .sentence { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	:global(html[data-js]) .chev { display: none; }
+	:global(html[data-js]) .open .name { font: 650 .78rem/1.3 var(--font-ui); }
+	:global(html[data-js]) .open .count { display: none; }
+	:global(html[data-js]) .row[data-open='true'] .name { color: var(--pp-mark); }
+	:global(html[data-js]) .tools { position: absolute; z-index: 1; right: .15rem; top: .1rem; margin: 0; opacity: 0; background: var(--pp-paper); }
+	:global(html[data-js]) .row:hover .tools, :global(html[data-js]) .row:focus-within .tools { opacity: 1; }
+	:global(html[data-js]) .tools button { min-height: 1.8rem; }
+	.compact-summary { display: none; }
 	@media (prefers-reduced-motion: reduce) {
 		.editor {
 			transition: none;
+		}
+		.row {
+			animation: none;
 		}
 	}
 </style>

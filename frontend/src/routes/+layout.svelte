@@ -118,6 +118,7 @@
 		DESK_PATHS.some((p) => page.url.pathname === p || page.url.pathname.startsWith(`${p}/`))
 	);
 
+	const settingsWorkspace = $derived(page.route.id === '/papers/[slug]/settings');
 	let { children }: LayoutProps = $props();
 </script>
 
@@ -125,7 +126,7 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-{#if !desk && page.url.pathname !== '/login' && page.url.pathname !== '/onboarding'}
+{#if !desk && !settingsWorkspace && page.url.pathname !== '/login' && page.url.pathname !== '/onboarding'}
 <Mastbar inert={(page.url.pathname === '/home' && weather.delivering) || phase !== 'idle'}>
 	{#snippet weatherControl()}
 		{#if page.url.pathname === '/home'}
@@ -134,7 +135,7 @@
 	{/snippet}
 </Mastbar>
 {/if}
-<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:onboarding={page.url.pathname === '/onboarding'} class:desk={desk} inert={phase !== 'idle'}>
+<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:onboarding={page.url.pathname === '/onboarding'} class:desk={desk} class:settings-workspace={settingsWorkspace} inert={phase !== 'idle'}>
 	{@render children()}
 </div>
 
@@ -158,6 +159,7 @@
 		}
 	}
 
+	.app-content.settings-workspace { --masthead-space: 0rem; }
 	.app-content {
 		--masthead-space: 14rem;
 		padding-top: var(--masthead-space);

@@ -63,11 +63,8 @@ test('names no control after a schema field', async ({ page }) => {
 	expect(names.filter((name) => name === '')).toEqual([]);
 });
 
-test('says what the empty tag field means', async ({ page }) => {
+test('keeps the tag control concise without the old explanatory blurb', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
-	// The hints sit inside a section's controls; the section opens to read them.
-	await page.getByTestId('outline-open').first().click();
-	await expect(
-		page.getByText('Leave it empty and every source prints.').first()
-	).toBeVisible();
+	await expect(page.getByRole('combobox', { name: 'Section 1 tags' })).toBeVisible();
+	await expect(page.getByText('Separate tags with commas. Leave blank to match all sources.')).toHaveCount(0);
 });

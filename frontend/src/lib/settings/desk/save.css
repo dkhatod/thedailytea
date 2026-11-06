@@ -1,0 +1,51 @@
+/* The dialog that undoes a layout. */
+/* Restoring the default layout is a sheet of paper like every other surface,
+   and it says what it replaces before it does it. */
+
+.settings-sheet .reset-link {
+	font-family: var(--font-ui);
+	align-self: flex-start;
+}
+
+.settings-sheet .reset-dialog[open] {
+	animation: 0.18s cubic-bezier(0.2, 0.7, 0.2, 1) reset-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.settings-sheet .reset-dialog[open] {
+		animation: none;
+	}
+}
+
+.settings-sheet .reset-dialog {
+	max-width: 30rem;
+	color: var(--pp-ink);
+	background: var(--pp-paper);
+	border: 1px solid var(--pp-edge-2);
+	border-radius: 0;
+	padding: 1.5rem;
+	box-shadow: 0 18px 48px #2f271c29;
+}
+
+.settings-sheet .reset-dialog h2 {
+	font-family: var(--font-display);
+	margin: 0;
+	font-size: 1.4rem;
+}
+
+.settings-sheet .reset-dialog p {
+	color: var(--pp-ink-2);
+	margin: 0.5rem 0 1.25rem;
+	font-size: 0.9rem;
+}
+
+.settings-sheet .reset-actions {
+	justify-content: flex-end;
+	align-items: center;
+	gap: 1rem;
+	display: flex;
+}
+
+.settings-sheet .reset-actions button {
+	width: auto;
+}

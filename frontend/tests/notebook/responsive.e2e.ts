@@ -41,7 +41,7 @@ for (const width of [390, 1024, 1440]) {
 		await page.context().addCookies([{ name: 'tdt_session', value: session(), url: baseURL! }]);
 		await page.goto(EDITION, { waitUntil: 'networkidle' });
 		await page.getByRole('link', { name: 'Notebook' }).click();
-		await expect(page.getByRole('link', { name: '← Return to paper' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Return to paper' })).toBeVisible();
 
 		const margin = page.getByRole('button', { name: 'Reference margin', exact: true });
 		await expect(libraryPanel(page)).toHaveCount(width >= 1280 ? 1 : 0);

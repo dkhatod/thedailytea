@@ -8,7 +8,7 @@
 	 * (RULE-006). A block on the drawing is the handle — one target per block,
 	 * in the sheet's own grid, labelled with the block's name.
 	 */
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import PlacedSheet from '../reader/PlacedSheet.svelte';
 	import { pageBox, placedPages, type DrawnPage } from '../layout/page';
 	import type { Edition } from '../layout/types';
@@ -33,6 +33,7 @@
 		/** A block's own name, from the layout: "Lead story", "Brief". */
 		labelOf?: (rect: BlockRect) => string;
 		onselect?: (rect: BlockRect) => void;
+		controls?: Snippet;
 	}
 
 	let {
@@ -44,7 +45,8 @@
 		fullest = false,
 		activeId = null,
 		labelOf,
-		onselect
+		onselect,
+		controls
 	}: Props = $props();
 
 	/** The margins of the drawn sheet, in the sheet's own pixels. */
@@ -52,6 +54,35 @@
 
 	let host = $state<HTMLDivElement | null>(null);
 	let width = $state(0);
+	let viewportHeight = $state(0);
+	let zoom = $state<number | null>(null);
+	let pan: { id: number; x: number; y: number; left: number; top: number; moved: boolean } | null = null;
+	let suppressClick = false;
+	function startPan(event: PointerEvent) {
+		if (!host || event.pointerType !== 'mouse' || event.button !== 0 || (host.scrollWidth <= host.clientWidth && host.scrollHeight <= host.clientHeight)) return;
+		pan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: host.scrollLeft, top: host.scrollTop, moved: false };
+	}
+	function movePan(event: PointerEvent) {
+		if (!host || !pan || pan.id !== event.pointerId) return;
+		const dx = event.clientX - pan.x;
+		const dy = event.clientY - pan.y;
+		if (!pan.moved && Math.hypot(dx, dy) < 5) return;
+		if (!pan.moved) { pan.moved = true; host.setPointerCapture(event.pointerId); }
+		host.scrollLeft = pan.left - dx;
+		host.scrollTop = pan.top - dy;
+		event.preventDefault();
+	}
+	function endPan() {
+		if (pan?.moved) {
+			suppressClick = true;
+			setTimeout(() => { suppressClick = false; }, 0);
+		}
+		pan = null;
+	}
+	function setZoom(value: number | null) {
+		zoom = value === null ? null : Math.max(0.2, Math.min(2, Math.round(value * 100) / 100));
+		try { localStorage.setItem('paper-desk-proof-zoom', zoom === null ? 'fit' : String(zoom)); } catch { /* View preferences are optional. */ }
+	}
 	/** The page the reader is looking at; the first when the answer changes. */
 	let shown = $state(0);
 
@@ -61,12 +92,15 @@
 
 	const sheetWidth = $derived((box?.content_width_px ?? 674) + MARGIN * 2);
 	const sheetHeight = $derived((box?.content_height_px ?? 987) + MARGIN * 2);
-	/** The tallest the drawing may be: a page must not run past the column. */
-	const MAX_HEIGHT = 620;
+	/** The tallest the drawing may be. The width of the column is usually the
+	    limiting constraint; the cap only stops a one-column layout from growing
+	    the sheet past the comfortable print size on a tall screen. */
+	const MAX_HEIGHT = 1100;
 	/** How much to shrink the sheet so it fits the column it is drawn in. */
-	const scale = $derived(
-		width > 0 ? Math.min(1, width / sheetWidth, MAX_HEIGHT / sheetHeight) : 0.4
+	const fitScale = $derived(
+		width > 0 ? Math.min(1, width / sheetWidth, MAX_HEIGHT / sheetHeight, Math.max(220, viewportHeight - 260) / sheetHeight) : 0.4
 	);
+	const scale = $derived(zoom ?? fitScale);
 
 	const boxes = $derived(page ? blockRects(page) : []);
 	const drawnItems = $derived(pagesList.reduce((sum, one) => sum + one.items.length, 0));
@@ -83,12 +117,20 @@
 	});
 
 	onMount(() => {
-		if (!host) return;
+		try {
+			const stored = localStorage.getItem('paper-desk-proof-zoom');
+			const value = Number(stored);
+			if (stored && stored !== 'fit' && value >= 0.2 && value <= 2) zoom = value;
+		} catch { /* Use Fit when storage is unavailable. */ }
+		const measureHeight = () => { viewportHeight = window.innerHeight; };
+		measureHeight();
+		window.addEventListener('resize', measureHeight);
+		if (!host) return () => window.removeEventListener('resize', measureHeight);
 		const observer = new ResizeObserver(([entry]) => {
 			width = entry.contentRect.width;
 		});
 		observer.observe(host);
-		return () => observer.disconnect();
+		return () => { observer.disconnect(); window.removeEventListener('resize', measureHeight); };
 	});
 
 	const statusText = $derived.by(() => {
@@ -98,9 +140,20 @@
 	});
 </script>
 
-<section class="preview" aria-label="The paper, drawn" data-testid="drawn-preview" data-status={status}>
+<section
+		class="preview"
+		aria-label="The paper, drawn — {paperName}"
+		data-testid="drawn-preview"
+		data-status={status}
+	>
 	<header class="preview-head">
-		<h2 class="preview-title">{paperName}</h2>
+		<div class="zoom" role="group" aria-label="Proof zoom">
+			<button type="button" aria-label="Zoom out" onclick={() => setZoom(scale - 0.1)}>−</button>
+			<span data-testid="proof-zoom-value">{zoom === null ? 'Fit · ' : ''}{Math.round(scale * 100)}%</span>
+			<button type="button" aria-label="Zoom in" onclick={() => setZoom(scale + 0.1)}>+</button>
+			<button type="button" aria-label="Fit page" aria-pressed={zoom === null} onclick={() => setZoom(null)}>Fit</button>
+		</div>
+		{@render controls?.()}
 		{#if pagesList.length > 1}
 			<div class="pages" role="group" aria-label="Drawn page">
 				{#each pagesList as one, at (one.key)}
@@ -117,11 +170,21 @@
 
 	<!-- A compose in flight dims the old page instead of blanking it: the reader
 	     keeps their bearings while the new drawing arrives. -->
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex: the scrollable proof must be keyboard accessible. -->
 	<div
 		class="sheet-host"
+		role="region"
+		aria-label="Paper proof"
+		tabindex="0"
 		bind:this={host}
 		data-testid="drawn-sheet"
 		data-stale={status === 'composing' || status === 'waiting'}
+		data-pannable={zoom !== null && zoom > fitScale}
+		onpointerdown={startPan}
+		onpointermove={movePan}
+		onpointerup={endPan}
+		onpointercancel={endPan}
+		onclickcapture={(event) => { if (suppressClick) { event.preventDefault(); event.stopPropagation(); suppressClick = false; } }}
 	>
 		<!-- An edition with nothing on it is not a page: a blank sheet reads as a
 		     pane that failed to load. Say what is missing instead. -->
@@ -218,8 +281,6 @@
 			{:else}
 				{drawnItems} {drawnItems === 1 ? 'item' : 'items'} placed. Select a block to shape it.
 			{/if}
-		{:else}
-			The drawing updates as you change the draft. Nothing is saved until you save.
 		{/if}
 	</p>
 </section>
@@ -230,19 +291,19 @@
 		flex-direction: column;
 		gap: 0.5rem;
 	}
+	.zoom { display: flex; align-items: center; gap: .25rem; margin-right: auto; font: .7rem var(--font-ui); color: var(--pp-ink-2); }
+	.zoom button { min-width: 1.8rem; min-height: 1.8rem; border: 0; background: transparent; color: inherit; cursor: pointer; }
+	.zoom button:hover, .zoom button[aria-pressed='true'] { background: var(--pp-wash); }
+	.zoom button:focus-visible { outline: 2px solid var(--pp-mark); outline-offset: 1px; }
+	.zoom span { min-width: 3rem; text-align: center; font-variant-numeric: tabular-nums; }
 	.preview-head {
 		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
+		align-items: center;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 		gap: 0.5rem;
-		border-bottom: 1px solid var(--pp-edge-2);
 		padding-bottom: 0.3rem;
-	}
-	.preview-title {
-		margin: 0;
-		font-family: var(--font-headline);
-		font-size: 0.95rem;
-		font-weight: 600;
+		margin-bottom: 0.25rem;
 	}
 	.pages {
 		display: flex;
@@ -265,13 +326,17 @@
 	}
 	.sheet-host {
 		position: relative;
-		display: flex;
-		justify-content: center;
+		overflow: auto;
+		max-height: max(220px, calc(100vh - 260px));
 	}
+	.sheet-host[data-pannable='true'] { cursor: grab; }
+	.sheet-host[data-pannable='true']:active { cursor: grabbing; }
+	.sheet-host:focus-visible { outline: 2px solid var(--pp-mark); outline-offset: 2px; }
 	/* The drawn page is a sheet on the desk: one hairline, a warm inner light at
 	   the top edge, and a soft shadow under it (study `.sheet`). */
 	.scaler {
 		position: relative;
+		margin-inline: auto;
 		overflow: hidden;
 		background: var(--paper);
 		border: 1px solid var(--pp-edge-2);

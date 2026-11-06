@@ -23,6 +23,10 @@ function section(patch: Partial<Section> = {}): Section {
 }
 
 describe('a section, in one sentence', () => {
+	it('does not invent a source count while coverage is unavailable', () => {
+		expect(describeSources(section(), null)).toBe('all sources');
+	});
+
 	it('says every source, the window, and that nothing is filtered', () => {
 		expect(summarizeSection(section(), { sources: 2 })).toBe(
 			'Prints all 2 sources from the last 7 days. Up to 1 page, in 1 block.'

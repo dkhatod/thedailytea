@@ -32,11 +32,13 @@ composer's care reaches anybody.
 
 ## Decision
 
-1. **One surface, three containers.** The settings surface is a component that
-   renders as a full page and inside a `<dialog>` without a second
-   implementation. It names the paper in its own header, and its open section
-   lives in the URL (`?section=latest`), so it can be linked, reloaded and
-   opened as a page or a popup from `/home`, `/sources` and every paper.
+1. **One surface, a workspace only.** The homepage Settings link opens the
+   full-page workspace at `/papers/<id>/settings`. It replaces the masthead
+   with a clear return to the newsstand. Page links retain the open section in
+   the URL (`?section=latest`). The workspace starts with sections and sources;
+   delivery and page layout remain available in the same draft. The earlier
+   popup container is gone (TASK-DK0126): the workspace gives the paper and its
+   controls room, and one container keeps one draft in one place.
 2. **An outline and a drawn page.** The surface shows the paper's sections as
    an outline and, beside it, the composed page drawn at its real geometry. A
    block on the page is the handle: selecting it opens that block's Look and
@@ -75,7 +77,7 @@ screen.
 ### Positive
 - A reader can see the result before saving, and can recognise a look without
   knowing its name.
-- The same surface serves one paper or ten, as a page or a popup.
+- The same surface serves one paper or ten; one paper, one settings page.
 - The editor stops mirroring the schema, so invisible-but-working fields
   (`rank`, `cap`, `empty`) can be surfaced where they matter instead of never.
 
@@ -85,8 +87,8 @@ screen.
 - The drawn page is a second consumer of the placement and look data. It must
   read the frozen placement, not re-derive it, or the preview and the edition
   will disagree (RULE-006).
-- An outline plus a page needs width. Below about 720px it must become one
-  column with the preview as a toggle.
+- An outline plus a page needs width. On narrow screens, the preview and
+  settings stack in one column; the real preview remains available.
 
 ### Neutral
 - No schema change. The preview endpoint is a read; it writes no edition.

@@ -3,6 +3,7 @@ import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import PaperOutline from './PaperOutline.svelte';
 import DrawnPreview from './DrawnPreview.svelte';
+import SourcePicker from './SourcePicker.svelte';
 import type { Section } from '../paper/layout';
 
 const section = (key: string, title: string, blocks: number): Section => ({
@@ -59,6 +60,20 @@ describe('the paper outline', () => {
 		// The first row's ↑ is the one that is disabled.
 		expect(page).toMatch(/disabled="" aria-label="Move Front Page up"/);
 		expect(page).toMatch(/disabled="" aria-label="Move Latest down"/);
+	});
+});
+
+describe('the source picker without JavaScript', () => {
+	it('renders an off-page and a missing selection as removable checked fields', () => {
+		const page = render(SourcePicker, { props: {
+			slug: 'paper', sectionKey: 'front', index: 0, aliases: ['outside', 'missing'], tags: [],
+			initial: [], resolved: [{ id: '1', alias: 'outside', name: 'Outside', tags: [], channels: [] }],
+			initialCursor: 'next', initialQuery: '', onchange: () => {}
+		} }).body;
+		expect(page).toContain('Outside');
+		expect(page).toContain('Name unavailable · missing');
+		expect(page).toContain('value="missing" checked');
+		expect(page).toContain('Show more sources');
 	});
 });
 

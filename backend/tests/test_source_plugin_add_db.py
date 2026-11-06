@@ -10,6 +10,7 @@ render: `work_tick` takes a render object, and the plugin never touches
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -187,9 +188,14 @@ async def test_a_quiet_day_with_the_today_window_keeps_the_source(
     "no print-ready article" refusal must not delete a quiet city."""
     await sign_up(api, users)
 
-    # Both listing events are days away, so `window: today` keeps nothing.
+    # Keep the fixture away from today even when the calendar reaches Nov 6.
+    future = datetime.now(UTC) + timedelta(days=4)
+    later = future + timedelta(days=1)
+    listing = LISTING.replace("Fri, 06 Nov", future.strftime("%a, %d %b")).replace(
+        "Sat, 07 Nov", later.strftime("%a, %d %b")
+    )
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(),
+        api, database, web, plugins, fake_render(listing),
         {
             "plugin_id": "all_events",
             "config": {"city": "blacksburg", "window": "today"},

@@ -25,12 +25,12 @@ test('draws the paper beside its outline, at the paper’s own grid', async ({ p
 	// The drawing is the composed draft: the fake paper places items on a page.
 	await expect(preview.getByTestId('block-handle').first()).toBeVisible();
 	await expect(preview.getByTestId('preview-status')).toContainText('Select a block to shape it');
-	// The outline is beside it, in print order, and folded until asked.
+	// The first section opens with the paper, and the outline stays available.
 	const outline = page.getByTestId('outline');
 	await expect(outline.getByTestId('section-card')).toHaveCount(2);
-	await expect(outline.getByTestId('outline-open').first()).toHaveAttribute('aria-expanded', 'false');
-	await outline.getByTestId('outline-open').first().click();
 	await expect(outline.getByTestId('outline-open').first()).toHaveAttribute('aria-expanded', 'true');
+	await outline.getByTestId('outline-open').nth(1).click();
+	await expect(outline.getByTestId('outline-open').nth(1)).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('a block on the drawing is the handle for that block’s controls', async ({ page }) => {
@@ -72,7 +72,7 @@ test('a look change redraws the paper without a save', async ({ page }) => {
 	const drawn = await preview.getByTestId('drawn-sheet').screenshot();
 
 	await page.getByTestId('outline-open').first().click();
-	await page.getByTestId('section-card').first().getByRole('button', { name: /^Lead story/ }).click();
+	await page.getByTestId('section-folio').first().getByRole('button', { name: /^Lead story/ }).click();
 	await page.getByRole('radio', { name: 'Lead story: Headlines' }).check();
 	// A compose answers the edit; the drawing is a different picture of the page.
 	await expect(preview).toHaveAttribute('data-status', 'ready', { timeout: 10_000 });

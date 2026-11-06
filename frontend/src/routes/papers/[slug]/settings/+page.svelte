@@ -54,6 +54,9 @@ function openSection(key: string | null) {
 	.surface-page {
 		box-sizing: border-box;
 		margin: 0;
-		padding: calc(var(--masthead-space, 14rem) + 1.5rem) 0 4rem;
+		padding: 0 0 4rem;
+	}
+	@media (width >= 1200px) {
+		:global(html[data-js]) .surface-page { padding-bottom: 0; }
 	}
 </style>

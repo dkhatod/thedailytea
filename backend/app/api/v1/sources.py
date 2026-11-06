@@ -24,13 +24,20 @@ import datetime as dt
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, get_settings, require_same_origin
 from app.config import Settings
 from app.core.auth.service import AuthenticatedUser
+from app.services.paper_settings_search import (
+    DraftSection,
+    draft_coverage,
+    lookup_sources,
+    search_sources,
+    search_tags,
+)
 from app.services.papers import get_or_create_default, list_paper_sources
 from app.services.sources import (
     CHANNELS_MAX,
@@ -51,6 +58,55 @@ from app.services.sources import (
 )
 
 router = APIRouter(prefix="/v1", tags=["sources"], dependencies=[Depends(require_same_origin)])
+
+
+class SettingsSourceChoice(BaseModel):
+    id: uuid.UUID
+    alias: str
+    name: str
+    tags: list[str]
+    channels: list[str]
+
+
+class SettingsSourcePage(BaseModel):
+    items: list[SettingsSourceChoice]
+    next_cursor: str | None
+
+
+class SettingsTagPage(BaseModel):
+    items: list[str]
+    next_cursor: str | None
+
+
+class SettingsLookupIn(BaseModel):
+    aliases: list[Annotated[str, Field(max_length=256)]] = Field(max_length=100)
+
+
+class SettingsLookupOut(BaseModel):
+    items: list[SettingsSourceChoice]
+
+
+class DraftSectionIn(BaseModel):
+    key: str = Field(max_length=128)
+    aliases: list[Annotated[str, Field(max_length=256)]] = Field(max_length=1000)
+    tags: list[Annotated[str, Field(max_length=256)]] = Field(max_length=1000)
+
+
+class DraftCoverageIn(BaseModel):
+    sections: list[DraftSectionIn] = Field(max_length=24)
+
+
+class SectionCoverageOut(BaseModel):
+    key: str
+    sources: int
+
+
+class DraftCoverageOut(BaseModel):
+    total: int
+    routed: int
+    silent: int
+    sections: list[SectionCoverageOut]
+
 
 # A secret is a token or password, not a document.
 SECRET_MAX = 4096
@@ -337,11 +393,11 @@ async def post_plugin(
 ) -> AddSourceResponse:
     """Follow a source whose identity is a config document (all_events: a city).
 
-    The config is validated against the plugin's schema, with the same guards
-    an edit has (`validate_create`): no secret in the plain config column, and
-    schema defaults filled in. `verify` then checks it with one worker fetch;
-    a configured plugin's first fetch may legitimately hold nothing (a quiet
-day in a city), so an empty result is not a refusal.
+        The config is validated against the plugin's schema, with the same guards
+        an edit has (`validate_create`): no secret in the plain config column, and
+        schema defaults filled in. `verify` then checks it with one worker fetch;
+        a configured plugin's first fetch may legitimately hold nothing (a quiet
+    day in a city), so an empty result is not a refusal.
     """
     result = await add_configured(
         session,
@@ -369,9 +425,7 @@ async def put_source_tags(
     section written either way routes to the source. Another user's source is
     404, never 403.
     """
-    tags = await set_source_channels(
-        session, user_id=user.id, source_id=source_id, tags=body.tags
-    )
+    tags = await set_source_channels(session, user_id=user.id, source_id=source_id, tags=body.tags)
     await session.commit()
     return SourceTagsOut(source_id=source_id, channels=tags)
 
@@ -464,6 +518,94 @@ async def get_default_paper(
     profile = await get_or_create_default(session, user_id=user.id)
     await session.commit()
     return PaperOut(id=profile.id, name=profile.name)
+
+
+@router.post("/profiles/{profile_id}/settings/sources/lookup", response_model=SettingsLookupOut)
+async def lookup_settings_sources(
+    profile_id: uuid.UUID,
+    body: SettingsLookupIn,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> SettingsLookupOut:
+    sources = await lookup_sources(
+        session, user_id=user.id, profile_id=profile_id, aliases=body.aliases
+    )
+    return SettingsLookupOut(
+        items=[
+            SettingsSourceChoice(
+                id=s.id, alias=s.alias, name=s.name, tags=s.tags, channels=_channels(s.tags)
+            )
+            for s in sources
+        ]
+    )
+
+
+@router.post("/profiles/{profile_id}/settings/coverage", response_model=DraftCoverageOut)
+async def get_settings_coverage(
+    profile_id: uuid.UUID,
+    body: DraftCoverageIn,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> DraftCoverageOut:
+    coverage = await draft_coverage(
+        session,
+        user_id=user.id,
+        profile_id=profile_id,
+        sections=[DraftSection(key=s.key, aliases=s.aliases, tags=s.tags) for s in body.sections],
+    )
+    return DraftCoverageOut(
+        total=coverage.total,
+        routed=coverage.routed,
+        silent=coverage.total - coverage.routed,
+        sections=[
+            SectionCoverageOut(key=s.key, sources=count)
+            for s, count in zip(body.sections, coverage.sections, strict=True)
+        ],
+    )
+
+
+@router.get("/profiles/{profile_id}/settings/sources", response_model=SettingsSourcePage)
+async def get_settings_sources(
+    profile_id: uuid.UUID,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+    q: str = Query(default="", max_length=100),
+    cursor: str | None = Query(default=None, max_length=2048),
+    limit: int = Query(default=25, ge=1, le=100),
+) -> SettingsSourcePage:
+    try:
+        page = await search_sources(
+            session, user_id=user.id, profile_id=profile_id, query=q, cursor=cursor, limit=limit
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid cursor") from exc
+    return SettingsSourcePage(
+        items=[
+            SettingsSourceChoice(
+                id=s.id, alias=s.alias, name=s.name, tags=s.tags, channels=_channels(s.tags)
+            )
+            for s in page.items
+        ],
+        next_cursor=page.next_cursor,
+    )
+
+
+@router.get("/profiles/{profile_id}/settings/tags", response_model=SettingsTagPage)
+async def get_settings_tags(
+    profile_id: uuid.UUID,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+    q: str = Query(default="", max_length=100),
+    cursor: str | None = Query(default=None, max_length=2048),
+    limit: int = Query(default=25, ge=1, le=100),
+) -> SettingsTagPage:
+    try:
+        page = await search_tags(
+            session, user_id=user.id, profile_id=profile_id, query=q, cursor=cursor, limit=limit
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid cursor") from exc
+    return SettingsTagPage(items=page.items, next_cursor=page.next_cursor)
 
 
 @router.get("/profiles/{profile_id}/sources", response_model=list[SourceOut])

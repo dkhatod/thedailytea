@@ -26,12 +26,14 @@ function cards(page: import('@playwright/test').Page) {
 
 /** Sections and blocks start folded: open what this case shapes. */
 async function openSection(page: import('@playwright/test').Page, at = 0) {
+	// The toolbar appears after hydration; URL-selected sections can be open in SSR.
+	await expect(page.getByRole('button', { name: 'Delivery' })).toBeVisible();
 	const card = page.getByTestId('section-card').nth(at);
 	const toggle = card.getByTestId('outline-open');
 	// A section the page already opened (a new one) must not be toggled shut.
 	if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
 	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-	return card;
+	return page.getByTestId('section-folio').nth(at);
 }
 
 async function openBlock(card: import('@playwright/test').Locator, at = 0) {
@@ -43,7 +45,7 @@ async function openBlock(card: import('@playwright/test').Locator, at = 0) {
 
 test('shows the paper as sections and their blocks', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
-	const layout = page.getByRole('region', { name: 'Layout' });
+	const layout = page.getByRole('region', { name: 'Sections' });
 	await expect(layout.getByTestId('section-card')).toHaveCount(2);
 	await expect(page.getByLabel('Section 1 title')).toHaveValue('Front Page');
 	await expect(page.getByLabel('Section 2 title')).toHaveValue('Latest');
@@ -59,10 +61,10 @@ test('adds a section from the preset and gives the old last one a budget', async
 	await openSection(page, 2);
 
 	await page.getByLabel('Section 3 title').fill('The Wire');
-	// A single source is the exception; channels are the default, so the list
-	// starts folded (TASK-DK0102).
-	await page.getByTestId('sources-details').last().locator('summary').click();
-	await page.getByRole('checkbox', { name: 'New River Dispatch' }).last().check();
+	// Pin a source through the bounded search.
+	const sources = page.getByRole('combobox', { name: 'Search sources for section 3' });
+	await sources.fill('New River');
+	await page.getByRole('option', { name: 'New River Dispatch' }).click();
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 
@@ -71,13 +73,14 @@ test('adds a section from the preset and gives the old last one a budget', async
 	// "Latest" stopped being last, so its growing budget became a fixed one. The
 	// length is a box: a number, or empty for "as long as it needs". A folded
 	// section keeps its controls in the DOM, so the cards are queried by position.
-	const sectionCards = page.getByTestId('section-card');
-	await expect(sectionCards.nth(1).locator('input[name="sections.1.pages"]')).toHaveValue('1');
-	await expect(sectionCards.nth(2).locator('input[name="sections.2.pages"]')).toHaveValue('');
+	const sectionFolios = page.getByTestId('section-folio');
+	await expect(sectionFolios.nth(1).locator('input[name="sections.1.pages"]')).toHaveValue('1');
+	await expect(sectionFolios.nth(2).locator('input[name="sections.2.pages"]')).toHaveValue('');
 });
 
 test('reorders sections and saves the new order', async ({ page }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await page.getByRole('button', { name: 'Section actions for Latest' }).click();
 	await page.getByRole('button', { name: 'Move Latest up' }).click();
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
@@ -101,7 +104,7 @@ test('resets to the preset', async ({ page }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 	await page.getByRole('button', { name: 'Add a section' }).click();
 	await expect(cards(page)).toHaveCount(3);
-	await page.getByRole('button', { name: 'Reset to the Front page preset' }).click();
+	await page.getByRole('button', { name: 'Restore default layout…' }).click();
 	// It asks once, and names what it will replace.
 	await expect(page.getByTestId('reset-dialog')).toContainText(
 		'This replaces 3 sections and 4 blocks with the Front page preset.'
@@ -118,12 +121,12 @@ test.describe('without JavaScript', () => {
 		// No scripting, so every section's controls are already open.
 		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 		await page.getByLabel('Section 1 title').fill('The Front');
-		await page.getByLabel('Section 1 length in pages').fill('2');
+		await page.getByLabel('Section 1 max length in pages').fill('2');
 		await page.getByRole('button', { name: 'Save' }).click();
 
 		await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 		await expect(page.getByLabel('Section 1 title')).toHaveValue('The Front');
-		await expect(page.getByLabel('Section 1 length in pages')).toHaveValue('2');
+		await expect(page.getByLabel('Section 1 max length in pages')).toHaveValue('2');
 	});
 });
 
@@ -186,22 +189,13 @@ test('sources say which ones your tags already reach (TASK-DK0107)', async ({ pa
 	const front = await openSection(page);
 	// One source carries `substack`; with the tag set, the section reaches it.
 	await page.getByLabel('Section 1 tags').fill('substack');
-
-	await front.getByTestId('sources-details').locator('summary').click();
-	const reached = front.locator('[data-group="reached-by-your-tags"]');
-	const others = front.locator('[data-group="not-reached"]');
-	await expect(reached).toContainText('The Long Margin');
-	// The row says why: the channel the section names.
+	await page.getByLabel('Section 1 tags').press('Enter');
+	const search = front.getByRole('combobox', { name: /Search sources/ });
+	await search.fill('Long Margin');
+	const reached = front.getByRole('option', { name: /The Long Margin/ });
 	await expect(reached).toContainText('#substack');
-	await expect(others).toContainText('New River Dispatch');
-	await expect(others).not.toContainText('The Long Margin');
-
-	// Two sources need no search box: the field earns its place at scale, and the
-	// narrowing is proved where the rule lives (`paper/coverage.test.ts`).
-	await expect(front.getByRole('searchbox', { name: /Search sources/ })).toHaveCount(0);
-
-	// Pinning is still an exception the reader can reach: the row is a checkbox.
-	await expect(others.getByRole('checkbox', { name: 'New River Dispatch' })).not.toBeChecked();
+	await search.fill('New River');
+	await expect(front.getByRole('option', { name: 'New River Dispatch' })).toBeVisible();
 });
 
 test('a contents block names later sections, and the paper keeps them (ADR-0045)', async ({

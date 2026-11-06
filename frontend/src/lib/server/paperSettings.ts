@@ -14,7 +14,7 @@ import { apiFetch, messageFor } from './api';
 import { parseScheduleForm, type PaperSchedule } from '../paper/schedule';
 import { applyLayoutForm, describeLayoutFault, type Layout } from '../paper/layout';
 import type { Paper } from '../paper/types';
-import type { PaperSettingsData, SourceChoice } from '../settings/data';
+import type { DraftCoverage, PaperSettingsData, SearchPage, SourceChoice } from '../settings/data';
 
 export interface PaperLayout {
 	layout: Layout;
@@ -28,40 +28,61 @@ export type WriteResult =
 
 const schedulePath = (slug: string) => `/v1/profiles/${encodeURIComponent(slug)}/schedule`;
 const layoutPath = (slug: string) => `/v1/profiles/${encodeURIComponent(slug)}/layout`;
-const sourcesPath = (slug: string) => `/v1/profiles/${encodeURIComponent(slug)}/sources`;
+const settingsPath = (slug: string) => `/v1/profiles/${encodeURIComponent(slug)}/settings`;
 
 /** Read the paper settings surface's data, or send the reader somewhere useful. */
 export async function readPaperSettings(event: RequestEvent): Promise<PaperSettingsData> {
 	if (!event.cookies.get('tdt_session')) redirect(303, '/login');
-	const [schedule, paper, sources, profile] = await Promise.all([
+	const path = settingsPath(event.params.slug!);
+	const sourceQuery = event.url.searchParams.get('source_q') ?? '';
+	const cursor = event.url.searchParams.get('source_cursor');
+	const search = new URLSearchParams();
+	if (sourceQuery) search.set('q', sourceQuery);
+	if (cursor) search.set('cursor', cursor);
+	const sourcePath = `${path}/sources${search.size ? `?${search}` : ''}`;
+	const [schedule, paper, sources, tags, profile] = await Promise.all([
 		apiFetch<PaperSchedule>(event, schedulePath(event.params.slug!)),
 		apiFetch<PaperLayout>(event, layoutPath(event.params.slug!)),
-		apiFetch<SourceChoice[]>(event, sourcesPath(event.params.slug!)),
-		// The surface names its paper. A missing name is not a reason to fail the
-		// page, so this read is allowed to come back empty.
+		apiFetch<SearchPage<SourceChoice>>(event, sourcePath),
+		apiFetch<SearchPage<string>>(event, `${path}/tags`),
 		apiFetch<Paper>(event, '/v1/profiles/default')
 	]);
-	for (const result of [schedule, paper, sources]) {
+	for (const result of [schedule, paper, sources, tags]) {
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			if (result.status === 404 || result.status === 422) error(404, 'Paper not found');
 			error(502, messageFor(result.code));
 		}
 	}
-	if (!schedule.ok || !paper.ok || !sources.ok) error(502, 'Something went wrong.');
+	if (!schedule.ok || !paper.ok || !sources.ok || !tags.ok) error(502, 'Something went wrong.');
+	const sections = paper.data.layout.sections ?? [];
+	const aliases = [...new Set(sections.flatMap((section) => section.feed?.aliases ?? []))];
+	const batches = Array.from({ length: Math.ceil(aliases.length / 100) }, (_, index) =>
+		aliases.slice(index * 100, (index + 1) * 100)
+	);
+	const [coverage, ...lookups] = await Promise.all([
+		apiFetch<DraftCoverage>(event, `${path}/coverage`, {
+			method: 'POST', body: { sections: sections.map((section) => ({
+				key: section.key, aliases: section.feed?.aliases ?? [], tags: section.feed?.tags ?? []
+			})) }
+		}),
+		...batches.map((batch) => apiFetch<{ items: SourceChoice[] }>(event, `${path}/sources/lookup`, {
+			method: 'POST', body: { aliases: batch }
+		}))
+	]);
 	return {
 		slug: event.params.slug!,
 		paperName: profile.ok && profile.data.name ? profile.data.name : 'Your paper',
 		schedule: schedule.data,
 		layout: paper.data.layout,
 		presets: paper.data.presets,
-		sources: sources.data.map(({ id, alias, name, tags, channels }) => ({
-			id,
-			alias,
-			name,
-			tags,
-			channels
-		}))
+		sources: sources.data.items,
+		sourceCursor: sources.data.next_cursor,
+		sourceQuery,
+		selectedSources: lookups.flatMap((result) => result.ok ? result.data.items : []),
+		tags: tags.data.items,
+		tagCursor: tags.data.next_cursor,
+		coverage: coverage.ok ? coverage.data : null
 	};
 }
 

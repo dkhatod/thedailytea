@@ -20,14 +20,18 @@ test.describe('without JavaScript', () => {
 		await expect(page.getByTestId('next-edition')).toHaveText(
 			'Next edition: Tuesday, October 13 at 7:00 AM'
 		);
-		await expect(page.getByText('Weekdays at 07:00, America/New_York time.')).toBeVisible();
+		await expect(page.getByText('Weekdays · 07:00 · America/New_York')).toBeVisible();
 		for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
 			await expect(page.getByRole('checkbox', { name: day })).toBeChecked();
 		}
 		await expect(page.getByRole('checkbox', { name: 'Sat' })).not.toBeChecked();
 	});
 
-	test('saves new days and a new time', async ({ page }) => {
+	test('saves new days and a new time', async ({ page, request }) => {
+		const reset = await request.post(`http://localhost:4180/__layout-reset?profile=${SETTINGS_PROFILE}`, {
+			headers: { cookie: 'tdt_session=e2e' }
+		});
+		expect(reset.ok()).toBe(true);
 		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 		for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
 			await page.locator('label.day-pick', { hasText: day }).click();
@@ -40,7 +44,7 @@ test.describe('without JavaScript', () => {
 		await expect(page.getByTestId('next-edition')).toHaveText(
 			'Next edition: Saturday, October 17 at 9:30 AM'
 		);
-		await expect(page.getByText('Sat at 09:30, America/New_York time.')).toBeVisible();
+		await expect(page.getByText('Sat · 09:30 · America/New_York')).toBeVisible();
 	});
 
 	test('asks for at least one day', async ({ page }) => {

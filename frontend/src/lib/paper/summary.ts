@@ -22,7 +22,7 @@ export function describeWindow(window: string | undefined): string {
 }
 
 /** Whether the section takes every source, and how many that is. */
-export function describeSources(section: Section, reach: Reach): string {
+export function describeSources(section: Section, reach: Reach | null): string {
 	const pinned = section.feed?.aliases?.length ?? 0;
 	const tags = section.feed?.tags ?? [];
 	if (tags.length) {
@@ -30,6 +30,7 @@ export function describeSources(section: Section, reach: Reach): string {
 		return pinned ? `sources tagged ${named}, plus ${pinned} pinned` : `sources tagged ${named}`;
 	}
 	if (pinned) return pinned === 1 ? '1 pinned source' : `${pinned} pinned sources`;
+	if (!reach) return 'all sources';
 	if (reach.sources === 1) return '1 source';
 	if (reach.sources === 0) return 'no source yet';
 	return `all ${reach.sources} sources`;
@@ -46,7 +47,7 @@ export function describePages(section: Section): string {
  * it may run. This is the sentence a reader should be able to check without
  * opening a single control.
  */
-export function summarizeSection(section: Section, reach: Reach): string {
+export function summarizeSection(section: Section, reach: Reach | null): string {
 	return `Prints ${describeSources(section, reach)} from ${describeWindow(
 		section.window
 	)}. ${capital(describePages(section))}${

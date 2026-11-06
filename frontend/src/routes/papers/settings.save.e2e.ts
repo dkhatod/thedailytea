@@ -39,11 +39,11 @@ async function openSection(page: import('@playwright/test').Page, at = 0) {
 
 test('says it is saved, and what a save will affect', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
-	const bar = page.getByTestId('save-bar');
+	const actions = page.getByTestId('save-actions');
 	// The date is the API's next compose time, not this page's business.
 	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition on');
 	// Nothing to discard or undo on a clean page.
-	await expect(bar.getByRole('button', { name: 'Discard' })).toHaveCount(0);
+	await expect(actions.getByRole('button', { name: /^Discard/ })).toHaveCount(0);
 });
 
 test('counts the unsaved changes and names them', async ({ page }) => {
@@ -53,6 +53,7 @@ test('counts the unsaved changes and names them', async ({ page }) => {
 	await expect(page.getByTestId('save-hint')).toContainText('1 unsaved change');
 
 	// A schedule change is one more.
+	await page.getByRole('button', { name: 'Delivery' }).click();
 	await page.locator('label.day-pick', { hasText: 'Sat' }).click();
 	await expect(page.getByTestId('save-hint')).toContainText('2 unsaved changes');
 });
@@ -61,7 +62,7 @@ test('discards back to the printed paper', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
 	await openSection(page);
 	await page.getByLabel('Section 1 title').fill('The Front');
-	await page.getByRole('button', { name: 'Discard' }).click();
+	await page.getByRole('button', { name: /^Discard/ }).click();
 	await expect(page.getByLabel('Section 1 title')).toHaveValue('Front Page');
 	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 });
@@ -70,6 +71,7 @@ test('saves the schedule and the layout in one submit', async ({ page, request }
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 	await openSection(page);
 	await page.getByLabel('Section 1 title').fill('The Front');
+	await page.getByRole('button', { name: 'Delivery' }).click();
 	await page.getByLabel('Press runs at').fill('09:30');
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
@@ -104,7 +106,7 @@ test('warns before a refresh throws the draft away', async ({ page }) => {
 	expect(await asked()).toBe(true);
 
 	// And it stops asking once the draft is gone.
-	await page.getByRole('button', { name: 'Discard' }).click();
+	await page.getByRole('button', { name: /^Discard/ }).click();
 	expect(await asked()).toBe(false);
 });
 
@@ -112,9 +114,9 @@ test('asks once before replacing the layout, and cancelling changes nothing', as
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 	await page.getByRole('button', { name: 'Add a section' }).click();
 	await openSection(page, 2);
-	await page.getByTestId('section-card').nth(2).getByRole('textbox').first().fill('The Wire');
+	await page.getByTestId('section-folio').nth(2).getByRole('textbox').first().fill('The Wire');
 
-	await page.getByRole('button', { name: 'Reset to the Front page preset' }).click();
+	await page.getByRole('button', { name: 'Restore default layout…' }).click();
 	await expect(page.getByTestId('reset-dialog')).toBeVisible();
 	await expect(page.getByTestId('reset-dialog')).toContainText(
 		'This replaces 3 sections and 4 blocks with the Front page preset.'
@@ -122,7 +124,8 @@ test('asks once before replacing the layout, and cancelling changes nothing', as
 	await page.getByRole('button', { name: 'Keep my layout' }).click();
 
 	await expect(page.getByTestId('section-card')).toHaveCount(3);
-	await expect(page.getByTestId('section-card').nth(2).getByRole('textbox').first()).toHaveValue(
+	await openSection(page, 2);
+	await expect(page.getByTestId('section-folio').nth(2).getByRole('textbox').first()).toHaveValue(
 		'The Wire'
 	);
 	await expect(page.getByTestId('save-hint')).toContainText('unsaved');
@@ -130,13 +133,16 @@ test('asks once before replacing the layout, and cancelling changes nothing', as
 
 test('replaces the layout from the dialog, and leaves the schedule alone', async ({ page }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+	await page.getByRole('button', { name: 'Delivery' }).click();
 	await page.locator('label.day-pick', { hasText: 'Sat' }).click();
+	await page.getByRole('button', { name: 'Delivery' }).click();
 	await page.getByRole('button', { name: 'Add a section' }).click();
-	await page.getByRole('button', { name: 'Reset to the Front page preset' }).click();
+	await page.getByRole('button', { name: 'Restore default layout…' }).click();
 	await page.getByRole('button', { name: 'Replace layout' }).click();
 
 	await expect(page.getByTestId('section-card')).toHaveCount(2);
 	// The schedule edit was never saved, so a reset of the layout keeps it.
+	await page.getByRole('button', { name: 'Delivery' }).click();
 	await expect(page.getByRole('checkbox', { name: 'Sat' })).toBeChecked();
 });
 
@@ -183,6 +189,6 @@ test.describe('without JavaScript', () => {
 		await page.reload();
 		await expect(page.getByLabel('Section 1 title')).toHaveValue('The Front');
 		await expect(page.getByLabel('Press runs at')).toHaveValue('09:30');
-		await expect(page.getByText(/Weekdays at 09:30, America\/New_York time\./)).toBeVisible();
+		await expect(page.getByText(/Weekdays · 09:30 · America\/New_York/)).toBeVisible();
 	});
 });

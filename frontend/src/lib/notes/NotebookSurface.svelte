@@ -13,7 +13,7 @@
 	 * responsive device geometry is stored here. Note content never is.
 	 */
 	import { tick, untrack } from 'svelte';
-	import { warmRoute } from '../nav/preload';
+	import BackLink from '../nav/BackLink.svelte';
 	import NoteEditor from '../studies/notebook/NoteEditor.svelte';
 	import type { NoteEditorHandle } from '../studies/notebook/editorTypes';
 	import CommandPalette from '../studies/notebook/CommandPalette.svelte';
@@ -159,12 +159,10 @@
 	});
 
 	// The reader's way back is a route load of its own (the edition, its pages and
-	// the reading position). Warm it while the writer is writing, so returning to
-	// the paper is instant too.
-	$effect(() => {
-		// Only the way back to reading: a list of notes does not need `/home` fetched.
-		if (readingContext && backHref) warmRoute(backHref);
-	});
+	// the reading position), so the link warms it while the writer is writing.
+	// Only the way back to reading: a list of notes does not need `/home` fetched,
+	// and the words say which of the three this is.
+	const backLabel = $derived(readingContext?.versionId ? 'Return to article' : readingContext ? 'Return to paper' : 'Home');
 
 	$effect(() => {
 		const userId = preferences.userId;
@@ -715,7 +713,7 @@
 	style:--margin-width="{marginWidth}px"
 >
 	<header class="notebook-bar" data-unsaved={unsaved}>
-		{#if backHref}<a class="quiet" href={backHref} data-sveltekit-preload-code="eager">{readingContext?.versionId ? '← Return to article' : readingContext ? '← Return to paper' : '← Home'}</a>{/if}
+		{#if backHref}<BackLink class="quiet" href={backHref} label={backLabel} warm={Boolean(readingContext)} />{/if}
 		<div class="bar-context">
 			<span class="brand">Notebook</span>
 			<span class="bar-divider" aria-hidden="true">|</span>

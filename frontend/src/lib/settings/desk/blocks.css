@@ -1,0 +1,473 @@
+/* Blocks, their sources, and the chips that route them. */
+
+.settings-sheet .settings-title {
+	font-family: var(--font-display);
+	letter-spacing: -0.015em;
+	font-weight: 800;
+	line-height: 1.05;
+}
+
+.settings-sheet .settings-h2 {
+	font-family: var(--font-display);
+	border-bottom: 1px solid var(--pp-edge-2);
+	font-size: 1.25rem;
+	font-weight: 700;
+}
+
+.settings-sheet .block-head {
+	border-radius: 2px;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.15rem 0.35rem 0.25rem;
+	transition: background 0.12s;
+	display: flex;
+}
+
+.settings-sheet .block-head:hover {
+	background: var(--pp-wash);
+}
+
+.settings-sheet .block-toggle {
+	text-align: left;
+	min-width: 0;
+	min-height: 48px;
+	color: inherit;
+	cursor: pointer;
+	background: 0 0;
+	border: 0;
+	flex: 1;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.4rem 0;
+	display: flex;
+}
+
+.settings-sheet .block-toggle:focus-visible {
+	outline: 2px solid var(--pp-mark);
+	outline-offset: 2px;
+}
+
+.settings-sheet .block-summary {
+	min-width: 0;
+	display: block;
+	color: var(--pp-ink-2);
+}
+
+.settings-sheet .block-body {
+	grid-template-rows: 0fr;
+	transition: grid-template-rows 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+	display: grid;
+}
+
+.settings-sheet .block-body[data-open="true"] {
+	grid-template-rows: 1fr;
+}
+
+.settings-sheet .block-inner {
+	visibility: hidden;
+	min-height: 0;
+	padding-left: 0.9rem;
+	transition: visibility 0s linear 0.22s;
+	overflow: hidden;
+}
+
+.settings-sheet .block-body[data-open="true"] .block-inner {
+	visibility: visible;
+	padding-bottom: 0.35rem;
+	transition: visibility;
+}
+
+/* Without JavaScript the disclosures open, the popovers stand in the flow, and
+   nothing depends on a transition to become readable. */
+
+html:not([data-js]) .settings-sheet .block-body {
+	grid-template-rows: 1fr;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.settings-sheet .block-body {
+		transition: none;
+	}
+}
+
+.settings-sheet .block-handle,
+.settings-sheet .block-actions summary {
+	width: 2rem;
+	height: 2.5rem;
+	color: var(--pp-ink-3);
+	font: 1.1rem/1 var(--font-ui);
+	cursor: pointer;
+	background: 0 0;
+	border: 0;
+	flex: none;
+	place-items: center;
+	padding: 0;
+	display: grid;
+}
+
+.settings-sheet .block-handle {
+	cursor: grab;
+}
+
+.settings-sheet .block-handle:active {
+	cursor: grabbing;
+}
+
+.settings-sheet .block-actions {
+	flex: none;
+	position: relative;
+}
+
+.settings-sheet .block-actions summary {
+	list-style: none;
+}
+
+.settings-sheet .block-actions summary::-webkit-details-marker {
+	display: none;
+}
+
+.settings-sheet .block-handle:focus-visible,
+.settings-sheet .block-actions summary:focus-visible,
+.settings-sheet .block-menu button:focus-visible {
+	outline: 2px solid var(--pp-mark);
+	outline-offset: 1px;
+}
+
+.settings-sheet .block-menu {
+	z-index: 20;
+	border: 1px solid var(--pp-rule-2);
+	background: var(--pp-paper);
+	width: max-content;
+	min-width: 10rem;
+	box-shadow: 0 7px 12px color-mix(in srgb, var(--pp-ink) 13%, transparent);
+	padding: 0.25rem;
+	position: absolute;
+	top: 100%;
+	right: 0;
+}
+
+.settings-sheet .block-menu button {
+	width: 100%;
+	color: var(--pp-ink);
+	text-align: left;
+	font: 0.8rem/1.3 var(--font-ui);
+	cursor: pointer;
+	background: 0 0;
+	border: 0;
+	padding: 0.5rem 0.65rem;
+	display: block;
+}
+
+.settings-sheet .block-menu button:hover:not(:disabled) {
+	background: var(--pp-wash);
+}
+
+.settings-sheet .block-menu button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.settings-sheet .block-move {
+	flex: none;
+	gap: 2px;
+	display: flex;
+}
+
+.settings-sheet .hintrow {
+	font-family: var(--font-body);
+	color: var(--pp-ink-3);
+	margin: 0.3rem 0 0;
+	font-size: 0.78rem;
+	font-style: italic;
+}
+
+/* Chips say what a section draws from. A chip's x is the control; its text is
+   the value. */
+
+.settings-sheet .tag-field {
+	width: 100%;
+	font-family: var(--font-body);
+	background: 0 0;
+	border: 0;
+	border-radius: 0;
+	padding: 0.15rem 0.3rem;
+	font-size: 0.95rem;
+	transition: background 0.12s;
+}
+
+.settings-sheet .tag-field:hover,
+.settings-sheet .tag-field:focus {
+	background: color-mix(in srgb, var(--pp-ink) 5%, transparent);
+}
+
+.settings-sheet .tag-field:focus-visible {
+	outline: 2px solid var(--pp-mark);
+	outline-offset: 1px;
+}
+
+.settings-sheet .prop.flat {
+	border-top: 1px dotted var(--pp-rule-3);
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 0.75rem;
+	padding: 0.45rem 0;
+	display: flex;
+}
+
+.settings-sheet .prop.flat > .k {
+	padding-top: 0.15rem;
+}
+
+.settings-sheet .prop.flat > :not(.k) {
+	flex: auto;
+	min-width: 0;
+}
+
+.settings-sheet .prop.flat.tagrow {
+	display: block;
+}
+
+.settings-sheet .tagrow > .k {
+	margin-bottom: 0.25rem;
+	display: block;
+}
+
+.settings-sheet .tagbox {
+	min-width: 0;
+}
+
+.settings-sheet .chips {
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	margin-bottom: 0.25rem;
+	display: flex;
+}
+
+.settings-sheet .open-sources {
+	min-height: 44px;
+	font-family: var(--font-body);
+	color: var(--pp-ink);
+	cursor: pointer;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.35rem 0;
+	font-size: 0.9rem;
+	list-style: none;
+	display: flex;
+}
+
+.settings-sheet .open-sources::-webkit-details-marker {
+	display: none;
+}
+
+.settings-sheet .open-sources:after {
+	content: "+";
+	color: var(--pp-mark);
+	font: 500 1.15rem var(--font-ui);
+}
+
+.settings-sheet .open-sources:focus-visible {
+	outline: 2px solid var(--pp-mark);
+	outline-offset: 2px;
+}
+
+.settings-sheet .source-group {
+	margin-top: 0.5rem;
+}
+
+.settings-sheet .source-group-head {
+	font-family: var(--font-ui);
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+	color: var(--pp-ink-3);
+	gap: 0.4rem;
+	margin: 0 0 0.15rem;
+	font-size: 0.62rem;
+	font-weight: 700;
+}
+
+.settings-sheet .source-count {
+	font-variant-numeric: tabular-nums;
+	color: var(--pp-ink-3);
+	opacity: 0.8;
+	font-weight: 600;
+}
+
+.settings-sheet .source-list {
+	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	gap: 0.1rem 1rem;
+	margin-top: 0.2rem;
+	display: grid;
+}
+
+.settings-sheet .source-row {
+	border-bottom: 1px solid var(--pp-rule-3);
+	min-width: 0;
+	min-height: 44px;
+	color: var(--pp-ink-2);
+	cursor: pointer;
+	align-items: center;
+	gap: 0.55rem;
+	padding: 0.35rem 0.45rem;
+	font-size: 0.85rem;
+	display: flex;
+}
+
+.settings-sheet .source-name {
+	overflow-wrap: anywhere;
+	min-width: 0;
+}
+
+.settings-sheet .source-tags {
+	font-family: var(--font-ui);
+	color: var(--pp-mark-2);
+	white-space: nowrap;
+	margin-left: auto;
+	font-size: 0.66rem;
+}
+
+.settings-sheet .blocks {
+	clear: both;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.settings-sheet .chip {
+	border: 1px solid var(--pp-rule-3);
+	background: var(--pp-paper);
+	align-items: center;
+	gap: 0.15rem;
+	padding: 0 0.15rem 0 0.4rem;
+	font-size: 0.75rem;
+	line-height: 1.7;
+	display: inline-flex;
+}
+
+.settings-sheet .arrow {
+	border: 1px solid var(--pp-rule-2);
+	width: 26px;
+	height: 26px;
+	font-family: var(--font-ui);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--pp-ink-2);
+	cursor: pointer;
+	background: 0 0;
+	place-items: center;
+	padding: 0;
+	font-size: 0.62rem;
+	transition:
+		background 0.12s,
+		border-color 0.12s,
+		color 0.12s;
+	display: grid;
+}
+
+.settings-sheet .arrow:hover:not(:disabled) {
+	border-color: var(--pp-mark);
+	color: var(--pp-mark);
+	background: var(--pp-wash);
+}
+
+.settings-sheet .arrow:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
+.settings-sheet .panel-actions {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 0.5rem;
+	margin-top: 0.6rem;
+	display: flex;
+}
+
+.settings-sheet .add-section {
+	border: 1px dashed var(--pp-rule-2);
+	width: 100%;
+	min-height: 34px;
+	color: var(--pp-mark-2);
+	font-family: var(--font-ui);
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	cursor: pointer;
+	background: 0 0;
+	border-radius: 0;
+	padding: 0.4rem 0.7rem;
+	font-size: 0.6rem;
+	font-weight: 600;
+	transition:
+		background 0.12s,
+		border-color 0.12s;
+}
+
+.settings-sheet .add-section:hover {
+	border-color: var(--pp-mark);
+	background: var(--pp-wash);
+}
+
+.settings-sheet .add-section:focus-visible {
+	outline: 2px solid var(--pp-mark);
+	outline-offset: 2px;
+}
+
+/* The folio's block list: each slip leaves 1px of folio showing between it and
+   the next, which separates them without drawing a line. */
+
+.settings-sheet .folio .blocks {
+	border-top: 0;
+	gap: 1px;
+	display: grid;
+}
+
+.settings-sheet .settings-block {
+	background: var(--pp-band);
+	border: 0;
+	padding: 0.55rem 0.6rem;
+}
+
+.settings-sheet .settings-block .prop {
+	border-top: 0;
+}
+
+.settings-sheet .section-summary {
+	font-family: var(--font-body);
+	color: var(--pp-ink-2);
+	font-style: italic;
+}
+
+.settings-sheet .block-meta {
+	margin-top: 0.15rem;
+	font-size: 0.78rem;
+	line-height: 1.35;
+	display: block;
+}
+
+.settings-sheet .block-rows {
+	font-family: var(--font-ui);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--pp-ink-3);
+	white-space: nowrap;
+	font-size: 0.6rem;
+}
+
+.settings-sheet .block-summary strong {
+	color: var(--pp-ink);
+	font-family: var(--font-headline);
+	font-size: 0.95rem;
+	font-weight: 600;
+}
+
+/* A typed value is a form entry, not paper prose: it speaks in the UI face.
+   Scoped to the desk's own fields, so a child component keeps its own faces. */
+
+.settings-sheet .prop > input:not([type="checkbox"]),
+.settings-sheet .prop input[type="number"],
+.settings-sheet .length-field,
+.settings-sheet .tag-field {
+	font-family: var(--font-ui);
+}

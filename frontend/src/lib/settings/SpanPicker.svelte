@@ -110,8 +110,9 @@
 		background: var(--pp-wash);
 	}
 	.span:has(input:checked) {
-		background: var(--pp-mark);
-		color: var(--pp-paper);
+		background: var(--pp-wash);
+		box-shadow: inset 0 -2px var(--pp-mark);
+		color: var(--pp-mark);
 	}
 	.span:has(input:focus-visible) {
 		outline: 2px solid var(--pp-mark);
@@ -131,7 +132,7 @@
 	.span-name {
 		margin-top: auto;
 		font-family: var(--font-ui);
-		font-size: 0.56rem;
+		font-size: 0.65rem;
 		font-weight: 600;
 		letter-spacing: 0.07em;
 		text-transform: uppercase;

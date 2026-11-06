@@ -400,7 +400,7 @@ const paperSources = {
 	// One source carries a channel, so a section's tag can reach it and the
 	// settings surface can prove its grouping (TASK-DK0107).
 	[LAYOUT_PROFILE]: [
-		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: ['substack'] },
+		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: ['substack'], channels: [] },
 		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [], channels: [] }
 	]
 };
@@ -885,6 +885,34 @@ const server = http.createServer(async (req, res) => {
 		return send(res, 200, { id: '40000000-0000-4000-8000-000000000001', username: account.username, timezone: account.timezone, role: 'user', onboarded: true, avatar_url: account.avatar ? '/v1/me/avatar' : null });
 	}
 	if (url.pathname === '/v1/profiles/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
+	const settingsSearch = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
+	if (settingsSearch) {
+		const [, id, kind] = settingsSearch;
+		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, LEGACY_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
+		const sources = paperSources[id] ?? Object.values(sourceSettings).map((source) => ({
+			id: source.id, alias: source.name, name: source.name, tags: source.tags, channels: source.channels
+		}));
+		if (kind === 'sources/lookup' && req.method === 'POST') {
+			const body = await readJson(req);
+			return send(res, 200, { items: sources.filter((source) => body.aliases.includes(source.alias)) });
+		}
+		if (kind === 'coverage' && req.method === 'POST') {
+			const body = await readJson(req);
+			const matches = (section, source) => (!section.aliases.length && !section.tags.length) ||
+				section.aliases.includes(source.alias) || section.tags.some((tag) => source.tags.some((channel) => channel.toLowerCase() === tag.toLowerCase()));
+			const routed = sources.filter((source) => body.sections.some((section) => matches(section, source))).length;
+			return send(res, 200, { total: sources.length, routed, silent: sources.length - routed,
+				sections: body.sections.map((section) => ({ key: section.key, sources: sources.filter((source) => matches(section, source)).length })) });
+		}
+		if (req.method === 'GET') {
+			const q = (url.searchParams.get('q') ?? '').toLowerCase();
+			const offset = Number(url.searchParams.get('cursor') ?? 0);
+			const choices = kind === 'tags'
+				? [...new Set(sources.flatMap((source) => source.channels))].filter((tag) => tag.toLowerCase().includes(q)).sort()
+				: sources.filter((source) => `${source.name} ${source.alias} ${source.channels.join(' ')}`.toLowerCase().includes(q));
+			return send(res, 200, { items: choices.slice(offset, offset + 25), next_cursor: choices.length > offset + 25 ? String(offset + 25) : null });
+		}
+	}
 	const paperSourceList = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
 	if (paperSourceList && paperSources[paperSourceList[1]]) return send(res, 200, paperSources[paperSourceList[1]]);
 	const anySources = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
@@ -944,6 +972,7 @@ const server = http.createServer(async (req, res) => {
 		if (next.length > 12) return send(res, 422, { code: 'too_many_channels' });
 		if (next.some((tag) => tag.length > 40)) return send(res, 422, { code: 'invalid_channel' });
 		source.channels = next;
+		source.tags = [...(source.tags ?? []).filter((tag) => tag.toLowerCase() === 'substack'), ...next];
 		// The real API answers with the reader's channels, not the markers.
 		return send(res, 200, { source_id: source.id, channels: next });
 	}
@@ -961,6 +990,7 @@ const server = http.createServer(async (req, res) => {
 			const merged = [...kept, ...add.filter((tag) => !kept.some((one) => one.toLowerCase() === tag.toLowerCase()))];
 			if (merged.join(',') !== (source.channels ?? []).join(',')) updated += 1;
 			source.channels = merged;
+			source.tags = [...(source.tags ?? []).filter((tag) => tag.toLowerCase() === 'substack'), ...merged];
 		}
 		return send(res, 200, { updated });
 	}

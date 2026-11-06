@@ -286,6 +286,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profile_id}/settings/sources/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lookup Settings Sources */
+        post: operations["lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profile_id}/settings/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get Settings Coverage */
+        post: operations["get_settings_coverage_v1_profiles__profile_id__settings_coverage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profile_id}/settings/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings Sources */
+        get: operations["get_settings_sources_v1_profiles__profile_id__settings_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profile_id}/settings/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings Tags */
+        get: operations["get_settings_tags_v1_profiles__profile_id__settings_tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/sources": {
         parameters: {
             query?: never;
@@ -992,6 +1060,31 @@ export interface components {
         AssignTagsResponse: {
             /** Updated */
             updated: number;
+        };
+        /** DraftCoverageIn */
+        DraftCoverageIn: {
+            /** Sections */
+            sections: components["schemas"]["DraftSectionIn"][];
+        };
+        /** DraftCoverageOut */
+        DraftCoverageOut: {
+            /** Total */
+            total: number;
+            /** Routed */
+            routed: number;
+            /** Silent */
+            silent: number;
+            /** Sections */
+            sections: components["schemas"]["SectionCoverageOut"][];
+        };
+        /** DraftSectionIn */
+        DraftSectionIn: {
+            /** Key */
+            key: string;
+            /** Aliases */
+            aliases: string[];
+            /** Tags */
+            tags: string[];
         };
         /** EditionDetailResponse */
         EditionDetailResponse: {
@@ -1776,6 +1869,13 @@ export interface components {
             /** Set */
             set: boolean;
         };
+        /** SectionCoverageOut */
+        SectionCoverageOut: {
+            /** Key */
+            key: string;
+            /** Sources */
+            sources: number;
+        };
         /**
          * SectionFill
          * @description What one section may spend, spent, and had to choose from.
@@ -1813,6 +1913,46 @@ export interface components {
         SetTagsRequest: {
             /** Tags */
             tags?: string[];
+        };
+        /** SettingsLookupIn */
+        SettingsLookupIn: {
+            /** Aliases */
+            aliases: string[];
+        };
+        /** SettingsLookupOut */
+        SettingsLookupOut: {
+            /** Items */
+            items: components["schemas"]["SettingsSourceChoice"][];
+        };
+        /** SettingsSourceChoice */
+        SettingsSourceChoice: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Alias */
+            alias: string;
+            /** Name */
+            name: string;
+            /** Tags */
+            tags: string[];
+            /** Channels */
+            channels: string[];
+        };
+        /** SettingsSourcePage */
+        SettingsSourcePage: {
+            /** Items */
+            items: components["schemas"]["SettingsSourceChoice"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** SettingsTagPage */
+        SettingsTagPage: {
+            /** Items */
+            items: string[];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** SignupRequest */
         SignupRequest: {
@@ -2584,6 +2724,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsLookupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsLookupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_coverage_v1_profiles__profile_id__settings_coverage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftCoverageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftCoverageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_sources_v1_profiles__profile_id__settings_sources_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsSourcePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_tags_v1_profiles__profile_id__settings_tags_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsTagPage"];
                 };
             };
             /** @description Validation Error */

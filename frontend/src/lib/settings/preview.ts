@@ -222,10 +222,7 @@ export function createPreview(options: PreviewOptions): Preview {
 			edition,
 			fill,
 			ms,
-			message:
-				ms > budget
-					? 'This page takes a moment to compose. The drawing below is the one it just finished.'
-					: null
+			message: null
 		});
 	};
 

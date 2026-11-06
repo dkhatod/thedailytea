@@ -25,18 +25,21 @@ test.beforeEach(async ({ context, request }) => {
 	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
 });
 
-/** The page group starts folded, like a section: open what this case shapes. */
+/** Bring the page group of the rail into view, open. */
 async function openPage(page: import('@playwright/test').Page) {
-	const toggle = page.getByTestId('page-open');
-	if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	const group = page.getByTestId('page-settings');
+	await group.scrollIntoViewIfNeeded();
+	await expect(group).toBeVisible();
+	if ((await group.getAttribute('open')) === null) await group.locator(':scope > summary').click();
 }
 
 test('the page saves its size and margins, and a reload keeps them', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
 	// The stored page is the composer's default: A4 with 18 / 16 / 10 / 16 mm.
+	await openPage(page);
 	await expect(page.getByTestId('page-shape')).toContainText('A4 · 178 × 269 mm');
-	await expect(page.getByTestId('page-open')).toContainText('Margins 18 / 16 / 10 / 16 mm');
+	await expect(page.getByLabel('Head margin')).toHaveValue('18');
+	await expect(page.getByLabel('Left margin')).toHaveValue('16');
 
 	await openPage(page);
 	await page.getByRole('radio', { name: /US Letter/ }).check();
@@ -50,6 +53,7 @@ test('the page saves its size and margins, and a reload keeps them', async ({ pa
 	await expect(page.getByTestId('save-hint')).toContainText('Saved');
 
 	await page.reload();
+	await openPage(page);
 	await expect(page.getByTestId('page-shape')).toContainText('US Letter · 176 × 239 mm');
 	await openPage(page);
 	await expect(page.getByRole('radio', { name: /US Letter/ })).toBeChecked();

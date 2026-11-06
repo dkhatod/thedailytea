@@ -17,6 +17,18 @@ export interface SourceChoice {
 	channels: string[];
 }
 
+export interface SearchPage<T> {
+	items: T[];
+	next_cursor: string | null;
+}
+
+export interface DraftCoverage {
+	total: number;
+	routed: number;
+	silent: number;
+	sections: { key: string; sources: number }[];
+}
+
 export interface PaperSettingsData {
 	slug: string;
 	/** The paper's own name, which the surface prints in its header. */
@@ -25,4 +37,10 @@ export interface PaperSettingsData {
 	layout: Layout;
 	presets: Record<string, Layout>;
 	sources: SourceChoice[];
+	sourceCursor?: string | null;
+	sourceQuery?: string;
+	selectedSources?: SourceChoice[];
+	tags?: string[];
+	tagCursor?: string | null;
+	coverage?: DraftCoverage | null;
 }

@@ -38,6 +38,29 @@ describe('the settings design system', () => {
 		expect(offenders).toEqual([]);
 	});
 
+	it('keeps workspace tools on the shared light proofing palette', () => {
+		const tokens = readFileSync(join(DIR, 'desk', 'tokens.css'), 'utf8');
+		// The sheet maps the app's paper once, so one hex has one owner (RULE-010).
+		expect(tokens).toContain('--pp-paper: var(--paper-sheet)');
+		expect(tokens).toContain('--pp-ink: var(--paper-ink)');
+		// The tools restate only what differs, so the two mappings cannot drift.
+		const bar = readFileSync(join(DIR, 'desk', 'workbar.css'), 'utf8');
+		const tools = bar.match(/\.workbar,[^{]*\{([^}]+)\}/)?.[1] ?? '';
+		expect(tools).toContain('--pp-deep: var(--paper-ground)');
+		expect(tools).not.toContain('--pp-paper');
+		const utility = bar.match(/\.utility-panel \{([^}]+)\}/)?.[1] ?? '';
+		expect(utility).toContain('background: var(--pp-paper)');
+	});
+
+	it('uses the approved desk study palette without recoloring the app', () => {
+		const palette = readFileSync(join(DIR, 'desk', 'tokens.css'), 'utf8');
+		expect(palette).toContain('.settings-sheet');
+		expect(palette).toMatch(/--desk-stage:\s*#d4d0c1/);
+		expect(palette).toMatch(/--desk-rail:\s*#eeeade/);
+		expect(palette).toMatch(/--desk-folio:\s*#f9f7ed/);
+		expect(palette).toMatch(/--desk-action:\s*#303b32/);
+	});
+
 	it('reads its ground and ink from the app tokens', () => {
 		const card = readFileSync(join(DIR, 'SourceSettingsCard.svelte'), 'utf8');
 		expect(card).toContain('var(--pp-paper)');

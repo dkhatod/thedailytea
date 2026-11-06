@@ -88,18 +88,21 @@ test('a section prints the sources that carry its tag', async ({ page }) => {
 	});
 	await page.goto(`/papers/${PROFILE}/settings`);
 
-	const first = page.getByTestId('section-card').first();
-	// The outline opens folded: a section's controls are one click away.
-	await first.getByTestId('outline-open').click();
+	// The outline opens the selected section's folio.
+	await page.getByTestId('section-card').first().getByTestId('outline-open').click();
+	const first = page.getByTestId('section-folio').first();
 	// One field, with the paper's tags offered as you type: a checkbox per tag
 	// would not survive a large vocabulary.
 	await first.getByLabel('Section 1 tags').fill('Tech');
-	await expect(first).toContainText('1 source');
+	const coverage = page.waitForResponse((response) => response.url().includes('/settings/search/coverage') && response.request().method() === 'POST');
+	await first.getByLabel('Section 1 tags').press('Enter');
+	await expect(page.getByTestId('section-summary').first()).toContainText('tagged “Tech”');
+	expect((await (await coverage).json()).sections[0].sources).toBe(1);
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 
 	await page.reload();
-	await expect(page.getByLabel('Section 1 tags')).toHaveValue('Tech');
+	await expect(page.getByRole('button', { name: 'Remove tag Tech from section 1' })).toBeVisible();
 });
 
 test('a section that printed nothing says so, and spends no page on it', async ({ page }) => {

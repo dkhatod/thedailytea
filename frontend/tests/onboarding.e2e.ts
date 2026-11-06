@@ -11,14 +11,17 @@ const PROFILE = '00000000-0000-4000-8000-000000000001';
 const READER = new RegExp(`/papers/${PROFILE}/editions/2`);
 
 test.describe('first paper reveal', () => {
-	test.beforeEach(async ({ context, request }) => {
-		// Fresh job counter for this case: job 1 must still be `running`.
-		await context.addCookies([{ name: 'tdt_session', value: 'x', url: 'http://localhost:4173' }]);
-		await request.post('http://localhost:4180/__reset');
+	test.beforeEach(async ({ context, request }, testInfo) => {
+		// The fake API keys job clocks by session; isolate each test and reset that session.
+		const session = `onboarding-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+		await context.addCookies([{ name: 'tdt_session', value: session, url: 'http://localhost:4173' }]);
+		const reset = await request.post('http://localhost:4180/__reset', {
+			headers: { cookie: `tdt_session=${session}` }
+		});
+		expect(reset.ok()).toBe(true);
 	});
 
-	test('pours while the edition composes, then lifts into the reader', async ({ context, page }) => {
-		await context.addCookies([{ name: 'tdt_session', value: 'x', url: 'http://localhost:4173' }]);
+	test('pours while the edition composes, then lifts into the reader', async ({ page }) => {
 
 		// Start mid-flow: the job is running and the scene is up. The scene is in
 		// the server HTML, so nothing else can paint in front of it.
@@ -43,10 +46,10 @@ test.describe('first paper reveal', () => {
 		await expect(page.locator('.preparing-scene')).toHaveCount(0, { timeout: 10_000 });
 	});
 
-	test('the scene is server-rendered and links to the reader without JavaScript', async ({ browser }) => {
+	test('the scene is server-rendered and links to the reader without JavaScript', async ({ browser, context: sessionContext }) => {
 		const context = await browser.newContext({ javaScriptEnabled: false });
 		const page = await context.newPage();
-		await context.addCookies([{ name: 'tdt_session', value: 'x', url: 'http://localhost:4173' }]);
+		await context.addCookies(await sessionContext.cookies());
 
 		// No scripting at all: the pour is already painted, not hydrated into place.
 		// Job 4 is a fresh counter, so it still answers `running` on this request.
@@ -61,16 +64,14 @@ test.describe('first paper reveal', () => {
 		await page.waitForURL(READER, { timeout: 15_000 });
 	});
 
-	test('a failed job shows the retry page, not the scene', async ({ context, page }) => {
-		await context.addCookies([{ name: 'tdt_session', value: 'x', url: 'http://localhost:4173' }]);
+	test('a failed job shows the retry page, not the scene', async ({ page }) => {
 
 		await page.goto(`/onboarding?profile=${PROFILE}&job=3`);
 		await expect(page.locator('[role="alert"]')).toContainText('couldn’t finish');
 		await expect(page.locator('.preparing-scene')).toHaveCount(0);
 	});
 
-	test('the whole journey: build the paper, watch the pour, land in the reader @smoke', async ({ context, page }) => {
-		await context.addCookies([{ name: 'tdt_session', value: 'x', url: 'http://localhost:4173' }]);
+	test('the whole journey: build the paper, watch the pour, land in the reader @smoke', async ({ page }) => {
 
 		// The setup page offers its starter sources and one build button (the
 		// source manager rewrote this step on main; the reveal below is this
