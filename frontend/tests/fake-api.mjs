@@ -599,6 +599,23 @@ const server = http.createServer(async (req, res) => {
 		const page = PAGES[url.searchParams.get('cursor') ?? ''];
 		return page ? send(res, 200, page) : send(res, 400, { code: 'invalid_cursor' });
 	}
+	// TASK-U0004: a session cookie `status-<code>` picks the paper's status, so
+	// each case seeds its own without shared state. Anything else is on track.
+	const paperStatus = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/status$/);
+	if (paperStatus && req.method === 'GET') {
+		const scenario = /^status-(.+)$/.exec(sessionOf(req) ?? '')?.[1] ?? null;
+		const reasons = {
+			running_late: { code: 'running_late', params: { slot: '2026-11-06T07:00:00+00:00' } },
+			press_stopped: { code: 'press_stopped', params: {} },
+			edition_failed: { code: 'edition_failed', params: { next_compose_at: '2026-11-09T07:00:00+00:00' } },
+			unavailable: { code: 'unavailable', params: { ref: 'dead:42' } }
+		};
+		const status = reasons[scenario] ? { kind: 'paper_status', ...reasons[scenario] } : null;
+		const notes = scenario === 'catchup'
+			? [{ kind: 'edition_note', code: 'catchup', params: { edition_number: 2, composed_at: '2026-11-06T09:12:00+00:00' } }]
+			: [];
+		return send(res, 200, { status, notes });
+	}
 	const schedule = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/schedule$/);
 	if (schedule && schedules[schedule[1]]) {
 		const id = schedule[1];

@@ -3152,6 +3152,65 @@
         }
       }
     },
+    "/v1/profiles/{profile_id}/status": {
+      "get": {
+        "tags": [
+          "papers"
+        ],
+        "summary": "Get Paper Status Route",
+        "operationId": "get_paper_status_route_v1_profiles__profile_id__status_get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperStatusOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "summary": "Healthz",
@@ -4825,6 +4884,33 @@
         ],
         "title": "PaperOut"
       },
+      "PaperStatusOut": {
+        "properties": {
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/StatusReason"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "notes"
+        ],
+        "title": "PaperStatusOut"
+      },
       "PasswordChange": {
         "properties": {
           "current_password": {
@@ -5336,6 +5422,31 @@
           "feed_url"
         ],
         "title": "StarterSourceResponse"
+      },
+      "StatusReason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "code",
+          "params"
+        ],
+        "title": "StatusReason",
+        "description": "A structured reason (docs/composition.md \u00a75); the UI owns the sentence."
       },
       "UpdateSettingsRequest": {
         "properties": {
