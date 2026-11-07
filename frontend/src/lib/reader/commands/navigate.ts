@@ -495,28 +495,29 @@ export function previewLeaf(
 
 export function finishPreview(r: ReaderState) {
 	if (!r.flip || !r.flipPreview) return;
-	r.flipFromP = r.flip.p;
-	r.leafMotion = { leaf: r.flip, phase: 'turn' };
-	r.flipStartedAt = performance.now();
-	requestAnimationFrame((now) => runFlip(r, now));
+	r.leafMotion = { leaf: r.flip, phase: 'turn', fromP: r.flip.p, startedAt: performance.now() };
+	r.leafRaf = requestAnimationFrame((now) => runFlip(r, now));
 }
 
 export function cancelPreview(r: ReaderState) {
 	if (!r.flip || !r.flipPreview) return;
-	const from = r.flip.p;
-	const start = performance.now();
-	r.leafMotion = { leaf: r.flip, phase: 'retract' };
+	r.leafMotion = { leaf: r.flip, phase: 'retract', fromP: r.flip.p, startedAt: performance.now() };
 	const retract = (now: number) => {
-		if (!r.flip) return;
-		const q = Math.min(1, (now - start) / 200);
-		r.leafMotion = { leaf: { ...r.flip, p: from * (1 - q) }, phase: 'retract' };
-		if (r.flip.camFrom && r.flip.camTo) {
-			r.cam = travelCameras(r.viewport, r.flip.camFrom, r.flip.camTo, r.flip.p);
+		const motion = r.leafMotion;
+		if (!motion || motion.phase !== 'retract') return;
+		const q = Math.min(1, (now - motion.startedAt) / 200);
+		const leaf = { ...motion.leaf, p: motion.fromP * (1 - q) };
+		r.leafMotion = { ...motion, leaf };
+		if (leaf.camFrom && leaf.camTo) {
+			r.cam = travelCameras(r.viewport, leaf.camFrom, leaf.camTo, leaf.p);
 		}
-		if (q < 1) requestAnimationFrame(retract);
-		else r.leafMotion = null;
+		if (q < 1) r.leafRaf = requestAnimationFrame(retract);
+		else {
+			r.leafRaf = 0;
+			r.leafMotion = null;
+		}
 	};
-	requestAnimationFrame(retract);
+	r.leafRaf = requestAnimationFrame(retract);
 }
 
 /**
@@ -545,23 +546,25 @@ export function turn(r: ReaderState, dir: Direction) {
 	}
 	// An ordinary turn only moves the leaf; the camera stays on the book.
 	if (!target.camFrom && !target.camTo) r.animating = false;
-	r.leafMotion = { leaf: target, phase: 'turn' };
-	r.flipStartedAt = performance.now();
-	r.flipFromP = 0;
-	requestAnimationFrame((now) => runFlip(r, now));
+	r.leafMotion = { leaf: target, phase: 'turn', fromP: 0, startedAt: performance.now() };
+	r.leafRaf = requestAnimationFrame((now) => runFlip(r, now));
 }
 
 function runFlip(r: ReaderState, now: number) {
-	if (!r.flip) return;
-	const v = Math.min(1, (now - r.flipStartedAt) / (FLIP_DURATION_MS * (1 - r.flipFromP)));
+	const motion = r.leafMotion;
+	if (!motion || motion.phase !== 'turn') return;
+	const v = Math.min(1, (now - motion.startedAt) / (FLIP_DURATION_MS * (1 - motion.fromP)));
 	const eased = flipEased(v);
-	const stepped = stepFlip(r.flip, r.flipFromP, eased);
-	if (r.flip.camFrom && r.flip.camTo) {
-		r.cam = travelCameras(r.viewport, r.flip.camFrom, r.flip.camTo, stepped.p);
+	const stepped = stepFlip(motion.leaf, motion.fromP, eased);
+	if (motion.leaf.camFrom && motion.leaf.camTo) {
+		r.cam = travelCameras(r.viewport, motion.leaf.camFrom, motion.leaf.camTo, stepped.p);
 	}
-	r.leafMotion = { leaf: { ...r.flip, ...stepped }, phase: 'turn' };
-	if (v < 1) requestAnimationFrame((next) => runFlip(r, next));
-	else applyFlipLanding(r, r.flip.to);
+	r.leafMotion = { ...motion, leaf: { ...motion.leaf, ...stepped } };
+	if (v < 1) r.leafRaf = requestAnimationFrame((next) => runFlip(r, next));
+	else {
+		r.leafRaf = 0;
+		applyFlipLanding(r, motion.leaf.to);
+	}
 }
 
 function applyFlipLanding(r: ReaderState, to: number) {

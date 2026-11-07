@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PLACED } from '../../server/fixtures';
 import { ReaderState } from '../state.svelte';
-import { goShelf, onGallery, previewLeaf, returnFromGallery, zoomAround } from './navigate';
+import { cancelPreview, goShelf, onGallery, previewLeaf, returnFromGallery, zoomAround } from './navigate';
 import { cutScaledMotion } from './magazineScene';
 import { openAtDefault } from './camera';
 import type { EditionPageData } from '../../layout/types';
@@ -27,6 +27,38 @@ function reader() {
  * one-frame fallback for an engine that cannot afford it (RULE-009).
  */
 describe('leaf preview state', () => {
+	it('requires animation timing only for a turning or retracting leaf', () => {
+		type LeafMotion = NonNullable<ReaderState['leafMotion']>;
+		if (false) {
+			const leaf = null as unknown as NonNullable<ReaderState['flip']>;
+			// @ts-expect-error A turning leaf must own its timing.
+			const missingTiming: LeafMotion = { phase: 'turn', leaf };
+			// @ts-expect-error A preview must not carry turn timing.
+			const previewWithTiming: LeafMotion = { phase: 'drag', leaf, startedAt: 0, fromP: 0 };
+			void [missingTiming, previewWithTiming];
+		}
+	});
+
+	it('cancels its pending animation frame when the reader is torn down', () => {
+		const requestFrame = vi.fn(() => 42);
+		const cancelFrame = vi.fn();
+		vi.stubGlobal('requestAnimationFrame', requestFrame);
+		vi.stubGlobal('cancelAnimationFrame', cancelFrame);
+		try {
+			const r = reader();
+			r.settings = r.settingsForMode('magazine');
+			r.stop = 'group';
+			r.cover = false;
+			previewLeaf(r, 1, 0.25, 'drag');
+			cancelPreview(r);
+			expect(requestFrame).toHaveBeenCalledOnce();
+			r.stopMotion();
+			expect(cancelFrame).toHaveBeenCalledWith(42);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('keeps pointer input and the preview leaf active together', () => {
 		const r = reader();
 		r.settings = r.settingsForMode('magazine');

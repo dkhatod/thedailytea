@@ -55,6 +55,10 @@ import type { CoverFlight, Slide } from './overlays';
 
 const ZOOM_MAX = 2.4;
 
+type LeafMotion =
+	| { leaf: Flip; phase: 'drag' | 'wheel' }
+	| { leaf: Flip; phase: 'turn' | 'retract'; startedAt: number; fromP: number };
+
 /** Frames only exist in a browser; the model must build where they do not. */
 function cancelFrame(id: number) {
 	if (id) globalThis.cancelAnimationFrame?.(id);
@@ -247,7 +251,8 @@ export class ReaderState {
 	// ---- transient motion --------------------------------------------------
 
 	/** Visual leaf motion is independent of the pointer or wheel driving it. */
-	leafMotion = $state<{ leaf: Flip; phase: 'drag' | 'wheel' | 'turn' | 'retract' } | null>(null);
+	leafMotion = $state<LeafMotion | null>(null);
+	leafRaf = 0;
 	get flip(): Flip | null {
 		return this.leafMotion?.leaf ?? null;
 	}
@@ -255,8 +260,6 @@ export class ReaderState {
 		const phase = this.leafMotion?.phase;
 		return phase === 'drag' || phase === 'wheel' ? phase : null;
 	}
-	flipStartedAt = 0;
-	flipFromP = 0;
 	queuedTurn: -1 | 1 | null = null;
 	slide = $state<Slide | null>(null);
 	hero = $state<CoverFlight | null>(null);
@@ -485,6 +488,8 @@ export class ReaderState {
 		this.settleScene();
 		for (const slot of Object.keys(this.timers)) this.cancel(slot);
 		cancelFrame(this.heroRaf);
+		cancelFrame(this.leafRaf);
+		this.leafRaf = 0;
 		this.endZoomSession();
 	}
 
