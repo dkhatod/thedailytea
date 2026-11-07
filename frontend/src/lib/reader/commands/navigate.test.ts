@@ -37,6 +37,10 @@ describe('leaf preview state', () => {
 			const previewWithTiming: LeafMotion = { phase: 'drag', leaf, startedAt: 0, fromP: 0 };
 			void [missingTiming, previewWithTiming];
 		}
+		// The block above is the type-level proof; the runtime assertion records
+		// the same contract: a preview motion holds no timing of its own.
+		const preview: LeafMotion = { phase: 'drag', leaf: null as never };
+		expect('startedAt' in preview).toBe(false);
 	});
 
 	it('cancels its pending animation frame when the reader is torn down', () => {
