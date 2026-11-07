@@ -111,13 +111,17 @@ Provisional. The owner approved starting the note queue in the current worktree 
   command: cd frontend && npm run check && npm run test
   result: pass (1156 unit tests, 466 browser tests; Svelte check passed)
 
+- kind: command_ran
+  command: uv run harness/bin/harness.py task update TASK-DK0166 --status READY_FOR_REVIEW --full
+  result: failed at Ruff on three errors in the unrelated untracked backend/tests/test_migration_graph.py; task status did not change
+
 ## Blockers
-- The full gate is blocked by four Pyrefly errors in concurrent composition work. No notebook error was reported by that gate; its frontend steps were run independently.
+- The latest full gate stopped at Ruff on three errors in the concurrent backend migration-graph test. The previous full gate stopped at Pyrefly in composition work; frontend checks passed independently.
 - The outbox cannot recover a server ID never received before the browser closes, and browser storage can be cleared. Those limits were explained to and accepted by the owner.
 
 ## Terminal Status
 - **Current state:** Notebook review and independent frontend verification are complete. The task remains in progress because the required full gate failed on unrelated composition work.
-- **Next action:** rerun the full gate after the composition errors are resolved, then move the task to review.
+- **Next action:** rerun the full gate after the unrelated backend lint errors are resolved, then move the task to review.
 - **PR:**
 - **Merge commit:**
 

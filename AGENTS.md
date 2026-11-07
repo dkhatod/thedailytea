@@ -27,7 +27,7 @@ in the task's `## Definition`; disagree when needed and explain why.
 
 For a specific request with one reasonable approach, state your reading in one
 sentence and proceed. If new facts change the plan, realign. In non-interactive
-runs, record options and choose the most reversible one.
+runs, record options and choose the most reversible one. No implicit state machines.
 
 ## Configurability and transparency
 Expose a choice as a setting only when it changes a perceivable outcome, has a
