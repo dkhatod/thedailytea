@@ -81,6 +81,13 @@ export interface PreviewState {
 	 */
 	pageCeiling: number | null;
 	ceilingCuts: number;
+	/**
+	 * Why the draft is empty, from the composer's own counts. An item that already
+	 * printed is cut as *seen*, not as old: telling a reader to widen the look-back
+	 * sends them to a setting that cannot bring it back.
+	 */
+	cutSeen: number;
+	cutWindow: number;
 	/** How long the last compose took, in milliseconds. */
 	ms: number | null;
 	/** Why the last request failed, or why the drawing is old. */
@@ -154,7 +161,15 @@ export function createPreview(options: PreviewOptions): Preview {
 	 */
 	const drawings = new Map<
 		string,
-		{ edition: Edition; fill: SectionFill[]; ceilingCuts: number; pageCeiling: number | null; ms: number }
+		{
+			edition: Edition;
+			fill: SectionFill[];
+			ceilingCuts: number;
+			pageCeiling: number | null;
+			cutSeen: number;
+			cutWindow: number;
+			ms: number;
+		}
 	>();
 	let state: PreviewState = {
 		status: 'idle',
@@ -163,6 +178,8 @@ export function createPreview(options: PreviewOptions): Preview {
 		fill: [],
 		pageCeiling: null,
 		ceilingCuts: 0,
+		cutSeen: 0,
+		cutWindow: 0,
 		ms: null,
 		message: null
 	};
@@ -190,6 +207,8 @@ export function createPreview(options: PreviewOptions): Preview {
 			fill: known.fill,
 			pageCeiling: known.pageCeiling,
 			ceilingCuts: known.ceilingCuts,
+			cutSeen: known.cutSeen,
+			cutWindow: known.cutWindow,
 			ms: known.ms,
 			message: null
 		});
@@ -229,10 +248,17 @@ export function createPreview(options: PreviewOptions): Preview {
 			timezone: options.timezone
 		});
 		const fill = fillOf(answer.detail);
-		const detail = answer.detail as { page_ceiling?: unknown; ceiling_cuts?: unknown };
+		const detail = answer.detail as {
+			page_ceiling?: unknown;
+			ceiling_cuts?: unknown;
+			cut_seen_count?: unknown;
+			cut_window_count?: unknown;
+		};
 		const pageCeiling = typeof detail.page_ceiling === 'number' ? detail.page_ceiling : null;
 		const ceilingCuts = typeof detail.ceiling_cuts === 'number' ? detail.ceiling_cuts : 0;
-		drawings.set(key, { edition, fill, ceilingCuts, pageCeiling, ms });
+		const cutSeen = typeof detail.cut_seen_count === 'number' ? detail.cut_seen_count : 0;
+		const cutWindow = typeof detail.cut_window_count === 'number' ? detail.cut_window_count : 0;
+		drawings.set(key, { edition, fill, ceilingCuts, pageCeiling, cutSeen, cutWindow, ms });
 		publish({
 			status: ms > budget ? 'slow' : 'ready',
 			mode,
@@ -240,6 +266,8 @@ export function createPreview(options: PreviewOptions): Preview {
 			fill,
 			pageCeiling,
 			ceilingCuts,
+			cutSeen,
+			cutWindow,
 			ms,
 			message: null
 		});

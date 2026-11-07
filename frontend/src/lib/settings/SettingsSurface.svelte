@@ -524,6 +524,8 @@
 		fill: [],
 		pageCeiling: null,
 		ceilingCuts: 0,
+		cutSeen: 0,
+		cutWindow: 0,
 		ms: null,
 		message: null
 	});
@@ -565,6 +567,23 @@
 			preview.edition !== null &&
 			placedPages(preview.edition).every((one) => one.items.length === 0)
 	);
+	/**
+	 * Why the draft drew nothing, in the reader's words.
+	 *
+	 * The composer already says which silence this is: an item cut as *seen* has
+	 * printed before, so widening the look-back cannot bring it back. Sending a
+	 * reader to that setting was the wrong fix on the wrong screen.
+	 */
+	const emptyReason = $derived.by(() => {
+		if (!hasSources) return null;
+		if (preview.cutSeen > 0) {
+			return 'Everything in this window already printed in an earlier edition. Older stories stay read; widen a look-back only if you want them again.';
+		}
+		if (preview.cutWindow > 0) {
+			return 'Your sources carry nothing this recent. Widen a section’s look-back, or sketch the shape with sample type.';
+		}
+		return 'Nothing arrived yet. Your sources are quiet, so there is nothing to print.';
+	});
 	/** Whether the paper has any sources at all, from the page's own coverage read. */
 	const hasSources = $derived((coverage?.total ?? 0) > 0);
 	/** The draft's page total against the paper's ceiling, or null when it fits. */
@@ -1323,6 +1342,14 @@
 					The window and the seen items are off, and the sheets a section has not
 					spent say so. Nothing prints on them.</span
 				>
+				{#if preview.ceilingCuts > 0}
+					<span data-testid="ceiling-note">
+						The paper holds {preview.pageCeiling} pages, so this drawing stops at its last
+						page and leaves {preview.ceilingCuts}
+						{preview.ceilingCuts === 1 ? 'story' : 'stories'} off. Give a section a length to
+						see it whole.
+					</span>
+				{/if}
 				<button type="button" class="mode-back" onclick={showToday} data-testid="mode-back"
 					>Back to what prints</button
 				>
@@ -1349,9 +1376,7 @@
 			fullest={showing === 'fullest'}
 			focusPage={framedPage}
 			onSketch={nothingDrawn ? showSketch : null}
-			emptyHint={hasSources
-				? 'Your sources carry nothing in this window. Widen a section’s look-back, or sketch the shape with sample type.'
-				: null}
+			emptyHint={emptyReason}
 			activeId={selected?.id ?? null}
 			{labelOf}
 			onselect={chooseBlock}

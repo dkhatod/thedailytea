@@ -408,7 +408,7 @@ class ComposeService:
             # The reader's choice: a section past its allowance either cuts the
             # extra stories or prints them at the back (ADR-0047).
             overflow=layout.get("overflow") == "continue",
-            allow_ceiling_loss=sketch,
+            allow_ceiling_loss=fullest or sketch,
         )
         # A claim comes from selection, but only a placement may keep it
         # (ADR-0052). One extra solve offers each story a section shed for space
@@ -427,7 +427,7 @@ class ComposeService:
             type_spec=type_spec,
             timezone=timezone,
             overflow=layout.get("overflow") == "continue",
-            allow_ceiling_loss=sketch,
+            allow_ceiling_loss=fullest or sketch,
         )
         plan, cut_rows, layout_sections = (
             recovered.plan,
@@ -451,7 +451,7 @@ class ComposeService:
             type_spec=type_spec,
             timezone=timezone,
             overflow=layout.get("overflow") == "continue",
-            allow_ceiling_loss=sketch,
+            allow_ceiling_loss=fullest or sketch,
         )
         plan, cut_rows, layout_sections = (
             released.plan,
@@ -474,7 +474,7 @@ class ComposeService:
             type_spec=type_spec,
             timezone=timezone,
             overflow=layout.get("overflow") == "continue",
-            allow_ceiling_loss=sketch,
+            allow_ceiling_loss=fullest or sketch,
         )
         printed_versions = {placement.item_version_id for placement in plan.placements}
         positions: dict[str, int] = {}
