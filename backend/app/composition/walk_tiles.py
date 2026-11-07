@@ -123,8 +123,11 @@ def place_tile(
         room = walk.paper.room(walk.geometry, walk.leading, label_rows=PANEL_HEADER_ROWS)
         fits = (room - PANEL_FOOTER_ROWS) // tile_rows
         if budget is not None:
-            # One tile row always prints, so a size can shrink a grid, not empty it.
-            fits = min(fits, max(1, (budget - spent) // tile_rows))
+            # The first tile row always prints, so a size can shrink a grid, not
+            # empty it (ADR-0044 §3). It is a rule for an empty block, not a
+            # licence to overrun: once a row has printed, the budget is a cap.
+            first = 1 if spent == 0 else 0
+            fits = min(fits, max(first, (budget - spent) // tile_rows))
         if fits < 1 and budget is not None and spent > 0:
             # The grid is as tall as the reader asked; the rest is not drawn.
             break

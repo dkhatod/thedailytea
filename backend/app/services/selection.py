@@ -183,6 +183,9 @@ def blocks_for_section(
                 style=spec.style,
                 look=spec.look,
                 width=spec.width,
+                # The reader's size, carried through: without it the walk sees a
+                # block that never asked to be bounded (ADR-0044).
+                height=spec.height,
             )
         )
     return blocks
