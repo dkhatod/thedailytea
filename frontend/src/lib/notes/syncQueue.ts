@@ -21,8 +21,12 @@
  *    set, and the op stays queued for the next `flush()`. A retry is the reader's
  *    own next action, not a hidden loop that might hammer the server.
  * 6. **Removing an unsaved note cancels its create.** If the create was already
- *    in flight, the note that arrives is deleted, so nothing is orphaned on the
- *    server.
+ *    in flight and its ID arrives, delete the server note. A failed cleanup
+ *    remains queued for an explicit retry; a lost create response cannot be
+ *    reconciled without server-side idempotency.
+ * 7. **Reads cannot undo local intent.** A read records each draft at its start
+ *    and the IDs removed while it runs. Hydration keeps pending or changed
+ *    drafts and suppresses those IDs; the store discards superseded reads.
  *
  * Nothing here talks to `fetch`. The transport is injected, which is what makes
  * every rule above testable without a network.
@@ -61,6 +65,11 @@ type Op =
 	| { kind: 'edit'; key: string; patch: Partial<NoteContent> }
 	| { kind: 'remove'; key: string; id: string };
 
+interface ReadSnapshot {
+	before: Map<string, string>;
+	removed: Set<string>;
+}
+
 export const SAVE_FAILED = 'Could not save. Your words are still here.';
 
 /** The difference between two contents: only what changed, so a PATCH stays small. */
@@ -82,6 +91,8 @@ export class NoteQueue {
 	readonly drafts: NoteDraft[] = [];
 
 	private ops: Op[] = [];
+	private active: Op | null = null;
+	private reads = new Set<ReadSnapshot>();
 	private running: Promise<void> | null = null;
 	private cancelled = new Set<string>();
 	private counter = 0;
@@ -92,12 +103,44 @@ export class NoteQueue {
 		return this.drafts.filter((draft) => draft.pending || draft.error !== null).length;
 	}
 
-	/** Replace the local list with server truth. Pending work is left alone. */
-	hydrate(records: { id: string; title: string; body: string; properties: Record<string, unknown>[]; createdAt?: string; updatedAt?: string }[]): void {
-		this.drafts.length = 0;
+	/** Capture the local list before starting a server read. */
+	snapshot(): ReadSnapshot {
+		const snapshot: ReadSnapshot = {
+			before: new Map(this.drafts.map((draft) => [draft.key, JSON.stringify(draft)])),
+			removed: new Set()
+		};
+		this.reads.add(snapshot);
+		return snapshot;
+	}
+
+	/** Release a read even when it fails. */
+	finishRead(snapshot: ReadSnapshot): void {
+		this.reads.delete(snapshot);
+	}
+
+	/** Refresh server truth without discarding pending work or changes made during a read. */
+	hydrate(records: { id: string; title: string; body: string; properties: Record<string, unknown>[]; createdAt?: string; updatedAt?: string }[], snapshot?: ReadSnapshot): void {
+		if (snapshot) this.finishRead(snapshot);
+		const changed = (draft: NoteDraft) => snapshot !== undefined && snapshot.before.get(draft.key) !== JSON.stringify(draft);
+		const local = this.drafts.filter((draft) => draft.pending || draft.error !== null || changed(draft));
+		const byId = new Map(local.filter((draft) => draft.id !== null).map((draft) => [draft.id, draft]));
+		const removed = new Set([...this.ops, ...(this.active ? [this.active] : [])]
+			.filter((op): op is Extract<Op, { kind: 'remove' }> => op.kind === 'remove')
+			.map((op) => op.id));
+		for (const id of snapshot?.removed ?? []) removed.add(id);
+		const existingKeys = new Map(this.drafts.filter((draft) => draft.id !== null).map((draft) => [draft.id, draft.key]));
+		const seen = new Set<string>();
+		const refreshed: NoteDraft[] = [];
 		for (const record of records) {
-			this.drafts.push({
-				key: record.id,
+			if (removed.has(record.id)) continue;
+			const pending = byId.get(record.id);
+			if (pending) {
+				refreshed.push(pending);
+				seen.add(pending.key);
+				continue;
+			}
+			refreshed.push({
+				key: existingKeys.get(record.id) ?? record.id,
 				id: record.id,
 				title: record.title,
 				body: record.body,
@@ -108,6 +151,7 @@ export class NoteQueue {
 				updatedAt: record.updatedAt
 			});
 		}
+		this.drafts.splice(0, this.drafts.length, ...local.filter((draft) => !seen.has(draft.key)), ...refreshed);
 	}
 
 	add(input: Partial<NoteContent> & { title: string }): NoteDraft {
@@ -162,7 +206,21 @@ export class NoteQueue {
 			this.cancelled.add(key);
 			return;
 		}
+		this.recordRemoval(draft.id);
 		this.ops.push({ kind: 'remove', key, id: draft.id });
+	}
+
+	/** Restore a persisted deletion before showing server records. */
+	restoreRemoval(id: string): void {
+		const draft = this.drafts.find((item) => item.id === id);
+		if (draft) {
+			this.remove(draft.key);
+			return;
+		}
+		if ((this.active?.kind === 'remove' && this.active.id === id) ||
+			this.ops.some((op) => op.kind === 'remove' && op.id === id)) return;
+		this.recordRemoval(id);
+		this.ops.push({ kind: 'remove', key: id, id });
 	}
 
 	/** Send what is queued, in order. Single-flight: a second call joins the first. */
@@ -181,10 +239,16 @@ export class NoteQueue {
 			// not be confused with the op being processed.
 			const op = this.ops.shift();
 			if (!op) return;
-			const ok = await this.run(op);
+			this.active = op;
+			let ok: boolean;
+			try {
+				ok = await this.run(op);
+			} finally {
+				this.active = null;
+			}
 			if (!ok) {
 				// The failed op goes back at the front, so a retry sends it first.
-				this.ops.unshift(op);
+				if (op.kind !== 'create' || this.draft(op.key)) this.ops.unshift(op);
 				this.fail(op);
 				return;
 			}
@@ -201,11 +265,17 @@ export class NoteQueue {
 				properties: draft.properties
 			};
 			const created = await this.transport.create(sent);
-			if (!created) return false;
+			if (!created) {
+				this.cancelled.delete(op.key);
+				return false;
+			}
 			if (this.cancelled.delete(op.key)) {
 				// The reader removed it while this was in flight: do not orphan it.
-				await this.transport.remove(created.id);
-				return true;
+				this.recordRemoval(created.id);
+				if (await this.transport.remove(created.id)) return true;
+				// Keep a failed cleanup for the next explicit flush; do not create again.
+				this.ops.unshift({ kind: 'remove', key: op.key, id: created.id });
+				return false;
 			}
 			draft.id = created.id;
 			if (created.createdAt) draft.createdAt = created.createdAt;
@@ -239,6 +309,10 @@ export class NoteQueue {
 
 		const ok = await this.transport.remove(op.id);
 		return ok;
+	}
+
+	private recordRemoval(id: string): void {
+		for (const snapshot of this.reads) snapshot.removed.add(id);
 	}
 
 	private fail(op: Op): void {

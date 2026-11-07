@@ -47,6 +47,33 @@ describe('notebook mutation proxy', () => {
 		}));
 	});
 
+	it('refuses a queued delete when the session belongs to another account', async () => {
+		const e = event('DELETE');
+		(e as unknown as { request: Request }).request = new Request(e.url, {
+			method: 'DELETE', headers: { 'x-note-owner': 'account-a', origin: e.url.origin }
+		});
+		vi.mocked(e.fetch).mockResolvedValue(new Response(JSON.stringify({ user_id: 'account-b' }), { status: 200 }));
+		const response = await deleteNote(e as never);
+		expect(response.status).toBe(409);
+		expect(e.fetch).toHaveBeenCalledTimes(1);
+		expect(vi.mocked(e.fetch).mock.calls[0][0]).toContain('/v1/notebook/prefs');
+	});
+
+	it('uses the same captured session for the owner check and the delete', async () => {
+		const e = event('DELETE');
+		(e as unknown as { request: Request }).request = new Request(e.url, {
+			method: 'DELETE', headers: { 'x-note-owner': 'account-a', origin: e.url.origin }
+		});
+		vi.mocked(e.fetch).mockResolvedValueOnce(new Response(JSON.stringify({ user_id: 'account-a' }), { status: 200 }))
+			.mockResolvedValueOnce(new Response(null, { status: 204 }));
+		const response = await deleteNote(e as never);
+		expect(response.status).toBe(204);
+		expect(e.fetch).toHaveBeenCalledTimes(2);
+		for (const [, options] of vi.mocked(e.fetch).mock.calls) {
+			expect(new Headers(options?.headers).get('cookie')).toBe('tdt_session=test-session');
+		}
+	});
+
 	it('does not send a mutation without a session', async () => {
 		const e = event('POST', 'http://localhost:5173', '');
 		await expect(POST(e)).rejects.toMatchObject({ status: 401 });

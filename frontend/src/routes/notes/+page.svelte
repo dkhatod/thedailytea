@@ -20,6 +20,7 @@
 	import '../../lib/studies/notebook/study.css';
 	import type { PageProps } from './$types';
 	import { NotebookStore } from '../../lib/notes/store.svelte';
+	import { DeletionOutbox } from '../../lib/notes/deletionOutbox';
 	import { NotebookPreferences } from '../../lib/notes/preferencesStore.svelte';
 	import { retargetLinks } from '../../lib/studies/notebook/noteLinks';
 	import { sameTitle } from '../../lib/studies/notebook/model';
@@ -30,6 +31,19 @@
 
 	const store = new NotebookStore();
 	const preferences = new NotebookPreferences(untrack(() => data.preferences));
+	async function prepareDeletions(retryIdentity = false): Promise<void> {
+		if (!preferences.userId && retryIdentity) await preferences.retry();
+		if (!preferences.userId) return;
+		try {
+			await store.configureDeletions(new DeletionOutbox(localStorage, preferences.userId));
+		} catch {
+			store.deletionError = 'Cannot safely delete notes because browser storage is unavailable.';
+		}
+	}
+	$effect(() => {
+		// Recovery follows authenticated identity, including a later explicit retry.
+		if (preferences.userId) untrack(() => { void prepareDeletions(); });
+	});
 	// The server already read the reader's notes, so the first paint is the real
 	// notebook. `data.problem` says the API did not answer; the page can say so
 	// without pretending the notebook is empty.
@@ -185,6 +199,12 @@
 	<p class="problem" role="status">{data.problem} Your notes are still on the server.</p>
 {/if}
 {#if navigationNotice}<p class="problem" role="status">{navigationNotice}</p>{/if}
+{#if store.deletionError}
+	<p class="problem" role="status">
+		{store.deletionError}
+		<button type="button" onclick={() => { void prepareDeletions(true).then(() => store.save()); }}>Retry</button>
+	</p>
+{/if}
 
 <svelte:head>
 	<title>Notebook · The Daily Tea</title>

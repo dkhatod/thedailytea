@@ -41,6 +41,17 @@ export const PATCH: RequestHandler = async ({ params, request, url, fetch, cooki
 export const DELETE: RequestHandler = async ({ params, request, url, fetch, cookies }) => {
 	const auth = headers(cookies);
 	if (!auth) error(401, 'authentication required');
+	const expectedOwner = request.headers.get('x-note-owner');
+	if (expectedOwner !== null) {
+		// Check with the same captured session cookie used for the delete. A stale
+		// tab must not acknowledge another account's 404 as a completed deletion.
+		const account = await fetch(`${apiBase()}/v1/notebook/prefs`, { headers: auth });
+		if (!account.ok) return json({ code: 'account_unavailable' }, { status: 503 });
+		const data: unknown = await account.json();
+		if (!data || typeof data !== 'object' || !('user_id' in data) || data.user_id !== expectedOwner) {
+			return json({ code: 'account_changed' }, { status: 409 });
+		}
+	}
 	const response = await fetch(`${apiBase()}/v1/notes/${params.noteId}`, {
 		method: 'DELETE',
 		headers: { ...auth, ...notebookMutationHeaders({ url, request }) }
