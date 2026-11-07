@@ -62,9 +62,11 @@ When a file and this list disagree, the file wins.
 - **No logging** of secrets or item content. (`docs/testing-and-deployment.md`)
 
 ## Workflow
-1. `harness task new`. It needs git `user.name`. Fill `## Definition` before
-   Plan. Do not start work until it is answered and, for a vague request, the
-   owner has confirmed it (see "Work with the owner").
+1. `harness task new`. It needs git `user.name`. Read and apply
+   `.agents/skills/be-ambitious/SKILL.md` when framing every task; keep routine
+   tasks lightweight. Fill `## Definition` before Plan. Do not start work until
+   it is answered and, for a vague request, the owner has confirmed it (see
+   "Work with the owner").
 2. Before non-trivial work: `harness recall --domain <d> --for <task-id>`.
    A diff that touches a seam fails `make verify-fast` without a recall record.
 3. While working: `harness capture --type <failure|lesson|success>` for every
