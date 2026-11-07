@@ -11,6 +11,8 @@
 	import { tick, type Snippet } from 'svelte';
 	import type { BodyBlock, EditionItem } from '../layout/types';
 	import Media from '../renderers/Media.svelte';
+	import WhyHere from '../layout/WhyHere.svelte';
+	import { popoverOwnsEscape } from '../layout/why';
 	import { adBlockIndexes } from './adFilter';
 	import { axisOfDelta, feedRun, TURN_TRAVEL, type GestureRun } from './gestures';
 	import CommentCard from './CommentCard.svelte';
@@ -404,6 +406,8 @@
 			return;
 		}
 		if (event.key !== 'Escape') return;
+		// An open popover owns this press; the platform closes it (see why.ts).
+		if (popoverOwnsEscape()) return;
 		event.preventDefault();
 		if (appearanceOpen) appearanceOpen = false;
 		else if (notesOpen) {
@@ -767,6 +771,10 @@
 				{#if hasSourceLink}
 					<a href={item.url} target="_blank" rel="noreferrer noopener">Read at source ↗</a>
 				{/if}
+				<!-- Why this story is here (TASK-DK0095): the meta line is where a
+				     reader already looks for provenance, and it is out of the paper's
+				     own grid, so the trigger cannot shift a measured row. -->
+				<span class="why-meta"><WhyHere {item} /></span>
 			</p>
 
 			<div class="body">

@@ -199,6 +199,7 @@ sentence from a template.
 | `within_window` | The item is inside the section's time window. |
 | `archive` | The item is **outside** the section's time window and the block's `allow_archive` fill took it: it never printed, and the block had a spare slot. `params.window` names the look-back it beat (ADR-0059). |
 | `unseen` | The paper has not shown this item before. |
+| `placed_by_block` | The block this placement belongs to had room for the item. `params.block` names it (design §15). |
 | `rank_newest` | The newest-first ranker placed the item here. |
 | `rank_soonest` | The soonest-first ranker placed the item here. `params.starts_at` names the item's own time (null for an item with no time axis). |
 | `rank_priority` | The source-priority ranker placed the item here. |

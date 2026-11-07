@@ -45,7 +45,12 @@ export interface FrozenLayout {
   sections: LayoutSection[];
 }
 
-/** `{kind, code, params}` as stored in `edition_items.reasons`. Stored, not shown yet. */
+/**
+ * `{kind, code, params}` as stored in `edition_items.reasons`.
+ *
+ * The reader sees them as sentences through the "Why here?" popover: `why.ts`
+ * owns the copy, and `why.test.ts` fails when a documented code has none.
+ */
 export interface Reason {
   kind: string;
   code: string;
@@ -218,8 +223,27 @@ export type PageRun =
   | { kind: "figure"; block: number; rows: number }
   | { kind: "inline"; block: number; rows: number };
 
+/** How the composer presented the block a placement belongs to (ADR-0040). */
+export interface PresentedAs {
+  /** The look that printed. */
+  look?: string;
+  /** The width the reader asked for, or `auto`. */
+  width?: string;
+  /** The columns the block printed across. */
+  span?: number;
+  /** The look a rule moved it off, and the rule's own name for why. */
+  look_adjusted_from?: string;
+  look_because?: string;
+  width_because?: string;
+}
+
 export interface ItemDisplay {
   brief?: BriefDisplay;
+  /**
+   * The frozen facts about the block this placement belongs to (TASK-DK0095):
+   * what the composer decided, stored so a past edition still explains itself.
+   */
+  presented_as?: PresentedAs;
   /** True on the last part of a story the page budget cut. */
   truncated?: boolean;
   /** The drawing plan for this part's body: text runs, figures, inline pictures. */

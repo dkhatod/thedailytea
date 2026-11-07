@@ -11,6 +11,7 @@
 	import { readerBase, readerPath, settingsPath } from '../paper/routes';
 	import SectionBlock from './SectionBlock.svelte';
 	import Sheet from './Sheet.svelte';
+	import { popoverOwnsEscape } from './why';
 	import type { EditionPageData } from './types';
 
 	let { slug, edition, previous, editions, hasMore, nextEdition = null }: EditionPageData =
@@ -67,6 +68,8 @@
 	// Esc closes the reader, back to the section it came from.
 	function closeReader(event: KeyboardEvent): void {
 		if (event.key !== 'Escape' || !location.hash.startsWith('#story-')) return;
+		// An open popover owns this press; the platform closes it (see why.ts).
+		if (popoverOwnsEscape()) return;
 		const story = document.getElementById(location.hash.slice(1));
 		const heading = story?.closest('section')?.getAttribute('aria-labelledby');
 		location.hash = heading ?? '';

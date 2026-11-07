@@ -34,7 +34,7 @@
 			{#each section.items as item, index (item.sectionKey + ':' + item.position)}
 				{@const Renderer = rendererFor(item.type)}
 				<div class={pageSpan(spans[index] ?? 2)}>
-					<StoryShell id={storyId(item)} backTo={headingId}>
+					<StoryShell id={storyId(item)} backTo={headingId} {item}>
 						<Renderer
 							{item}
 							style={section.style}

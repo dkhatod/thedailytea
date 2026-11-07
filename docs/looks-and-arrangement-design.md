@@ -499,10 +499,15 @@ that term's difference (rows for fill, items for drops).
 | `arranged`, recipe | "Standard layout." |
 | `arranged`, fallback budget | "Best layout found in the time allowed." |
 
-**"Why here?"** Reasons are stored but not shown today
-(`frontend/src/lib/layout/types.ts`: "Stored, not shown yet"). The main track
-adds a small, keyboard-accessible popover on each placement: matched source,
-window, rank reason, `presented_as`, `arranged`. It reads only stored reasons.
+**"Why here?"** Reasons are stored, and the reader can now read them:
+`frontend/src/lib/layout/why.ts` turns each documented code into a sentence and
+`WhyHere.svelte` shows the deciding one beside the matched source and the frozen
+`presented_as` (TASK-DK0095, accepted as built rather than as designed — the
+`arranged` reason waits for the solver, TASK-DK0076). The popover reads only
+stored reasons and prints no item content. It is mounted where a reader has one
+story in view: the article surface and the readable fallback sheet — not inside
+the placed sheet, where a control would either shift a measured row or sit
+unreadably small.
 
 ## 11. Data, API and versioning
 

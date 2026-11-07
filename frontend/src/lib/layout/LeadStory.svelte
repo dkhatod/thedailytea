@@ -26,7 +26,7 @@
 	text in two columns. The other front-page stories follow in a ruled row.
 	All of it, in full.
 -->
-<StoryShell id={storyId(lead)} {backTo}>
+<StoryShell id={storyId(lead)} {backTo} item={lead}>
 	<Lead item={lead} style="lead" span={2} {timezone} {localDate} />
 </StoryShell>
 
@@ -37,7 +37,7 @@
 		{#each rest as item, index (item.sectionKey + ':' + item.position)}
 			{@const Renderer = rendererFor(item.type)}
 			<div class={pageSpan(spans[index] ?? 1)}>
-				<StoryShell id={storyId(item)} {backTo}>
+				<StoryShell id={storyId(item)} {backTo} {item}>
 					<Renderer {item} style="list" span={spans[index] ?? 1} {timezone} {localDate} />
 				</StoryShell>
 			</div>
