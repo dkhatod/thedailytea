@@ -70,6 +70,12 @@ export interface PreviewState {
 	status: PreviewStatus;
 	/** Which question the drawing answers. */
 	mode: PreviewMode;
+	/**
+	 * Which section the question is about. Every question but \`today\` is about
+	 * one section: the rest of the paper prints what it prints, so a section with
+	 * no length cannot drag the drawing into the page ceiling (TASK-DK0180).
+	 */
+	section: string | null;
 	/** The last edition the composer returned, kept across failures. */
 	edition: Edition | null;
 	/** The fill reading that came with it, per section. */
@@ -100,7 +106,12 @@ export type PreviewAnswer =
 
 export interface PreviewOptions {
 	/** Ask the server to compose this draft and answer with the edition. */
-	send: (layout: unknown, mode: PreviewMode, signal: AbortSignal) => Promise<PreviewAnswer>;
+	send: (
+		layout: unknown,
+		mode: PreviewMode,
+		section: string | null,
+		signal: AbortSignal
+	) => Promise<PreviewAnswer>;
 	/** Called on every change of the state the surface draws. */
 	onstate: (state: PreviewState) => void;
 	/** The paper's name, so the drawn edition is named like the paper. */
@@ -116,8 +127,8 @@ export interface Preview {
 	edit(layout: unknown): void;
 	/** Compose now, without waiting: first open, or a deliberate refresh. */
 	now(layout: unknown): void;
-	/** Ask the other question. A drawing already made for this draft is reused. */
-	show(mode: PreviewMode, layout: unknown): void;
+	/** Ask a question about a section. A drawing already made for it is reused. */
+	show(mode: PreviewMode, layout: unknown, section?: string | null): void;
 	/** Drop the timer and the request in flight. */
 	dispose(): void;
 }
@@ -174,6 +185,7 @@ export function createPreview(options: PreviewOptions): Preview {
 	let state: PreviewState = {
 		status: 'idle',
 		mode: 'today',
+		section: null,
 		edition: null,
 		fill: [],
 		pageCeiling: null,
@@ -184,7 +196,8 @@ export function createPreview(options: PreviewOptions): Preview {
 		message: null
 	};
 
-	const question = (layout: unknown, mode: PreviewMode) => `${mode}:${JSON.stringify(layout)}`;
+	const question = (layout: unknown, mode: PreviewMode, section: string | null) =>
+		`${mode}:${section ?? ''}:${JSON.stringify(layout)}`;
 
 	const publish = (next: Partial<PreviewState>) => {
 		state = { ...state, ...next };
@@ -197,12 +210,13 @@ export function createPreview(options: PreviewOptions): Preview {
 		timer = null;
 	};
 
-	const showKnown = (key: string, mode: PreviewMode): boolean => {
+	const showKnown = (key: string, mode: PreviewMode, section: string | null): boolean => {
 		const known = drawings.get(key);
 		if (!known) return false;
 		publish({
 			status: known.ms > budget ? 'slow' : 'ready',
 			mode,
+			section,
 			edition: known.edition,
 			fill: known.fill,
 			pageCeiling: known.pageCeiling,
@@ -215,21 +229,21 @@ export function createPreview(options: PreviewOptions): Preview {
 		return true;
 	};
 
-	const compose = async (layout: unknown, mode: PreviewMode) => {
+	const compose = async (layout: unknown, mode: PreviewMode, section: string | null) => {
 		clearTimer();
-		const key = question(layout, mode);
+		const key = question(layout, mode, section);
 		wanted = key;
 		// A drawing already made for this exact question costs nothing.
-		if (showKnown(key, mode)) return;
+		if (showKnown(key, mode, section)) return;
 		inFlight?.abort();
 		const controller = new AbortController();
 		inFlight = controller;
-		publish({ status: 'composing', mode });
+		publish({ status: 'composing', mode, section });
 
 		const started = Date.now();
 		let answer: PreviewAnswer;
 		try {
-			answer = await options.send(layout, mode, controller.signal);
+			answer = await options.send(layout, mode, section, controller.signal);
 		} catch (error) {
 			answer = { ok: false, message: error instanceof Error ? error.message : 'Preview unavailable.' };
 		}
@@ -262,6 +276,7 @@ export function createPreview(options: PreviewOptions): Preview {
 		publish({
 			status: ms > budget ? 'slow' : 'ready',
 			mode,
+			section,
 			edition,
 			fill,
 			pageCeiling,
@@ -278,20 +293,21 @@ export function createPreview(options: PreviewOptions): Preview {
 			clearTimer();
 			// Waiting is a state the surface can show: the drawing on screen is
 			// one edit behind, and saying so is cheaper than animating.
-			if (!drawings.has(question(layout, state.mode))) {
+			if (!drawings.has(question(layout, state.mode, state.section))) {
 				publish({ status: 'waiting', message: null });
 			}
-			timer = setTimeout(() => void compose(layout, state.mode), delay);
+			timer = setTimeout(() => void compose(layout, state.mode, state.section), delay);
 		},
 		now(layout: unknown) {
-			void compose(layout, state.mode);
+			void compose(layout, state.mode, state.section);
 		},
-		show(mode: PreviewMode, layout: unknown) {
-			// The same tab costs nothing, and an answer already drawn for this draft
-			// is shown at once: a tab switch must never look like a new compose.
-			if (mode === state.mode) return;
-			if (showKnown(question(layout, mode), mode)) return;
-			void compose(layout, mode);
+		show(mode: PreviewMode, layout: unknown, section: string | null = null) {
+			// The same question costs nothing, and an answer already drawn for this
+			// draft and section is shown at once: a switch must never look like a
+			// new compose.
+			if (mode === state.mode && section === state.section) return;
+			if (showKnown(question(layout, mode, section), mode, section)) return;
+			void compose(layout, mode, section);
 		},
 		dispose() {
 			clearTimer();

@@ -21,12 +21,18 @@ function transport() {
 	const calls: {
 		layout: unknown;
 		mode: PreviewMode;
+		section: string | null;
 		signal: AbortSignal;
 		resolve: (answer: PreviewAnswer) => void;
 	}[] = [];
-	const send = (layout: unknown, mode: PreviewMode, signal: AbortSignal) =>
+	const send = (
+		layout: unknown,
+		mode: PreviewMode,
+		section: string | null,
+		signal: AbortSignal
+	) =>
 		new Promise<PreviewAnswer>((resolve) => {
-			calls.push({ layout, mode, signal, resolve });
+			calls.push({ layout, mode, section, signal, resolve });
 		});
 	return { calls, send };
 }

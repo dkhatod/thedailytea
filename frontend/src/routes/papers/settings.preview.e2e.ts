@@ -56,9 +56,11 @@ test('a section’s folio asks the fuller question', async ({ page }) => {
 	// equal truths out of what a reader has two of.
 	const modes: string[] = [];
 	const answered: string[] = [];
+	const sections: (string | null)[] = [];
 	await page.route('**/settings/preview', async (route) => {
 		const body = route.request().postDataJSON();
 		modes.push(body?.mode ?? 'today');
+		sections.push(body?.section ?? null);
 		const answer = await route.fetch();
 		answered.push((await answer.json())?.mode ?? 'none');
 		await route.fulfill({ response: answer });
@@ -80,39 +82,33 @@ test('a section’s folio asks the fuller question', async ({ page }) => {
 	// The answered mode, not the asked one: the browser talks to SvelteKit, which
 	// talks to FastAPI, and that second hop used to drop `mode`.
 	expect(answered).toContain('fullest');
+	// And the question names the section it is about, so the API can leave the
+	// rest of the paper printing what it prints (TASK-DK0180).
+	expect(sections.at(-1)).toBe('latest');
 	// Back to what prints uses the drawing it already has, so nothing is recomposed.
 	const before = modes.length;
 	await page.getByTestId('mode-back').click();
 	await expect(page.getByTestId('mode-note')).toHaveCount(0);
 	expect(modes.length).toBe(before);
 });
-test('the proof follows the section being edited, and the paper is one click away', async ({
-	page
-}) => {
+test('the proof follows the section being edited, and asks about it by name', async ({ page }) => {
 	// The workspace edits one section at a time, so the drawing frames that
-	// section's pages at a readable size. A section edit does move later sections,
-	// so the whole paper stays one click away rather than gone.
+	// section's pages at a readable size. There is no paper-wide scope: a proof is
+	// a question about one section, so the whole paper is never the subject
+	// (TASK-DK0180).
 	await page.goto(`/papers/${PROFILE}/settings`);
 	const pager = page.getByRole('group', { name: 'Drawn page' });
 	await expect(pager.getByRole('button', { name: 'Show page A1' })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
+	await expect(page.getByTestId('scope-toggle')).toHaveCount(0);
 	await page.getByTestId('outline-open').nth(1).click();
-	// One link, not a second switch: the drawing follows the edit unless asked.
-	const scope = page.getByTestId('scope-toggle');
-	await expect(scope).toContainText('Show the whole paper');
 	// Latest is not on the front page, so the drawing moved to where the edit is.
 	await expect(pager.getByRole('button', { name: 'Show page A1' })).not.toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
-	await scope.click();
-	await expect(pager.getByRole('button', { name: 'Show page A1' })).toHaveAttribute(
-		'aria-pressed',
-		'true'
-	);
-	await expect(scope).toContainText('Back to this section');
 });
 test('the fuller view frames the section that asked for it', async ({ page }) => {
 	// Opening on the front page would show the one page that already printed. The

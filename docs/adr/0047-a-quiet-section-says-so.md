@@ -109,6 +109,25 @@ promised otherwise is false.
 9. **The settings surface stops implying a reservation.** The field is "up to N
    pages of type", and the section summary says the same, because that is what
    the composer has always done.
+10. **A proof is a question about one section.** (Amendment, TASK-DK0180.) §8
+    let a *mode* change the rules for the whole paper. On the owner's own paper
+    that answered the wrong question twice. `fullest` turned every section open
+    at once, so their unlimited section drew 24 pages; `sketch` invented copies
+    for every section, so the paper grew around a question about one. Either way
+    the shape reached the page ceiling and was refused, on the screen that exists
+    because their sources cannot fill it.
+    The preview now names its subject: `plan(subject=...)`, and the pane sends the
+    open section's key with every mode but `today`. Only that section loses the
+    window and the seen set, and only that section sees the sketch's copies.
+    Every other section prints what the paper prints today, so the drawing around
+    the answer is the reader's own paper and cannot grow. There is no paper-wide
+    preview: the paper answers that question itself, so the API refuses `fullest`
+    or `sketch` with no `section`.
+    A section with no length has no allowance to fill, so the preview probes it at
+    **one page** (`PROBE_PAGES`) and the note says which number it used. One page
+    is the smallest unit that still shows a shape; four would show more, but four
+    pages of invented type is a paper nobody asked to read, and inventing a length
+    silently would make the proof disagree with the saved layout.
 
 
 ## Consequences
@@ -144,6 +163,11 @@ promised otherwise is false.
   changes.
 
 ### Neutral
+
+- A sample's id is derived from the reader's item, not from the paper, so two
+  papers sketching the same story invent the same version id. Harmless while a
+  sketch writes nothing, which §4 makes a rule. If a sketch is ever stored, seed
+  it with the profile id first.
 
 - Page accounting, `pages: None` (last section only), the 12-column grid and
   `EDITION_PAGES_MAX` are untouched.

@@ -50,6 +50,7 @@ Do not change application code. Do not claim exhaustive coverage of non-runtime 
 ### 2026-11-07T21:08:47+00:00 api: INBOX, INBOX, INBOX, INBOX, INBOX
 ### 2026-11-07T21:13:52+00:00 rendering: INBOX, INBOX, INBOX, INBOX, INBOX
 ### 2026-11-07T21:13:52+00:00 schema: INBOX, INBOX, INBOX, INBOX, INBOX
+### 2026-11-07T21:20:24+00:00 auth: INBOX, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 

@@ -94,11 +94,24 @@ async def _paper(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID, dict[str,
     return profile, user, sources
 
 
-async def _plan(profile: uuid.UUID, session: AsyncSession, *, fullest: bool):  # type: ignore[no-untyped-def]
+async def _plan(  # type: ignore[no-untyped-def]
+    profile: uuid.UUID,
+    session: AsyncSession,
+    *,
+    fullest: bool,
+    sketch: bool = False,
+    subject: str = "books",
+):  # type: ignore[no-untyped-def]
     from app.services.compose import ComposeService
 
     return await ComposeService(session).plan(
-        profile, now=NOW, trigger="preview", layout=_layout(), fullest=fullest
+        profile,
+        now=NOW,
+        trigger="preview",
+        layout=_layout(),
+        fullest=fullest,
+        sketch=sketch,
+        subject=subject,
     )
 
 
@@ -192,11 +205,19 @@ async def test_the_seen_set_is_off_in_the_fullest_view(session: AsyncSession) ->
     assert _section(fullest, "books")["items_placed"] == 1
 
 
-async def _sketch(profile: uuid.UUID, session: AsyncSession):  # type: ignore[no-untyped-def]
+async def _sketch(  # type: ignore[no-untyped-def]
+    profile: uuid.UUID, session: AsyncSession, *, subject: str = "books", layout: dict | None = None
+):  # type: ignore[no-untyped-def]
     from app.services.compose import ComposeService
 
     return await ComposeService(session).plan(
-        profile, now=NOW, trigger="preview", layout=_layout(), fullest=True, sketch=True
+        profile,
+        now=NOW,
+        trigger="preview",
+        layout=layout or _layout(),
+        fullest=True,
+        sketch=True,
+        subject=subject,
     )
 
 
@@ -244,7 +265,7 @@ async def test_the_sketch_keeps_every_cap(session: AsyncSession) -> None:
             published_at=NOW - timedelta(hours=index + 1),
         )
 
-    sketch = await _sketch(profile, session)
+    sketch = await _sketch(profile, session, subject="front")
     front = _section(sketch, "front")
     # Lead takes one, rail takes four: the front page block caps decide.
     assert front["items_placed"] == 5
@@ -384,6 +405,7 @@ async def test_a_sketch_stops_at_the_ceiling_instead_of_being_refused(
         layout=_overfull_layout(),
         fullest=True,
         sketch=True,
+        subject="books",
     )
 
     # It drew a paper rather than raising, it filled the paper to its last page,
@@ -412,3 +434,72 @@ def test_a_paper_that_prints_still_refuses_a_ceiling_loss() -> None:
         _require_complete(plan)
     # The same plan, given a tolerance, is returned as it stands.
     assert _require_complete(plan, allow_ceiling_loss=True) is plan
+
+
+async def test_only_the_named_section_is_drawn_from_samples(session: AsyncSession) -> None:
+    """The question is about one section, so one section answers it.
+
+    A sketch copies the reader's items until the *subject's* allowance is met.
+    Every other section keeps the supply, the window and the seen set it prints
+    with, so the drawing around the answer is the reader's own paper — and the
+    paper stops growing at the size it really has (TASK-DK0180).
+    """
+    profile, user, sources = await _paper(session)
+    for index in range(2):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["alpha"],
+            external_id=f"news-{index}",
+            title=f"Story {index}",
+            url=f"https://alpha.example/{index}",
+            published_at=NOW - timedelta(hours=index + 1),
+        )
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["shelf"],
+        external_id="one-book",
+        title="One book",
+        url="https://books.example/one",
+        published_at=NOW - timedelta(hours=1),
+    )
+
+    today = await _plan(profile, session, fullest=False)
+    sketch = await _sketch(profile, session, subject="books")
+
+    # The neighbour printed what it prints: no copies leaked into it.
+    assert _section(sketch, "front") == _section(today, "front")
+    # The subject was the one section that got samples.
+    assert _section(sketch, "books")["items_placed"] > _section(today, "books")["items_placed"]
+    # And the paper did not grow around the question.
+    assert sketch.page_count == today.page_count
+
+
+async def test_a_section_with_no_length_is_probed_at_one_page(session: AsyncSession) -> None:
+    """"How full could it be" needs an allowance to fill.
+
+    A section set to "as many pages as it needs" has none, and answering with
+    everything the sources ever published is how a sketch reached the ceiling.
+    The preview draws one page and says so, rather than inventing a length.
+    """
+    profile, user, sources = await _paper(session)
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["shelf"],
+        external_id="one-book",
+        title="One book",
+        url="https://books.example/one",
+        published_at=NOW - timedelta(hours=1),
+    )
+    layout = _layout()
+    layout["sections"][1]["pages"] = 1
+    layout["sections"][1]["blocks"] = [{"key": "shelf", "look": "story", "max": 400}]
+    open_layout = _layout()
+    open_layout["sections"][1]["pages"] = None
+
+    sketch = await _sketch(profile, session, subject="books", layout=open_layout)
+
+    assert _section(sketch, "books")["pages_allowance"] == 1
+    assert sketch.page_count <= 2

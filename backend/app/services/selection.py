@@ -205,8 +205,8 @@ async def select_sections(
     source_priorities: Mapping[str, int],
     seen_ids: frozenset[uuid.UUID],
     seen_urls: frozenset[str],
-    fullest: bool,
-    sketch: bool,
+    subject: str | None = None,
+    copies: Sequence[PoolCandidate] = (),
 ) -> Selected:
     """Walk the layout once and decide what every section takes.
 
@@ -221,6 +221,13 @@ async def select_sections(
     left-out rows, the pending placements (with the reasons each row will
     carry), the blocks a contents pass reads, and the counts the edition
     stores.
+
+    `subject` is the one section a preview asks a question about, and `copies`
+    are the samples a sketch invented for it. Only that section loses the
+    window and the seen set, and only that section sees the copies: every other
+    section prints what the paper prints today. A preview used to open every
+    section at once, so one section with no length could drag the paper into the
+    page ceiling and answer a question nobody asked (TASK-DK0180).
     """
     # Layout sections are heterogeneous JSON; `dict` (not `dict[str,
     # object]`) keeps the per-key values untyped, as the pipeline expects.
@@ -270,10 +277,16 @@ async def select_sections(
         # Items cut earlier (e.g. by a cap) are not claimed and stay
         # eligible (docs/composition.md §2 step 5).
         block_specs = blocks_of(section, schema)
+        # The question a preview asks is about one section (TASK-DK0180), so
+        # the samples a sketch invented reach this section and no other.
+        opened = key == subject
+        supply = [*pool, *copies] if opened and copies else pool
         # A block can choose sources outside the section defaults. Only
         # linked sources are in pool; each block is filtered again when
         # assigned so those extra candidates cannot leak into other blocks.
-        section_matched_ids = {cand.ref.item_version_id for cand in matches(pool, section, sources)}
+        section_matched_ids = {
+            cand.ref.item_version_id for cand in matches(supply, section, sources)
+        }
         matched_ids = set(section_matched_ids)
         for block_spec in block_specs:
             if block_spec.look == "contents":
@@ -282,9 +295,9 @@ async def select_sections(
             if not feed.all_sources:
                 matched_ids.update(
                     cand.ref.item_version_id
-                    for cand in matches(pool, block_spec.selection, sources)
+                    for cand in matches(supply, block_spec.selection, sources)
                 )
-        matched = [cand for cand in pool if cand.ref.item_version_id in matched_ids]
+        matched = [cand for cand in supply if cand.ref.item_version_id in matched_ids]
         matched_by_section[key] = set(matched_ids)
         windows_by_section[key] = spec.window
         for cand in matched:
@@ -325,6 +338,11 @@ async def select_sections(
         for ref in ordered:
             first_by_item.setdefault(ref.item_id, ref)
 
+        # The subject's question is about what the section *could* hold, so it
+        # is asked with what the reader has already read set aside. Every other
+        # section keeps both the window and the seen set (TASK-DK0180).
+        seen_here = frozenset() if opened else seen_ids
+        seen_urls_here = frozenset() if opened else seen_urls
         if included_total >= MAX_ITEMS_PER_EDITION:
             selection = select(
                 section=spec,
@@ -332,16 +350,16 @@ async def select_sections(
                 seen=frozenset(),
                 seen_canonical_urls=frozenset(),
                 now=now,
-                ignore_window=fullest or sketch,
+                ignore_window=opened,
             )
         else:
             selection = select(
                 section=replace(spec, cap=None),
                 pool=ordered,
-                seen=seen_ids,
-                seen_canonical_urls=seen_urls,
+                seen=seen_here,
+                seen_canonical_urls=seen_urls_here,
                 now=now,
-                ignore_window=fullest or sketch,
+                ignore_window=opened,
             )
         reservations: dict[str, uuid.UUID] = {}
         if spec.cap is not None:

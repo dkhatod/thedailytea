@@ -92,7 +92,7 @@ The SourceManager step is complete. Next map and refactor actual notebook state 
 ## Progress
 - SourceManager: track pending fetch/removal per source; reject same-source overlaps and preserve independent actions on other sources. Owner approved this visible change. Focused browser coverage exercises both action directions and concurrent sources.
 - Notebook: pair the wiki fragment with its caret position, preserving independent overlay and margin history. The existing back/forward flags were already derived. Svelte check and all 139 notebook browser tests passed; dev mode emitted a `derived_inert` warning during source tests, not yet diagnosed.
-- Reader: drag and visual leaf motion are independent. Leaf motion now carries its preview/turn/retract phase with the leaf; pointer cancellation retracts the preview instead of leaving a stuck leaf. A browser regression and a unit test cover cancellation and simultaneous drag/preview. This is a partial reader redesign, not a complete motion audit.
+- Reader: drag and visual leaf motion are independent. Leaf motion now carries its preview/turn/retract phase with the leaf; turn/retract variants own their timing (`startedAt`, `fromP`) and the animation frame id (`leafRaf`). Teardown (`stopMotion`) cancels the leaf frame — a regression unit test proves it. A type-level `@ts-expect-error` block proves turn timing is required only for turn/retract, and previews cannot carry it. Pointer cancellation retracts the preview instead of leaving a stuck leaf. This is a partial reader redesign, not a complete motion audit.
 
 ## Recall
 ### 2026-11-07T19:18:39+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX, INBOX, INBOX, INBOX
@@ -127,6 +127,18 @@ The SourceManager step is complete. Next map and refactor actual notebook state 
 - kind: command_ran
   command: Playwright reader and magazine-choreography suites on isolated dev server (ports 4175/4187)
   result: 62 passed, 2 failed; the gallery case passed on retry, the no-JS selector still matches two headlines in concurrent Why here UI
+- kind: command_ran
+  command: cd frontend && npx vitest run src/lib/reader
+  result: pass (231 tests, includes the leaf-frame teardown regression and the turn-timing type proofs)
+- kind: command_ran
+  command: Playwright reader and magazine-choreography suites on isolated dev server (ports 4175/4187)
+  result: pass (64 tests, including the no-JavaScript case that previously failed on duplicate concurrent UI text)
+- kind: command_ran
+  command: make verify-full (final revision)
+  result: failed on one unrelated browser test; edition.api.e2e.ts strict-mode violation from duplicate source text in concurrent Why-here markup (475 passed, 1 failed); all other gate steps passed
+- kind: criterion_met
+  criterion: Reader teardown cancels any in-flight leaf animation frame; leaf motion is one value whose turn/retract variants own their timing.
+  evidence: frontend/src/lib/reader/commands/navigate.test.ts
 - kind: criterion_met
   criterion: A source can have only one pending fetch or removal; different sources remain independent.
   evidence: frontend/tests/source-action-state.e2e.ts
@@ -135,10 +147,11 @@ The SourceManager step is complete. Next map and refactor actual notebook state 
 - The owner accepted reader overlap with DK0030/DK0032 and approved separate input and visual-motion axes. The rest of the reader redesign remains in progress.
 - The dev-server notebook suite passed but emitted `derived_inert` warnings during source tests; their cause is not yet established.
 - The no-JavaScript reader test fails on duplicate headline text in concurrent Why here markup. That markup also produces nested-paragraph and hydration warnings.
+- `make verify-full` on the final revision failed one unrelated browser test: `edition.api.e2e.ts` "names each story source" hits a strict-mode violation because concurrent Why-here markup renders the source name a second time. Confirmed failing at clean HEAD, repeated 3/3, independent of the reader changes.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS — SourceManager and notebook picker refined; reader leaf state and pointer cancellation partially addressed. Full reader verification and remaining task scope are open.
-- **Next action:** design independent reader input and visual-motion states from actual transitions; investigate the dev warning and rerun the full gate on the final revision before review.
+- **Current state:** IN_PROGRESS — SourceManager and notebook picker done; reader leaf motion is one phased state with owned timing and frame, pointer cancellation retracts previews, and teardown cancels in-flight frames. All task-scoped verification passed; the final full gate is blocked by an unrelated concurrent-work browser test failure.
+- **Next action:** scope the edition.api.e2e.ts locators around the duplicated source text (owner approved), rerun the full gate, then READY_FOR_REVIEW.
 - **PR:**
 - **Merge commit:**
 

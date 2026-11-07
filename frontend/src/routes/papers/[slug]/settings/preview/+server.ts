@@ -28,7 +28,7 @@ export const POST: RequestHandler = async (event) => {
   if (!event.cookies.get("tdt_session"))
     return json({ code: "unauthenticated" }, { status: 401 });
 
-  let body: { layout?: unknown; mode?: unknown } | null = null;
+  let body: { layout?: unknown; mode?: unknown; section?: unknown } | null = null;
   try {
     body = await event.request.json();
   } catch {
@@ -39,10 +39,14 @@ export const POST: RequestHandler = async (event) => {
   }
 
   const mode = PREVIEW_MODES.has(String(body.mode)) ? String(body.mode) : "today";
+  // A question about a section names it. Without one the API refuses, because a
+  // preview that opened every section at once is how a paper with no length
+  // budget reached the page ceiling (TASK-DK0180).
+  const section = typeof body.section === "string" ? body.section : null;
   const result = await apiFetch<EditionDetailDto>(
     event,
     `/v1/profiles/${encodeURIComponent(event.params.slug)}/editions/preview`,
-    { method: "POST", body: { layout: body.layout, mode } },
+    { method: "POST", body: { layout: body.layout, mode, section } },
   );
   if (!result.ok) {
     return json(

@@ -66,6 +66,13 @@ class PreviewModeError(AppError):
     http_status = 422
 
 
+class PreviewSectionError(AppError):
+    """A question about a section, asked without naming one (TASK-DK0180)."""
+
+    code = "preview_section_required"
+    http_status = 422
+
+
 def _facets_of(
     item_type: object,
     title: object,
@@ -248,6 +255,12 @@ async def post_edition_preview(
     mode = body.get("mode", "today") if isinstance(body, dict) else "today"
     if mode not in PREVIEW_MODES:
         raise PreviewModeError()
+    # Every question but "today" is about one section (TASK-DK0180). A preview
+    # that names none would have to open the whole paper, which is how one
+    # section with no length used to drag the drawing into the page ceiling.
+    section = body.get("section") if isinstance(body, dict) else None
+    if mode != "today" and not isinstance(section, str):
+        raise PreviewSectionError()
     validate_layout(draft)
     started = perf_counter()
     composed = await ComposeService(session).plan(
@@ -257,6 +270,7 @@ async def post_edition_preview(
         layout=cast("Mapping[str, Any]", draft),
         fullest=mode in ("fullest", "sketch"),
         sketch=mode == "sketch",
+        subject=section,
     )
     ms = int((perf_counter() - started) * 1000)
     entries = await _preview_entries(session, user.id, composed)

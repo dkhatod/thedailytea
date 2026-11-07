@@ -520,6 +520,7 @@
 	let preview = $state<PreviewState>({
 		status: 'idle',
 		mode: 'today',
+		section: null,
 		edition: null,
 		fill: [],
 		pageCeiling: null,
@@ -554,7 +555,7 @@
 	 * whole paper is a click away: a section edit does move later sections, and a
 	 * reader checking the finished paper should not have to hunt for it.
 	 */
-	let proofScope = $state<'section' | 'paper'>('section');
+
 	let printed = $state<Edition | null>(null);
 	/**
 	 * Whether the answer drew no stories at all.
@@ -594,30 +595,25 @@
 	const sketchOf = $derived(
 		showing === 'sketch' ? sketchNote(pagesAsked(preview.fill), preview.pageCeiling, preview.ceilingCuts) : null
 	);
-	function showSketch() {
-		fullestOf = null;
-		showing = 'sketch';
-		composer.show('sketch', draftLayout());
-	}
 	const fullestTitle = $derived(
 		sections.find((one) => one.key === fullestOf)?.title ?? null
 	);
 	function seeFull(section: Section) {
 		fullestOf = section.key;
 		showing = 'fullest';
-		composer.show('fullest', draftLayout());
+		composer.show('fullest', draftLayout(), section.key);
 	}
 	function showToday() {
 		fullestOf = null;
 		showing = 'today';
-		composer.show('today', draftLayout());
+		composer.show('today', draftLayout(), null);
 	}
 	/**
 	 * The page the drawing frames: the section the reader asked to see full, or the
-	 * open section, or nothing when they asked for the whole paper.
+	 * one they are editing. There is no paper-wide framing, because there is no
+	 * paper-wide question (TASK-DK0180).
 	 */
 	const framedPage = $derived.by(() => {
-		if (proofScope === 'paper') return null;
 		const key = fullestOf ?? openKey;
 		return key ? (pageOf.get(key) ?? null) : null;
 	});
@@ -639,11 +635,11 @@
 			// honestly show.
 			if (printed === null && next.edition) printed = next.edition;
 		},
-		send: async (layout, mode, signal) => {
+		send: async (layout, mode, section, signal) => {
 			const response = await fetch(`/papers/${encodeURIComponent(data.slug)}/settings/preview`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ layout, mode }),
+				body: JSON.stringify({ layout, mode, section }),
 				signal
 			});
 			if (!response.ok) {
@@ -734,8 +730,26 @@
 				: null
 	);
 
+	/**
+	 * The section a question is about: the one the reader asked to see full, else
+	 * the one they are editing, else the first. A question always names a section,
+	 * because the answer draws the rest of the paper as it prints (TASK-DK0180).
+	 */
+	const subjectKey = $derived(fullestOf ?? openKey ?? sections[0]?.key ?? null);
+	/** Whether the subject has no length, so the drawing used a probe page. */
+	const probedLength = $derived.by(() => {
+		const subject = sections.find((one) => one.key === subjectKey);
+		return subject ? subject.pages == null : false;
+	});
+	function showSketch() {
+		const subject = subjectKey;
+		if (!subject) return;
+		fullestOf = subject;
+		showing = 'sketch';
+		composer.show('sketch', draftLayout(), subject);
+	}
+
 	function openSection(key: string | null) {
-		proofScope = 'section';
 		chosenKey = key;
 		onopen?.(key);
 	}
@@ -1318,19 +1332,6 @@
 						: 'What the next edition would print.'}
 			</p>
 		</div>
-		{#if openKey && showing !== 'printed'}
-			<!-- Scope is a link, not a peer of the view switch: the drawing follows the
-			     edit by default, and the whole paper is the deliberate exception. -->
-			<button
-				type="button"
-				class="scope-link"
-				onclick={() => (proofScope = proofScope === 'section' ? 'paper' : 'section')}
-				data-testid="scope-toggle"
-				aria-pressed={proofScope === 'paper'}
-			>
-				{proofScope === 'paper' ? 'Back to this section' : 'Show the whole paper'}
-			</button>
-		{/if}
 		<!-- The room a section has is a question about that section, so the view that
 		     answers it is entered from the section's own folio, and says here what it
 		     is showing. A tab above the paper claimed the paper had four truths; it has
@@ -1339,8 +1340,9 @@
 			<p class="mode-note" data-testid="mode-note" data-mode="fullest">
 				<span
 					>{fullestTitle ? `How full ${fullestTitle} could be.` : 'How full a section could be.'}
-					The window and the seen items are off, and the sheets a section has not
-					spent say so. Nothing prints on them.</span
+					The window and the seen items are off for this section; every other
+					section prints what the paper prints today, and the sheets this section
+					has not spent say so. Nothing prints on them.</span
 				>
 				{#if preview.ceilingCuts > 0}
 					<span data-testid="ceiling-note">
@@ -1360,6 +1362,12 @@
 					>{sketchOf ??
 						'Sample type, at the size each block would print. Nothing on these sheets is a story, and nothing here prints.'}</span
 				>
+				{#if probedLength}
+					<span data-testid="probe-note">
+						This section has no length, so the drawing shows one page. Give it a length
+						to see the whole shape.
+					</span>
+				{/if}
 				<button type="button" class="mode-back" onclick={showToday} data-testid="mode-back"
 					>Back to what prints</button
 				>

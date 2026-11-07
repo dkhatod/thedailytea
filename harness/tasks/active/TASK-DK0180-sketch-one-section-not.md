@@ -56,16 +56,29 @@ section and can stop at the page ceiling.
 - on_budget_exhausted: block_with_incomplete_list
 
 ## Plan
-1. Preview request takes `section`; validate it is a key in the draft.
-2. `plan(sketch_section=...)` bounds `sketch_pool` to that section's allowance.
-3. The pane sends the open section's key with `mode=sketch`.
-4. Prove: the neighbouring section's fill is unchanged, and the ceiling note does
-   not appear for a section sketch that fits.
+1. Preview request takes `section`; the API refuses `fullest`/`sketch` without
+   one (`preview_section_required`). ✅
+2. `select_sections(subject=..., copies=...)`: the subject is the only section
+   that loses the window and the seen set, and the only one that sees the
+   sketch's copies. Every other section keeps its real supply. ✅
+3. The pane sends the open section's key on every mode but `today`, and the
+   paper-wide scope link is gone. ✅
+4. A subject with no length is probed at one page and the note says so. ✅
+5. Prove: the neighbouring section's fill equals its `today` fill, the paper does
+   not grow, and the opened section is the only one drawn from samples. ✅
 
 ## Progress
 - 2026-11-07: split out of TASK-DK0179 when the owner asked why a sketch draws
   the whole paper. The scope decision is recorded; the implementation is not
   started.
+- 2026-11-08: built after three owner decisions — the rest of the paper prints
+  what it prints, a section with no length is probed at one page, and the
+  paper-wide question is dropped from the surface. The ceiling is no longer
+  reachable from a section proof, so `allow_ceiling_loss` stays what it was: a
+  tolerance for a section that itself asks for more pages than the paper holds.
+- 2026-11-08: ADR-0047 §10 records the rule. The definition's "shorter than a
+  whole-paper sketch" became "equal to the today page count", because the
+  whole-paper sketch no longer exists to compare against.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
@@ -84,15 +97,25 @@ section and can stop at the page ceiling.
 - kind: file_exists
   path: backend/app/plugins/rss.py
 - kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  criterion: The sketch composes the section the reader is editing and leaves
+    every other section printing what it prints.
+  evidence: backend/tests/test_edition_preview_modes.py
+    ::test_only_the_named_section_is_drawn_from_samples — the neighbour's fill
+    equals its `today` fill, the subject gains samples, the page count is
+    unchanged.
+- kind: criterion_met
+  criterion: A reader asking what four pages of Latest looks like gets four
+    pages of Latest, not a paper that stops at the page ceiling.
+  evidence: same file ::test_a_sketch_stops_at_the_ceiling_instead_of_being_refused
+    now needs a section that itself asks for 30 pages; the front-page sketch on
+    the owner's paper draws one page.
 
 ## Blockers
 - Needs an ADR note: ADR-0047 says the sketch composes "the shape", paper-wide.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** CODE_READY — the scope rule is built, tested, and gated.
+- **Next action:** set READY_FOR_REVIEW; no PR opened yet.
 - **PR:**
 - **Merge commit:**
 

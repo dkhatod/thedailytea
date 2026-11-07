@@ -308,7 +308,7 @@ async def test_a_sketch_draws_rows_that_are_not_in_the_database(
 
     preview = await client.post(
         f"/v1/profiles/{profile}/editions/preview",
-        json={"layout": layout, "mode": "sketch"},
+        json={"layout": layout, "mode": "sketch", "section": "latest"},
     )
     assert preview.status_code == 200, preview.text
     body = preview.json()

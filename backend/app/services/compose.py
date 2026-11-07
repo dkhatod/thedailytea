@@ -46,7 +46,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import cast
@@ -229,6 +229,46 @@ def _notes(layout: Mapping[str, object], plan: LayoutPlan) -> tuple[Mapping[str,
     return tuple(out)
 
 
+PROBE_PAGES = 1
+"""The pages a preview draws for a section that has no length.
+
+One page is the smallest unit that still shows a shape: a rule, a headline and
+the columns under it. Four would show more, but four pages of invented type is a
+paper nobody asked to read, so the preview states the number it used and invites
+a length instead of guessing big.
+"""
+
+
+def _probe_pages(layout: Mapping[str, object], *, subject: str | None) -> Mapping[str, object]:
+    """The draft, with the asked-about section given a page if it has no length.
+
+    Only the subject is probed: a section the reader cannot see the question for
+    keeps the length it authored, because a proof must not quietly re-shape the
+    paper around it.
+    """
+    if subject is None:
+        return layout
+    sections = layout.get("sections")
+    if not isinstance(sections, Sequence):
+        return layout
+    schema = layout.get("schema", 1)
+    schema = schema if isinstance(schema, int) else 1
+    probed: list[object] = []
+    changed = False
+    for section in sections:
+        if (
+            isinstance(section, Mapping)
+            and section.get("key") == subject
+            and pages_of(section, schema) is None
+        ):
+            section = {**section, "pages": PROBE_PAGES}
+            changed = True
+        probed.append(section)
+    if not changed:
+        return layout
+    return {**layout, "sections": probed}
+
+
 def _owner_timezone(profile: object) -> tzinfo | None:
     """The owner's timezone, so the agenda groups by their day (design §5.6).
 
@@ -277,6 +317,7 @@ class ComposeService:
         layout: Mapping[str, object] | None = None,
         fullest: bool = False,
         sketch: bool = False,
+        subject: str | None = None,
     ) -> Composed:
         """Decide the edition. Reads only: no row is written.
 
@@ -297,6 +338,12 @@ class ComposeService:
         same caps, same page budget, same looks, same measures. Only the supply
         is pretend, nothing is written, and every sheet it draws says so. A
         compose never passes it.
+
+        `subject` is the section the preview asks about. Both questions are
+        questions about one section, so only that section loses the window and
+        the seen set, and only that section sees the sketch's copies; every
+        other section prints what the paper prints today (TASK-DK0180). Without
+        a subject there is no question, and the preview is the paper.
         """
         profile = (
             await self._reads.lock_profile(profile_id)
@@ -305,6 +352,12 @@ class ComposeService:
         )
         user_id = profile.user_id
         layout = profile.layout if layout is None else layout
+        if fullest or sketch:
+            # Both questions are about one section, and a section with no length
+            # has no allowance to fill. Probe it at one page and let the note say
+            # so, instead of answering "how full" with "everything you have ever
+            # published" (TASK-DK0180).
+            layout = _probe_pages(layout, subject=subject)
 
         sources = await self._reads.load_sources(profile_id=profile_id, user_id=user_id)
         pool = await self._reads.load_pool(
@@ -314,18 +367,20 @@ class ComposeService:
             now=now,
         )
         seen_ids, seen_urls = await self._reads.load_seen(profile_id=profile_id, user_id=user_id)
-        if fullest or sketch:
-            # Nothing is "already seen" in a question about what the section
-            # could hold; the caps still decide what actually prints.
-            seen_ids, seen_urls = frozenset(), frozenset()
+        # A question about one section is asked with that section's supply open
+        # and the rest of the paper untouched, so nothing here forgets what the
+        # reader has read: `select_sections` opens the subject only.
         # The copies a sketch invented. A preview cannot read their content back
         # from the database — they are not rows — so the plan carries their
         # headline and the reader draws placeholder type in their measured space.
         sketch_versions: frozenset[uuid.UUID] = frozenset()
-        if sketch:
+        copies: list[PoolCandidate] = []
+        if sketch and subject is not None:
             real_versions = {cand.ref.item_version_id for cand in pool}
-            pool = sketch_pool(pool)
-            sketch_versions = frozenset(cand.ref.item_version_id for cand in pool) - real_versions
+            copies = [
+                cand for cand in sketch_pool(pool) if cand.ref.item_version_id not in real_versions
+            ]
+            sketch_versions = frozenset(cand.ref.item_version_id for cand in copies)
         source_priorities = {s.alias: s.priority for s in sources}
         # The name a brief's source line prints, and the clock the paper is dated
         # by: read once here, so a section, a pointer and a recovered item all
@@ -334,7 +389,7 @@ class ComposeService:
         timezone = _owner_timezone(profile)
         # O(1) candidate lookup: a cut row references the candidate by its
         # version id. A miss is a data invariant violation, not a skip.
-        cand_by_version = {cand.ref.item_version_id: cand for cand in pool}
+        cand_by_version = {cand.ref.item_version_id: cand for cand in (*pool, *copies)}
 
         edition_id = uuid.uuid4()
         number, local_date, frozen_sources = await self._header(
@@ -365,8 +420,8 @@ class ComposeService:
             source_priorities=source_priorities,
             seen_ids=seen_ids,
             seen_urls=seen_urls,
-            fullest=fullest,
-            sketch=sketch,
+            subject=subject if (fullest or sketch) else None,
+            copies=copies,
         )
         layout_sections = chosen.sections
         cut_rows = chosen.cut_rows
@@ -565,7 +620,7 @@ class ComposeService:
                 )
             )
 
-        by_item = {cand.ref.item_id: cand for cand in pool}
+        by_item = {cand.ref.item_id: cand for cand in (*pool, *copies)}
         # `profile_item_seen_canonical_version_pairing`: the watermark's version is
         # NULL exactly when its URL is, mirroring `item_versions`. A `status_event`
         # has no URL, so it is seen by item identity alone — without this, the
