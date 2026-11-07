@@ -1010,6 +1010,191 @@ async def test_feed_tags_route_a_source_to_a_section(session: AsyncSession) -> N
     assert [row["name"] for row in aliases] == ["alpha"]
 
 
+@pytest.mark.parametrize("cap", [1, 2, None])
+async def test_section_assigns_outside_source_only_to_its_block(
+    session: AsyncSession,
+    cap: int | None,
+) -> None:
+    layout = {
+        "schema": 3,
+        "name": "Two sources",
+        "sections": [
+            {
+                "key": "news",
+                "title": "News",
+                "feed": {"aliases": ["alpha"]},
+                "cap": cap,
+                "blocks": [
+                    {"key": "main", "max": 2},
+                    {"key": "special", "selection": {"aliases": ["beta"]}, "max": 2},
+                ],
+            }
+        ],
+    }
+    from app.services.layouts import validate_layout
+
+    validate_layout(layout)
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha", "beta"], layout=layout)
+    for alias, minute in (("alpha", 1), ("alpha", 2), ("beta", 3)):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources[alias],
+            external_id=f"{alias}-{minute}",
+            title=f"{alias} {minute}",
+            url=f"https://{alias}.example/{minute}",
+            published_at=NOW - timedelta(minutes=minute),
+        )
+    edition = await _compose(session, profile)
+    rows = await _rows(
+        session,
+        "SELECT e.block_key, s.name, e.reasons FROM edition_items e"
+        " JOIN item_versions v ON v.id = e.item_version_id"
+        " JOIN items i ON i.id = v.item_id"
+        " JOIN sources s ON s.id = i.source_id"
+        " WHERE e.edition_id = :id",
+        id=edition,
+    )
+    assert len(rows) == (cap if cap is not None else 3)
+    expected = {("main", "alpha")}
+    if cap != 1:
+        expected.add(("special", "beta"))
+        special = next(row for row in rows if row["block_key"] == "special")
+        assert {
+            "kind": "rule",
+            "code": "matched_feed",
+            "params": {"alias": "beta", "block": "special"},
+        } in special["reasons"]
+    assert {(row["block_key"], row["name"]) for row in rows} == expected
+
+
+async def test_capped_existing_blocks_each_get_an_item_before_filling(
+    session: AsyncSession,
+) -> None:
+    layout = {
+        "schema": 3,
+        "name": "Existing blocks",
+        "sections": [
+            {
+                "key": "news",
+                "title": "News",
+                "feed": {"aliases": ["alpha"]},
+                "cap": 2,
+                "blocks": [{"key": "first", "max": 2}, {"key": "second", "max": 2}],
+            }
+        ],
+    }
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, layout=layout)
+    for minute in (1, 2, 3):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["alpha"],
+            external_id=str(minute),
+            title=f"Story {minute}",
+            url=f"https://alpha.example/{minute}",
+            published_at=NOW - timedelta(minutes=minute),
+        )
+    edition = await _compose(session, profile)
+    rows = await _rows(
+        session, "SELECT block_key FROM edition_items WHERE edition_id = :id", id=edition
+    )
+    assert sorted(row["block_key"] for row in rows) == ["first", "second"]
+
+
+async def test_explicit_block_source_does_not_override_section_order(
+    session: AsyncSession,
+) -> None:
+    layout = {
+        "schema": 3,
+        "name": "Ordered sections",
+        "sections": [
+            {
+                "key": "first",
+                "title": "First",
+                "feed": {"aliases": ["beta"]},
+                "blocks": [{"key": "first_main"}],
+            },
+            {
+                "key": "second",
+                "title": "Second",
+                "feed": {"aliases": ["alpha"]},
+                "blocks": [{"key": "special", "selection": {"aliases": ["beta"]}}],
+            },
+        ],
+    }
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha", "beta"], layout=layout)
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["beta"],
+        external_id="b",
+        title="Beta story",
+        url="https://beta.example/b",
+        published_at=NOW,
+    )
+    edition = await _compose(session, profile)
+    rows = await _rows(
+        session,
+        "SELECT section_key, block_key FROM edition_items WHERE edition_id = :id",
+        id=edition,
+    )
+    assert rows == [{"section_key": "first", "block_key": "first_main"}]
+
+
+async def test_explicit_block_source_does_not_read_another_users_source(
+    session: AsyncSession,
+) -> None:
+    layout = {
+        "schema": 3,
+        "name": "Scoped sources",
+        "sections": [
+            {
+                "key": "news",
+                "title": "News",
+                "feed": {"aliases": ["alpha"]},
+                "blocks": [
+                    {"key": "main"},
+                    {"key": "special", "selection": {"aliases": ["beta"]}},
+                ],
+            }
+        ],
+    }
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, layout=layout)
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a",
+        title="Own story",
+        url="https://alpha.example/a",
+        published_at=NOW,
+    )
+    other_user = await make_user(session)
+    _, other_sources = await _paper(session, user_id=other_user, aliases=["beta"])
+    await seed_item(
+        session,
+        user_id=other_user,
+        source_id=other_sources["beta"],
+        external_id="b",
+        title="Private story",
+        url="https://beta.example/b",
+        published_at=NOW,
+    )
+    edition = await _compose(session, profile)
+    rows = await _rows(
+        session,
+        "SELECT e.block_key, v.title FROM edition_items e"
+        " JOIN item_versions v ON v.id = e.item_version_id WHERE e.edition_id = :id",
+        id=edition,
+    )
+    assert rows == [{"block_key": "main", "title": "Own story"}]
+
+
 async def test_the_front_page_preset_still_fills(session: AsyncSession) -> None:
     """The golden: the default layout prints the default paper's items."""
     from app.core.papers import layout_preset

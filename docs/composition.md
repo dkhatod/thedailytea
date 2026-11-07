@@ -70,9 +70,11 @@ Per section, in layout order:
    preserves the "one full placement per edition" rule while allowing a front
    page to signpost the interior.
 6. **Rank.** The section's ranker orders the survivors.
-7. **Cap.** Keep the top N. A section without a cap shows everything eligible,
-   subject to a global per-edition ceiling (default 200) so editions always
-   stay finite. See §10.
+7. **Cap.** For a capped section, reserve one eligible item per non-Contents
+   block in block order, then fill blocks in order, up to their limits and the
+   section cap. Ranking orders the candidates within each block. A section
+   without a cap is subject to a global per-edition ceiling (default 200). See
+   §10.
 
 **Sections without a selection rule** (`selection.special: "back_page"`) skip
 steps 1–7. Their modules read from edition state — the cut list, the end
@@ -167,7 +169,7 @@ sentence from a template.
 
 | Code | Meaning |
 |---|---|
-| `matched_feed` | The item came from a source that the section selects. |
+| `matched_feed` | The item came from a source selected by the section or its block. The `block` parameter names the block when its selection extends beyond the section feed. |
 | `within_window` | The item is inside the section's time window. |
 | `unseen` | The paper has not shown this item before. |
 | `rank_newest` | The newest-first ranker placed the item here. |

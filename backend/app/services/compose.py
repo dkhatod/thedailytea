@@ -51,6 +51,7 @@ from app.composition.layout import (
 )
 from app.composition.pipeline import (
     CutReason,
+    CutRecord,
     ItemRef,
     SectionSpec,
     select,
@@ -82,6 +83,7 @@ _FRESH_WINDOW = timedelta(hours=24)
 # How many pointers a contents block takes when it names no `max` (ADR-0045).
 # A front-page contents line is a handful of names, not a second index.
 DEFAULT_POINTERS = 5
+
 
 @dataclass(frozen=True)
 class Composed:
@@ -276,10 +278,7 @@ def _feed_of(section: Mapping[str, object]) -> Feed:
         aliases=_names(nested.get("aliases"), section.get("aliases")),
         # A channel is a reader-named word, so case is spelling, not identity:
         # `Tech` on a source routes a section written `tech` (TASK-DK0102).
-        tags=frozenset(
-            name.casefold()
-            for name in _names(nested.get("tags"), section.get("tags"))
-        ),
+        tags=frozenset(name.casefold() for name in _names(nested.get("tags"), section.get("tags"))),
     )
 
 
@@ -379,9 +378,7 @@ class ComposeService:
         if sketch:
             real_versions = {cand.ref.item_version_id for cand in pool}
             pool = sketch_pool(pool)
-            sketch_versions = frozenset(
-                cand.ref.item_version_id for cand in pool
-            ) - real_versions
+            sketch_versions = frozenset(cand.ref.item_version_id for cand in pool) - real_versions
         source_priorities = {s.alias: s.priority for s in sources}
         # O(1) candidate lookup: a cut row references the candidate by its
         # version id. A miss is a data invariant violation, not a skip.
@@ -443,7 +440,24 @@ class ComposeService:
             # Claim pre-filter: included in an earlier section, cut here.
             # Items cut earlier (e.g. by a cap) are not claimed and stay
             # eligible (docs/composition.md §2 step 5).
-            matched = self._feed_match(pool, section, sources)
+            block_specs = blocks_of(section, schema)
+            # A block can choose sources outside the section defaults. Only
+            # linked sources are in pool; each block is filtered again when
+            # assigned so those extra candidates cannot leak into other blocks.
+            section_matched_ids = {
+                cand.ref.item_version_id for cand in self._feed_match(pool, section, sources)
+            }
+            matched_ids = set(section_matched_ids)
+            for block_spec in block_specs:
+                if block_spec.look == "contents":
+                    continue
+                feed = _feed_of(block_spec.selection)
+                if not feed.all_sources:
+                    matched_ids.update(
+                        cand.ref.item_version_id
+                        for cand in self._feed_match(pool, block_spec.selection, sources)
+                    )
+            matched = [cand for cand in pool if cand.ref.item_version_id in matched_ids]
             for cand in matched:
                 if cand.ref.item_id in claimed:
                     cut_rows.append(
@@ -493,13 +507,31 @@ class ComposeService:
                 )
             else:
                 selection = select(
-                    section=spec,
+                    section=replace(spec, cap=None),
                     pool=ordered,
                     seen=seen_ids,
                     seen_canonical_urls=seen_urls,
                     now=now,
                     ignore_window=fullest or sketch,
                 )
+            reservations: dict[str, uuid.UUID] = {}
+            if spec.cap is not None:
+                ordered_items, reservations = self._block_priority(
+                    section, schema, selection.included, cand_by_version, sources
+                )
+                selection = replace(
+                    selection,
+                    included=tuple(ordered_items[: spec.cap]),
+                    cuts=selection.cuts
+                    + tuple(
+                        CutRecord(item_id=ref.item_id, code=CutReason.CAP)
+                        for ref in ordered_items[spec.cap :]
+                    ),
+                )
+                selected_ids = {ref.item_version_id for ref in selection.included}
+                reservations = {
+                    key: version for key, version in reservations.items() if version in selected_ids
+                }
             # What the section had to choose from: the window and the seen set
             # said yes, the cap has not spoken yet. This is the number behind
             # "your sources hold 9 items since 12 October".
@@ -555,6 +587,7 @@ class ComposeService:
                 items=final_included,
                 cand_by_version=cand_by_version,
                 sources=sources,
+                reservations=reservations,
             )
             # A brief or rail entry is a teaser, not the story: it keeps the
             # item eligible for the section that prints it in full
@@ -570,7 +603,13 @@ class ComposeService:
                         ref,
                         key,
                         (
-                            _reason("matched_feed", alias=ref.source_alias),
+                            (
+                                _reason("matched_feed", alias=ref.source_alias)
+                                if ref.item_version_id in section_matched_ids
+                                else _reason(
+                                    "matched_feed", alias=ref.source_alias, block=block.key
+                                )
+                            ),
                             _reason("within_window", window=spec.window),
                             _reason("unseen"),
                             *reasons_by_version[ref.item_version_id],
@@ -864,6 +903,49 @@ class ComposeService:
     # --- Per-section helpers --------------------------------------------------
 
     @classmethod
+    def _block_priority(
+        cls,
+        section: Mapping[str, object],
+        schema: int,
+        items: Sequence[ItemRef],
+        cand_by_version: Mapping[uuid.UUID, PoolCandidate],
+        sources: list[Source],
+    ) -> tuple[list[ItemRef], dict[str, uuid.UUID]]:
+        """Reserve one item per block, then fill blocks in authored order."""
+        specs = [s for s in blocks_of(section, schema) if s.look != "contents" and s.max_items != 0]
+        reservations: dict[str, uuid.UUID] = {}
+        used: set[uuid.UUID] = set()
+        ordered: list[ItemRef] = []
+
+        def accepts(block: BlockSpec, ref: ItemRef) -> bool:
+            selection = block.selection if not _feed_of(block.selection).all_sources else section
+            return cls._selection_accepts(selection, cand_by_version[ref.item_version_id], sources)
+
+        for block in specs:
+            for ref in items:
+                if ref.item_version_id not in used and accepts(block, ref):
+                    reservations[block.key] = ref.item_version_id
+                    used.add(ref.item_version_id)
+                    ordered.append(ref)
+                    break
+        for block in specs:
+            remaining = (
+                None
+                if block.max_items is None
+                else block.max_items - int(block.key in reservations)
+            )
+            for ref in items:
+                if remaining == 0:
+                    break
+                if ref.item_version_id not in used and accepts(block, ref):
+                    used.add(ref.item_version_id)
+                    ordered.append(ref)
+                    if remaining is not None:
+                        remaining -= 1
+        ordered.extend(ref for ref in items if ref.item_version_id not in used)
+        return ordered, reservations
+
+    @classmethod
     def _blocks_for_section(
         cls,
         *,
@@ -872,14 +954,17 @@ class ComposeService:
         items: Sequence[ItemRef],
         cand_by_version: Mapping[uuid.UUID, PoolCandidate],
         sources: list[Source],
+        reservations: Mapping[str, uuid.UUID] | None = None,
     ) -> list[Block]:
         """Assign the section's items to its blocks, in block order.
 
-        Order is the only priority lever (docs/composer-design.md §3.3), so the
-        first block takes the first items its selection accepts, up to `max`,
-        and a later block only sees what is left.
+        Capped sections reserve one item per block first. Otherwise the first
+        block takes the first items its selection accepts, up to `max`, and a
+        later block only sees what is left.
         """
         assigned: set[uuid.UUID] = set()
+        reserved = reservations or {}
+        reserved_ids = set(reserved.values())
         blocks: list[Block] = []
         source_name = {s.source_id: s.name for s in sources}
         for spec in blocks_of(section, schema):
@@ -902,13 +987,19 @@ class ComposeService:
                 )
                 continue
             taken: list[BlockItem] = []
+            selection = spec.selection if not _feed_of(spec.selection).all_sources else section
             for ref in items:
                 if ref.item_version_id in assigned:
+                    continue
+                if (
+                    ref.item_version_id in reserved_ids
+                    and reserved.get(spec.key) != ref.item_version_id
+                ):
                     continue
                 if spec.max_items is not None and len(taken) >= spec.max_items:
                     break
                 cand = cand_by_version[ref.item_version_id]
-                if spec.selection and not cls._selection_accepts(spec.selection, cand, sources):
+                if not cls._selection_accepts(selection, cand, sources):
                     continue
                 taken.append(cls._block_item(cand, source_name))
                 assigned.add(ref.item_version_id)
@@ -925,9 +1016,7 @@ class ComposeService:
         return blocks
 
     @staticmethod
-    def _block_item(
-        cand: PoolCandidate, source_name: Mapping[uuid.UUID, str]
-    ) -> BlockItem:
+    def _block_item(cand: PoolCandidate, source_name: Mapping[uuid.UUID, str]) -> BlockItem:
         """One item as a block holds it, measured once for every look."""
         return BlockItem(
             item_version_id=cand.ref.item_version_id,
@@ -959,9 +1048,7 @@ class ComposeService:
         specs_by_section: Mapping[str, tuple[BlockSpec, ...]],
         selected_by_section: Mapping[str, Sequence[ItemRef]],
         cand_by_version: Mapping[uuid.UUID, PoolCandidate],
-        pending: dict[
-            tuple[uuid.UUID, str], tuple[ItemRef, str, tuple[dict[str, object], ...]]
-        ],
+        pending: dict[tuple[uuid.UUID, str], tuple[ItemRef, str, tuple[dict[str, object], ...]]],
         sources: list[Source],
     ) -> list[LayoutSection]:
         """Point each contents block at stories the paper prints in full.
@@ -974,9 +1061,7 @@ class ComposeService:
         source_name = {s.source_id: s.name for s in sources}
         # The reasons the target's own section recorded, copied onto the pointer
         # row so the edition can explain why the pointer prints at all.
-        reasons_by_version = {
-            version: entry[2] for (version, _block), entry in pending.items()
-        }
+        reasons_by_version = {version: entry[2] for (version, _block), entry in pending.items()}
         filled: list[LayoutSection] = []
         for section in sections:
             specs = specs_by_section.get(section.key, ())
@@ -1000,11 +1085,11 @@ class ComposeService:
                         if cand is None:
                             continue
                         tags = cand.payload.get("tags")
-                        carried = {
-                            tag.casefold()
-                            for tag in tags
-                            if isinstance(tag, str)
-                        } if isinstance(tags, list) else set()
+                        carried = (
+                            {tag.casefold() for tag in tags if isinstance(tag, str)}
+                            if isinstance(tags, list)
+                            else set()
+                        )
                         if wanted and wanted.isdisjoint(carried):
                             continue
                         items.append(cls._block_item(cand, source_name))

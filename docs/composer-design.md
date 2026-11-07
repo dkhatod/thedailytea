@@ -120,9 +120,10 @@ task; it must carry structured reasons like every other ranker (§7).
 **The stored form is flat.** A section carries `feed: {aliases, tags}`,
 `window`, `rank`, `cap`, `repeat` and `empty` as top-level keys; a block
 carries them under `selection`. A block with no `selection` inherits the
-section's. The reader also accepts the older top-level `aliases` and `tags`
-(`services/compose._feed_of`), so an existing layout keeps working. A stored
-`types` key is ignored (ADR-0046).
+section's. A block can explicitly select a linked source outside the section's
+feed; only that block can take items solely eligible through its selection.
+The reader also accepts the older top-level `aliases` and `tags`
+(`services/compose._feed_of`). A stored `types` key is ignored (ADR-0046).
 Writers emit the flat form with `feed`.
 
 Sections appear in the paper in the user's order. Letters (A, B, C…) are
@@ -146,8 +147,11 @@ shown. It never says where it sits.
 That is the whole model. No position, no coordinates. The engine picks the
 measure, the band and the page.
 
-**Priority is the only lever that moves a block.** Order is priority: the
-first block in a section gets the room, the last block gives it up first.
+**Order is priority.** For a section with a content cap, selection first
+reserves one eligible item per block in order, then fills blocks in order up to
+their limits and the cap. Contents pointers do not reserve an item. For an
+uncapped section, blocks take eligible items in order. Placement can still fail
+for lack of room; a reservation is not a page-space guarantee.
 
 **A role is not a look.** `style` says what the block is for, and it can
 forbid a look (a lead is never a tile grid; a rail never holds three-up
