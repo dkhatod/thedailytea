@@ -38,7 +38,7 @@ from app.services.clock import utcnow
 logger = logging.getLogger("app.ingest")
 
 # `content_hash_version` on item_versions: bump when STABLE_FIELDS changes.
-CONTENT_HASH_VERSION = 1
+CONTENT_HASH_VERSION = 2
 _DETAIL_MAX = 200
 
 
@@ -238,8 +238,10 @@ def _version_row(raw: dict[str, Any]) -> dict[str, Any]:
     hashed = {
         **raw["payload"],
         "type": raw["type"],
+        "schema_version": raw["schema_version"],
         "title": title,
         "url": url,
+        "payload_published_at": raw["payload"].get("published_at"),
         "published_at": published_at.isoformat() if published_at else None,
     }
     canonical = canonical_url(url)

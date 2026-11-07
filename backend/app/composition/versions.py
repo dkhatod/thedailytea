@@ -15,8 +15,8 @@ Why hash a declared field set rather than the whole payload: feeds carry
 volatile fields (comment counts, tracking parameters, view counts). Hashing
 them writes a version on every poll for content that did not change. The set is
 an **allowlist**: a field is volatile until someone decides it is content, so a
-plugin that forgets to declare one gets a redundant-but-harmless version rather
-than a missed correction.
+field omitted from the allowlist does not create a version when it changes.
+Fields used by readers and composition must therefore be included.
 
 The stored column is `bytea`, so the hash is bytes.
 """
@@ -31,7 +31,33 @@ from typing import Any
 # `type` is included because an item reclassified from `article` to
 # `status_event` renders differently, even with identical text.
 STABLE_FIELDS: frozenset[str] = frozenset(
-    {"title", "body", "summary", "url", "published_at", "type"}
+    {
+        "title",
+        "body",
+        "summary",
+        "url",
+        "published_at",
+        "type",
+        "schema_version",
+        "payload_published_at",
+        "starts_at",
+        "location",
+        "image",
+        "thumbnail",
+        "byline",
+        "author",
+        "tags",
+        "channel",
+        "show",
+        "length_hint",
+        "repository",
+        "version",
+        "service",
+        "status",
+        "subtitle",
+        "place",
+        "badge",
+    }
 )
 
 

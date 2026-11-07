@@ -108,6 +108,31 @@ async def test_a_run_appends_only_the_changed_versions(
     assert await _titles(session, user_id) == ["A", "B", "B"]
 
 
+async def test_changed_event_time_appends_once(
+    session: AsyncSession, cleanup: list[uuid.UUID]
+) -> None:
+    user_id = await make_user(session)
+    cleanup.append(user_id)
+    source_id = await _source(session, user_id)
+    event = {
+        **_item("event", "Event", "body"),
+        "type": "event",
+        "payload": {"starts_at": "2026-01-02T12:00:00Z"},
+    }
+    moved = {**event, "payload": {"starts_at": "2026-01-03T12:00:00Z"}}
+
+    await _run(session, user_id, source_id, [event])
+    await _run(session, user_id, source_id, [moved])
+    await _run(session, user_id, source_id, [moved])
+    rows = await session.execute(
+        text(
+            "SELECT payload->>'starts_at' FROM item_versions WHERE user_id = :u ORDER BY fetched_at"
+        ),
+        {"u": user_id},
+    )
+    assert list(rows.scalars()) == ["2026-01-02T12:00:00Z", "2026-01-03T12:00:00Z"]
+
+
 async def test_a_duplicate_external_id_in_one_run_keeps_the_first(
     session: AsyncSession, cleanup: list[uuid.UUID]
 ) -> None:
