@@ -45,6 +45,17 @@ RAIL_SPAN = 4
 CUT_MOVED_FOR_SPACE = "cut_moved_for_space"
 CUT_UNPLACEABLE = "cut_unplaceable"
 
+
+def reason(code: str, **params: object) -> dict[str, object]:
+    """A stored reason (docs/data-model.md): `{kind, code, params}`, never prose.
+
+    Both vocabularies feed this: selection's `CutReason` codes and the walk's cut
+    codes above. A reason is what the Left out page reads, so it is data, not a
+    sentence written here.
+    """
+    return {"kind": "rule", "code": code, "params": params}
+
+
 # --- Height ----------------------------------------------------------------
 # A block's height is a share of the page, not a row count: rows move with the
 # type size and the margins, so a stored count would mean something else after a
@@ -103,6 +114,11 @@ class Block:
     # order it tries them, and the tags it keeps. Empty on every other look.
     from_sections: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
+    # The rows a contents block reserves whatever prints inside it (ADR-0053).
+    # `None` is "the measure decides", which is every other look and every block
+    # a caller builds directly. A reservation makes the block's height a layout
+    # fact, so the entries can no longer change the geometry that chose them.
+    reserved_rows: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

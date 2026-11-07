@@ -61,9 +61,17 @@ Per section, in layout order:
    cut as `duplicate_of`, naming the first source. Items with no URL
    (`status_event`) are never duplicates, and `repeat: true` sections skip the
    check because re-reporting is their purpose.
-5. **Claim check.** An item already included as a **full placement** in an
-   earlier section is cut here as `cut_claimed_by_section`. An item that was
-   cut earlier (for example by a cap) stays available. **Teasers and pointer
+5. **Claim check.** An item included as a **full placement** in an earlier
+   section is cut here as `cut_claimed_by_section`. A claim comes from what the
+   paper **printed**, not from what a section selected: after the solve, a story
+   its claimant shed **for space** (`params.reason` of `"budget"` or
+   `"front_page"`) is offered to the **first later section** whose feed reaches
+   it, and that section prints it after its own stories (ADR-0052). One extra
+   solve, never a chain: a refusal there is final. A block receives a
+   hand-back only below its authored `max`, because a cap is editorial capacity,
+   not a page budget. A story that printed anywhere
+   is not on the Left out page and is marked seen. An item that was cut for any
+   other reason (for example by a cap) stays available. **Teasers and pointer
    entries do not count as claims.** A story may appear as a full placement in
    one section and as a pointer entry in another section's directory module;
    the pointer entry is an additional placement that names its target. This
@@ -182,11 +190,11 @@ sentence from a template.
 |---|---|
 | `cut_cap` | A cap removed the item. `params.source` names which: `"section"`, `"module"`, `"ceiling"`, or `"dangling_pointer"`. |
 | `cut_unplaceable` | The layout could not fit an indivisible body block; `params.section` names the attempted section. The item was not printed or marked seen. |
-| `cut_moved_for_space` | The paper had no room for the item that day: its section had spent its pages (`"budget"`), the edition reached its page ceiling (`EDITION_PAGES_MAX`, `"ceiling"`), the item could not start under the nameplate (`"front_page"`), or the block's authored size was spent (`"height"`, ADR-0044). `params.block` names the block and `params.reason` the cause. The item was not printed or marked seen, so a later edition may print it. |
+| `cut_moved_for_space` | The paper had no room for the item that day: its section had spent its pages (`"budget"`), the edition reached its page ceiling (`EDITION_PAGES_MAX`, `"ceiling"`), the item could not start under the nameplate (`"front_page"`), the block's authored size was spent (`"height"`, ADR-0044), or opening another page could not move the paper (`"opening"`, ADR-0052). `params.block` names the block and `params.reason` the cause. The item was not printed or marked seen, so a later edition may print it. |
 | `cut_moved_for_space` (`partial`) | The same code with `params.partial = true`: the item printed at least one part and the rest was cut for space. The page carries the foot line (`display.truncated`), so no Left out row is written. |
 | `cut_window` | The item is outside the section's time window. |
 | `cut_seen` | The paper already showed this item. |
-| `cut_claimed_by_section` | An earlier section already included the item as a full placement. |
+| `cut_claimed_by_section` | A later section selected this item while an earlier section held the claim, and that earlier section printed it. A claim the earlier section shed **for space** is released to one later section instead (ADR-0052). |
 | `duplicate_of` | The same `canonical_url` was selected from another source. |
 
 Cut records are written only for items that matched a section's feed but were
@@ -208,6 +216,10 @@ item the composer could not place. These are the same category as `cut_cap`.
 One transaction writes the edition, `edition_items`, `edition_cuts` and new
 `profile_item_seen` rows. Failure rolls back, so there are no half-written
 editions. Compose does not move `next_compose_at`: the scheduler owns it (§7).
+
+The column values are built in one place, `app.services.edition_writer`
+(ADR-0054): a phase decides *what* prints and *why*, and asks the writer for the
+row, so no phase writes a stored shape by hand.
 
 ## 7. Schedules
 

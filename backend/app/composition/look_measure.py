@@ -20,6 +20,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, tzinfo
+from typing import NamedTuple
 
 from app.composition.facets import Art, Facets
 from app.composition.measure import picture_rows
@@ -149,6 +150,40 @@ def tile_entry_px(
     return picture_px + TILE_CAPTION_GAP_PX + tile_caption_px(facets, width_px, spec)
 
 
+class GridBox(NamedTuple):
+    """What one tile row of a set costs: its rows, the tile's box, the aspect."""
+
+    rows: int
+    tile_span: int
+    width_px: int
+    aspect: tuple[int, int]
+
+
+def grid_geometry(
+    facets: Sequence[Facets],
+    span: int,
+    geometry: PageGeometry,
+    spec: TypeSpec,
+    *,
+    media: str | None,
+) -> GridBox:
+    """How one tile row prints for a set: its height, the tile's box, aspect.
+
+    A grid draws one shared aspect and one shared caption height, so the worst
+    item in the set sets the height of every tile (design §5.5). That is why a
+    set, not a tile, is what has to change when a row cannot fit a page.
+    """
+    across = 3 if span >= 9 else 2
+    tile_span = max(1, span // across)
+    width_px = geometry.span_px(tile_span)
+    fallback = (3, 2) if media == "video" else (1, 1)
+    aspect = tile_aspects([one.art for one in facets], fallback)
+    picture = picture_rows(width_px, aspect, spec.leading_px)
+    caption_px = max((tile_caption_px(one, width_px, spec) for one in facets), default=0)
+    caption = -(-(caption_px + TILE_CAPTION_GAP_PX) // spec.leading_px)
+    return GridBox(picture + caption, tile_span, width_px, aspect)
+
+
 def agenda_entry_px(facets: Facets, width_px: int, spec: TypeSpec) -> int:
     """An agenda entry: a time stub beside a title and a meta line."""
     text_px = _text_rows(facets.title, spec, width_px, 13, ROW_TITLE_LEADING_PX)
@@ -172,9 +207,7 @@ def agenda_day(facets: Facets, timezone: tzinfo | None) -> str | None:
 UNDATED_LABEL = "No date"
 
 
-def agenda_day_labels(
-    facets: Sequence[Facets], timezone: tzinfo | None
-) -> tuple[str | None, ...]:
+def agenda_day_labels(facets: Sequence[Facets], timezone: tzinfo | None) -> tuple[str | None, ...]:
     """The day header a group change forces, one entry per item.
 
     The header row is charged to the entry that opens a group, so the label
@@ -273,6 +306,7 @@ __all__ = [
     "agenda_day",
     "agenda_entry_px",
     "entry_rows",
+    "grid_geometry",
     "group_rows",
     "line_entry_px",
     "row_entry_px",

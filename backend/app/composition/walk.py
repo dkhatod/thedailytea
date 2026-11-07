@@ -27,11 +27,9 @@ from app.composition.arrange import (
 )
 from app.composition.facets import Facets, frozen_facets
 from app.composition.look_measure import (
-    TILE_CAPTION_GAP_PX,
     agenda_day_labels,
     entry_rows,
-    tile_aspects,
-    tile_caption_px,
+    grid_geometry,
 )
 from app.composition.looks import Resolution, resolve_look
 from app.composition.measure import (
@@ -39,7 +37,6 @@ from app.composition.measure import (
     BlockItem,
     Measurer,
     Role,
-    picture_rows,
     role_name,
     role_of,
 )
@@ -361,7 +358,7 @@ def _drain_parts(walk: Walk, parts: Sequence[Part], *, section: Section) -> None
     for part in parts:
         at = part.cursor
         while at < len(part.rows):
-            opened = walk.paper.new_page()
+            opened, why = _open_page(walk)
             if opened is None:
                 walk.stopped.add((part.item.item_version_id, part.block_key))
                 walk.cut(
@@ -370,23 +367,30 @@ def _drain_parts(walk: Walk, parts: Sequence[Part], *, section: Section) -> None
                     section=part.section_key,
                     block=part.block_key,
                     partial=True,
+                    **({} if why == "ceiling" else {"reason": why}),
                 )
                 break
             walk.paper = opened
             room = walk.paper.room(walk.geometry, walk.leading)
             taken, used, jump = _fit_part(part.rows, at, room)
             if taken == 0:
-                # Not a page's fault: no page could hold this block, so the
-                # story is retracted whole (ADR-0016) rather than printed in
-                # part.
-                walk.retract(part.item, part.block_key)
-                walk.cut(
-                    part.item,
-                    CUT_UNPLACEABLE,
-                    section=part.section_key,
-                    block=part.block_key,
-                )
-                break
+                if part.rows[at] > walk.max_rows:
+                    # Not a page's fault: no page could hold this block, so the
+                    # story is retracted whole (ADR-0016) rather than printed in
+                    # part.
+                    walk.retract(part.item, part.block_key)
+                    walk.cut(
+                        part.item,
+                        CUT_UNPLACEABLE,
+                        section=part.section_key,
+                        block=part.block_key,
+                        look=part.role.name,
+                    )
+                    break
+                # The page opened but has no room for this part. The next turn
+                # asks for another page; if that one cannot advance either, the
+                # guard above stops the loop and records why.
+                continue
             walk.print_unit(
                 item=part.item,
                 section=section,
@@ -401,6 +405,58 @@ def _drain_parts(walk: Walk, parts: Sequence[Part], *, section: Section) -> None
                 display=part.display,
             )
             at += taken
+
+
+def _largest_printable_grid(
+    walk: Walk,
+    items: list[BlockItem],
+    span: int,
+    *,
+    media: str | None,
+    section: Section,
+    block: Block,
+) -> list[BlockItem]:
+    """Drop the fewest tiles needed for one grid row to fit any page.
+
+    The owner chose the largest printable set, with earlier rank winning a tie
+    (ADR-0052). Removing an item can shrink the shared aspect and the shared
+    caption, so the set is re-measured after every removal. Each pass removes one
+    item, so the loop is bounded by the block's own length, and a tie removes the
+    lowest-ranked of the equal candidates, which keeps the opener.
+    """
+    while items:
+        rows = grid_geometry(
+            [item.facets or Facets(title=item.title or "") for item in items],
+            span,
+            walk.geometry,
+            walk.spec,
+            media=media,
+        ).rows
+        if rows <= walk.max_rows:
+            break
+
+        def rows_without(index: int) -> int:
+            survivor = items[:index] + items[index + 1 :]
+            if not survivor:
+                return 0
+            return grid_geometry(
+                [item.facets or Facets(title=item.title or "") for item in survivor],
+                span,
+                walk.geometry,
+                walk.spec,
+                media=media,
+            ).rows
+
+        # Lowest index wins a tie, so the earlier rank keeps its place.
+        dropper = min(range(len(items)), key=lambda index: (rows_without(index), index))
+        walk.cut(
+            items.pop(dropper),
+            CUT_UNPLACEABLE,
+            section=section.key,
+            block=block.key,
+            look="tile",
+        )
+    return items
 
 
 def _place_tile(
@@ -419,18 +475,21 @@ def _place_tile(
     ragged row and a page never reflows when one item has no cover. The tile
     continues whole on the next page: a tile is never cut in half.
     """
-    facets = [item.facets or Facets(title=item.title or "") for item in block.items]
+    items = _largest_printable_grid(
+        walk,
+        list(block.items),
+        span,
+        media=block.media,
+        section=section,
+        block=block,
+    )
+    if not items:
+        return
+    facets = [item.facets or Facets(title=item.title or "") for item in items]
+    grid = grid_geometry(facets, span, walk.geometry, walk.spec, media=block.media)
+    tile_rows, tile_span, aspect = grid.rows, grid.tile_span, grid.aspect
     across = 3 if span >= 9 else 2
-    tile_span = max(1, span // across)
-    width = walk.geometry.span_px(tile_span)
-    fallback = (3, 2) if block.media == "video" else (1, 1)
-    aspect = tile_aspects([one.art for one in facets], fallback)
-    picture_rows_needed = picture_rows(width, aspect, walk.leading)
-    caption_px = max((tile_caption_px(one, width, walk.spec) for one in facets), default=0)
-    caption_rows = -(-(caption_px + TILE_CAPTION_GAP_PX) // walk.leading)
-    tile_rows = picture_rows_needed + caption_rows
 
-    items = list(block.items)
     budget = _budget_of(walk, block)
     spent = 0
     index = 0
@@ -444,7 +503,7 @@ def _place_tile(
             # The grid is as tall as the reader asked; the rest is not drawn.
             break
         if fits < 1:
-            opened = walk.paper.new_page()
+            opened, why = _open_page(walk)
             if opened is None:
                 for tile in items[index:]:
                     walk.cut(
@@ -452,7 +511,7 @@ def _place_tile(
                         CUT_MOVED_FOR_SPACE,
                         section=section.key,
                         block=block.key,
-                        reason="ceiling",
+                        reason=why,
                     )
                 return
             walk.paper = opened
@@ -557,12 +616,26 @@ def _place_entries(
                 CUT_UNPLACEABLE,
                 section=section.key,
                 block=block.key,
+                look=look,
             )
             index += 1
             fresh = False
             continue
         if fits == 0:
-            opened = walk.paper.new_page()
+            if rows[index] > walk.max_rows:
+                # Not a page's fault: no page can hold this entry whole, so it is
+                # cut as unplaceable rather than carried from page to page.
+                walk.cut(
+                    items[index],
+                    CUT_UNPLACEABLE,
+                    section=section.key,
+                    block=block.key,
+                    look=look,
+                )
+                index += 1
+                fresh = False
+                continue
+            opened, why = _open_page(walk)
             if opened is None:
                 for item in items[index:]:
                     walk.cut(
@@ -570,7 +643,7 @@ def _place_entries(
                         CUT_MOVED_FOR_SPACE,
                         section=section.key,
                         block=block.key,
-                        reason="ceiling",
+                        reason=why,
                     )
                 return
             walk.paper = opened
@@ -617,6 +690,17 @@ def _place_entries(
             reason="height",
         )
 
+    # A contents block reserves its rows whatever prints inside it (ADR-0053):
+    # the pointer rows are a layout fact, so they cannot change the walk that
+    # chose the stories they name. Pad only when every entry printed; a block
+    # that ran out of paper is already full and keeps the cut it recorded.
+    if block.reserved_rows is not None and index == len(items):
+        spare = block.reserved_rows - spent
+        if budget is not None:
+            spare = min(spare, budget - spent)
+        if spare > 0:
+            walk.paper = walk.paper.advance(spare)
+
 
 def _place_story(
     walk: Walk,
@@ -650,16 +734,17 @@ def _place_story(
             # drain.
             deferred = [part for part in deferred if part.block_key != block.key]
             _drain_parts(walk, waiting, section=section)
-            opened = walk.paper.new_page()
+            opened, why = _open_page(walk)
             if opened is None:
-                # The previous item's tail consumed the paper's ceiling: there
-                # is no page left for this item. It is cut, not printed.
+                # The previous item's tail took the paper's ceiling (or the page
+                # it would open is the one we are on): no page is left for this
+                # item. It is cut, not printed.
                 walk.cut(
                     item,
                     CUT_MOVED_FOR_SPACE,
                     section=section.key,
                     block=block.key,
-                    reason="ceiling",
+                    reason=why,
                 )
                 continue
             walk.paper = opened
@@ -721,20 +806,29 @@ def _place_story(
                     )
                     break
                 if part_rows[cursor] > walk.max_rows:
-                    # Not a page's fault: no page could hold this block. A story
-                    # whose earlier parts printed is retracted whole (ADR-0016).
+                    # No page could hold this block at this measure. A story whose
+                    # earlier parts printed is retracted whole (ADR-0016). This
+                    # stays after the front-page check on purpose: a narrow
+                    # arrangement can exceed a page while the full-width measure
+                    # would fit, and that is not a size verdict.
                     if cursor > 0:
                         walk.retract(item, block.key)
-                    walk.cut(item, CUT_UNPLACEABLE, section=section.key, block=block.key)
+                    walk.cut(
+                        item,
+                        CUT_UNPLACEABLE,
+                        section=section.key,
+                        block=block.key,
+                        look=role_name(item_role),
+                    )
                     break
-                opened = walk.paper.new_page()
+                opened, why = _open_page(walk)
                 if opened is None:
                     walk.cut(
                         item,
                         CUT_MOVED_FOR_SPACE,
                         section=section.key,
                         block=block.key,
-                        reason="ceiling",
+                        reason=why,
                     )
                     break
                 walk.paper = opened
@@ -774,6 +868,29 @@ def _place_story(
     return deferred
 
 
+# The reason a unit records when another page cannot change the paper: the same
+# state would ask for it again forever. It is not `cut_unplaceable`, because the
+# unit's size is not the problem (ADR-0052).
+REASON_OPENING = "opening"
+
+
+def _open_page(walk: Walk) -> tuple[Paper | None, str]:
+    """The next page, and the reason to record when it cannot be used.
+
+    Progress is the paper itself. A page that comes back equal to the one that
+    asked for it cannot help, and asking again would reproduce the same state:
+    that is the loop this guard closes. `None` from `new_page()` is the page
+    ceiling, which is a different answer and keeps its own reason.
+    """
+    before = walk.paper
+    opened = before.new_page()
+    if opened is None:
+        return None, "ceiling"
+    if opened == before:
+        return None, REASON_OPENING
+    return opened, ""
+
+
 def _walk_section(
     walk: Walk, section: Section, pattern: Sequence[int], *, opens_paper: bool
 ) -> Walk:
@@ -784,6 +901,11 @@ def _walk_section(
     out again without the caller unwinding anything.
     """
     walk = walk.fork()
+    # Where the sheet stood before this section opened its band. A section that
+    # ends up printing nothing gives the sheet back, so it cannot leave a page
+    # that opens nothing (page-contract §3, ADR-0052).
+    before_section = walk.paper
+    notes_at = len(walk.notes)
     if not any(block.items for block in section.blocks):
         # Nothing to print: leave the sheet where it is for the next section
         # rather than charging it for a band nobody sees. The section stands in
@@ -861,6 +983,13 @@ def _walk_section(
 
     if deferred:
         _drain_parts(walk, deferred, section=section)
+    if len(walk.placed) == started_at and len(walk.notes) == notes_at:
+        # Everything in the section was cut, so its band would print an empty
+        # page with a letter nobody can read. Restore the sheet: the next section
+        # opens where this one would have. The cuts stand, so the edition still
+        # says why.
+        walk.paper = before_section
+        return walk
     walk.presented(started_at, presented)
     return walk
 

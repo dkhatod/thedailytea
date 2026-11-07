@@ -56,7 +56,8 @@ Read from the code on 2026-11-01, not from the documents.
    schedule only.
 3. **Section matching is broken two ways** (capture b75c22a0, proven by a
    direct `_feed_match` call):
-   - `_feed_match` reads `types` only at the section's top level. The preset
+   - `_feed_match` (now `app.composition.feed.matches`, ADR-0054) reads `types`
+     only at the section's top level. The preset
      writes `feed.types: ["article"]`, so the front page admits every type.
    - `editions.Source` has no `tags`, so `set(source.name) & tags` compares
      tags with the *letters* of the source name. A real tag never matches; a
@@ -65,7 +66,8 @@ Read from the code on 2026-11-01, not from the documents.
    A reader cannot route a source to a section by tag until this is fixed.
 4. **Two hidden couplings** (from the DK0075 design round):
    - `services/compose.py` assumes every placement came from a selected
-     `(section, block)` pair (`pending_by_version[...]`). An item placed
+     `(section, block)` pair (`pending_by_version[...]`; selection and recovery
+     both write that map, ADR-0054). An item placed
      without selection — a promoted holdover, a filler — has no row path.
    - `_enforce_contract` derives the role from `display.unit`, and
      `ROLE_TYPE_PX` falls back to `"story"`. A new reading unit prints at the

@@ -16,9 +16,10 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
+from app.composition.feed import matches
 from app.composition.pipeline import ItemRef
 from app.repositories.editions import PoolCandidate, Source
-from app.services.compose import ComposeService
+from app.services.selection import selection_accepts
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 
@@ -64,7 +65,7 @@ def test_a_stored_kind_filter_is_ignored() -> None:
     pool = [_cand("alpha"), _cand("alpha", kind="video")]
     sources = [_source("alpha")]
 
-    matched = ComposeService._feed_match(pool, {"feed": {"types": ["article"]}}, sources)
+    matched = matches(pool, {"feed": {"types": ["article"]}}, sources)
 
     assert [cand.ref.kind for cand in matched] == ["article", "video"]
 
@@ -73,7 +74,7 @@ def test_feed_tags_match_source_tags() -> None:
     pool = [_cand("alpha"), _cand("beta")]
     sources = [_source("alpha", tags=("tech",)), _source("beta", tags=("sport",))]
 
-    matched = ComposeService._feed_match(pool, {"feed": {"tags": ["tech"]}}, sources)
+    matched = matches(pool, {"feed": {"tags": ["tech"]}}, sources)
 
     assert _aliases(matched) == ["alpha"]
 
@@ -84,10 +85,8 @@ def test_one_letter_tag_does_not_match_a_name() -> None:
     untagged = [_source("alpha")]
     tagged = [_source("alpha", tags=("a",))]
 
-    assert ComposeService._feed_match(pool, {"feed": {"tags": ["a"]}}, untagged) == []
-    assert _aliases(ComposeService._feed_match(pool, {"feed": {"tags": ["a"]}}, tagged)) == [
-        "alpha"
-    ]
+    assert matches(pool, {"feed": {"tags": ["a"]}}, untagged) == []
+    assert _aliases(matches(pool, {"feed": {"tags": ["a"]}}, tagged)) == ["alpha"]
 
 
 def test_empty_feed_takes_every_linked_source() -> None:
@@ -95,8 +94,8 @@ def test_empty_feed_takes_every_linked_source() -> None:
     pool = [_cand("alpha"), _cand("beta", kind="video")]
     sources = [_source("alpha"), _source("beta")]
 
-    assert _aliases(ComposeService._feed_match(pool, {}, sources)) == ["alpha", "beta"]
-    assert _aliases(ComposeService._feed_match(pool, {"feed": {}}, sources)) == ["alpha", "beta"]
+    assert _aliases(matches(pool, {}, sources)) == ["alpha", "beta"]
+    assert _aliases(matches(pool, {"feed": {}}, sources)) == ["alpha", "beta"]
 
 
 def test_a_tag_that_matches_nothing_selects_nothing() -> None:
@@ -104,7 +103,7 @@ def test_a_tag_that_matches_nothing_selects_nothing() -> None:
     pool = [_cand("alpha")]
     sources = [_source("alpha", tags=("tech",))]
 
-    assert ComposeService._feed_match(pool, {"feed": {"tags": ["gardening"]}}, sources) == []
+    assert matches(pool, {"feed": {"tags": ["gardening"]}}, sources) == []
 
 
 def test_older_top_level_shape_still_selects() -> None:
@@ -114,7 +113,7 @@ def test_older_top_level_shape_still_selects() -> None:
 
     section = {"aliases": ["beta"]}
 
-    matched = ComposeService._feed_match(pool, section, sources)
+    matched = matches(pool, section, sources)
 
     assert _aliases(matched) == ["beta", "beta"]
 
@@ -125,5 +124,5 @@ def test_a_block_selection_uses_the_same_vocabulary() -> None:
     sport = _cand("beta")
     sources = [_source("alpha", tags=("tech",)), _source("beta", tags=("sport",))]
 
-    assert ComposeService._selection_accepts({"tags": ["tech"]}, tech, sources)
-    assert not ComposeService._selection_accepts({"tags": ["tech"]}, sport, sources)
+    assert selection_accepts({"tags": ["tech"]}, tech, sources)
+    assert not selection_accepts({"tags": ["tech"]}, sport, sources)
