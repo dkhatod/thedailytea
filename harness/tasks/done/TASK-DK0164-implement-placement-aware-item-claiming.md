@@ -312,8 +312,8 @@ Record the owner's answers in `## Definition` / `## Progress`. Inspect `harness/
 ## Terminal Status
 
 READY_FOR_REVIEW — implementation, tests, composition doc and ADR-0052 draft are updated; `make verify-fast` passed on the final revision.
-- **Current state:** IN_PROGRESS within the owner-approved 1,500-call and 24-hour budgets, subject to checking the remaining budget. Safety contracts, continuation-aware tile recovery, dynamic claiming, termination and exact Contents remain unproven. ADR-0052 is proposed; required seam approval and human review remain open. No production implementation has started.
-- **Next action:** Follow the ordered handoff checklist above. Do not accept an arbitrary fixed point, treat a local tile subset as a continuation proof, or assume exhaustive search is practical.
+- **Current state:** DONE pending review. The first form of placement-aware claiming is implemented in `backend/app/services/compose.py` and proven by plan-level and service-level contract tests. ADR-0052 stays `proposed` until a human accepts it: seam approval and review are still open.
+- **Next action:** Review ADR-0052 and the hand-back in `compose.py`. Then decide the three recorded blockers: recovery past one section, height cuts, and caps. Do not accept an arbitrary fixed point, treat a local tile subset as a continuation proof, or assume exhaustive search is practical.
 - **PR:** https://github.com/dkhatod/thedailytea/pull/98
 - **Merge commit:**
 
