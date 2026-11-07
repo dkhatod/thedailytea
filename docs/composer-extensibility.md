@@ -1,8 +1,9 @@
 # Composer extensibility: what the reader can change, and in what order
 
 > **Accepted 2026-11-01.** Source of truth for: the composer's capability
-> roadmap, the reader's composer settings, holdover promotion, filler, density,
-> and the measurement registry. It is the design deliverable of TASK-DK0075.
+> roadmap, the reader's composer settings, density, and the measurement registry.
+> It is the design deliverable of TASK-DK0075. §5 (holdovers) and §6 (filler) are
+> **not planned** — they are kept as the record of a rejected design (ADR-0060).
 >
 > Item looks, block width and the solver are owned by
 > `docs/looks-and-arrangement-design.md`. This document refers to them and does
@@ -19,8 +20,8 @@
 2. Findings
 3. Decisions
 4. Capability 1 — density and the digest section
-5. Capability 2 — holdover promotion
-6. Capability 3 — filler and the soft bottom
+5. Capability 2 — holdover promotion (not planned)
+6. Capability 3 — filler and the soft bottom (dropped)
 7. Capability 4 — the measurement registry
 8. Capability 5 — arranged layouts
 9. The settings surface
@@ -188,7 +189,14 @@ This reverses the DK0075 draft recommendation, for these reasons:
 **Chosen:** the digest as a preset of `brief`/`line` blocks, plus a dominance
 penalty on `lead`/`story` blocks with a measured threshold.
 
-## 5. Capability 2 — holdover promotion
+## 5. Capability 2 — holdover promotion (not planned)
+
+> **Not planned (ADR-0060).** No task, no stage, no reason code. Kept because it
+> is the better answer for a paper with pages to close and nothing to close them
+> with, and because the analysis below is what that work would cost. Reviving it
+> needs a new ADR: the write path accepts only placements that came from a
+> selected `(section, block)` pair, and admission needs an age rule applied
+> before the window filter.
 
 | Option | How | Pros | Costs |
 |---|---|---|---|
@@ -210,7 +218,12 @@ penalty on `lead`/`story` blocks with a measured threshold.
   reason code needs a contract test and the reason appendix (gated).
 - **Internal constants:** gap ≥ 3 rows; at most one promoted item per gap.
 
-## 6. Capability 3 — filler and the soft bottom
+## 6. Capability 3 — filler and the soft bottom (dropped)
+
+> **Dropped (ADR-0060).** Nothing here is built or planned. A short page stays
+> short: `page_fill` is advisory, and the paper does not invent content to close
+> a gap. The case that motivated filler — a module left thin on a slow day — is
+> answered by a block's archive fill instead (ADR-0059).
 
 | Option | How | Pros | Costs |
 |---|---|---|---|
@@ -261,8 +274,8 @@ What a reader sees. Everything has a default; a reader can ignore all of it.
 What a reader sees. Everything has a default; a reader can ignore all of it.
 
 This table lists what the surface **offers today**, which is not the same as the
-plan §10 describes: holdovers (§5) and filler (§6) are design only, so no control
-for them exists. The `allow_archive` row is the reserved "older items for a
+plan §10 describes: holdovers (§5) and filler (§6) are not planned (ADR-0060), so
+no control for them exists. The `allow_archive` row is the reserved "older items for a
 slow-news day" fallback, built at block scope (ADR-0059).
 
 | Where | Setting | Key | Values | Default |
@@ -313,12 +326,14 @@ weights, budgets.
 | 7 | TASK-DK0094 | Look and width on a block (looks T4) | DK0093, DK0098 |
 | 8 | TASK-DK0095 | "Why here?" (looks T5) | DK0093 |
 | 9 | TASK-DK0099 | Digest preset and the dominance rule (§4) | DK0093, DK0098 |
-| 10 | TASK-DK0100 | Holdovers fill spare space (§5) | DK0098 |
-| 11 | TASK-DK0101 | Filler and pull-quotes (§6) | DK0100 |
-| 12 | TASK-DK0076 | The solver (looks T6) | DK0093, DK0095 |
+| 10 | TASK-DK0076 | The solver (looks T6) | DK0093, DK0095 |
 
 Tracks 2–5 (looks, backend) and 6 (editor, frontend and API) can run in
 parallel after task 1.
+
+**Withdrawn:** TASK-DK0100 (holdovers fill spare space) and TASK-DK0101 (filler
+and pull-quotes) are not planned; ADR-0060 records why, and §5/§6 above stand as
+the rejected design.
 
 ## 11. Proof
 
@@ -338,6 +353,8 @@ Each task lists its test names before code. Programme-level proof:
   `docs/` doc trigger is gated.
 - **Editor scope creep.** Slice 1 has no free positioning, no JSON, no live
   preview. Anything else is a later slice.
-- **Holdovers feel stale.** The 7-day limit, the per-edition cap and the
-  reason line ("From 3 days ago") keep them honest.
-- **Filler feels forced.** The restraint rules, and an off switch.
+- **Holdovers feel stale.** Not applicable: not planned (ADR-0060). If they are
+  ever built, the age limit, the per-edition cap and the reason line
+  ("From 3 days ago") are the mitigations.
+- **Filler feels forced.** This risk is why filler was dropped rather than
+  built (ADR-0060): every mitigation was a rule about not looking fake.

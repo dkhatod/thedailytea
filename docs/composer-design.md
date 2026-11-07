@@ -1,8 +1,9 @@
 # Composer engine: from the pool to the printed page
 
 > Design document. Source of truth for: the authoring model, the layout solve,
-> jumps and continuation pages, holdovers, filler, typography and measurement,
-> schema-3 layouts, and the composer's new reason codes.
+> jumps and continuation pages, typography and measurement, schema-3 layouts, and
+> the composer's new reason codes. Holdovers and filler (§6, §10) are **not
+> planned**: they are kept as the record of a rejected design (ADR-0060).
 >
 > Supersedes `docs/layout-and-rendering.md` §1–§4 and §9, and
 > `docs/composition.md` §2 steps 5 and 8 plus §5. ADR-0013 records those core
@@ -279,7 +280,7 @@ Every item in play belongs to exactly one pool at the moment of composition.
 |---|---|---|
 | **Fresh** | in the section's window, unseen | yes |
 | **Holdover** | qualified but not printed in an earlier edition | yes, on a quiet page |
-| **Filler** | short items and pull-quotes available for gaps | no, filler placement only |
+| ~~**Filler**~~ | ~~short items and pull-quotes available for gaps~~ | dropped (ADR-0060) |
 
 **Holdover.** Cut as `cut_cap`, `cut_quality` or `cut_no_jump_home`, and never
 printed since. The age limit depends on what the item is, because a market
@@ -297,12 +298,11 @@ exists. Ageing out of the holdover pool only removes it from competition; it
 never removes the record. Quality still decides order inside the pool, through the
 section's ranker.
 
-**Filler.** Two sources, in order:
-
-1. Today's paper: short items that did not win a slot, and pull-quotes lifted
-   from stories on the page.
-2. The archive: items never printed, up to **30 days** old, in blocks that set
-   `allow_archive`.
+**Filler — dropped (ADR-0060).** Nothing below is built. The archive half of it
+did land, but as a block's own fill rather than a page-closing pass, and its
+reach follows the sentence the surface prints — an item outside the section's
+window that never printed — not the 30-day bound this section used to state
+(ADR-0059).
 
 A block may never be filled by an item whose own section already printed it.
 
@@ -406,7 +406,11 @@ terminates.
 A section whose budget is `null` — the last section, by the schema rule — grows
 with its content, and only the paper's ceiling bounds it.
 
-## 10. Filler and the soft bottom
+## 10. Filler and the soft bottom (dropped, ADR-0060)
+
+> **Dropped.** This section is the record of a design that was not built and is
+> not planned. A short page stays short; `page_fill` is advisory. Read it when
+> asking what filler would have cost, not as a specification.
 
 The bottom of a page is soft. The inside is hard.
 
@@ -580,8 +584,8 @@ a second source of truth for "what was printed".
 |---|---|---|
 | `placed_by_block` | included | `params.block` names the block |
 | `rank_quality` | included | `params.ranker`, `params.percentile` |
-| `holdover_promoted` | included | `params.cut_in` names the edition that cut it |
-| `filler_from_archive` | included | `params.first_seen_at` |
+| `holdover_promoted` | included | never written (ADR-0060); would name the edition that cut it |
+| `filler_from_archive` | included | never written (ADR-0060); would carry `params.first_seen_at` |
 | `cut_quality` | cut | `params.ranker`, `params.keep_fraction` |
 | `cut_moved_for_space` | cut | `params.block`, `params.reason`; `params.partial` when the item printed and its tail did not |
 | `cut_no_jump_home` | cut | the tail had nowhere to continue |
@@ -610,8 +614,8 @@ still renders the sentence from a template.
 | `test_shrink_lowest_priority_first` | the last block sheds before the first |
 | `test_a_section_honours_the_pages_it_was_given` | a section's `pages` is a cap: what it cannot start is cut `reason: "budget"` |
 | `test_a_section_never_sheds_the_story_that_opens_it` | a lead's continuation pages are the story's, not the budget's |
-| `test_holdover_can_lead` | a quiet day promotes a holdover to lead, dated |
-| `test_archive_filler_labeled` | every archive filler carries the block label |
+| `test_holdover_can_lead` | *withdrawn with holdovers (ADR-0060)* |
+| `test_archive_filler_labeled` | *withdrawn with filler (ADR-0060); the archive fill is proved by `test_archive_fill.py` and `test_archive_compose.py`* |
 | `test_no_text_rewritten` | every rendered string is a source substring |
 | `test_deterministic_compose` | golden-file page plan for a fixture pool |
 | `test_schema2_migrates` | a schema-2 layout renders unchanged in meaning |
@@ -625,10 +629,9 @@ still renders the sentence from a template.
 - The exact arrangement candidate set per section shape, and its ordering.
 - The integer weights of the four soft goals, within the stated priority.
 - The bundled typeface list and the metric-table format.
-- The 3–6 line bottom-strip rule per page size.
-- The threshold that promotes a holdover to lead on a quiet day.
-- Whether pull-quote extraction lives in the composer or the reserved
-  `Summarizer` seam (recommended: the seam, so it is cached per item version).
+**Withdrawn with filler and holdovers (ADR-0060):** the 3–6 line bottom-strip
+rule per page size, the threshold that promotes a holdover to lead on a quiet
+day, and where pull-quote extraction would live.
 
 ## 19. Implementation slices
 
@@ -640,6 +643,8 @@ Each slice is its own task and branch, in this order.
 3. **Layout solve** — blocks, sizes, rows, arrangement scoring. Placement rows
    written; the frontend renders them instead of computing.
 4. **Pagination and jumps** — parts, continuation pages, jump lines.
-5. **Overflow and holdovers** — shrink by priority, holdover query, promotion.
-6. **Filler** — bottom strip, row gaps, pull-quotes, archive filler.
+5. **Overflow** — shrink by priority (built: ADR-0047). The holdover half of this
+   slice is not planned (ADR-0060).
+6. ~~**Filler** — bottom strip, row gaps, pull-quotes, archive filler.~~ Dropped
+   (ADR-0060); a block's archive fill covers the archive half (ADR-0059).
 7. **Quality gate** — ranker `keep_fraction`, `cut_quality`, Left out page.

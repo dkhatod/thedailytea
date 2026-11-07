@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Accepted; its filler and pull-quote decisions are withdrawn by ADR-0060. Holdovers remain a design note, not a plan. |
 | **Date** | 2026-11-01 |
 | **Deciders** | Dhruv Khatod |
 | **Related** | TASK-DK0100, TASK-DK0101, TASK-DK0075; ADR-0032, ADR-0033; `docs/composer-extensibility.md` §3 (E4, E5), §5, §6; `docs/composer-design.md` §6, §10, §12; `docs/extension-seams.md` §2.8 |
