@@ -50,7 +50,10 @@ test('the pane opens on Today', async ({ page }) => {
 	expect(modes.every((mode) => mode === 'today')).toBe(true);
 });
 
-test('Fullest asks for the other question', async ({ page }) => {
+test('a section’s folio asks the fuller question', async ({ page }) => {
+	// The room a section has is a question about that section, so it is asked
+	// from the section's own folio. The tab above the paper is gone: it made four
+	// equal truths out of what a reader has two of.
 	const modes: string[] = [];
 	const answered: string[] = [];
 	await page.route('**/settings/preview', async (route) => {
@@ -60,87 +63,82 @@ test('Fullest asks for the other question', async ({ page }) => {
 		answered.push((await answer.json())?.mode ?? 'none');
 		await route.fulfill({ response: answer });
 	});
-
 	await page.goto(`/papers/${PROFILE}/settings`);
 	// The cache can reuse Today only after its first composition has completed.
 	await expect(page.getByTestId('drawn-preview')).toHaveAttribute('data-status', /^(ready|slow)$/);
-
-	await page.getByTestId('pane-fullest').click();
-	await expect(page.getByTestId('pane-fullest')).toHaveAttribute('aria-pressed', 'true');
-	// The drawing is still there: a fuller question is not a failed compose.
-	await expect(page.getByTestId('drawn-sheet')).toContainText('Front Page: lead 1');
+	const folio = page.getByTestId('section-folio').nth(1);
+	await page.getByTestId('outline-open').nth(1).click();
+	await folio.getByTestId('fill-see').click();
+	// The drawing is still there, on the page the section opens: a fuller question
+	// is not a failed compose, and it does not empty the panel while it answers.
+	await expect(page.getByTestId('drawn-sheet')).toContainText('Latest');
+	await expect(page.getByTestId('mode-note')).toHaveAttribute('data-mode', 'fullest');
+	await expect(page.getByTestId('mode-note')).toContainText('Nothing prints on them');
 	await expect.poll(() => answered).toContain('fullest');
 	await expect(page.getByTestId('drawn-preview')).toHaveAttribute('data-status', /^(ready|slow)$/);
 	expect(modes).toContain('fullest');
 	// The answered mode, not the asked one: the browser talks to SvelteKit, which
 	// talks to FastAPI, and that second hop used to drop `mode`.
 	expect(answered).toContain('fullest');
-
-	// Back to Today uses the drawing it already has, so nothing is recomposed.
+	// Back to what prints uses the drawing it already has, so nothing is recomposed.
 	const before = modes.length;
-	await page.getByTestId('pane-draft').click();
+	await page.getByTestId('mode-back').click();
+	await expect(page.getByTestId('mode-note')).toHaveCount(0);
 	expect(modes.length).toBe(before);
 });
-
-test('Fullest draws the allowance a section has not spent', async ({ page }) => {
-	// The owner's case: Latest is allowed ten pages and the sources hold three
-	// stories. The shape is still part of the layout they are designing, so
-	// Fullest draws the nine unspent sheets and says nothing prints on them
-	// (ADR-0047). Today draws none, because today is about what prints.
+test('the fuller view frames the section that asked for it', async ({ page }) => {
+	// Opening on the front page would show the one page that already printed. The
+	// proof starts on the page the composer gave the section.
 	await page.goto(`/papers/${PROFILE}/settings`);
-
+	await expect(page.getByTestId('drawn-preview')).toHaveAttribute('data-status', /^(ready|slow)$/);
+	const pager = page.getByRole('group', { name: 'Drawn page' });
+	await expect(pager.getByRole('button', { name: 'Show page A1' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	const folio = page.getByTestId('section-folio').nth(1);
+	await page.getByTestId('outline-open').nth(1).click();
+	await folio.getByTestId('fill-see').click();
+	// The section under edit is not on the front page, so the proof moved to it.
+	await expect(pager.getByRole('button', { name: 'Show page A1' })).not.toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+});
+test('the fuller view draws the allowance a section has not spent', async ({ page }) => {
+	// The owner's case: Latest is allowed ten pages and the sources hold three
+	// stories. The shape is still part of the layout they are designing, so the
+	// room is drawn and the sheets say nothing prints on them (ADR-0047). Today
+	// draws none, because today is about what prints.
+	await page.goto(`/papers/${PROFILE}/settings`);
 	await page.getByTestId('outline-open').nth(1).click();
 	await page.getByTestId('section-folio').nth(1).getByText('Length and look-back', { exact: true }).click();
 	const length = page.locator('input[name="sections.1.pages"]');
 	await length.fill('10');
 	await length.blur();
-
-	await page.getByTestId('pane-fullest').click();
+	const folio = page.getByTestId('section-folio').nth(1);
+	await expect(folio.getByTestId('fill-fact')).toContainText('1 of 10 pages');
+	await folio.getByTestId('fill-see').click();
 	const spares = page.getByTestId('spare-sheets');
 	await expect(spares).toBeVisible();
 	await expect(spares.locator('.spare')).toHaveCount(9);
 	// The last sheet names the last page of the allowance ("10 of 10").
 	await expect(spares.locator('.spare').last()).toContainText('10 of 10');
 	await expect(spares).toContainText('Nothing prints on them');
-
-	await page.getByTestId('pane-draft').click();
+	await page.getByTestId('mode-back').click();
 	await expect(page.getByTestId('spare-sheets')).toHaveCount(0);
 });
-
-test('Sketch fills an allowance the sources cannot fill', async ({ page }) => {
-	// A reader with three stories and ten pages of allowance cannot judge the
-	// shape from a one-page drawing. Sketch composes the allowance with sample
-	// type, so the paper can be read at the size it would print.
-	const modes: string[] = [];
-	const answered: string[] = [];
-	await page.route('**/settings/preview', async (route) => {
-		const body = route.request().postDataJSON();
-		modes.push(body?.mode ?? 'today');
-		const answer = await route.fetch();
-		answered.push((await answer.json())?.mode ?? 'none');
-		await route.fulfill({ response: answer });
-	});
-
+test('the pane offers a reader two questions, not four', async ({ page }) => {
+	// What prints next, and what printed. Fullest is asked from the section whose
+	// room it draws; sample type is not offered at all, because the sketch it
+	// composes is refused by the paper's page ceiling on the very papers that
+	// cannot fill their allowance (see the note in `preview.ts`).
 	await page.goto(`/papers/${PROFILE}/settings`);
-	await page.getByTestId('outline-open').nth(1).click();
-	await page.getByTestId('section-folio').nth(1).getByText('Length and look-back', { exact: true }).click();
-	const length = page.locator('input[name="sections.1.pages"]');
-	await length.fill('10');
-	await length.blur();
-
-	await page.getByTestId('pane-sketch').click();
-	await expect(page.getByTestId('pane-sketch')).toHaveAttribute('aria-pressed', 'true');
-	expect(modes).toContain('sketch');
-
-	// Ten pages of Latest, after the front page: the pane pages through every
-	// sheet, not only the one the sources could fill.
-	await expect(page.locator('.pages button')).toHaveCount(11);
-	// And no spare strip: the sketch spent the allowance instead of reserving it.
-	await expect(page.getByTestId('spare-sheets')).toHaveCount(0);
-	// The sample carries no prose. Placeholder rules stand in for the body, at the
-	// rows the composer measured, so the shape is honest without invented words.
-	await expect(page.getByTestId('sketch-lines').first()).toBeVisible();
-	// The server answered the question that was asked. `mode` used to die on the
-	// SvelteKit hop, so the pane relabelled itself and asked the same question.
-	expect(answered).toContain('sketch');
+	await expect(page.getByTestId('drawn-preview')).toHaveAttribute('data-status', /^(ready|slow)$/);
+	await expect(page.getByTestId('drawn-sheet')).toContainText('Front Page: lead 1');
+	await expect(page.getByTestId('pane-draft')).toBeVisible();
+	await expect(page.getByTestId('pane-printed')).toBeVisible();
+	await expect(page.getByTestId('pane-fullest')).toHaveCount(0);
+	await expect(page.getByTestId('pane-sketch')).toHaveCount(0);
+	await expect(page.getByTestId('sketch-empty')).toHaveCount(0);
 });

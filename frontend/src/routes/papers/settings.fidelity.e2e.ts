@@ -148,14 +148,17 @@ test('delivery opens as a compact non-modal dropdown', async ({ page }) => {
 	expect(await delivery.evaluate((element) => element.matches(':modal'))).toBe(false);
 	await delivery.getByRole('button', { name: 'All set' }).click();
 	await expect(delivery).toBeHidden();
+	// The page is the other paper-level utility, so it opens the same way: a
+	// compact panel in the bar, not a modal over the desk and not a group inside a
+	// section's folio.
+	await page.getByTestId('page-open').click();
 	const setup = page.getByTestId('page-settings');
 	await expect(setup).toBeVisible();
 	expect(await setup.evaluate((element) => element.matches(':modal'))).toBe(false);
-	await setup.locator('summary').click();
 	await expect(setup.getByRole('group', { name: 'Paper' })).toBeVisible();
-	// It is a disclosure in the rail, not a panel over the desk: it closes in place.
-	await setup.locator(':scope > summary').click();
-	await expect(setup).not.toHaveAttribute('open');
+	await expect(setup.getByTestId('page-shape')).toContainText('A4');
+	await setup.getByRole('button', { name: 'All set' }).click();
+	await expect(setup).toBeHidden();
 });
 
 test('tablet widths keep the rail, proof and folio in the same full-width column', async ({ page }) => {

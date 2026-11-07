@@ -118,7 +118,7 @@ test('asks once before replacing the layout, and cancelling changes nothing', as
 	await openSection(page, 2);
 	await page.getByTestId('section-folio').nth(2).getByRole('textbox').first().fill('The Wire');
 
-	await page.getByTestId('page-settings').locator('summary').click();
+	await page.getByTestId('page-open').click();
 	await page.getByRole('button', { name: 'Restore default layout…' }).click();
 	await expect(page.getByTestId('reset-dialog')).toBeVisible();
 	await expect(page.getByTestId('reset-dialog')).toContainText(
@@ -140,7 +140,7 @@ test('replaces the layout from the dialog, and leaves the schedule alone', async
 	await page.locator('label.day-pick', { hasText: 'Sat' }).click();
 	await page.getByRole('button', { name: 'Delivery' }).click();
 	await page.getByRole('button', { name: 'Add a section' }).click();
-	await page.getByTestId('page-settings').locator('summary').click();
+	await page.getByTestId('page-open').click();
 	await page.getByRole('button', { name: 'Restore default layout…' }).click();
 	await page.getByRole('button', { name: 'Replace layout' }).click();
 

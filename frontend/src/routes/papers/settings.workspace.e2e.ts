@@ -27,7 +27,7 @@ test('workspace keeps composition visible while opening paper and schedule contr
 	});
 	expect(deliveryPalette).toEqual(palette);
 	await expect(delivery.getByRole('checkbox').first()).toBeAttached();
-	await expect(page.getByTestId('page-settings')).toBeVisible();
+	await expect(page.getByTestId('page-open')).toBeVisible();
 	await expect(layout).toBeVisible();
 	const cards = page.getByTestId('section-card');
 	await cards.first().getByTestId('outline-open').click();

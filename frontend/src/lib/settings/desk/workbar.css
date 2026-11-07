@@ -81,6 +81,30 @@
 	display: inline-flex;
 }
 
+/* The page button is the other paper-level utility in the bar: same shape as the
+   delivery button, and an SVG that names its own size (an inline SVG with only a
+   viewBox lays out at 300 × 150 and pushes the bar to two rows). */
+.settings-sheet .page-button {
+	white-space: nowrap;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.4rem 0.5rem;
+	font-size: 0.75rem;
+	font-weight: 650;
+	display: inline-flex;
+}
+
+.settings-sheet .page-button svg {
+	flex: none;
+	width: 1.35rem;
+	height: 1.35rem;
+}
+
+.settings-sheet .page-button:hover,
+.settings-sheet .page-button[aria-expanded="true"] {
+	background: var(--pp-wash);
+}
+
 .settings-sheet .delivery-bag {
 	flex: none;
 	width: 1.65rem;
@@ -250,7 +274,16 @@
 	color: var(--pp-ink);
 }
 
-.settings-sheet .utility-panel:not([open]) {
+/* With JavaScript the page panel is a bar utility, closed until it is asked for.
+   The head script sets `data-js` before first paint, so the fields never flash in
+   the rail on the way past. Without JavaScript the same fields stay in the rail,
+   open: a reader with no script still gets the page. */
+html[data-js] .settings-sheet .page-panel:not([data-open]) {
+	display: none;
+}
+/* A dialog that is closed hides itself; a plain panel in the flow is closed by
+   the `hidden` attribute its owner sets, so this rule names the dialog. */
+.settings-sheet dialog.utility-panel:not([open]) {
 	display: none;
 }
 
@@ -664,6 +697,25 @@
 @media (width<=1199px) {
 	.settings-sheet .folio {
 		border-top: 1px solid var(--pp-edge-2);
+	}
+}
+
+/* The bar carries three actions at 390px, and their widths plus the bar's own
+   padding came to more than the screen. The page button keeps the sheet it names
+   and drops the noun the icon already says; the bar closes up its gaps. */
+@media (width<=640px) {
+	.settings-sheet .workbar {
+		gap: 0.7rem;
+		padding: 0 0.65rem;
+	}
+	.settings-sheet .workbar-tools {
+		gap: 0.35rem;
+	}
+	/* At 390px the bar holds three actions; the page button keeps its icon (and
+	   its accessible name) and gives back the words. The sheet is named again in
+	   the panel it opens. */
+	.settings-sheet .page-button > span {
+		display: none;
 	}
 }
 

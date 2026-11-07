@@ -75,4 +75,5 @@ describe('fillLine', () => {
 			fillLine(row({ quiet: true, startsOn: null, placed: 0, used: 0, available: 0 }), 'today', 5)
 		).not.toContain('starts');
 	});
+
 });

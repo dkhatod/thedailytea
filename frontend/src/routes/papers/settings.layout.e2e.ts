@@ -108,7 +108,7 @@ test('resets to the preset', async ({ page }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 	await page.getByRole('button', { name: 'Add a section' }).click();
 	await expect(cards(page)).toHaveCount(3);
-	await page.getByTestId('page-settings').locator('summary').click();
+	await page.getByTestId('page-open').click();
 	await page.getByRole('button', { name: 'Restore default layout…' }).click();
 	// It asks once, and names what it will replace.
 	await expect(page.getByTestId('reset-dialog')).toContainText(
@@ -275,10 +275,11 @@ test('a contents block names later sections, and the paper keeps them (ADR-0045)
 	expect(saved.tags).toEqual(['tech', 'local']);
 });
 
-test('the pane shows today, the fullest, and the paper as printed', async ({ page }) => {
+test('the pane shows today and the paper as printed', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
 
-	// Today is the default view, and the switch says what each view means.
+	// Today is the default view, and the switch says what each view means. The
+	// fuller question belongs to a section's folio, not to this switch.
 	await expect(page.getByTestId('pane-draft')).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.getByText('What the next edition would print.')).toBeVisible();
 

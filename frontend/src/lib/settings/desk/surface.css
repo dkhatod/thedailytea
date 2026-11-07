@@ -119,6 +119,62 @@
 	font-size: 0.8rem;
 	font-style: italic;
 }
+/* The view a section's folio asked for, named where the drawing is, with the way
+   back. A note, not a tab: it answers "why does this page look like that?" */
+.settings-sheet .mode-note {
+	border: 1px solid var(--pp-edge-2);
+	background: color-mix(in srgb, var(--pp-mark) 6%, var(--pp-paper));
+	color: var(--pp-ink-2);
+	font-family: var(--font-body);
+	font-size: 0.8rem;
+	line-height: 1.45;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.35rem 0.75rem;
+	margin: 0 0 0.75rem;
+	padding: 0.45rem 0.65rem;
+	display: flex;
+}
+/* The paper's own group closes the sections rail and rolls upward: the body is
+   drawn above the summary, so opening it grows the group into the space above
+   the line the reader clicked instead of pushing that line out of view. */
+.settings-sheet .page-group {
+	margin-top: 0.5rem;
+	flex-direction: column-reverse;
+	display: flex;
+}
+/* The reverse order makes `margin-bottom` on the summary a bottom edge, so the
+   gap between the body and the line it belongs to moves to the body. */
+.settings-sheet .page-group[open] > summary {
+	margin-bottom: 0;
+}
+.settings-sheet .page-group > .page-body {
+	margin-bottom: 0.875rem;
+}
+.settings-sheet .page-group > summary {
+	flex-wrap: wrap;
+	gap: 0.15rem 0.6rem;
+}
+.settings-sheet .page-group > summary > .page-shape {
+	color: var(--pp-ink-2);
+	font-family: var(--font-body);
+	font-size: 0.8rem;
+	font-variant-numeric: tabular-nums;
+	margin-left: auto;
+	white-space: nowrap;
+}
+.settings-sheet .mode-back {
+	border: 0;
+	background: none;
+	color: var(--pp-mark);
+	cursor: pointer;
+	font-family: var(--font-ui);
+	font-size: 0.78rem;
+	text-decoration: underline;
+	white-space: nowrap;
+	padding: 0;
+}
 
 .settings-sheet .seg {
 	border: 1px solid var(--pp-rule-2);

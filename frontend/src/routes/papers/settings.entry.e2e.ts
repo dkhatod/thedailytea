@@ -43,7 +43,7 @@ test('settings open on sections with delivery and page controls available', asyn
 	await expect(page.getByTestId('outline')).toBeVisible();
 	await page.getByRole('button', { name: 'Delivery' }).click();
 	await expect(page.getByLabel('Days this paper prints')).toBeVisible();
-	await expect(page.getByTestId('page-settings')).toBeVisible();
+	await expect(page.getByTestId('page-open')).toBeVisible();
 });
 test('settings remain available in list view', async ({ page }) => {
 	await page.goto('/home');

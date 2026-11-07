@@ -25,14 +25,41 @@ test.beforeEach(async ({ context, request }) => {
 	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
 });
 
-/** Bring the page group of the rail into view, open. */
+/**
+ * Open the page panel from the bar. It is a panel, not a group: one click each way.
+ *
+ * No "already open" shortcut: before hydration the panel is a plain rail group,
+ * so reading its visibility then would skip the click and let hydration replace
+ * values the test had just typed.
+ */
 async function openPage(page: import('@playwright/test').Page) {
-	const group = page.getByTestId('page-settings');
-	await group.scrollIntoViewIfNeeded();
-	await expect(group).toBeVisible();
-	if ((await group.getAttribute('open')) === null) await group.locator(':scope > summary').click();
+	const panel = page.getByTestId('page-settings');
+	const bar = page.getByTestId('page-open');
+	if ((await bar.getAttribute('aria-expanded')) === 'true') return;
+	await bar.click();
+	await expect(panel).toBeVisible();
 }
 
+test('the page opens from the bar, as the paper-level utility it is', async ({ page }) => {
+	// Sections are the rail; the page they print on is a property of the paper, so
+	// it sits in the bar beside Delivery instead of inside a section's folio.
+	// Opening it closes the section editor: one panel, one noun.
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto(`/papers/${PROFILE}/settings`);
+	await page.getByTestId('outline-open').first().click();
+	const bar = page.getByRole('button', { name: 'Paper size and margins' });
+	await expect(bar).toContainText('A4');
+	await bar.click();
+	const panel = page.getByTestId('page-settings');
+	await expect(panel).toBeVisible();
+	await expect(panel.getByRole('group', { name: 'Paper' })).toBeVisible();
+	await expect(page.getByTestId('page-shape')).toContainText('A4 · 178 × 269 mm');
+	await expect(bar).toHaveAttribute('aria-expanded', 'true');
+	// Escape closes it and the bar gives the state back.
+	await page.keyboard.press('Escape');
+	await expect(panel).toBeHidden();
+	await expect(bar).toHaveAttribute('aria-expanded', 'false');
+});
 test('the page saves its size and margins, and a reload keeps them', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
 	// The stored page is the composer's default: A4 with 18 / 16 / 10 / 16 mm.

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import PaperOutline from './PaperOutline.svelte';
 import DrawnPreview from './DrawnPreview.svelte';
 import SourcePicker from './SourcePicker.svelte';
+import FillFact from './FillFact.svelte';
 import type { Section } from '../paper/layout';
 
 const section = (key: string, title: string, blocks: number): Section => ({
@@ -98,5 +99,50 @@ describe('the drawn page', () => {
 		}).body;
 		expect(page).toContain('The composer is busy.');
 		expect(page).toContain('Your draft is safe.');
+	});
+});
+
+describe('the fill fact beside a section', () => {
+	const section = { key: 'latest', title: 'Latest', pages: 10, blocks: [] } as Section;
+	const row = {
+		sectionKey: 'latest',
+		title: 'Latest',
+		allowance: 10,
+		used: 1,
+		startsOn: 'B1',
+		placed: 3,
+		available: 9,
+		quiet: false
+	};
+	const fact = (props: Record<string, unknown>) =>
+		render(FillFact, {
+			props: {
+				fill: row,
+				section,
+				showing: false,
+				onsee: () => {},
+				onback: () => {},
+				...props
+			}
+		}).body;
+	it('states what the section spent and offers the room it has', () => {
+		const page = fact({});
+		expect(page).toContain('1 of 10 pages');
+		expect(page).toContain('3 of 9 items in this window');
+		expect(page).toContain('See how full it could be');
+		// The point of the fact: it says which way the paper is short.
+		expect(page).toContain('data-short="true"');
+	});
+	it('offers the way back once the section is drawn at full size', () => {
+		const page = fact({ showing: true });
+		expect(page).toContain('Back to what prints');
+		expect(page).not.toContain('See how full it could be');
+	});
+	it('says nothing before the first compose answers', () => {
+		// An unanswered compose is not a section with zero pages. An empty fact
+		// would read as "this section is empty", which is a claim the page cannot
+		// make yet.
+		expect(fact({ fill: null })).not.toContain('pages');
+		expect(fact({ fill: null })).not.toContain('fill-fact');
 	});
 });

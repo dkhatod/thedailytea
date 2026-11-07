@@ -26,8 +26,14 @@
 		paperName: string;
 		/** What each section may spend and spent, for the spare sheets. */
 		fill?: readonly SectionFill[];
-		/** True in Fullest: the tab that may show an allowance unspent. */
+		/** True in Fullest: the view that may show an allowance unspent. */
 		fullest?: boolean;
+		/**
+		 * The page to frame: the first page of the section the reader asked to see
+		 * full. Without it the fullest proof opens on the front page, which is the
+		 * one page that already printed.
+		 */
+		focusPage?: string | null;
 		/** The block the outline has open, drawn as chosen. */
 		activeId?: string | null;
 		/** A block's own name, from the layout: "Lead story", "Brief". */
@@ -43,6 +49,7 @@
 		paperName,
 		fill = [],
 		fullest = false,
+		focusPage = null,
 		activeId = null,
 		labelOf,
 		onselect,
@@ -114,6 +121,13 @@
 	// A new answer may have fewer pages than the one on screen.
 	$effect(() => {
 		if (shown > pagesList.length - 1) shown = 0;
+	});
+	// Frame the page the caller named. Reading `shown` makes this settle: the
+	// second run finds the page already on screen and writes nothing.
+	$effect(() => {
+		if (!focusPage) return;
+		const at = pagesList.findIndex((one) => one.key === focusPage);
+		if (at >= 0 && at !== shown) shown = at;
 	});
 
 	onMount(() => {

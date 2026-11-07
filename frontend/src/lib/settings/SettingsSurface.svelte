@@ -41,6 +41,7 @@
 	import DrawnPreview from './DrawnPreview.svelte';
 	import SourcePicker from './SourcePicker.svelte';
 	import Autocomplete from './Autocomplete.svelte';
+	import FillFact from './FillFact.svelte';
 	import { createPreview, type PreviewState } from './preview';
 	import { blockId, blockRects, type BlockRect } from './blocks';
 	import type { Edition } from '../layout/types';
@@ -90,7 +91,13 @@
 	})));
 	let saving = $state(false);
 	let resetting = $state(false);
-	let settingsArea = $state<'sections' | 'delivery'>('sections');
+	let settingsArea = $state<'sections' | 'delivery' | 'page'>('sections');
+	/** Which bar button opened the open panel, so Escape returns focus to it. */
+	let panelOpener = $state<HTMLElement | null>(null);
+	function toggleArea(area: 'delivery' | 'page', opener: HTMLElement) {
+		settingsArea = settingsArea === area ? 'sections' : area;
+		panelOpener = settingsArea === area ? opener : null;
+	}
 	let folioWidth = $state(310);
 	let resizeStart: { x: number; width: number } | null = null;
 	function setFolioWidth(width: number) {
@@ -115,13 +122,16 @@
 		function dismiss(event: MouseEvent) {
 			const target = event.target;
 			if (!(target instanceof Element) || settingsArea === 'sections') return;
-			if (target.closest('.utility-panel, .schedule-button')) return;
+			// Every bar button that opens a panel needs the exemption: the click
+			// that opens one also reaches this handler, and without it the panel
+			// closed in the same tick it opened.
+			if (target.closest('.utility-panel, .utility-toggle')) return;
 			settingsArea = 'sections';
 		}
 		function escape(event: KeyboardEvent) {
 			if (event.key !== 'Escape' || settingsArea === 'sections') return;
 			settingsArea = 'sections';
-			(document.querySelector('.schedule-button') as HTMLElement | null)?.focus();
+			panelOpener?.focus();
 		}
 		document.addEventListener('click', dismiss);
 		document.addEventListener('keydown', escape);
@@ -435,6 +445,15 @@
 			const result = await post(saveUrl, form);
 			if (!result.ok) {
 				failure = result.message;
+				// A refused page names a field this bar button owns. Leaving the
+				// panel closed would name a field the reader cannot see, so a page
+				// refusal reopens it and puts the cursor on the first bad margin.
+				if (result.message.startsWith('Page:')) {
+					settingsArea = 'page';
+					panelOpener = document.querySelector<HTMLElement>('[data-testid="page-open"]');
+					const bad = form.querySelector<HTMLInputElement>('input[name^="type.margin_mm"]');
+					bad?.focus();
+				}
 				return;
 			}
 			const body = result.body as { layout?: typeof saved.layout; schedule?: typeof saved.schedule };
@@ -515,8 +534,33 @@
 	 * study's staged drawing is not reproduced: a hand-drawn page next to a real
 	 * one invites the reader to trust the fake.
 	 */
-	let showing = $state<'today' | 'fullest' | 'sketch' | 'printed'>('today');
+	let showing = $state<'today' | 'fullest' | 'printed'>('today');
+	/**
+	 * The section whose room is drawn at full size, or null.
+	 *
+	 * "How full could this be?" is a question about one section, so it is asked
+	 * from that section's folio and not from a switch above the whole paper. The
+	 * window and the seen set are off in that view; nothing prints there.
+	 */
+	let fullestOf = $state<string | null>(null);
 	let printed = $state<Edition | null>(null);
+	const fullestTitle = $derived(
+		sections.find((one) => one.key === fullestOf)?.title ?? null
+	);
+	function seeFull(section: Section) {
+		fullestOf = section.key;
+		showing = 'fullest';
+		composer.show('fullest', draftLayout());
+	}
+	function showToday() {
+		fullestOf = null;
+		showing = 'today';
+		composer.show('today', draftLayout());
+	}
+	/** What the composer counted for one section, or null before the first answer. */
+	function fillOf(section: Section) {
+		return preview.fill.find((one) => one.sectionKey === section.key) ?? null;
+	}
 
 	// The controller is built once; its name and timezone are the ones the page
 	// loaded with, so reading them here is intended (see `untrack` above).
@@ -1054,92 +1098,89 @@
 
 					</details>
 				{/snippet}
-	{#snippet pageSettings()}
-		<!-- Page settings belong to the paper, not the section, but they are the
-		     fourth group of the same rail: one place to shape what prints. Rendered
-		     once, in the open folio or in the empty one, never per section. -->
-		<details class="folio-group page-group" data-testid="page-settings">
-			<summary><h3>Page settings</h3><svg class="folio-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg></summary>
-			<p class="page-shape" data-testid="page-shape">{chosenPage.label}{contentBox ? ` · ${contentBox} of type` : ''}</p>
-				<fieldset class="page-sizes">
-					<legend>Paper</legend>
-					{#each PAGE_CHOICES as choice (choice.value)}
-						<label class="page-size" class:is-chosen={page === choice.value}>
-							<input type="radio" name="type.page" value={choice.value} bind:group={page} />
-							<span
-								class="page-sheet"
-								aria-hidden="true"
-								style="aspect-ratio: {choice.width} / {choice.height}"
-							></span>
-							<span class="page-size-text">
-								<strong>{choice.label}</strong>
-								<small>{choice.width} × {choice.height} mm</small>
-							</span>
+	{#snippet pageFields()}
+		<fieldset class="page-sizes">
+			<legend>Paper</legend>
+				{#each PAGE_CHOICES as choice (choice.value)}
+					<label class="page-size" class:is-chosen={page === choice.value}>
+						<input type="radio" name="type.page" value={choice.value} bind:group={page} />
+						<span
+							class="page-sheet"
+							aria-hidden="true"
+							style="aspect-ratio: {choice.width} / {choice.height}"
+						></span>
+						<span class="page-size-text">
+							<strong>{choice.label}</strong>
+							<small>{choice.width} × {choice.height} mm</small>
+						</span>
+					</label>
+				{/each}
+			</fieldset>
+			<div class="page-margins">
+				<p class="page-margins-head">Margins, in millimetres</p>
+				<div class="margin-row">
+					{#each PAGE_EDGES as edge (edge.key)}
+						<label class="margin-box">
+							<span>{edge.label}</span>
+							<input
+								type="number"
+								name="type.margin_mm.{edge.key}"
+								inputmode="numeric"
+								step="1"
+								aria-label="{edge.label} margin"
+								bind:value={margins[edge.key]}
+							/>
+						</label>
+					{/each}
+					<button
+						type="button"
+						class="linkish"
+						data-testid="page-margins-reset"
+						onclick={() => (margins = { ...DEFAULT_MARGINS })}>Default</button
+					>
+				</div>
+				<p class="page-note">
+					{contentBox
+						? `Every page sets type in ${contentBox}, between ${MARGIN_MIN_MM} and ${MARGIN_MAX_MM} mm of margin.`
+						: `Margins print from ${MARGIN_MIN_MM} to ${MARGIN_MAX_MM} mm.`}
+				</p>
+			</div>
+			<div class="page-overflow">
+				<p class="page-margins-head">When a section is full</p>
+				<fieldset class="overflow-choices">
+					<legend class="sr-only"
+						>What a full section does with the stories it cannot fit</legend
+					>
+					{#each OVERFLOW_CHOICES as choice (choice.value)}
+						<label class="overflow-choice" class:is-chosen={overflow === choice.value}>
+							<input
+								type="radio"
+								name="overflow"
+								value={choice.value}
+								checked={overflow === choice.value}
+								onchange={() => (overflow = choice.value)}
+							/>
+							<span>{choice.label}</span>
 						</label>
 					{/each}
 				</fieldset>
-				<div class="page-margins">
-					<p class="page-margins-head">Margins, in millimetres</p>
-					<div class="margin-row">
-						{#each PAGE_EDGES as edge (edge.key)}
-							<label class="margin-box">
-								<span>{edge.label}</span>
-								<input
-									type="number"
-									name="type.margin_mm.{edge.key}"
-									inputmode="numeric"
-									step="1"
-									aria-label="{edge.label} margin"
-									bind:value={margins[edge.key]}
-								/>
-							</label>
-						{/each}
-						<button
-							type="button"
-							class="linkish"
-							data-testid="page-margins-reset"
-							onclick={() => (margins = { ...DEFAULT_MARGINS })}>Default</button
-						>
-					</div>
-					<p class="page-note">
-						{contentBox
-							? `Every page sets type in ${contentBox}, between ${MARGIN_MIN_MM} and ${MARGIN_MAX_MM} mm of margin.`
-							: `Margins print from ${MARGIN_MIN_MM} to ${MARGIN_MAX_MM} mm.`}
-					</p>
-				</div>
-				<div class="page-overflow">
-					<p class="page-margins-head">When a section is full</p>
-					<fieldset class="overflow-choices">
-						<legend class="sr-only"
-							>What a full section does with the stories it cannot fit</legend
-						>
-						{#each OVERFLOW_CHOICES as choice (choice.value)}
-							<label class="overflow-choice" class:is-chosen={overflow === choice.value}>
-								<input
-									type="radio"
-									name="overflow"
-									value={choice.value}
-									checked={overflow === choice.value}
-									onchange={() => (overflow = choice.value)}
-								/>
-								<span>{choice.label}</span>
-							</label>
-						{/each}
-					</fieldset>
-					<p class="page-note">
-						{overflow === 'continue'
-							? 'The extra stories print at the back of the paper, in pages the rest of it did not use.'
-							: 'The extra stories wait for a later edition and show up in what was left out.'}
-					</p>
-				</div>
-			{#if enhanced}
-				<button
-					type="button"
-					class="reset-link page-reset"
-					onclick={() => resetDialog?.showModal()}>Restore default layout…</button
-				>
-			{/if}
-		</details>
+				<p class="page-note">
+					{overflow === 'continue'
+						? 'The extra stories print at the back of the paper, in pages the rest of it did not use.'
+						: 'The extra stories wait for a later edition and show up in what was left out.'}
+				</p>
+			</div>
+		{#if enhanced}
+			<button
+				type="button"
+				class="reset-link page-reset"
+				onclick={() => resetDialog?.showModal()}>Restore default layout…</button
+			>
+		{/if}
+	{/snippet}
+	{#snippet pageReadout()}
+		<p class="page-shape" data-testid="page-shape"
+			>{chosenPage.label}{contentBox ? ` · ${contentBox} of type` : ''}</p>
 	{/snippet}
 
 
@@ -1155,9 +1196,13 @@
 			<h1><span>Paper settings</span><strong>{data.paperName}</strong></h1>
 			<div class="workbar-tools">
 				{#if enhanced}
-					<button type="button" class="schedule-button" aria-label="Delivery" aria-expanded={settingsArea === 'delivery'} onclick={() => (settingsArea = settingsArea === 'delivery' ? 'sections' : 'delivery')}>
+					<button type="button" class="schedule-button utility-toggle" aria-label="Delivery" aria-expanded={settingsArea === 'delivery'} onclick={(event) => toggleArea('delivery', event.currentTarget)}>
 						<svg class="delivery-bag" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 12 12 5h11l-2 9" fill="var(--pp-paper)" stroke="var(--pp-ink-2)" stroke-width="1.4"/><path d="M14 8h7M13 10h5" stroke="var(--pp-mark)"/><path d="m6 13 5-2 15 4-3 12-17-3z" fill="var(--pp-mark-2)" stroke="var(--pp-ink-2)" stroke-width="1.4"/><path d="M9 13q3 5 15 3M8 13l-1-3" fill="none" stroke="var(--pp-ink-2)" stroke-width="1.4"/></svg>
 						<span>Delivery · {time}</span>
+					</button>
+					<button type="button" class="page-button utility-toggle" aria-label="Paper size and margins" aria-expanded={settingsArea === 'page'} onclick={(event) => toggleArea('page', event.currentTarget)} data-testid="page-open">
+						<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 4h12l5 5v19H8z" fill="var(--pp-paper)" stroke="var(--pp-ink-2)" stroke-width="1.4"/><path d="M20 4v6h5" fill="none" stroke="var(--pp-ink-2)" stroke-width="1.4"/><path d="M11 14h11M11 18h11M11 22h7" stroke="var(--pp-mark)" stroke-width="1.4"/></svg>
+						<span><span class="page-label">The page · </span>{chosenPage.label}</span>
 					</button>
 				{/if}
 				<!-- One save, one dirty state: the count lives on the two actions it belongs
@@ -1185,30 +1230,9 @@
 			<div class="seg" role="group" aria-label="What this page shows">
 				<button
 					type="button"
-					aria-pressed={showing === 'today'}
-					onclick={() => {
-						showing = 'today';
-						composer.show('today', draftLayout());
-					}}
+					aria-pressed={showing === 'today' || showing === 'fullest'}
+					onclick={showToday}
 					data-testid="pane-draft">Today</button
-				>
-				<button
-					type="button"
-					aria-pressed={showing === 'fullest'}
-					onclick={() => {
-						showing = 'fullest';
-						composer.show('fullest', draftLayout());
-					}}
-					data-testid="pane-fullest">Fullest</button
-				>
-				<button
-					type="button"
-					aria-pressed={showing === 'sketch'}
-					onclick={() => {
-						showing = 'sketch';
-						composer.show('sketch', draftLayout());
-					}}
-					data-testid="pane-sketch">Sketch</button
 				>
 				<button
 					type="button"
@@ -1219,15 +1243,29 @@
 				>
 			</div>
 			<p class="panehint sr-only">
-				{showing === 'today'
-					? 'What the next edition would print.'
+				{showing === 'printed'
+					? 'The paper as it stands now.'
 					: showing === 'fullest'
-						? 'Each section with the window and the seen items switched off.'
-						: showing === 'sketch'
-							? 'Each section filled to its allowance with sample type. Nothing prints.'
-							: 'The paper as it stands now.'}
+						? 'One section with the window and the seen items switched off.'
+						: 'What the next edition would print.'}
 			</p>
 		</div>
+		<!-- The room a section has is a question about that section, so the view that
+		     answers it is entered from the section's own folio, and says here what it
+		     is showing. A tab above the paper claimed the paper had four truths; it has
+		     two, and a reader has one of them. -->
+		{#if showing === 'fullest'}
+			<p class="mode-note" data-testid="mode-note" data-mode="fullest">
+				<span
+					>{fullestTitle ? `How full ${fullestTitle} could be.` : 'How full a section could be.'}
+					The window and the seen items are off, and the sheets a section has not
+					spent say so. Nothing prints on them.</span
+				>
+				<button type="button" class="mode-back" onclick={showToday} data-testid="mode-back"
+					>Back to what prints</button
+				>
+			</p>
+		{/if}
 		{/snippet}
 		<DrawnPreview
 			controls={proofControls}
@@ -1237,6 +1275,7 @@
 			paperName={data.paperName}
 			fill={preview.fill}
 			fullest={showing === 'fullest'}
+			focusPage={showing === 'fullest' && fullestOf ? (pageOf.get(fullestOf) ?? null) : null}
 			activeId={selected?.id ?? null}
 			{labelOf}
 			onselect={chooseBlock}
@@ -1272,6 +1311,27 @@
 		<label class="timerow">Press runs at <input type="time" name="time" required bind:value={time} step="60" oninvalid={() => (settingsArea = 'delivery')} /></label>
 		{#if enhanced}<button type="button" class="utility-done" onclick={() => (settingsArea = 'sections')}>All set <span aria-hidden="true">→</span></button>{/if}
 	</dialog>
+
+	<!-- The page is a paper-level utility like delivery, so it lives behind a
+	     button in the bar instead of inside a section's folio: one place per noun.
+	     One element renders the fields in both worlds: with JavaScript the bar
+	     button floats the panel (`.utility-panel`), and without it the same fields
+	     sit in the rail, in flow, already open. Two copies of a radio group would
+	     share one `name`, and the second copy would win the checked state. -->
+	<section
+		class="page-panel"
+		class:utility-panel={enhanced}
+		aria-label="Paper size and margins"
+		data-testid="page-settings"
+		data-open={settingsArea === 'page' ? 'true' : undefined}
+	>
+		<div class="page-panel-body">
+			<h2>The paper</h2>
+			{@render pageReadout()}
+			{@render pageFields()}
+		</div>
+		{#if enhanced}<button type="button" class="utility-done" onclick={() => (settingsArea = 'sections')}>All set <span aria-hidden="true">→</span></button>{/if}
+	</section>
 
 	<datalist id="paper-tags">
 		{#each vocabulary as tag (tag)}<option value={tag}></option>{/each}
@@ -1339,11 +1399,17 @@
 					<div><p>Section {index + 1} of {sections.length}</p><h2>{section.title}</h2></div>
 				</div>
 				<p class="folio-intro">Shape what appears on these pages.</p>
+				<FillFact
+					fill={fillOf(section)}
+					{section}
+					showing={showing === 'fullest' && fullestOf === section.key}
+					onsee={() => seeFull(section)}
+					onback={showToday}
+				/>
 				{@render sectionEditor(section, index)}
-				{#if openKey === section.key}{@render pageSettings()}{/if}
 			</aside>
 		{/each}
-		{#if !openKey}<aside class="folio folio-empty"><p class="folio-eyebrow">The editor’s folio</p><h2>Choose a section</h2><p>Pick a section from the outline to shape what appears in your paper.</p>{@render pageSettings()}</aside>{/if}
+		{#if !openKey}<aside class="folio folio-empty"><p class="folio-eyebrow">The editor’s folio</p><h2>Choose a section</h2><p>Pick a section from the outline to shape what appears in your paper.</p></aside>{/if}
 	{/if}
 	</div>
 
