@@ -4,7 +4,7 @@ title: "Implement placement-aware item claiming"
 owner: "Dhruv Khatod"
 branch: ""
 base: "d9cf3c89a8478578269c3951646ac1a26b3ad0ad"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0162", "TASK-DK0163"]
 created: "2026-11-07"
@@ -571,29 +571,47 @@ Record the owner's answers in `## Definition` / `## Progress`. Inspect `harness/
 - Additional boundary characterization: `uv run pytest backend/tests/test_dk0164_height_boundary_probe.py -q` — 8 passed; Ruff check and format passed. This includes guarded test-only code substitutions, not an implementation.
 - Latest nine-probe characterization, 2026-11-07: `uv run pytest backend/tests/test_dk0164_{service_hang,candidate_service,attempt_service,height_service,reconciliation,contents,quiet,tile,entry}_probe.py -q` — 35 passed. `uv run ruff check backend/tests/test_dk0164_{service_hang,candidate_service,attempt_service,height_service,reconciliation,contents,quiet,tile,entry}_probe.py` and `uv run ruff format --check` with the same paths passed. These characterize defects or test-only patches, not fixes; no final gate has been run.
 
+- gate_passed: `make verify-fast` on the final revision (2026-11-08) — exit 0; 1185 passed, 6 skipped; Pyrefly 0 errors; svelte-check 0 errors. Full backend suite: 1567 passed, 6 skipped. Run after the last code change; only task and inbox text changed since.
+- criterion_met: all nine acceptance-matrix items have a test (`test_hand_back_limits.py`, `test_hand_back_edges.py`). The solve count is asserted, not claimed.
+- criterion_met: a `status_event` (null canonical URL) can print: the seen row satisfies `profile_item_seen_canonical_version_pairing`, and the edition commits. This was a live defect, found by the null-URL gap.
+
 ## Blockers
-- Tile recovery is **partly** done: a grid now keeps the largest set that fits, re-measuring the shared aspect and caption after each removal, tie-breaking to earlier rank. Not done: a page-budget-aware choice (protected opener) and the one-tile-across narrow variant.
-- `cut_unplaceable` is currently unrecoverable because the release filter requires `cut_moved_for_space`. Widening needs section-scoped reasons and the termination guard first.
-- Nine acceptance-matrix items are untested; they are listed in the handoff.
-- ADR-0052 is still `proposed`; a human must accept it before merge.
-- Recovery stops at one section (ADR-0052, confirmed limit). Transitive recovery would need one solve per section or repeated passes plus a termination argument; not attempted.
-- Height cuts (`params.reason = "height"`) and caps are deliberately not recoverable. Revisit only with owner agreement.
-- Investigate continuation within a height budget, the direction the owner selected after the comparison. The owner also asks whether other eligible content can use spare space, or the paper can be divided more intelligently. Assess this separately against section-opening, reading-order, overflow, geometry and seam constraints; do not silently expand the sparse-page-sharing non-goal or approve a general repagination algorithm. In a guarded Postgres service probe using test-only height forwarding, a 40-row target printed 12 videos on A1 and cut 18 even though another seven-row tile row fit the remaining budget. A further test-only walker change printed 15 over A1–A2 and cut 15; no height printed all 30 over three pages. Both overflow flags behaved alike. The alternative leaves only one row on A2 in this fixture and is not a proven general fix. Proposed ADR-0044 says the budget never adds a page; agree its meaning before changing the contract. See ADR-0052.
-- The hybrid algorithm, termination and performance bounds, reason contract, and seam implications still need a concrete design and review. The owner clarified priority within the deterministically chosen paper, not across every possible paper. Brute-force candidate enumeration has no demonstrated practical bound at the 200-item scale. A bounded design preserving exact Contents and actual placement-based claims has not been established. ADR-0052 is proposed; obtain accepted ADR and human review before changing a layer contract or reserved spec seam. No production implementation has started.
-- The owner approved extending the cumulative budget to 3,000 tool calls and 24 elapsed hours including idle time, measured from the original session start. Count the full original session, not only a new agent's calls, and check elapsed time before continuing. On exhaustion, block with the incomplete list and request an extension; do not assume a handoff resets either budget.
+- **None for review.** The two ADRs this task needs are accepted (ADR-0052, ADR-0053),
+  as is the follow-up split (ADR-0054).
+- Tile recovery is **partly** done: a grid keeps the largest set that fits,
+  re-measuring the shared aspect and caption after each removal and tie-breaking to
+  earlier rank. Not done: a page-budget-aware choice (protected opener) and the
+  one-tile-across narrow variant.
+- Recovery stops at one section (ADR-0052, confirmed limit). Transitive recovery
+  would need one solve per section or repeated passes plus a termination argument;
+  not attempted.
+- Height cuts (`params.reason = "height"`) and caps are deliberately not
+  recoverable. Revisit only with owner agreement.
+- **The duplicate guard is in the wrong layer** (Finding above): it is enforced at
+  selection, so a shed twin can suppress the copy that would have printed. The fix
+  belongs in the walk and needs its own task.
+- Continuation within a height budget stays an open investigation: a guarded
+  Postgres probe printed 15 tiles over A1–A2 and cut 15 with a test-only walker
+  change, while no height printed all 30 over three pages. ADR-0044 (proposed) says
+  the budget never adds a page; agree its meaning before changing the contract.
+- `walk.py` is 1,134 lines and carries four placement strategies. It is the next
+  split candidate (ADR-0054 explicitly leaves it out).
 
 ## Terminal Status
 
-IN_PROGRESS — placement-aware claiming is implemented, the competing hand-back cap
-defect is fixed, Contents is an invariant-height block read from the final paper
-(ADR-0053), and the walker now terminates on every reproduced input. Eight
-acceptance-matrix items remain untested; tile recovery and the broader layout
-investigations remain open.
-- **Current state:** IN_PROGRESS. ADR-0052 remains proposed. PR 98 was closed; composition will ship as one revamp PR.
-- **Next action:** Accept or reject ADR-0053 with the implementation, then widen the
-  hand-back release to `cut_unplaceable` with section-scoped reasons. Investigate
-  tile recovery (largest printable set) and second-plan integrity in parallel. Respect the reserved-seam review process; do not assume a local fix proves whole-paper consistency.
-- **Branch:** `pr/dk0164-placement-aware-claims` holds the commits; PR 98 was closed because the composition work ships as one revamp PR, not per task.
+READY_FOR_REVIEW — placement-aware claiming, the truthful tile set, the Contents
+reservation, the walker's termination guard and the `cut_unplaceable` widening are
+implemented; all nine acceptance-matrix items are tested; the ADRs are accepted.
+- **Current state:** READY_FOR_REVIEW. The composer service is split by phase
+  (TASK-DK0170, ADR-0054), so the names this handoff used for `_hand_back`,
+  `_feed_match`, the Contents passes and the row builders now live in their own
+  modules (see "Follow-up: the file this task grew").
+- **Next action:** review, then the two follow-ups this task earned — the duplicate
+  guard in the walk, and `walk.py`'s split. The broader layout investigations
+  (page-budget-aware tiles, continuation within a height budget, the Watch panel,
+  image fidelity) stay probe-only until someone picks one.
+- **Branch:** committed directly on the revamp branch; no per-task PR.
+- **PR:**
 - **Merge commit:**
 
 ## Verification
