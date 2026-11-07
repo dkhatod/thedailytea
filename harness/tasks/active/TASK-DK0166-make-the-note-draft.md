@@ -4,7 +4,7 @@ title: "Make the note draft and the prepare stage total"
 owner: "Dhruv Khatod"
 branch: ""
 base: "0c3ea9af7f69a51b6c846eb7f7df79c895371990"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # Note queue work may proceed independently of composition.
 created: "2026-11-07"
@@ -114,19 +114,22 @@ Provisional. The owner approved starting the note queue in the current worktree 
 - kind: command_ran
   command: uv run harness/bin/harness.py task update TASK-DK0166 --status READY_FOR_REVIEW --full
   result: failed at Ruff on three errors in the unrelated untracked backend/tests/test_migration_graph.py; task status did not change
+- kind: gate_passed
+  command: uv run harness/bin/harness.py task update TASK-DK0166 --status READY_FOR_REVIEW --full
+  result: pass (make verify-full)
 
 ## Blockers
-- The latest full gate stopped at Ruff on three errors in the concurrent backend migration-graph test. The previous full gate stopped at Pyrefly in composition work; frontend checks passed independently.
+- None for review.
 - The outbox cannot recover a server ID never received before the browser closes, and browser storage can be cleared. Those limits were explained to and accepted by the owner.
 
 ## Terminal Status
-- **Current state:** Notebook review and independent frontend verification are complete. The task remains in progress because the required full gate failed on unrelated composition work.
-- **Next action:** rerun the full gate after the unrelated backend lint errors are resolved, then move the task to review.
+- **Current state:** READY_FOR_REVIEW. Notebook review and the full gate passed.
+- **Next action:** review the notebook changes.
 - **PR:**
 - **Merge commit:**
 
 ## Verification
 
 ``` bash
-make verify-fast
+make verify-full
 ```
