@@ -76,6 +76,20 @@ export type Layout = {
 /** A section's page budget may be a count or "as needed". */
 export const DYNAMIC = 'dynamic';
 
+/**
+ * The order a section's stories are chosen in (docs/composition.md §3). The
+ * backend registry (`app/rankers`) is the source of truth and
+ * `rank.parity.test.ts` fails when these names drift from it. Every ranker
+ * writes its own reason code, so the reader sees the order in "Why here?".
+ */
+export const RANK_CHOICES: { value: string; label: string; hint: string }[] = [
+	{ value: 'newest_first', label: 'Newest first', hint: 'What arrived last leads.' },
+	{ value: 'soonest_first', label: 'Starting soonest', hint: 'An upcoming event comes before a later one.' },
+	{ value: 'source_priority', label: 'Source order', hint: 'A source you rate higher comes first.' }
+];
+
+export const DEFAULT_RANK = 'newest_first';
+
 /** The look-back values the settings surface offers (design §9). */
 export const WINDOWS: { value: string; label: string }[] = [
 	{ value: '24h', label: '24 hours' },
@@ -366,6 +380,16 @@ export function applyLayoutForm(stored: Layout, presets: Record<string, Layout>,
 
 		const window = text(data, `sections.${index}.window`);
 		if (window) section.window = window;
+		// Order and the quiet line were author-only until TASK-DK0177. A field the
+		// form does not send keeps the stored value, so an old form still saves.
+		const rank = text(data, `sections.${index}.rank`);
+		if (rank !== null && RANK_CHOICES.some((choice) => choice.value === rank)) section.rank = rank;
+		const empty = text(data, `sections.${index}.empty`);
+		if (empty !== null) {
+			// An emptied box means "say nothing", which is the composer's default.
+			if (empty.trim()) section.empty = empty.trim();
+			else delete section.empty;
+		}
 
 		// Sources by name; tags as one field, comma-separated.
 		const aliases = data.getAll(`sections.${index}.sources`).map(String).filter(Boolean);

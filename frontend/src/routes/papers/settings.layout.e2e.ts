@@ -165,6 +165,38 @@ test('a block takes a look and a width, and the paper keeps them', async ({ page
 	expect([saved.look, saved.width]).toEqual(['line', 'half']);
 });
 
+test('a section takes an order and a quiet line, and the paper keeps them', async ({
+	page,
+	request
+}) => {
+	await page.goto(`/papers/${PROFILE}/settings`);
+	await openSection(page);
+	// Two settings the composer already honoured and the surface could not
+	// reach (TASK-DK0177): how the section ranks, and what it says on a quiet day.
+	await page
+		.getByRole('group', { name: 'Section 1 story order' })
+		.getByRole('radio', { name: 'Starting soonest' })
+		.check();
+	await page.getByLabel('Section 1 sentence for a quiet day').fill('Nothing announced today.');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
+
+	// The controls keep it after a reload, and the composer will read it.
+	await page.reload();
+	await openSection(page);
+	await expect(
+		page.getByRole('group', { name: 'Section 1 story order' }).getByRole('radio', { name: 'Starting soonest' })
+	).toBeChecked();
+	await expect(page.getByLabel('Section 1 sentence for a quiet day')).toHaveValue(
+		'Nothing announced today.'
+	);
+	const stored = await request.get(`http://localhost:4180/v1/profiles/${PROFILE}/layout`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+	const saved = (await stored.json()).layout.sections[0];
+	expect([saved.rank, saved.empty]).toEqual(['soonest_first', 'Nothing announced today.']);
+});
+
 test('the width and size menus draw the page, and say the hint in text (TASK-DK0105)', async ({
 	page
 }) => {

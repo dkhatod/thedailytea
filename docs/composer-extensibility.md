@@ -288,6 +288,8 @@ slow-news day" fallback, built at block scope (ADR-0059).
 | Section | Tags | `feed.tags` | free text, one word each | the preset's |
 | Section | Pages | `pages` | 1–24; the last section may be *As needed* | the preset |
 | Section | Look back | `window` | 24 hours · 3 days · 7 days | 7 days |
+| Section | Order | `rank` | newest first · starting soonest · source order (`docs/composition.md` §3) | newest first |
+| Section | When quiet | `empty` | one sentence, 120 characters at most | "Nothing new today." |
 | Block | Order | `blocks` order | drag handle or arrows | the preset |
 | Block | Items / Pointers | `max` | 1–30 | the preset |
 | Block | Look | `look` | looks design §2 | `auto` |
@@ -304,8 +306,6 @@ that does not send them keeps the stored value (`layout.ts`).
 |---|---|
 | section `cap` | the most items one section may take |
 | section `repeat` | reprint the same items every edition |
-| section `rank` | `newest_first` · `soonest_first` · `source_priority` |
-| section `empty` | the quiet line a section prints when it has nothing |
 | section `span`, block `style` | a section's grid span and a block's role |
 | block `selection` | the block's own source/tag/media filter |
 | `type.family`, `type.weight`, `type.size_px`, `type.leading_px`, `type.column_px` | the paper's frozen typography |

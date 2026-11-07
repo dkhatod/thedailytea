@@ -9,7 +9,9 @@
 		CONTENTS_LOOK,
 		DYNAMIC,
 		DEFAULT_MARGINS,
+		DEFAULT_RANK,
 		HEIGHT_CHOICES,
+		RANK_CHOICES,
 		ITEM_KINDS,
 		MARGIN_MAX_MM,
 		MARGIN_MIN_MM,
@@ -1011,6 +1013,43 @@
 								{/each}
 							</fieldset>
 						</div>
+					</div>
+					<div class="props story-order">
+						<div class="prop">
+							<span class="k">Order</span>
+							<fieldset class="seg" aria-label="Section {index + 1} story order">
+								{#each RANK_CHOICES as choice (choice.value)}
+									<label class="seg-opt">
+										<input
+											type="radio"
+											name="sections.{index}.rank"
+											value={choice.value}
+											checked={(section.rank ?? DEFAULT_RANK) === choice.value}
+											onchange={() => (section.rank = choice.value)}
+										/>
+										<span>{choice.label}</span>
+									</label>
+								{/each}
+							</fieldset>
+						</div>
+						<p class="hintrow" data-testid="rank-hint">
+							{RANK_CHOICES.find((one) => one.value === (section.rank ?? DEFAULT_RANK))?.hint}
+						</p>
+						<label class="prop">
+							<span class="k">When quiet</span>
+							<input
+								class={inputClass}
+								name="sections.{index}.empty"
+								value={section.empty ?? ''}
+								placeholder="Nothing new today."
+								maxlength="120"
+								aria-label="Section {index + 1} sentence for a quiet day"
+								oninput={(event) => (section.empty = event.currentTarget.value)}
+							/>
+						</label>
+						<p class="hintrow">
+							The line prints instead of the section when its sources have nothing new.
+						</p>
 					</div>
 
 					</details>

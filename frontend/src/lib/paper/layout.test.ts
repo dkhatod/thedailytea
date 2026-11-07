@@ -412,6 +412,74 @@ describe('applyLayoutForm', () => {
 		expect(blocks[0].selection).toEqual({ media: 'video' });
 	});
 
+	it('reads the section order and the quiet line, and keeps a field the form omits', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'sections.0.rank': 'soonest_first',
+				'sections.0.empty': 'Nothing announced today.'
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		const section = parsed.layout.sections[0];
+		expect(section.rank).toBe('soonest_first');
+		expect(section.empty).toBe('Nothing announced today.');
+	});
+
+	it('keeps the stored order when the form does not send one', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1'
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		// `stored()` ranks by source priority; an older form keeps that.
+		expect(parsed.layout.sections[0].rank).toBe('source_priority');
+	});
+
+	it('refuses an order the backend does not know instead of storing it', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'sections.0.rank': 'most_clicked'
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		// The stored value stood: the save path is where an unknown name is refused.
+		expect(parsed.layout.sections[0].rank).toBe('source_priority');
+	});
+
+	it('clears the quiet line when the reader empties it', () => {
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'sections.0.empty': ''
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		expect(parsed.layout.sections[0].empty).toBeUndefined();
+	});
+
 	it('drops the archive flag when a block becomes a contents block', () => {
 		// The save path refuses the flag on a pointer block (ADR-0059), so the form
 		// must not carry a stored `true` across a look change.
