@@ -44,6 +44,10 @@ enforced by five SQL string literals in five files. Done means:
 
 ## Definition
 
+Owner approved draft ADR-0055 and the job-lifecycle implementation for review,
+plus planning the separate Substack conversion. This approval does not authorize
+running the conversion without its specific plan and separate approval.
+
 Owner decisions (2026-11-07): proceed in the current worktree before
 TASK-DK0164 merges, without changing composition. Classify reported failures:
 retry known transient failures and keep permanent and unclassified failures
@@ -186,7 +190,8 @@ approval before cloud execution. Proposed staged approach:
   evidence: preflight and postflight metadata queries; cloud migration runner reached 000000000017; RSS Substack candidate count unchanged
 
 ## Blockers
-- Review the lifecycle abstraction against the original one-helper criterion; fixed SQL state literals remain deliberately duplicated to preserve partial-index eligibility and avoid interpolating SQL.
+- Review finding: `validate_transition` checks declared edges at each SQL call site, but it is not the original single `move()` and does not derive SQL predicates from the transition table. Fixed SQL state literals remain deliberately duplicated to preserve partial-index eligibility. The original one-helper and single-declaration criteria therefore remain unmet; owner alignment is needed before changing those criteria.
+- Claim fencing protects the final job update, not work already committed by the handler. For example, compose commits the edition before `finish_job`; retries can repeat work. Do not claim exactly-once execution.
 - Determine whether to retain the unrelated source-health threshold cleanup in this task. Do not disturb the owner's concurrent source changes.
 - Draft ADR-0055 requires human review. An older application deployment expecting migration 0015 will fail readiness against the upgraded cloud database; the owner confirmed no application was running.
 - Source conversion is deferred. Owner chose to plan it and requires a fresh preflight and separate approval before cloud execution; the old downgrade is unsafe for pre-existing Substack sources.

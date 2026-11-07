@@ -239,23 +239,47 @@ guards; `test_dk0164_hand_back_service.py` keeps the cap case.
 - A recovered story now appears in Contents with a real page
   (`test_dk0164_hand_back_contents_probe.py`).
 
-### Acceptance gaps still open
+### Acceptance gaps
 
-Each item was checked for a test and does not have one:
-
-- The earlier section places the item and still wins (the reverse case).
-- Both overflow policies (`cut` and `continue`) under a hand-back.
-- Null-URL identity (`status_event`).
-- A `repeat: true` section as the receiving section.
-- Preview shows the recovery and writes nothing.
-
-Closed by `backend/tests/test_hand_back_limits.py` (2026-11-08):
+All nine are closed (2026-11-08). `backend/tests/test_hand_back_limits.py`:
 
 - The page ceiling refusal, exercised through the branch that catches it.
 - Canonical-URL twins: one URL prints one copy.
 - Repeated plans from the same reads are identical, row for row.
-- Solve count: the ceiling test asserts exactly two solves, so the hand-back's
-  "one extra solve" is measured, not claimed.
+- Solve count: the ceiling test asserts the hand-back's one extra solve, so it is
+  measured, not claimed.
+
+`backend/tests/test_hand_back_edges.py`:
+
+- The section that placed the story keeps it (`cut_claimed_by_section` for the
+  later one) — the reverse case.
+- Both overflow policies (`cut`, `continue`) recover the front page's tall story,
+  exactly once.
+- Null-URL identity: two `status_event` items are two stories, and a null-URL
+  item can be recovered.
+- A `repeat: true` section as the receiving section prints the story once.
+- The preview shows the same recovery and writes no edition, cut or seen row.
+
+### Defect found and fixed by the null-URL gap
+
+`profile_item_seen` carries `profile_item_seen_canonical_version_pairing`:
+`canonical_url` is NULL exactly when `canonical_url_version` is. The compose wrote
+`canonical_url_version: 1` unconditionally, so the first edition that printed a
+`status_event` (an item with no URL) failed to insert its seen row — an
+IntegrityError inside the compose transaction, which rolls back the whole
+edition: no paper at all, from one status line.
+
+The fix is one field: the version is 1 only when there is a canonical URL. The
+gap was filed as "a test is missing"; it was the only one of the nine that was a
+live failure rather than an untested rule. `tests/compose_fixtures.seed_item` now
+sets the versioned pair the way the constraint requires, so a null-URL item can be
+seeded at all.
+
+### Noticed, not fixed
+
+`backend/tests/test_login_db.py::test_throttle_reads_the_last_xff_entry` failed
+once in a full run (1,566 passed) and passed on the next identical run and in
+isolation. Order- or timing-dependent; unrelated to composition.
 
 ### Finding: the duplicate guard sits in the wrong layer (reported, not changed)
 

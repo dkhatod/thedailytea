@@ -153,7 +153,7 @@ async def seed_item(
             "INSERT INTO item_versions"
             " (item_id, type, schema_version, title, url, canonical_url, canonical_url_version,"
             "  published_at, payload, content_hash, content_hash_version, user_id)"
-            " VALUES (:i, :t, 1, :title, :url, :c, 1, :p, CAST(:payload AS jsonb),"
+            " VALUES (:i, :t, 1, :title, :url, :c, :cv, :p, CAST(:payload AS jsonb),"
             "  CAST(:h AS bytea), 1, :u) RETURNING id"
         ),
         {
@@ -162,6 +162,10 @@ async def seed_item(
             "title": title,
             "url": url,
             "c": canonical_url if canonical_url is not None else url,
+            # `item_versions_canonical_version_pairing`: the version is NULL
+            # exactly when the URL is, so a null-URL item (a `status_event`)
+            # seeds without inventing a canonical form.
+            "cv": 1 if (canonical_url if canonical_url is not None else url) is not None else None,
             "p": published_at,
             "payload": json.dumps(payload or {}),
             "h": _content_hash(title),

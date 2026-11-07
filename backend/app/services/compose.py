@@ -531,13 +531,19 @@ class ComposeService:
             )
 
         by_item = {cand.ref.item_id: cand for cand in pool}
+        # `profile_item_seen_canonical_version_pairing`: the watermark's version is
+        # NULL exactly when its URL is, mirroring `item_versions`. A `status_event`
+        # has no URL, so it is seen by item identity alone — without this, the
+        # first edition that prints one cannot be written at all.
         seen_rows: list[dict[str, object]] = [
             {
                 "profile_id": profile_id,
                 "item_id": item_id,
                 "first_edition_id": edition_id,
                 "canonical_url": by_item[item_id].ref.canonical_url,
-                "canonical_url_version": 1,
+                "canonical_url_version": (
+                    1 if by_item[item_id].ref.canonical_url is not None else None
+                ),
                 "user_id": user_id,
             }
             for item_id in claimed
