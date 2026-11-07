@@ -154,7 +154,9 @@
 	color: var(--pp-ink-2);
 	white-space: nowrap;
 	padding: 0.35rem 0;
-	font-size: 0.75rem;
+	/* One compact word beside a primary button: it is the way back, not a peer. */
+	font-size: 0.68rem;
+	letter-spacing: 0.02em;
 	animation: 0.14s ease-out discard-in;
 }
 
@@ -685,6 +687,14 @@ html[data-js] .settings-sheet .page-panel:not([data-open]) {
 		max-width: 8rem;
 		font-size: 1.65rem;
 		line-height: 1.05;
+	}
+}
+
+/* A proof below the desktop breakpoint needs Fit, not a zoom pair: the ± buttons
+   pushed the view switch and the scope link onto extra rows. */
+@media (width<=1199px) {
+	.settings-sheet .zoom > button:not(:last-child) {
+		display: none;
 	}
 }
 

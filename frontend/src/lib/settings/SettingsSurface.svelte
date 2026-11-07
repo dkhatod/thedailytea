@@ -1241,6 +1241,17 @@
 			<BackLink class="workbar-back" href="/home" label="Home" />
 			<h1><span>Paper settings</span><strong>{data.paperName}</strong></h1>
 			<div class="workbar-tools">
+				<div class="save-pair" data-testid="save-actions">
+					{#if enhanced && dirty}
+						<!-- One word on the quiet action, one on the primary. The count lives
+						     in the live region: a reader who can see the bar does not need to
+						     read "2 changes" twice, and a reader who cannot is told once. -->
+						<button type="button" class="discard-link" onclick={discard}>Discard</button>
+					{/if}
+					<button class="save-button" disabled={saving}>
+						{saving ? 'Saving…' : 'Save changes'}
+					</button>
+				</div>
 				{#if enhanced}
 					<button type="button" class="schedule-button utility-toggle" aria-label="Delivery" aria-expanded={settingsArea === 'delivery'} onclick={(event) => toggleArea('delivery', event.currentTarget)}>
 						<svg class="delivery-bag" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 12 12 5h11l-2 9" fill="var(--pp-paper)" stroke="var(--pp-ink-2)" stroke-width="1.4"/><path d="M14 8h7M13 10h5" stroke="var(--pp-mark)"/><path d="m6 13 5-2 15 4-3 12-17-3z" fill="var(--pp-mark-2)" stroke="var(--pp-ink-2)" stroke-width="1.4"/><path d="M9 13q3 5 15 3M8 13l-1-3" fill="none" stroke="var(--pp-ink-2)" stroke-width="1.4"/></svg>
@@ -1254,14 +1265,6 @@
 				<!-- One save, one dirty state: the count lives on the two actions it belongs
 				     to, so no separate bar has to carry it. The format is never disabled, so
 				     the button submits without JavaScript too. -->
-				<div class="save-pair" data-testid="save-actions">
-					{#if enhanced && dirty}
-						<button type="button" class="discard-link" onclick={discard}>Discard {changeLabel}</button>
-					{/if}
-					<button class="save-button" disabled={saving}>
-						{saving ? 'Saving…' : dirty ? `Save ${changeLabel}` : 'Save changes'}
-					</button>
-				</div>
 			</div>
 			<!-- The live region stays even though the bar is gone: it is the one place a
 			     reader who cannot see a button change is told what happened. -->
@@ -1297,20 +1300,17 @@
 			</p>
 		</div>
 		{#if openKey && showing !== 'printed'}
-			<div class="scope" role="group" aria-label="What the drawing covers">
-				<button
-					type="button"
-					aria-pressed={proofScope === 'section'}
-					onclick={() => (proofScope = 'section')}
-					data-testid="scope-section">This section</button
-				>
-				<button
-					type="button"
-					aria-pressed={proofScope === 'paper'}
-					onclick={() => (proofScope = 'paper')}
-					data-testid="scope-paper">Whole paper</button
-				>
-			</div>
+			<!-- Scope is a link, not a peer of the view switch: the drawing follows the
+			     edit by default, and the whole paper is the deliberate exception. -->
+			<button
+				type="button"
+				class="scope-link"
+				onclick={() => (proofScope = proofScope === 'section' ? 'paper' : 'section')}
+				data-testid="scope-toggle"
+				aria-pressed={proofScope === 'paper'}
+			>
+				{proofScope === 'paper' ? 'Back to this section' : 'Show the whole paper'}
+			</button>
 		{/if}
 		<!-- The room a section has is a question about that section, so the view that
 		     answers it is entered from the section's own folio, and says here what it

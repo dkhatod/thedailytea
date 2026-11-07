@@ -104,16 +104,35 @@ test('the proof toolbar stays quiet without the coverage summary', async ({ page
 	await expect(page.getByTestId('drawn-preview')).toBeVisible();
 });
 
-test('the desk bar carries the one save action, at its right edge', async ({ page }) => {
+test('the desk bar puts the save beside the paper’s own controls', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto(SETTINGS);
 	const save = page.getByTestId('save-actions').getByRole('button', { name: 'Save changes' });
 	await expect(save).toBeVisible();
-	const rightGap = await save.evaluate((el) => innerWidth - el.getBoundingClientRect().right);
-	expect(rightGap).toBeLessThan(40);
+	// The paper's utilities hold the right edge, and Save sits left of Delivery:
+	// the reader's hand is already there after an edit, and the page is the noun
+	// they came to change.
+	const boxes = await page.evaluate(() => {
+		const box = (selector: string) => {
+			const el = document.querySelector(selector)!.getBoundingClientRect();
+			return { left: el.left, right: el.right };
+		};
+		return {
+			save: box('[data-testid="save-actions"]'),
+			delivery: box('.schedule-button'),
+			page: box('[data-testid="page-open"]')
+		};
+	});
+	expect(innerWidthGap(boxes.page.right)).toBeLessThan(40);
+	expect(boxes.save.right).toBeLessThanOrEqual(boxes.delivery.left + 1);
+	expect(boxes.delivery.right).toBeLessThanOrEqual(boxes.page.left + 1);
 	// Nothing sticks to the foot of the page: the bar is the only fixed chrome left.
 	await expect(page.getByTestId('save-bar')).toHaveCount(0);
 });
+
+function innerWidthGap(right: number): number {
+	return 1440 - right;
+}
 
 test('folio groups use disclosure chevrons and respect reduced motion', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });

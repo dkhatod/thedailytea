@@ -99,17 +99,20 @@ test('the proof follows the section being edited, and the paper is one click awa
 		'true'
 	);
 	await page.getByTestId('outline-open').nth(1).click();
-	await expect(page.getByTestId('scope-section')).toHaveAttribute('aria-pressed', 'true');
+	// One link, not a second switch: the drawing follows the edit unless asked.
+	const scope = page.getByTestId('scope-toggle');
+	await expect(scope).toContainText('Show the whole paper');
 	// Latest is not on the front page, so the drawing moved to where the edit is.
 	await expect(pager.getByRole('button', { name: 'Show page A1' })).not.toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
-	await page.getByTestId('scope-paper').click();
+	await scope.click();
 	await expect(pager.getByRole('button', { name: 'Show page A1' })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
+	await expect(scope).toContainText('Back to this section');
 });
 test('the fuller view frames the section that asked for it', async ({ page }) => {
 	// Opening on the front page would show the one page that already printed. The
