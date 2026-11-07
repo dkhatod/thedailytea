@@ -11,7 +11,7 @@ import pytest
 from app.composition.errors import EditionPageLimitError
 from app.logging_utils import safe_exception
 from app.main import _JsonFormatter
-from app.worker import _Job, _run_compose
+from app.worker import _Job, _run_compose, work_tick
 
 
 def test_database_error_exposes_only_safe_sqlstate() -> None:
@@ -20,6 +20,28 @@ def test_database_error_exposes_only_safe_sqlstate() -> None:
     result = safe_exception(error)
     assert result["sqlstate"] == "42703"
     assert "private article" not in json.dumps(result)
+
+
+async def test_worker_commits_repairs_even_when_no_job_is_claimed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import MagicMock
+
+    user = uuid.uuid4()
+    session = AsyncMock()
+    users = MagicMock()
+    users.all.return_value = [(user,)]
+    session.execute.return_value = users
+    context = MagicMock()
+    context.__aenter__ = AsyncMock(return_value=session)
+    context.__aexit__ = AsyncMock(return_value=None)
+    monkeypatch.setattr("app.services.jobs.reap_stale_running", AsyncMock(return_value=[]))
+    monkeypatch.setattr("app.services.scheduler.schedule_due", AsyncMock())
+    monkeypatch.setattr("app.services.jobs.claim_next", AsyncMock(return_value=None))
+
+    await work_tick(MagicMock(return_value=context), "worker", now=datetime.now(UTC))
+
+    assert session.commit.await_count == 2  # scheduler and possible claim repair
 
 
 async def test_compose_failure_emits_safe_correlated_event(
@@ -45,6 +67,7 @@ async def test_compose_failure_emits_safe_correlated_event(
             None,
             timedelta(),
             None,
+            1,
         )
     event = json.loads(_JsonFormatter().format(caplog.records[-1]))
     assert event["job_id"] == 976
@@ -56,6 +79,33 @@ async def test_compose_failure_emits_safe_correlated_event(
     assert "secret123" not in json.dumps(event)
     assert finish.await_args is not None
     assert finish.await_args.kwargs["error"] == "compose_failed"
+
+
+async def test_compose_lost_claim_is_not_reported_as_job_success(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(
+        "app.services.compose.ComposeService.compose", AsyncMock(return_value=uuid.uuid4())
+    )
+    monkeypatch.setattr("app.services.jobs.finish_job", AsyncMock(return_value=False))
+    job = _Job(978, "compose", uuid.uuid4(), "schedule", None)
+    with caplog.at_level(logging.INFO, logger="app.worker"):
+        await _run_compose(
+            AsyncMock(),
+            AsyncMock(),
+            job,
+            uuid.uuid4(),
+            "worker",
+            datetime.now(UTC),
+            None,
+            None,
+            timedelta(),
+            None,
+            1,
+        )
+    messages = [record.getMessage() for record in caplog.records]
+    assert "compose job succeeded" not in messages
+    assert "job claim lost" in messages
 
 
 async def test_page_limit_failure_rolls_back_and_records_its_code(
@@ -80,6 +130,7 @@ async def test_page_limit_failure_rolls_back_and_records_its_code(
         None,
         timedelta(),
         None,
+        1,
     )
     session.rollback.assert_awaited_once()
     assert finish.await_args is not None
@@ -109,6 +160,7 @@ async def test_refresh_failure_marks_job_failed_without_leaking_details(
             None,
             timedelta(),
             None,
+            1,
         )
     event = json.loads(_JsonFormatter().format(caplog.records[-1]))
     assert event["stage"] == "refresh"

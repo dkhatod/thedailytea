@@ -1,0 +1,25 @@
+"""The job state graph has no undeclared transitions."""
+
+from itertools import product
+
+import pytest
+
+from app.services.job_lifecycle import JobState, validate_transition
+
+ALLOWED = {
+    (JobState.PENDING, JobState.RUNNING),
+    (JobState.PENDING, JobState.DEAD),
+    (JobState.RUNNING, JobState.PENDING),
+    (JobState.RUNNING, JobState.SUCCEEDED),
+    (JobState.RUNNING, JobState.FAILED),
+    (JobState.RUNNING, JobState.DEAD),
+}
+
+
+@pytest.mark.parametrize(("source", "destination"), list(product(JobState, repeat=2)))
+def test_transition_graph_is_closed(source: JobState, destination: JobState) -> None:
+    if (source, destination) in ALLOWED:
+        validate_transition(source, destination)
+    else:
+        with pytest.raises(ValueError):
+            validate_transition(source, destination)
