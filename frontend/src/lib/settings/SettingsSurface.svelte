@@ -877,6 +877,7 @@
 												/>
 											</label>
 										</div>
+										{#if block.look !== CONTENTS_LOOK}
 										<label class="prop archive">
 											<input
 												type="checkbox"
@@ -896,6 +897,7 @@
 												</span>
 											</span>
 										</label>
+										{/if}
 									{#if block.look === CONTENTS_LOOK}
 										<fieldset
 											class="mt-2 border-t border-(--pp-edge-2) pt-1.5"

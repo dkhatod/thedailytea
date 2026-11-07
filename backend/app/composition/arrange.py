@@ -174,6 +174,9 @@ class BlockSpec:
     height: str | None = None
     from_sections: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
+    # The reader's "Also use the archive": fill spare slots from items outside
+    # the window that never printed (ADR-0059).
+    allow_archive: bool = False
 
 
 def _names_of(value: object) -> tuple[str, ...]:
@@ -230,6 +233,7 @@ def blocks_of(section: Mapping[str, object], schema: int) -> tuple[BlockSpec, ..
                     height=height if isinstance(height, str) and height in HEIGHTS else None,
                     from_sections=_names_of(entry.get("from")),
                     tags=_names_of(entry.get("tags")),
+                    allow_archive=entry.get("allow_archive") is True,
                 )
             )
         return tuple(specs)

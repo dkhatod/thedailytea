@@ -258,17 +258,44 @@ before the new looks (TASK-DK0093), which also edit `measure.py`.
 
 What a reader sees. Everything has a default; a reader can ignore all of it.
 
-| Where | Setting | Values | Default |
-|---|---|---|---|
-| Paper | Sections | add (from a preset), rename, reorder, remove | the preset |
-| Section | Sources | chosen by name or type | the preset's types |
-| Section | Pages | 1–24; the last section may be *As needed* | the preset |
-| Section | Look back | 24 hours · 3 days · 7 days | 7 days |
-| Block | Order, Most items | drag handle or arrows; 1–30 | the preset |
-| Block | Look, Width | looks design §2 | Automatic |
-| Paper | Fill spare space with unread stories | on · off | on |
-| Paper | Close short pages with briefs and quotes | on · off | on |
-| Advanced | Holdover maximum age; most holdovers per edition | 1–30 days; 0–8 | 7; 4 |
+What a reader sees. Everything has a default; a reader can ignore all of it.
+
+This table lists what the surface **offers today**, which is not the same as the
+plan §10 describes: holdovers (§5) and filler (§6) are design only, so no control
+for them exists. The `allow_archive` row is the reserved "older items for a
+slow-news day" fallback, built at block scope (ADR-0059).
+
+| Where | Setting | Key | Values | Default |
+|---|---|---|---|---|
+| Paper | Name | `name` | free text | the preset's |
+| Paper | Sections | `sections` | add (from a preset), rename, reorder, remove | the preset |
+| Paper | What a full section does | `overflow` | `strict` · `continue` (ADR-0047) | `continue` |
+| Paper | Page size, margins | `type.page`, `type.margin_mm` | the closed page set; 5–25 mm per edge | Letter, 12 mm |
+| Section | Sources | `feed.aliases` | chosen by name | the preset's |
+| Section | Tags | `feed.tags` | free text, one word each | the preset's |
+| Section | Pages | `pages` | 1–24; the last section may be *As needed* | the preset |
+| Section | Look back | `window` | 24 hours · 3 days · 7 days | 7 days |
+| Block | Order | `blocks` order | drag handle or arrows | the preset |
+| Block | Items / Pointers | `max` | 1–30 | the preset |
+| Block | Look | `look` | looks design §2 | `auto` |
+| Block | Width | `width` | `narrow` · `half` · `wide` · `full` | `auto` |
+| Block | Size | `height` | `quarter` · `half` · `page` (ADR-0044) | as needed |
+| Block | Also use the archive | `allow_archive` | on · off (ADR-0059) | off |
+| Block | Contents targets | `from`, `tags` | the sections it points at, and the tags it keeps (contents look only) | — |
+
+**Author-only keys.** These validate and compose, and the surface deliberately
+does not offer them: they are the preset's shape, not a reader's choice. A form
+that does not send them keeps the stored value (`layout.ts`).
+
+| Key | What it decides |
+|---|---|
+| section `cap` | the most items one section may take |
+| section `repeat` | reprint the same items every edition |
+| section `rank` | `newest_first` · `soonest_first` · `source_priority` |
+| section `empty` | the quiet line a section prints when it has nothing |
+| section `span`, block `style` | a section's grid span and a block's role |
+| block `selection` | the block's own source/tag/media filter |
+| `type.family`, `type.weight`, `type.size_px`, `type.leading_px`, `type.column_px` | the paper's frozen typography |
 
 Not settings (internal): the dominance threshold, gap minimums, scoring
 weights, budgets.

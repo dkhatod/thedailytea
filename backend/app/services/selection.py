@@ -36,6 +36,7 @@ from app.composition.pipeline import CutReason, CutRecord, ItemRef, SectionSpec,
 from app.core.papers import DEFAULT_WINDOW
 from app.rankers import RankContext, get_ranker
 from app.repositories.editions import PoolCandidate, Source
+from app.services.archive import fill as fill_archive
 from app.services.edition_writer import cut_row
 
 # Global per-edition ceiling (docs/composition.md §2 step 7): editions stay
@@ -412,6 +413,30 @@ async def select_sections(
             sources=sources,
             reservations=reservations,
         )
+        # A block that printed fewer items than it may hold takes the
+        # difference from the archive, when the reader asked (ADR-0059). The
+        # fill only appends, so an item the window gave the block keeps its
+        # place, and the items it takes stop counting as window cuts: the paper
+        # prints them, so "N fell outside the window" must not count them.
+        archive = fill_archive(
+            spec=spec,
+            section=section,
+            blocks=blocks,
+            specs=specs_by_section[key],
+            candidates=ordered,
+            cand_by_version=cand_by_version,
+            sources=sources,
+            seen=seen_ids,
+            seen_urls=seen_urls,
+            claimed=claimed,
+            selected=len(final_included),
+            now=now,
+        )
+        if archive.refs:
+            blocks = list(archive.blocks)
+            final_included.extend(archive.refs)
+            window_cut_items -= archive.item_ids
+            included_total += len(archive.refs)
         # A brief or rail entry is a teaser, not the story: it keeps the
         # item eligible for the section that prints it in full
         # (docs/page-contract.md §3). Every other block claims its item.
@@ -431,7 +456,11 @@ async def select_sections(
                             if ref.item_version_id in section_matched_ids
                             else reason("matched_feed", alias=ref.source_alias, block=block.key)
                         ),
-                        reason("within_window", window=spec.window),
+                        *(
+                            (reason("archive", window=spec.window),)
+                            if held.item_version_id in archive.versions
+                            else (reason("within_window", window=spec.window),)
+                        ),
                         reason("unseen"),
                         *reasons_by_version[ref.item_version_id],
                     ),

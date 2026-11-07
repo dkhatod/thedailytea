@@ -91,6 +91,17 @@ Per section, in layout order:
    without a cap is subject to a global per-edition ceiling (default 200). See
    §10.
 
+   **A block's archive fill runs after the cap.** A block that asked for it
+   (`allow_archive: true`) and printed fewer items than its `max` takes the
+   difference from items **older than the section's window that never printed**,
+   in rank order, never displacing an item the window gave it (ADR-0059). The
+   fill is bounded by the block's `max`, the section's `cap` and the edition
+   ceiling, and it refuses an item another section claimed, one inside the
+   window, and one on a `contents` block — a pointer names a story another
+   section prints, so it has no items of its own to fill. An item the fill
+   prints is not a window cut: the edition's `cut_window_count` stops counting
+   it, because the paper printed it.
+
 **Sections without a selection rule** (`selection.special: "back_page"`) skip
 steps 1–7. Their modules read from edition state — the cut list, the end
 marker — after all other sections have been composed.
@@ -186,6 +197,7 @@ sentence from a template.
 |---|---|
 | `matched_feed` | The item came from a source selected by the section or its block. The `block` parameter names the block when its selection extends beyond the section feed. |
 | `within_window` | The item is inside the section's time window. |
+| `archive` | The item is **outside** the section's time window and the block's `allow_archive` fill took it: it never printed, and the block had a spare slot. `params.window` names the look-back it beat (ADR-0059). |
 | `unseen` | The paper has not shown this item before. |
 | `rank_newest` | The newest-first ranker placed the item here. |
 | `rank_soonest` | The soonest-first ranker placed the item here. `params.starts_at` names the item's own time (null for an item with no time axis). |

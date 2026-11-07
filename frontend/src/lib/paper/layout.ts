@@ -470,7 +470,6 @@ function readBlocks(section: Section, data: FormData, index: number): Block[] | 
 		const block: Block = base ? { ...base } : { key };
 		const max = int(data, `${prefix}.max`);
 		if (max !== null) block.max = max;
-		block.allow_archive = data.get(`${prefix}.allow_archive`) !== null;
 		// A field the form does not show keeps the stored value; Automatic is
 		// written as "auto" so the reader's choice is stored, not implied.
 		const look = text(data, `${prefix}.look`);
@@ -479,6 +478,10 @@ function readBlocks(section: Section, data: FormData, index: number): Block[] | 
 		if (width !== null && WIDTH_VALUES.has(width)) block.width = width;
 		const height = text(data, `${prefix}.height`);
 		if (height !== null && HEIGHT_VALUES.has(height)) block.height = height;
+		// The archive box is not offered on a contents block, and the save
+		// path refuses the flag there: a pointer holds no items to fill (ADR-0059).
+		if (block.look === CONTENTS_LOOK) delete block.allow_archive;
+		else block.allow_archive = data.get(`${prefix}.allow_archive`) !== null;
 		// A contents block names its targets (ADR-0045). Both keys are cleared on
 		// another look: the save path refuses them there, and the form must not
 		// carry a stale target across a look change.

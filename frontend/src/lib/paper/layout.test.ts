@@ -412,6 +412,28 @@ describe('applyLayoutForm', () => {
 		expect(blocks[0].selection).toEqual({ media: 'video' });
 	});
 
+	it('drops the archive flag when a block becomes a contents block', () => {
+		// The save path refuses the flag on a pointer block (ADR-0059), so the form
+		// must not carry a stored `true` across a look change.
+		const parsed = applyLayoutForm(
+			stored(),
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'sections.0.blocks.0.key': 'lead',
+				'sections.0.blocks.0.look': 'contents',
+				'sections.0.blocks.0.from': 'latest',
+				'sections.0.blocks.0.allow_archive': 'on'
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		const block = (parsed.layout.sections[0].blocks ?? [])[0];
+		expect(block.look).toBe('contents');
+		expect(block.allow_archive).toBeUndefined();
+	});
 	it('reads a block look and width, and keeps one it does not know', () => {
 		const parsed = applyLayoutForm(
 			stored(),

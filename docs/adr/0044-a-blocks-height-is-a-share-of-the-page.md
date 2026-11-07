@@ -35,11 +35,14 @@ order of magnitude. Extent is the right unit.
    today. The composer converts the share to whole grid rows from the page
    geometry (`rows_per_page(leading)`), rounded to the nearest row, at least 1.
 2. **Height applies to the looks whose entries are atomic:** `line`, `row`,
-   `agenda` and `tile`. The composer ignores it on `story`, `lead` and `brief`,
-   and the settings surface only offers it once such a look is chosen, so the
-   reader never sets a control that does nothing. A story finishes (ADR-0019);
-   a brief is bounded by its own line maxima. A height on either is the one
-   setting that could stop a story on a healthy paper.
+   `agenda`, `tile` and — since ADR-0053 gave it a reservation — `contents`. The
+   composer ignores it on `story`, `lead` and `brief`, and the settings surface
+   only offers it once such a look is chosen, so the reader never sets a control
+   that does nothing. A story finishes (ADR-0019); a brief is bounded by its own
+   line maxima. A height on either is the one setting that could stop a story on
+   a healthy paper. On a `contents` block the authored height caps the entries
+   and the reserve pad is clamped by it (`walk_entries.py`), so the block cannot
+   reserve rows it will not print.
 3. **The budget is spent on whole entries, from the block's start.** The
    composer prints entries while the next whole entry still fits the budget. An
    entry is never split. The first entry always prints, even when it alone

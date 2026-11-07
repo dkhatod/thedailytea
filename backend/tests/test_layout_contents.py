@@ -64,6 +64,17 @@ def test_a_target_that_prints_earlier_is_refused() -> None:
     assert {"field": "sections[1].blocks[0].from[0]", "code": "bad_value"} in errors
 
 
+def test_the_archive_flag_is_refused_on_a_contents_block() -> None:
+    """A pointer names a story another section prints: it has no items to fill."""
+    errors = _errors(_layout(look="contents", **{"from": ["latest"], "allow_archive": True}))
+    assert errors == [{"field": "sections[0].blocks[0].allow_archive", "code": "bad_value"}]
+
+
+def test_the_archive_flag_as_false_still_saves_on_a_contents_block() -> None:
+    """Papers saved before the rule carry the key as `false` on every block."""
+    validate_layout(_layout(look="contents", **{"from": ["latest"], "allow_archive": False}))
+
+
 def test_tags_are_refused_on_a_block_that_is_not_contents() -> None:
     """Two selection rules for one block is the drift this repository pays for."""
     errors = _errors(_layout(look="line", tags=["tech"]))

@@ -429,6 +429,12 @@ def _contents(
     is_contents = block.get("look") == "contents"
     names = block.get("from")
     tags = block.get("tags")
+    if is_contents and block.get("allow_archive") is True:
+        # A pointer names a story another section prints in full, so a contents
+        # block has no items of its own to fill from the archive (ADR-0059).
+        # Only `true` is refused: papers saved before this rule carry the key
+        # as `false` on every block, and refusing them would fail a valid save.
+        errors.append({"field": f"{field}.allow_archive", "code": "bad_value"})
     if not is_contents:
         for key in ("from", "tags"):
             if block.get(key) is not None:
