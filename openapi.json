@@ -1427,6 +1427,56 @@
         }
       }
     },
+    "/v1/sources/tag-dry-run": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Get Tag Dry Run",
+        "description": "Report the tag edits a default-tag change would make, per paper.\n\nADR-0052: this runs before any backfill. It names each affected selector and\ncounts the items it would take, using the composer's own matcher. It writes\nnothing, so a reader can look before anything changes.",
+        "operationId": "get_tag_dry_run_v1_sources_tag_dry_run_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagDryRunOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles/{profile_id}/editions": {
       "post": {
         "tags": [
@@ -6246,6 +6296,33 @@
         "title": "PluginOut",
         "description": "A loaded plugin from the catalog the worker writes."
       },
+      "ProfileTagReportOut": {
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Profile Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "impacts": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionImpactOut"
+            },
+            "type": "array",
+            "title": "Impacts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "profile_id",
+          "name",
+          "impacts"
+        ],
+        "title": "ProfileTagReportOut"
+      },
       "QuietSection": {
         "properties": {
           "section_key": {
@@ -6510,6 +6587,58 @@
         ],
         "title": "SectionFill",
         "description": "What one section may spend, spent, and had to choose from.\n\nThe preview turns this into the sentence under the sheet (\"2 of 4 pages \u2014\nyour sources hold 9 items since 12 October\"), which is what separates a quiet\nsection from a broken source (`docs/paper-flow-design.md` \u00a75).\n\n`pages_allowance` is `null` for a section that may take the rest of the\npaper (\"as needed\", last section only), and `pages_used` counts the pages a\nsection starts a unit on \u2014 the same rule its allowance is measured by."
+      },
+      "SelectionImpactOut": {
+        "properties": {
+          "section_key": {
+            "type": "string",
+            "title": "Section Key"
+          },
+          "block_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Key"
+          },
+          "gained": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gained"
+          },
+          "lost": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lost"
+          },
+          "items_before": {
+            "type": "integer",
+            "title": "Items Before"
+          },
+          "items_after": {
+            "type": "integer",
+            "title": "Items After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "section_key",
+          "block_key",
+          "gained",
+          "lost",
+          "items_before",
+          "items_after"
+        ],
+        "title": "SelectionImpactOut",
+        "description": "One stored selector whose item set a tag change would alter."
       },
       "SetTagsRequest": {
         "properties": {
@@ -6979,6 +7108,88 @@
           "feed_url"
         ],
         "title": "StarterSourceResponse"
+      },
+      "TagChangeOut": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "alias": {
+            "type": "string",
+            "title": "Alias"
+          },
+          "before": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Before"
+          },
+          "after": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "After"
+          },
+          "converted": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Converted"
+          },
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "alias",
+          "before",
+          "after",
+          "converted",
+          "added"
+        ],
+        "title": "TagChangeOut",
+        "description": "One source's tags before and after a proposed default-tag change."
+      },
+      "TagDryRunOut": {
+        "properties": {
+          "any_change": {
+            "type": "boolean",
+            "title": "Any Change"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/TagChangeOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileTagReportOut"
+            },
+            "type": "array",
+            "title": "Profiles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "any_change",
+          "changes",
+          "profiles"
+        ],
+        "title": "TagDryRunOut",
+        "description": "What a default-tag change would do. Read-only: nothing is applied."
       },
       "UpdateSettingsRequest": {
         "properties": {

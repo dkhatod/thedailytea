@@ -371,6 +371,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sources/tag-dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tag Dry Run
+         * @description Report the tag edits a default-tag change would make, per paper.
+         *
+         *     ADR-0052: this runs before any backfill. It names each affected selector and
+         *     counts the items it would take, using the composer's own matcher. It writes
+         *     nothing, so a reader can look before anything changes.
+         */
+        get: operations["get_tag_dry_run_v1_sources_tag_dry_run_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/editions": {
         parameters: {
             query?: never;
@@ -1796,6 +1820,18 @@ export interface components {
             /** Timeout S */
             timeout_s?: number | null;
         };
+        /** ProfileTagReportOut */
+        ProfileTagReportOut: {
+            /**
+             * Profile Id
+             * Format: uuid
+             */
+            profile_id: string;
+            /** Name */
+            name: string;
+            /** Impacts */
+            impacts: components["schemas"]["SelectionImpactOut"][];
+        };
         /**
          * QuietSection
          * @description A section that printed nothing, and the sentence that says so.
@@ -1905,6 +1941,24 @@ export interface components {
             items_available: number;
             /** Quiet */
             quiet: boolean;
+        };
+        /**
+         * SelectionImpactOut
+         * @description One stored selector whose item set a tag change would alter.
+         */
+        SelectionImpactOut: {
+            /** Section Key */
+            section_key: string;
+            /** Block Key */
+            block_key: string | null;
+            /** Gained */
+            gained: string[];
+            /** Lost */
+            lost: string[];
+            /** Items Before */
+            items_before: number;
+            /** Items After */
+            items_after: number;
         };
         /**
          * SetTagsRequest
@@ -2068,6 +2122,39 @@ export interface components {
             description: string;
             /** Feed Url */
             feed_url: string;
+        };
+        /**
+         * TagChangeOut
+         * @description One source's tags before and after a proposed default-tag change.
+         */
+        TagChangeOut: {
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Alias */
+            alias: string;
+            /** Before */
+            before: string[];
+            /** After */
+            after: string[];
+            /** Converted */
+            converted: string[];
+            /** Added */
+            added: string[];
+        };
+        /**
+         * TagDryRunOut
+         * @description What a default-tag change would do. Read-only: nothing is applied.
+         */
+        TagDryRunOut: {
+            /** Any Change */
+            any_change: boolean;
+            /** Changes */
+            changes: components["schemas"]["TagChangeOut"][];
+            /** Profiles */
+            profiles: components["schemas"]["ProfileTagReportOut"][];
         };
         /**
          * UpdateSettingsRequest
@@ -2905,6 +2992,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tag_dry_run_v1_sources_tag_dry_run_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagDryRunOut"];
                 };
             };
             /** @description Validation Error */

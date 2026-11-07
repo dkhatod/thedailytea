@@ -87,8 +87,8 @@ BLOCK_KEYS = frozenset(
         "tags",
     }
 )
-FEED_KEYS = frozenset({"aliases", "tags"})
-BLOCK_SELECTION_KEYS = frozenset({"aliases", "tags", "media"})
+FEED_KEYS = frozenset({"aliases", "tags", "groups"})
+BLOCK_SELECTION_KEYS = frozenset({"aliases", "tags", "groups", "media"})
 TYPE_KEYS = frozenset(
     {"family", "weight", "size_px", "leading_px", "column_px", "page", "margin_mm"}
 )
@@ -281,8 +281,35 @@ def _feed(value: object, field: str, errors: list[dict[str, str]]) -> None:
         errors.append({"field": field, "code": "type"})
         return
     _keys(value, FEED_KEYS, field, errors)
-    for key in FEED_KEYS:
+    for key in FEED_KEYS - {"groups"}:
         _names(value.get(key), f"{field}.{key}", errors)
+    _groups(value.get("groups"), f"{field}.groups", errors)
+
+
+def _groups(value: object, field: str, errors: list[dict[str, str]]) -> None:
+    """A list of term lists, each a conjunction (ADR-0052).
+
+    The outer list is OR, as a flat `tags` list is; every term inside one group
+    must match. Each group is validated as a list of short names, so a group is
+    never empty and never a bare string.
+    """
+    if value is None:
+        return
+    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
+        errors.append({"field": field, "code": "type"})
+        return
+    if len(value) > SELECTION_MAX:
+        errors.append({"field": field, "code": "out_of_range"})
+        return
+    for index, group in enumerate(value):
+        at = f"{field}[{index}]"
+        if not isinstance(group, Sequence) or isinstance(group, (str, bytes)):
+            errors.append({"field": at, "code": "type"})
+            continue
+        if not group:
+            errors.append({"field": at, "code": "out_of_range"})
+            continue
+        _names(group, at, errors)
 
 
 def _names(value: object, field: str, errors: list[dict[str, str]]) -> None:
@@ -428,8 +455,9 @@ def _block_selection(value: object, field: str, errors: list[dict[str, str]]) ->
         errors.append({"field": field, "code": "type"})
         return
     _keys(value, BLOCK_SELECTION_KEYS, field, errors)
-    for key in BLOCK_SELECTION_KEYS - {"media"}:
+    for key in BLOCK_SELECTION_KEYS - {"media", "groups"}:
         _names(value.get(key), f"{field}.{key}", errors)
+    _groups(value.get("groups"), f"{field}.groups", errors)
     media = value.get("media")
     if media is not None and media not in PANEL_MEDIA | {"any", "text"}:
         errors.append({"field": f"{field}.media", "code": "bad_value"})

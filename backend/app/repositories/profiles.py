@@ -41,6 +41,18 @@ class ProfileRepository(BaseRepository):
             raise NotFoundError("paper")
         return _profile(record)
 
+    async def list_live(self) -> list[Profile]:
+        """Every live paper of this user, oldest first."""
+        rows = await self._session.execute(
+            text(
+                "SELECT id, name, layout, schedule, next_compose_at FROM profiles"
+                " WHERE user_id = :user_id AND archived_at IS NULL"
+                " ORDER BY created_at, id"
+            ),
+            {"user_id": self.user_id},
+        )
+        return [_profile(record) for record in rows.mappings()]
+
     async def first(self) -> Profile | None:
         """The user's oldest live paper, or None."""
         row = await self._session.execute(

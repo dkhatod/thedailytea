@@ -228,6 +228,26 @@ class SourceRepository(BaseRepository):
         )
         return chosen
 
+    async def tag_context(self) -> list[dict[str, object]]:
+        """Every live link of this user, with the source's tags and plugin.
+
+        One row per (paper, source). The tag dry run needs the source's own
+        tags and the plugin that decides which kinds it may emit; it must never
+        read another user's rows.
+        """
+        rows = await self._session.execute(
+            text(
+                "SELECT ps.profile_id, ps.alias, s.id AS source_id, s.plugin_id, s.tags"
+                " FROM profile_sources ps"
+                " JOIN sources s ON s.id = ps.source_id AND s.user_id = ps.user_id"
+                " WHERE ps.user_id = :user_id AND s.enabled AND s.archived_at IS NULL"
+                "   AND NOT ps.muted"
+                " ORDER BY ps.profile_id, ps.alias"
+            ),
+            {"user_id": self.user_id},
+        )
+        return [dict(record) for record in rows.mappings()]
+
     async def list_for_profile(self, profile_id: uuid.UUID) -> list[LinkedSource]:
         """The paper's live sources with their latest run, in alias order."""
         rows = await self._session.execute(

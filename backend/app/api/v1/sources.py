@@ -39,6 +39,7 @@ from app.services.paper_settings_search import (
     search_tags,
 )
 from app.services.papers import get_or_create_default, list_paper_sources
+from app.services.source_tag_report import tag_dry_run
 from app.services.sources import (
     CHANNELS_MAX,
     RESERVED_TAGS,
@@ -616,3 +617,85 @@ async def get_paper_sources(
 ) -> list[SourceOut]:
     linked = await list_paper_sources(session, user_id=user.id, profile_id=profile_id)
     return [_source_out(ls) for ls in linked]
+
+
+class TagChangeOut(BaseModel):
+    """One source's tags before and after a proposed default-tag change."""
+
+    source_id: uuid.UUID
+    alias: str
+    before: list[str]
+    after: list[str]
+    converted: list[str]
+    added: list[str]
+
+
+class SelectionImpactOut(BaseModel):
+    """One stored selector whose item set a tag change would alter."""
+
+    section_key: str
+    block_key: str | None
+    gained: list[str]
+    lost: list[str]
+    items_before: int
+    items_after: int
+
+
+class ProfileTagReportOut(BaseModel):
+    profile_id: uuid.UUID
+    name: str
+    impacts: list[SelectionImpactOut]
+
+
+class TagDryRunOut(BaseModel):
+    """What a default-tag change would do. Read-only: nothing is applied."""
+
+    any_change: bool
+    changes: list[TagChangeOut]
+    profiles: list[ProfileTagReportOut]
+
+
+@router.get("/sources/tag-dry-run", response_model=TagDryRunOut)
+async def get_tag_dry_run(
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> TagDryRunOut:
+    """Report the tag edits a default-tag change would make, per paper.
+
+    ADR-0052: this runs before any backfill. It names each affected selector and
+    counts the items it would take, using the composer's own matcher. It writes
+    nothing, so a reader can look before anything changes.
+    """
+    report = await tag_dry_run(session, user_id=user.id)
+    return TagDryRunOut(
+        any_change=report.any_change,
+        changes=[
+            TagChangeOut(
+                source_id=change.source_id,
+                alias=change.alias,
+                before=list(change.before),
+                after=list(change.after),
+                converted=list(change.converted),
+                added=list(change.added),
+            )
+            for change in report.changes
+        ],
+        profiles=[
+            ProfileTagReportOut(
+                profile_id=profile.profile_id,
+                name=profile.name,
+                impacts=[
+                    SelectionImpactOut(
+                        section_key=impact.section_key,
+                        block_key=impact.block_key,
+                        gained=list(impact.gained),
+                        lost=list(impact.lost),
+                        items_before=impact.items_before,
+                        items_after=impact.items_after,
+                    )
+                    for impact in profile.impacts
+                ],
+            )
+            for profile in report.profiles
+        ],
+    )

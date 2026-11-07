@@ -505,7 +505,7 @@ CREATE TABLE editions (
     CHECK ((number >= 1)),
     CHECK (((page_count IS NULL) OR (page_count >= 1))),
     UNIQUE (profile_id, number),
-    CHECK ((status = ANY (ARRAY['ready'::text, 'partial'::text]))),
+    CHECK ((status = 'ready'::text)),
     CHECK ((trigger = ANY (ARRAY['schedule'::text, 'manual'::text, 'catchup'::text]))),
     CHECK (((type_spec IS NULL) OR (jsonb_typeof(type_spec) = 'object'::text)))
 );
