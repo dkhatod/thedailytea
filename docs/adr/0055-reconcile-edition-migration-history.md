@@ -1,6 +1,6 @@
 # ADR-0055: Reconcile edition migration history and status
 
-- **Status:** draft
+- **Status:** accepted
 - **Date:** 2026-11-07
 - **Related:** TASK-DK0167, ADR-0043, ADR-0047
 
@@ -35,7 +35,10 @@ The API status field and preview behavior do not change.
 Migration history becomes unambiguous for fresh databases. Databases already
 stamped 0015 receive the missing notes column if needed. Existing source plugin
 choices do not change during this repair. The previously accepted Substack
-conversion remains outstanding and must not be silently assumed complete.
+conversion is not part of the active migration graph and must not be silently
+assumed complete on any database. With separate owner approval, the shared
+developer cloud database was converted once after a restore-tested backup and
+collision preflight; a protected local audit records the changed source IDs.
 
 Deployments with partial editions must resolve them through a separately
 reviewed, immutability-preserving plan before upgrading. The status migration
@@ -49,4 +52,4 @@ Use disposable migration-built PostgreSQL databases to test fresh upgrade,
 repair of an 0015 database without notes, status downgrade, and failure when a
 partial edition exists. Test that migration revision IDs are unique. Verify
 source choices remain unchanged. Regenerate `docs/schema.md` from the migrated
-schema. Review and approve the draft before deployment.
+schema. The owner approved this ADR and the separate cloud conversion.

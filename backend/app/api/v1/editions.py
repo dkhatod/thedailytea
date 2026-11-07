@@ -46,6 +46,7 @@ from app.schemas.editions import (
 from app.services.compose import Composed, ComposeService
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
+from app.services.job_lifecycle import active_state_literals
 from app.services.jobs import enqueue_compose, recent_failed_paper_jobs
 from app.services.layouts import validate_layout
 
@@ -201,8 +202,8 @@ async def post_editions(
     key = f"compose:{profile_id}:manual"
     existing = await session.scalar(
         text(
-            "SELECT id FROM jobs"
-            " WHERE user_id = :u AND dedupe_key = :k AND state IN ('pending', 'running')"
+            "SELECT id FROM jobs"  # noqa: S608
+            f" WHERE user_id = :u AND dedupe_key = :k AND state IN ({active_state_literals()})"
         ),
         {"u": user.id, "k": key},
     )

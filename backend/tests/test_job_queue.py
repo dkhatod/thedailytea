@@ -106,6 +106,24 @@ async def test_claim_source_uses_partial_index_with_generic_plan(session: AsyncS
         await session.execute(text("DEALLOCATE dk0167_claim"))
 
 
+async def test_active_graph_matches_migrated_dedupe_index(session: AsyncSession) -> None:
+    import re
+
+    from app.services.job_lifecycle import active_state_literals
+
+    predicate = (
+        await session.execute(
+            text(
+                "SELECT pg_get_expr(indpred, indrelid) FROM pg_index"
+                " WHERE indexrelid = 'jobs_dedupe_active_uq'::regclass"
+            )
+        )
+    ).scalar_one()
+    assert set(re.findall(r"'([^']+)'", predicate)) == set(
+        re.findall(r"'([^']+)'", active_state_literals())
+    )
+
+
 async def test_migrated_jobs_check_matches_lifecycle_states(session: AsyncSession) -> None:
     import re
 

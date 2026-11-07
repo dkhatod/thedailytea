@@ -4,7 +4,18 @@ from itertools import product
 
 import pytest
 
-from app.services.job_lifecycle import JobState, transition, validate_transition
+from app.services.job_lifecycle import (
+    JobState,
+    active_state_literals,
+    active_states,
+    transition,
+    validate_transition,
+)
+
+
+def test_active_state_literals_match_active_dedupe_states() -> None:
+    assert active_states() == frozenset({JobState.PENDING, JobState.RUNNING})
+    assert active_state_literals() == "'pending', 'running'"
 
 
 def test_transition_supplies_sql_source_and_destination() -> None:

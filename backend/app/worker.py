@@ -190,6 +190,7 @@ async def work_tick(
     shared fetch-layer client; one is built for the tick when it is not given.
     `secrets_key` decrypts source secrets for plugins (docs/adr/0014).
     """
+    from app.services.job_lifecycle import JobState, transition
     from app.services.jobs import claim_next, finish_job, reap_stale_running
     from app.services.scheduler import schedule_due
 
@@ -201,10 +202,12 @@ async def work_tick(
             await session.commit()
         await schedule_due(session, now=now, lead=lead)
         await session.commit()
+        claim_edge = transition(JobState.PENDING, JobState.RUNNING)
         users = await session.execute(
             text(
-                "SELECT DISTINCT user_id FROM jobs"
-                " WHERE state = 'pending' AND run_at <= :now AND user_id IS NOT NULL"
+                "SELECT DISTINCT user_id FROM jobs"  # noqa: S608
+                f" WHERE state = {claim_edge.source_literal} AND run_at <= :now"
+                " AND user_id IS NOT NULL"
                 " ORDER BY user_id"
             ),
             {"now": now},

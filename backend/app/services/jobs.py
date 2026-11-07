@@ -30,7 +30,7 @@ from typing import TypedDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.job_lifecycle import JobState, transition
+from app.services.job_lifecycle import JobState, active_state_literals, transition
 
 # A compose that holds the profile lock this long is stuck, not slow.
 STALE_RUNNING_TIMEOUT = timedelta(minutes=15)
@@ -58,15 +58,16 @@ async def enqueue(
     """Enqueue a `kind` job for a paper's slot, or return the active one for its key."""
     row = await session.execute(
         text(
-            "INSERT INTO jobs (kind, payload, state, run_at, user_id, dedupe_key)"
-            " VALUES (:kind, :payload, 'pending', :run_at, :u, :key)"
+            "INSERT INTO jobs (kind, payload, state, run_at, user_id, dedupe_key)"  # noqa: S608
+            " VALUES (:kind, :payload, :pending, :run_at, :u, :key)"
             " ON CONFLICT (dedupe_key)"
-            " WHERE (state IN ('pending', 'running') AND dedupe_key IS NOT NULL)"
+            f" WHERE (state IN ({active_state_literals()}) AND dedupe_key IS NOT NULL)"
             " DO UPDATE SET updated_at = EXCLUDED.updated_at"
             " RETURNING id"
         ),
         {
             "kind": kind,
+            "pending": JobState.PENDING.value,
             "payload": json.dumps({"profile_id": str(profile_id), **(payload or {})}),
             "run_at": run_at,
             "u": user_id,
@@ -120,17 +121,20 @@ async def recent_failed_paper_jobs(
             " j.last_error AS error, j.updated_at"
             " FROM jobs j JOIN profiles p ON p.id::text = j.payload->>'profile_id'"
             " AND p.user_id = :u WHERE j.user_id = :u AND j.kind = 'compose'"
-            " AND j.state IN ('failed', 'dead')"
+            " AND j.state IN (:failed, :dead)"
             " AND (CAST(:profile_id AS uuid) IS NULL OR p.id = CAST(:profile_id AS uuid))"
             " AND (CAST(:error_code AS text) IS NULL OR j.last_error = CAST(:error_code AS text))"
             " AND (NOT :unresolved OR NOT EXISTS ("
             " SELECT 1 FROM jobs s WHERE s.user_id = :u AND s.kind = 'compose'"
-            " AND s.payload->>'profile_id' = p.id::text AND s.state = 'succeeded'"
+            " AND s.payload->>'profile_id' = p.id::text AND s.state = :succeeded"
             " AND (s.updated_at, s.id) > (j.updated_at, j.id)))"
             " ORDER BY j.updated_at DESC, j.id DESC LIMIT :limit"
         ),
         {
             "u": user_id,
+            "failed": JobState.FAILED.value,
+            "dead": JobState.DEAD.value,
+            "succeeded": JobState.SUCCEEDED.value,
             "limit": limit,
             "profile_id": profile_id,
             "unresolved": unresolved,
