@@ -36,9 +36,7 @@ are unrepresentable:
 
 ## Non-goals
 
-- **No behaviour change.** This is a structural refactor. If a gesture, timing,
-  easing or landing position changes, the refactor went too far and the diff is
-  wrong, not improved.
+- **No reader or overlay behaviour change.** If a gesture, timing, easing or landing position changes, the refactor went too far. The owner approved the SourceManager action-exclusion behavior change described below.
 - The note write queue and the prepare scene's stage → TASK-DK0166.
 - The `jobs` table and `editions.status` → TASK-DK0167.
 - `camera.ts`, `flip.ts`, `readerModel.ts`, `desk.ts`, `layout/*` are already
@@ -119,7 +117,7 @@ Start only the independent SourceManager step now. The remaining steps wait unti
 5. `make verify-fast` throughout; `make verify-full` on the final revision.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- SourceManager: track pending fetch/removal per source; reject same-source overlaps and preserve independent actions on other sources. Owner approved this visible change. Focused browser coverage exercises both action directions and concurrent sources.
 
 ## Recall
 ### 2026-11-07T19:18:39+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX, INBOX, INBOX, INBOX
@@ -130,23 +128,22 @@ Start only the independent SourceManager step now. The remaining steps wait unti
 - <PR URL, migration files, ADR links>
 
 ## Claims
-<!-- Structured, verifiable assertions. Fill in at terminal status.
-     Kinds: command_ran | file_exists | gate_passed | criterion_met -->
 - kind: command_ran
-  command: make verify-fast
-  result: pass
-- kind: file_exists
-  path: backend/app/plugins/rss.py
+  command: cd frontend && npm run check && npx vitest run
+  result: pass (1156 unit tests; frontend check passed)
+- kind: command_ran
+  command: cd frontend && npx playwright test tests/source-action-state.e2e.ts --workers=1
+  result: pass (2 tests)
 - kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  criterion: A source can have only one pending fetch or removal; different sources remain independent.
+  evidence: frontend/tests/source-action-state.e2e.ts
 
 ## Blockers
 - The remaining non-SourceManager work is blocked on TASK-DK0164 merging and a clean tree. The reader portion also waits for TASK-DK0030/DK0032 to close or pause.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS — SourceManager step approved independently; remaining work is blocked.
-- **Next action:** test and implement the SourceManager per-source action state.
+- **Current state:** IN_PROGRESS — SourceManager step implemented and independently tested; remaining work is blocked.
+- **Next action:** resume the remaining task after its blockers are resolved; run the full gate before review.
 - **PR:**
 - **Merge commit:**
 
