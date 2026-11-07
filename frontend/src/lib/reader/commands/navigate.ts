@@ -479,24 +479,24 @@ export function previewLeaf(
 	input: 'drag' | 'wheel'
 ) {
 	if (r.reduced || (r.flip && !r.flipPreview)) return;
-	if (!r.flip || r.flip.dir !== dir) {
-		const target = flipTarget(r.geom, r.pos(), r.cam, dir);
+	let leaf = r.flip;
+	if (!leaf || leaf.dir !== dir) {
+		leaf = flipTarget(r.geom, r.pos(), r.cam, dir);
 		// The gallery has no 3D preview. A committed gesture changes scenes;
 		// an uncommitted one leaves the current page exactly where it was.
-		if (target.from === -1 || target.to === -1) return;
-		r.flip = target;
+		if (leaf.from === -1 || leaf.to === -1) return;
 	}
-	r.flipPreview = input;
-	r.flip = { ...r.flip, p: Math.min(0.75, progress) };
-	if (r.flip.camFrom && r.flip.camTo) {
-		r.cam = travelCameras(r.viewport, r.flip.camFrom, r.flip.camTo, r.flip.p);
+	leaf = { ...leaf, p: Math.min(0.75, progress) };
+	r.leafMotion = { leaf, phase: input };
+	if (leaf.camFrom && leaf.camTo) {
+		r.cam = travelCameras(r.viewport, leaf.camFrom, leaf.camTo, leaf.p);
 	}
 }
 
 export function finishPreview(r: ReaderState) {
 	if (!r.flip || !r.flipPreview) return;
 	r.flipFromP = r.flip.p;
-	r.flipPreview = null;
+	r.leafMotion = { leaf: r.flip, phase: 'turn' };
 	r.flipStartedAt = performance.now();
 	requestAnimationFrame((now) => runFlip(r, now));
 }
@@ -505,16 +505,16 @@ export function cancelPreview(r: ReaderState) {
 	if (!r.flip || !r.flipPreview) return;
 	const from = r.flip.p;
 	const start = performance.now();
-	r.flipPreview = null;
+	r.leafMotion = { leaf: r.flip, phase: 'retract' };
 	const retract = (now: number) => {
 		if (!r.flip) return;
 		const q = Math.min(1, (now - start) / 200);
-		r.flip = { ...r.flip, p: from * (1 - q) };
+		r.leafMotion = { leaf: { ...r.flip, p: from * (1 - q) }, phase: 'retract' };
 		if (r.flip.camFrom && r.flip.camTo) {
 			r.cam = travelCameras(r.viewport, r.flip.camFrom, r.flip.camTo, r.flip.p);
 		}
 		if (q < 1) requestAnimationFrame(retract);
-		else r.flip = null;
+		else r.leafMotion = null;
 	};
 	requestAnimationFrame(retract);
 }
@@ -545,7 +545,7 @@ export function turn(r: ReaderState, dir: Direction) {
 	}
 	// An ordinary turn only moves the leaf; the camera stays on the book.
 	if (!target.camFrom && !target.camTo) r.animating = false;
-	r.flip = target;
+	r.leafMotion = { leaf: target, phase: 'turn' };
 	r.flipStartedAt = performance.now();
 	r.flipFromP = 0;
 	requestAnimationFrame((now) => runFlip(r, now));
@@ -559,15 +559,14 @@ function runFlip(r: ReaderState, now: number) {
 	if (r.flip.camFrom && r.flip.camTo) {
 		r.cam = travelCameras(r.viewport, r.flip.camFrom, r.flip.camTo, stepped.p);
 	}
-	r.flip = { ...r.flip, ...stepped };
+	r.leafMotion = { leaf: { ...r.flip, ...stepped }, phase: 'turn' };
 	if (v < 1) requestAnimationFrame((next) => runFlip(r, next));
 	else applyFlipLanding(r, r.flip.to);
 }
 
 function applyFlipLanding(r: ReaderState, to: number) {
 	const landing = flipLanding(r.geom, to);
-	r.flip = null;
-	r.flipPreview = null;
+	r.leafMotion = null;
 	r.animating = false;
 	r.cover = landing.cover;
 	r.gi = landing.gi;

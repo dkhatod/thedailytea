@@ -246,8 +246,15 @@ export class ReaderState {
 
 	// ---- transient motion --------------------------------------------------
 
-	flip = $state<Flip | null>(null);
-	flipPreview: 'drag' | 'wheel' | null = null;
+	/** Visual leaf motion is independent of the pointer or wheel driving it. */
+	leafMotion = $state<{ leaf: Flip; phase: 'drag' | 'wheel' | 'turn' | 'retract' } | null>(null);
+	get flip(): Flip | null {
+		return this.leafMotion?.leaf ?? null;
+	}
+	get flipPreview(): 'drag' | 'wheel' | null {
+		const phase = this.leafMotion?.phase;
+		return phase === 'drag' || phase === 'wheel' ? phase : null;
+	}
 	flipStartedAt = 0;
 	flipFromP = 0;
 	queuedTurn: -1 | 1 | null = null;

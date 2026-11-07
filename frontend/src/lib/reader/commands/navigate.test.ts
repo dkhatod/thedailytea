@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLACED } from '../../server/fixtures';
 import { ReaderState } from '../state.svelte';
-import { goShelf, onGallery, returnFromGallery, zoomAround } from './navigate';
+import { goShelf, onGallery, previewLeaf, returnFromGallery, zoomAround } from './navigate';
 import { cutScaledMotion } from './magazineScene';
 import { openAtDefault } from './camera';
 import type { EditionPageData } from '../../layout/types';
@@ -26,6 +26,21 @@ function reader() {
  * reader chose the animated move, including on Gecko. `instant` remains the
  * one-frame fallback for an engine that cannot afford it (RULE-009).
  */
+describe('leaf preview state', () => {
+	it('keeps pointer input and the preview leaf active together', () => {
+		const r = reader();
+		r.settings = r.settingsForMode('magazine');
+		r.stop = 'group';
+		r.cover = false;
+		r.drag = { x: 0, y: 0, id: 1, moved: true, cam: { ...r.cam }, grid: null };
+		previewLeaf(r, 1, 0.25, 'drag');
+		expect(r.drag).not.toBeNull();
+		expect(r.leafMotion?.phase).toBe('drag');
+		expect(r.flip?.p).toBe(0.25);
+		expect(r.flipPreview).toBe('drag');
+	});
+});
+
 describe('a pinch across the gallery rung', () => {
 	it('opens the gallery with the camera and desk animation', () => {
 		const r = reader();

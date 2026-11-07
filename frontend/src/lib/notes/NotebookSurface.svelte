@@ -235,10 +235,8 @@
 	let openKeys = $state<string[]>([]);
 	let past = $state<string[]>([]);
 	let future = $state<string[]>([]);
-	/** An open `[[` and the words typed after it, or null. */
-	let wiki = $state<{ query: string; start: number; caret: number } | null>(null);
-	/** Where the open `[[` caret sits, so the picker hangs under it and not mid-flow. */
-	let wikiAt = $state<{ left: number; top: number } | null>(null);
+	/** The open link fragment and its caret position belong to the same picker. */
+	let wiki = $state<{ query: string; start: number; caret: number; at: { left: number; top: number } | null } | null>(null);
 	let referenceTrail = $state<{ owner: string; keys: string[] } | null>(null);
 	const referenceKey = $derived(referenceTrail?.owner === activeKey ? referenceTrail?.keys.at(-1) ?? null : null);
 	/** The margin's width, dragged from its edge (the study's `--margin-width`). */
@@ -327,7 +325,6 @@
 		untrack(() => {
 			if (referenceTrail?.owner !== key) referenceTrail = null;
 			wiki = null;
-			wikiAt = null;
 			rendered = key !== null && readingTarget === key;
 			readingTarget = null;
 		});
@@ -353,7 +350,6 @@
 		marginOpen = true;
 		if (libraryOverlay) libraryOpen = false;
 		wiki = null;
-		wikiAt = null;
 		await tick();
 		document.querySelector<HTMLElement>('.margin-pane .note-preview > h3')?.focus({ preventScroll: true });
 	}
@@ -435,7 +431,6 @@
 	function open(key: string, record = true, read = false): void {
 		referenceTrail = null;
 		wiki = null;
-		wikiAt = null;
 		readingTarget = read ? key : null;
 		rendered = read;
 		if (record && key !== activeKey) {
@@ -491,9 +486,7 @@
 		const before = value.slice(0, caret);
 		const open = before.lastIndexOf('[[');
 		const closed = before.lastIndexOf(']]');
-		const next = open > closed ? { query: before.slice(open + 2), start: open, caret } : null;
-		wiki = next;
-		wikiAt = next ? caretSpot() : null;
+		wiki = open > closed ? { query: before.slice(open + 2), start: open, caret, at: caretSpot() } : null;
 	}
 
 	/** The caret's on-screen spot. The picker is `position: fixed`, so it must be told
@@ -545,7 +538,6 @@
 		const next = `${body.slice(0, wiki.start)}${link}${body.slice(wiki.caret)}`;
 		const caret = wiki.start + link.length;
 		wiki = null;
-		wikiAt = null;
 		onChange(active.key, { body: next });
 		// Wait for the editor's value synchronization before restoring its selection.
 		const owner = active.key;
@@ -825,7 +817,7 @@
 							/>
 						</div>
 						{#if wiki && linkSuggestions.length}
-							<div class="wiki-picker" aria-label="Link a note" style:left="{wikiAt?.left ?? 8}px" style:top="{wikiAt?.top ?? 0}px">
+							<div class="wiki-picker" aria-label="Link a note" style:left="{wiki.at?.left ?? 8}px" style:top="{wiki.at?.top ?? 0}px">
 								{#each linkSuggestions as note (note.id)}
 									<button aria-label="Link {note.title}" onclick={() => insertLink(note.id)}>
 										{note.title}

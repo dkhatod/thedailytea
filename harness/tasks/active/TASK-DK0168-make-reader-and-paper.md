@@ -17,22 +17,11 @@ Three frontend surfaces encode "which single thing is happening now" as several
 independent fields. Done means each is one value, and the illegal combinations
 are unrepresentable:
 
-1. **Reader motion.** `ReaderState`
-   (`frontend/src/lib/reader/state.svelte.ts`) holds 66 mutable fields. Exactly
-   one of `flip`, `slide`, `hero`, `zoomTarget`, `edgeIntent`, `pull`,
-   `wheelRun`, `drag` is meaningful at a time, gated by `animating`, `glide`,
-   `zoomMove`, `pullSettling`, `wheelMuted`, `zoomStop`. Nothing declares that.
-   The enforcement is spread over 27 exports in `commands/navigate.ts` plus
-   `input.ts`, and the five cleanup verbs — `cancelCoverOpen`,
-   `cancelPreview`, `finishPreview`, `applyFlipLanding`, `scheduleSnap` — exist
-   because "cancel whatever runs" is not one edge.
+1. **Reader motion.** Map the reader's actual gesture and visual-motion invariants before refactoring. The former single-union premise is false: an active pointer drag drives a leaf preview (`input.ts` calls `previewLeaf` while `drag` remains set), and a drag also drives `pull`. Input and visual motion can coexist.
 2. **`SourceManager`.** Four fields for three per-row states
    (`frontend/src/lib/paper/SourceManager.svelte:63–68`): one source can be
    `fetching` and `removing` at once, and shows two spinners.
-3. **`NotebookSurface`.** Five nullable fields for one visible overlay
-   (`contextMenu`, `paletteOpen`, `popOut`, `wiki`, `referenceTrail`,
-   `:112–242`), plus `openKeys`/`past`/`future` as three raw arrays with no
-   `canGoBack`/`canGoForward` derivation.
+3. **`NotebookSurface`.** Map the distinct lifetimes of context menus, palette, source pop-out, wiki picker and reference history. Combine only state that must change together, preserving valid overlap. Back/forward availability is already derived from history.
 
 ## Non-goals
 
@@ -50,19 +39,14 @@ are unrepresentable:
 
 ## Definition
 
-Owner decision: SourceManager may start before TASK-DK0164 merges because its UI change is independent of composition. Prevent concurrent fetch and remove for the same source, while allowing actions on different sources. This is an intentional behavior change. Reader work remains blocked on the reader tasks, and the other steps retain their original sequencing.
+Owner decisions: SourceManager may start before TASK-DK0164 merges because its UI change is independent of composition. Prevent concurrent fetch and remove for the same source, while allowing actions on different sources. This is an intentional behavior change. For the notebook, map actual independent states, preserve valid overlap, and refactor only real coupled states. The owner accepts the reader overlap with DK0030/DK0032 and approved separate concurrent input and visual-motion state axes; preserve valid overlap and implement tested real invariants.
 
 Owner decisions (2026-11-07): three tasks by subproject; start after
 TASK-DK0164 lands; **the reader refactor is included in this task** despite the
 open overlap with TASK-DK0030 and TASK-DK0032, which touch the same three files.
 That conflict risk is accepted, not overlooked.
 
-- **Beyond the ask:** for the reader, do not merely group the eight fields into
-  a union — make the *cleanup* one edge. Replace the five `cancel*`/`finish*`
-  verbs with a single `settle(r)` transition that lands or cancels whatever the
-  union holds, so a new motion kind cannot be added without answering how it
-  settles. For `NotebookSurface`, derive `canGoBack`/`canGoForward` from the
-  history rather than letting each call site test `past.length`.
+- **Beyond the ask:** identify actual reader state axes and cleanup responsibilities before proposing transitions. Do not merge simultaneous gesture and visual state into one union. For `NotebookSurface`, retain the existing derived `canGoBack` and `canGoForward` flags, and preserve independent state lifetimes.
 - **Raw material:** `frontend/src/lib/reader/state.svelte.ts` `:174–` (the
   "transient motion" and "gesture and input state" blocks) and `:122`
   (`saveState`, the one place a closed union already exists — use it as the
@@ -82,12 +66,7 @@ That conflict risk is accepted, not overlooked.
   once; (c) the e2e choreography tests (`magazine-choreography.e2e.ts`) measure
   timing from the outside, so a regression in the refactor shows as a number, not
   as an opinion.
-- **Rewritten ask:** give the reader one `motion` value
-  (`null | Flip | Slide | CoverFlight | ZoomTarget | Edge | Drag | Wheel`) plus
-  one `settle()` transition, and delete the parallel boolean gates that encode
-  its sub-phases. Give `SourceManager` a `Map<sourceId, 'fetching' | 'removing'>`.
-  Give `NotebookSurface` one `overlay` union and derived back/forward flags.
-  Leave the five small flags alone and say why in a comment.
+- **Rewritten ask:** make real reader transition invariants explicit without excluding simultaneous gesture and visual state. Give `SourceManager` a `Map<sourceId, 'fetching' | 'removing'>`. Model notebook state according to actual coexistence, not one global overlay union. Leave the five small flags alone and say why in a comment.
 
 ## Budget
 - max_attempts: 3
@@ -101,23 +80,19 @@ That conflict risk is accepted, not overlooked.
 
 ## Plan
 
-Start only the independent SourceManager step now. The remaining steps wait until TASK-DK0164 has merged and the tree is clean. Reader work also waits until TASK-DK0030/DK0032 are closed or explicitly paused: it rewrites `state.svelte.ts`, `commands/navigate.ts` and `input.ts`, the same three files.
+The SourceManager step is complete. Next map and refactor actual notebook state without changing behavior, then inspect the reader's real invariants. The owner accepts concurrent DK0030/DK0032 reader-file overlap; check active changes before editing. Avoid concurrent composition files.
 
 1. `SourceManager`: replace the two nullable-id fields with one `Map`. Smallest,
    least conflict. Flip green.
-2. `NotebookSurface`: collapse the five overlay fields into one union; derive
-   `canGoBack`/`canGoForward`. Flip green.
-3. Reader, in two passes so the diff stays reviewable:
-   1. introduce the `motion` union beside the existing fields and move only
-      `flip` + `slide` into it;
-   2. move `hero`, `zoomTarget`, `edgeIntent`, `pull`, `wheelRun`, `drag`, delete
-      the sub-phase booleans, and replace the five verbs with `settle()`.
-4. Add the `@ts-expect-error` block, and the comment at each deliberately
-   untouched flag saying why it is not a machine.
+2. `NotebookSurface`: preserve independent margin history and overlay lifetimes; combine only truly coupled state. The back/forward flags are already derived. Test behavior throughout.
+3. Reader: map actual concurrent state axes and transitions, then agree a behavior-preserving design before changing motion code.
+4. Add type-level proofs for real exclusivity invariants, and comments at deliberately untouched flags where useful.
 5. `make verify-fast` throughout; `make verify-full` on the final revision.
 
 ## Progress
 - SourceManager: track pending fetch/removal per source; reject same-source overlaps and preserve independent actions on other sources. Owner approved this visible change. Focused browser coverage exercises both action directions and concurrent sources.
+- Notebook: pair the wiki fragment with its caret position, preserving independent overlay and margin history. The existing back/forward flags were already derived. Svelte check and all 139 notebook browser tests passed; dev mode emitted a `derived_inert` warning during source tests, not yet diagnosed.
+- Reader: drag and visual leaf motion are independent. Leaf motion now carries its preview/turn/retract phase with the leaf; pointer cancellation retracts the preview instead of leaving a stuck leaf. A browser regression and a unit test cover cancellation and simultaneous drag/preview. This is a partial reader redesign, not a complete motion audit.
 
 ## Recall
 ### 2026-11-07T19:18:39+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX, INBOX, INBOX, INBOX
@@ -140,16 +115,30 @@ Start only the independent SourceManager step now. The remaining steps wait unti
 - kind: command_ran
   command: make verify-full
   result: pass (1225 fast and 492 slow backend tests, 1157 frontend unit tests, 468 browser tests; Docker boot skipped locally). Concurrent worktree changes continued during the run.
+- kind: command_ran
+  command: cd frontend && npx svelte-check --tsconfig ./tsconfig.json
+  result: pass (0 errors, 0 warnings)
+- kind: command_ran
+  command: cd frontend && npx vitest run src/lib/reader
+  result: pass (229 tests, before the additional leaf-state unit test; that test passed separately)
+- kind: command_ran
+  command: Playwright notebook suite on isolated dev server (ports 4175/4187)
+  result: 139 passed; derived_inert warnings in source cases remain undiagnosed
+- kind: command_ran
+  command: Playwright reader and magazine-choreography suites on isolated dev server (ports 4175/4187)
+  result: 62 passed, 2 failed; the gallery case passed on retry, the no-JS selector still matches two headlines in concurrent Why here UI
 - kind: criterion_met
   criterion: A source can have only one pending fetch or removal; different sources remain independent.
   evidence: frontend/tests/source-action-state.e2e.ts
 
 ## Blockers
-- The remaining non-SourceManager work is blocked on TASK-DK0164 merging and a clean tree. The reader portion also waits for TASK-DK0030/DK0032 to close or pause.
+- The owner accepted reader overlap with DK0030/DK0032 and approved separate input and visual-motion axes. The rest of the reader redesign remains in progress.
+- The dev-server notebook suite passed but emitted `derived_inert` warnings during source tests; their cause is not yet established.
+- The no-JavaScript reader test fails on duplicate headline text in concurrent Why here markup. That markup also produces nested-paragraph and hydration warnings.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS — SourceManager step implemented and independently tested; remaining work is blocked.
-- **Next action:** resume the remaining task after its blockers are resolved; rerun the full gate on the final revision before review.
+- **Current state:** IN_PROGRESS — SourceManager and notebook picker refined; reader leaf state and pointer cancellation partially addressed. Full reader verification and remaining task scope are open.
+- **Next action:** design independent reader input and visual-motion states from actual transitions; investigate the dev warning and rerun the full gate on the final revision before review.
 - **PR:**
 - **Merge commit:**
 
