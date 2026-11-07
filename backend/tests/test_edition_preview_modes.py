@@ -23,6 +23,7 @@ Marked `slow`: a preview reads the pool from Postgres.
 
 from __future__ import annotations
 
+import copy
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -503,3 +504,56 @@ async def test_a_section_with_no_length_is_probed_at_one_page(session: AsyncSess
 
     assert _section(sketch, "books")["pages_allowance"] == 1
     assert sketch.page_count <= 2
+
+
+async def test_a_section_proof_cuts_its_tail_instead_of_continuing_it(
+    session: AsyncSession,
+) -> None:
+    """A preview of one section answers about that section's allowance.
+
+    The reader's layout says `overflow: continue`, so a compose that overruns a
+    section prints the rest at the back of the paper (ADR-0047 §7). Asked about
+    the section alone, that tail is not the question: it grew one section's
+    leftover into twenty pages of paper on the owner's own draft (TASK-DK0181).
+    The proof cuts the excess and counts it, and the paper stops at the
+    allowance; the same draft in a compose still continues.
+    """
+    profile, user, sources = await _paper(session)
+    for index in range(8):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["shelf"],
+            external_id=f"long-book-{index}",
+            title=f"Long book {index}",
+            url=f"https://books.example/long-{index}",
+            published_at=NOW - timedelta(hours=index + 1),
+            payload={"body": [{"kind": "paragraph", "text": "Body text. " * 80}]},
+        )
+    layout = _layout()
+    layout["overflow"] = "continue"
+    layout["sections"][1]["pages"] = 1
+    layout["sections"][1]["blocks"] = [{"key": "shelf", "look": "story", "max": 20}]
+
+    from app.services.compose import ComposeService
+
+    printed = await ComposeService(session).plan(
+        profile,
+        now=NOW,
+        trigger="preview",
+        layout=_layout_with(layout),
+        fullest=False,
+    )
+    proof = await _sketch(profile, session, subject="books", layout=_layout_with(layout))
+
+    # A compose hands the excess to the back of the paper.
+    assert _section(printed, "books")["items_placed"] > _section(proof, "books")["items_placed"]
+    # The proof stops at the allowance, and nothing is lost at the ceiling.
+    assert proof.page_count < printed.page_count
+    assert proof.page_count <= layout["sections"][1]["pages"] + 2
+    assert proof.ceiling_cuts == 0
+
+
+def _layout_with(layout: dict) -> dict:
+    """A copy, so a plan cannot mutate the fixture between readings."""
+    return copy.deepcopy(layout)

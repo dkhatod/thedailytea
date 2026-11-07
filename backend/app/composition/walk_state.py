@@ -136,6 +136,7 @@ class Walk:
         "leading",
         "max_rows",
         "measurer",
+        "no_continue",
         "notes",
         "overflow",
         "paper",
@@ -160,6 +161,7 @@ class Walk:
         stopped: set[tuple[uuid.UUID, str]] | None = None,
         timezone: tzinfo | None = None,
         overflow: bool = False,
+        no_continue: frozenset[str] = frozenset(),
         shed: tuple[Section, ...] | None = None,
         notes: list[Note] | None = None,
         pending_quiet: list[str] | None = None,
@@ -181,6 +183,10 @@ class Walk:
         # that runs past its allowance hands the rest to the back of the paper
         # instead of cutting it. `shed` collects those leftovers as fragments.
         self.overflow = overflow
+        # The sections that may not hand leftovers to the back. A preview of one
+        # section asks what that section looks like at its allowance, so its
+        # excess is cut where a compose would continue it (TASK-DK0181).
+        self.no_continue = frozenset(no_continue)
         self.shed = list(shed or ())
         # `notes` is what a quiet section was charged, one row each, recorded so
         # a stored edition prints it where the section would have been.
@@ -202,6 +208,7 @@ class Walk:
             stopped=self.stopped,
             timezone=self.timezone,
             overflow=self.overflow,
+            no_continue=self.no_continue,
             shed=tuple(self.shed),
             notes=self.notes,
             pending_quiet=self.pending_quiet,

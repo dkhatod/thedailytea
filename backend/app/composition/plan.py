@@ -226,6 +226,7 @@ def _new_walk(
     measurer: Measurer,
     timezone: tzinfo | None = None,
     overflow: bool = False,
+    no_continue: frozenset[str] = frozenset(),
 ) -> Walk:
     return Walk(
         paper=_first_paper(masthead=masthead, inside_rows=inside_rows),
@@ -234,6 +235,7 @@ def _new_walk(
         measurer=measurer,
         timezone=timezone,
         overflow=overflow,
+        no_continue=no_continue,
     )
 
 
@@ -299,6 +301,7 @@ def place(
     timezone: tzinfo | None = None,
     overflow: bool = False,
     allow_ceiling_loss: bool = False,
+    no_continue: frozenset[str] = frozenset(),
 ) -> LayoutPlan:
     """Lay a paper out for one explicit column-span assignment.
 
@@ -322,6 +325,7 @@ def place(
         timezone=timezone,
         overflow=overflow,
         inside_rows=inside_rows,
+        no_continue=no_continue,
     )
     if not inside_rows or not _front_page_yielded(plan):
         return _require_complete(plan, allow_ceiling_loss=allow_ceiling_loss)
@@ -351,6 +355,7 @@ def _place_once(
     timezone: tzinfo | None,
     overflow: bool,
     inside_rows: int,
+    no_continue: frozenset[str] = frozenset(),
 ) -> LayoutPlan:
     walk = _new_walk(
         masthead=masthead,
@@ -360,6 +365,7 @@ def _place_once(
         measurer=Measurer(geometry, type_spec),
         timezone=timezone,
         overflow=overflow,
+        no_continue=no_continue,
     )
     for index, (section, pattern) in enumerate(zip(sections, spans, strict=True)):
         walk = fit_section(walk, section, pattern, opens_paper=index == 0)
@@ -378,6 +384,7 @@ def solve(
     timezone: tzinfo | None = None,
     overflow: bool = False,
     allow_ceiling_loss: bool = False,
+    no_continue: frozenset[str] = frozenset(),
 ) -> LayoutPlan:
     """The best arrangement of the candidate set (docs/composer-design.md §5).
 
@@ -397,6 +404,7 @@ def solve(
         timezone=timezone,
         overflow=overflow,
         inside_rows=inside_rows,
+        no_continue=no_continue,
     )
     if not inside_rows or not _front_page_yielded(plan):
         return _require_complete(plan, allow_ceiling_loss=allow_ceiling_loss)
@@ -436,6 +444,7 @@ def _solve_once(
     timezone: tzinfo | None,
     overflow: bool,
     inside_rows: int,
+    no_continue: frozenset[str] = frozenset(),
 ) -> LayoutPlan:
     """One whole-paper solve at a fixed furniture budget.
 
@@ -460,6 +469,7 @@ def _solve_once(
         measurer=measurer,
         timezone=timezone,
         overflow=overflow,
+        no_continue=no_continue,
     )
     for index, section in enumerate(sections):
         if not any(block.items for block in section.blocks):

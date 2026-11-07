@@ -4,7 +4,7 @@ title: "A proof of one section keeps its tail"
 owner: "Dhruv Khatod"
 branch: ""
 base: "fe1f13ee9b394564cce280f2636e6bb229acf004"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-07"
@@ -62,9 +62,17 @@ about the paper with the shape of a tail.
    page count stays at the allowance and the cuts are counted.
 
 ## Progress
-- 2026-11-08: found while verifying TASK-DK0180 on the owner's paper. Not
-  started: the section proof no longer refuses, but its tail still reaches the
-  ceiling.
+- 2026-11-08: found while verifying TASK-DK0180 on the owner's paper. The section
+  proof no longer refused, but its tail still reached the ceiling.
+- 2026-11-08: built. `Walk.no_continue` (a frozenset of section keys) reaches the
+  walk from `Composed.plan(no_continue=...)`; the shed branch cuts instead of
+  shedding for those sections. A scoped preview names its subject, so only the
+  question's section stops at its allowance — a compose is untouched.
+- 2026-11-08: measured on the owner's paper (`latest` open, prose allowance probed
+  to 1 page): `pages` went 24 → 11 with `ceiling_cuts` 0, and the 10 extra sheets
+  are the placed story's own continuation, not a tail. Allowance 2 gave 21 pages,
+  allowance 1 gave 11 — the length tracks the story, not the ceiling. Today, a
+  compose, stayed 1 page.
 
 ## Artifacts
 - ADR-0047 §7 (overflow continue) needs a sentence: a proof of one section does
@@ -73,13 +81,20 @@ about the paper with the shape of a tail.
 ## Claims
 - kind: command_ran
   command: make verify-fast
-  result: pending
+  result: pass
+- kind: criterion_met
+  criterion: A proof of one section stops at its allowance instead of growing a
+    tail past it.
+  evidence: backend/tests/test_edition_preview_modes.py
+    ::test_a_section_proof_cuts_its_tail_instead_of_continuing_it — the compose
+    with `overflow: continue` places more and draws more pages; the proof cuts at
+    the allowance with no ceiling loss.
 
 ## Blockers
 
 ## Terminal Status
-- **Current state:** NOT_STARTED
-- **Next action:** build the per-section no-continue rule.
+- **Current state:** CODE_READY — the rule is built, tested, and measured.
+- **Next action:** set READY_FOR_REVIEW.
 - **PR:**
 - **Merge commit:**
 

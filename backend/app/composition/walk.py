@@ -200,7 +200,7 @@ def fit_section(walk: Walk, section: Section, pattern: Sequence[int], *, opens_p
         shed.extend(squeeze[:take])
         squeeze = squeeze[take:]
 
-    if shed and paper.overflow:
+    if shed and paper.overflow and section.key not in paper.no_continue:
         # `overflow: "continue"` (ADR-0047): the items past the allowance are not
         # cut, they print at the back of the paper as a continuation. The fragment
         # keeps the section's key, so every row still belongs to the section that
@@ -217,6 +217,9 @@ def fit_section(walk: Walk, section: Section, pattern: Sequence[int], *, opens_p
         paper.shed.append(replace(section, pages=None, blocks=fragments))
         return paper
 
+    # Either the reader asked to cut, or this is a preview of one section: its
+    # allowance is the answer to the question, so what does not fit is cut and
+    # counted rather than continued into a tail nobody asked about (TASK-DK0181).
     for block_index, item_index in shed:
         block = section.blocks[block_index]
         paper.cut(

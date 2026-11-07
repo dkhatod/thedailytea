@@ -99,6 +99,13 @@ promised otherwise is false.
    `strict`, so no stored paper changes shape; a preset written after this ADR
    says `continue`. This is the one place the old ask — "if more is filled, fill
    it properly" — is honoured without letting a section's own size drift.
+   **A proof of one section does not continue** (amendment, TASK-DK0181). §10
+   scopes a preview to one section, but the shed fragment is authored with
+   `pages=None`, so an opened section's leftover grew to the page ceiling: 24
+   reported pages for a one-page allowance on the owner's draft. The walk takes
+   `no_continue`, the set of sections that may not hand leftovers to the back, and
+   a scoped preview names its subject there. The excess is cut and counted, which
+   is the only honest answer to "how full is this section": its allowance.
 8. **The preview answers three questions.** `mode: "today"` (window and seen
    state as authored), `mode: "fullest"` (both off, caps kept, real items only)
    and `mode: "sketch"` (both off, caps kept, items *copied and reworded* so an

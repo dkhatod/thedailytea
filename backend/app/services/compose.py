@@ -461,9 +461,12 @@ class ComposeService:
             type_spec=type_spec,
             timezone=timezone,
             # The reader's choice: a section past its allowance either cuts the
-            # extra stories or prints them at the back (ADR-0047).
+            # extra stories or prints them at the back (ADR-0047). A preview of
+            # one section names itself here, because its excess is not the
+            # question: it is cut where a compose would continue it (TASK-DK0181).
             overflow=layout.get("overflow") == "continue",
             allow_ceiling_loss=fullest or sketch,
+            no_continue=frozenset({subject}) if (fullest or sketch) and subject else frozenset(),
         )
         # A claim comes from selection, but only a placement may keep it
         # (ADR-0052). One extra solve offers each story a section shed for space
