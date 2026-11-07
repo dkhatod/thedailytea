@@ -1,7 +1,8 @@
 # ADR-0056: Release a duplicate cut that guarded nothing
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-11-08
+- **Accepted:** 2026-11-08
 - **Deciders:** Dhruv Khatod
 - **Related:** TASK-DK0171, ADR-0003, ADR-0045, ADR-0052, ADR-0054
 

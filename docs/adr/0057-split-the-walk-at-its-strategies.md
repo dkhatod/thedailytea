@@ -1,7 +1,8 @@
 # ADR-0057: Split the walk at its placement strategies
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-11-08
+- **Accepted:** 2026-11-08
 - **Deciders:** Dhruv Khatod
 - **Related:** TASK-DK0173, ADR-0018, ADR-0052, ADR-0054
 
