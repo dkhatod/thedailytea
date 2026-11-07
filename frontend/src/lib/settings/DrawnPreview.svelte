@@ -34,6 +34,12 @@
 		 * one page that already printed.
 		 */
 		focusPage?: string | null;
+		/**
+		 * Offered only when the draft drew nothing: a paper with no shape to judge
+		 * is the one paper sample type serves. The caller passes it for an empty
+		 * drawing alone, so invented type never sits beside a real story.
+		 */
+		onSketch?: (() => void) | null;
 		/** The block the outline has open, drawn as chosen. */
 		activeId?: string | null;
 		/** A block's own name, from the layout: "Lead story", "Brief". */
@@ -50,6 +56,7 @@
 		fill = [],
 		fullest = false,
 		focusPage = null,
+		onSketch = null,
 		activeId = null,
 		labelOf,
 		onselect,
@@ -252,6 +259,14 @@
 				{:else}
 					<p>Nothing to draw yet.</p>
 					<p class="small">Add a source, and the draft will have something to print.</p>
+					{#if onSketch}
+						<!-- The sketch stops at the paper's ceiling instead of being
+						     refused, so this action always answers with a drawing. -->
+						<button type="button" class="empty-sketch" onclick={onSketch} data-testid="sketch-empty">
+							See the shape with sample type
+						</button>
+						<p class="small">Sample type fills each allowance at its printed size. Nothing prints.</p>
+					{/if}
 				{/if}
 			</div>
 		{/if}

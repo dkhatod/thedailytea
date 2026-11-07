@@ -185,6 +185,7 @@ def refresh(
     type_spec: TypeSpec,
     timezone: tzinfo | None,
     overflow: bool,
+    allow_ceiling_loss: bool = False,
 ) -> LayoutPlan:
     """Read Contents again from the paper that will print (ADR-0045 §3).
 
@@ -226,6 +227,7 @@ def refresh(
             type_spec=type_spec,
             timezone=timezone,
             overflow=overflow,
+            allow_ceiling_loss=allow_ceiling_loss,
         )
     except EditionPageLimitError:
         return plan

@@ -43,6 +43,7 @@
 	import Autocomplete from './Autocomplete.svelte';
 	import FillFact from './FillFact.svelte';
 	import { createPreview, type PreviewState } from './preview';
+	import { pagesAsked, sketchNote } from './fill';
 	import { blockId, blockRects, type BlockRect } from './blocks';
 	import type { Edition } from '../layout/types';
 	import { placedPages } from '../layout/page';
@@ -521,6 +522,8 @@
 		mode: 'today',
 		edition: null,
 		fill: [],
+		pageCeiling: null,
+		ceilingCuts: 0,
 		ms: null,
 		message: null
 	});
@@ -534,7 +537,7 @@
 	 * study's staged drawing is not reproduced: a hand-drawn page next to a real
 	 * one invites the reader to trust the fake.
 	 */
-	let showing = $state<'today' | 'fullest' | 'printed'>('today');
+	let showing = $state<'today' | 'fullest' | 'sketch' | 'printed'>('today');
 	/**
 	 * The section whose room is drawn at full size, or null.
 	 *
@@ -544,6 +547,26 @@
 	 */
 	let fullestOf = $state<string | null>(null);
 	let printed = $state<Edition | null>(null);
+	/**
+	 * Whether the answer drew no stories at all.
+	 *
+	 * Read from the edition, not from the fill rows: an empty fill list is a
+	 * missing reading, and `[].every(...)` would call a paper with stories empty.
+	 */
+	const nothingDrawn = $derived(
+		preview.status === 'ready' &&
+			preview.edition !== null &&
+			placedPages(preview.edition).every((one) => one.items.length === 0)
+	);
+	/** What a sketch says when the shape needed more paper than the ceiling allows. */
+	const sketchOf = $derived(
+		showing === 'sketch' ? sketchNote(pagesAsked(preview.fill), preview.pageCeiling, preview.ceilingCuts) : null
+	);
+	function showSketch() {
+		fullestOf = null;
+		showing = 'sketch';
+		composer.show('sketch', draftLayout());
+	}
 	const fullestTitle = $derived(
 		sections.find((one) => one.key === fullestOf)?.title ?? null
 	);
@@ -1230,7 +1253,7 @@
 			<div class="seg" role="group" aria-label="What this page shows">
 				<button
 					type="button"
-					aria-pressed={showing === 'today' || showing === 'fullest'}
+					aria-pressed={showing !== 'printed'}
 					onclick={showToday}
 					data-testid="pane-draft">Today</button
 				>
@@ -1265,6 +1288,16 @@
 					>Back to what prints</button
 				>
 			</p>
+		{:else if showing === 'sketch'}
+			<p class="mode-note" data-testid="mode-note" data-mode="sketch">
+				<span
+					>{sketchOf ??
+						'Sample type, at the size each block would print. Nothing on these sheets is a story, and nothing here prints.'}</span
+				>
+				<button type="button" class="mode-back" onclick={showToday} data-testid="mode-back"
+					>Back to what prints</button
+				>
+			</p>
 		{/if}
 		{/snippet}
 		<DrawnPreview
@@ -1276,6 +1309,7 @@
 			fill={preview.fill}
 			fullest={showing === 'fullest'}
 			focusPage={showing === 'fullest' && fullestOf ? (pageOf.get(fullestOf) ?? null) : null}
+			onSketch={nothingDrawn ? showSketch : null}
 			activeId={selected?.id ?? null}
 			{labelOf}
 			onselect={chooseBlock}

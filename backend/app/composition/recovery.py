@@ -82,6 +82,7 @@ def recover(
     type_spec: TypeSpec,
     timezone: tzinfo | None,
     overflow: bool,
+    allow_ceiling_loss: bool = False,
 ) -> Revised:
     """Offer each story a section shed for space to the first later section.
 
@@ -144,6 +145,7 @@ def recover(
             type_spec=type_spec,
             timezone=timezone,
             overflow=overflow,
+            allow_ceiling_loss=allow_ceiling_loss,
         )
     except EditionPageLimitError:
         # The hand-back would push the paper past the ceiling. The paper keeps the

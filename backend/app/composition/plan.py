@@ -268,8 +268,18 @@ def _print_overflow(walk: Walk) -> Walk:
     return _print_quiet(walk)
 
 
-def _require_complete(plan: LayoutPlan) -> LayoutPlan:
-    """Reject ceiling losses only after the final candidate has been chosen."""
+def _require_complete(plan: LayoutPlan, *, allow_ceiling_loss: bool = False) -> LayoutPlan:
+    """Reject ceiling losses only after the final candidate has been chosen.
+
+    A paper that would print refuses, because a reader must never receive an
+    edition that quietly lost stories at the ceiling (ADR-0051). A *sketch* is
+    not that paper: it writes nothing, and the case it exists for is a shape
+    whose allowance is larger than any paper can hold. Refusing there refused the
+    reader the only view that answers their question, so a caller that draws a
+    shape may allow the loss and report it instead.
+    """
+    if allow_ceiling_loss:
+        return plan
     if any(
         cut.code == CUT_MOVED_FOR_SPACE
         and (cut.params.get("reason") == "ceiling" or cut.params.get("partial") is True)
@@ -288,6 +298,7 @@ def place(
     masthead: bool = True,
     timezone: tzinfo | None = None,
     overflow: bool = False,
+    allow_ceiling_loss: bool = False,
 ) -> LayoutPlan:
     """Lay a paper out for one explicit column-span assignment.
 
@@ -313,7 +324,7 @@ def place(
         inside_rows=inside_rows,
     )
     if not inside_rows or not _front_page_yielded(plan):
-        return _require_complete(plan)
+        return _require_complete(plan, allow_ceiling_loss=allow_ceiling_loss)
     roomy = _place_once(
         sections=sections,
         geometry=geometry,
@@ -324,7 +335,10 @@ def place(
         overflow=overflow,
         inside_rows=0,
     )
-    return _require_complete(roomy if len(roomy.placements) > len(plan.placements) else plan)
+    return _require_complete(
+        roomy if len(roomy.placements) > len(plan.placements) else plan,
+        allow_ceiling_loss=allow_ceiling_loss,
+    )
 
 
 def _place_once(
@@ -363,6 +377,7 @@ def solve(
     masthead: bool = True,
     timezone: tzinfo | None = None,
     overflow: bool = False,
+    allow_ceiling_loss: bool = False,
 ) -> LayoutPlan:
     """The best arrangement of the candidate set (docs/composer-design.md §5).
 
@@ -384,7 +399,7 @@ def solve(
         inside_rows=inside_rows,
     )
     if not inside_rows or not _front_page_yielded(plan):
-        return _require_complete(plan)
+        return _require_complete(plan, allow_ceiling_loss=allow_ceiling_loss)
     roomy = _solve_once(
         sections=sections,
         geometry=geometry,
@@ -394,7 +409,10 @@ def solve(
         overflow=overflow,
         inside_rows=0,
     )
-    return _require_complete(roomy if len(roomy.placements) > len(plan.placements) else plan)
+    return _require_complete(
+        roomy if len(roomy.placements) > len(plan.placements) else plan,
+        allow_ceiling_loss=allow_ceiling_loss,
+    )
 
 
 def _front_page_yielded(plan: LayoutPlan) -> bool:

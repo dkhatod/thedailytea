@@ -74,6 +74,13 @@ export interface PreviewState {
 	edition: Edition | null;
 	/** The fill reading that came with it, per section. */
 	fill: SectionFill[];
+	/**
+	 * The paper's page ceiling, and how many stories a shape had to leave off its
+	 * last page. A sketch stops there instead of being refused: the answer to
+	 * "how full could this be" may honestly be "fuller than the paper".
+	 */
+	pageCeiling: number | null;
+	ceilingCuts: number;
 	/** How long the last compose took, in milliseconds. */
 	ms: number | null;
 	/** Why the last request failed, or why the drawing is old. */
@@ -145,12 +152,17 @@ export function createPreview(options: PreviewOptions): Preview {
 	 * a page the reader has just seen, and the two modes are two different
 	 * questions about the same draft, so both are kept.
 	 */
-	const drawings = new Map<string, { edition: Edition; fill: SectionFill[]; ms: number }>();
+	const drawings = new Map<
+		string,
+		{ edition: Edition; fill: SectionFill[]; ceilingCuts: number; pageCeiling: number | null; ms: number }
+	>();
 	let state: PreviewState = {
 		status: 'idle',
 		mode: 'today',
 		edition: null,
 		fill: [],
+		pageCeiling: null,
+		ceilingCuts: 0,
 		ms: null,
 		message: null
 	};
@@ -176,6 +188,8 @@ export function createPreview(options: PreviewOptions): Preview {
 			mode,
 			edition: known.edition,
 			fill: known.fill,
+			pageCeiling: known.pageCeiling,
+			ceilingCuts: known.ceilingCuts,
 			ms: known.ms,
 			message: null
 		});
@@ -215,12 +229,17 @@ export function createPreview(options: PreviewOptions): Preview {
 			timezone: options.timezone
 		});
 		const fill = fillOf(answer.detail);
-		drawings.set(key, { edition, fill, ms });
+		const detail = answer.detail as { page_ceiling?: unknown; ceiling_cuts?: unknown };
+		const pageCeiling = typeof detail.page_ceiling === 'number' ? detail.page_ceiling : null;
+		const ceilingCuts = typeof detail.ceiling_cuts === 'number' ? detail.ceiling_cuts : 0;
+		drawings.set(key, { edition, fill, ceilingCuts, pageCeiling, ms });
 		publish({
 			status: ms > budget ? 'slow' : 'ready',
 			mode,
 			edition,
 			fill,
+			pageCeiling,
+			ceilingCuts,
 			ms,
 			message: null
 		});

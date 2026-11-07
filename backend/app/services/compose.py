@@ -53,7 +53,7 @@ from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.arrange import reason
+from app.composition.arrange import CUT_MOVED_FOR_SPACE, reason
 from app.composition.contents import fill, refresh, reserve
 from app.composition.layout import (
     LayoutPlan,
@@ -118,6 +118,10 @@ class Composed:
     window_cuts: int
     seen_cuts: int
     page_count: int
+    # Stories a sketch had to leave off the paper's last page. A real compose
+    # refuses this (`EditionPageLimitError`); a shape reports it, because the
+    # answer to "how full could this be" may honestly be "fuller than the paper".
+    ceiling_cuts: int
     geometry: Mapping[str, object]
     type_spec: Mapping[str, object]
     # Per section: the pages it may spend, the pages it spent, what it placed and
@@ -404,6 +408,7 @@ class ComposeService:
             # The reader's choice: a section past its allowance either cuts the
             # extra stories or prints them at the back (ADR-0047).
             overflow=layout.get("overflow") == "continue",
+            allow_ceiling_loss=sketch,
         )
         # A claim comes from selection, but only a placement may keep it
         # (ADR-0052). One extra solve offers each story a section shed for space
@@ -422,6 +427,7 @@ class ComposeService:
             type_spec=type_spec,
             timezone=timezone,
             overflow=layout.get("overflow") == "continue",
+            allow_ceiling_loss=sketch,
         )
         plan, cut_rows, layout_sections = (
             recovered.plan,
@@ -445,6 +451,7 @@ class ComposeService:
             type_spec=type_spec,
             timezone=timezone,
             overflow=layout.get("overflow") == "continue",
+            allow_ceiling_loss=sketch,
         )
         plan, cut_rows, layout_sections = (
             released.plan,
@@ -467,6 +474,7 @@ class ComposeService:
             type_spec=type_spec,
             timezone=timezone,
             overflow=layout.get("overflow") == "continue",
+            allow_ceiling_loss=sketch,
         )
         printed_versions = {placement.item_version_id for placement in plan.placements}
         positions: dict[str, int] = {}
@@ -597,6 +605,12 @@ class ComposeService:
             # masthead and the honest empty line are still an edition. The
             # `editions_page_count_positive` CHECK says the same thing.
             page_count=max(1, plan.page_count),
+            ceiling_cuts=sum(
+                1
+                for cut in plan.cuts
+                if cut.code == CUT_MOVED_FOR_SPACE
+                and (cut.params.get("reason") == "ceiling" or cut.params.get("partial") is True)
+            ),
             geometry=geometry.to_json(),
             type_spec=type_spec.to_json(),
         )

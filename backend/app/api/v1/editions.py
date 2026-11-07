@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
 from app.composition.facets import facets_of
+from app.composition.page_bounds import EDITION_PAGES_MAX
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.schemas.editions import (
@@ -280,6 +281,8 @@ async def post_edition_preview(
         ms=ms,
         mode=mode,
         fill=cast("list[SectionFill]", composed.fill),
+        page_ceiling=EDITION_PAGES_MAX,
+        ceiling_cuts=composed.ceiling_cuts,
     )
     # A preview is not addressable and must not sit in a cache.
     return JSONResponse(body.model_dump(mode="json"), headers={"Cache-Control": "no-store"})

@@ -30,6 +30,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.composition.page_bounds import EDITION_PAGES_MAX
 from app.db import Database
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.support import app_settings, make_user
@@ -331,3 +332,83 @@ async def test_the_fill_names_the_letter_each_section_starts_on(
         row["page"] for row in composed.item_rows if row["section_key"] == "front"
     }
     assert front["starts_on"] in pages
+
+
+def _overfull_layout() -> dict:
+    """A section that asks for more pages than any paper can hold.
+
+    The ceiling is 24 pages; this allowance is 30. A story look takes a tall
+    block, so the 120 stories a sketch invents (SKETCH_TARGET) are enough to
+    reach the ceiling, exactly as a reader's own full allowance would.
+    """
+    layout = _layout()
+    layout["sections"][1]["pages"] = 30
+    layout["sections"][1]["blocks"] = [{"key": "shelf", "look": "story", "max": 400}]
+    return layout
+
+
+async def test_a_sketch_stops_at_the_ceiling_instead_of_being_refused(
+    session: AsyncSession,
+) -> None:
+    """The case that made the sketch unusable (TASK-DK0180).
+
+    A sketch invents enough supply to fill every allowance, so a paper whose
+    allowances add up past the page ceiling always lost content at the ceiling —
+    and `_require_complete` refused the whole drawing with `edition_page_limit`.
+    The reader was told to reduce their stories on the one screen that exists
+    because their stories cannot fill the allowance.
+
+    A shape writes nothing, so it may stop at the ceiling and say so. The paper
+    that prints still refuses (ADR-0051): `allow_ceiling_loss` is set by the
+    caller, and only the preview sets it.
+    """
+    from app.services.compose import ComposeService
+
+    profile, user, sources = await _paper(session)
+    for index in range(6):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=sources["shelf"],
+            external_id=f"book-{index}",
+            title=f"Book {index}",
+            url=f"https://books.example/over-{index}",
+            published_at=NOW - timedelta(hours=index + 1),
+            payload={"body": [{"kind": "paragraph", "text": "Body text. " * 60}]},
+        )
+
+    composed = await ComposeService(session).plan(
+        profile,
+        now=NOW,
+        trigger="preview",
+        layout=_overfull_layout(),
+        fullest=True,
+        sketch=True,
+    )
+
+    # It drew a paper rather than raising, it filled the paper to its last page,
+    # and it says how many stories the last page could not take. Before this
+    # change the same paper raised `edition_page_limit` and drew nothing.
+    assert composed.page_count == EDITION_PAGES_MAX
+    assert composed.ceiling_cuts > 0
+
+
+def test_a_paper_that_prints_still_refuses_a_ceiling_loss() -> None:
+    """ADR-0051 is not weakened: the tolerance is the caller's to give.
+
+    A shape may stop at the ceiling because it writes nothing. An edition may
+    not, because a reader would never learn which stories vanished, so the
+    default stays a refusal and only the preview sets the flag.
+    """
+    from app.composition.arrange import Cut, LayoutPlan
+    from app.composition.errors import EditionPageLimitError
+    from app.composition.plan import _require_complete
+
+    ceiling_cut = Cut(
+        item_version_id=uuid.uuid4(), code="cut_moved_for_space", params={"reason": "ceiling"}
+    )
+    plan = LayoutPlan(page_count=EDITION_PAGES_MAX, cuts=(ceiling_cut,))
+    with pytest.raises(EditionPageLimitError):
+        _require_complete(plan)
+    # The same plan, given a tolerance, is returned as it stands.
+    assert _require_complete(plan, allow_ceiling_loss=True) is plan

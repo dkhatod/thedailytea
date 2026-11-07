@@ -62,6 +62,7 @@ def release_duplicates(
     type_spec: TypeSpec,
     timezone: tzinfo | None,
     overflow: bool,
+    allow_ceiling_loss: bool = False,
 ) -> Revised:
     """Release duplicate cuts whose URL the paper prints nowhere, once."""
     by_key = {section.key: section for section in sections}
@@ -102,6 +103,7 @@ def release_duplicates(
             type_spec=type_spec,
             timezone=timezone,
             overflow=overflow,
+            allow_ceiling_loss=allow_ceiling_loss,
         )
     except EditionPageLimitError:
         # The paper is already at the ceiling. A story it cannot afford is not

@@ -51,3 +51,34 @@ export function fillLine(row: SectionFill, mode: PreviewMode, cap: number | null
 	}
 	return line;
 }
+
+/**
+ * What a sketch says about the paper it could not fit.
+ *
+ * A shape may ask for more pages than any paper holds — that is the answer to
+ * "how full could this be", not an error. It stops at the ceiling and says so:
+ * how many pages it asked for, how many the paper prints, and how many stories
+ * the last page could not take. Sentence-shaped because the numbers alone (a
+ * section reading "30 of 24 pages") invite the reader to think they misread.
+ */
+export function sketchNote(
+	asked: number,
+	pageCeiling: number | null,
+	ceilingCuts: number
+): string | null {
+	if (pageCeiling === null || ceilingCuts === 0) return null;
+	const pages = `${asked} page${asked === 1 ? '' : 's'}`;
+	const held = `${pageCeiling} page${pageCeiling === 1 ? '' : 's'}`;
+	const lost = `${ceilingCuts} ${ceilingCuts === 1 ? 'story' : 'stories'}`;
+	return `Your sections ask for ${pages}; the paper holds ${held}. The drawing stops at the last page and leaves ${lost} off — lower a section's length to see it whole.`;
+}
+
+/** The pages the sections asked for, from the fill reading: `null` is "as needed". */
+export function pagesAsked(fill: readonly SectionFill[]): number {
+	let total = 0;
+	for (const row of fill) {
+		if (row.allowance === null) return 0;
+		total += row.allowance;
+	}
+	return total;
+}

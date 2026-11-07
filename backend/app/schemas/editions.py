@@ -199,9 +199,15 @@ class EditionPreviewResponse(EditionDetailResponse):
 
     ms: int
     # Which question this preview answered: `today` (window and seen set as
-    # authored) or `fullest` (both off, every cap kept, real items only).
+    # authored), `fullest` (both off, every cap kept, real items only) or
+    # `sketch` (the allowance met with sample type).
     mode: str = "today"
     fill: list[SectionFill] = Field(default_factory=list)
+    # A shape that needs more paper than any paper holds stops at the ceiling
+    # instead of being refused: the drawing is honest, and `ceiling_cuts` says
+    # how many stories the last page could not take.
+    page_ceiling: int
+    ceiling_cuts: int = 0
 
 
 class EditionCutEntry(BaseModel):

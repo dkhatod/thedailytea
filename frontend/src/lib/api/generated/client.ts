@@ -1312,6 +1312,13 @@ export interface components {
             mode: string;
             /** Fill */
             fill?: components["schemas"]["SectionFill"][];
+            /** Page Ceiling */
+            page_ceiling: number;
+            /**
+             * Ceiling Cuts
+             * @default 0
+             */
+            ceiling_cuts: number;
         };
         /**
          * FacetArt

@@ -5061,6 +5061,15 @@
             },
             "type": "array",
             "title": "Fill"
+          },
+          "page_ceiling": {
+            "type": "integer",
+            "title": "Page Ceiling"
+          },
+          "ceiling_cuts": {
+            "type": "integer",
+            "title": "Ceiling Cuts",
+            "default": 0
           }
         },
         "type": "object",
@@ -5075,7 +5084,8 @@
           "cut_window_count",
           "cut_seen_count",
           "items",
-          "ms"
+          "ms",
+          "page_ceiling"
         ],
         "title": "EditionPreviewResponse",
         "description": "An edition the composer has drawn but not written.\n\nThe same shape as a stored edition, so the reader's own components draw it.\n`id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the\nplan took, so the page can decide whether a preview is affordable."

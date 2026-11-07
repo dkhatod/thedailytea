@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { blockCap, fillLine } from './fill';
+import { blockCap, fillLine, pagesAsked, sketchNote } from './fill';
 import type { SectionFill } from './preview';
 
 function row(over: Partial<SectionFill> = {}): SectionFill {
@@ -76,4 +76,22 @@ describe('fillLine', () => {
 		).not.toContain('starts');
 	});
 
+	it('says how much paper a shape asked for, and what it left off', () => {
+		// The sketch stops at the ceiling instead of failing. The numbers alone
+		// ("30 of 24 pages") read as a misprint, so the sentence carries them.
+		expect(sketchNote(30, 24, 26)).toContain('ask for 30 pages');
+		expect(sketchNote(30, 24, 26)).toContain('the paper holds 24 pages');
+		expect(sketchNote(30, 24, 26)).toContain('leaves 26 stories off');
+		expect(sketchNote(4, 24, 1)).toContain('leaves 1 story off');
+		// A shape that fits says nothing: there is no shortfall to explain.
+		expect(sketchNote(4, 24, 0)).toBeNull();
+		// An older API does not send the ceiling, so there is nothing to claim.
+		expect(sketchNote(4, null, 3)).toBeNull();
+	});
+
+	it('counts the pages the sections asked for, and admits "as needed"', () => {
+		expect(pagesAsked([row({ allowance: 4 }), row({ sectionKey: 'front', allowance: 2 })])).toBe(6);
+		// "As needed" has no number to add, so the total would be a guess.
+		expect(pagesAsked([row({ allowance: 4 }), row({ allowance: null })])).toBe(0);
+	});
 });
