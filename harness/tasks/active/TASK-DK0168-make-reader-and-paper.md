@@ -134,6 +134,12 @@ Start only the independent SourceManager step now. The remaining steps wait unti
 - kind: command_ran
   command: cd frontend && npx playwright test tests/source-action-state.e2e.ts --workers=1
   result: pass (2 tests)
+- kind: command_ran
+  command: make verify-full
+  result: failed at Pyrefly on three errors in the unrelated untracked backend/tests/test_archive_compose.py; frontend gate steps did not run
+- kind: command_ran
+  command: make verify-full
+  result: pass (1225 fast and 492 slow backend tests, 1157 frontend unit tests, 468 browser tests; Docker boot skipped locally). Concurrent worktree changes continued during the run.
 - kind: criterion_met
   criterion: A source can have only one pending fetch or removal; different sources remain independent.
   evidence: frontend/tests/source-action-state.e2e.ts
@@ -143,7 +149,7 @@ Start only the independent SourceManager step now. The remaining steps wait unti
 
 ## Terminal Status
 - **Current state:** IN_PROGRESS — SourceManager step implemented and independently tested; remaining work is blocked.
-- **Next action:** resume the remaining task after its blockers are resolved; run the full gate before review.
+- **Next action:** resume the remaining task after its blockers are resolved; rerun the full gate on the final revision before review.
 - **PR:**
 - **Merge commit:**
 
