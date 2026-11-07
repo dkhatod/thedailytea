@@ -40,6 +40,12 @@
 		 * drawing alone, so invented type never sits beside a real story.
 		 */
 		onSketch?: (() => void) | null;
+		/**
+		 * Why the draft drew nothing, in the reader's terms. A paper with sources
+		 * that are quiet is not a paper with no sources, and telling it to add one
+		 * sends the reader to fix the wrong thing.
+		 */
+		emptyHint?: string | null;
 		/** The block the outline has open, drawn as chosen. */
 		activeId?: string | null;
 		/** A block's own name, from the layout: "Lead story", "Brief". */
@@ -57,6 +63,7 @@
 		fullest = false,
 		focusPage = null,
 		onSketch = null,
+		emptyHint = null,
 		activeId = null,
 		labelOf,
 		onselect,
@@ -267,7 +274,9 @@
 					<p class="small">The page appears here, at the size it will print.</p>
 				{:else}
 					<p>Nothing to draw yet.</p>
-					<p class="small">Add a source, and the draft will have something to print.</p>
+					<p class="small"
+						>{emptyHint ?? 'Add a source, and the draft will have something to print.'}</p
+					>
 					{#if onSketch}
 						<!-- The sketch stops at the paper's ceiling instead of being
 						     refused, so this action always answers with a drawing. -->

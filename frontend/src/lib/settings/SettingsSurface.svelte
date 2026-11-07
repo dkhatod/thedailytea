@@ -565,6 +565,8 @@
 			preview.edition !== null &&
 			placedPages(preview.edition).every((one) => one.items.length === 0)
 	);
+	/** Whether the paper has any sources at all, from the page's own coverage read. */
+	const hasSources = $derived((coverage?.total ?? 0) > 0);
 	/** The draft's page total against the paper's ceiling, or null when it fits. */
 	const ceilingNote = $derived(
 		ceilingShortfall(pagesAsked(preview.fill), preview.pageCeiling)
@@ -1347,6 +1349,9 @@
 			fullest={showing === 'fullest'}
 			focusPage={framedPage}
 			onSketch={nothingDrawn ? showSketch : null}
+			emptyHint={hasSources
+				? 'Your sources carry nothing in this window. Widen a section’s look-back, or sketch the shape with sample type.'
+				: null}
 			activeId={selected?.id ?? null}
 			{labelOf}
 			onselect={chooseBlock}

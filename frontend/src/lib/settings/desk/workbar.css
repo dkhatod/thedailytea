@@ -688,9 +688,19 @@ html[data-js] .settings-sheet .page-panel:not([data-open]) {
 	}
 }
 
+/* Tablet: the sections rail and the proof share the top row, and the editor
+   takes the width beneath them. Every area is named on purpose — an item with an
+   explicit column but no row is placed *before* the auto-placed ones, so the
+   folio used to take row 1 column 2 and push the outline below the fold. */
 @media (width>=900px) and (width<=1199px) {
+	.settings-sheet .draft {
+		grid-area: 1 / 1;
+	}
+	.settings-sheet .drawing {
+		grid-area: 1 / 2;
+	}
 	.settings-sheet .folio {
-		grid-column: 2;
+		grid-area: 2 / 1 / 3 / 3;
 	}
 }
 

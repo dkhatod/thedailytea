@@ -46,7 +46,7 @@
 			>
 		{:else}
 			<button type="button" class="fill-action" onclick={onsee} data-testid="fill-see">
-				{short ? 'See how full it could be' : 'See it at full size'}
+				{short || fill?.quiet ? 'See how full it could be' : 'See it at full size'}
 			</button>
 		{/if}
 	</div>
