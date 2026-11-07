@@ -99,7 +99,13 @@ class FailedPaperJob(TypedDict):
 
 
 async def recent_failed_paper_jobs(
-    session: AsyncSession, *, user_id: uuid.UUID, limit: int
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    limit: int,
+    profile_id: uuid.UUID | None = None,
+    unresolved: bool = False,
+    error_code: str | None = None,
 ) -> list[FailedPaperJob]:
     """Return only this user's failed compose jobs for papers they still own."""
     rows = await session.execute(
@@ -108,9 +114,22 @@ async def recent_failed_paper_jobs(
             " j.last_error AS error, j.updated_at"
             " FROM jobs j JOIN profiles p ON p.id::text = j.payload->>'profile_id'"
             " AND p.user_id = :u WHERE j.user_id = :u AND j.kind = 'compose'"
-            " AND j.state IN ('failed', 'dead') ORDER BY j.updated_at DESC, j.id DESC LIMIT :limit"
+            " AND j.state IN ('failed', 'dead')"
+            " AND (CAST(:profile_id AS uuid) IS NULL OR p.id = CAST(:profile_id AS uuid))"
+            " AND (CAST(:error_code AS text) IS NULL OR j.last_error = CAST(:error_code AS text))"
+            " AND (NOT :unresolved OR NOT EXISTS ("
+            " SELECT 1 FROM jobs s WHERE s.user_id = :u AND s.kind = 'compose'"
+            " AND s.payload->>'profile_id' = p.id::text AND s.state = 'succeeded'"
+            " AND (s.updated_at, s.id) > (j.updated_at, j.id)))"
+            " ORDER BY j.updated_at DESC, j.id DESC LIMIT :limit"
         ),
-        {"u": user_id, "limit": limit},
+        {
+            "u": user_id,
+            "limit": limit,
+            "profile_id": profile_id,
+            "unresolved": unresolved,
+            "error_code": error_code,
+        },
     )
     return [
         FailedPaperJob(
@@ -118,7 +137,8 @@ async def recent_failed_paper_jobs(
             profile_id=row["profile_id"],
             status=row["status"],
             error=row["error"]
-            if row["error"] in {"compose_failed", "bad_payload", "stale_running"}
+            if row["error"]
+            in {"compose_failed", "bad_payload", "stale_running", "edition_page_limit"}
             else None,
             updated_at=row["updated_at"],
         )

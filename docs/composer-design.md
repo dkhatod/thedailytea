@@ -14,9 +14,9 @@
 > **Amended by the page contract.** `docs/page-contract.md` is the enforced
 > statement of a page, and it overrides this document where they differ:
 > - §5.1 (the grid): no section band on page 1; margins 18/16/10/16 mm.
-> - §5 constraint 1 and §9: the paper *does* grow to fit the content. A
->   section's declared `pages` is a floor, and the paper's ceiling is
->   `EDITION_PAGES_MAX = 24` (ADR-0019).
+> - §5 constraint 1 and §9: a section's declared `pages` is a budget for
+>   starting reading units (ADR-0033). Story continuations may exceed it;
+>   the paper's internal ceiling is `EDITION_PAGES_MAX = 24` (ADR-0051).
 > - §5 constraint 5 and §11: a picture may crop to its declared box
 >   (`object-cover`); it is never distorted. Pictures print by size class
 >   (ADR-0021).
@@ -253,13 +253,10 @@ page that cannot be computed twice is not a page.
   one page each, and at the section's own column offset for their first part and
   the full width after. A story that continues must never take the band a rail
   beside it still needs: that is what puts a lead and its rail on the same page.
-- **Sections are independent, sheets are not.** Each section owns its *selection*
-  and its page budget, so the best arrangement of one section depends on no other
-  section's content. But a sheet is a sheet: when a section ends a page short, the
-  next section starts below it rather than opening a fresh page above a hole
-  (ADR-0018). A section that starts mid-sheet keeps the sheet's letter, prints a
-  two-row department label, and does not spend its own page budget on the space it
-  borrows. The masthead is still the single cross-section fact.
+- **Sections open on fresh sheets.** Each non-empty section owns its selection
+  and page budget and starts on a fresh sheet (ADR-0051). A quiet section spends
+  no sheet. Sparse section sharing is a later design; the masthead remains on
+  the first printed page.
 - **The sheet is carried, not rebuilt (ADR-0032).** Arrangement is solved section
   by section, on the sheet the previous section's winner left. A candidate is laid
   out exactly as it would print, scored on *that* sheet, and thrown away if it
@@ -356,19 +353,14 @@ A story that does not fit its block splits. Its first part stays; the rest
 continues. Splits fall on block boundaries (a paragraph, a list item), never
 mid-sentence.
 
-**Destination order.**
-
-1. The first later section whose selection rule also accepts the item.
-2. Otherwise, one **appended continuation page** inside the claiming section.
-
 **Rules.**
 
-- A section appends as many continuation pages as the story needs; the paper's
-  ceiling is `EDITION_PAGES_MAX = 24`, and only there is a story cut
-  (ADR-0019).
+- A story continues within its claiming section before the next section opens.
+  It may use more pages than the section's target (ADR-0051).
+- If the internal `EDITION_PAGES_MAX = 24` ceiling prevents it from finishing,
+  composition fails with `edition_page_limit`; no partial edition is returned
+  or stored.
 - Declared pages are never removed or reordered.
-- A tail that lands nowhere means the item is not chosen: `cut_no_jump_home`,
-  visible on the Left out page.
 - The jump line is generated from the placement: `continues_on_page` and
   `continued_from_page` are written at pagination, so the printed line cannot
   drift from where the tail actually is.
@@ -384,32 +376,21 @@ Quiet is therefore reported on screen instead, in the section's own `empty`
 copy (`EditionDetailResponse.quiet_sections`; TASK-DK0102), so quiet never looks
 like broken.
 
-The paper is finite: `EDITION_PAGES_MAX = 24` (ADR-0019, restated by ADR-0032).
-When an item finds no page, it is **cut for space, and the cut says which**:
-
-1. A story that does not fit keeps the parts that print and continues onto the
-   next page of its section. A tail that stops at the paper's ceiling keeps its
-   printed parts and is marked `display.truncated`, so the page prints the foot
-   line. Its cut is recorded with `params.partial = true`; it is not on the Left
-   out page, because it printed.
-2. An item with no placement at all is `cut_moved_for_space`, with `params.block`
-   and `params.reason`: `"budget"` when its section has spent its pages,
-   `"ceiling"` when the paper is full, `"front_page"` when it cannot start under
-   the nameplate. The item stays unseen, so a later edition may print it.
-3. One indivisible body block taller than a whole page is `cut_unplaceable`
-   (ADR-0016); no page could hold it.
+The internal page ceiling is `EDITION_PAGES_MAX = 24`. If it prevents a
+selected item or story tail from printing, the whole composition fails with
+`edition_page_limit` (ADR-0051). The preview explains the limit; a failed job
+stores the code and leaves prior editions unchanged. Budget cuts remain distinct
+and keep their existing `cut_moved_for_space` reason. An indivisible body block
+or entry taller than a whole page is `cut_unplaceable` (ADR-0016). Historical
+editions may still contain their original partial placements.
 
 ### The section's budget
 
 `pages` is a budget the section honours, not a label (ADR-0033). A section may
 **start new reading units on that many pages**; the rest of it is cut for space.
-Two pages do not count, and neither is the section's to spend:
-
-- a page it only shares with the section above (ADR-0018), because it borrows
-  rather than spends;
-- a page a story continues onto (ADR-0019), because the story finishes inside the
-  paper and its ink is the story's, not the section's greed. A long lead keeps its
-  continuation pages and the briefs beside it still print.
+A page a story continues onto does not count against that budget (ADR-0019):
+the story finishes inside the section, and a long lead keeps its continuation
+pages while the briefs beside it still print.
 
 What gives way is the weakest item, and the layout already says which that is:
 **order is the only priority lever**. The last block sheds before the first, and

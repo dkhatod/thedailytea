@@ -72,11 +72,9 @@ opens its own page *later* in the paper spends 2 of that page's rows on its band
    all 12 columns. The page a story lands on is the story's alone; a narrower
    continuation would wrap two words a line beside a floated cut.
 2. A story continues, at full width, for as many pages as it needs: **a section
-   finishes its stories** (ADR-0019). The only bound is the edition's page
-   ceiling (§4). A part cut there carries the **foot line** — *"The rest of
-   this story is in your reader"*, charged as `FOOT_ROWS = 2` rows (the line and
-   the clearance above it, which is what the browser draws). A healthy paper
-   never prints it: the story ends because its text ends.
+   finishes its stories** (ADR-0019). If the edition's page ceiling (§4)
+   prevents completion, composition fails rather than printing a partial story
+   (ADR-0051). Historical editions may still carry a truncation foot line.
 3. A **brief** and a **pointer** never continue. They are atomic: one
    placement, one page.
 4. A page that opens nothing is a **continuation page**, and it is how a story
@@ -90,18 +88,15 @@ opens its own page *later* in the paper spends 2 of that page's rows on its band
 *Violation codes: `continuation_width`, `continuation_pages`, `brief_parts`,
 `story_parts`.*
 
-## 4. Page budget: a floor and a ceiling
+## 4. Page budget and ceiling
 
-A section's declared `pages` is a **floor, not a ceiling** (ADR-0019). The
-composer grows the section until every story it holds has finished.
+A section's declared `pages` is a budget for starting reading units
+(ADR-0033). It is not a licence to stop an already-started story: the composer
+finishes that story inside the section, even if it needs more pages.
 
-- A section declaring one page prints one page, or six, if that is what its
-  lead needs. The number is a promise about the *minimum* length of the paper,
-  not a licence to stop a story mid-sentence.
-- The **edition** is finite: `EDITION_PAGES_MAX = 24`. Only at that ceiling is
-  a story cut, and only there does the foot line print. The ceiling is a safety
-  valve against a corrupt or enormous item; a real edition reaches it by having
-  24 pages of content.
+- The edition's internal ceiling is `EDITION_PAGES_MAX = 24`. When it prevents
+  a selected item or story tail from printing, composition fails with
+  `edition_page_limit`; it does not store a partial edition (ADR-0051).
 - A dynamic section (`pages` absent, only the last section may) keeps its
   meaning: as many pages as the content fills.
 - An item that does not fit at all is not silently dropped: it is cut with
@@ -225,9 +220,9 @@ one-third-column floated cuts) because its rows were charged that way.
 
 ## 7. Furniture and the foot
 
-Furniture is everything on the page that is not a reading unit: the nameplate,
-the section band, a shared-sheet department label, a panel header and foot, the
-running head, the foot rule.
+Furniture includes the nameplate, section band, running head and foot rule.
+For the head-row check, printed quiet-section notices and media-grid headers
+count as content, not empty space (ADR-0051).
 
 1. **The nameplate** is the paper's, not a section's: page 1 only, at most
    `NAMEPLATE_ROWS_MAX = 6` rows.
@@ -238,8 +233,8 @@ running head, the foot rule.
 2. **Every other furniture block** on a page comes out of
    `FURNITURE_ROWS_MAX = 3` rows: a section band is 2 rows (a letter and the
    department name in label type, plus a rule — **no 64 px display letter**), a
-   shared-sheet label is 2, a brief block's opening label ("In Brief") is 2,
-   and a panel header and foot are 3. The paper's first
+   a brief block's opening label ("In Brief") is 2. A media-grid header is
+   printed content for the head-row check. The paper's first
    page has no band: the nameplate already names the paper and the lead's kicker
    names the department, so a band there would spend two rows of the front page
    on a fact the reader has twice. A brief group names itself above its first
@@ -248,10 +243,9 @@ running head, the foot rule.
    replaces that heading only when the brief itself opens the section.
    The label is stored on the placement's `display.label`, in the two
    charged rows above the first entry, in the block's own columns.
-   Furnishing a page must never put its first placement past the budget: a
-   section band and a brief label are not charged on the same band, and a
-   section may start below another on a shared sheet only when that page's first
-   band is already inside the allowance (ADR-0032).
+   The first printed content must begin within the furniture budget. A section
+   band and a brief label are not charged on the same band. Non-empty sections
+   currently start on fresh sheets (ADR-0051).
 3. **The running head and the foot rule cost no grid row**: they print in the
    top and bottom margins.
 4. **The foot.** A page that is not the paper's last ends within

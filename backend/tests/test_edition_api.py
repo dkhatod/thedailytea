@@ -183,6 +183,44 @@ async def test_recent_failed_jobs_are_bounded_and_scoped(
     assert (await client.get("/v1/jobs/failures")).status_code == 401
 
 
+async def test_unresolved_page_limit_failures_are_scoped_and_clear_after_success(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    from app.services.jobs import enqueue_compose
+
+    user = await make_user(session)
+    other = await make_user(session)
+    profile = await seed_profile(session, user_id=user)
+    foreign_profile = await seed_profile(session, user_id=other)
+    own = await enqueue_compose(session, user_id=user, profile_id=profile, slot="limit", now=NOW)
+    foreign = await enqueue_compose(
+        session, user_id=other, profile_id=foreign_profile, slot="foreign", now=NOW
+    )
+    await session.execute(
+        text(
+            "UPDATE jobs SET state='failed', last_error='edition_page_limit' WHERE id IN (:a, :b)"
+        ),
+        {"a": own, "b": foreign},
+    )
+    await session.commit()
+    await _auth_cookie(client, session, user)
+    query = f"?profile_id={profile}&unresolved=true&error_code=edition_page_limit"
+    result = await client.get(f"/v1/jobs/failures{query}")
+    assert result.status_code == 200
+    assert [item["id"] for item in result.json()["items"]] == [own]
+    foreign_result = await client.get(
+        f"/v1/jobs/failures?profile_id={foreign_profile}&unresolved=true&error_code=edition_page_limit"
+    )
+    assert foreign_result.status_code == 404
+
+    success = await enqueue_compose(
+        session, user_id=user, profile_id=profile, slot="success", now=NOW
+    )
+    await session.execute(text("UPDATE jobs SET state='succeeded' WHERE id=:id"), {"id": success})
+    await session.commit()
+    assert (await client.get(f"/v1/jobs/failures{query}")).json()["items"] == []
+
+
 async def test_get_job_returns_status_for_its_owner(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

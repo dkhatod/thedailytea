@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import SourceManager from '../../lib/paper/SourceManager.svelte';
 	import { readerPath } from '../../lib/paper/routes';
+	import { pageLimitMessage } from '../../lib/paper/composeErrors';
 	import type { PaperOverview } from '../../lib/paper/types';
 
 	/**
@@ -58,9 +59,11 @@
 					{#if working}
 						<p role="status">Fetching your sources and composing. This page updates by itself.</p>
 					{:else if jobFailed}
-						<p role="alert" class="err">Your paper could not be composed. Try again.</p>
+						<p role="alert" class="err">{pageLimitMessage(data.job?.error) ?? 'Your paper could not be composed. Try again.'}</p>
 					{:else if generateError}
 						<p role="alert" class="err">{generateError.message}</p>
+					{:else if data.pageLimitFailure}
+						<p role="alert" class="err">{pageLimitMessage('edition_page_limit')}</p>
 					{/if}
 				</form>
 			{/if}

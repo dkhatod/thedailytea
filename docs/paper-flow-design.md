@@ -4,6 +4,11 @@
 > cross-references survive a shared sheet, what overflow does, and the two
 > questions the settings preview answers. ADR-0047 records the decision.
 >
+> **Amended by ADR-0051:** non-empty sections start on fresh sheets, not shared
+> sheets. A ceiling that prevents complete placement fails the composition
+> rather than returning partial pages. Quiet notices remain printed and count
+> as content in the page check. Sparse sharing is a later design.
+>
 > **Corrected 2026-11-02, after reading the composer.** This design first
 > assumed a section's pages were a *reservation* that had to be removed. They
 > never were: `_over_budget` counts pages a section starts a unit on,

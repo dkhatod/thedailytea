@@ -426,9 +426,7 @@ def _place_tile(
     fallback = (3, 2) if block.media == "video" else (1, 1)
     aspect = tile_aspects([one.art for one in facets], fallback)
     picture_rows_needed = picture_rows(width, aspect, walk.leading)
-    caption_px = max(
-        (tile_caption_px(one, width, walk.spec) for one in facets), default=0
-    )
+    caption_px = max((tile_caption_px(one, width, walk.spec) for one in facets), default=0)
     caption_rows = -(-(caption_px + TILE_CAPTION_GAP_PX) // walk.leading)
     tile_rows = picture_rows_needed + caption_rows
 
@@ -531,9 +529,7 @@ def _place_entries(
         )
     facets = [item.facets or Facets(title=item.title or "") for item in items]
     labels = agenda_day_labels(facets, walk.timezone) if look == "agenda" else ()
-    rows = entry_rows(
-        look, facets, span, walk.geometry, walk.spec, timezone=walk.timezone
-    )
+    rows = entry_rows(look, facets, span, walk.geometry, walk.spec, timezone=walk.timezone)
     budget = _budget_of(walk, block)
     spent = 0
     index = 0
@@ -558,10 +554,9 @@ def _place_entries(
             # Cut it and carry on: looping for a new page would never end.
             walk.cut(
                 items[index],
-                CUT_MOVED_FOR_SPACE,
+                CUT_UNPLACEABLE,
                 section=section.key,
                 block=block.key,
-                reason="ceiling",
             )
             index += 1
             fresh = False
@@ -797,7 +792,7 @@ def _walk_section(
             walk.pending_quiet.append(section.key)
         return walk
 
-    started = walk.paper.start_section(letter_for(walk.paper.printed), walk.geometry, walk.leading)
+    started = walk.paper.start_section(letter_for(walk.paper.printed))
     if started is None:
         for block in section.blocks:
             for item in block.items:
@@ -897,14 +892,9 @@ def _fit_section(
     """Lay one section out inside the pages it was given §9.
 
     `Section.pages` is a budget, not a label: a section may start new reading
-    units on that many pages, and the rest of it is cut for space. Two kinds of
-    page do not count against it, and neither is the section's to spend:
-
-    - a page it only shares with the section above (ADR-0018), because it borrows
-      rather than spends;
-    - a page a story continues onto (ADR-0019), because a story finishes inside
-      the paper and its ink is the story's, not the section's greed. So a long
-      lead keeps its continuation pages and the briefs beside it still print.
+    units on that many pages, and the rest of it is cut for space. A story's
+    continuation pages do not count against that budget (ADR-0019): a long
+    lead finishes in its section, and the briefs beside it still print.
 
     What gives way is the weakest item, and the layout says which that is: order
     is the only priority lever, so the last block sheds before the first, and
@@ -939,9 +929,7 @@ def _fit_section(
         fragments = tuple(
             replace(
                 block,
-                items=tuple(
-                    item for at, item in enumerate(block.items) if (index, at) in dropped
-                ),
+                items=tuple(item for at, item in enumerate(block.items) if (index, at) in dropped),
             )
             for index, block in enumerate(section.blocks)
             if any((index, at) in dropped for at in range(len(block.items)))
@@ -1015,4 +1003,3 @@ def _without(section: Section, shed: Sequence[tuple[int, int]]) -> Section:
             for block_index, block in enumerate(section.blocks)
         ),
     )
-

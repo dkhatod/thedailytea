@@ -17,6 +17,7 @@
  */
 import { json } from "@sveltejs/kit";
 import type { EditionDetailDto } from "../../../../../lib/api/editions";
+import { pageLimitMessage } from "../../../../../lib/paper/composeErrors";
 import { apiFetch } from "../../../../../lib/server/api";
 import type { RequestHandler } from "./$types";
 
@@ -45,7 +46,7 @@ export const POST: RequestHandler = async (event) => {
   );
   if (!result.ok) {
     return json(
-      { code: result.code ?? "unavailable", errors: result.errors ?? [] },
+      { code: result.code ?? "unavailable", errors: result.errors ?? [], message: pageLimitMessage(result.code) },
       { status: result.status },
     );
   }

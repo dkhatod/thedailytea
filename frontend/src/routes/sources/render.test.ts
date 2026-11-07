@@ -35,7 +35,9 @@ const SOURCE: Source = {
 function html(
 	latest: { id: string; number: number; item_count: number } | null,
 	sources: Source[] = [],
-	form: object | null = null
+	form: object | null = null,
+	job: { status: string; error: string | null } | null = null,
+	pageLimitFailure = false
 ): string {
 	return render(Home, {
 		props: {
@@ -45,7 +47,8 @@ function html(
 				tags: [],
 				catalog: CATALOG,
 				plugins: [],
-				job: null,
+				job,
+				pageLimitFailure,
 				latest,
 				error: null,
 				openSettings: null,
@@ -61,6 +64,18 @@ function html(
 }
 
 describe('the sources overview', () => {
+	it('shows an unresolved scheduled page-limit failure without a job URL', () => {
+		const body = html(null, [], null, null, true);
+		expect(body).toContain('page limit');
+		expect(body).toContain('Reduce the number of stories');
+	});
+
+	it('explains a page-limit failure and how to recover', () => {
+		const body = html(null, [], null, { status: 'failed', error: 'edition_page_limit' });
+		expect(body).toContain('page limit');
+		expect(body).toContain('Reduce the number of stories');
+	});
+
 	it('shows the tags a source carries, under its name', () => {
 		const page = html(null, [{ ...SOURCE, channels: ['Tech', 'Local'] }]);
 		expect(page).toContain('tag-chip');

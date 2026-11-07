@@ -52,6 +52,8 @@ export interface PaperOverview {
 	/** The loaded plugins; the setup card opens on one. */
 	plugins: PluginOut[];
 	job: JobStatus | null;
+	/** A page-limit failure not followed by a successful compose. */
+	pageLimitFailure?: boolean;
 	latest: EditionSummary | null;
 	/** Where each source prints, and the look its block chose (design §12). */
 	appearances: Record<string, Appearance[]>;

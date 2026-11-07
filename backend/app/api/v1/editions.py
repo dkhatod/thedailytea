@@ -16,7 +16,7 @@ import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from time import perf_counter
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
@@ -326,8 +326,20 @@ async def list_failed_paper_jobs(
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
     limit: int = Query(default=20, ge=1, le=100),
+    profile_id: uuid.UUID | None = None,
+    unresolved: bool = False,
+    error_code: Literal["edition_page_limit"] | None = None,
 ) -> FailedPaperJobsResponse:
-    jobs = await recent_failed_paper_jobs(session, user_id=user.id, limit=limit)
+    if profile_id is not None:
+        await _own_profile_id(session, user.id, profile_id)
+    jobs = await recent_failed_paper_jobs(
+        session,
+        user_id=user.id,
+        limit=limit,
+        profile_id=profile_id,
+        unresolved=unresolved,
+        error_code=error_code,
+    )
     return FailedPaperJobsResponse(items=[FailedPaperJobResponse(**job) for job in jobs])
 
 

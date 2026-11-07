@@ -3024,6 +3024,9 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                profile_id?: string | null;
+                unresolved?: boolean;
+                error_code?: "edition_page_limit" | null;
             };
             header?: never;
             path?: never;

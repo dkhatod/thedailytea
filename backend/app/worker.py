@@ -371,6 +371,7 @@ async def _run_compose(
     secrets_key: str | None,
     render: RenderService | None = None,
 ) -> None:
+    from app.composition.errors import EditionPageLimitError
     from app.services.compose import ComposeService
     from app.services.jobs import finish_job
     from app.services.scheduler import effective_trigger
@@ -435,7 +436,9 @@ async def _run_compose(
             ok=False,
             worker=wid,
             now=datetime.now(UTC),
-            error="compose_failed",
+            error=EditionPageLimitError.code
+            if isinstance(exc, EditionPageLimitError)
+            else "compose_failed",
         )
 
 

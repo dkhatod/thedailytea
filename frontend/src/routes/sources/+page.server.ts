@@ -115,7 +115,7 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 	// makes this page's data carry a scene. Plain `?job=` stays a quiet,
 	// bookmarkable job indicator.
 	const jobId = event.url.searchParams.get('build') ?? event.url.searchParams.get('job');
-	const [sources, catalog, plugins, job, editions, layout] = await Promise.all([
+	const [sources, catalog, plugins, job, editions, layout, pageLimitFailures] = await Promise.all([
 		apiFetch<Source[]>(event, `/v1/profiles/${paper.id}/sources`),
 		apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
 		apiFetch<PluginOut[]>(event, '/v1/plugins'),
@@ -125,7 +125,8 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 		apiFetch<unknown>(event, `/v1/profiles/${paper.id}/editions`),
 		// One read of the paper, so a source card can say where it prints and let
 		// the reader change that block's look (design §12).
-		apiFetch<{ layout: Layout }>(event, `/v1/profiles/${paper.id}/layout`)
+		apiFetch<{ layout: Layout }>(event, `/v1/profiles/${paper.id}/layout`),
+		apiFetch<{ items: unknown[] }>(event, `/v1/jobs/failures?profile_id=${encodeURIComponent(paper.id)}&unresolved=true&error_code=edition_page_limit&limit=1`)
 	]);
 
 	const latest = editions.ok ? (editionRows(editions.data)[0] ?? null) : null;
@@ -142,6 +143,7 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 		// The setup card opens on one; like the catalog, it is a convenience.
 		plugins: plugins.ok ? plugins.data : [],
 		job: job?.ok ? job.data : null,
+		pageLimitFailure: pageLimitFailures.ok && pageLimitFailures.data.items.length > 0,
 		latest,
 		appearances: appearancesBySource(layout.ok ? layout.data.layout : null, sources.ok ? sources.data : []),
 		error: null,

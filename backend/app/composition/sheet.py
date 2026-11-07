@@ -329,14 +329,8 @@ class Paper:
 
     # --- moving ------------------------------------------------------------
 
-    def start_section(self, letter: str, geometry: PageGeometry, leading_px: int) -> Paper | None:
-        """Begin a section on the sheet the previous one left.
-
-        A sheet is a sheet: a section that ends a page short does not open a
-        fresh page above a hole (ADR-0018). But a page carries one department
-        heading: only a page whose first band is inside the furniture budget
-        may take a shared label, so the page's first placement never sits below
-        the contract's allowance (page-contract §7).
+    def start_section(self, letter: str) -> Paper | None:
+        """Begin a non-empty section on a fresh sheet (ADR-0051).
 
         Returns `None` at the paper's ceiling: nothing more can print.
         """
@@ -356,20 +350,6 @@ class Paper:
                 band_height=0,
                 col=0,
                 first_band=band,
-            )
-            return replace(self, page=page, printed=printed, own_pages=0, section_letter=letter)
-
-        room_left = page.capacity(geometry, leading_px) - (page.band_top + page.band_height)
-        if page.first_band == 0 and room_left > SHARED_LABEL_ROWS + 1:
-            # A page that opened without a band can take a two-row department
-            # label below what is already printed on it.
-            page = replace(
-                page,
-                band_top=page.band_top + page.band_height + SHARED_LABEL_ROWS,
-                band_row=0,
-                band_height=0,
-                col=0,
-                section_label=True,
             )
             return replace(self, page=page, printed=printed, own_pages=0, section_letter=letter)
 

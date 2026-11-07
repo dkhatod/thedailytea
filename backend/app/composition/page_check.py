@@ -10,8 +10,6 @@ contract by construction, not by hope.
 
 """
 
-
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -24,6 +22,7 @@ from app.composition.page_bounds import (
     MIN_MEASURE_CHARS,
     NAMEPLATE_ROWS_MAX,
     PAGE_ROWS_MIN,
+    PANEL_HEADER_ROWS,
     POINTER_MAX_LINES,
     ROLE_TYPE_PX,
     STRIP_ROWS,
@@ -213,7 +212,10 @@ def _check_furniture(
     first_page = next(iter(by_page))
     last_page = max(by_page, key=lambda page: page)
     for page, page_rows in by_page.items():
-        head = min(row.row for row in page_rows)
+        head = min(
+            [row.row - (PANEL_HEADER_ROWS if row.role == "tile" else 0) for row in page_rows]
+            + [row for note_page, row in snapshot.notes if note_page == page]
+        )
         allowance = (
             NAMEPLATE_ROWS_MAX + FURNITURE_ROWS_MAX if page == first_page else FURNITURE_ROWS_MAX
         )

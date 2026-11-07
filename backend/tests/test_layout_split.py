@@ -9,6 +9,9 @@ from __future__ import annotations
 import uuid
 from itertools import pairwise
 
+import pytest
+
+from app.composition.errors import EditionPageLimitError
 from app.composition.layout import (
     PANEL_HEADER_ROWS,
     ROLES,
@@ -22,7 +25,7 @@ from app.composition.layout import (
     text_columns,
 )
 from app.composition.measure import part_runs, rows_of
-from app.composition.page_contract import EDITION_PAGES_MAX, FIGURE_MAX_ROWS
+from app.composition.page_contract import FIGURE_MAX_ROWS
 from app.composition.typography import TypeSpec, lines_of
 
 _PARAGRAPH = "word " * 120
@@ -516,6 +519,7 @@ def test_an_entry_too_tall_for_a_blank_page_is_cut_not_looped() -> None:
     )
     assert [p.item_version_id for p in plan.placements] == [opener.item_version_id]
     assert [cut.item_version_id for cut in plan.cuts] == [huge.item_version_id]
+    assert plan.cuts[0].code == "cut_unplaceable"
 
 
 def test_a_media_panel_places_picture_tiles_with_a_header() -> None:
@@ -575,10 +579,6 @@ def test_a_media_panel_continues_across_pages_without_hanging() -> None:
     assert plan.dropped == ()
 
 
-def test_a_media_panel_stops_at_the_edition_ceiling_and_cuts_the_rest() -> None:
-    # Regression: a panel that would run past the edition ceiling must stop at
-    # the ceiling and cut the remaining tiles, not overflow or hang.
-    plan = _video_plan(500)
-    assert plan.page_count == EDITION_PAGES_MAX
-    assert len(plan.placements) < 500
-    assert len(plan.dropped) == 500 - len(plan.placements)
+def test_a_media_panel_at_the_edition_ceiling_fails_without_hanging() -> None:
+    with pytest.raises(EditionPageLimitError):
+        _video_plan(500)

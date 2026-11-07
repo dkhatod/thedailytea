@@ -230,7 +230,7 @@
         "parts": 1,
         "blockStart": 0,
         "blockEnd": 0,
-        "continuesOnPage": "A2",
+        "continuesOnPage": "B1",
         "continuedFromPage": null
       }
     },
@@ -293,7 +293,7 @@
         "parts": 1,
         "blockStart": 0,
         "blockEnd": 0,
-        "continuesOnPage": "A2",
+        "continuesOnPage": "B1",
         "continuedFromPage": null
       }
     },
@@ -461,8 +461,8 @@
       "placement": {
         "sectionKey": "latest",
         "blockKey": "stories",
-        "page": "A2",
-        "row": 8,
+        "page": "B1",
+        "row": 2,
         "col": 0,
         "colSpan": 12,
         "rowSpan": 12,
@@ -515,8 +515,8 @@
       "placement": {
         "sectionKey": "latest",
         "blockKey": "stories",
-        "page": "A2",
-        "row": 20,
+        "page": "B1",
+        "row": 14,
         "col": 0,
         "colSpan": 12,
         "rowSpan": 12,
@@ -570,7 +570,7 @@
         "sectionKey": "latest",
         "blockKey": "stories",
         "page": "B1",
-        "row": 2,
+        "row": 26,
         "col": 0,
         "colSpan": 12,
         "rowSpan": 12,

@@ -56,6 +56,32 @@ FIXTURE = Path(__file__).parents[2] / "harness" / "corpus" / "page-contract-edit
 SPEC = TypeSpec()
 
 
+def test_quiet_note_counts_as_printed_content_for_head_rows() -> None:
+    rows = (
+        PlacementRow("a", "front", "lead", "A1", 0, 0, 12, 2),
+        PlacementRow("b", "news", "lead", "B1", 4, 0, 12, 2),
+    )
+    without = PageSnapshot(rows=rows, page_count=2, rows_per_page=50)
+    assert any(v.code == "head_rows" and v.page == "B1" for v in check(without, type_spec=SPEC))
+    with_note = PageSnapshot(rows=rows, page_count=2, rows_per_page=50, notes=(("B1", 2),))
+    assert not any(
+        v.code == "head_rows" and v.page == "B1" for v in check(with_note, type_spec=SPEC)
+    )
+    assert PageSnapshot.from_json(with_note.to_json()).notes == (("B1", 2),)
+    assert PageSnapshot.from_json(without.to_json()).notes == ()
+
+
+def test_media_header_counts_as_printed_content_for_head_rows() -> None:
+    rows = (
+        PlacementRow("a", "front", "lead", "A1", 0, 0, 12, 2),
+        PlacementRow("b", "media", "grid", "B1", 4, 0, 4, 5, role="tile"),
+    )
+    snapshot = PageSnapshot(rows=rows, page_count=2, rows_per_page=50)
+    assert not any(
+        v.code == "head_rows" and v.page == "B1" for v in check(snapshot, type_spec=SPEC)
+    )
+
+
 def _fixture() -> dict:
     return json.loads(FIXTURE.read_text())
 

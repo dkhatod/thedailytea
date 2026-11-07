@@ -231,7 +231,7 @@
 				<p class="empty-mark" aria-hidden="true">☙</p>
 				{#if status === 'failed'}
 					<p>{message ?? 'The preview is unavailable right now.'}</p>
-					<p class="small">Your draft is safe. Save it, and the next edition will use it.</p>
+					<p class="small">Your draft is safe. Review your settings before trying again.</p>
 				{:else if status === 'idle' || status === 'composing' || status === 'waiting'}
 					<p>Composing your draft…</p>
 					<p class="small">The page appears here, at the size it will print.</p>

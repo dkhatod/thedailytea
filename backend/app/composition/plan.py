@@ -23,6 +23,7 @@ from app.composition.arrange import (
     score,
     spans_with_widths,
 )
+from app.composition.errors import EditionPageLimitError
 from app.composition.measure import Measurer
 from app.composition.page_contract import (
     INSIDE_ROWS,
@@ -193,6 +194,7 @@ def _enforce_contract(
         columns=geometry.columns,
         content_width_px=geometry.content_width_px,
         gutter_px=geometry.gutter_px,
+        notes=tuple((note.page, note.row) for note in plan.notes),
     )
     errors = tuple(v for v in check(snapshot, type_spec=type_spec) if v.severity == "error")
     if errors:
@@ -251,8 +253,8 @@ def _print_overflow(walk: Walk) -> Walk:
     A section that ran past its allowance handed its extra items here instead of
     cutting them, because the reader asked for `overflow: "continue"`. The rows
     keep their own section key, and the fragment has no allowance, so it prints
-    until the paper's ceiling. Whatever still does not fit is cut for space, so
-    the reason a reader sees is unchanged.
+    until the paper's ceiling. The public plan rejects a winning walk if any
+    content was lost at that ceiling (ADR-0051).
     """
     columns = walk.geometry.columns
     for fragment in walk.shed:
@@ -263,6 +265,17 @@ def _print_overflow(walk: Walk) -> Walk:
             opens_paper=False,
         )
     return _print_quiet(walk)
+
+
+def _require_complete(plan: LayoutPlan) -> LayoutPlan:
+    """Reject ceiling losses only after the final candidate has been chosen."""
+    if any(
+        cut.code == CUT_MOVED_FOR_SPACE
+        and (cut.params.get("reason") == "ceiling" or cut.params.get("partial") is True)
+        for cut in plan.cuts
+    ):
+        raise EditionPageLimitError()
+    return plan
 
 
 def place(
@@ -299,7 +312,7 @@ def place(
         inside_rows=inside_rows,
     )
     if not inside_rows or not _front_page_yielded(plan):
-        return plan
+        return _require_complete(plan)
     roomy = _place_once(
         sections=sections,
         geometry=geometry,
@@ -310,7 +323,7 @@ def place(
         overflow=overflow,
         inside_rows=0,
     )
-    return roomy if len(roomy.placements) > len(plan.placements) else plan
+    return _require_complete(roomy if len(roomy.placements) > len(plan.placements) else plan)
 
 
 def _place_once(
@@ -370,7 +383,7 @@ def solve(
         inside_rows=inside_rows,
     )
     if not inside_rows or not _front_page_yielded(plan):
-        return plan
+        return _require_complete(plan)
     roomy = _solve_once(
         sections=sections,
         geometry=geometry,
@@ -380,7 +393,7 @@ def solve(
         overflow=overflow,
         inside_rows=0,
     )
-    return roomy if len(roomy.placements) > len(plan.placements) else plan
+    return _require_complete(roomy if len(roomy.placements) > len(plan.placements) else plan)
 
 
 def _front_page_yielded(plan: LayoutPlan) -> bool:
@@ -451,12 +464,6 @@ def _solve_once(
                     trial.placed[len(walk.placed) :],
                     geometry=geometry,
                     type_spec=type_spec,
-                    shared_page=walk.paper.page.ref if walk.paper.page.committed else None,
-                    shared_bottom=(
-                        walk.paper.page.content_top
-                        + walk.paper.page.band_top
-                        + walk.paper.page.band_height
-                    ),
                 ),
                 candidate_index,
             )

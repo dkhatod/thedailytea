@@ -22,6 +22,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.composition.errors import EditionPageLimitError
 from app.composition.layout import INSIDE_ROWS, MASTHEAD_ROWS
 from app.db import Database
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
@@ -729,10 +730,10 @@ async def test_unplaceable_story_is_cut_truthfully_not_as_a_cap(session: AsyncSe
     assert cuts[0]["reasons"][0]["code"] == "cut_unplaceable"
 
 
-async def test_an_item_the_paper_has_no_room_for_is_cut_moved_for_space(
+async def test_page_limit_fails_without_storing_an_edition_or_seen_items(
     session: AsyncSession,
 ) -> None:
-    """The ceiling cuts by name: the item did not fit the paper that day."""
+    """A paper that cannot fit does not store a partial edition or mark items seen."""
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
     body = [{"kind": "paragraph", "text": " ".join(["harbour"] * 30)} for _ in range(4)]
@@ -747,19 +748,15 @@ async def test_an_item_the_paper_has_no_room_for_is_cut_moved_for_space(
             published_at=NOW - timedelta(minutes=index),
             payload={"body": body},
         )
-    edition = await _compose(session, profile)
-    cuts = await _rows(
-        session, "SELECT reasons FROM edition_cuts WHERE edition_id = :id", id=edition
+    with pytest.raises(EditionPageLimitError):
+        await _compose(session, profile)
+    assert not await _rows(session, "SELECT id FROM editions WHERE profile_id = :id", id=profile)
+    assert not await _rows(
+        session, "SELECT item_id FROM profile_item_seen WHERE profile_id = :id", id=profile
     )
-    codes = {reason["code"] for row in cuts for reason in row["reasons"]}
-    assert "cut_moved_for_space" in codes
-    pages = await _rows(
-        session, "SELECT page FROM edition_items WHERE edition_id = :id", id=edition
-    )
-    assert len({row["page"] for row in pages}) <= 24
 
 
-async def test_a_short_section_shares_the_sheet_above_it(session: AsyncSession) -> None:
+async def test_a_short_section_opens_a_fresh_sheet(session: AsyncSession) -> None:
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha", "beta"])
     await seed_item(
@@ -784,14 +781,11 @@ async def test_a_short_section_shares_the_sheet_above_it(session: AsyncSession) 
 
     items = await _rows(session, _PLACEMENT, id=edition)
     placed = {item["block_key"]: (item["page"], item["row"]) for item in items}
-    # Two short sections share one sheet instead of leaving a hole under the
-    # first (ADR-0018): the second prints below it, not on a page of its own.
-    assert {key: page for key, (page, _) in placed.items()} == {"lead": "A1", "more": "A1"}
-    assert placed["more"][1] > placed["lead"][1]
+    assert {key: page for key, (page, _) in placed.items()} == {"lead": "A1", "more": "B1"}
     edition_row = (
         await _rows(session, "SELECT page_count FROM editions WHERE id = :id", id=edition)
     )[0]
-    assert edition_row["page_count"] == 1
+    assert edition_row["page_count"] == 2
 
 
 # --- The pool ---------------------------------------------------------------

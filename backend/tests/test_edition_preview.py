@@ -24,6 +24,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.composition.errors import EditionPageLimitError
 from app.core.auth import tokens
 from app.db import Database
 from app.main import create_app
@@ -150,6 +151,27 @@ def _page(entries: list[dict]) -> list[tuple]:
     ]
 
 
+async def test_preview_page_limit_is_a_specific_problem_and_writes_nothing(
+    client: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await make_user(session)
+    profile = await _paper(session, user)
+    await _auth_cookie(client, session, user)
+    before = await _counts(session)
+
+    async def fail(*args: object, **kwargs: object) -> None:
+        raise EditionPageLimitError()
+
+    monkeypatch.setattr("app.services.compose.ComposeService.plan", fail)
+    response = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "edition_page_limit"
+    assert "page limit" in response.json()["detail"]
+    assert await _counts(session) == before
+
+
 async def test_a_preview_draws_the_page_the_compose_prints(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
@@ -159,9 +181,7 @@ async def test_a_preview_draws_the_page_the_compose_prints(
 
     # The preview predicts the *next* edition, so it runs first: a compose
     # marks its items seen, and a preview made after it would rightly be empty.
-    preview = await client.post(
-        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
-    )
+    preview = await client.post(f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT})
     assert preview.status_code == 200, preview.text
     body = preview.json()
 
@@ -183,9 +203,7 @@ async def test_a_preview_draws_the_page_the_compose_prints(
     assert 0 <= body["ms"] < 1000
 
 
-async def test_a_preview_writes_nothing(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
+async def test_a_preview_writes_nothing(client: httpx.AsyncClient, session: AsyncSession) -> None:
     user = await make_user(session)
     profile = await _paper(session, user, layout=LAYOUT)
     await _auth_cookie(client, session, user)
@@ -226,9 +244,7 @@ async def test_a_preview_refuses_a_layout_a_save_would_refuse(
         ],
     }
 
-    response = await client.post(
-        f"/v1/profiles/{profile}/editions/preview", json={"layout": draft}
-    )
+    response = await client.post(f"/v1/profiles/{profile}/editions/preview", json={"layout": draft})
     assert response.status_code == 422, response.text
     body = response.json()
     assert body["code"] == "invalid_layout"
@@ -258,7 +274,6 @@ async def test_a_preview_requires_authentication(
         f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
     )
     assert response.status_code == 401
-
 
 
 async def test_a_sketch_draws_rows_that_are_not_in_the_database(
