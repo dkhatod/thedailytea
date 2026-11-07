@@ -7,7 +7,7 @@
     "integration-test",
     "render-test"
   ],
-  "rule": "Test feature behavior at the user-visible or integration surface, not only in an isolated helper. A helper and its unit tests can pass while the feature remains unwired.",
+  "rule": "Test feature behavior at the user-visible or integration surface, not only in isolated helpers.",
   "rationale": "A render test at the ArticleReader surface caught that adFilter.ts was implemented and unit-tested but never imported; adding the surface test and wiring the helper proved the behavior.",
   "source_refs": [
     "docs/testing-and-deployment.md"
@@ -35,6 +35,6 @@
   ],
   "added": "2026-10-21",
   "added_by": "dkhatod",
-  "amended": "2026-10-21",
+  "amended": "2026-11-07",
   "amended_by": "Dhruv Khatod"
 }

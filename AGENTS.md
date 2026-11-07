@@ -71,8 +71,7 @@ When a file and this list disagree, the file wins.
    failure, lesson, and success. Always pass `--type`; the default is `note`,
    which never reaches recall. Run `harness use <capture-id>` when a recalled
    capture actually helped.
-4. Never edit `harness/memory/rules/`. A human promotes rules weekly.
-5. Before review: fill `Claims`, `Artifacts`, `Blockers`, `Terminal Status`.
+4. Before review: fill `Claims`, `Artifacts`, `Blockers`, `Terminal Status`.
    Capture what the work taught you (skip if nothing; do not manufacture one).
    Then run `harness task update <id> --status READY_FOR_REVIEW`. It runs
    `make verify-fast` and refuses on failure.
@@ -83,7 +82,7 @@ When a file and this list disagree, the file wins.
    - Docs-only task: use `--docs-only`. Executable, config, and test changes
      are not docs-only. Record the gate level and command in task evidence.
    - Run complete verification on the final revision before merge.
-6. When the user asks you to open a PR, the work is reviewed. Run it as one
+5. When the user asks you to open a PR, the work is reviewed. Run it as one
    unit: gate each task to READY_FOR_REVIEW, `gh pr create`,
    `harness task done <id> --pr <URL>` for each task, commit the task files,
    push. Do not stop after `gh pr create`.
