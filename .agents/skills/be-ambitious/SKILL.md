@@ -20,6 +20,7 @@ Most people use a model at the size of the task they typed. Model skills grow un
 3. **An outside judge decides if it worked.** Never grade your own work. Find something other than you or the user that shows the result is right: a test, a benchmark, a reproduction, held-out data, a measurement. Best of all is a tool you can run to get feedback at once.
 4. **Treat the hard target as reasonable.** If a goal looks impossible, assume it's solvable and keep going. Specific hard goals beat "do your best" (Locke and Latham's review of 35 years of goal-setting research, which Felix cites). Report honestly against the judge: a missed hard target with real numbers is a good result. A faked one is not.
 5. **Get the access, don't fake it.** All of this needs a computer you can install software on and access to the real data, through MCP connectors (plug-ins that link an agent to other apps) or other means. If either is missing, name exactly what's missing and what it would unlock. Never invent a source, tool or result to fill the gap.
+6. **Practice abstract thinking.**
 
 ## Input
 
