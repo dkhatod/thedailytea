@@ -86,6 +86,7 @@ test.describe('first paper reveal', () => {
 		await expect(page.locator('.done-line')).toHaveText('Your paper is ready.', { timeout: 30_000 });
 		await page.waitForURL(READER, { timeout: 30_000 });
 		await expect(page.locator('.preparing-scene')).toHaveCount(0, { timeout: 10_000 });
-		await expect(page.locator('.mastbar')).toBeVisible();
+		await expect(page.locator('.mastbar')).toHaveCount(0);
+		await expect(page.locator('.reader-bar, nav[aria-label="Edition tools"]').first()).toBeVisible();
 	});
 });

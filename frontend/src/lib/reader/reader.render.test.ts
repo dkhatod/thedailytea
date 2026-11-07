@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CONTRACT_EDITION, DEMO } from '../server/fixtures';
 import PlacedSheet from './PlacedSheet.svelte';
 import Reader from './Reader.svelte';
+import ReaderChrome from './ReaderChrome.svelte';
 import SheetGallery from './SheetGallery.svelte';
 import CoverPage from './CoverPage.svelte';
 import { placedPages, pageBox, type DrawnPage } from '../layout/page';
@@ -342,6 +343,26 @@ describe('the placed sheets', () => {
 		}).body;
 		expect(markup).toContain('transform: translate3d(818px, 0px, 0)');
 		expect(markup).not.toContain('left: 818px');
+	});
+});
+
+describe('reader chrome', () => {
+	it('does not float quiet-section notices over a populated paper', () => {
+		const edition = {
+			...DEMO,
+			quietSections: [{ key: 'latest', title: 'Latest', empty: 'Nothing else in this window.' }]
+		};
+		const markup = render(ReaderChrome, {
+			props: {
+				edgeHint: null, edgeSide: 'left', flash: null, help: '',
+				data: { slug: 'demo', edition, previous: null, next: null, editions: [], hasMore: false }
+			}
+		}).body;
+		const printStart = markup.indexOf('class="print-edition');
+		expect(printStart).toBeGreaterThan(0);
+		const screenChrome = markup.slice(0, printStart);
+		expect(screenChrome).not.toContain('Quiet today');
+		expect(screenChrome).not.toContain('Nothing else in this window.');
 	});
 });
 

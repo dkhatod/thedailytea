@@ -182,6 +182,7 @@
 			{/each}
 		</span>
 		<span class="ml-auto flex items-center gap-3">
+			<a href="/notes" class="rounded-sm border border-[#5a5243] px-3.5 py-1 text-xs text-[#cfc5ac] hover:border-[#cfc5ac]">Notebook</a>
 			{#if canPrint}
 				<button
 					type="button"
@@ -229,7 +230,7 @@
 		Quiet sections, on screen only: they spent no paper, so the note that
 		they were quiet must not spend any either (TASK-DK0102).
 	-->
-	{#if edition.quietSections?.length}
+	{#if plan.itemCount > 0 && edition.quietSections?.length}
 		<div class="mx-auto max-w-[720px] px-3 pt-6 print:hidden">
 			<QuietNotice quiet={edition.quietSections} />
 		</div>

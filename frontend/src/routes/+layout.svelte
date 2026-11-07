@@ -110,15 +110,14 @@
 	let departureTimer: ReturnType<typeof setTimeout> | null = null;
 	onDestroy(stopDeparture);
 
-	// A standalone desk (a notebook) renders its own chrome, not the paper's
-	// masthead, and fills the viewport. The reader keeps the masthead — it *is*
-	// the paper.
+	// Standalone workspaces and edition readers supply their own navigation.
 	const DESK_PATHS = ['/notes'];
 	const desk = $derived(
 		DESK_PATHS.some((p) => page.url.pathname === p || page.url.pathname.startsWith(`${p}/`))
 	);
 
 	const settingsWorkspace = $derived(page.route.id === '/papers/[slug]/settings');
+	const editionReader = $derived(page.route.id === '/papers/[slug]/editions/[number]');
 	let { children }: LayoutProps = $props();
 </script>
 
@@ -126,7 +125,7 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-{#if !desk && !settingsWorkspace && page.url.pathname !== '/login' && page.url.pathname !== '/onboarding'}
+{#if !desk && !settingsWorkspace && !editionReader && page.url.pathname !== '/login' && page.url.pathname !== '/onboarding'}
 <Mastbar inert={(page.url.pathname === '/home' && weather.delivering) || phase !== 'idle'}>
 	{#snippet weatherControl()}
 		{#if page.url.pathname === '/home'}
@@ -135,7 +134,7 @@
 	{/snippet}
 </Mastbar>
 {/if}
-<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:onboarding={page.url.pathname === '/onboarding'} class:desk={desk} class:settings-workspace={settingsWorkspace} inert={phase !== 'idle'}>
+<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:onboarding={page.url.pathname === '/onboarding'} class:desk={desk} class:settings-workspace={settingsWorkspace || editionReader} inert={phase !== 'idle'}>
 	{@render children()}
 </div>
 

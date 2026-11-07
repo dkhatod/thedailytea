@@ -164,6 +164,26 @@ describe('the normal edition', () => {
 	});
 });
 
+describe('reader navigation and quiet sections', () => {
+	const quietSections = [{ key: 'front', title: 'Front Page', empty: 'Nothing new since your last edition.' }];
+
+	it('offers the notebook in the fallback reader', () => {
+		expect(html(QUIET)).toMatch(/<a[^>]*href="\/notes"[^>]*>\s*Notebook/);
+	});
+
+	it('does not repeat section details when the whole edition is empty', () => {
+		const page = html({ ...QUIET, quietSections });
+		expect(page).toContain('Nothing new today.');
+		expect(page).not.toContain('Quiet today');
+	});
+
+	it('keeps quiet section details when other stories exist', () => {
+		const page = html({ ...DEMO, quietSections });
+		expect(page).toContain('Quiet today');
+		expect(page).toContain('Nothing new since your last edition.');
+	});
+});
+
 describe('the quiet edition', () => {
 	const page = html(QUIET);
 
