@@ -50,7 +50,10 @@ running the conversion without its specific plan and separate approval.
 Owner chose to derive more SQL from declared lifecycle transitions, retain the
 source-health threshold cleanup in DK0167 without changing its behavior, and
 skip paid posts by default for converted Substack sources. Preserve partial-index
-eligibility and verify the query plans when deriving predicates.
+eligibility and verify the query plans when deriving predicates. Owner requested
+cloud database conversion after verification, and approved an isolated DK0167
+snapshot because the shared worktree is changing. Application deployment is
+deferred: the owner chose database only until an application target is known.
 
 Owner decisions (2026-11-07): proceed in the current worktree before
 TASK-DK0164 merges, without changing composition. Classify reported failures:
@@ -203,6 +206,12 @@ approval before cloud execution. Proposed staged approach:
 
 ## Claims
 - kind: command_ran
+  command: uv run pytest backend/tests/test_job_lifecycle.py backend/tests/test_job_queue.py -q -m 'slow or not slow'
+  result: pass; 48 tests, including a forced generic-plan partial-index eligibility check
+- kind: command_ran
+  command: uv run pytest backend/tests/test_worker_observability.py -q -m 'slow or not slow'
+  result: pass; six tests
+- kind: command_ran
   command: uv run pytest backend/tests/test_substack_db.py -q -m slow -k source_health_failure_threshold_and_recovery
   result: pass; one PostgreSQL test covers failures 1–4 and recovery after naming the threshold
 - kind: command_ran
@@ -218,7 +227,7 @@ approval before cloud execution. Proposed staged approach:
   evidence: preflight and postflight metadata queries; cloud migration runner reached 000000000017; RSS Substack candidate count unchanged
 
 ## Blockers
-- Review finding: `validate_transition` checks declared edges at each SQL call site, but it is not the original single `move()` and does not derive SQL predicates from the transition table. Fixed SQL state literals remain deliberately duplicated to preserve partial-index eligibility. The original one-helper and single-declaration criteria therefore remain unmet; the owner chose to derive more SQL from the transition graph.
+- Lifecycle work is partial: claim and stale-recovery source literals and transition destinations now come from validated transition objects, preserving generic-plan partial-index eligibility. Dedupe and other consumers still repeat state predicates; the original single-declaration and one-helper criteria remain unmet. Review SQL construction and complete the remaining consumers before declaring the task done.
 - Claim fencing protects the final job update, not work already committed by the handler. For example, compose commits the edition before `finish_job`; retries can repeat work. Do not claim exactly-once execution.
 - Determine whether to retain the unrelated source-health threshold cleanup in this task. Do not disturb the owner's concurrent source changes.
 - Draft ADR-0055 requires human review. An older application deployment expecting migration 0015 will fail readiness against the upgraded cloud database; the owner confirmed no application was running.

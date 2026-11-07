@@ -1,6 +1,7 @@
 """The plan a solved walk produces: numbering, pointers, contract, `place`, `solve`.
 
-The walk (`walk.py`) fills the paper; this module reads what it printed and
+The walk (`walk_state.py`, dispatched by `walk.py`) fills the paper; this module
+reads what it printed and
 turns it into a `LayoutPlan`: a story's parts are numbered, jump pointers are
 hung, a cut tail is marked, and the winner is refused if it breaks the page
 contract. `place` lays one explicit column-span assignment out; `solve` scores
@@ -40,7 +41,7 @@ from app.composition.sheet import (
     Placement,
 )
 from app.composition.typography import TypeSpec
-from app.composition.walk import Walk, _fit_section, _walk_section
+from app.composition.walk import Walk, fit_section, walk_section
 
 __all__ = ["place", "solve"]
 
@@ -258,7 +259,7 @@ def _print_overflow(walk: Walk) -> Walk:
     """
     columns = walk.geometry.columns
     for fragment in walk.shed:
-        walk = _walk_section(
+        walk = walk_section(
             walk,
             fragment,
             [columns] * len(fragment.blocks),
@@ -347,7 +348,7 @@ def _place_once(
         overflow=overflow,
     )
     for index, (section, pattern) in enumerate(zip(sections, spans, strict=True)):
-        walk = _fit_section(walk, section, pattern, opens_paper=index == 0)
+        walk = fit_section(walk, section, pattern, opens_paper=index == 0)
     walk = _print_overflow(walk)
     plan = _plan(walk)
     _enforce_contract(plan, sections=sections, geometry=geometry, type_spec=type_spec)
@@ -457,7 +458,7 @@ def _solve_once(
                 # A block authored as a brief or a rail keeps a narrow column: a
                 # rail is something beside a story, not a full-width band.
                 continue
-            trial = _fit_section(walk, section, pattern, opens_paper=index == 0)
+            trial = fit_section(walk, section, pattern, opens_paper=index == 0)
             key = (
                 len(trial.dropped),
                 score(

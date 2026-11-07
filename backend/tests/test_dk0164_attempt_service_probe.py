@@ -129,12 +129,12 @@ async def test_authored_block_height_is_not_passed_to_service_walk(
         item_type="video",
     )
     observed: list[str | None] = []
-    original = walk._walk_section
+    original = walk.walk_section
 
     def observe(current, candidate, pattern, *, opens_paper):
         observed.extend(block.height for block in candidate.blocks if block.key == "videos")
         return original(current, candidate, pattern, opens_paper=opens_paper)
 
-    monkeypatch.setattr(walk, "_walk_section", observe)
+    monkeypatch.setattr(walk, "walk_section", observe)
     await _compose(session, profile)
     assert observed and set(observed) == {None}

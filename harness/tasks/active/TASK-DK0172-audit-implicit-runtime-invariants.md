@@ -42,36 +42,35 @@ Do not change application code. Do not claim exhaustive coverage of non-runtime 
 3. Cross-check findings against docs/tests and return a prioritized inventory with coverage limits.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- Owner confirmed runtime-critical scope, and asked to fix only findings outside unfinished work.
+- Traced job claims, composition, source secrets, highlight selection/rendering, auth and API boundaries. Documented UTF-16 highlight offsets and the shared, stable source-secret key requirement. Left the in-progress duplicate-release and job-lifecycle work untouched.
+- Repo-wide exhaustive coverage remains unproven; further audit is needed.
 
 ## Recall
 ### 2026-11-07T21:08:47+00:00 api: INBOX, INBOX, INBOX, INBOX, INBOX
+### 2026-11-07T21:13:52+00:00 rendering: INBOX, INBOX, INBOX, INBOX, INBOX
+### 2026-11-07T21:13:52+00:00 schema: INBOX, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `docs/data-model.md`: persisted highlight offset units and range semantics.
+- `docs/testing-and-deployment.md`: source-secret key consistency and recovery.
 
 ## Claims
-<!-- Structured, verifiable assertions. Fill in at terminal status.
-     Kinds: command_ran | file_exists | gate_passed | criterion_met -->
-- kind: command_ran
-  command: make verify-fast
-  result: pass
 - kind: file_exists
-  path: backend/app/plugins/rss.py
-- kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  path: docs/data-model.md
+- kind: file_exists
+  path: docs/testing-and-deployment.md
 
 ## Blockers
-- none
+- Exhaustive repo-wide audit is not yet proven. Existing uncommitted work overlaps some findings and is outside the owner's approved fix scope.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** In progress; documentation findings recorded, audit incomplete.
+- **Next action:** Continue tracing unreviewed runtime paths without modifying unfinished work.
+- **PR:** none
+- **Merge commit:** none
 
 ## Verification
 

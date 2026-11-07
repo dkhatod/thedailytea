@@ -54,12 +54,12 @@ def _trace_tile_page_opens(monkeypatch: pytest.MonkeyPatch) -> list[tuple]:
         assert frame is not None and frame.f_back is not None
         caller = frame.f_back
         assert caller is not None
-        if caller.f_code.co_name == "_open_page":
+        if caller.f_code.co_name == "open_page":
             # The walk opens pages through one guard now, so the placer is one
             # frame further back.
             caller = caller.f_back
             assert caller is not None
-        if caller.f_code.co_name == "_place_tile":
+        if caller.f_code.co_name == "place_tile":
             events.append(
                 (
                     paper.page.ref,

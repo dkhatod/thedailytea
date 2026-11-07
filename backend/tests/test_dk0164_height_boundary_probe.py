@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition import walk
+from app.composition import walk, walk_tiles
 from app.composition.arrange import blocks_of
 from app.composition.sheet import Paper
 from app.services import selection as selection_module
@@ -31,7 +31,7 @@ async def test_dynamic_section_height_boundary(
 ) -> None:
     # Isolated policy experiment, not production code or a complete tile fix.
     if continue_within_budget:
-        source = inspect.getsource(walk._place_tile)
+        source = inspect.getsource(walk_tiles.place_tile)
         old_limit = "max(1, (budget - spent) // tile_rows)"
         old_cut = "if fits < 1 and budget is not None and spent > 0:"
         assert source.count(old_limit) == source.count(old_cut) == 1
@@ -42,8 +42,8 @@ async def test_dynamic_section_height_boundary(
             "if fits < 1 and budget is not None and spent > 0 and spent + tile_rows > budget:",
         )
         namespace: dict[str, object] = {}
-        exec(source, vars(walk), namespace)  # noqa: S102 — test-only source experiment
-        monkeypatch.setattr(walk, "_place_tile", namespace["_place_tile"])
+        exec(source, vars(walk_tiles), namespace)  # noqa: S102 — test-only experiment
+        monkeypatch.setattr(walk, "place_tile", namespace["place_tile"])
 
     original_new_page = Paper.new_page
     page_calls = 0

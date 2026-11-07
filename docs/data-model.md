@@ -260,6 +260,12 @@ and anchors on one version of one item (ADR-0014, ADR-0010).
 - **Anchored on a block and a range, never a document offset.** Body text is a
   list of typed blocks (ADR-0010), and a split story prints a range of them
   (ADR-0013 §11), so a document offset would shift when a part boundary moved.
+  Offsets count UTF-16 code units, as in JavaScript string lengths and slices;
+  the start is inclusive and the end is exclusive. They address the text of the
+  rendered block, which must remain aligned with the text used to draw its marks.
+  A consumer in another language must not treat these offsets as Unicode code
+  points or bytes: a character outside the basic multilingual plane takes two
+  UTF-16 code units.
 - **The quote travels with the mark.** `quote` is stored, so a re-render of the
   article cannot lose the words the reader pointed at.
 - **A comment is a mark that carries words.** There is no comments table:

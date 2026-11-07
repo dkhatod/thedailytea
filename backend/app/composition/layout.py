@@ -28,8 +28,13 @@ parts and is marked `truncated`, so the page can say so.
 The solve is split along its own layers, which this module keeps as the public
 facade:
 
-- `walk.py` — the walk: one paper being filled, the page cursor, what it holds,
-  and what it cut. The mutable heart.
+- `walk.py` — the strategy dispatch and the section fitting: which strategy
+  walks which block, and which arrangement a section is solved in.
+- `walk_state.py` — the walk itself: one paper being filled, the page cursor, what
+  it holds, and what it cut. The mutable heart.
+- `walk_tiles.py`, `walk_entries.py`, `walk_story.py` — one placement strategy
+  each: a grid of pictures, the pointer list, and a story split across pages
+  (ADR-0057).
 - `plan.py` — the plan a solved walk produces: part numbering, jump pointers,
   the contract gate, and the public `place` and `solve`.
 """

@@ -92,8 +92,8 @@ async def test_claim_source_uses_partial_index_with_generic_plan(session: AsyncS
     await session.execute(text("SET LOCAL enable_seqscan = off"))
     await session.execute(
         text(
-            "PREPARE dk0167_claim (uuid, timestamptz) AS SELECT id FROM jobs "
-            f"WHERE user_id = $1 AND state = {claim.source_literal} AND run_at <= $2 "  # noqa: S608
+            "PREPARE dk0167_claim (uuid, timestamptz) AS SELECT id FROM jobs "  # noqa: S608
+            f"WHERE user_id = $1 AND state = {claim.source_literal} AND run_at <= $2 "
             "AND attempts < max_attempts ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED"
         )
     )

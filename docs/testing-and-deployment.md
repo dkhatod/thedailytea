@@ -80,7 +80,10 @@
 - **Operator responsibilities.** These are documented, not automated: TLS and
   the public reverse proxy (only `web` is exposed; an example config is
   provided), backups with `pg_dump`, and a separate backup of `SECRETS_KEY`.
-  Without `SECRETS_KEY`, stored source secrets are unrecoverable.
+  Without `SECRETS_KEY`, stored source secrets are unrecoverable. Every API and
+  worker process sharing a database must use the same key. Keep it stable across
+  restarts and deployments, and restore the matching key with a database backup.
+  Changing the key without re-encrypting stored secrets makes them unreadable.
 
 ### Account avatar storage and upload limits
 
