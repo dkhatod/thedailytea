@@ -4,7 +4,7 @@ title: "Implement placement-aware item claiming"
 owner: "Dhruv Khatod"
 branch: ""
 base: "d9cf3c89a8478578269c3951646ac1a26b3ad0ad"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0162", "TASK-DK0163"]
 created: "2026-11-07"
@@ -314,7 +314,7 @@ Record the owner's answers in `## Definition` / `## Progress`. Inspect `harness/
 READY_FOR_REVIEW — implementation, tests, composition doc and ADR-0052 draft are updated; `make verify-fast` passed on the final revision.
 - **Current state:** IN_PROGRESS within the owner-approved 1,500-call and 24-hour budgets, subject to checking the remaining budget. Safety contracts, continuation-aware tile recovery, dynamic claiming, termination and exact Contents remain unproven. ADR-0052 is proposed; required seam approval and human review remain open. No production implementation has started.
 - **Next action:** Follow the ordered handoff checklist above. Do not accept an arbitrary fixed point, treat a local tile subset as a continuation proof, or assume exhaustive search is practical.
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/98
 - **Merge commit:**
 
 ## Verification
