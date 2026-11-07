@@ -91,6 +91,7 @@ test('a section prints the sources that carry its tag', async ({ page }) => {
 	// The outline opens the selected section's folio.
 	await page.getByTestId('section-card').first().getByTestId('outline-open').click();
 	const first = page.getByTestId('section-folio').first();
+	await first.getByText('Source selection', { exact: true }).click();
 	// One field, with the paper's tags offered as you type: a checkbox per tag
 	// would not survive a large vocabulary.
 	await first.getByLabel('Section 1 tags').fill('Tech');
@@ -102,6 +103,7 @@ test('a section prints the sources that carry its tag', async ({ page }) => {
 	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 
 	await page.reload();
+	await page.getByTestId('section-folio').first().getByText('Source selection', { exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Remove tag Tech from section 1' })).toBeVisible();
 });
 

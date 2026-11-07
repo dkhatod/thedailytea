@@ -61,12 +61,17 @@ test('folio groups collapse independently and show max length as a text field', 
 	const sourceGroup = folio.locator('details').filter({ has: page.getByText('Source selection', { exact: true }) }).first();
 	const quantityGroup = folio.locator('details').filter({ has: page.getByText('Length and look-back', { exact: true }) }).first();
 	const layoutGroup = folio.locator('details').filter({ has: page.getByText('Layout & appearance', { exact: true }) }).first();
-	await expect(folio.getByLabel('Section 1 max length in pages')).toHaveAttribute('type', 'text');
-	await sourceGroup.locator('summary').click();
 	await expect(sourceGroup).not.toHaveAttribute('open');
+	await expect(quantityGroup).not.toHaveAttribute('open');
+	await quantityGroup.locator(':scope > summary').click();
+	await expect(folio.getByLabel('Section 1 max length in pages')).toHaveAttribute('type', 'text');
+	await sourceGroup.locator(':scope > summary').click();
+	await expect(sourceGroup).toHaveAttribute('open');
 	await expect(quantityGroup).toHaveAttribute('open');
 	await layoutGroup.locator(':scope > summary').click();
-	await expect(layoutGroup).not.toHaveAttribute('open');
+	await expect(layoutGroup).toHaveAttribute('open');
+	await sourceGroup.locator(':scope > summary').click();
+	await expect(sourceGroup).not.toHaveAttribute('open');
 	await expect(quantityGroup).toHaveAttribute('open');
 });
 

@@ -3,7 +3,7 @@
 	import { beforeNavigate } from '$app/navigation';
 	import { onMount, untrack } from 'svelte';
 	import { buttonClass, inputClass, labelClass } from '#lib';
-	import { formatNextEdition, summarizeDays, WEEKDAYS } from '../paper/schedule';
+	import { formatNextEdition, WEEKDAYS } from '../paper/schedule';
 	import BackLink from '../nav/BackLink.svelte';
 	import {
 		CONTENTS_LOOK,
@@ -642,6 +642,8 @@
 		// reader to them rather than leaving the selection off screen.
 		requestAnimationFrame(() => {
 			const target = document.getElementById(`block-${rect.sectionKey}-${rect.blockKey ?? ''}`);
+			const group = target?.closest('details.folio-group');
+			if (group instanceof HTMLDetailsElement) group.open = true;
 			(target ?? document.getElementById(`section-${rect.sectionKey}`))?.scrollIntoView({
 				block: 'nearest',
 				behavior: 'smooth'
@@ -723,7 +725,7 @@
 
 				{#snippet sectionEditor(section: Section, index: number)}
 					<input type="hidden" name="sections.{index}.key" value={section.key} />
-					<details class="folio-group" open oninvalidcapture={(event) => (event.currentTarget.open = true)}>
+					<details class="folio-group" oninvalidcapture={(event) => (event.currentTarget.open = true)}>
 						<summary><h3>Source selection</h3><svg class="folio-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg></summary>
 					<fieldset class="prop flat tagrow">
 						<legend class="k">Tags</legend>
@@ -755,7 +757,7 @@
 
 					</details>
 					{#if blocksOf(section).length}
-						<details class="folio-group" open oninvalidcapture={(event) => (event.currentTarget.open = true)}>
+						<details class="folio-group" oninvalidcapture={(event) => (event.currentTarget.open = true)}>
 							<summary><h3>Layout &amp; appearance</h3><svg class="folio-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg></summary>
 						<div>
 							<ul class="blocks">
@@ -948,7 +950,7 @@
 						</div>
 						</details>
 					{/if}
-					<details class="folio-group quantity-group" open oninvalidcapture={(event) => (event.currentTarget.open = true)}>
+					<details class="folio-group quantity-group" oninvalidcapture={(event) => (event.currentTarget.open = true)}>
 						<summary><h3>Length and look-back</h3><svg class="folio-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg></summary>
 					<label class="prop">
 						<span class="k">Title</span>
@@ -1015,7 +1017,7 @@
 		<!-- Page settings belong to the paper, not the section, but they are the
 		     fourth group of the same rail: one place to shape what prints. Rendered
 		     once, in the open folio or in the empty one, never per section. -->
-		<details class="folio-group page-group" data-testid="page-settings" open>
+		<details class="folio-group page-group" data-testid="page-settings">
 			<summary><h3>Page settings</h3><svg class="folio-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg></summary>
 			<p class="page-shape" data-testid="page-shape">{chosenPage.label}{contentBox ? ` · ${contentBox} of type` : ''}</p>
 				<fieldset class="page-sizes">
@@ -1201,7 +1203,21 @@
 	</aside>
 	<div class="draft">
 	<dialog open={!enhanced || settingsArea === 'delivery'} class="delivery-panel utility-panel" aria-label="Delivery" oncancel={(event) => { event.preventDefault(); settingsArea = 'sections'; }}>
-		<div class="delivery-art" aria-hidden="true"><span>A paper,<br />right on time.</span><svg viewBox="0 0 250 150"><g fill="none" stroke="var(--pp-ink)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="112" r="31"/><circle cx="196" cy="112" r="31"/><path d="M50 112h54L94 64l-44 48m44-48h76l-66 48m66-48 26 48m-26-48-4-14 18-2M84 60h20"/><path d="m96 58 20 34-10 28" stroke-width="8"/><path d="m96 58 40-30" stroke="var(--pp-mark)" stroke-width="14"/><path d="m98 50-18 10 8 24 22-8z" fill="var(--pp-ink-2)"/><circle cx="148" cy="16" r="11" fill="var(--pp-deep)"/><path d="M136 12q11-14 23-1l9 2-32 2z" fill="var(--pp-ink)"/><path d="m136 30 20 12 12 8" stroke="var(--pp-mark)" stroke-width="7"/><circle cx="170" cy="50" r="4" fill="var(--pp-deep)"/></g></svg></div>
+		<div class="delivery-art" aria-hidden="true">
+			<span>A paper,<br />right on time.</span>
+			<svg viewBox="0 0 250 150">
+				<g fill="none" stroke="var(--pp-ink)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+					<path class="delivery-wind" d="M5 61h22m-16 10h14" stroke="var(--pp-mark)" />
+					<g class="delivery-wheel" style="transform-origin: 50px 112px"><circle cx="50" cy="112" r="31"/><path d="M50 83v58m-29-29h58" stroke-width="1" /></g>
+					<g class="delivery-wheel" style="transform-origin: 196px 112px"><circle cx="196" cy="112" r="31"/><path d="M196 83v58m-29-29h58" stroke-width="1" /></g>
+					<path d="M50 112h54L94 64l-44 48m44-48h76l-66 48m66-48 26 48m-26-48-4-14 18-2M84 60h20"/>
+					<g class="delivery-rider">
+						<path class="delivery-leg" d="m96 58 20 34-10 28" stroke-width="8"/>
+						<path d="m96 58 40-30" stroke="var(--pp-mark)" stroke-width="14"/><path d="m98 50-18 10 8 24 22-8z" fill="var(--pp-ink-2)"/><circle cx="148" cy="16" r="11" fill="var(--pp-deep)"/><path d="M136 12q11-14 23-1l9 2-32 2z" fill="var(--pp-ink)"/><path d="m136 30 20 12 12 8" stroke="var(--pp-mark)" stroke-width="7"/><circle cx="170" cy="50" r="4" fill="var(--pp-deep)"/>
+					</g>
+				</g>
+			</svg>
+		</div>
 		<p class="route-label">Delivery route</p>
 		<div class="days" role="group" aria-label="Days this paper prints">
 			{#each WEEKDAYS as day (day.iso)}
@@ -1213,11 +1229,7 @@
 		</div>
 		<p class="route-key"><span>●</span> A delivery stop <span>○</span> Day off</p>
 		<label class="timerow">Press runs at <input type="time" name="time" required bind:value={time} step="60" oninvalid={() => (settingsArea = 'delivery')} /></label>
-		<p class="next" role="status" data-testid="next-edition">
-			{#if schedule.next_compose_at}Next edition: <b>{formatNextEdition(schedule.next_compose_at, schedule.timezone)}</b>{:else}No edition scheduled{/if}
-		</p>
-		<p>{summarizeDays(days)} · {time} · {timezone}</p>
-		{#if enhanced}<button type="button" class="utility-done" onclick={() => (settingsArea = 'sections')}>Done</button>{/if}
+		{#if enhanced}<button type="button" class="utility-done" onclick={() => (settingsArea = 'sections')}>All set <span aria-hidden="true">→</span></button>{/if}
 	</dialog>
 
 	<datalist id="paper-tags">

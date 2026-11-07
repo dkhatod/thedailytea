@@ -90,6 +90,7 @@ test('Fullest draws the allowance a section has not spent', async ({ page }) => 
 	await page.goto(`/papers/${PROFILE}/settings`);
 
 	await page.getByTestId('outline-open').nth(1).click();
+	await page.getByTestId('section-folio').nth(1).getByText('Length and look-back', { exact: true }).click();
 	const length = page.locator('input[name="sections.1.pages"]');
 	await length.fill('10');
 	await length.blur();
@@ -122,6 +123,7 @@ test('Sketch fills an allowance the sources cannot fill', async ({ page }) => {
 
 	await page.goto(`/papers/${PROFILE}/settings`);
 	await page.getByTestId('outline-open').nth(1).click();
+	await page.getByTestId('section-folio').nth(1).getByText('Length and look-back', { exact: true }).click();
 	const length = page.locator('input[name="sections.1.pages"]');
 	await length.fill('10');
 	await length.blur();

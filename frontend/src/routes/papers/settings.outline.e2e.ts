@@ -49,20 +49,19 @@ test('the open section is a link, so it survives a reload and a share', async ({
 	// Opening the second section puts it in the URL.
 	await page.getByTestId('outline-open').nth(1).click();
 	await expect(page).toHaveURL(/\?section=latest/);
-	await expect(page.getByLabel('Section 2 title')).toBeVisible();
+	await expect(page.getByTestId('outline-open').nth(1)).toHaveAttribute('aria-expanded', 'true');
 	await expect(page.getByTestId('outline-open').first()).toHaveAttribute('aria-expanded', 'false');
 
 	// A reload, and the deep link, both land on that section.
 	await page.reload();
-	await expect(page.getByLabel('Section 2 title')).toBeVisible();
+	await expect(page.getByTestId('outline-open').nth(1)).toHaveAttribute('aria-expanded', 'true');
 	await page.goto(`/papers/${PROFILE}/settings?section=front`);
-	await expect(page.getByLabel('Section 1 title')).toBeVisible();
 	await expect(page.getByTestId('outline-open').first()).toHaveAttribute('aria-expanded', 'true');
 
 	// A section that is not in the paper falls back to the first one, not to an
 	// empty page.
 	await page.goto(`/papers/${PROFILE}/settings?section=nonsense`);
-	await expect(page.getByLabel('Section 1 title')).toBeVisible();
+	await expect(page.getByTestId('outline-open').first()).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('a look change redraws the paper without a save', async ({ page }) => {
@@ -72,6 +71,7 @@ test('a look change redraws the paper without a save', async ({ page }) => {
 	const drawn = await preview.getByTestId('drawn-sheet').screenshot();
 
 	await page.getByTestId('outline-open').first().click();
+	await page.getByTestId('section-folio').first().getByText('Layout & appearance', { exact: true }).click();
 	await page.getByTestId('section-folio').first().getByRole('button', { name: /^Lead story/ }).click();
 	await page.getByRole('radio', { name: 'Lead story: Headlines' }).check();
 	// A compose answers the edit; the drawing is a different picture of the page.

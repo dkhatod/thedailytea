@@ -12,6 +12,7 @@ test('tag and source suggestions appear on search, support keyboard selection, a
 	await page.route('**/settings/search/sources?*', (route) => route.fulfill({ json: { items: [{ id: 'test-source', alias: 'test-source', name: 'Test Source', tags: [], channels: [] }], next_cursor: null } }));
 	await page.goto(SETTINGS);
 	const folio = page.getByTestId('section-folio').first();
+	await folio.getByText('Source selection', { exact: true }).click();
 	const tags = folio.getByRole('combobox', { name: 'Section 1 tags' });
 	const sources = folio.getByRole('combobox', { name: 'Search sources for section 1' });
 	await expect(folio.getByRole('listbox')).toHaveCount(0);
@@ -40,6 +41,7 @@ test('source search ignores old results and paginates on demand', async ({ page 
 	});
 	await page.goto(SETTINGS);
 	const folio = page.getByTestId('section-folio').first();
+	await folio.getByText('Source selection', { exact: true }).click();
 	const search = folio.getByRole('combobox', { name: 'Search sources for section 1' });
 	await search.fill('old');
 	await page.waitForTimeout(250);
@@ -68,6 +70,7 @@ test('section and block handles reorder by dragging', async ({ page }) => {
 	await rows.first().getByTestId('section-name').dragTo(rows.nth(1).getByTestId('section-name'));
 	await expect(rows.nth(1).getByTestId('section-name')).toHaveText(name!);
 	const folio = page.getByRole('complementary', { name: `Edit ${name}` });
+	await folio.getByText('Layout & appearance', { exact: true }).click();
 	const blocks = folio.locator('.settings-block');
 	const secondBlock = await blocks.nth(1).getByTestId('block-summary').locator('strong').textContent();
 	// The folio scrolls inside itself and the sticky save bar covers the foot of
@@ -90,6 +93,7 @@ test('section and block handles reorder by dragging', async ({ page }) => {
 test('block actions reorder without opening the block', async ({ page }) => {
 	await page.goto(SETTINGS);
 	const folio = page.getByTestId('section-folio').first();
+	await folio.getByText('Layout & appearance', { exact: true }).click();
 	const blocks = folio.locator('.settings-block');
 	const firstName = await blocks.first().getByTestId('block-summary').locator('strong').textContent();
 	await blocks.first().getByRole('button', { name: /Block actions/ }).click();
@@ -100,9 +104,10 @@ test('block actions reorder without opening the block', async ({ page }) => {
 test('a new tag is committed when the reader leaves the field', async ({ page }) => {
 	await page.goto(SETTINGS);
 	const folio = page.getByTestId('section-folio').first();
+	await folio.getByText('Source selection', { exact: true }).click();
 	const tags = folio.getByRole('combobox', { name: 'Section 1 tags' });
 	await tags.fill('A new tag');
-	await folio.getByLabel('Section 1 title').click();
+	await folio.getByText('Length and look-back', { exact: true }).click();
 	await expect(folio.getByRole('button', { name: 'Remove tag A new tag from section 1' })).toBeVisible();
 	await expect(folio.locator('input[name="sections.0.tags"]')).toHaveValue(/A new tag/);
 });

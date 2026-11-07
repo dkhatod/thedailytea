@@ -7,14 +7,15 @@ test.beforeEach(async ({ context }) => {
 	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `http://localhost:${port}` }]);
 });
 
-test('opens the first folio with its editorial controls visible', async ({ page }) => {
+test('opens the first folio with its groups collapsed', async ({ page }) => {
 	await page.goto(SETTINGS);
 	const section = page.getByTestId('section-card').first();
 	await expect(section.getByTestId('outline-open')).toHaveAttribute('aria-expanded', 'true');
 	const folio = page.getByTestId('section-folio').first();
-	await expect(folio.getByRole('heading', { name: 'Source selection' })).toBeVisible();
-	await expect(folio.getByLabel('Section 1 title')).toBeVisible();
-	await expect(folio.getByRole('heading', { name: 'Layout & appearance' })).toBeVisible();
+	const groups = folio.locator('details.folio-group');
+	for (const group of await groups.all()) await expect(group).not.toHaveAttribute('open');
+	await groups.first().locator('summary').click();
+	await expect(groups.first()).toHaveAttribute('open');
 });
 
 test('folio uses the study’s paper, typography and illustrated block rows', async ({ page }) => {
@@ -23,6 +24,7 @@ test('folio uses the study’s paper, typography and illustrated block rows', as
 	const folio = page.getByTestId('section-folio').first();
 	await expect(folio).toHaveCSS('background-color', 'rgb(249, 247, 237)');
 	await expect(folio.locator('h2').first()).toHaveCSS('font-family', /Newsreader/);
+	await folio.getByText('Layout & appearance', { exact: true }).click();
 	const block = folio.getByTestId('block-open').first();
 	await expect(block.locator('[data-testid="block-illustration"]')).toBeVisible();
 	await expect(block).toHaveAttribute('aria-expanded', 'false');
@@ -30,7 +32,7 @@ test('folio uses the study’s paper, typography and illustrated block rows', as
 	await expect(block).toHaveAttribute('aria-expanded', 'true');
 });
 
-test('section rail uses rounded selection and a heading add action', async ({ page }) => {
+test('section rail uses editorial selection and a heading add action', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto(SETTINGS);
 	const rail = page.getByTestId('outline');
@@ -38,7 +40,7 @@ test('section rail uses rounded selection and a heading add action', async ({ pa
 	const first = rail.getByTestId('section-card').first();
 	await expect(first.getByTestId('outline-open')).toContainText('1 page');
 	await expect(first.locator('.row-head')).toHaveCSS('display', 'flex');
-	await expect(first).toHaveCSS('border-radius', '8px');
+	await expect(first).toHaveCSS('border-radius', '0px');
 	const second = rail.getByTestId('section-card').nth(1);
 	const firstBox = await first.boundingBox();
 	const secondBox = await second.boundingBox();
@@ -58,7 +60,6 @@ test('collapsed folio headings have no extra bottom gap', async ({ page }) => {
 	await page.goto(SETTINGS);
 	const group = page.getByTestId('section-folio').first().locator('.folio-group').first();
 	const summary = group.locator('summary').first();
-	await summary.click();
 	await expect(group).not.toHaveAttribute('open');
 	await expect(summary).toHaveCSS('margin-bottom', '0px');
 });
@@ -124,11 +125,12 @@ test('folio groups use disclosure chevrons and respect reduced motion', async ({
 	await expect(summary).toHaveCSS('user-select', 'none');
 	await expect(icon).toHaveCSS('transition-duration', '0s');
 	await summary.click();
-	await expect(group).not.toHaveAttribute('open');
+	await expect(group).toHaveAttribute('open');
 });
 
 test('discard is a quiet secondary action beside the primary save', async ({ page }) => {
 	await page.goto(SETTINGS);
+	await page.getByText('Length and look-back', { exact: true }).first().click();
 	await page.getByLabel('Section 1 title').fill('A changed title');
 	const actions = page.getByTestId('save-actions');
 	const discard = actions.getByRole('button', { name: /^Discard/ });
@@ -144,11 +146,12 @@ test('delivery opens as a compact non-modal dropdown', async ({ page }) => {
 	await expect(delivery).toBeVisible();
 	await expect(delivery.getByRole('heading', { name: 'Delivery', exact: true })).toHaveCount(0);
 	expect(await delivery.evaluate((element) => element.matches(':modal'))).toBe(false);
-	await delivery.getByRole('button', { name: 'Done' }).click();
+	await delivery.getByRole('button', { name: 'All set' }).click();
 	await expect(delivery).toBeHidden();
 	const setup = page.getByTestId('page-settings');
 	await expect(setup).toBeVisible();
 	expect(await setup.evaluate((element) => element.matches(':modal'))).toBe(false);
+	await setup.locator('summary').click();
 	await expect(setup.getByRole('group', { name: 'Paper' })).toBeVisible();
 	// It is a disclosure in the rail, not a panel over the desk: it closes in place.
 	await setup.locator(':scope > summary').click();

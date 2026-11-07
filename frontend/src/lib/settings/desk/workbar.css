@@ -256,13 +256,20 @@
 
 .settings-sheet .utility-done {
 	width: 100%;
-	color: var(--pp-paper);
-	background: var(--desk-action);
+	color: var(--pp-ink);
+	background: transparent;
 	cursor: pointer;
-	font: 600 0.8rem var(--font-ui);
+	font: italic 600 1rem var(--font-display);
 	border: 0;
+	border-top: 1px solid var(--pp-ink);
+	border-bottom: 3px double var(--pp-ink);
 	margin-top: 1rem;
 	padding: 0.75rem;
+}
+
+.settings-sheet .utility-done:hover {
+	color: var(--pp-mark);
+	background: var(--pp-wash);
 }
 
 .settings-sheet .utility-done:focus-visible {
@@ -293,6 +300,44 @@
 .settings-sheet .delivery-art svg {
 	width: min(8rem, 50%);
 	height: auto;
+}
+
+/* The little delivery scene moves only while its panel is open. */
+@media (prefers-reduced-motion: no-preference) {
+	.settings-sheet .delivery-panel[open] {
+		animation: delivery-enter 180ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+	}
+	.settings-sheet .delivery-panel[open] .delivery-wheel {
+		animation: delivery-wheel 1.8s linear infinite;
+	}
+	.settings-sheet .delivery-panel[open] .delivery-rider {
+		animation: delivery-rider 900ms ease-in-out infinite alternate;
+	}
+	.settings-sheet .delivery-panel[open] .delivery-leg {
+		transform-origin: 96px 58px;
+		animation: delivery-leg 900ms ease-in-out infinite alternate;
+	}
+	.settings-sheet .delivery-panel[open] .delivery-wind {
+		animation: delivery-wind 1.8s ease-in-out infinite;
+	}
+}
+
+@keyframes delivery-enter {
+	from { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes delivery-wheel {
+	to { transform: rotate(360deg); }
+}
+@keyframes delivery-rider {
+	to { transform: translateY(-1px); }
+}
+@keyframes delivery-leg {
+	from { transform: rotate(-5deg); }
+	to { transform: rotate(7deg); }
+}
+@keyframes delivery-wind {
+	0%, 100% { opacity: .25; transform: translateX(4px); }
+	50% { opacity: .8; transform: translateX(-3px); }
 }
 
 .settings-sheet .route-label {

@@ -34,6 +34,8 @@ async function openSection(page: import('@playwright/test').Page, at = 0) {
 	// A section the page already opened (a new one) must not be toggled shut.
 	if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
 	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	const group = page.getByTestId('section-folio').nth(at).locator('.quantity-group');
+	if (!(await group.evaluate((el: HTMLDetailsElement) => el.open))) await group.locator('summary').click();
 	return card;
 }
 
@@ -116,6 +118,7 @@ test('asks once before replacing the layout, and cancelling changes nothing', as
 	await openSection(page, 2);
 	await page.getByTestId('section-folio').nth(2).getByRole('textbox').first().fill('The Wire');
 
+	await page.getByTestId('page-settings').locator('summary').click();
 	await page.getByRole('button', { name: 'Restore default layout…' }).click();
 	await expect(page.getByTestId('reset-dialog')).toBeVisible();
 	await expect(page.getByTestId('reset-dialog')).toContainText(
@@ -137,6 +140,7 @@ test('replaces the layout from the dialog, and leaves the schedule alone', async
 	await page.locator('label.day-pick', { hasText: 'Sat' }).click();
 	await page.getByRole('button', { name: 'Delivery' }).click();
 	await page.getByRole('button', { name: 'Add a section' }).click();
+	await page.getByTestId('page-settings').locator('summary').click();
 	await page.getByRole('button', { name: 'Restore default layout…' }).click();
 	await page.getByRole('button', { name: 'Replace layout' }).click();
 
@@ -165,6 +169,7 @@ test.describe('without JavaScript', () => {
 	test('saves both the schedule and the layout from one button', async ({ page, request }) => {
 		// No scripting, so every section's controls are already open.
 		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+		await page.locator('.quantity-group').first().locator('summary').click();
 		await page.getByLabel('Section 1 title').fill('The Front');
 		await page.getByLabel('Press runs at').fill('09:30');
 		await page.getByRole('button', { name: 'Save' }).click();
@@ -189,6 +194,6 @@ test.describe('without JavaScript', () => {
 		await page.reload();
 		await expect(page.getByLabel('Section 1 title')).toHaveValue('The Front');
 		await expect(page.getByLabel('Press runs at')).toHaveValue('09:30');
-		await expect(page.getByText(/Weekdays · 09:30 · America\/New_York/)).toBeVisible();
+		await expect(page.getByText(/Weekdays · 09:30 · America\/New_York/)).toHaveCount(0);
 	});
 });

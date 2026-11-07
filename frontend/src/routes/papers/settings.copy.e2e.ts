@@ -65,6 +65,7 @@ test('names no control after a schema field', async ({ page }) => {
 
 test('keeps the tag control concise without the old explanatory blurb', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
+	await page.getByTestId('section-folio').first().getByText('Source selection', { exact: true }).click();
 	await expect(page.getByRole('combobox', { name: 'Section 1 tags' })).toBeVisible();
 	await expect(page.getByText('Separate tags with commas. Leave blank to match all sources.')).toHaveCount(0);
 });

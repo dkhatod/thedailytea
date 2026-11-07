@@ -402,10 +402,10 @@
 	   reachable on hover and keyboard focus, without occupying a permanent row. */
 	:global(html[data-js]) .back-to-sections { display: none; }
 	:global(html[data-js]) .outline { display: grid; gap: .5rem; }
-	:global(html[data-js]) .row { position: relative; border: 0; border-radius: .5rem; }
+	:global(html[data-js]) .row { position: relative; border-top: 1px solid var(--pp-edge-2); border-radius: 0; }
 	:global(html[data-js]) .row[data-open='true'] { background: var(--pp-wash); }
 	:global(html[data-js]) .row[data-open='true'] > .row-head { background: transparent; }
-	:global(html[data-js]) .row-head { border-radius: .5rem; }
+	:global(html[data-js]) .row-head { border-radius: 0; }
 	:global(html[data-js]) .row-head { display: flex; gap: 0; padding: 0 0 0 .65rem; align-items: center; }
 	:global(html[data-js]) .actions summary { width: 22px; }
 	:global(html[data-js]) .open { width: auto; min-height: 4.75rem; align-items: start; gap: .5rem; padding: 1rem 0; }
@@ -413,7 +413,7 @@
 	:global(html[data-js]) .compact-summary { display: block; margin-top: .35rem; color: var(--pp-ink-3); font: 400 .6875rem/1.3 var(--font-ui); }
 	:global(html[data-js]) .sentence { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	:global(html[data-js]) .chev { display: none; }
-	:global(html[data-js]) .open .name { font: 650 .78rem/1.3 var(--font-ui); }
+	:global(html[data-js]) .open .name { font: 600 1rem/1.2 var(--font-display); }
 	:global(html[data-js]) .open .count { display: none; }
 	:global(html[data-js]) .row[data-open='true'] .name { color: var(--pp-mark); }
 	:global(html[data-js]) .tools { position: absolute; z-index: 1; right: .15rem; top: .1rem; margin: 0; opacity: 0; background: var(--pp-paper); }

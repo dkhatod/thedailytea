@@ -57,6 +57,7 @@ test('the workspace hides the masthead and protects a draft on return', async ({
 	await page.locator('.cover').getByRole('link', { name: 'Settings' }).click();
 	await expect(page.locator('.mastbar')).toHaveCount(0);
 	await page.getByTestId('outline-open').first().click();
+	await page.getByTestId('section-folio').first().getByText('Length and look-back', { exact: true }).click();
 	await page.getByLabel('Section 1 title').fill('Unsaved workspace draft');
 	page.once('dialog', (confirmation) => confirmation.dismiss());
 	await page.getByRole('link', { name: /home/i }).click();

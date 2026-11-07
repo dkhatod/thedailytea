@@ -35,6 +35,8 @@ test('workspace keeps composition visible while opening paper and schedule contr
 	await expect(page.getByRole('heading', { name: 'Source selection', exact: true })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Layout & appearance', exact: true })).toBeVisible();
 	const folio = page.getByTestId('section-folio').first();
+	await folio.getByText('Layout & appearance', { exact: true }).click();
+	await folio.getByText('Source selection', { exact: true }).click();
 	const block = folio.getByTestId('block-summary').first();
 	await expect(block.locator('.block-meta')).toBeVisible();
 	const sources = folio.getByRole('combobox', { name: 'Search sources for section 1' });
@@ -52,6 +54,7 @@ test('search keeps a pin outside the results and ignores a stale answer', async 
 	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `http://localhost:${WEB}` }]);
 	await page.goto(`/papers/${PROFILE}/settings`);
 	const details = page.getByTestId('section-folio').first();
+	await details.getByText('Source selection', { exact: true }).click();
 	const search = details.getByRole('combobox', { name: 'Search sources for section 1' });
 	await search.fill('Settings test');
 	await details.getByRole('option', { name: 'Settings test source' }).click();
@@ -72,6 +75,7 @@ test('search keeps a pin outside the results and ignores a stale answer', async 
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByTestId('save-hint')).toContainText('Saved');
 	await page.reload();
+	await page.getByTestId('section-folio').first().getByText('Source selection', { exact: true }).click();
 	await expect(page.getByTestId('section-folio').first().getByRole('button', { name: `Remove source ${name} from section 1` })).toBeVisible();
 });
 
@@ -101,6 +105,7 @@ test('tag suggestions search beyond the first page without changing the draft', 
 	});
 	await page.goto(`/papers/${PROFILE}/settings`);
 	await page.getByTestId('outline-open').first().click();
+	await page.getByTestId('section-folio').first().getByText('Source selection', { exact: true }).click();
 	const input = page.getByLabel('Section 1 tags');
 	await input.fill('rare');
 	await expect(page.getByRole('option', { name: 'Rare Reporting' })).toBeVisible();
@@ -117,6 +122,7 @@ test('coverage failure stays honest and offers a retry', async ({ page, context 
 	});
 	await page.goto(`/papers/${PROFILE}/settings`);
 	await page.getByTestId('outline-open').first().click();
+	await page.getByTestId('section-folio').first().getByText('Source selection', { exact: true }).click();
 	await page.getByLabel('Section 1 tags').fill('local');
 	await page.getByLabel('Section 1 tags').press('Enter');
 	await expect(page.getByTestId('coverage')).toContainText('unavailable');
@@ -133,10 +139,12 @@ test('the source search and plain save work without JavaScript', async ({ browse
 	const page = await context.newPage();
 	await page.goto(`/papers/${PROFILE}/settings`);
 	const sourceDetails = page.getByTestId('section-card').first();
+	await sourceDetails.getByText('Source selection', { exact: true }).click();
 	await sourceDetails.getByRole('searchbox', { name: 'Search sources for section 1' }).fill('Settings test');
 	await sourceDetails.getByRole('button', { name: 'Search', exact: true }).click();
 	await expect(page).toHaveURL(/source_q=Settings/);
 	const searched = page.getByTestId('section-card').first();
+	await searched.getByText('Source selection', { exact: true }).click();
 	await searched.getByRole('checkbox', { name: 'Settings test source' }).check();
 	await page.getByRole('button', { name: 'Save changes', exact: true }).click();
 	await expect(page.getByTestId('save-hint')).toContainText('Saved');
@@ -155,6 +163,7 @@ test('workspace fits a narrow screen', async ({ page, context }) => {
 	const preview = await page.getByTestId('drawn-preview').boundingBox();
 	expect(outline!.y).toBeLessThan(preview!.y);
 	await page.getByTestId('outline-open').first().click();
+	await page.getByTestId('section-folio').first().getByText('Layout & appearance', { exact: true }).click();
 	await page.getByTestId('block-open').first().click();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

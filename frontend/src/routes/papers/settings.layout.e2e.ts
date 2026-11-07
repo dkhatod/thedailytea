@@ -33,7 +33,11 @@ async function openSection(page: import('@playwright/test').Page, at = 0) {
 	// A section the page already opened (a new one) must not be toggled shut.
 	if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
 	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-	return page.getByTestId('section-folio').nth(at);
+	const folio = page.getByTestId('section-folio').nth(at);
+	for (const group of await folio.locator('details.folio-group').all()) {
+		if (!(await group.evaluate((el: HTMLDetailsElement) => el.open))) await group.locator(':scope > summary').click();
+	}
+	return folio;
 }
 
 async function openBlock(card: import('@playwright/test').Locator, at = 0) {
@@ -104,6 +108,7 @@ test('resets to the preset', async ({ page }) => {
 	await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 	await page.getByRole('button', { name: 'Add a section' }).click();
 	await expect(cards(page)).toHaveCount(3);
+	await page.getByTestId('page-settings').locator('summary').click();
 	await page.getByRole('button', { name: 'Restore default layout…' }).click();
 	// It asks once, and names what it will replace.
 	await expect(page.getByTestId('reset-dialog')).toContainText(
@@ -118,8 +123,8 @@ test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
 	test('still saves the choices the reader can make', async ({ page }) => {
-		// No scripting, so every section's controls are already open.
 		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
+		await page.locator('.quantity-group').first().locator('summary').click();
 		await page.getByLabel('Section 1 title').fill('The Front');
 		await page.getByLabel('Section 1 max length in pages').fill('2');
 		await page.getByRole('button', { name: 'Save' }).click();

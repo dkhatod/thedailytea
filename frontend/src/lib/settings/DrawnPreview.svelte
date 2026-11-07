@@ -98,7 +98,7 @@
 	const MAX_HEIGHT = 1100;
 	/** How much to shrink the sheet so it fits the column it is drawn in. */
 	const fitScale = $derived(
-		width > 0 ? Math.min(1, width / sheetWidth, MAX_HEIGHT / sheetHeight, Math.max(220, viewportHeight - 260) / sheetHeight) : 0.4
+		width > 0 ? Math.min(1, width / sheetWidth, MAX_HEIGHT / sheetHeight, Math.max(220, viewportHeight - 180) / sheetHeight) : 0.4
 	);
 	const scale = $derived(zoom ?? fitScale);
 
@@ -268,7 +268,7 @@
 		</div>
 	{/if}
 
-	<p class="caption" role="status" data-testid="preview-status">
+	<p class="caption" class:visually-hidden={!statusText && !message} role="status" data-testid="preview-status">
 		{#if statusText}
 			{statusText}
 		{:else if message}
@@ -286,6 +286,16 @@
 </section>
 
 <style>
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
 	.preview {
 		display: flex;
 		flex-direction: column;
@@ -327,7 +337,7 @@
 	.sheet-host {
 		position: relative;
 		overflow: auto;
-		max-height: max(220px, calc(100vh - 260px));
+		max-height: max(220px, calc(100vh - 180px));
 	}
 	.sheet-host[data-pannable='true'] { cursor: grab; }
 	.sheet-host[data-pannable='true']:active { cursor: grabbing; }
