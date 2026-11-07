@@ -4,14 +4,18 @@ title: "Close short pages with whole fillers"
 owner: "Dhruv Khatod"
 branch: ""
 base: "2e91b710af4d737d344cea49e1fb4c0db19b0b3f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: BLOCKED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0100"]        # shares the write path and the placement reasons
 created: "2026-11-01"
-updated: "2026-11-01"
+updated: "2026-11-07"
 ---
 
 ## Goal
+
+> **Withdrawn 2026-11-08 (ADR-0060).** Dropped: a short page stays short, and
+> `page_fill` remains advisory. This record stays as the rejected design, because
+> every restraint rule it needed was a rule about filler not looking manufactured.
 
 Close the bottom of a short page with something worth reading. A section that
 ends ragged today gets no help: `page_fill` warns and nothing fills it.
@@ -90,11 +94,12 @@ Design: `docs/composer-extensibility.md` §3 (E5), §6; ADR-0041.
 - none yet
 
 ## Blockers
-- none
+- Withdrawn by ADR-0060. Not blocked on work: blocked on a decision that was
+  made — the owner dropped this capability. Reviving it needs a new ADR.
 
 ## Terminal Status
-- **Current state:** not started
-- **Next action:** step 1 of the Plan
+- **Current state:** WITHDRAWN (ADR-0060)
+- **Next action:** none. Read ADR-0060 before proposing it again.
 - **PR:**
 - **Merge commit:**
 
