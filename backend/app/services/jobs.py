@@ -30,7 +30,7 @@ from typing import TypedDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.job_lifecycle import JobState, validate_transition
+from app.services.job_lifecycle import JobState, transition
 
 # A compose that holds the profile lock this long is stuck, not slow.
 STALE_RUNNING_TIMEOUT = timedelta(minutes=15)
@@ -186,31 +186,31 @@ async def claim_next(
     session: AsyncSession, *, user_id: uuid.UUID, worker: str, now: datetime
 ) -> JobClaim | None:
     """Claim this user's oldest due pending job, or `None`."""
-    validate_transition(JobState.PENDING, JobState.DEAD)
+    exhausted = transition(JobState.PENDING, JobState.DEAD)
     # Fixed state predicates let PostgreSQL use partial indexes even with
-    # generic prepared plans. Queue tests cover these literals against the model.
+    # generic prepared plans. The literal comes from the validated transition.
     await session.execute(
         text(
-            "UPDATE jobs SET state = :dead, locked_by = NULL, locked_at = NULL,"
+            "UPDATE jobs SET state = :dead, locked_by = NULL, locked_at = NULL,"  # noqa: S608
             " last_error = 'attempts_exhausted' WHERE id IN ("
-            " SELECT id FROM jobs WHERE user_id = :u AND state = 'pending'"
+            f" SELECT id FROM jobs WHERE user_id = :u AND state = {exhausted.source_literal}"
             " AND attempts >= max_attempts ORDER BY id"
             " LIMIT :batch FOR UPDATE SKIP LOCKED)"
         ),
         {
-            "dead": JobState.DEAD.value,
+            "dead": exhausted.destination.value,
             "u": user_id,
             "batch": EXHAUSTED_REPAIR_BATCH,
         },
     )
-    validate_transition(JobState.PENDING, JobState.RUNNING)
+    claim = transition(JobState.PENDING, JobState.RUNNING)
     row = await session.execute(
         text(
-            "UPDATE jobs SET state = :running, locked_by = :w, locked_at = :now,"
+            "UPDATE jobs SET state = :running, locked_by = :w, locked_at = :now,"  # noqa: S608
             " attempts = attempts + 1"
             " WHERE id = ("
             "   SELECT id FROM jobs"
-            "   WHERE user_id = :u AND state = 'pending' AND run_at <= :now"
+            f"   WHERE user_id = :u AND state = {claim.source_literal} AND run_at <= :now"
             "   AND attempts < max_attempts"
             "   ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED"
             " ) RETURNING id, attempts"
@@ -219,7 +219,7 @@ async def claim_next(
             "w": worker,
             "now": now,
             "u": user_id,
-            "running": JobState.RUNNING.value,
+            "running": claim.destination.value,
         },
     )
     claimed = row.one_or_none()
@@ -243,7 +243,7 @@ async def finish_job(
 ) -> bool:
     """Finish only the specific, still-running claim. Return whether it won."""
     destination = JobState.SUCCEEDED if ok else JobState.FAILED
-    validate_transition(JobState.RUNNING, destination)
+    edge = transition(JobState.RUNNING, destination)
     row = await session.execute(
         text(
             "UPDATE jobs SET state = :state, last_error = :error, result = :result,"
@@ -252,8 +252,8 @@ async def finish_job(
             " AND locked_by = :w AND attempts = :attempt RETURNING id"
         ),
         {
-            "state": destination.value,
-            "running": JobState.RUNNING.value,
+            "state": edge.destination.value,
+            "running": edge.source.value,
             "error": error,
             "result": json.dumps(result) if result is not None else None,
             "id": job_id,
@@ -269,23 +269,23 @@ async def reap_stale_running(
     session: AsyncSession, *, now: datetime, stale_after: timedelta = STALE_RUNNING_TIMEOUT
 ) -> list[int]:
     """Re-queue (or kill) jobs whose worker died. Returns the affected ids."""
-    validate_transition(JobState.RUNNING, JobState.DEAD)
-    validate_transition(JobState.RUNNING, JobState.PENDING)
+    exhausted = transition(JobState.RUNNING, JobState.DEAD)
+    retry = transition(JobState.RUNNING, JobState.PENDING)
     row = await session.execute(
         text(
-            "UPDATE jobs SET"
+            "UPDATE jobs SET"  # noqa: S608
             " state = CASE WHEN attempts >= max_attempts THEN :dead ELSE :pending END,"
             " locked_by = NULL, locked_at = NULL, last_error = 'stale_running'"
             " WHERE id IN (SELECT id FROM jobs"
-            " WHERE state = 'running' AND locked_at <= :cutoff"
+            f" WHERE state = {retry.source_literal} AND locked_at <= :cutoff"
             " ORDER BY locked_at, id LIMIT :batch FOR UPDATE SKIP LOCKED)"
             " RETURNING id"
         ),
         {
             "cutoff": now - stale_after,
             "batch": STALE_REAP_BATCH,
-            "dead": JobState.DEAD.value,
-            "pending": JobState.PENDING.value,
+            "dead": exhausted.destination.value,
+            "pending": retry.destination.value,
         },
     )
     return [int(i) for i in row.scalars().all()]

@@ -4,7 +4,7 @@ title: "Make reader and paper surfaces state explicit"
 owner: "Dhruv Khatod"
 branch: ""
 base: "0c3ea9af7f69a51b6c846eb7f7df79c895371990"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0164"]        # and DK0030/DK0032 paused: same reader files
 created: "2026-11-07"
@@ -51,6 +51,8 @@ are unrepresentable:
   comment at each site so the next audit does not reopen them.
 
 ## Definition
+
+Owner decision: SourceManager may start before TASK-DK0164 merges because its UI change is independent of composition. Prevent concurrent fetch and remove for the same source, while allowing actions on different sources. This is an intentional behavior change. Reader work remains blocked on the reader tasks, and the other steps retain their original sequencing.
 
 Owner decisions (2026-11-07): three tasks by subproject; start after
 TASK-DK0164 lands; **the reader refactor is included in this task** despite the
@@ -101,9 +103,7 @@ That conflict risk is accepted, not overlooked.
 
 ## Plan
 
-Provisional. Do not start until TASK-DK0164 has merged and the tree is clean,
-**and** TASK-DK0030/DK0032 are closed or explicitly paused — this task rewrites
-`state.svelte.ts`, `commands/navigate.ts` and `input.ts`, the same three files.
+Start only the independent SourceManager step now. The remaining steps wait until TASK-DK0164 has merged and the tree is clean. Reader work also waits until TASK-DK0030/DK0032 are closed or explicitly paused: it rewrites `state.svelte.ts`, `commands/navigate.ts` and `input.ts`, the same three files.
 
 1. `SourceManager`: replace the two nullable-id fields with one `Map`. Smallest,
    least conflict. Flip green.
@@ -142,11 +142,11 @@ Provisional. Do not start until TASK-DK0164 has merged and the tree is clean,
   evidence: <link or command output>
 
 ## Blockers
-- **Blocked on TASK-DK0164 merging** (clean tree) **and on TASK-DK0030/DK0032 being closed or paused.** This task rewrites `state.svelte.ts`, `commands/navigate.ts` and `input.ts` — the three files those tasks are editing.
+- The remaining non-SourceManager work is blocked on TASK-DK0164 merging and a clean tree. The reader portion also waits for TASK-DK0030/DK0032 to close or pause.
 
 ## Terminal Status
-- **Current state:** NOT_STARTED — Definition filled, awaiting a clean tree and the reader work to pause.
-- **Next action:** start step 1 of ## Plan (SourceManager, the least conflicted file).
+- **Current state:** IN_PROGRESS — SourceManager step approved independently; remaining work is blocked.
+- **Next action:** test and implement the SourceManager per-source action state.
 - **PR:**
 - **Merge commit:**
 

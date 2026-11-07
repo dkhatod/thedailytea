@@ -47,6 +47,10 @@ enforced by five SQL string literals in five files. Done means:
 Owner approved draft ADR-0055 and the job-lifecycle implementation for review,
 plus planning the separate Substack conversion. This approval does not authorize
 running the conversion without its specific plan and separate approval.
+Owner chose to derive more SQL from declared lifecycle transitions, retain the
+source-health threshold cleanup in DK0167 without changing its behavior, and
+skip paid posts by default for converted Substack sources. Preserve partial-index
+eligibility and verify the query plans when deriving predicates.
 
 Owner decisions (2026-11-07): proceed in the current worktree before
 TASK-DK0164 merges, without changing composition. Classify reported failures:
@@ -105,6 +109,22 @@ composition unchanged. Do not claim exactly-once execution without proof.
 - on_budget_exhausted: block_with_incomplete_list
 
 ## Plan
+
+Follow-up after owner review: derive lifecycle SQL from the declared graph without
+losing the fixed-predicate partial-index plan; write failing integration and
+query-plan tests first. Name the source-health threshold of three without
+changing behavior. Test and gate the final revision; do not reuse the earlier
+full-gate result after further code changes.
+
+Substack conversion is a separate operation: refresh candidate and collision
+preflight, check plugin configuration compatibility and active workers, create
+and verify a protected backup and test a restore, then review a transactional,
+auditable conversion that records exactly which sources changed. Reject
+collisions rather than silently merging. Preserve source identity, configuration,
+tags and item history. Converted sources skip paid posts by default. Test
+rollback against the recorded set and refuse unsafe conflicts. Obtain explicit
+approval of the finished plan before any cloud conversion, then perform
+postflight checks without logging source secrets or content.
 
 Proceed in the current shared worktree with owner approval; keep DK0164 and
 notebook changes separate in evidence and review. Before implementation,
@@ -168,6 +188,8 @@ approval before cloud execution. Proposed staged approach:
 ## Recall
 ### 2026-11-07T19:18:38+00:00 editions: none
 ### 2026-11-07T19:18:39+00:00 schema: INBOX, INBOX, INBOX, INBOX, INBOX, INBOX, INBOX, INBOX
+### 2026-11-07T21:04:03+00:00 ingestion: INBOX, INBOX, INBOX
+### 2026-11-07T21:04:03+00:00 sources: INBOX, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
@@ -181,6 +203,12 @@ approval before cloud execution. Proposed staged approach:
 
 ## Claims
 - kind: command_ran
+  command: uv run pytest backend/tests/test_substack_db.py -q -m slow -k source_health_failure_threshold_and_recovery
+  result: pass; one PostgreSQL test covers failures 1–4 and recovery after naming the threshold
+- kind: command_ran
+  command: uv run ruff check backend/tests/test_substack_db.py backend/app/repositories/sources.py
+  result: pass
+- kind: command_ran
   command: make verify-full
   result: pass; 1178 fast, 484 slow, 1156 Vitest and 466 Playwright tests passed; 6 fast tests skipped; Docker boot not run by this Makefile target
 - kind: file_exists
@@ -190,7 +218,7 @@ approval before cloud execution. Proposed staged approach:
   evidence: preflight and postflight metadata queries; cloud migration runner reached 000000000017; RSS Substack candidate count unchanged
 
 ## Blockers
-- Review finding: `validate_transition` checks declared edges at each SQL call site, but it is not the original single `move()` and does not derive SQL predicates from the transition table. Fixed SQL state literals remain deliberately duplicated to preserve partial-index eligibility. The original one-helper and single-declaration criteria therefore remain unmet; owner alignment is needed before changing those criteria.
+- Review finding: `validate_transition` checks declared edges at each SQL call site, but it is not the original single `move()` and does not derive SQL predicates from the transition table. Fixed SQL state literals remain deliberately duplicated to preserve partial-index eligibility. The original one-helper and single-declaration criteria therefore remain unmet; the owner chose to derive more SQL from the transition graph.
 - Claim fencing protects the final job update, not work already committed by the handler. For example, compose commits the edition before `finish_job`; retries can repeat work. Do not claim exactly-once execution.
 - Determine whether to retain the unrelated source-health threshold cleanup in this task. Do not disturb the owner's concurrent source changes.
 - Draft ADR-0055 requires human review. An older application deployment expecting migration 0015 will fail readiness against the upgraded cloud database; the owner confirmed no application was running.

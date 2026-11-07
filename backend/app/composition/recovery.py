@@ -48,8 +48,15 @@ REASONS = frozenset({"front_page", "budget"})
 
 
 @dataclass(frozen=True, slots=True)
-class Recovered:
-    """What one hand-back pass decided: the paper, and the rows that follow it."""
+class Revised:
+    """What a post-solve pass decided: the paper, and the rows that follow it.
+
+    Two passes revise a solved paper — the hand-back (ADR-0052) and the release of
+    a duplicate cut that guarded nothing (ADR-0056) — and both answer the same
+    question: did the paper gain the story it was offered, without losing one it
+    already had? They return the same shape, so the caller reads either the same
+    way.
+    """
 
     plan: LayoutPlan
     #: New rows for the items that printed here, or did not.
@@ -75,7 +82,7 @@ def recover(
     type_spec: TypeSpec,
     timezone: tzinfo | None,
     overflow: bool,
-) -> Recovered:
+) -> Revised:
     """Offer each story a section shed for space to the first later section.
 
     The shed item is appended **after** the receiving section's own stories, so
@@ -127,9 +134,9 @@ def recover(
             ),
         )
     if not additions:
-        return Recovered(plan=plan, cut_rows=cut_rows, sections=list(sections), pending=pending)
+        return Revised(plan=plan, cut_rows=cut_rows, sections=list(sections), pending=pending)
 
-    extended_sections = [_extended(section, additions) for section in sections]
+    extended_sections = [extend(section, additions) for section in sections]
     try:
         second = solve(
             sections=tuple(extended_sections),
@@ -141,7 +148,7 @@ def recover(
     except EditionPageLimitError:
         # The hand-back would push the paper past the ceiling. The paper keeps the
         # plan it had; a growth it cannot afford is refused.
-        return Recovered(plan=plan, cut_rows=cut_rows, sections=list(sections), pending=pending)
+        return Revised(plan=plan, cut_rows=cut_rows, sections=list(sections), pending=pending)
     recovered = {
         version
         for version, _section in added
@@ -150,9 +157,9 @@ def recover(
     if not recovered or len(second.placements) <= len(plan.placements):
         # Refused: the shed cuts stand and the item stays unseen, so a later
         # edition tries again (ADR-0052 rule 3).
-        return Recovered(plan=plan, cut_rows=cut_rows, sections=list(sections), pending=pending)
+        return Revised(plan=plan, cut_rows=cut_rows, sections=list(sections), pending=pending)
     pending.update({key: entry for key, entry in added.items() if key[0] in recovered})
-    return Recovered(
+    return Revised(
         plan=second,
         cut_rows=drop_claim_rows(cut_rows, recovered),
         sections=extended_sections,
@@ -160,10 +167,14 @@ def recover(
     )
 
 
-def _extended(
+def extend(
     section: LayoutSection, additions: Mapping[tuple[str, str], list[BlockItem]]
 ) -> LayoutSection:
-    """One section with the recovered items appended after its own."""
+    """One section with the recovered items appended after its own.
+
+    Appending, never inserting: a pass that adds a story may not reorder the
+    section's own reading order (ADR-0052).
+    """
     blocks = tuple(
         replace(block, items=(*block.items, *additions[(section.key, block.key)]))
         if (section.key, block.key) in additions

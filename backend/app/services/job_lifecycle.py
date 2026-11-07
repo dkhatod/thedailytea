@@ -3,6 +3,7 @@
 Database updates must also guard the expected source state and claim ownership.
 """
 
+from dataclasses import dataclass
 from enum import StrEnum
 
 
@@ -23,6 +24,22 @@ _TRANSITIONS: dict[JobState, frozenset[JobState]] = {
     JobState.FAILED: frozenset(),
     JobState.DEAD: frozenset(),
 }
+
+
+@dataclass(frozen=True)
+class Transition:
+    source: JobState
+    destination: JobState
+
+    @property
+    def source_literal(self) -> str:
+        """A fixed SQL literal, needed for PostgreSQL partial-index predicates."""
+        return "'" + self.source.value.replace("'", "''") + "'"
+
+
+def transition(source: JobState, destination: JobState) -> Transition:
+    validate_transition(source, destination)
+    return Transition(source, destination)
 
 
 def validate_transition(source: JobState, destination: JobState) -> None:

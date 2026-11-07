@@ -4,7 +4,19 @@ from itertools import product
 
 import pytest
 
-from app.services.job_lifecycle import JobState, validate_transition
+from app.services.job_lifecycle import JobState, transition, validate_transition
+
+
+def test_transition_supplies_sql_source_and_destination() -> None:
+    edge = transition(JobState.PENDING, JobState.RUNNING)
+    assert edge.source_literal == "'pending'"
+    assert edge.destination == JobState.RUNNING
+
+
+def test_transition_rejects_undeclared_edge() -> None:
+    with pytest.raises(ValueError):
+        transition(JobState.FAILED, JobState.RUNNING)
+
 
 ALLOWED = {
     (JobState.PENDING, JobState.RUNNING),

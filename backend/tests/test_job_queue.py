@@ -84,6 +84,28 @@ async def _profile(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
 # --- Schema ------------------------------------------------------------------
 
 
+async def test_claim_source_uses_partial_index_with_generic_plan(session: AsyncSession) -> None:
+    from app.services.job_lifecycle import JobState, transition
+
+    claim = transition(JobState.PENDING, JobState.RUNNING)
+    await session.execute(text("SET LOCAL plan_cache_mode = force_generic_plan"))
+    await session.execute(text("SET LOCAL enable_seqscan = off"))
+    await session.execute(
+        text(
+            "PREPARE dk0167_claim (uuid, timestamptz) AS SELECT id FROM jobs "
+            f"WHERE user_id = $1 AND state = {claim.source_literal} AND run_at <= $2 "  # noqa: S608
+            "AND attempts < max_attempts ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED"
+        )
+    )
+    try:
+        plan = await session.execute(
+            text("EXPLAIN EXECUTE dk0167_claim ('00000000-0000-0000-0000-000000000000', now())")
+        )
+        assert "jobs_pending_run_at_idx" in "\n".join(plan.scalars())
+    finally:
+        await session.execute(text("DEALLOCATE dk0167_claim"))
+
+
 async def test_migrated_jobs_check_matches_lifecycle_states(session: AsyncSession) -> None:
     import re
 

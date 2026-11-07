@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { sourceSettingsPath } from './routes';
 	import {
 		asSourceResult,
@@ -64,8 +65,7 @@
 	/** The catalog card being added. */
 	let addingCard = $state<string | null>(null);
 	/** The source whose "Fetch now" is waiting for the worker. */
-	let fetching = $state<string | null>(null);
-	let removing = $state<string | null>(null);
+	const pendingActions = new SvelteMap<string, 'fetching' | 'removing'>();
 	let creatorQuery = $state('');
 	let browseQuery = $state('');
 	let onlyAdded = $state(false);
@@ -411,17 +411,21 @@
 								<form
 									method="POST"
 									action={`${actionPath}?/fetchNow`}
-									use:enhance={() => {
-										fetching = source.id;
+									use:enhance={({ cancel }) => {
+										if (pendingActions.has(source.id)) return cancel();
+										pendingActions.set(source.id, 'fetching');
 										return async ({ update }) => {
-											await update({ reset: false });
-											fetching = null;
+											try {
+												await update({ reset: false });
+											} finally {
+												pendingActions.delete(source.id);
+											}
 										};
 									}}
 								>
 									<input type="hidden" name="id" value={source.id} />
-									<button class="act" disabled={fetching === source.id}>
-										{fetching === source.id ? 'Fetching…' : 'Fetch now'}
+									<button class="act" disabled={pendingActions.has(source.id)}>
+										{pendingActions.get(source.id) === 'fetching' ? 'Fetching…' : 'Fetch now'}
 									</button>
 								</form>
 								<!-- The settings-only prefetch owns this link; do not preload the whole route. -->
@@ -458,11 +462,15 @@
 										method="POST"
 										action={`${actionPath}?/removeSource`}
 										class="remove-panel"
-										use:enhance={() => {
-											removing = source.id;
+										use:enhance={({ cancel }) => {
+											if (pendingActions.has(source.id)) return cancel();
+											pendingActions.set(source.id, 'removing');
 											return async ({ update }) => {
-												await update({ reset: false });
-												removing = null;
+												try {
+													await update({ reset: false });
+												} finally {
+													pendingActions.delete(source.id);
+												}
 											};
 										}}
 									>
@@ -472,7 +480,7 @@
 											Remove <strong>{source.name}</strong>? Its posts will not appear in your next
 											edition. Editions you already have are not changed.
 										</p>
-										<button class="btn small" disabled={removing === source.id}>Remove</button>
+										<button class="btn small" disabled={pendingActions.has(source.id)}>Remove</button>
 									</form>
 								</details>
 							</div>

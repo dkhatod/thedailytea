@@ -25,9 +25,12 @@ The phases, in the order `plan()` runs them:
 5. **solve** (`app.composition.plan.solve`) — the page, once, for the whole paper.
 6. **the hand-back** (`app.composition.recovery`) — a story a section shed for
    space gets one more section, and the paper is solved once more (ADR-0052).
-7. **contents, refresh** — pointers at the stories the paper really prints, and a
+7. **the release** (`app.composition.release`) — a `duplicate_of` cut whose URL the
+   paper prints nowhere is offered back to its own section, once, and kept only
+   when it prints without displacing a story (ADR-0056).
+8. **contents, refresh** — pointers at the stories the paper really prints, and a
    paper that moves a story is refused (ADR-0045 §3).
-8. **the rows** (`app.services.edition_writer`) — items, cuts, seen rows.
+9. **the rows** (`app.services.edition_writer`) — items, cuts, seen rows.
 
 Compose does not move `next_compose_at`: the scheduler owns it
 (`app.services.scheduler`), so a manual edition leaves the schedule alone.
@@ -63,7 +66,8 @@ from app.composition.pipeline import (
     CutReason,
     ItemRef,
 )
-from app.composition.recovery import Recovered, recover
+from app.composition.recovery import Revised, recover
+from app.composition.release import release_duplicates
 from app.composition.sketch import sketch_pool
 from app.core.schedule import parse_timezone
 from app.repositories.editions import (
@@ -404,7 +408,7 @@ class ComposeService:
         # A claim comes from selection, but only a placement may keep it
         # (ADR-0052). One extra solve offers each story a section shed for space
         # to the first later section that can print it.
-        recovered: Recovered = recover(
+        recovered: Revised = recover(
             plan=plan,
             cut_rows=cut_rows,
             sections=layout_sections,
@@ -423,6 +427,29 @@ class ComposeService:
             recovered.plan,
             recovered.cut_rows,
             recovered.sections,
+        )
+        # A duplicate cut can guard nothing: selection registered the URL when a
+        # section selected the item, and the walk may then shed it, so the twin
+        # that would have printed is already gone. One extra solve releases such a
+        # twin, and only when nothing that printed has to leave (ADR-0056).
+        released: Revised = release_duplicates(
+            plan=plan,
+            cut_rows=cut_rows,
+            sections=layout_sections,
+            pending=pending,
+            cand_by_version=cand_by_version,
+            source_name=source_name,
+            specs=specs_by_section,
+            windows=windows_by_section,
+            geometry=geometry,
+            type_spec=type_spec,
+            timezone=timezone,
+            overflow=layout.get("overflow") == "continue",
+        )
+        plan, cut_rows, layout_sections = (
+            released.plan,
+            released.cut_rows,
+            released.sections,
         )
         # Contents names the stories the finished paper prints (ADR-0045 §3).
         # The first fill read the selection, so it could not name a story a

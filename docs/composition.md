@@ -61,6 +61,13 @@ Per section, in layout order:
    cut as `duplicate_of`, naming the first source. Items with no URL
    (`status_event`) are never duplicates, and `repeat: true` sections skip the
    check because re-reporting is their purpose.
+
+   Selection registers a URL when a section **selects** a story, not when the walk
+   prints it, so the check can cut the only copy: if that section then sheds the
+   story for space, the paper prints no copy while the twin stays cut. After the
+   solve, the composer therefore **releases** such a cut — offering that item back
+   to a block in its own section, solving once, and keeping the new paper only
+   when the item prints and nothing that printed left to make room (ADR-0056).
 5. **Claim check.** An item included as a **full placement** in an earlier
    section is cut here as `cut_claimed_by_section`. A claim comes from what the
    paper **printed**, not from what a section selected: after the solve, a story
@@ -195,7 +202,7 @@ sentence from a template.
 | `cut_window` | The item is outside the section's time window. |
 | `cut_seen` | The paper already showed this item. |
 | `cut_claimed_by_section` | A later section selected this item while an earlier section held the claim, and that earlier section printed it. A claim the earlier section shed **for space** is released to one later section instead (ADR-0052). |
-| `duplicate_of` | The same `canonical_url` was selected from another source. |
+| `duplicate_of` | The same `canonical_url` was selected from another source (ADR-0056 releases the cut when the paper prints no copy of that URL). |
 
 Cut records are written only for items that matched a section's feed but were
 excluded. **Not every cut is a row.** `cut_window` and `cut_seen` are counted

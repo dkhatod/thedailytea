@@ -20,6 +20,7 @@ from app.repositories.base import BaseRepository, rowcount
 from app.repositories.errors import NotFoundError
 
 ALIAS_MAX = 32
+SOURCE_FAILURE_THRESHOLD = 3
 
 
 @dataclass(frozen=True)
@@ -447,12 +448,18 @@ class SourceRepository(BaseRepository):
                 " consecutive_failures ="
                 "   CASE WHEN :ok THEN 0 ELSE consecutive_failures + 1 END,"
                 " health = CASE WHEN :ok THEN 'ok'"
-                "   WHEN consecutive_failures + 1 >= 3 THEN 'failed' ELSE 'degraded' END"
+                "   WHEN consecutive_failures + 1 >= :failure_threshold THEN 'failed'"
+                "   ELSE 'degraded' END"
                 " WHERE source_id = ("
                 "   SELECT id FROM sources WHERE id = :id AND user_id = :user_id"
                 " )"
             ),
-            {"id": source_id, "user_id": self.user_id, "ok": ok},
+            {
+                "id": source_id,
+                "user_id": self.user_id,
+                "ok": ok,
+                "failure_threshold": SOURCE_FAILURE_THRESHOLD,
+            },
         )
 
 

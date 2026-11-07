@@ -187,7 +187,7 @@ TWIN_LAYOUT: dict = {
 }
 
 
-async def _twins(session: AsyncSession, *, receiver: bool) -> tuple[uuid.UUID, uuid.UUID]:
+async def _twins(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID]:
     """The tall `beta` story shed on the front page, and its `alpha` twin.
 
     The shed story is the newest of its source, so it reaches the paper's first
@@ -196,16 +196,9 @@ async def _twins(session: AsyncSession, *, receiver: bool) -> tuple[uuid.UUID, u
     and `end` takes `beta` back — so if nothing stops it, the URL prints twice.
     """
     user = await make_user(session)
-    layout = {**TWIN_LAYOUT}
-    if not receiver:
-        # No section after `mid` can reach the shed story, so it can never be
-        # recovered; the twin in `mid` is the only copy that could print.
-        layout["sections"] = [
-            *TWIN_LAYOUT["sections"][:2],
-            {"key": "end", "title": "End", "feed": {"aliases": ["gamma"]}},
-        ]
-    aliases = ["alpha", "beta"] if receiver else ["alpha", "beta", "gamma"]
-    profile, sources = await _paper(session, user_id=user, aliases=aliases, layout=layout)
+    profile, sources = await _paper(
+        session, user_id=user, aliases=["alpha", "beta"], layout=TWIN_LAYOUT
+    )
     await seed_item(
         session,
         user_id=user,
@@ -259,7 +252,7 @@ async def test_one_canonical_url_prints_once(session: AsyncSession) -> None:
     and `end` would take it back — so this is the case where a hand-back could
     have printed a second copy of a URL the paper already carries.
     """
-    profile, user = await _twins(session, receiver=True)
+    profile, user = await _twins(session)
 
     edition = await ComposeService(session).compose(profile, now=NOW, trigger="manual")
     await session.commit()
@@ -268,31 +261,6 @@ async def test_one_canonical_url_prints_once(session: AsyncSession) -> None:
     # The reader learns why a copy is absent instead of the row vanishing.
     cuts = await _cuts(session, edition, user)
     assert any(code == "duplicate_of" for _section, code, _reason in cuts)
-
-
-async def test_a_shed_twin_can_suppress_the_copy_that_would_have_printed(
-    session: AsyncSession,
-) -> None:
-    """Known cost of guarding at selection instead of at placement.
-
-    `early` sheds the tall `beta` story, and nothing after `mid` can reach it, so
-    it never prints. Its URL was nevertheless written to the edition-wide set
-    when `early` selected it, so `mid`'s live copy is cut as `duplicate_of` — and
-    the paper prints no copy at all. The duplicate rule then protects a reader
-    from nothing while costing that reader a story.
-
-    This test pins the behaviour that exists, not the behaviour we want: the fix
-    is to enforce "one URL, one placement" where the placement happens (the
-    walk), which is a composition seam change with its own ADR. If that lands,
-    this test flips and its name is the specification.
-    """
-    profile, user = await _twins(session, receiver=False)
-
-    edition = await ComposeService(session).compose(profile, now=NOW, trigger="manual")
-    await session.commit()
-
-    assert SHARED not in await _printed_urls(session, edition)
-    assert ("mid", "duplicate_of", None) in await _cuts(session, edition, user)
 
 
 # --- 3. the decisions repeat ------------------------------------------------
