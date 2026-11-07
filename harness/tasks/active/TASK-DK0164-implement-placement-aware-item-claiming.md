@@ -4,7 +4,7 @@ title: "Implement placement-aware item claiming"
 owner: "Dhruv Khatod"
 branch: ""
 base: "d9cf3c89a8478578269c3951646ac1a26b3ad0ad"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: DONE
+status: IN_PROGRESS
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0162", "TASK-DK0163"]
 created: "2026-11-07"
@@ -61,8 +61,31 @@ The three probes that recorded the gap are retired: `test_dk0164_late_reclaim_pr
 and `test_dk0164_probe_temp.py` are deleted, and
 `test_dk0164_attempt_service_probe.py` now asserts the fixed behaviour.
 
-Not implemented: recovery past one section, height cuts (`"height"`), caps, and a
-retry requested by an earlier attempt of the same section.
+### Acceptance gaps, verified 2026-11-07
+
+The claiming seam is implemented and the two contract files pass. The rest of this
+task's own acceptance matrix is **not** covered. Each item below was checked for a
+test and does not have one:
+
+| Gap | Why it matters |
+|---|---|
+| Reverse case: the earlier section places the item and still wins | Proves the hand-back never steals a story from a section that printed it |
+| A hand-back that would break `EDITION_PAGES_MAX` is refused | The code catches `EditionPageLimitError`; nothing exercises it |
+| Both overflow policies (`cut` and `continue`) under a hand-back | `overflow: continue` changes who prints what |
+| Canonical-URL twins across sections | Two item ids, one URL: the hand-back must not print both |
+| Null-URL identity | `status_event` has no URL; identity is the item |
+| A `repeat: true` section as the receiving section | Repeat sections deliberately reprint |
+| Preview shows the recovery and writes nothing | Recovery lives in `plan()`, so preview changes too |
+| Repeated composes are identical with a hand-back | Determinism over the two solves |
+| Solve count is two, measured | "Bounded work" wants a number, not a claim |
+
+The broader Definition investigations are also unfinished: tile recovery when a
+grid cannot fit, height semantics for story, lead and brief, the Watch panel, and
+image fidelity are probe-only or unstarted. The probes characterize; they do not
+prove. Treat them as evidence for a design, not as done work.
+
+Not implemented, by owner decision: recovery past one section, height cuts
+(`"height"`), and caps.
 
 ### Known traps in this area
 
@@ -311,8 +334,10 @@ Record the owner's answers in `## Definition` / `## Progress`. Inspect `harness/
 
 ## Terminal Status
 
-READY_FOR_REVIEW — implementation, tests, composition doc and ADR-0052 draft are updated; `make verify-fast` passed on the final revision.
-- **Current state:** DONE pending review. The first form of placement-aware claiming is implemented in `backend/app/services/compose.py` and proven by plan-level and service-level contract tests. ADR-0052 stays `proposed` until a human accepts it: seam approval and review are still open.
+IN_PROGRESS — the claiming seam is implemented, documented and verified, but nine
+acceptance-matrix items are still untested and the layout investigations are open.
+Reopened 2026-11-07 while PR 98 stays open; see "Acceptance gaps".
+- **Current state:** IN_PROGRESS. Placement-aware claiming is implemented in `backend/app/services/compose.py` and proven for the two headline cases. Nine acceptance-matrix items remain untested and the layout investigations are open. ADR-0052 stays `proposed` until a human accepts it; PR 98 stays open.
 - **Next action:** Review ADR-0052 and the hand-back in `compose.py`. Then decide the three recorded blockers: recovery past one section, height cuts, and caps. Do not accept an arbitrary fixed point, treat a local tile subset as a continuation proof, or assume exhaustive search is practical.
 - **PR:** https://github.com/dkhatod/thedailytea/pull/98
 - **Merge commit:**
