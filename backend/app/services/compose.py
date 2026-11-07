@@ -31,6 +31,8 @@ from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.composition.arrange import CUT_MOVED_FOR_SPACE
+from app.composition.errors import EditionPageLimitError
 from app.composition.facets import facets_of
 from app.composition.layout import (
     Block,
@@ -56,7 +58,9 @@ from app.composition.pipeline import (
     SectionSpec,
     select,
 )
+from app.composition.sheet import PageGeometry
 from app.composition.sketch import sketch_pool
+from app.composition.typography import TypeSpec
 from app.core.papers import DEFAULT_WINDOW
 from app.core.schedule import parse_timezone
 from app.rankers import RankContext, get_ranker
@@ -219,6 +223,48 @@ def _notes(layout: Mapping[str, object], plan: LayoutPlan) -> tuple[Mapping[str,
 
 def _reason(code: str, **params: object) -> dict[str, object]:
     return {"kind": "rule", "code": code, "params": params}
+
+
+def _hand_back_target(
+    *,
+    cand: PoolCandidate,
+    after: int,
+    sections: Sequence[LayoutSection],
+    matched: Mapping[str, set[uuid.UUID]],
+) -> tuple[str, str] | None:
+    """The first later section, and its first block, that would take the item.
+
+    A section must already have matched the item's version, so the window and
+    the feed are the section's own; a contents block never takes an item from
+    its own section (ADR-0045), and a typed block takes only its type.
+    """
+    for section in list(sections)[after + 1 :]:
+        if cand.ref.item_version_id not in matched.get(section.key, set()):
+            continue
+        for block in section.blocks:
+            if block.look == "contents":
+                continue
+            if block.media is not None and block.media != cand.item_type:
+                continue
+            return section.key, block.key
+    return None
+
+
+def _drop_claim_rows(
+    rows: list[dict[str, object]], recovered: set[uuid.UUID]
+) -> list[dict[str, object]]:
+    """Drop a "claimed by section" row for a story that printed here instead."""
+
+    def claimed_elsewhere(row: dict[str, object]) -> bool:
+        if row.get("item_version_id") not in recovered:
+            return False
+        reasons = row.get("reasons")
+        return isinstance(reasons, list) and any(
+            isinstance(reason, dict) and reason.get("code") == CutReason.CLAIMED_BY_SECTION
+            for reason in reasons
+        )
+
+    return [row for row in rows if not claimed_elsewhere(row)]
 
 
 def _text_or_none(value: object) -> str | None:
@@ -422,6 +468,10 @@ class ComposeService:
         # What each section could print that day, before its cap and its pages
         # (TASK-DK0123: the preview's fill reading).
         available: dict[str, int] = {}
+        # What each section's feed could reach, per version, and the window it
+        # asked for. The hand-back pass reads both without re-matching.
+        matched_by_section: dict[str, set[uuid.UUID]] = {}
+        windows_by_section: dict[str, str] = {}
         # What each section selected, for the contents pass after the loop: a
         # pointer names an item that section already decided to print in full
         # (ADR-0045 §3).
@@ -458,6 +508,8 @@ class ComposeService:
                         for cand in self._feed_match(pool, block_spec.selection, sources)
                     )
             matched = [cand for cand in pool if cand.ref.item_version_id in matched_ids]
+            matched_by_section[key] = set(matched_ids)
+            windows_by_section[key] = spec.window
             for cand in matched:
                 if cand.ref.item_id in claimed:
                     cut_rows.append(
@@ -676,6 +728,24 @@ class ComposeService:
             # extra stories or prints them at the back (ADR-0047).
             overflow=layout.get("overflow") == "continue",
         )
+        # A claim comes from selection, but only a placement may keep it
+        # (ADR-0052). One extra solve offers each story a section shed for space
+        # to the first later section that can print it.
+        plan, cut_rows = self._hand_back(
+            plan=plan,
+            sections=layout_sections,
+            matched_versions=matched_by_section,
+            windows=windows_by_section,
+            pending=pending,
+            cut_rows=cut_rows,
+            cand_by_version=cand_by_version,
+            geometry=geometry,
+            type_spec=type_spec,
+            profile=profile,
+            layout=layout,
+            sources=sources,
+        )
+        printed_versions = {placement.item_version_id for placement in plan.placements}
         positions: dict[str, int] = {}
         for placement in plan.placements:
             ref, section_key, reasons = pending[(placement.item_version_id, placement.block_key)]
@@ -742,6 +812,11 @@ class ComposeService:
         # the page carries the foot line, so it is not on the Left out page.
         for cut in plan.cuts:
             if cut.params.get("partial"):
+                continue
+            if cut.item_version_id in printed_versions:
+                # The story printed in a later section that had room (ADR-0052).
+                # "Left out" would be false, and the claim must stand so the
+                # item becomes seen.
                 continue
             if (cut.params.get("section"), cut.params.get("block")) in contents_blocks:
                 # A pointer is not the item: the story still printed, so a
@@ -1039,6 +1114,117 @@ class ComposeService:
             # charges for it (docs/page-contract.md §4).
             source=source_name.get(cand.source_id) or None,
         )
+
+    # A shed story may be offered again only when a section ran out of paper.
+    # A cap, a seen row, a claim or the ceiling is not recoverable (ADR-0052).
+    _HAND_BACK_REASONS = frozenset({"front_page", "budget"})
+
+    def _hand_back(
+        self,
+        *,
+        plan: LayoutPlan,
+        sections: Sequence[LayoutSection],
+        matched_versions: Mapping[str, set[uuid.UUID]],
+        windows: Mapping[str, str],
+        pending: dict[
+            tuple[uuid.UUID, str],
+            tuple[ItemRef, str, tuple[dict[str, object], ...]],
+        ],
+        cut_rows: list[dict[str, object]],
+        cand_by_version: Mapping[uuid.UUID, PoolCandidate],
+        geometry: PageGeometry,
+        type_spec: TypeSpec,
+        profile: Profile,
+        layout: Mapping[str, object],
+        sources: Sequence[Source],
+    ) -> tuple[LayoutPlan, list[dict[str, object]]]:
+        """Offer each story a section shed for space to the first later section.
+
+        A claim comes from selection, but only a placement may keep it. The shed
+        item is appended **after** the receiving section's own stories, so that
+        section never loses its coverage to a hand-back, and it prints with no
+        marker in the reader's view. One extra solve, so the work is bounded and
+        deterministic; recovery does not chain past that one section (ADR-0052).
+        """
+        order = {section.key: index for index, section in enumerate(sections)}
+        printed = {placement.item_version_id for placement in plan.placements}
+        source_name = {source.source_id: source.name for source in sources}
+        additions: dict[tuple[str, str], list[BlockItem]] = {}
+        added: dict[
+            tuple[uuid.UUID, str],
+            tuple[ItemRef, str, tuple[dict[str, object], ...]],
+        ] = {}
+        offered: set[uuid.UUID] = set()
+        for cut in plan.cuts:
+            if cut.code != CUT_MOVED_FOR_SPACE or cut.params.get("partial"):
+                continue
+            if cut.params.get("reason") not in self._HAND_BACK_REASONS:
+                continue
+            claimant = cut.params.get("section")
+            if not isinstance(claimant, str) or claimant not in order:
+                continue
+            if cut.item_version_id in printed:
+                continue
+            cand = cand_by_version[cut.item_version_id]
+            if cand.ref.item_id in offered:
+                continue
+            offered.add(cand.ref.item_id)
+            target = _hand_back_target(
+                cand=cand,
+                after=order[claimant],
+                sections=sections,
+                matched=matched_versions,
+            )
+            if target is None:
+                continue
+            section_key, block_key = target
+            additions.setdefault((section_key, block_key), []).append(
+                self._block_item(cand, source_name)
+            )
+            added[(cut.item_version_id, block_key)] = (
+                cand.ref,
+                section_key,
+                (
+                    _reason("matched_feed", alias=cand.ref.source_alias, block=block_key),
+                    _reason("within_window", window=windows.get(section_key, DEFAULT_WINDOW)),
+                    _reason("unseen"),
+                ),
+            )
+        if not additions:
+            return plan, cut_rows
+
+        def extended(section: LayoutSection) -> LayoutSection:
+            blocks = tuple(
+                replace(block, items=(*block.items, *additions[(section.key, block.key)]))
+                if (section.key, block.key) in additions
+                else block
+                for block in section.blocks
+            )
+            return replace(section, blocks=blocks)
+
+        try:
+            second = solve(
+                sections=tuple(extended(section) for section in sections),
+                geometry=geometry,
+                type_spec=type_spec,
+                timezone=_owner_timezone(profile),
+                overflow=layout.get("overflow") == "continue",
+            )
+        except EditionPageLimitError:
+            # The hand-back would push the paper past the ceiling. The paper
+            # keeps the plan it had; a growth it cannot afford is refused.
+            return plan, cut_rows
+        recovered = {
+            version
+            for version, _section in added
+            if version in {placement.item_version_id for placement in second.placements}
+        }
+        if not recovered or len(second.placements) <= len(plan.placements):
+            # Refused: the shed cuts stand and the item stays unseen, so a later
+            # edition tries again (ADR-0052 rule 3).
+            return plan, cut_rows
+        pending.update({key: entry for key, entry in added.items() if key[0] in recovered})
+        return second, _drop_claim_rows(cut_rows, recovered)
 
     @classmethod
     def _fill_contents(
