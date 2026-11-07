@@ -1,4 +1,4 @@
-"""Migration 0015 moves Substack sources to the `substack` plugin (ADR-0043).
+"""Test the deferred Substack conversion SQL (ADR-0043).
 
 Runs the migration's own SQL against a real Postgres inside a transaction
 that is rolled back, so the shared test database is left as it was.
@@ -24,7 +24,7 @@ pytestmark = pytest.mark.slow
 MIGRATION = (
     Path(__file__).resolve().parents[1]
     / "migrations"
-    / "versions"
+    / "deferred"
     / "20261030_0900_0015_substack_plugin.py"
 )
 

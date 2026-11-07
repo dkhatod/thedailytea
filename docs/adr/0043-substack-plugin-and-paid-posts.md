@@ -25,6 +25,11 @@ redirect.
 
 ## Decision
 
+**Migration note:** Revision 0015 collided with the edition-notes revision. Its
+Substack conversion is deferred outside the active Alembic graph pending a
+separate reviewed migration; see draft ADR-0055. Existing RSS sources are not
+converted by the revision-history repair.
+
 1. **A first-party `substack` plugin** (`plugins/substack`). "Add a
    Substack" and the onboarding starters create sources of it; `rss` is for
    any other feed.
@@ -94,6 +99,6 @@ redirect.
 
 - `plugins/substack/substack/__init__.py`, `plugins/substack/config.schema.json`
 - `backend/app/plugins/feedparse.py`
-- `backend/migrations/versions/20261030_0900_0015_substack_plugin.py`
+- `backend/migrations/deferred/20261030_0900_0015_substack_plugin.py`
 - `backend/tests/test_plugin_substack.py`, `test_migration_substack.py`,
   `test_source_settings_db.py` (end to end)
