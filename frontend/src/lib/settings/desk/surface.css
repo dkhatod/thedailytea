@@ -176,6 +176,43 @@
 	padding: 0;
 }
 
+/* What the drawing covers: the section being edited, or the paper. Styled like
+   the view switch so the two read as one family of choices. */
+.settings-sheet .scope {
+	border: 1px solid var(--pp-rule-2);
+	margin: 0 0 0.75rem;
+	display: inline-flex;
+}
+.settings-sheet .scope button {
+	background: none;
+	border: 0;
+	border-left: 1px solid var(--pp-rule-2);
+	color: var(--pp-ink-2);
+	cursor: pointer;
+	font-family: var(--font-ui);
+	font-size: 0.75rem;
+	letter-spacing: 0.02em;
+	padding: 0.35rem 0.6rem;
+}
+.settings-sheet .scope button:first-child {
+	border-left: 0;
+}
+.settings-sheet .scope button[aria-pressed="true"] {
+	background: var(--pp-wash);
+	color: var(--pp-ink);
+}
+/* The paper's ceiling, stated where the sections are listed. */
+.settings-sheet .ceiling-line {
+	margin: 0 0 0.75rem;
+	color: var(--pp-ink-2);
+	font-family: var(--font-body);
+	font-size: 0.82rem;
+	line-height: 1.45;
+}
+.settings-sheet .ceiling-line strong {
+	color: var(--pp-ink);
+	font-variant-numeric: tabular-nums;
+}
 .settings-sheet .seg {
 	border: 1px solid var(--pp-rule-2);
 	flex-wrap: wrap;

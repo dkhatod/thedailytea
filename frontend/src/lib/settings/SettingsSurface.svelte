@@ -43,7 +43,7 @@
 	import Autocomplete from './Autocomplete.svelte';
 	import FillFact from './FillFact.svelte';
 	import { createPreview, type PreviewState } from './preview';
-	import { pagesAsked, sketchNote } from './fill';
+	import { ceilingShortfall, pagesAsked, sketchNote } from './fill';
 	import { blockId, blockRects, type BlockRect } from './blocks';
 	import type { Edition } from '../layout/types';
 	import { placedPages } from '../layout/page';
@@ -546,6 +546,13 @@
 	 * window and the seen set are off in that view; nothing prints there.
 	 */
 	let fullestOf = $state<string | null>(null);
+	/**
+	 * What the proof covers. While a folio is open the reader is editing one
+	 * section, so the drawing frames that section's pages at a readable size. The
+	 * whole paper is a click away: a section edit does move later sections, and a
+	 * reader checking the finished paper should not have to hunt for it.
+	 */
+	let proofScope = $state<'section' | 'paper'>('section');
 	let printed = $state<Edition | null>(null);
 	/**
 	 * Whether the answer drew no stories at all.
@@ -557,6 +564,10 @@
 		preview.status === 'ready' &&
 			preview.edition !== null &&
 			placedPages(preview.edition).every((one) => one.items.length === 0)
+	);
+	/** The draft's page total against the paper's ceiling, or null when it fits. */
+	const ceilingNote = $derived(
+		ceilingShortfall(pagesAsked(preview.fill), preview.pageCeiling)
 	);
 	/** What a sketch says when the shape needed more paper than the ceiling allows. */
 	const sketchOf = $derived(
@@ -580,6 +591,15 @@
 		showing = 'today';
 		composer.show('today', draftLayout());
 	}
+	/**
+	 * The page the drawing frames: the section the reader asked to see full, or the
+	 * open section, or nothing when they asked for the whole paper.
+	 */
+	const framedPage = $derived.by(() => {
+		if (proofScope === 'paper') return null;
+		const key = fullestOf ?? openKey;
+		return key ? (pageOf.get(key) ?? null) : null;
+	});
 	/** What the composer counted for one section, or null before the first answer. */
 	function fillOf(section: Section) {
 		return preview.fill.find((one) => one.sectionKey === section.key) ?? null;
@@ -694,6 +714,7 @@
 	);
 
 	function openSection(key: string | null) {
+		proofScope = 'section';
 		chosenKey = key;
 		onopen?.(key);
 	}
@@ -1273,6 +1294,22 @@
 						: 'What the next edition would print.'}
 			</p>
 		</div>
+		{#if openKey && showing !== 'printed'}
+			<div class="scope" role="group" aria-label="What the drawing covers">
+				<button
+					type="button"
+					aria-pressed={proofScope === 'section'}
+					onclick={() => (proofScope = 'section')}
+					data-testid="scope-section">This section</button
+				>
+				<button
+					type="button"
+					aria-pressed={proofScope === 'paper'}
+					onclick={() => (proofScope = 'paper')}
+					data-testid="scope-paper">Whole paper</button
+				>
+			</div>
+		{/if}
 		<!-- The room a section has is a question about that section, so the view that
 		     answers it is entered from the section's own folio, and says here what it
 		     is showing. A tab above the paper claimed the paper had four truths; it has
@@ -1308,7 +1345,7 @@
 			paperName={data.paperName}
 			fill={preview.fill}
 			fullest={showing === 'fullest'}
-			focusPage={showing === 'fullest' && fullestOf ? (pageOf.get(fullestOf) ?? null) : null}
+			focusPage={framedPage}
 			onSketch={nothingDrawn ? showSketch : null}
 			activeId={selected?.id ?? null}
 			{labelOf}
@@ -1402,6 +1439,15 @@
 			{/if}
 		</p>
 
+		{#if ceilingNote}
+			<!-- The ceiling is a paper fact, so it is said where the paper's sections
+			     are listed: no compose, no wait, and true while the reader types. -->
+			<p class="warn ceiling-line" data-testid="ceiling-line">
+				Your sections ask for <strong>{ceilingNote.asked} pages</strong>. The paper
+				holds {ceilingNote.ceiling}. Stories past the last page will not print:
+				lower a section's length to keep them.
+			</p>
+		{/if}
 		<div data-testid="layout-form" class="panel">
 			<PaperOutline
 				{sections}

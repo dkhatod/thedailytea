@@ -86,6 +86,31 @@ test('a section’s folio asks the fuller question', async ({ page }) => {
 	await expect(page.getByTestId('mode-note')).toHaveCount(0);
 	expect(modes.length).toBe(before);
 });
+test('the proof follows the section being edited, and the paper is one click away', async ({
+	page
+}) => {
+	// The workspace edits one section at a time, so the drawing frames that
+	// section's pages at a readable size. A section edit does move later sections,
+	// so the whole paper stays one click away rather than gone.
+	await page.goto(`/papers/${PROFILE}/settings`);
+	const pager = page.getByRole('group', { name: 'Drawn page' });
+	await expect(pager.getByRole('button', { name: 'Show page A1' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await page.getByTestId('outline-open').nth(1).click();
+	await expect(page.getByTestId('scope-section')).toHaveAttribute('aria-pressed', 'true');
+	// Latest is not on the front page, so the drawing moved to where the edit is.
+	await expect(pager.getByRole('button', { name: 'Show page A1' })).not.toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await page.getByTestId('scope-paper').click();
+	await expect(pager.getByRole('button', { name: 'Show page A1' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+});
 test('the fuller view frames the section that asked for it', async ({ page }) => {
 	// Opening on the front page would show the one page that already printed. The
 	// proof starts on the page the composer gave the section.

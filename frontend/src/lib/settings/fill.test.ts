@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { blockCap, fillLine, pagesAsked, sketchNote } from './fill';
+import { blockCap, ceilingShortfall, fillLine, pagesAsked, sketchNote } from './fill';
 import type { SectionFill } from './preview';
 
 function row(over: Partial<SectionFill> = {}): SectionFill {
@@ -93,5 +93,16 @@ describe('fillLine', () => {
 		expect(pagesAsked([row({ allowance: 4 }), row({ sectionKey: 'front', allowance: 2 })])).toBe(6);
 		// "As needed" has no number to add, so the total would be a guess.
 		expect(pagesAsked([row({ allowance: 4 }), row({ allowance: null })])).toBe(0);
+	});
+
+	it('states the paper shortfall from the layout alone', () => {
+		// A draft that asks for more pages than the paper holds is a fact about
+		// the layout. The reader needs it while typing, not after a compose.
+		expect(ceilingShortfall(30, 24)).toEqual({ asked: 30, ceiling: 24 });
+		// A draft that fits says nothing, a missing ceiling says nothing, and one
+		// unlimited section leaves no total to compare.
+		expect(ceilingShortfall(24, 24)).toBeNull();
+		expect(ceilingShortfall(30, null)).toBeNull();
+		expect(ceilingShortfall(0, 24)).toBeNull();
 	});
 });

@@ -82,3 +82,20 @@ export function pagesAsked(fill: readonly SectionFill[]): number {
 	}
 	return total;
 }
+
+/**
+ * The paper's own arithmetic, from the layout alone.
+ *
+ * A section's allowance is a page count the reader types. Their sum against the
+ * paper's ceiling is a fact about the draft — no compose, no wait, no failure —
+ * and it is the fact a reader needs *while typing*, not after asking for a
+ * drawing. `null` means "no shortfall, or nothing to claim": one section with no
+ * page limit has no total, so there is no honest number to print.
+ */
+export function ceilingShortfall(
+	asked: number,
+	pageCeiling: number | null
+): { asked: number; ceiling: number } | null {
+	if (asked === 0 || pageCeiling === null || asked <= pageCeiling) return null;
+	return { asked, ceiling: pageCeiling };
+}

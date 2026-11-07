@@ -129,11 +129,20 @@
 	$effect(() => {
 		if (shown > pagesList.length - 1) shown = 0;
 	});
-	// Frame the page the caller named. Reading `shown` makes this settle: the
-	// second run finds the page already on screen and writes nothing.
+	// Frame the page the caller named, and go back to the front when the caller
+	// asks for the whole paper. It acts on a change of `focusPage`, not on every
+	// answer: a compose in paper scope must not snap the reader off the page they
+	// were reading.
+	let lastFocus: string | null = null;
 	$effect(() => {
-		if (!focusPage) return;
-		const at = pagesList.findIndex((one) => one.key === focusPage);
+		const key = focusPage;
+		if (key === lastFocus) return;
+		lastFocus = key;
+		if (key === null) {
+			shown = 0;
+			return;
+		}
+		const at = pagesList.findIndex((one) => one.key === key);
 		if (at >= 0 && at !== shown) shown = at;
 	});
 
