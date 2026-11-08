@@ -146,7 +146,13 @@ def edition_document(
                 else (segment.span if segment.layout == "support-brief" else SECTION_SPAN)
             )
             charged = measurer.rows(block_item, span, _role_for(segment.role))
-            height = max(1, sum(charged[segment.block_start : segment.block_end + 1]))
+            height = charged_height(
+                block_item.blocks,
+                charged,
+                segment.block_start,
+                segment.block_end,
+                clearance=True,
+            )
             role = _role_for(segment.role)
             display: dict[str, Any] = {
                 "unit": segment.role,
@@ -255,6 +261,29 @@ def edition_document(
             ],
         },
     }
+
+
+def charged_height(
+    blocks: Any, rows: tuple[int, ...], start: int, end: int, *, clearance: bool = True
+) -> int:
+    """The rows a placement costs: its blocks, plus the gap the reader closes it with.
+
+    The reader ends a text run with its paragraph gap, which the per-block rows do
+    not carry past the last block. Charging it here — in one place — keeps the
+    experiment that reserves the space and the document that draws it in step
+    (a placement measured 338 px and drawn at 348 px on page A4 of `shapes`).
+    """
+    height = max(1, sum(rows[start : end + 1]))
+    return height + (_trailing_clearance(blocks, end) if clearance else 0)
+
+
+def _trailing_clearance(blocks: Any, end: int) -> int:
+    """One row when the printed range ends in body text, else none."""
+    if not blocks or end < 0 or end >= len(blocks):
+        return 0
+    last = blocks[end]
+    kind = last.get("kind") if isinstance(last, dict) else None
+    return 1 if kind in {"paragraph", "list", "quote"} else 0
 
 
 def _role_for(role: str) -> Any:

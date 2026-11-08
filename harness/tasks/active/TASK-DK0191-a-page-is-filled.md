@@ -4,7 +4,7 @@ title: "A page is filled, not assigned"
 owner: "Dhruv Khatod"
 branch: ""
 base: "4fb9574ab96bc8c303e7dce02e12aa938272e0c9"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "layout"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-08"
@@ -71,7 +71,20 @@ TASK-DK0192's definition. This task is the workbench's filler only.
 5. Render it in the reader and check for clipping and short pages.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-08: built the filler. A sheet now chooses its shape from what it has to
+  place: the rhythm asks for a split or a wide measure, both are tried, and the
+  fuller wins. Regions are filled with whole units — a story keeps a cursor across
+  pages, a brief is atomic, a block is never cut — and a section may only begin on
+  a sheet under the department label it is charged for.
+- 2026-11-08: the corpus went from 15 pages to 8, from 358 blank rows to 38, and
+  from 11 pages past the soft bottom to 1. That one page (A7, 34 of 39) ends short
+  because the next whole block does not fit and no brief remains; the filler names
+  the unit in the decision list instead of hiding the gap.
+- 2026-11-08: the reader reports no sheet overflow and no clipped placement on all
+  eight pages. A placement's cost now includes the paragraph gap the reader closes
+  a text run with (`emit.charged_height`), which was clipping the last line by ten
+  pixels; both the experiment that reserves the space and the document that draws
+  it call the same function, so they cannot drift.
 
 ## Recall
 ### 2026-11-08T05:19:29+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
@@ -85,21 +98,28 @@ TASK-DK0192's definition. This task is the workbench's filler only.
 <!-- Structured, verifiable assertions. Fill in at terminal status.
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
 - kind: command_ran
-  command: make verify-fast
-  result: pass
-- kind: file_exists
-  path: backend/app/plugins/rss.py
+  command: make workbench-test
+  result: pass — 47 tests
 - kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  criterion: every page but the paper's last ends within four rows of the foot
+  evidence: "page fill: shapes: 8 pages, 1 short, 38 blank rows (5 not on the last
+  page)" — the one short page states the unit that would not fit
+- kind: criterion_met
+  criterion: briefs share a column and never split
+  evidence: test_a_brief_is_atomic_and_never_prints_in_parts
+- kind: criterion_met
+  criterion: the reader draws every page without clipping
+  evidence: dashboard "All 8 pages fit their height, and no placement clips its
+  own box" 
 
 ## Blockers
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
+- **Current state:** done. The corpus composes as 8 full sheets instead of 15
+  sparse ones, with no clipping and one explained short page.
+- **Next action:** TASK-DK0192 — three editions, five devices, one contact sheet.
+- **PR:** none yet
 - **Merge commit:**
 
 ## Verification

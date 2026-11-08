@@ -22,14 +22,18 @@ and the ADR's calls (TASK-DK0189, TASK-DK0190).
 
 from __future__ import annotations
 
+import copy
 import uuid
 from dataclasses import dataclass, replace
 from typing import Any
 
 from app.composition.measure import ROLES, BlockItem, Measurer
+from app.composition.page_bounds import SECTION_BAND_ROWS
+from app.composition.page_bounds import STRIP_ROWS as SOFT_BOTTOM
 from app.composition.sheet import PageGeometry
 from app.composition.typography import TypeSpec
 
+from ..emit import charged_height
 from ..model import Item, Scenario, SectionSpec
 from ..results import COMPOSED, ExperimentResult, Omission, Page, Rect, Segment
 
@@ -82,8 +86,17 @@ SHAPES: dict[str, Shape] = {
     ),
 }
 
+WIDE = Shape(
+    name="wide",
+    label="one full-width measure",
+    band_max=0,
+    main_span=SECTION_SPAN,
+    margin_span=0,
+    margin_max=0,
+)
+
 SHAPE = SHAPES["eight-four"]
-"""The one shape this experiment composes. A second shape is a second constant."""
+"""The split used for every second sheet, and for the opening."""
 
 
 def _block_item(scenario: Scenario, item: Item) -> BlockItem:
@@ -123,7 +136,14 @@ class _Pages:
         return cached
 
     def height(self, item: Item, span: int, role: str, start: int, end: int) -> int:
-        return max(1, sum(self.rows(item, span, role)[start : end + 1]))
+        """The rows this range costs, by the same rule the document charges."""
+        return charged_height(
+            tuple(dict(block) for block in item.body),
+            self.rows(item, span, role),
+            start,
+            end,
+            clearance=True,
+        )
 
     def take(self, item: Item, span: int, role: str, start: int, room: int) -> int:
         """How many whole blocks fit in `room` rows, never cutting one in half."""
@@ -177,17 +197,119 @@ def _run_segments(
     return ranges
 
 
-def _opening(
-    pages: _Pages, shape: Shape, lead: Item, briefs: list[Item]
-) -> tuple[list[Segment], int, list[Item]]:
-    """The shaped page, the blocks of the lead it prints, and the briefs it left."""
+def _fill_region(
+    pages: _Pages,
+    span: int,
+    col: int,
+    row_start: int,
+    capacity: int,
+    stories: list[list[Any]],
+    briefs: list[Item],
+    role_of: dict[str, str],
+    section_of: dict[str, str],
+    page_section: list[str | None],
+    *,
+    brief_limit: int | None = None,
+    only_section: str | None = None,
+) -> list[Segment]:
+    """Place whole units into one region until it is full.
+
+    A story is a cursor into its own blocks, so it keeps its place across pages and
+    a continuation prints before any new story starts. A brief is atomic and never
+    splits. No block is ever cut, so a region may end short; the caller fills that
+    slack from the other queue.
+
+    A second section may begin in the same region, under the department label the
+    page contract charges for it (ADR-0018). A unit from an *earlier* section is
+    refused: reading order is the page's order.
+    """
+    segments: list[Segment] = []
+    row = row_start
+    while stories and row < capacity:
+        item, cursor = stories[0]
+        role = role_of[item.id]
+        section = section_of[item.id]
+        before = page_section[0]
+        label = SECTION_BAND_ROWS if before is not None and before != section else 0
+        taken = pages.take(item, span, role, cursor, capacity - row - label)
+        if taken == 0:
+            # The head unit's next block does not fit. Look ahead inside the same
+            # section for one that does: a block boundary must not waste a sheet.
+            swap = next(
+                (
+                    index
+                    for index, (other, other_cursor) in enumerate(stories[1:], start=1)
+                    if section_of[other.id] == section
+                    and pages.take(other, span, role_of[other.id], other_cursor, capacity - row) > 0
+                ),
+                None,
+            )
+            if swap is None:
+                break
+            stories.insert(0, stories.pop(swap))
+            continue
+        end = cursor + taken - 1
+        height = pages.height(item, span, role, cursor, end)
+        if row + label + height > capacity:
+            break
+        row += label
+        page_section[0] = section
+        segments.append(_placed(item, cursor, end, role, span, Rect(row, col, span, height)))
+        row += height
+        if end + 1 >= len(item.body):
+            stories.pop(0)
+        else:
+            stories[0] = [item, end + 1]
+
+    placed_briefs = 0
+    while briefs and row < capacity:
+        if brief_limit is not None and placed_briefs >= brief_limit:
+            break
+        item = briefs[0]
+        section = section_of[item.id]
+        if only_section is not None and section != only_section:
+            break
+        before = page_section[0]
+        label = SECTION_BAND_ROWS if before is not None and before != section else 0
+        height = pages.height(item, span, "brief", 0, len(item.body) - 1)
+        if row + label + height > capacity:
+            break
+        row += label
+        page_section[0] = section
+        segments.append(
+            _placed(item, 0, len(item.body) - 1, "brief", span, Rect(row, col, span, height))
+        )
+        row += height
+        briefs.pop(0)
+        placed_briefs += 1
+    return segments
+
+
+def _paginate(
+    pages: _Pages,
+    shape: Shape,
+    stories: list[list[Any]],
+    briefs: list[Item],
+    role_of: dict[str, str],
+    section_of: dict[str, str],
+    *,
+    first: bool,
+) -> tuple[Page, int]:
+    """One sheet: fill every region the shape offers, then report what it used."""
+    page_section: list[str | None] = [None]
     segments: list[Segment] = []
     row = 0
+
+    # The band first: full-width entries across the top of the page.
     band = briefs[: shape.band_max]
     for item in band:
+        section = section_of[item.id]
+        if page_section[0] is not None and section != page_section[0]:
+            break
         height = pages.height(item, SECTION_SPAN, "brief", 0, len(item.body) - 1)
         if row + height > pages.capacity:
             break
+        page_section[0] = section
         segments.append(
             _placed(
                 item,
@@ -198,141 +320,159 @@ def _opening(
                 Rect(row, 0, SECTION_SPAN, height),
             )
         )
+        briefs.pop(0)
         row += height
-    band_used = len(segments)
 
-    margin_row = row
-    margin: list[Segment] = []
-    for item in briefs[band_used:]:
-        if len(margin) >= shape.margin_max:
-            break
-        height = pages.height(item, shape.margin_span, "brief", 0, len(item.body) - 1)
-        if margin_row + height > pages.capacity:
-            break
-        margin.append(
-            _placed(
-                item,
-                0,
-                len(item.body) - 1,
-                "brief",
-                shape.margin_span,
-                Rect(margin_row, shape.main_span, shape.margin_span, height),
-            )
+    # The margin beside the measure holds a few short entries; the rest are kept
+    # for later sheets, because a page that eats every brief leaves the next one
+    # bare.
+    margin_used = row
+    if shape.margin_span:
+        margin = _fill_region(
+            pages,
+            shape.margin_span,
+            shape.main_span,
+            row,
+            pages.capacity,
+            [],
+            briefs,
+            role_of,
+            section_of,
+            page_section,
+            brief_limit=shape.margin_max,
+            only_section=page_section[0],
         )
-        margin_row += height
+        segments.extend(margin)
+        margin_used = max((segment.rect.row + segment.rect.rows for segment in margin), default=row)
 
-    room = pages.capacity - row
-    taken = max(1, pages.take(lead, shape.main_span, "lead", 0, room))
-    end = taken - 1
-    height = pages.height(lead, shape.main_span, "lead", 0, end)
-    segments.append(
-        _placed(lead, 0, end, "lead", shape.main_span, Rect(row, 0, shape.main_span, height))
+    # The measure holds stories, then whatever briefs are left over.
+    main = _fill_region(
+        pages,
+        shape.main_span,
+        0,
+        row,
+        pages.capacity,
+        stories,
+        briefs,
+        role_of,
+        section_of,
+        page_section,
     )
-    segments.extend(margin)
-    used = {segment.item_id for segment in segments}
-    return segments, taken, [item for item in briefs if item.id not in used]
+    segments.extend(main)
+    used = max(
+        margin_used,
+        max((segment.rect.row + segment.rect.rows for segment in main), default=row),
+    )
+
+    shape_name = "opening" if first else shape.name
+    return Page(number=0, segments=tuple(segments), shape=shape_name), used
+
+
+def _rhythm(index: int) -> Shape:
+    """The page shapes after the opening, alternating a wide measure and a split.
+
+    A rhythm, not a slot: a wide page fills easily and rests the eye after a split,
+    and the pair repeats only as long as the material asks for it.
+    """
+    return WIDE if index % 2 == 0 else SHAPES["eight-four"]
 
 
 def compose(scenario: Scenario) -> ExperimentResult:
+    pages_of = _Pages(scenario)
     pages: list[Page] = []
     omissions: list[Omission] = []
-    decisions: list[str] = [
-        f"the opening prints as {SHAPE.label}",
-        "every page is measured by the production measurer at the span it prints at",
-    ]
-    pages_of = _Pages(scenario)
+    role_of: dict[str, str] = {}
+    short: list[str] = []
 
-    number = 0
+    stories: list[list[Any]] = []
+    briefs: list[Item] = []
+    sections_of: dict[str, str] = {}
+    role_of = {
+        item_id: _role_of(section, scenario.item(item_id))
+        for section in scenario.sections
+        for block in section.blocks
+        for item_id in block.item_ids
+    }
     for section in scenario.sections:
-        lead_items, brief_items, story_items = _split(section, scenario)
-        if number == 0 and lead_items:
-            lead = lead_items[0]
-            number += 1
-            segments, taken, leftover = _opening(pages_of, SHAPE, lead, brief_items)
-            pages.append(
-                Page(number=number, segments=tuple(segments), section=section.key, shape=SHAPE.name)
-            )
-            rest = _run_segments(pages_of, lead, taken, "lead")
-            parts = 1 + len(rest)
-            pages[0] = Page(
-                number=pages[0].number,
-                segments=tuple(
-                    replace(segment, part=1, parts=parts) for segment in pages[0].segments
-                ),
-                section=pages[0].section,
-                shape=SHAPE.name,
-            )
-            for index, (start, end) in enumerate(rest, start=2):
-                number += 1
-                height = pages_of.height(lead, SECTION_SPAN, "lead", start, end)
-                pages.append(
-                    Page(
-                        number=number,
-                        segments=(
-                            _placed(
-                                lead,
-                                start,
-                                end,
-                                "lead",
-                                SECTION_SPAN,
-                                Rect(0, 0, SECTION_SPAN, height),
-                                part=index,
-                                parts=parts,
-                            ),
-                        ),
-                        section=section.key,
-                        shape="continuation",
-                    )
-                )
-            brief_items = leftover
-            lead_items = lead_items[1:]
+        for block in section.blocks:
+            for item_id in block.item_ids:
+                sections_of[item_id] = section.key
+        lead, section_briefs, section_stories = _split(section, scenario)
+        stories.extend([[item, 0] for item in [*lead, *section_stories]])
+        briefs.extend(section_briefs)
 
-        for item in [*lead_items, *story_items]:
-            # The block authored the role; `docs/paper-page-design.md` says an
-            # authored style wins. A word count must never overrule it: the
-            # reader derives the type from the block, so a story printed as a
-            # brief is measured in one face and drawn in another.
-            role = _role_of(section, item)
-            ranges = _run_segments(pages_of, item, 0, role)
-            for index, (start, end) in enumerate(ranges, start=1):
-                number += 1
-                height = pages_of.height(item, SECTION_SPAN, role, start, end)
-                pages.append(
-                    Page(
-                        number=number,
-                        segments=(
-                            _placed(
-                                item,
-                                start,
-                                end,
-                                role,
-                                SECTION_SPAN,
-                                Rect(0, 0, SECTION_SPAN, height),
-                                part=index,
-                                parts=len(ranges),
-                            ),
+    # One queue, one paper: a section's material may not be interleaved, so the
+    # queue is section-ordered and the filler never reorders it.
+    decisions: list[str] = []
+    number = 0
+    while stories or briefs:
+        number += 1
+        # The sheet chooses its shape from what it has to place. The rhythm says
+        # what the paper would like next; a trial fill says what the material can
+        # actually make full, and the fuller one wins. A tie keeps the rhythm.
+        primary = SHAPES["eight-four"] if number == 1 else _rhythm(number)
+        candidates = [
+            primary,
+            *(shapes for shapes in (WIDE, SHAPES["eight-four"]) if shapes is not primary),
+        ]
+        if number == 1:
+            candidates = [primary]
+        best: tuple[Shape, int] | None = None
+        for candidate in candidates:
+            _, trial_used = _paginate(
+                pages_of,
+                candidate,
+                copy.deepcopy(stories),
+                list(briefs),
+                role_of,
+                sections_of,
+                first=number == 1,
+            )
+            if best is None or trial_used > best[1]:
+                best = (candidate, trial_used)
+        shape = best[0] if best else primary
+        page, used = _paginate(
+            pages_of, shape, stories, briefs, role_of, sections_of, first=number == 1
+        )
+        chosen_measure = (
+            f"page {number} uses the {shape.name} measure: the rhythm wanted {primary.name}"
+            if shape.name != primary.name
+            else ""
+        )
+        if not page.segments:
+            if stories:
+                # A single block taller than a page: print it alone and say so.
+                item, cursor = stories.pop(0)
+                role = role_of[item.id]
+                height = pages_of.capacity
+                page = Page(
+                    number=number,
+                    segments=(
+                        _placed(
+                            item,
+                            cursor,
+                            len(item.body) - 1,
+                            role,
+                            SECTION_SPAN,
+                            Rect(0, 0, SECTION_SPAN, height),
                         ),
-                        section=section.key,
-                        shape="run",
-                    )
+                    ),
+                    shape="oversize",
                 )
-
-        for item in brief_items:
-            height = pages_of.height(item, SECTION_SPAN, "brief", 0, len(item.body) - 1)
-            if height > pages_of.capacity:
                 omissions.append(
                     Omission(
                         item_id=item.id,
                         code="taller-than-a-page",
-                        detail=(
-                            f"{height} rows at the full measure; the page holds {pages_of.capacity}"
-                        ),
+                        detail="one block does not fit a page; printed alone at full width",
+                        block_start=cursor,
+                        block_end=len(item.body) - 1,
                     )
                 )
-                continue
-            number += 1
-            pages.append(
-                Page(
+            else:
+                # Briefs left that no region would take: print them stacked.
+                item = briefs.pop(0)
+                height = pages_of.height(item, SECTION_SPAN, "brief", 0, len(item.body) - 1)
+                page = Page(
                     number=number,
                     segments=(
                         _placed(
@@ -344,24 +484,63 @@ def compose(scenario: Scenario) -> ExperimentResult:
                             Rect(0, 0, SECTION_SPAN, height),
                         ),
                     ),
-                    section=section.key,
-                    shape="run",
+                    shape="brief",
                 )
+                used = height
+        page = replace(page, number=number)
+        pages.append(page)
+        if chosen_measure:
+            decisions.append(chosen_measure)
+        if used < pages_of.capacity - SOFT_BOTTOM and (stories or briefs):
+            blocked = stories[0][0].id if stories else briefs[0].id
+            short.append(
+                f"page {number} ends at row {used} of {pages_of.capacity}: "
+                f"the next unit ({blocked}) has no whole block that fits"
             )
 
+    # Every item that prints in more than one part says so, so the reader draws a
+    # continuation and not a fresh story.
+    by_item: dict[str, list[Segment]] = {}
+    for page in pages:
+        for segment in page.segments:
+            by_item.setdefault(segment.item_id, []).append(segment)
+    fixed: list[Page] = []
+    for page in pages:
+        segments = []
+        for segment in page.segments:
+            parts = len(by_item[segment.item_id])
+            index = by_item[segment.item_id].index(segment) + 1
+            segments.append(replace(segment, part=index, parts=parts))
+        fixed.append(replace(page, segments=tuple(segments)))
+
+    decisions = [
+        "the opening prints as a band, an eight-column measure and a four-column margin",
+        "after the opening, each sheet is filled before the next starts, and the "
+        "fuller of the two measures wins",
+        "a brief is atomic and shares the margin or the band; a story keeps its "
+        "cursor across pages",
+        "every region is measured by the production measurer at the span it prints at",
+        *([f"a sheet ended short: {item}" for item in short] if short else []),
+    ]
     return ExperimentResult(
         name=NAME,
         label=LABEL,
         caveat=CAVEAT,
-        pages=tuple(pages),
+        pages=tuple(fixed),
         omissions=tuple(omissions),
         decisions=tuple(decisions),
+        warnings=tuple(short),
         status=COMPOSED,
     )
 
 
 def _role_of(section: SectionSpec, item: Item) -> str:
-    """The role the section's own block gives this item."""
+    """The role the section's own block gives this item.
+
+    The reader types a block from its layout, so the experiment may not invent a
+    role: a story printed as a brief is measured short and drawn long
+    (TASK-DK0189, `results.role_problems`).
+    """
     for block in section.blocks:
         if item.id in block.item_ids:
             if block.style == "lead":
@@ -386,4 +565,4 @@ def _split(section: SectionSpec, scenario: Scenario) -> tuple[list[Item], list[I
     return lead, briefs, stories
 
 
-__all__ = ["CAVEAT", "LABEL", "NAME", "SHAPE", "SHAPES", "compose"]
+__all__ = ["CAVEAT", "LABEL", "NAME", "SHAPE", "SHAPES", "WIDE", "compose"]

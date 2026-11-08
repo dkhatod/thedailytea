@@ -413,8 +413,9 @@ def test_a_region_reaches_the_reader_at_its_own_row_and_column() -> None:
     document = edition_document(compose(corpus), corpus, rows_per_page=58)
     opening = [entry for entry in document["items"] if entry["page"] == "A1"]
     assert len(opening) >= 3, "the shaped opening prints a band, a lead and a margin entry"
-    lead, margin = opening[1], opening[2]
-    assert lead["col"] == 0 and lead["col_span"] == SHAPE.main_span
+    lead = next(entry for entry in opening if entry["col_span"] == SHAPE.main_span)
+    margin = next(entry for entry in opening if entry["col_span"] == SHAPE.margin_span)
+    assert lead["col"] == 0
     assert margin["col"] == SHAPE.main_span, "the margin column starts where the measure ends"
     assert margin["col_span"] == SHAPE.margin_span
     assert margin["row"] == lead["row"], "both regions begin under the band"
@@ -510,7 +511,10 @@ def test_the_index_records_fill_and_the_summary_is_honest(tmp_path) -> None:
         assert fill["rows_per_page"] == 39
         assert fill["pages"] == entry["pages"]
     shapes = next(entry for entry in index["experiments"] if entry["name"] == "shapes")
-    assert shapes["fill"]["short"], "the shape experiment has not been taught to fill a page yet"
+    # One page may end short when the next whole block cannot fit; the filler
+    # states which unit blocked it, so the number is never unexplained.
+    assert len(shapes["fill"]["short"]) <= 1
+    assert shapes["fill"]["wasted_outside_last"] <= 5
 
 
 def test_a_story_cannot_print_at_a_brief_role_in_a_story_block() -> None:
@@ -542,3 +546,43 @@ def test_a_story_cannot_print_at_a_brief_role_in_a_story_block() -> None:
     problems = role_problems(result, corpus)
     assert len(problems) == 1, problems
     assert "theatre on page 1" in problems[0]
+
+
+def test_a_page_ends_short_only_when_it_says_why() -> None:
+    """A page is a budget to spend: the filler must not leave a sheet of air.
+
+    The owner read pages A7-A15 of the shape experiment and saw blank paper. Now
+    the paper is eight pages, and a page may end short only when the next whole
+    unit cannot fit — and then the decision list names that unit (TASK-DK0191).
+    """
+    from composition_workbench.emit import edition_document, page_fill
+    from composition_workbench.experiments.shapes import compose
+
+    corpus = scenario()
+    result = compose(corpus)
+    document = edition_document(result, corpus, rows_per_page=39)
+    fill = page_fill(document, rows_per_page=39)
+    assert len(fill["short"]) <= 1, fill["short"]
+    for item in fill["short"]:
+        stated = [line for line in result.decisions if "page" in line and item["page"][1:] in line]
+        assert stated, f"{item['page']} ends short without saying which unit would not fit"
+
+
+def test_the_shape_experiment_no_longer_wastes_pages() -> None:
+    """Eight pages, not fifteen: the filler spends the material once."""
+    from composition_workbench.experiments.shapes import compose
+
+    result = compose(scenario())
+    assert len(result.pages) <= 9, len(result.pages)
+
+
+def test_a_brief_is_atomic_and_never_prints_in_parts() -> None:
+    from composition_workbench.experiments.shapes import compose
+    from composition_workbench.results import BRIEF_ROLES
+
+    result = compose(scenario())
+    briefs = [
+        segment for page in result.pages for segment in page.segments if segment.role in BRIEF_ROLES
+    ]
+    assert briefs
+    assert {segment.parts for segment in briefs} == {1}
