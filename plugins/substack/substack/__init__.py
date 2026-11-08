@@ -47,7 +47,10 @@ from app.plugins.sdk import FetchResult, Item, TypedFailure
 FREE_AUDIENCES = frozenset({"everyone", "only_free"})
 
 # A feed lists about 20 posts; the archive's newest 50 always covers them.
-ARCHIVE_LIMIT = 50
+# The host accepts at most 25 and refuses any `offset` at all (checked
+# 2026-11-07): the archive is one page now, so this is also the number of posts
+# whose audience the plugin can learn.
+ARCHIVE_LIMIT = 25
 
 # Paid posts read at once when signed in: polite to one publication's host.
 POST_CONCURRENCY = 4
@@ -86,8 +89,12 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     # redirects to the publication's own domain.
     final = urlsplit(str(response.url))
     base = f"{final.scheme}://{final.netloc}"
+    # `offset` is sent only when it moves the window: the host refuses an
+    # `offset=0` ("Invalid value", checked 2026-11-07) and answered 400 for every
+    # publication, which failed five sources on a fresh account while their feeds
+    # fetched perfectly.
     archive = await ctx.http.get(
-        f"{base}/api/v1/archive?sort=new&offset=0&limit={ARCHIVE_LIMIT}",
+        f"{base}/api/v1/archive?sort=new&limit={ARCHIVE_LIMIT}",
         headers={"Accept": "application/json"},
     )
     failure = http_failure(archive.status_code)
@@ -195,11 +202,17 @@ def is_substack_feed(document: bytes) -> bool:
 
 
 def parse_archive(document: bytes) -> dict[str, str] | TypedFailure:
-    """`slug -> audience` from an archive response, or a `parse_error`."""
+    """`slug -> audience` from an archive response, or a `parse_error`.
+
+    The endpoint answered a bare list until 2026-11-07 and answers
+    `{"posts": [...]}` now, so both envelopes are read: a body a host can change
+    without notice should not decide whether a source works.
+    """
     try:
-        posts = json.loads(document)
+        payload = json.loads(document)
     except ValueError:
         return TypedFailure("parse_error", "archive is not JSON")
+    posts = payload.get("posts") if isinstance(payload, dict) else payload
     if not isinstance(posts, list):
         return TypedFailure("parse_error", "archive is not a list")
     return {

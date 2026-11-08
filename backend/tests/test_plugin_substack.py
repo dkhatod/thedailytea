@@ -63,7 +63,9 @@ async def test_only_free_posts_are_kept_by_default(substack) -> None:
     web = FakeSubstack(feed(*POSTS, generator="Substack"))
     result = await substack.fetch(web.ctx(), {"url": FEED_URL})
     assert titles(result) == ["Free post"]  # only_paid and founding are dropped
-    assert web.urls[1] == "https://demo.substack.com/api/v1/archive?sort=new&offset=0&limit=50"
+    # No `offset=0`: the host answers 400 for it, and the annotation is worth one
+    # request without it.
+    assert web.urls[1] == "https://demo.substack.com/api/v1/archive?sort=new&limit=25"
 
 
 async def test_include_paid_keeps_everything_without_asking_the_archive(substack) -> None:
@@ -100,7 +102,9 @@ async def test_a_feed_substack_did_not_generate_is_not_filtered(substack) -> Non
         (httpx.Response(500), "unreachable"),
         (httpx.Response(403), "auth_required"),
         (httpx.Response(200, content=b"<html>not json</html>"), "parse_error"),
-        (httpx.Response(200, json={"posts": []}), "parse_error"),
+        # A body we cannot read is still a refusal to guess. An empty `posts`
+        # list is no longer one: it is a publication with no posts.
+        (httpx.Response(200, json={"posts": "not a list"}), "parse_error"),
     ],
 )
 async def test_an_unreadable_archive_fails_the_run(substack, archive, kind) -> None:
@@ -363,3 +367,31 @@ def test_manifest_schema_declares_the_login_as_a_secret() -> None:
     required = schema["required"]
     assert isinstance(required, list)
     assert "session_cookie" not in required  # optional
+
+
+async def test_the_archive_reads_the_envelope_the_host_sends_now(substack) -> None:
+    """`{"posts": [...]}` is what the endpoint answers since 2026-11-07.
+
+    A bare list was the shape before that, and it is still read: neither shape
+    may decide whether a source works.
+    """
+    archive = httpx.Response(200, json={"posts": [{"slug": "free-post", "audience": "only_free"}]})
+    web = FakeSubstack(feed(*POSTS, generator="Substack"), archive)
+    assert titles(await substack.fetch(web.ctx(), {"url": FEED_URL})) == ["Free post"]
+
+
+async def test_the_owner_s_publications_ask_the_archive_the_way_it_wants(substack) -> None:
+    """The shape that failed five sources on a fresh account (2026-11-07).
+
+    `?sort=new&offset=0&limit=50` was answered `400 Invalid value` for `offset`,
+    so every Substack source failed with "Could not be reached" while its feed
+    fetched perfectly. The request no longer sends `offset=0`, and the envelope
+    is read, so the same source answers with posts.
+    """
+    archive = httpx.Response(200, json={"posts": [{"slug": "free-post", "audience": "only_free"}]})
+    web = FakeSubstack(feed(*POSTS, generator="Substack"), archive)
+
+    result = await substack.fetch(web.ctx(), {"url": FEED_URL})
+
+    assert titles(result) == ["Free post"]
+    assert web.urls[1] == "https://demo.substack.com/api/v1/archive?sort=new&limit=25"
