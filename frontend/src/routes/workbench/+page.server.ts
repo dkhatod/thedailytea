@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { error } from '@sveltejs/kit';
 import { toEdition } from '../../lib/layout/adapt';
+import type { EditionDetailDto } from '../../lib/api/editions';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -35,6 +36,7 @@ interface IndexExperiment {
 	decisions: string[];
 	warnings: string[];
 	edition: string;
+	family: string;
 	fill: {
 		rows_per_page: number;
 		pages: number;
@@ -57,6 +59,26 @@ interface IndexFile {
 	experiments: IndexExperiment[];
 }
 
+/**
+ * One edition cut down to its first sheet, for the contact sheet.
+ *
+ * A contact sheet is for comparing openings at a glance; the full paper is one
+ * click away. Slicing here keeps the comparison honest: the reader draws the same
+ * placements it would draw for the real edition, not a hand-made preview.
+ */
+function firstSheet(detail: EditionDetailDto): EditionDetailDto {
+	// A sheet can carry two sections, and the reader keys sheets by page *and*
+	// section. Slicing on the page alone would hand it the same page key twice.
+	const first = detail.items.find((item) => item.page);
+	return {
+		...detail,
+		items: detail.items.filter(
+			(item) => item.page === first?.page && item.section_key === first?.section_key
+		),
+		page_count: first ? 1 : 0
+	} as EditionDetailDto;
+}
+
 async function readIndex(): Promise<IndexFile | null> {
 	try {
 		return JSON.parse(await readFile(path.join(OUT, 'index.json'), 'utf8')) as IndexFile;
@@ -73,6 +95,7 @@ export const load: PageServerLoad = async ({ url }) => {
 			index: null,
 			chosen: null,
 			edition: null,
+			siblings: [],
 			prefs: null,
 			missing: 'Run `make workbench` to compose a scenario. Nothing is on disk yet.'
 		};
@@ -80,18 +103,45 @@ export const load: PageServerLoad = async ({ url }) => {
 	const wanted = url.searchParams.get('experiment') ?? index.experiments[0]?.name ?? '';
 	const chosen = index.experiments.find((entry) => entry.name === wanted) ?? index.experiments[0];
 	if (!chosen) {
-		return { index, chosen: null, edition: null, prefs: null, missing: 'No experiments recorded.' };
+		return {
+			index,
+			chosen: null,
+			edition: null,
+			siblings: [],
+			prefs: null,
+			missing: 'No experiments recorded.'
+		};
 	}
 	// The experiment's own file is untrusted local JSON: `toEdition` narrows it to
 	// the shape the page components accept, the same path the real page takes.
 	const raw = await readFile(path.join(OUT, chosen.edition), 'utf8');
 	// Synthetic pictures are `art://name` in the document; the reader loads
 	// http(s) only, so point them at the dev route that serves the generated SVG.
-	const detail = JSON.parse(raw.replaceAll('art://', `${url.origin}/workbench/art/`));
+	const detail = JSON.parse(raw.replaceAll('art://', `${url.origin}/workbench/art/`)) as EditionDetailDto;
+
+	// The family's other members, so the same corpus can be compared side by side.
+	const siblings: { name: string; label: string; edition: ReturnType<typeof toEdition> }[] = [];
+	if (chosen.family) {
+		for (const entry of index.experiments.filter(
+			(other) => other.family === chosen.family && other.name !== chosen.name
+		)) {
+			const sibling = await readFile(path.join(OUT, entry.edition), 'utf8');
+			const siblingDetail = JSON.parse(
+				sibling.replaceAll('art://', `${url.origin}/workbench/art/`)
+			) as EditionDetailDto;
+			siblings.push({
+				name: entry.name,
+				label: entry.label,
+				edition: toEdition(firstSheet(siblingDetail), { timezone: 'UTC' })
+			});
+		}
+	}
 	return {
 		index,
 		chosen,
-		edition: toEdition(detail, { timezone: 'UTC' }),
+		edition: toEdition(detail, { timezone: 'UTC' })
+		,
+		siblings,
 		prefs: null,
 		missing: null
 	};

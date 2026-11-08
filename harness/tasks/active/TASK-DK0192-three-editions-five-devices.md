@@ -4,7 +4,7 @@ title: "Three editions, five devices, one contact sheet"
 owner: "Dhruv Khatod"
 branch: ""
 base: "4fb9574ab96bc8c303e7dce02e12aa938272e0c9"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "layout"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0191"]        # e.g. ["TASK-041"]
 created: "2026-11-08"
@@ -113,6 +113,26 @@ refs: docs/mockups/reader/edition-art-directions.html (7 sheets),
 6. Contact sheet: all three in the dashboard, side by side, with fill and reasons.
 
 ## Progress
+- 2026-11-08: built. `experiments/editions.py` holds the score, the material
+  evidence, the chooser with a portfolio memory, and one composer shared by three
+  registered experiments (`edition-one/two/three`, family `editions`).
+- 2026-11-08: the three editions choose `plate-band`, `gallery-margin` and
+  `split-field`, never repeating a device carried by either of the last two, with a
+  different opening rhythm each time. Every choice emits `{kind, code, params}`.
+- 2026-11-08: the contact sheet is a dashboard section: three first sheets drawn
+  side by side by the production reader, each linking to the full edition.
+- 2026-11-08: all three render with no sheet overflow and no clipped placement, in
+  8 pages each (24, 38 and 31 blank rows; 1-2 pages end short and say which unit
+  blocked them).
+- 2026-11-08: **three of the five devices are not page shapes.** `issue-number` and
+  the `cover` are ornaments: a frozen page has no slot for something that is not an
+  item and still prints. A fourth score field, the ground, has no reader field
+  either. The experiment records all three and says so in its caveat, because that
+  is the evidence the ADR needs.
+- 2026-11-08: the reader draws a section title *inside* the first placement of a
+  section, so a sheet may not reserve those rows above it; and a lead's plate
+  prints inside the lead's own run, so a "plate band" is a measure choice, not an
+  extracted picture. Both were found by measuring, both are now how the code works.
 - 2026-11-08: framed from nine owner answers. The mechanism is a scored edition
   with a portfolio memory, not a gesture slot: what repeats would be the slot and
   the rhythm, which the owner correctly called a one-trick.
@@ -132,20 +152,38 @@ refs: docs/mockups/reader/edition-art-directions.html (7 sheets),
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
 - kind: command_ran
   command: make verify-fast
-  result: pass
-- kind: file_exists
-  path: backend/app/plugins/rss.py
+  result: pass — ruff, pyrefly, import-linter, 1241 backend and harness tests, svelte-check
+- kind: command_ran
+  command: make workbench-test
+  result: pass — 63 tests
 - kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  criterion: three editions of one corpus differ by device and rhythm, none repeating
+  evidence: chooser output — plate-band, gallery-margin, split-field, each with
+  `device_absent_from_last_two`; openings plate → margin → split
+- kind: criterion_met
+  criterion: every choice carries a structured reason
+  evidence: test_every_edition_choice_carries_a_structured_reason
+- kind: criterion_met
+  criterion: the contact sheet draws all three with the production reader
+  evidence: "/workbench?experiment=edition-one" — three panels, first sheets,
+  links to each edition
+- kind: criterion_met
+  criterion: no clipping, no sheet overflow
+  evidence: reader measurement — edition-one/two/three: 8 pages each, over [],
+  clip []
 
 ## Blockers
-- none
+- none for the workbench. The production seam is blocked on the ADR by design:
+  voice, cover and issue number cannot be drawn by any page shape.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
+- **Current state:** done for what the page can draw: three scored editions, a
+  contact sheet, a chooser that cannot repeat itself, and four devices proved.
+  The fifth device (issue number) and the cover need an ornament slot, and the
+  ground needs a voice field — both are the ADR's work, now with evidence.
+- **Next action:** TASK-DK0193 — the ADR: voice, ornament slot, shaped
+  continuation, and `page_fill` as an error rather than a warning.
+- **PR:** none yet
 - **Merge commit:**
 
 ## Verification

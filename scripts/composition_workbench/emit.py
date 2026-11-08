@@ -311,6 +311,7 @@ def write_run(
     problems: dict[str, list[str]],
     *,
     rows_per_page: int,
+    families: dict[str, str] | None = None,
 ) -> Path:
     """Write one index plus one edition document per experiment."""
     editions = out / "editions"
@@ -339,6 +340,7 @@ def write_run(
                 "decisions": list(result.decisions),
                 "warnings": list(result.warnings),
                 "edition": f"editions/{name}.edition.json",
+                "family": (families or {}).get(name, ""),
                 "fill": page_fill(document, rows_per_page=rows_per_page),
             }
         )

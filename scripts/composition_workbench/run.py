@@ -31,7 +31,11 @@ from composition_workbench.emit import (  # noqa: E402
     page_rows,
     write_run,
 )
-from composition_workbench.experiments import EXPERIMENTS, RENDERED_LAYOUTS  # noqa: E402
+from composition_workbench.experiments import (  # noqa: E402
+    EXPERIMENTS,
+    FAMILIES,
+    RENDERED_LAYOUTS,
+)
 from composition_workbench.model import (  # noqa: E402
     Scenario,
     load_scenario,
@@ -173,7 +177,12 @@ def main(argv: list[str] | None = None) -> int:
     # paginated to a taller page than the reader has clips every placement.
     rows_per_page = page_rows()
     index = write_run(
-        out, scenario, run_result.results, run_result.problems, rows_per_page=rows_per_page
+        out,
+        scenario,
+        run_result.results,
+        run_result.problems,
+        rows_per_page=rows_per_page,
+        families={name: family for family, names in FAMILIES.items() for name in names},
     )
     gallery: Path | None = None
     if args.html_fallback:

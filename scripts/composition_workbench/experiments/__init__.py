@@ -7,9 +7,16 @@ pick it up.
 
 from __future__ import annotations
 
-from . import baseline, dispatch, shapes
+from . import baseline, dispatch, editions, shapes
 
 EXPERIMENTS = {module.NAME: module for module in (baseline, dispatch, shapes)}
+
+# The scored editions are one family of three: each is its own experiment so the
+# contact sheet can put them side by side, and each replays the chooser so the
+# decision is reproducible.
+EXPERIMENTS.update(editions.EXPERIMENTS)
+
+FAMILIES = {editions.FAMILY: sorted(editions.EXPERIMENTS)}
 
 #: Layout names the renderer can draw. A treatment that is not here would render
 #: as an unstyled paragraph, so the workbench refuses to run instead.

@@ -28,7 +28,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from app.composition.measure import ROLES, BlockItem, Measurer
-from app.composition.page_bounds import SECTION_BAND_ROWS
+from app.composition.page_bounds import MASTHEAD_ROWS, SECTION_BAND_ROWS  # noqa: F401
 from app.composition.page_bounds import STRIP_ROWS as SOFT_BOTTOM
 from app.composition.sheet import PageGeometry
 from app.composition.typography import TypeSpec
@@ -294,11 +294,15 @@ def _paginate(
     section_of: dict[str, str],
     *,
     first: bool,
+    reserve_brief: bool = False,
+    top_rows: int = 0,
 ) -> tuple[Page, int]:
     """One sheet: fill every region the shape offers, then report what it used."""
     page_section: list[str | None] = [None]
     segments: list[Segment] = []
-    row = 0
+    # A sheet that opens a section prints its label inside the first placement
+    # (the reader prepends it), so those rows are charged before anything else.
+    row = top_rows
 
     # The band first: full-width entries across the top of the page.
     band = briefs[: shape.band_max]
@@ -346,6 +350,9 @@ def _paginate(
         margin_used = max((segment.rect.row + segment.rect.rows for segment in margin), default=row)
 
     # The measure holds stories, then whatever briefs are left over.
+    # A brief held back is a page that will not end with air in it: while stories
+    # remain, keep one in reserve for the sheet that would otherwise end short.
+    limit = max(0, len(briefs) - 1) if (reserve_brief and stories) else None
     main = _fill_region(
         pages,
         shape.main_span,
@@ -357,6 +364,7 @@ def _paginate(
         role_of,
         section_of,
         page_section,
+        brief_limit=limit,
     )
     segments.extend(main)
     used = max(
@@ -366,6 +374,40 @@ def _paginate(
 
     shape_name = "opening" if first else shape.name
     return Page(number=0, segments=tuple(segments), shape=shape_name), used
+
+
+def best_shape(
+    pages: _Pages,
+    primary: Shape,
+    stories: list[list[Any]],
+    briefs: list[Item],
+    role_of: dict[str, str],
+    section_of: dict[str, str],
+) -> Shape:
+    """The fuller of the two measures, with the rhythm breaking a tie.
+
+    A sheet's shape is a decision about the material it has to place, not a fixed
+    alternation: the rhythm says what the paper would like next, and a trial fill
+    says what the material can actually make full (TASK-DK0191).
+    """
+    candidates = [
+        primary,
+        *(shape for shape in (WIDE, SHAPES["eight-four"]) if shape is not primary),
+    ]
+    best: tuple[Shape, int] | None = None
+    for candidate in candidates:
+        _, used = _paginate(
+            pages,
+            candidate,
+            copy.deepcopy(stories),
+            list(briefs),
+            role_of,
+            section_of,
+            first=False,
+        )
+        if best is None or used > best[1]:
+            best = (candidate, used)
+    return best[0] if best else primary
 
 
 def _rhythm(index: int) -> Shape:
@@ -432,7 +474,13 @@ def compose(scenario: Scenario) -> ExperimentResult:
                 best = (candidate, trial_used)
         shape = best[0] if best else primary
         page, used = _paginate(
-            pages_of, shape, stories, briefs, role_of, sections_of, first=number == 1
+            pages_of,
+            shape,
+            stories,
+            briefs,
+            role_of,
+            sections_of,
+            first=number == 1,
         )
         chosen_measure = (
             f"page {number} uses the {shape.name} measure: the rhythm wanted {primary.name}"

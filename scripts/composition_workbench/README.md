@@ -99,6 +99,28 @@ Output goes to an ignored directory (`scripts/composition_workbench/.out/`,
 database row is created, and nothing is published. Never commit a converted
 scenario or a gallery built from real items.
 
+## The editions: one corpus, three scores
+
+`edition-one`, `edition-two` and `edition-three` are one family. Each is a *score*:
+a device, the page it lands on, a rhythm, a ground, and the story it opens with —
+every choice carrying a structured reason (`{kind, code, params}`, never prose).
+
+The chooser reads the editions before it. A device that carried either of the last
+two is not offered again, and the opening rhythm may not repeat, so the paper
+cannot become a one-trick. The three are composed in order and the sequence is
+replayed deterministically, so the same corpus gives the same family twice.
+
+The dashboard shows them as a **contact sheet**: three first sheets, side by side,
+drawn by the production reader. Open one to read the whole edition.
+
+What the score records but the page cannot yet draw, and why:
+
+| Score field | Drawable? | What it needs |
+|---|---|---|
+| device, rhythm, opening lead | yes — page shapes and regions | nothing |
+| ground, accent, art crop, folio | **no** | a voice field on the frozen edition (the ADR) |
+| cover, issue number | **no** | an ornament slot: something that is not an item and still prints |
+
 ## Adding an experiment
 
 An experiment is a module in `experiments/` with four things:

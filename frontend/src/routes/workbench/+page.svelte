@@ -18,7 +18,11 @@
 
 	onMount(() => {
 		const measure = () => {
-			const sheets = [...document.querySelectorAll('[data-page]')].filter(
+			// Only the main paper: the contact sheet's thumbnails are the same pages
+			// again, and measuring them would count every sheet three times.
+			const root = document.querySelector('.paper');
+			if (!root) return false;
+			const sheets = [...root.querySelectorAll('[data-page]')].filter(
 				(node): node is HTMLElement => node instanceof HTMLElement
 			);
 			if (sheets.length === 0) return false;
@@ -176,6 +180,41 @@
 				</div>
 			</section>
 
+			{#if data.siblings.length > 0}
+				<section class="sheet">
+					<h2>Contact sheet</h2>
+					<p class="hint">
+						The same corpus, three scores. Each panel is the edition's first sheet, drawn by
+						the production reader; open one to read the whole paper. Devices and rhythms
+						differ; ground, cover and issue number are recorded in the score but not yet
+						drawable.
+					</p>
+					<div class="panels">
+						{#each [{ name: data.chosen.name, label: data.chosen.label, edition: data.edition }, ...data.siblings] as panel (panel.name)}
+							<figure class="panel">
+								<figcaption>
+									<a href="?experiment={panel.name}">{panel.label}</a>
+								</figcaption>
+								<div class="thumb">
+									<Reader
+										data={{
+											slug: `workbench-${panel.name}`,
+											edition: panel.edition,
+											previous: null,
+											next: null,
+											editions: [],
+											hasMore: false,
+											nextEdition: null
+										}}
+										prefs={data.prefs}
+									/>
+								</div>
+							</figure>
+						{/each}
+					</div>
+				</section>
+			{/if}
+
 			<p class="hint">
 				Below: the production reader drawing this experiment's placements. Rows are measured by
 				the composer, so a page that the experiment overloaded overflows here rather than
@@ -315,6 +354,37 @@
 	.paper {
 		border: 1px solid #c9c3b6;
 		background: #ded9cf;
+	}
+
+	.sheet {
+		margin-top: 2rem;
+	}
+
+	.panels {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 1rem;
+	}
+
+	.panel {
+		margin: 0;
+		border: 1px solid #c9c3b6;
+		background: #ded9cf;
+		min-width: 0;
+	}
+
+	.panel figcaption {
+		padding: 0.4rem 0.6rem;
+		font-size: 12px;
+		border-bottom: 1px solid #c9c3b6;
+	}
+
+	/* One sheet at a third of the width: the reader lays the page out at A4 and the
+	   wrapper clips the viewport, so this is a window onto the real page. */
+	.thumb {
+		height: 420px;
+		overflow: hidden;
+		position: relative;
 	}
 	@media (max-width: 900px) {
 		.panel {

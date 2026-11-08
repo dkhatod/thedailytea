@@ -9,6 +9,7 @@ fidelity, the labeled caveat, the registry, and determinism.
 
 from __future__ import annotations
 
+import itertools
 import json
 from pathlib import Path
 
@@ -586,3 +587,66 @@ def test_a_brief_is_atomic_and_never_prints_in_parts() -> None:
     ]
     assert briefs
     assert {segment.parts for segment in briefs} == {1}
+
+
+def test_three_editions_choose_three_different_devices() -> None:
+    """A device that carried one of the last two editions is not offered again.
+
+    Without the portfolio the paper picks the same trick until the material runs
+    out, which is the one-trick the owner warned about (TASK-DK0192).
+    """
+    from composition_workbench.experiments.editions import compose_sequence
+
+    results = compose_sequence(scenario())
+    assert len(results) == 3
+    devices = [result.label.split(":")[1].split(",")[0].strip() for result in results]
+    assert len(set(devices)) == 3, devices
+
+
+def test_every_edition_choice_carries_a_structured_reason() -> None:
+    from composition_workbench.experiments.editions import choose, material_of
+
+    material = material_of(scenario())
+    history = []
+    for _ in range(3):
+        score = choose(history, material)
+        assert score.reasons, "a choice without a reason cannot be defended"
+        for reason in score.reasons:
+            assert set(reason) == {"kind", "code", "params"}, reason
+            assert isinstance(reason["params"], dict)
+            assert reason["kind"] in {"material", "portfolio", "occasion", "reader"}
+        history.append(score)
+
+
+def test_the_chooser_is_deterministic_and_never_repeats_an_opening() -> None:
+    from composition_workbench.experiments.editions import choose, material_of
+
+    material = material_of(scenario())
+    first = []
+    history: list = []
+    for _ in range(3):
+        score = choose(history, material)
+        first.append(score)
+        history.append(score)
+
+    again = []
+    history = []
+    for _ in range(3):
+        score = choose(history, material)
+        again.append(score)
+        history.append(score)
+
+    assert first == again
+    openings = [score.rhythm[0] for score in first]
+    assert all(left != right for left, right in itertools.pairwise(openings)), openings
+
+
+def test_the_three_editions_are_drawn_without_clipping_and_stay_filled() -> None:
+    from composition_workbench.emit import edition_document, page_fill
+    from composition_workbench.experiments.editions import compose_sequence
+
+    corpus = scenario()
+    for result in compose_sequence(corpus):
+        document = edition_document(result, corpus, rows_per_page=39)
+        fill = page_fill(document, rows_per_page=39)
+        assert fill["blank_rows"] <= 60, (result.name, fill["blank_rows"])
