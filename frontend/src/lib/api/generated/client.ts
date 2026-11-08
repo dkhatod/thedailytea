@@ -2070,6 +2070,8 @@ export interface components {
             last_run_status: string | null;
             /** Last Run Error */
             last_run_error: string | null;
+            /** Last Run Error Detail */
+            last_run_error_detail: string | null;
             /** Last Run At */
             last_run_at: string | null;
             /** Last Success At */

@@ -187,9 +187,24 @@ following:
 ## 6. Failure handling
 
 Every ingest writes a `source_runs` row. The row records the status (`ok`,
-`partial`, `failed`), a typed error (`timeout`, `unreachable`, `not_found`, `parse_error`,
-`auth_required`, `rate_limited`, `plugin_crash`, `schema_violation`), the
-duration and the counts.
+`partial`, `failed`), a typed error (`timeout`, `unreachable`, `refused`,
+`not_found`, `parse_error`, `auth_required`, `rate_limited`, `plugin_crash`,
+`schema_violation`), the duration and the counts. The row also records a short
+`error_detail` note (`http 400`) so a card can name the evidence. The detail
+never holds item content or a secret (§13).
+
+The kind says whose problem it is. `unreachable` means the network or the host
+failed, so the same request can work next time. `refused` means the host
+answered and refused the request: the address is right, the request is what it
+will not take, and waiting changes nothing. `auth_required` is a wall,
+`rate_limited` is politeness, and `not_found` is a missing address (ADR-0061).
+A status we cannot classify is `refused`, never `unreachable`.
+
+An advisory lookup is not a failure of the source. When a plugin cannot read
+metadata it only uses to improve a run (the Substack archive says which posts
+are paid), the run keeps what it did read and logs the loss with `ctx.log`.
+The filter may remove an entry it can prove is unwanted. It may not remove one
+it cannot prove.
 
 Items that fail validation are dropped and counted. This makes the run
 `partial`. Repeated failures back the source off and mark it degraded. The

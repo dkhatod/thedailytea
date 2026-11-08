@@ -30,12 +30,15 @@ import httpx
 # (ADR-0036); the `>=1.0,<2.0` range still matches. 1.2.0: `app.plugins.feedparse`
 # (shared feed parsing) joined the SDK, additively (docs/adr/0043). 1.3.0:
 # `feedparse.with_body_html` (rebuild an item from a fuller copy, docs/adr/0044).
-SDK_VERSION = "1.3.0"
+# 1.4.0: the `refused` kind (a host that answered and refused, docs/adr/0061),
+# additively: it is one more value in the closed set, not a new member.
+SDK_VERSION = "1.4.0"
 
 # §6: the closed set of typed errors every ingest records.
 FailureKind = Literal[
     "timeout",
     "unreachable",
+    "refused",
     "not_found",
     "parse_error",
     "auth_required",
@@ -47,6 +50,7 @@ FailureKind = Literal[
 _FAILURE_KINDS: tuple[str, ...] = (
     "timeout",
     "unreachable",
+    "refused",
     "not_found",
     "parse_error",
     "auth_required",

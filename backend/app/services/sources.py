@@ -465,6 +465,7 @@ _CHECK_CODES = {
     "schema_violation": "unsupported_source",
     "auth_required": "unsupported_source",
     "plugin_crash": "unsupported_source",
+    "refused": "unsupported_source",
     "not_found": "source_not_found",
     "unreachable": "source_unreachable",
     "timeout": "source_unreachable",
@@ -478,6 +479,9 @@ class SourceCheckError(AppError):
     The `code` says why, in the user's terms: the link is not something a plugin
     can read (`unsupported_source`), the address does not exist
     (`source_not_found`), or it could not be reached (`source_unreachable`).
+    A refusal is `unsupported_source`, not `source_unreachable`: the host
+    answered, so the address is right and the link is what cannot be read
+    (docs/adr/0061).
     """
 
     http_status = 422

@@ -41,15 +41,26 @@ _SPACE_RE = re.compile(r"\s+")
 
 
 def http_failure(status: int) -> TypedFailure | None:
-    """The typed failure for a feed response status; `None` when it is a success."""
+    """The typed failure for a feed response status; `None` when it is a success.
+
+    The status class says whose problem it is (docs/adr/0061): a wall
+    (`auth_required`), a missing address (`not_found`), politeness
+    (`rate_limited`), a host that failed (`unreachable`, worth retrying), or a
+    host that answered and refused the request (`refused`). A refusal is never
+    `unreachable`: the host was reached, and it will answer the same way next
+    time, so a screen that says "could not be reached" sends the reader looking
+    for a network fault that is not there.
+    """
     if status in (401, 403):
         return TypedFailure("auth_required", f"http {status}")
     if status == 429:
         return TypedFailure("rate_limited", "http 429")
     if status == 404:
         return TypedFailure("not_found", "http 404")
-    if status >= 400:
+    if status >= 500:
         return TypedFailure("unreachable", f"http {status}")
+    if status >= 400:
+        return TypedFailure("refused", f"http {status}")
     return None
 
 

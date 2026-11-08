@@ -121,7 +121,6 @@ describe('the fill fact beside a section', () => {
 				section,
 				showing: false,
 				onsee: () => {},
-				onback: () => {},
 				...props
 			}
 		}).body;
@@ -133,9 +132,11 @@ describe('the fill fact beside a section', () => {
 		// The point of the fact: it says which way the paper is short.
 		expect(page).toContain('data-short="true"');
 	});
-	it('offers the way back once the section is drawn at full size', () => {
+	it('stops offering the fuller view while the section is drawn at full size', () => {
+		// The way back belongs to the proof's own note (surface.render.test.ts
+		// and settings.preview.e2e.ts): the fact states numbers, and one exit.
 		const page = fact({ showing: true });
-		expect(page).toContain('Back to what prints');
+		expect(page).toContain('data-showing="true"');
 		expect(page).not.toContain('See how full it could be');
 	});
 	it('says nothing before the first compose answers', () => {

@@ -39,7 +39,12 @@ describe('plugins that get a generic setup card', () => {
 	});
 });
 
-const base = { health: 'ok', last_run_status: 'ok', last_run_error: null };
+const base = {
+	health: 'ok',
+	last_run_status: 'ok',
+	last_run_error: null,
+	last_run_error_detail: null
+};
 
 describe('status label', () => {
 	it('names each health in a word', () => {
@@ -60,7 +65,8 @@ describe('error note', () => {
 			errorNote({
 				health: 'degraded',
 				last_run_status: 'failed',
-				last_run_error: 'timeout'
+				last_run_error: 'timeout',
+				last_run_error_detail: null
 			})
 		).toBe('Timed out. It will be tried again before your next edition.');
 	});
@@ -70,7 +76,8 @@ describe('error note', () => {
 			errorNote({
 				health: 'degraded',
 				last_run_status: 'failed',
-				last_run_error: 'not_found'
+				last_run_error: 'not_found',
+				last_run_error_detail: null
 			})
 		).toBe('Address not found. Check it in Settings.');
 	});
@@ -80,7 +87,8 @@ describe('error note', () => {
 			errorNote({
 				health: 'failed',
 				last_run_status: 'failed',
-				last_run_error: 'timeout'
+				last_run_error: 'timeout',
+				last_run_error_detail: null
 			})
 		).toBe('Timed out.');
 	});
@@ -90,9 +98,43 @@ describe('error note', () => {
 			errorNote({
 				health: 'failed',
 				last_run_status: 'failed',
-				last_run_error: 'something_new'
+				last_run_error: 'something_new',
+				last_run_error_detail: null
 			})
 		).toBe('Could not be fetched.');
+	});
+
+	it('names the status a refusing host answered with', () => {
+		expect(
+			errorNote({
+				health: 'degraded',
+				last_run_status: 'failed',
+				last_run_error: 'refused',
+				last_run_error_detail: 'http 400'
+			})
+		).toBe('Refused our request (http 400). Nothing on your side will fix it.');
+	});
+
+	it('never promises a retry for a refusal, even while it is retrying', () => {
+		expect(
+			errorNote({
+				health: 'failed',
+				last_run_status: 'failed',
+				last_run_error: 'refused',
+				last_run_error_detail: 'http 405'
+			})
+		).not.toContain('tried again');
+	});
+
+	it('says a refusal that carried no detail', () => {
+		expect(
+			errorNote({
+				health: 'failed',
+				last_run_status: 'failed',
+				last_run_error: 'refused',
+				last_run_error_detail: null
+			})
+		).toBe('Refused our request. Nothing on your side will fix it.');
 	});
 });
 
@@ -163,6 +205,7 @@ const src = (over: Partial<Source>): Source => ({
 	health: 'ok',
 	last_run_status: 'ok',
 	last_run_error: null,
+	last_run_error_detail: null,
 	last_run_at: null,
 	last_success_at: null,
 	last_run_items: 5,

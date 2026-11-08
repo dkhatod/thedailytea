@@ -1,8 +1,9 @@
-"""The `substack` plugin skips paid posts (ADR-0043). No real network.
+"""The `substack` plugin skips paid posts (ADR-0043, ADR-0061). No real network.
 
 Two requests per fetch: the feed, then Substack's archive endpoint, which says
 each post's `audience`. Both are served by an `httpx.MockTransport` that
-branches on the path.
+branches on the path. The archive is a filter, never a gate: see
+`test_an_unreadable_archive_keeps_the_feed_as_it_came`.
 """
 
 from __future__ import annotations
@@ -24,6 +25,18 @@ ARCHIVE = [
     {"slug": "paid-post", "audience": "only_paid"},
     {"slug": "founders", "audience": "founding"},
 ]
+
+# A Substack-generated feed whose links are not `/p/<slug>` posts: an audience
+# cannot be looked up for any of them, so the archive has nothing to answer.
+NO_POST_LINK = (
+    b"<rss version='2.0' xmlns:content='http://purl.org/rss/1.0/modules/content/'>"
+    b"<channel><title>Demo</title><generator>Substack</generator>"
+    b"<item><title>Moved</title><link>https://demo.substack.com/2026/11/moved</link>"
+    b"<guid isPermaLink='false'>moved</guid>"
+    b"<pubDate>Sat, 07 Nov 2026 10:00:00 GMT</pubDate>"
+    b"<content:encoded><![CDATA[<p>Body.</p>]]></content:encoded></item>"
+    b"</channel></rss>"
+)
 
 
 @pytest.fixture(scope="module")
@@ -81,10 +94,19 @@ async def test_only_free_audience_counts_as_free(substack) -> None:
     assert titles(await substack.fetch(web.ctx(), {"url": FEED_URL})) == ["Free post"]
 
 
-async def test_a_post_the_archive_does_not_list_is_dropped(substack) -> None:
-    """Fail closed: an unknown audience could be paid."""
+async def test_a_post_the_archive_does_not_list_is_kept(substack) -> None:
+    """Silence proves nothing: the filter removes only what it can prove paid.
+
+    The archive answers one page of the newest 25 (no `offset`), so a post it
+    does not mention may be old, or may be newer than its snapshot. Keeping it
+    prints what the publication published; dropping it would hide a free post
+    the reader can read (docs/adr/0061).
+    """
     web = FakeSubstack(feed(*POSTS, ("unlisted", "Unlisted"), generator="Substack"))
-    assert titles(await substack.fetch(web.ctx(), {"url": FEED_URL})) == ["Free post"]
+    assert titles(await substack.fetch(web.ctx(), {"url": FEED_URL})) == [
+        "Free post",
+        "Unlisted",
+    ]
 
 
 async def test_a_feed_substack_did_not_generate_is_not_filtered(substack) -> None:
@@ -96,23 +118,36 @@ async def test_a_feed_substack_did_not_generate_is_not_filtered(substack) -> Non
 
 
 @pytest.mark.parametrize(
-    ("archive", "kind"),
+    "archive",
     [
-        (httpx.Response(429), "rate_limited"),
-        (httpx.Response(500), "unreachable"),
-        (httpx.Response(403), "auth_required"),
-        (httpx.Response(200, content=b"<html>not json</html>"), "parse_error"),
-        # A body we cannot read is still a refusal to guess. An empty `posts`
-        # list is no longer one: it is a publication with no posts.
-        (httpx.Response(200, json={"posts": "not a list"}), "parse_error"),
+        httpx.Response(400),
+        httpx.Response(429),
+        httpx.Response(500),
+        httpx.Response(200, content=b"<html>not json</html>"),
+        httpx.Response(200, json={"posts": "not a list"}),
     ],
 )
-async def test_an_unreadable_archive_fails_the_run(substack, archive, kind) -> None:
-    """Never guess: without the archive, no post is known to be free."""
+async def test_an_unreadable_archive_keeps_the_feed_as_it_came(substack, archive) -> None:
+    """The paid filter is advisory, so losing it removes nothing.
+
+    It used to fail the run: five sources fetched perfectly and showed an error
+    instead, because a lookup nobody can act on was treated as the source's own
+    failure (docs/adr/0061).
+    """
     web = FakeSubstack(feed(*POSTS, generator="Substack"), archive)
     result = await substack.fetch(web.ctx(), {"url": FEED_URL})
-    assert isinstance(result, TypedFailure)
-    assert result.kind == kind
+    assert titles(result) == ["Founders", "Free post", "Paid post"]
+
+
+async def test_the_archive_is_not_asked_when_it_cannot_change_the_answer(substack) -> None:
+    """No posts, or no post links, is nothing to classify: no second request."""
+    empty = FakeSubstack(feed(generator="Substack"))
+    assert await substack.fetch(empty.ctx(), {"url": FEED_URL}) == []
+    assert empty.urls == [FEED_URL]
+
+    moved = FakeSubstack(NO_POST_LINK)
+    assert titles(await substack.fetch(moved.ctx(), {"url": FEED_URL})) == ["Moved"]
+    assert moved.urls == [FEED_URL]
 
 
 async def test_the_archive_is_asked_on_the_host_the_feed_redirected_to(substack) -> None:
@@ -375,9 +410,11 @@ async def test_the_archive_reads_the_envelope_the_host_sends_now(substack) -> No
     A bare list was the shape before that, and it is still read: neither shape
     may decide whether a source works.
     """
-    archive = httpx.Response(200, json={"posts": [{"slug": "free-post", "audience": "only_free"}]})
-    web = FakeSubstack(feed(*POSTS, generator="Substack"), archive)
-    assert titles(await substack.fetch(web.ctx(), {"url": FEED_URL})) == ["Free post"]
+    archive = httpx.Response(
+        200, json={"posts": [{"slug": "paid-post", "audience": "only_paid"}]}
+    )
+    web = FakeSubstack(feed(("paid-post", "Paid post"), generator="Substack"), archive)
+    assert await substack.fetch(web.ctx(), {"url": FEED_URL}) == []
 
 
 async def test_the_owner_s_publications_ask_the_archive_the_way_it_wants(substack) -> None:
@@ -388,7 +425,7 @@ async def test_the_owner_s_publications_ask_the_archive_the_way_it_wants(substac
     fetched perfectly. The request no longer sends `offset=0`, and the envelope
     is read, so the same source answers with posts.
     """
-    archive = httpx.Response(200, json={"posts": [{"slug": "free-post", "audience": "only_free"}]})
+    archive = httpx.Response(200, json={"posts": ARCHIVE})
     web = FakeSubstack(feed(*POSTS, generator="Substack"), archive)
 
     result = await substack.fetch(web.ctx(), {"url": FEED_URL})

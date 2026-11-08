@@ -41,9 +41,36 @@ logger = logging.getLogger("app.ingest")
 CONTENT_HASH_VERSION = 2
 _DETAIL_MAX = 200
 
+_LOG_LEVELS = {
+    "debug": logging.DEBUG,
+    "info": logging.INFO,
+    "warning": logging.WARNING,
+    "error": logging.ERROR,
+}
+
 
 def _no_log(*_: object, **__: object) -> None:
     return None
+
+
+def _plugin_log(source_id: uuid.UUID, plugin_id: str) -> Callable[..., None]:
+    """`ctx.log`, bound to one source, so a plugin's own note reaches the log.
+
+    The plugin chooses the words, so §13 (no item content, no secrets) is the
+    plugin's rule; the host adds which source and plugin said it, and refuses a
+    level it does not know rather than failing the fetch.
+    """
+
+    def log(level: str, message: str, *args: object) -> None:
+        logger.log(
+            _LOG_LEVELS.get(str(level).lower(), logging.INFO),
+            "plugin=%s source=%s " + message,
+            plugin_id,
+            source_id,
+            *args,
+        )
+
+    return log
 
 
 @dataclass
@@ -176,7 +203,14 @@ async def run_ingest(
         outcome = config
     else:
         outcome = await _call_plugin(
-            plugin, HostContext(http=http, render=render or _no_render, now=now), config
+            plugin,
+            HostContext(
+                http=http,
+                render=render or _no_render,
+                log=_plugin_log(source_id, source.plugin_id),
+                now=now,
+            ),
+            config,
         )
 
     seen = new = invalid = 0

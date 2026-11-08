@@ -51,6 +51,9 @@ class LinkedSource:
     # Entries the latest run produced. 0 on an OK run: the feed read fine but held
     # nothing the paper can print (no full article text).
     last_run_items: int | None = None
+    # The short technical note the run recorded (e.g. "http 400"), so the card
+    # can name the evidence instead of only the kind (docs/adr/0061).
+    last_run_error_detail: str | None = None
 
 
 @dataclass(frozen=True)
@@ -258,7 +261,8 @@ class SourceRepository(BaseRepository):
                 " coalesce(st.health, 'unknown') AS health,"
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
                 " ps.alias, ps.priority, ps.muted,"
-                " r.status AS run_status, r.error_code AS run_error, r.started_at AS run_at,"
+                " r.status AS run_status, r.error_code AS run_error,"
+                " r.error_detail AS run_error_detail, r.started_at AS run_at,"
                 " r.items_seen AS run_items,"
                 " (SELECT max(started_at) FROM source_runs"
                 "   WHERE source_id = s.id AND user_id = :user_id"
@@ -267,7 +271,8 @@ class SourceRepository(BaseRepository):
                 " JOIN sources s ON s.id = ps.source_id AND s.user_id = ps.user_id"
                 " LEFT JOIN source_state st ON st.source_id = s.id"
                 " LEFT JOIN LATERAL ("
-                "   SELECT status, error_code, started_at, items_seen FROM source_runs"
+                "   SELECT status, error_code, error_detail, started_at, items_seen"
+                "   FROM source_runs"
                 "   WHERE source_id = s.id AND user_id = :user_id"
                 "   ORDER BY started_at DESC LIMIT 1"
                 " ) r ON true"
@@ -285,6 +290,7 @@ class SourceRepository(BaseRepository):
                 muted=record["muted"],
                 last_run_status=record["run_status"],
                 last_run_error=record["run_error"],
+                last_run_error_detail=record["run_error_detail"],
                 last_run_at=record["run_at"],
                 last_success_at=record["success_at"],
                 last_run_items=record["run_items"],

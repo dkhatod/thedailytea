@@ -298,22 +298,33 @@ export function statusLabel(source: Pick<Source, 'health' | 'last_run_status'>):
 }
 
 /** A typed failure in a sentence, and what the reader can do about it. */
-const ERRORS: Record<string, { text: string; retries: boolean }> = {
-	timeout: { text: 'Timed out.', retries: true },
-	unreachable: { text: 'Could not be reached.', retries: true },
-	rate_limited: { text: 'Asked us to slow down.', retries: true },
-	plugin_crash: { text: 'Failed unexpectedly.', retries: true },
+const ERRORS: Record<
+	string,
+	{ text: string; retries: boolean; detail?: boolean; then?: string }
+> = {
+	timeout: { text: 'Timed out', retries: true },
+	unreachable: { text: 'Could not be reached', retries: true },
+	rate_limited: { text: 'Asked us to slow down', retries: true },
+	plugin_crash: { text: 'Failed unexpectedly', retries: true },
+	// The host answered and refused, so the note names the status it answered
+	// with and promises nothing about retrying (docs/adr/0061).
+	refused: {
+		text: 'Refused our request',
+		detail: true,
+		then: 'Nothing on your side will fix it.',
+		retries: false
+	},
 	not_found: {
-		text: 'Address not found. Check it in Settings.',
+		text: 'Address not found. Check it in Settings',
 		retries: false
 	},
 	parse_error: {
-		text: 'Did not return a readable feed. Check the address in Settings.',
+		text: 'Did not return a readable feed. Check the address in Settings',
 		retries: false
 	},
-	auth_required: { text: 'Needs a login. Add it in Settings.', retries: false },
+	auth_required: { text: 'Needs a login. Add it in Settings', retries: false },
 	schema_violation: {
-		text: 'Its settings are not valid. Check them in Settings.',
+		text: 'Its settings are not valid. Check them in Settings',
 		retries: false
 	}
 };
@@ -322,12 +333,19 @@ const RETRY = 'It will be tried again before your next edition.';
 
 /** The "Last error" line, or null when the source is fine or has no error. */
 export function errorNote(
-	source: Pick<Source, 'health' | 'last_run_status' | 'last_run_error'>
+	source: Pick<
+		Source,
+		'health' | 'last_run_status' | 'last_run_error' | 'last_run_error_detail'
+	>
 ): string | null {
 	if (source.health === 'ok' || source.last_run_status !== 'failed') return null;
 	const known = source.last_run_error ? ERRORS[source.last_run_error] : undefined;
-	const text = known?.text ?? 'Could not be fetched.';
-	return known?.retries && source.health === 'degraded' ? `${text} ${RETRY}` : text;
+	if (!known) return 'Could not be fetched.';
+	const detail =
+		known.detail && source.last_run_error_detail ? ` (${source.last_run_error_detail})` : '';
+	const then = known.then ? ` ${known.then}` : '';
+	const retry = known.retries && source.health === 'degraded' ? ` ${RETRY}` : '';
+	return `${known.text}${detail}.${then}${retry}`;
 }
 
 /**

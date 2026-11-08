@@ -5,12 +5,16 @@ through `ctx.http` and returns one `article@1` item per post, parsed by the
 SDK's shared feed parser (`app.plugins.feedparse`).
 
 **Paid posts.** A Substack feed lists paid-only posts as truncated previews,
-with nothing in the feed that tells them apart. Substack's own archive
-endpoint does: `GET https://<host>/api/v1/archive` returns each recent post's
-`slug` and `audience`. Unless the source sets `include_paid`, a post is kept
-only when the archive says it is free. A post the archive does not list is
-dropped too (fail closed: the user asked for no premium posts), and an
-archive that cannot be read fails the run instead of guessing. A feed that
+with nothing in the feed that tells them apart (a paid preview runs to several
+thousand characters, so length does not say either, checked 2026-11-07).
+Substack's own archive endpoint does: `GET https://<host>/api/v1/archive`
+returns each recent post's `slug` and `audience`. The filter may remove a post
+only when the archive proves it is paid: an audience the archive lists and we
+do not know to be free. Silence proves nothing, so a post the archive does not
+list is kept, and so is every post in a run whose archive could not be read —
+the run prints what the publication published and says so in the log. A lookup
+that fails is never a failed source (docs/adr/0061); an archive that answers a
+status or a body we cannot read is a filter lost for one run. A feed that
 Substack did not generate (no `<generator>Substack`) has no Substack paywall,
 so it passes through unfiltered.
 
@@ -89,27 +93,46 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     # redirects to the publication's own domain.
     final = urlsplit(str(response.url))
     base = f"{final.scheme}://{final.netloc}"
-    # `offset` is sent only when it moves the window: the host refuses an
-    # `offset=0` ("Invalid value", checked 2026-11-07) and answered 400 for every
-    # publication, which failed five sources on a fresh account while their feeds
-    # fetched perfectly.
-    archive = await ctx.http.get(
-        f"{base}/api/v1/archive?sort=new&limit={ARCHIVE_LIMIT}",
-        headers={"Accept": "application/json"},
-    )
-    failure = http_failure(archive.status_code)
-    if failure is not None:
-        return failure
-    audiences = parse_archive(archive.content)
-    if isinstance(audiences, TypedFailure):
-        return audiences
+    audiences = await _audiences(ctx, base, items)
     if not include_paid or login is None:
-        return [item for item in items if _is_free(item, audiences)]
+        return [item for item in items if not _is_paid(item, audiences)]
     try:
         await _check_login(ctx, base, login)
         return await _signed_in(ctx, base, items, audiences, login, include_images)
     except _LoginRefused:
         return TypedFailure("auth_required", "substack login rejected")
+
+
+async def _audiences(ctx, base: str, items: list[Item]) -> dict[str, str] | None:
+    """`slug -> audience` for the publication's recent posts, or `None`.
+
+    One request, and only when the feed holds a post whose audience could be
+    read: a feed with no post link, or with no posts at all, has nothing to ask
+    about. The archive is a single page (no `offset`, `limit` at most 25,
+    checked 2026-11-07), so this is also the most posts it can answer for.
+
+    `None` means the lookup told us nothing — the request failed, or its body is
+    not the list we expect. That is a filter lost, not a source failed
+    (docs/adr/0061), so the caller keeps everything and the log carries the note.
+    """
+    if not any(post_slug(item) is not None for item in items):
+        return None  # nothing the archive could classify
+    # No `offset`: the host refuses it at any value ("Invalid value", checked
+    # 2026-11-07) and answered 400 for every publication, which failed five
+    # sources on a fresh account while their feeds fetched perfectly.
+    response = await ctx.http.get(
+        f"{base}/api/v1/archive?sort=new&limit={ARCHIVE_LIMIT}",
+        headers={"Accept": "application/json"},
+    )
+    failure = http_failure(response.status_code)
+    if failure is not None:
+        ctx.log("warning", "archive answered %s; keeping the feed as it came", failure.detail)
+        return None
+    audiences = parse_archive(response.content)
+    if isinstance(audiences, TypedFailure):
+        ctx.log("warning", "archive skipped (%s); keeping the feed as it came", audiences.detail)
+        return None
+    return audiences
 
 
 async def _check_login(ctx, base: str, login: str) -> None:
@@ -134,7 +157,7 @@ async def _signed_in(
     ctx,
     base: str,
     items: list[Item],
-    audiences: dict[str, str],
+    audiences: dict[str, str] | None,
     login: str,
     include_images: bool,
 ) -> list[Item]:
@@ -143,8 +166,7 @@ async def _signed_in(
 
     async def full(item: Item) -> Item:
         slug = post_slug(item)
-        audience = audiences.get(slug) if slug is not None else None
-        if slug is None or audience is None or audience in FREE_AUDIENCES:
+        if slug is None or not _is_paid(item, audiences):
             return item  # free posts already carry their whole body
         async with gate:
             html = await _post_html(ctx, base, slug, login)
@@ -191,9 +213,20 @@ def session_cookie(raw: object) -> str | None:
     return value
 
 
-def _is_free(item: Item, audiences: dict[str, str]) -> bool:
+def _is_paid(item: Item, audiences: dict[str, str] | None) -> bool:
+    """Whether the archive proves this post is paid (docs/adr/0061).
+
+    Only a listed audience we do not know to be free is proof. No archive, no
+    post slug, or no entry for that slug proves nothing, so the post is kept:
+    the filter removes what it can prove and never what it cannot.
+    """
+    if not audiences:
+        return False
     slug = post_slug(item)
-    return slug is not None and audiences.get(slug) in FREE_AUDIENCES
+    if slug is None:
+        return False
+    audience = audiences.get(slug)
+    return audience is not None and audience not in FREE_AUDIENCES
 
 
 def is_substack_feed(document: bytes) -> bool:

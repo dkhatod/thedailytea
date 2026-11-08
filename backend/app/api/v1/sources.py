@@ -132,6 +132,9 @@ class SourceOut(BaseModel):
     health: str
     last_run_status: str | None
     last_run_error: str | None
+    # The run's own short note about the error (e.g. "http 400"). Never content
+    # (docs/plugins.md §13); it is what lets the card name the evidence.
+    last_run_error_detail: str | None
     last_run_at: dt.datetime | None
     # The last run that worked (ok or partial), whatever the latest run was.
     last_success_at: dt.datetime | None
@@ -312,6 +315,7 @@ def _source_out(ls: LinkedSource) -> SourceOut:
         health=ls.source.health,
         last_run_status=ls.last_run_status,
         last_run_error=ls.last_run_error,
+        last_run_error_detail=ls.last_run_error_detail,
         last_run_at=ls.last_run_at,
         last_success_at=ls.last_success_at,
         last_run_items=ls.last_run_items,

@@ -25,10 +25,9 @@
 		showing: boolean;
 		onsee: () => void;
 		/** Returns to what prints. */
-		onback: () => void;
 	}
 
-	let { fill, section, showing, onsee, onback }: Props = $props();
+	let { fill, section, showing, onsee }: Props = $props();
 
 	/** The stories this section's blocks take at most, from the layout alone. */
 	const cap = $derived(blockCap(section.blocks));

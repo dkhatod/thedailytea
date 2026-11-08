@@ -26,6 +26,7 @@ const SOURCE: Source = {
 	health: 'ok',
 	last_run_status: 'ok',
 	last_run_error: null,
+	last_run_error_detail: null,
 	last_run_at: '2026-10-23T10:00:00Z',
 	last_success_at: '2026-10-23T10:00:00Z',
 	last_run_items: 5
@@ -155,6 +156,24 @@ describe('the source manager', () => {
 		// The line says when it failed, then why, in plain words.
 		expect(body).toMatch(
 			/Last error \([^)]+\): Timed out\. It will be tried again before your next edition\./
+		);
+	});
+
+	it('names the status a host answered with, and promises no retry', () => {
+		const body = html(null, [
+			{
+				...SOURCE,
+				health: 'failed',
+				last_run_status: 'failed',
+				last_run_error: 'refused',
+				last_run_error_detail: 'http 400'
+			}
+		]);
+		expect(body).toMatch(
+			/Last error \([^)]+\): Refused our request \(http 400\)\. Nothing on your side will fix it\./
+		);
+		expect(body).not.toContain(
+			'Refused our request (http 400). Nothing on your side will fix it. It will be tried again'
 		);
 	});
 

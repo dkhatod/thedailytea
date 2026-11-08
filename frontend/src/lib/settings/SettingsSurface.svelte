@@ -1597,7 +1597,6 @@
 					{section}
 					showing={showing === 'fullest' && fullestOf === section.key}
 					onsee={() => seeFull(section)}
-					onback={showToday}
 				/>
 				{@render sectionEditor(section, index)}
 			</aside>

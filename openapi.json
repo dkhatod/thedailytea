@@ -6945,6 +6945,17 @@
             ],
             "title": "Last Run Error"
           },
+          "last_run_error_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Error Detail"
+          },
           "last_run_at": {
             "anyOf": [
               {
@@ -6993,6 +7004,7 @@
           "health",
           "last_run_status",
           "last_run_error",
+          "last_run_error_detail",
           "last_run_at",
           "last_success_at",
           "last_run_items"

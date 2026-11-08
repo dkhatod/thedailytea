@@ -64,6 +64,7 @@ def test_failure_kinds_are_the_doc_kinds() -> None:
     assert failure_kinds() == {
         "timeout",
         "unreachable",
+        "refused",
         "not_found",
         "parse_error",
         "auth_required",

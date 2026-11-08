@@ -110,12 +110,18 @@ async def test_a_failed_fetch_reports_its_error_and_keeps_the_last_success(
     source = r.json()["source"]
     assert source["health"] == "degraded"
     assert source["last_run_status"] == "failed"
-    assert source["last_run_error"]
+    # The kind says whose problem it is; the detail says what the host answered,
+    # so the card can name it instead of guessing (docs/adr/0061).
+    assert (source["last_run_error"], source["last_run_error_detail"]) == (
+        "unreachable",
+        "http 500",
+    )
     # The failure does not erase when it last worked.
     assert source["last_success_at"] == good["last_success_at"]
 
     listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()[0]
     assert listed["last_success_at"] == good["last_success_at"]
+    assert listed["last_run_error_detail"] == "http 500"
 
 
 async def test_fetch_now_answers_unfinished_when_the_worker_is_slow(
