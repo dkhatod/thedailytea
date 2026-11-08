@@ -293,3 +293,23 @@ test('the pane shows today and the paper as printed', async ({ page }) => {
 	await page.getByTestId('pane-draft').click();
 	await expect(page.getByRole('group', { name: 'Drawn page' })).toBeVisible();
 });
+
+
+test('a section can be given another block', async ({ page }) => {
+	// The group that holds the look controls used to render only when a block
+	// already existed, so a section with none had no way to get one: nothing could
+	// print in it and nothing could be shaped. The group is always there now, and
+	// the block a reader adds arrives open, because the next act is to give it a
+	// look and a cap.
+	await page.goto(`/papers/${PROFILE}/settings`);
+	await openSection(page, 1);
+	const folio = page.getByTestId('section-folio').nth(1);
+	const before = await folio.getByTestId('block-open').count();
+	await folio.getByTestId('block-add').click();
+	await expect(folio.getByTestId('block-open')).toHaveCount(before + 1);
+	const added = folio.getByTestId('block-open').last();
+	await expect(added).toHaveAttribute('aria-expanded', 'true');
+	// The new block carries its own look, so it is shippable as it stands.
+	await expect(added).toContainText('of');
+	await expect(folio.locator('input[type=hidden][name$=".blocks.' + before + '.key"]')).toHaveCount(1);
+});

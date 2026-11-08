@@ -40,11 +40,7 @@
 {#if line}
 	<div class="fill-fact" data-testid="fill-fact" data-short={short} data-showing={showing}>
 		<p class="fill-line">{line}</p>
-		{#if showing}
-			<button type="button" class="fill-action" onclick={onback} data-testid="fill-back"
-				>Back to what prints</button
-			>
-		{:else}
+		{#if !showing}
 			<button type="button" class="fill-action" onclick={onsee} data-testid="fill-see">
 				{short || fill?.quiet ? 'See how full it could be' : 'See it at full size'}
 			</button>

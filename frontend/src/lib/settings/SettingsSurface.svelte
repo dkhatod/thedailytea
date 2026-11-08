@@ -396,6 +396,32 @@
 	function blocksOf(section: Section): Block[] {
 		return section.blocks ?? [];
 	}
+	/**
+	 * Give a section a block to print in.
+	 *
+	 * The shape of a block is in the layout, so a reader who starts a section from
+	 * nothing needs one before there is anything to shape. It arrives open, at the
+	 * defaults of the preset's first block, because the next act is to give it a
+	 * look and a cap.
+	 */
+	function addBlock(section: Section): void {
+		const blocks = (section.blocks ??= []);
+		if (blocks.length >= 4) return;
+		const template = data.presets.front_page?.sections?.flatMap((one) => one.blocks ?? [])[0];
+		const key = freshBlockKey(section, blocks.length + 1);
+		const block: Block = template
+			? { ...structuredClone(template), key }
+			: { key, look: 'auto', max: 5 };
+		blocks.push(block);
+		openBlocks[section.key] = block.key;
+	}
+	function freshBlockKey(section: Section, at: number): string {
+		const used = new Set(blocksOf(section).map((one) => one.key));
+		let key = `block-${at}`;
+		let n = at;
+		while (used.has(key)) key = `block-${++n}`;
+		return key;
+	}
 
 	/**
 	 * The sections a contents block may name: this one and every section that
@@ -605,6 +631,7 @@
 	}
 	function showToday() {
 		fullestOf = null;
+		shapedFromEmpty = false;
 		showing = 'today';
 		composer.show('today', draftLayout(), null);
 	}
@@ -737,6 +764,41 @@
 	 */
 	const subjectKey = $derived(fullestOf ?? openKey ?? sections[0]?.key ?? null);
 	/** Whether the subject has no length, so the drawing used a probe page. */
+	/** True when the draft, as it stands, prints no story at all. */
+	const todayEmpty = $derived.by(() => {
+		const drawn = preview.fill.reduce((sum, one) => sum + one.placed, 0);
+		return drawn === 0;
+	});
+	/**
+	 * A settings screen is for shaping a paper, so an empty Today is not an answer
+	 * to sit in front of. When the draft prints nothing the pane shows the shape
+	 * once, and says why; widening a look-back or adding sources returns to today.
+	 */
+	let shapedToday = $state(false);
+	/**
+	 * Whether the shape was shown *because* the day is empty. Kept apart from
+	 * `todayEmpty`, which stops being true the moment the sketch answers: the line
+	 * has to say why the reader is looking at samples, not what the last drawing
+	 * happened to hold.
+	 */
+	let shapedFromEmpty = $state(false);
+	$effect(() => {
+		if (shapedToday || showing !== 'today') return;
+		if (preview.status !== 'ready' && preview.status !== 'slow') return;
+		if (!todayEmpty || !hasSources) return;
+		shapedToday = true;
+		shapedFromEmpty = true;
+		const subject = openKey ?? sections[0]?.key ?? null;
+		if (subject) {
+			fullestOf = subject;
+			showing = 'sketch';
+			composer.show('sketch', draftLayout(), subject);
+		}
+	});
+	$effect(() => {
+		// A draft that prints again is a paper the reader can look at.
+		if (!todayEmpty) shapedToday = false;
+	});
 	const probedLength = $derived.by(() => {
 		const subject = sections.find((one) => one.key === subjectKey);
 		return subject ? subject.pages == null : false;
@@ -881,10 +943,18 @@
 					</div>
 
 					</details>
-					{#if blocksOf(section).length}
-						<details class="folio-group" oninvalidcapture={(event) => (event.currentTarget.open = true)}>
-							<summary><h3>Layout &amp; appearance</h3><svg class="folio-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg></summary>
+					<details class="folio-group" open={blocksOf(section).length === 0} oninvalidcapture={(event) => (event.currentTarget.open = true)}>
+						<summary><h3>Layout &amp; appearance</h3><svg class="folio-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg></summary>
 						<div>
+							{#if blocksOf(section).length === 0}
+								<!-- A section with no block had no way to get one: the group that
+								     holds the controls was hidden until a block existed. A new
+								     section could not be shaped at all. -->
+								<p class="block-empty" data-testid="block-empty">
+									This section has no block, so nothing can print in it. A block is what
+									takes stories and gives them a look.
+								</p>
+							{/if}
 							<ul class="blocks">
 								{#each blocksOf(section) as block, at (block.key)}
 									<li class="settings-block text-sm" id="block-{section.key}-{block.key}" ondragover={(event) => { if (draggingBlock?.section === section.key) event.preventDefault(); }} ondrop={(event) => { if (draggingBlock?.section === section.key) { event.preventDefault(); moveBlock(section, draggingBlock.index, at); draggingBlock = null; } }}>
@@ -1073,10 +1143,19 @@
 									</li>
 								{/each}
 							</ul>
+							{#if blocksOf(section).length < 4}
+								<button
+									type="button"
+									class="add-block"
+									data-testid="block-add"
+									onclick={() => addBlock(section)}
+								>
+									{blocksOf(section).length === 0 ? 'Add a block' : 'Add another block'}
+								</button>
+							{/if}
 							<p class="sr-only" role="status">{blockAnnouncement}</p>
 						</div>
 						</details>
-					{/if}
 					<details class="folio-group quantity-group" oninvalidcapture={(event) => (event.currentTarget.open = true)}>
 						<summary><h3>Length and look-back</h3><svg class="folio-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg></summary>
 					<label class="prop">
@@ -1338,36 +1417,32 @@
 		     two, and a reader has one of them. -->
 		{#if showing === 'fullest'}
 			<p class="mode-note" data-testid="mode-note" data-mode="fullest">
-				<span
-					>{fullestTitle ? `How full ${fullestTitle} could be.` : 'How full a section could be.'}
-					The window and the seen items are off for this section; every other
-					section prints what the paper prints today, and the sheets this section
-					has not spent say so. Nothing prints on them.</span
-				>
-				{#if preview.ceilingCuts > 0}
-					<span data-testid="ceiling-note">
-						The paper holds {preview.pageCeiling} pages, so this drawing stops at its last
-						page and leaves {preview.ceilingCuts}
-						{preview.ceilingCuts === 1 ? 'story' : 'stories'} off. Give a section a length to
-						see it whole.
-					</span>
-				{/if}
+				<span>
+					{#if fullestTitle}{fullestTitle} at full size.{:else}A section at full size.{/if}
+					Nothing you have read is left out, and unspent sheets stay blank.
+					{#if preview.ceilingCuts > 0}
+						<span data-testid="ceiling-note"
+							>The paper stops at {preview.pageCeiling} pages, {preview.ceilingCuts}
+							{preview.ceilingCuts === 1 ? 'story' : 'stories'} short — give a section a
+							length to see it whole.</span
+						>
+					{/if}
+				</span>
 				<button type="button" class="mode-back" onclick={showToday} data-testid="mode-back"
 					>Back to what prints</button
 				>
 			</p>
 		{:else if showing === 'sketch'}
 			<p class="mode-note" data-testid="mode-note" data-mode="sketch">
-				<span
-					>{sketchOf ??
-						'Sample type, at the size each block would print. Nothing on these sheets is a story, and nothing here prints.'}</span
-				>
-				{#if probedLength}
-					<span data-testid="probe-note">
-						This section has no length, so the drawing shows one page. Give it a length
-						to see the whole shape.
-					</span>
-				{/if}
+				<span>
+					{#if shapedFromEmpty}Today prints nothing, so this is the shape.{:else}The shape with sample type.{/if}
+					Sample type sits at the size each block would print; nothing here is a story.
+					{#if probedLength}
+						<span data-testid="probe-note"
+							>No length set, so one page — give it a length to see it whole.</span
+						>
+					{/if}
+				</span>
 				<button type="button" class="mode-back" onclick={showToday} data-testid="mode-back"
 					>Back to what prints</button
 				>

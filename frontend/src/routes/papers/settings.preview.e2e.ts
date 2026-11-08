@@ -75,7 +75,9 @@ test('a section’s folio asks the fuller question', async ({ page }) => {
 	// is not a failed compose, and it does not empty the panel while it answers.
 	await expect(page.getByTestId('drawn-sheet')).toContainText('Latest');
 	await expect(page.getByTestId('mode-note')).toHaveAttribute('data-mode', 'fullest');
-	await expect(page.getByTestId('mode-note')).toContainText('Nothing prints on them');
+	// One line, and it says what the view is rather than how it is implemented.
+	await expect(page.getByTestId('mode-note')).toContainText('at full size');
+	await expect(page.getByTestId('mode-note')).toContainText('unspent sheets stay blank');
 	await expect.poll(() => answered).toContain('fullest');
 	await expect(page.getByTestId('drawn-preview')).toHaveAttribute('data-status', /^(ready|slow)$/);
 	expect(modes).toContain('fullest');
