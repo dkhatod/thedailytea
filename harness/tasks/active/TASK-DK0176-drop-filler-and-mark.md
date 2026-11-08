@@ -30,6 +30,8 @@ stands as what answers the slow-day case.
   value that still validates.
 
 ## Definition
+- **Assumptions and readings:** Reading: two promised capabilities never existed, and the documents, not the code, are wrong. Interpretations seen: (a) build filler, (b) remove it from the documents, (c) leave the promise. Chose (b): ADR-0059's archive fill is what answers the slow day, and a second mechanism with no task behind it is a promise we cannot keep.
+- **Questions asked:** Asked the owner: drop filler or keep it as a written note — answer: drop filler, keep holdovers as a note with no task behind them. That answer is what the documents now say.
 - **Beyond the ask:** a top engineer states *why* each was dropped, not just that
   it was, so the next person does not rediscover the same ground — filler's every
   mitigation was a rule about not looking manufactured, and holdovers would cost

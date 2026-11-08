@@ -21,9 +21,16 @@ final claim can be verified against it.>
 <What this task deliberately does NOT touch.>
 
 ## Definition
-<!-- The agent fills this at creation, before Plan, and does not start work
-     until all five are answered. A task without a Definition is a request,
-     not a task. -->
+<!-- Read .agents/skills/be-ambitious/SKILL.md before you fill this in: the seven
+     fields below are its output plus the four rules in AGENTS.md "Before you
+     start", not a form to guess at. Fill it before Plan and do not start work
+     until every field is answered. A task without a Definition is a request, not
+     a task. Routine work still gets one line per field, plus one sentence saying
+     why it is routine. -->
+- **Assumptions and readings:** <what you assumed, and the interpretations you
+  saw; say why you chose this one>
+- **Questions asked:** <the questions you put to the owner and the answers you
+  got; write "none needed — one reasonable approach" when the ask was specific>
 - **Beyond the ask:** <what a top professional in this field would do here that
   the requester is not asking for>
 - **Raw material:** <the rawest sources to work from — spec sections, invariants,

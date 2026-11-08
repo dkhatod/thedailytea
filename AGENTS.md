@@ -8,26 +8,40 @@ A newspaper-style aggregator. Design considering scale: `docs/ARCHITECTURE.md`.
   syntax. `harness/README.md` documents the workflow and capture rules.
 - Personal workflow: read `harness-local/AGENTS.md` if it exists.
 
-## Communication
-Use ASD-STE100 as a writing guide: short sentences, active voice, and
-consistent terms.
+## Before you start
 
-- Think before coding. State assumptions explicitly — If uncertain, ask rather than guess
-- Present multiple interpretations — Don't pick silently when ambiguity exists
-- Push back when warranted — If a simpler approach exists, say so
-- Be proactive, ask clarifying questions.
+Five rules. Each one has a field in the task's `## Definition`, and
+`harness check` fails a task that leaves one as a placeholder. Write the
+answers; do not hold them in your head.
 
-## Work with the owner
+1. **State your reading.** One sentence on what you think the ask is. If it is
+   ambiguous, name the interpretations you saw and say which you chose.
+2. **Say your assumptions.** Explicitly. If you are uncertain, ask instead of
+   guessing.
+3. **Ask before you build** when the goal lacks an approach, when more than one
+   design is plausible, or when the change touches a seam, a setting, or what a
+   reader sees. Up to three focused questions, each with a recommended option.
+   Then wait.
+4. **Think abstractly, and be ambitious.** Read
+   `.agents/skills/be-ambitious/SKILL.md`. Its four questions plus the rewritten
+   ask are the Definition. Ask what the goal beyond the goal is, and what the
+   best person in this field would do that was not asked for.
+5. **Push back when warranted.** If a simpler approach exists, say so and say
+   why. Disagree when the evidence says so.
 
-Align before building when the goal lacks an approach, multiple designs are
-plausible, or a change affects a seam, setting, or user-visible behavior.
-Restate the ask and assumptions, compare options and tradeoffs, recommend one,
-then ask up to three focused questions and wait. Record the confirmed outcome
-in the task's `## Definition`; disagree when needed and explain why.
+A specific request with one reasonable approach needs one sentence per field.
+That is enough; routine work stays light. Writing uses ASD-STE100: short
+sentences, active voice, consistent terms.
 
-For a specific request with one reasonable approach, state your reading in one
-sentence and proceed. If new facts change the plan, realign. In non-interactive
-runs, record options and choose the most reversible one. No implicit state machines.
+### Aligning, when the ask is vague
+
+Restate the ask and the assumptions, compare the options and their tradeoffs,
+recommend one, then ask your three questions. A change that touches a seam, a
+setting, or a user-visible behavior always aligns first, even when the request
+looks specific. For a specific request with one reasonable approach, state your
+reading in one sentence and proceed. If new facts change the plan, realign. In
+a non-interactive run, record the options and choose the most reversible one.
+No implicit state machines.
 
 ## Configurability and transparency
 Expose a choice as a setting only when it changes a perceivable outcome, has a
@@ -37,13 +51,28 @@ Show automated decisions and why; use structured reasons. If unsure whether a
 choice should be configurable, discuss it with the owner first.
 
 ## Production code
-Quality is part of acceptance.
-- Before extending a module, read its callers. If it has multiple
-  responsibilities, propose a split in the task Plan.
-- Keep interfaces narrow and typed. Reuse existing code and platform features;
-  avoid speculative abstractions, global mutable state, and dependencies.
-- Review cohesion and coupling as well as correctness. import-linter covers
-  Python boundaries; review frontend component and state boundaries yourself.
+
+Quality is part of acceptance. These are structural rules, not taste:
+
+1. **Read the callers before you add to a module.** `rg` the symbol first. A
+   change made without knowing who calls it is a guess.
+2. **One responsibility per module.** A file is not a place to put things. If a
+   module has several jobs, propose the split in the task Plan *before* you
+   extend it.
+3. **Split before you grow.** A module that grows because the change had to go
+   somewhere is a monolith in the making. The hand-written ceiling here is about
+   700 lines for Python and 1,900 for a Svelte surface; a new file near that is a
+   design smell, and a file past it needs a reason in the Plan.
+4. **Do not write it twice.** Search for the concept before you implement it.
+   Reuse or widen the existing function. Two copies of one rule is a defect even
+   while both pass tests, because the next change will fix only one of them.
+5. **Keep interfaces narrow and typed.** Reuse existing code and platform
+   features. No speculative abstraction, no global mutable state, no new
+   dependency without a reason the owner agreed to.
+6. **Review cohesion and coupling, not only correctness.** import-linter covers
+   Python boundaries. For Svelte, check component and state boundaries yourself:
+   a child that fetches, a store that knows a route, and a button that saves are
+   three components wearing one name.
 
 ## Hard invariants
 When a file and this list disagree, the file wins.
@@ -62,11 +91,12 @@ When a file and this list disagree, the file wins.
 - **No logging** of secrets or item content. (`docs/testing-and-deployment.md`)
 
 ## Workflow
-1. `harness task new`. It needs git `user.name`. Read and apply
-   `.agents/skills/be-ambitious/SKILL.md` when framing every task; keep routine
-   tasks lightweight. Fill `## Definition` before Plan. Do not start work until
-   it is answered and, for a vague request, the owner has confirmed it (see
-   "Work with the owner").
+1. **Framing any task: read and apply `.agents/skills/be-ambitious/SKILL.md`.**
+   Its four questions plus the rewritten ask are the `## Definition` fields; fill
+   them before Plan. Routine work says in one sentence why it is routine. Do not
+   start work until the Definition is answered and, for a vague request, the
+   owner has confirmed it (see "Work with the owner"). Then `harness task new`;
+   it needs git `user.name`.
 2. Before non-trivial work: `harness recall --domain <d> --for <task-id>`.
    A diff that touches a seam fails `make verify-fast` without a recall record.
 3. While working: `harness capture --type <failure|lesson|success>` for every
@@ -91,7 +121,7 @@ When a file and this list disagree, the file wins.
 
 ## Verification
 - `make verify-fast`: ruff, Pyrefly, import-linter, backend and harness fast
-  tests, svelte-check, `check`, `scrub`.
+  tests, svelte-check.
 - `make verify-docs`: harness seam check, `scrub`, harness tests.
 - `make verify-full`: adds Vitest, Playwright, OpenAPI drift, Docker boot.
 - CI does not run Playwright (`.github/workflows/verify.yml` has no e2e step).

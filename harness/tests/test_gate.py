@@ -8,6 +8,7 @@ the CLI through subprocess. This tests the real entry point, not a reimport.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -70,9 +71,37 @@ def harness_repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
+# A framed task: the seam gate is not the first question a task answers. The
+# Definition gate (harness/tests/test_definition_gate.py) refuses a gate status
+# while any field is a placeholder, so this fixture answers them.
+_DEFINITION = {
+    "Assumptions and readings": "Reading: the seam rule under test. No ambiguity.",
+    "Questions asked": "none needed — one reasonable approach",
+    "Beyond the ask": "Not a product change: a harness fixture.",
+    "Raw material": "harness/harness.toml and the rule files.",
+    "Method and tools": "subprocess against the real entry point.",
+    "Independent proof": "The gate's exit code, not its log line.",
+    "Rewritten ask": "Prove the seam gate's behaviour with the real CLI.",
+}
+
+
+def _answer_definition(repo: Path, tid: str) -> None:
+    f = next(repo.glob(f"harness/tasks/active/{tid}-*.md"))
+    text = f.read_text()
+    for field, value in _DEFINITION.items():
+        text = re.sub(
+            rf"^- \*\*{re.escape(field)}:\*\*.*?(?=^- \*\*|\n\n)",
+            f"- **{field}:** {value}\n",
+            text,
+            flags=re.S | re.M,
+        )
+    f.write_text(text)
+
+
 def _make_task(repo: Path) -> str:
     r = _run(repo, "task", "new", "--id", "TASK-0001", "--title", "t")
     assert r.returncode == 0, r.stderr
+    _answer_definition(repo, "TASK-0001")
     return "TASK-0001"
 
 

@@ -33,6 +33,8 @@ mapping test fails if any status class drifts back into `unreachable`.
 - No rework of the composer's "unavailable" slot reason.
 
 ## Definition
+- **Assumptions and readings:** Reading: a 400 from the feed is a host that answered and refused us, not a host we could not reach, and the card should say which. Interpretations seen: (a) reword `unreachable`, (b) add a ninth kind. Chose (b) so the old word keeps one meaning (the network) and the new evidence has a home. Second reading: the Substack archive lookup is not redundant (slow Boring's bodies overlap in length between paid and free), so the fix is its blast radius, not its existence.
+- **Questions asked:** Three, answered by the owner: when the archive is unreadable, print the feed as it came (do not fail the source); the note should be concise and carry the status; make no retry promise. The owner also chose to fold the Substack probe into this task.
 - **Beyond the ask:** Three moves the requester did not name. (1) The
   add-a-source message lies the same way — a 429 or a refusal tells the person
   "We could not reach that address" — so `_CHECK_CODES` learns `refused` too.

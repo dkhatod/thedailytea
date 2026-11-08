@@ -29,6 +29,8 @@ actually printed.
 - Reprinting: an archive item must still be one the paper has **never** shown.
 
 ## Definition
+- **Assumptions and readings:** Reading: `allow_archive` is read by nothing, so a rail that is short stays short. Interpretations seen: (a) fill from the archive inside the same block, (b) add a section-level fallback key, (c) leave it and hide the control. Chose (a) because the flag readers already have is per block, and per block is the only scope that answers "this rail is short" without changing the window's meaning.
+- **Questions asked:** The owner's audit of the settings surface (14 controls, 11 honoured) chose this task. Asked: should the fill take a section key or the block flag — answer: the block flag, since the reserve is per rail. No question on the reason code: it follows docs/composition.md's closed set.
 - **Beyond the ask:** a top engineer also fixes what the audit turned up around
   the flag: the surface offered "Also use the archive" on a `contents` block,
   where a pointer has no items to fill, so the save path now refuses it and the

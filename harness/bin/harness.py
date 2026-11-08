@@ -50,8 +50,16 @@ updated: ""
 ## Non-goals
 
 ## Definition
-<!-- The agent fills this at creation time, before Plan. A task without a
-     Definition is a request, not a task: rewrite the ask, don't just log it. -->
+<!-- Read .agents/skills/be-ambitious/SKILL.md before you fill this in: the seven
+     fields below are its output plus the four rules in AGENTS.md "Before you
+     start", not a form to guess at. Fill it before Plan and do not start work
+     until every field is answered. A task without a Definition is a request, not
+     a task. Routine work still gets one line per field, plus one sentence saying
+     why it is routine. -->
+- **Assumptions and readings:** (what you assumed, and the interpretations you
+  saw; say why you chose this one)
+- **Questions asked:** (the questions you put to the owner and the answers you
+  got; write "none needed — one reasonable approach" when the ask was specific)
 - **Beyond the ask:** (what a top professional in this field would do here that
   the requester is not asking for)
 - **Raw material:** (the rawest sources to work from — spec sections, invariants,
@@ -1098,6 +1106,67 @@ def cmd_rules(a) -> int:
 # ---------- check (pre-commit / gate) ----------
 
 
+# The five rules in AGENTS.md "Before you start" each own a field here, plus the
+# two ambition fields that follow from `.agents/skills/be-ambitious/SKILL.md`.
+# A field still holding its `<...>` hint is a frame nobody made: the task can obey
+# the seam gate while the work itself is still a request.
+_DEFINITION_FIELDS = (
+    "Assumptions and readings",
+    "Questions asked",
+    "Beyond the ask",
+    "Raw material",
+    "Method and tools",
+    "Independent proof",
+    "Rewritten ask",
+)
+# A status at which a task claims to have been framed. NOT_STARTED is exempt: a
+# task is created before its owner answers, and the placeholders are honest then.
+_FRAMED_STATUSES = ("IN_PROGRESS", "READY_FOR_REVIEW", "BLOCKED")
+
+
+# Tasks framed before 2026-11-08 were written before the framing fields existed.
+# `check` warns about them; `task update` requires the full set, because claiming a
+# status is an act taken today.
+_FRAMING_SINCE = "2026-11-08"
+
+
+def _definition_problems(text: str) -> list[str]:
+    """Definition fields left unanswered, as short phrases."""
+    return list(_framing_of(text)[1])
+
+
+def _framing_of(text: str) -> tuple[str, tuple[str, ...]]:
+    """(created date, unanswered fields) for one task file.
+
+    A tuple, not a dataclass: `harness.py` is also loaded as a bare module by the
+    tests, and `@dataclass(slots=True)` needs a real `sys.modules` entry.
+    """
+    created = re.search(r'^created:\s*"?([0-9-]+)', text, re.M)
+    when = created.group(1) if created else ""
+    section = re.search(r"^## Definition\s*$(.*?)(?=^## |\Z)", text, re.S | re.M)
+    if not section:
+        return when, ("no ## Definition section",)
+    body = section.group(1)
+    problems: list[str] = []
+    for field in _DEFINITION_FIELDS:
+        found = re.search(
+            rf"^- \*\*{re.escape(field)}:\*\*(.*?)(?=^- \*\*|\Z)", body, re.S | re.M
+        )
+        if not found:
+            problems.append(f"missing {field}")
+            continue
+        value = " ".join(found.group(1).split())
+        # The template hints are angle-bracket prose or a parenthesised question.
+        if not value or value.startswith(("<", "(")) or "<what " in value or "<the " in value:
+            problems.append(f"unfilled {field}")
+    return when, tuple(problems)
+
+
+def _task_status(text: str) -> str:
+    found = re.search(r"^status:\s*(\S+)", text, re.M)
+    return found.group(1) if found else ""
+
+
 def cmd_check(a) -> int:
     sw = CFG.get("seam_warn", {})
     warn_paths = sw.get("warn_paths", [])
@@ -1112,6 +1181,41 @@ def cmd_check(a) -> int:
     else:
         paths = _git_changed_paths()
         record_scope = _active_task_files()
+
+    # The Definition gate is a whole-repo question, the one `make verify-docs`
+    # asks. A per-task check stays a seam question, so a probe can ask "does this
+    # diff touch a seam" without first writing an essay. A NOT_STARTED task is
+    # exempt: it exists before its owner has answered anything.
+    if not a.task:
+        stale: list[tuple[str, list[str]]] = []
+        unframed: list[tuple[str, list[str]]] = []
+        for tf in record_scope:
+            text = tf.read_text()
+            if _task_status(text) not in _FRAMED_STATUSES:
+                continue
+            created, problems = _framing_of(text)
+            if not problems:
+                continue
+            bucket = stale if created and created < _FRAMING_SINCE else unframed
+            bucket.append((tf.name, list(problems)))
+        if stale:
+            # A rule that ratchets does not re-judge the work written before it.
+            for name, problems in stale:
+                print(
+                    f"[warn] {name}: Definition predates the rule — " + ", ".join(problems),
+                    file=sys.stderr,
+                )
+        if unframed:
+            for name, problems in unframed:
+                print(
+                    f"[error] {name}: Definition not answered — " + ", ".join(problems),
+                    file=sys.stderr,
+                )
+            print(
+                "[error] read .agents/skills/be-ambitious/SKILL.md and answer every field",
+                file=sys.stderr,
+            )
+            return 1
 
     dead = _dead_prefixes()
     if dead:
@@ -1422,6 +1526,15 @@ def cmd_task(a) -> int:
             text = text.replace('subproject: ""', f'subproject: "{a.subproject}"')
         dest.write_text(text)
         print(f"created {dest.relative_to(ROOT)}")
+        # The rule lives in AGENTS.md, the task template and here. The template is
+        # the one that travels with the work; this line is the nudge at the moment
+        # the frame is made, and it names the order so nothing is guessed.
+        print(
+            "next:\n"
+            "  1. read .agents/skills/be-ambitious/SKILL.md, then fill ## Definition\n"
+            f"  2. harness recall --domain <d> --for {tid}\n"
+            f"  3. harness task update {tid} --status IN_PROGRESS"
+        )
         return 0
 
     if a.task_cmd == "update":
@@ -1433,6 +1546,21 @@ def cmd_task(a) -> int:
 
         if a.status:
             gate_statuses = CFG.get("verify", {}).get("gate_statuses", ["READY_FOR_REVIEW"])
+            if a.status in gate_statuses:
+                # Refuse before the gate command runs: a task that claims review
+                # with an unanswered Definition is a request wearing a status.
+                problems = _definition_problems(text)
+                if problems:
+                    print(
+                        "[error] Definition not answered — " + ", ".join(problems),
+                        file=sys.stderr,
+                    )
+                    print(
+                        "        read .agents/skills/be-ambitious/SKILL.md and answer every"
+                        " field; status NOT changed",
+                        file=sys.stderr,
+                    )
+                    return 1
             if a.status in gate_statuses and not a.skip_verify:
                 key = "docs" if a.docs_only else "full" if a.full else "fast"
                 cmd = CFG.get("verify", {}).get(key, "" if a.docs_only else "make verify-fast")
