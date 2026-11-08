@@ -133,6 +133,8 @@ ignore = [
 # S112 is `try/except: continue` when skipping a malformed JSON file.
 "harness/bin/harness.py" = ["T20", "S112", "S602", "S603", "S607"]
 "scripts/**" = ["T20"]
+# The composition workbench's tests assert, like every other test suite.
+"scripts/composition_workbench/tests/**" = ["S101", "S105", "S106", "T20"]
 # Frontend hand-run scripts (font subsetting) are the same: stdout is the output.
 "frontend/scripts/**" = ["T20"]
 

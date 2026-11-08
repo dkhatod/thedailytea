@@ -6,6 +6,9 @@ A newspaper-style aggregator. Design considering scale: `docs/ARCHITECTURE.md`.
 - **Backend work** (`backend/`): read `backend/AGENTS.md` first.
 - `harness` means `uv run harness/bin/harness.py`; use `<command> --help` for
   syntax. `harness/README.md` documents the workflow and capture rules.
+- **Composition experiments** (`scripts/composition_workbench/`): read its
+  `README.md`. `make workbench` composes, then `/workbench` in the dev app draws
+  the result with the real reader. Dev-only; not part of `make verify-fast`.
 - Personal workflow: read `harness-local/AGENTS.md` if it exists.
 
 ## Before you start

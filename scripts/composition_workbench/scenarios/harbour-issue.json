@@ -1,0 +1,356 @@
+{
+  "schema": 1,
+  "name": "harbour-issue",
+  "blurb": "A fictional multi-source issue: seven mastheads, three sections, long reads, briefs, a banner picture, a portrait picture and a logo. Synthetic, so a layout can be argued about without publishing anyone's work.",
+  "items": [
+    {
+      "id": "front-lead",
+      "title": "The long walk home: how one street learned to slow down",
+      "source": "The Harbour Ledger",
+      "deck": "Six years ago the council lowered the speed limit and expected nothing to change. Then the corner shop put out chairs.",
+      "byline": "Mira Odell",
+      "image": {
+        "url": "art://harbour",
+        "width": 1600,
+        "height": 1000
+      },
+      "body": [
+        {
+          "kind": "image",
+          "url": "art://harbour",
+          "alt": "An abstract illustration of a street with wide pavements and low light",
+          "width": 1600,
+          "height": 1000
+        },
+        {
+          "kind": "paragraph",
+          "text": "The street was built for cars and never quite admitted it. Two lanes, a painted line, a bus stop with no shelter, and a row of shops that had learned to keep their doors closed in winter because the wind came off the water without anything to stop it. Six years ago the council lowered the limit and put in a crossing nobody had asked for, and everyone expected the street to stay exactly as it was."
+        },
+        {
+          "kind": "paragraph",
+          "text": "What changed first was the noise. Not the volume of it, but its shape: the long rise and fall of traffic became something closer to a conversation, and people began to stand at the corner instead of waiting behind it. The baker moved a bench outside and then a second bench, and the second bench is where the arguments happen now, mostly about football."
+        },
+        {
+          "kind": "heading",
+          "text": "The chairs on the pavement",
+          "level": 2
+        },
+        {
+          "kind": "paragraph",
+          "text": "Ana Ruiz has run the corner shop for eleven years. She put two chairs outside in the second summer, mostly so her mother could sit while the deliveries came. By the autumn there were six chairs and a table, none of them hers. People bring them, she says, and people take them away again. She has stopped counting, which she says is the whole point."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The council's own survey found that journeys through the street took forty seconds longer and that the number of people stopping to talk had roughly doubled. Neither number had been in the plan. The officer who wrote it up called the second one an unplanned benefit, which is the sort of phrase that makes residents laugh on the record and say something sharper off it."
+        },
+        {
+          "kind": "paragraph",
+          "text": "There is a version of this story where a street is fixed by a decision taken in a room, and it is a popular version because it has a beginning and an end. The version on the pavement is slower. It involves a bench that was nobody's idea, a shopkeeper who did not organise anything, and a crossing that made a small number of people mildly late for six years."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The limit is under review again in the spring. At the meeting last month, the chair asked whether the scheme had met its objectives. A man at the back said the objectives had not been the interesting part, and the room laughed in a way that suggested he was not going to be asked to leave."
+        }
+      ]
+    },
+    {
+      "id": "city-hall",
+      "title": "The budget nobody could read in time",
+      "source": "Northline Review",
+      "deck": "Four hundred pages arrived on a Friday afternoon. The vote was on Tuesday.",
+      "byline": "Peter Vance",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The document landed at four o'clock on a Friday, which is late even by the standards of a department that has made an art of the late Friday document. Four hundred and twelve pages, two appendices, and a covering note that described the whole thing as a summary of the position."
+        },
+        {
+          "kind": "paragraph",
+          "text": "By Monday morning, three of the nine members had read more than a hundred pages. One had read all of it and said so in a tone that suggested this was not a boast. The rest had read the covering note, which is what the covering note is for, and the figures that had been in the local paper the week before."
+        },
+        {
+          "kind": "heading",
+          "text": "What the appendices said",
+          "level": 2
+        },
+        {
+          "kind": "paragraph",
+          "text": "Appendix B is where the interesting number lives. It is not hidden, exactly. It is on page three hundred and forty, under a heading about asset maintenance, and it says that the maintenance budget has been met by deferring maintenance. The sentence is four lines long and does not use the word defer once, which is a small editorial achievement."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The vote passed, as votes on budgets do. Two members asked for the deferral to be recorded, which it was, in a minute that will be read by almost nobody. The officer who wrote the paper said afterwards that the process had been open and that the document had been available in good time, and both of those things are true in the sense that a locked room is a room."
+        },
+        {
+          "kind": "paragraph",
+          "text": "There is a smaller question underneath the larger one, and it is about what a member is for. If the papers arrive too late to read, the reading has to happen somewhere else: in the press, in a briefing, in a conversation in a corridor with someone who has read appendix B and has opinions about page three hundred and forty."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Next year the department has promised to publish earlier. It has promised this before, and the promise has been kept in the sense that the covering note now arrives on a Thursday, with the four hundred pages following on the Friday afternoon as usual."
+        }
+      ]
+    },
+    {
+      "id": "tide-study",
+      "title": "What the tide gauge remembers",
+      "source": "The Signal Desk",
+      "deck": "A century of pencil marks, and the argument they still cannot settle.",
+      "byline": "Ines Farah",
+      "image": {
+        "url": "art://gauge",
+        "width": 900,
+        "height": 1400
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The gauge is a small brick hut with a ladder inside it, and the ladder is the only part anyone ever photographs. The records live in eleven ledgers, most of them written by hand, and the handwriting changes about once a decade in the way that handwriting does when a job passes to somebody new."
+        },
+        {
+          "kind": "paragraph",
+          "text": "For most of the last century the numbers were taken by whoever was on shift, which means they were taken at slightly different times, with slightly different instruments, by people who had other things to do. This is the kind of fact that makes a data set interesting to one person and useless to another, and the difference between those two people is the whole story."
+        },
+        {
+          "kind": "quote",
+          "text": "The pencil marks are not the problem. The problem is that everyone wants them to be a single number."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Two groups have now spent four years on the ledgers. One reads the record as a slow rise with a wobble. The other reads the wobble as the record and the rise as an artefact of where the hut was rebuilt in 1962. Their disagreement is not about the arithmetic. It is about what a measurement taken by a tired person at four in the morning is allowed to mean."
+        },
+        {
+          "kind": "heading",
+          "text": "The hut moved twice",
+          "level": 2
+        },
+        {
+          "kind": "paragraph",
+          "text": "It moved in 1962 and again in 1998, and each move changed the height of the instrument above the water by a small amount that was recorded in the margin in pencil. The margins are where the argument lives. One group treats the marginal notes as corrections. The other treats them as annotations by people who did not know they were writing evidence."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Both groups agree on the thing that matters to the harbour, which is that the highest marks in the ledgers are now reached more often than they used to be. They disagree about how much of that to attribute to the sea. The gauge keeps recording either way, once a shift, in a ledger that is now also a spreadsheet."
+        }
+      ]
+    },
+    {
+      "id": "ferry",
+      "title": "Ferry timetable returns to winter hours",
+      "source": "Papermoon",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The crossing reverts to its winter schedule on the first of the month, with the last boat leaving at half past six. The operator said the summer timetable would return in April, weather permitting."
+        }
+      ]
+    },
+    {
+      "id": "market",
+      "title": "Saturday market moves under the arches",
+      "source": "Ridgeway Observer",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "Stallholders voted to move the market under the railway arches for the winter, ending a two-year argument about drainage. The first market in the new site runs on Saturday week."
+        }
+      ]
+    },
+    {
+      "id": "gallery",
+      "title": "The gallery that hung its own collection badly on purpose",
+      "source": "Field Notes Weekly",
+      "deck": "A show about looking, arranged to make looking difficult.",
+      "byline": "Tomas Reel",
+      "image": {
+        "url": "art://banner",
+        "width": 2000,
+        "height": 182
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The first thing the exhibition does is put its best painting where you cannot see it properly. It hangs opposite the door, above head height, at an angle that catches the light from the window. You have to stand in a particular place, which is not marked, to get the picture at all."
+        },
+        {
+          "kind": "paragraph",
+          "text": "This is either a serious argument about attention or an elaborate joke at the expense of a paying public, and the show is clever enough to keep both readings alive for about forty minutes. Then it becomes something else, which is a show about the rooms themselves: the height of the rails, the colour of the walls, the benches nobody sits on."
+        },
+        {
+          "kind": "heading",
+          "text": "A room with an argument in it",
+          "level": 2
+        },
+        {
+          "kind": "paragraph",
+          "text": "The second room is the strong one. Nine small works, hung low, in a space built for three large ones. The wall text is at knee height and set in a size that requires you to crouch, and the crouching is the point, or at least it is a point, and by the time you have read four of them you have stopped resenting it."
+        },
+        {
+          "kind": "paragraph",
+          "text": "What the show does not do is tell you what any of it means. The catalogue has an essay that does, at length, and the essay is much less interesting than the rooms. The rooms ask a question a visitor can answer: where do I stand to see this, and who decided that."
+        },
+        {
+          "kind": "paragraph",
+          "text": "It runs until February. Go on a weekday if you can, because the argument only works when there is room for one person to stand in the wrong place without an audience."
+        }
+      ]
+    },
+    {
+      "id": "theatre",
+      "title": "A small theatre bets on a very long play",
+      "source": "Kettle & Co.",
+      "deck": "Five hours, one interval, no interval for the actors.",
+      "byline": "Ruth Ayo",
+      "image": {
+        "url": "art://stage",
+        "width": 1200,
+        "height": 800
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The company has thirty-one seats and a play that runs five hours, which is either brave or a way of guaranteeing that the same thirty-one people come back three times. They have sold the run on the second model: three parts, three evenings, one story."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The first evening is the strongest. The second is where the writing loses its nerve, and the third recovers it in a last twenty minutes that is genuinely worth the wait. None of that is unusual for a long play. What is unusual is how well the company uses the fact that you have to come back."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The set is the same three walls each night and the light is doing most of the work. By the third evening you know the room well enough to notice when a chair has moved, which is the closest the production gets to a plot twist, and it lands."
+        }
+      ]
+    },
+    {
+      "id": "poet",
+      "title": "Poet wins the prize and declines the reading",
+      "source": "Northline Review",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The prize comes with a cheque and an invitation to read in the spring. The poet accepted the first and declined the second, saying in a short statement that the poems had been written to be read quietly and that a hall was the wrong instrument."
+        }
+      ]
+    },
+    {
+      "id": "weather",
+      "title": "Weather, briefly",
+      "source": "Papermoon",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "Cloud and a fresh westerly, clearing by the afternoon. Ten degrees at the harbour, colder inland. The week ahead stays dry until Thursday."
+        }
+      ]
+    },
+    {
+      "id": "winner",
+      "title": "School boat takes the river race",
+      "source": "Ridgeway Observer",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "A crew of four from the secondary school won the river race by eleven seconds, the first win for the school in nineteen years. The boat was built in the design class over two terms."
+        }
+      ]
+    },
+    {
+      "id": "notice",
+      "title": "Library extends its evening hours",
+      "source": "The Harbour Ledger",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The library will stay open until eight on weekdays from Monday, funded for a year by the friends group. The reading room keeps its own hours and closes at six."
+        }
+      ]
+    },
+    {
+      "id": "result",
+      "title": "Results, in short",
+      "source": "The Signal Desk",
+      "body": [
+        {
+          "kind": "list",
+          "items": [
+            "Harbour swim: cancelled, water quality",
+            "Chess club: draw after four hours",
+            "Allotments: two plots vacant",
+            "Choir: spring concert moved to the hall"
+          ]
+        }
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "key": "front",
+      "title": "Front Page",
+      "style": "story",
+      "blocks": [
+        {
+          "key": "lead",
+          "style": "lead",
+          "items": [
+            "front-lead"
+          ]
+        },
+        {
+          "key": "stories",
+          "style": "story",
+          "items": [
+            "city-hall",
+            "tide-study"
+          ]
+        },
+        {
+          "key": "briefs",
+          "style": "brief",
+          "items": [
+            "ferry",
+            "market"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "culture",
+      "title": "Culture",
+      "style": "story",
+      "blocks": [
+        {
+          "key": "stories",
+          "style": "story",
+          "items": [
+            "gallery",
+            "theatre"
+          ]
+        },
+        {
+          "key": "briefs",
+          "style": "brief",
+          "items": [
+            "poet"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "in-brief",
+      "title": "In Brief",
+      "style": "brief",
+      "blocks": [
+        {
+          "key": "briefs",
+          "style": "brief",
+          "items": [
+            "weather",
+            "winner",
+            "notice",
+            "result"
+          ]
+        }
+      ]
+    }
+  ]
+}
