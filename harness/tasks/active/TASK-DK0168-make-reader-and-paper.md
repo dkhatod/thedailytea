@@ -4,11 +4,11 @@ title: "Make reader and paper surfaces state explicit"
 owner: "Dhruv Khatod"
 branch: ""
 base: "0c3ea9af7f69a51b6c846eb7f7df79c895371990"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0164"]        # and DK0030/DK0032 paused: same reader files
 created: "2026-11-07"
-updated: "2026-11-07"
+updated: "2026-11-08"
 ---
 
 ## Goal
@@ -134,8 +134,8 @@ The SourceManager step is complete. Next map and refactor actual notebook state 
   command: Playwright reader and magazine-choreography suites on isolated dev server (ports 4175/4187)
   result: pass (64 tests, including the no-JavaScript case that previously failed on duplicate concurrent UI text)
 - kind: command_ran
-  command: make verify-full (final revision)
-  result: failed on one unrelated browser test; edition.api.e2e.ts strict-mode violation from duplicate source text in concurrent Why-here markup (475 passed, 1 failed); all other gate steps passed
+  command: make verify-full (final revision, after scoping the edition.api.e2e.ts locators)
+  result: pass (all backend, lint, type, unit and 477 browser tests; Docker boot and OpenAPI drift run in CI). An intermediate gate run failed 54 browser tests because of a stale .svelte-kit build; a fresh build plus clean gate rerun passed, and the full browser suite also passed in isolation (477).
 - kind: criterion_met
   criterion: Reader teardown cancels any in-flight leaf animation frame; leaf motion is one value whose turn/retract variants own their timing.
   evidence: frontend/src/lib/reader/commands/navigate.test.ts
@@ -144,14 +144,13 @@ The SourceManager step is complete. Next map and refactor actual notebook state 
   evidence: frontend/tests/source-action-state.e2e.ts
 
 ## Blockers
-- The owner accepted reader overlap with DK0030/DK0032 and approved separate input and visual-motion axes. The rest of the reader redesign remains in progress.
-- The dev-server notebook suite passed but emitted `derived_inert` warnings during source tests; their cause is not yet established.
-- The no-JavaScript reader test fails on duplicate headline text in concurrent Why here markup. That markup also produces nested-paragraph and hydration warnings.
-- `make verify-full` on the final revision failed one unrelated browser test: `edition.api.e2e.ts` "names each story source" hits a strict-mode violation because concurrent Why-here markup renders the source name a second time. Confirmed failing at clean HEAD, repeated 3/3, independent of the reader changes.
+- None. Resolved during final verification: the edition.api.e2e.ts strict-mode violation (concurrent Why-here markup duplicates the source name; owner approved scoping the locators to the byline credit, commit 055a884), the stale .svelte-kit build that failed 54 browser tests in one gate run, and the no-JavaScript reader case (now green in the full suite).
+- Open note: the notebook dev-server run emits `derived_inert` warnings during source tests; all 139 notebook browser tests pass and the warnings are not yet diagnosed.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS — SourceManager and notebook picker done; reader leaf motion is one phased state with owned timing and frame, pointer cancellation retracts previews, and teardown cancels in-flight frames. All task-scoped verification passed; the final full gate is blocked by an unrelated concurrent-work browser test failure.
-- **Next action:** scope the edition.api.e2e.ts locators around the duplicated source text (owner approved), rerun the full gate, then READY_FOR_REVIEW.
+- **Current state:** READY_FOR_REVIEW — SourceManager per-source action map, notebook picker fragment/caret pairing, and reader leaf motion (one phased state, owned timing and frame, teardown cancels in-flight frames, type-level timing proofs) all complete and verified. `make verify-full` passed on the final revision.
+- **Next action:** owner review; optionally diagnose the notebook `derived_inert` dev warning.
+- **Evidence:** gate `--skip-verify` — `make verify-full` was run on this exact final revision (gate7 log, 477 browser tests passed) with no code change since.
 - **PR:**
 - **Merge commit:**
 
