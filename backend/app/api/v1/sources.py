@@ -39,6 +39,7 @@ from app.services.paper_settings_search import (
     search_tags,
 )
 from app.services.papers import get_or_create_default, list_paper_sources
+from app.services.recipes import install_recipe
 from app.services.source_tag_report import tag_dry_run
 from app.services.sources import (
     CHANNELS_MAX,
@@ -193,6 +194,19 @@ class AddPluginRequest(BaseModel):
     verify: bool = True
     # Omitted or empty: the source starts under the plugin's id. Given: the
     # reader's own channels replace that default.
+    tags: list[str] | None = Field(default=None, max_length=CHANNELS_MAX)
+
+
+class AddRecipeRequest(BaseModel):
+    """Install a saved recipe as a normal `web_recipe` source."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    recipe_id: uuid.UUID
+    profile_id: uuid.UUID | None = None
+    # Omitted: the source takes the recipe's name.
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    verify: bool = True
     tags: list[str] | None = Field(default=None, max_length=CHANNELS_MAX)
 
 
@@ -411,6 +425,29 @@ async def post_plugin(
         config=body.config,
         profile_id=body.profile_id,
         alias=body.alias,
+        name=body.name,
+        tags=body.tags,
+    )
+    return await _followed(session, user, result, verify=body.verify, allow_empty=True)
+
+
+@router.post("/sources/recipe", status_code=201, response_model=AddSourceResponse)
+async def post_recipe_source(
+    body: AddRecipeRequest,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> AddSourceResponse:
+    """Follow a source from one of the reader's saved recipes.
+
+    The recipe row is user-scoped: another user's recipe is a 404. The install
+    goes through `add_configured`, so schema validation, tags and aliases are
+    the same as any other configured plugin source.
+    """
+    result = await install_recipe(
+        session,
+        user_id=user.id,
+        recipe_id=body.recipe_id,
+        profile_id=body.profile_id,
         name=body.name,
         tags=body.tags,
     )

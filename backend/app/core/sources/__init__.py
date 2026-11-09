@@ -117,6 +117,9 @@ IDENTITY_KEYS: Mapping[str, tuple[str, ...]] = {
     # Same key as RSS, so a source moved from `rss` keeps its config_hash (ADR-0043).
     "substack": ("url",),
     "all_events": ("city",),
+    # A recipe's identity is the page and its item selector: two different
+    # lists on one page can be two sources (ADR-0069).
+    "web_recipe": ("url", "items"),
 }
 
 

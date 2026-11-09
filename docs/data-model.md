@@ -57,6 +57,9 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   `consecutive_failures`, `next_fetch_at`, and the plugin's opaque `state`.
   It carries **no `user_id`** (see Invariants).
 - `source_runs`: one row per ingest (see `docs/plugins.md`).
+- `recipes`: user, name, recipe JSON. A saved recipe is data, not code; it is
+  the install input for the `web_recipe` plugin. Unique on `(user_id, name)`;
+  every read is scoped, so another user's recipe is a 404 (ADR-0069).
 - `items`: stable identity, unique on `(source_id, external_id)`.
 - `item_versions`: **append-only**. Type, schema version, title, URL, publish
   time, payload, `length_hint`, content hash, fetch time. A changed hash adds a

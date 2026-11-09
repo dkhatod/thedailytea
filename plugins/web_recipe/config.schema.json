@@ -8,6 +8,7 @@
       "type": "string",
       "format": "uri",
       "pattern": "^https?://",
+      "readOnly": true,
       "description": "The page that holds the listing."
     },
     "mode": {
@@ -19,6 +20,7 @@
     "items": {
       "type": "string",
       "minLength": 1,
+      "readOnly": true,
       "description": "CSS selector for one item container."
     },
     "fields": {
