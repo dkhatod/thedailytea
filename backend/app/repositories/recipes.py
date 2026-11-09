@@ -74,6 +74,39 @@ class RecipeRepository(BaseRepository):
         record = row.mappings().first()
         return _row(record) if record is not None else None
 
+    async def name_taken(self, name: str, *, exclude_id: uuid.UUID | None = None) -> bool:
+        """Whether this user already has `name`, ignoring one row when editing."""
+        row = await self._session.execute(
+            text(
+                "SELECT 1 FROM recipes WHERE user_id = :user_id AND name = :name"
+                " AND (:exclude_id IS NULL OR id <> :exclude_id) LIMIT 1"
+            ),
+            {"user_id": self.user_id, "name": name, "exclude_id": exclude_id},
+        )
+        return row.first() is not None
+
+    async def update(
+        self, recipe_id: uuid.UUID, *, name: str, recipe: dict[str, Any]
+    ) -> RecipeRow:
+        row = await self._session.execute(
+            text(
+                "UPDATE recipes SET name = :name, recipe = CAST(:recipe AS jsonb),"
+                " updated_at = now()"
+                " WHERE id = :id AND user_id = :user_id"
+                " RETURNING id, name, recipe, created_at, updated_at"
+            ),
+            {
+                "id": recipe_id,
+                "user_id": self.user_id,
+                "name": name,
+                "recipe": json.dumps(recipe),
+            },
+        )
+        record = row.mappings().first()
+        if record is None:
+            raise NotFoundError("recipe")
+        return _row(record)
+
     async def delete(self, recipe_id: uuid.UUID) -> None:
         result = await self._session.execute(
             text("DELETE FROM recipes WHERE id = :id AND user_id = :user_id"),

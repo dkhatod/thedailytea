@@ -639,6 +639,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recipes/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Recipe Preview
+         * @description Fetch a recipe once and show what its selectors read. Nothing is stored.
+         */
+        post: operations["post_recipe_preview_v1_recipes_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/recipes/{recipe_id}": {
         parameters: {
             query?: never;
@@ -653,7 +673,8 @@ export interface paths {
         delete: operations["remove_recipe_v1_recipes__recipe_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Patch Recipe */
+        patch: operations["patch_recipe_v1_recipes__recipe_id__patch"];
         trace?: never;
     };
     "/v1/reader/prefs": {
@@ -2002,6 +2023,68 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * RecipePatch
+         * @description A partial edit. The fields that are absent keep their stored value.
+         */
+        RecipePatch: {
+            /** Name */
+            name?: string | null;
+            /** Recipe */
+            recipe?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** RecipePreviewIn */
+        RecipePreviewIn: {
+            /** Recipe */
+            recipe: {
+                [key: string]: unknown;
+            };
+        };
+        /** RecipePreviewItemOut */
+        RecipePreviewItemOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Body Text */
+            body_text: string;
+            /** Summary */
+            summary: string;
+            /** Author */
+            author: string;
+            /** Published At */
+            published_at: string;
+            /** Image */
+            image: string;
+            /** Found */
+            found: {
+                [key: string]: boolean;
+            };
+        };
+        /** RecipePreviewOut */
+        RecipePreviewOut: {
+            /** Page Url */
+            page_url: string;
+            /** Status */
+            status: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "http" | "render";
+            /** Fetched At */
+            fetched_at: string;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Item Count */
+            item_count: number;
+            /** Items */
+            items: components["schemas"]["RecipePreviewItemOut"][];
+            /** Fields */
+            fields: string[];
         };
         /** ScheduleIn */
         ScheduleIn: {
@@ -3634,6 +3717,41 @@ export interface operations {
             };
         };
     };
+    post_recipe_preview_v1_recipes_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipePreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     remove_recipe_v1_recipes__recipe_id__delete: {
         parameters: {
             query?: never;
@@ -3653,6 +3771,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_recipe_v1_recipes__recipe_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeOut"];
+                };
             };
             /** @description Validation Error */
             422: {

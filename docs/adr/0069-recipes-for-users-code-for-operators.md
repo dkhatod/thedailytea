@@ -51,7 +51,8 @@ The ingestion contract becomes explicit:
 - Recipe validation becomes a contract that must stay versioned.
 - The host gains a selector parser and must keep its Scrapling version pinned.
 ### Neutral
-- The recipe catalog and install UI are a later additive slice.
+- The recipe catalog and install UI are an additive slice on top of this
+  contract; the data model and install path do not change.
 - Uninstalling a user code plugin remains impossible because users still do
   not install code.
 ## Alternatives considered

@@ -167,7 +167,7 @@
 	/* Reserve space inside the route surface so its background also paints
 	   behind the transparent masthead, including Home's weather effects. */
 	.app-content:has(
-		> :global(.newsstand, .archive, .profile-desk, .sources-desk, .paper-screen, .paper-ground)
+		> :global(.newsstand, .archive, .profile-desk, .sources-desk, .recipe-desk, .paper-screen, .paper-ground)
 	) {
 		padding-top: 0;
 	}
@@ -175,6 +175,7 @@
 	.app-content > :global(.newsstand),
 	.app-content > :global(.archive),
 	.app-content > :global(.sources-desk),
+	.app-content > :global(.recipe-desk),
 	.app-content > :global(.paper-screen),
 	.app-content > :global(.paper-ground) {
 		padding-top: var(--masthead-space);

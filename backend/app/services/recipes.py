@@ -69,6 +69,28 @@ async def create_recipe(
     return stored
 
 
+async def update_recipe(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    recipe_id: uuid.UUID,
+    name: str | None = None,
+    recipe: object | None = None,
+) -> RecipeRow:
+    """Rewrite only the parts the reader sent. A missing name or recipe is kept."""
+    repository = RecipeRepository(session, user_id=user_id)
+    current = await repository.get(recipe_id)
+    clean_name = current.name
+    if name is not None:
+        clean_name = name.strip()
+        if not clean_name or len(clean_name) > RECIPE_NAME_MAX:
+            raise InvalidRecipeError("name must be 1-80 characters")
+        if await repository.name_taken(clean_name, exclude_id=recipe_id):
+            raise RecipeNameTakenError()
+    stored = current.recipe if recipe is None else _validated(recipe)
+    return await repository.update(recipe_id, name=clean_name, recipe=stored)
+
+
 async def delete_recipe(
     session: AsyncSession, *, user_id: uuid.UUID, recipe_id: uuid.UUID
 ) -> None:

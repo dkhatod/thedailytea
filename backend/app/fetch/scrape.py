@@ -45,7 +45,7 @@ class ScrapeService:
 
     async def scrape(self, recipe: ScrapeRecipe) -> ScrapedPage:
         html, final_url, status = await self._page(recipe)
-        from scrapling import Selector  # worker-only; keep the API process cheap
+        from scrapling import Selector  # lazy: the API pays only on an explicit preview
 
         try:
             document = Selector(html, url=final_url)

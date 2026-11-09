@@ -188,7 +188,7 @@ test.describe("archive without JavaScript", () => {
 		await expect(primary.getByRole("link")).toHaveText([
 			"Home",
 			"My Sources",
-
+			"Recipes",
 			"Archive",
 			"Profile",
 		]);
