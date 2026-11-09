@@ -50,6 +50,9 @@ class Intent:
     # accounted for as summarised, with a code, never dropped.
     references: list[str] = field(default_factory=list)
     reference_entries: int = 24
+    # A ceiling on reading pages. Past it, an item becomes a pointer in one "rest of the
+    # paper" list. 0 means no ceiling.
+    page_budget: int = 0
 
 
 def intent_for(
@@ -200,8 +203,12 @@ def paginate(
     dense = dense or {}
     pages: list[PagePlan] = []
     lead_ids = set(intent.order[: max(1, intent.lead_stories)])
+    pointers: list[str] = []
     for item_id in intent.order:
         item = items[item_id]
+        if intent.page_budget and len(pages) >= intent.page_budget:
+            pointers.append(item_id)
+            continue
         if item_id in intent.references:
             headings, entries = reference_entries(item)
             blocks = blocks_of(item)
@@ -366,6 +373,40 @@ def paginate(
             )
             start += take
             first = False
+    if pointers:
+        pages.append(
+            PagePlan(
+                "0",
+                "rest",
+                "rest",
+                None,
+                [
+                    MoveSpec(
+                        "rest",
+                        {
+                            "rows": [
+                                {
+                                    "item": item_id,
+                                    "title": _title(items[item_id]),
+                                    "blocks": len(blocks_of(items[item_id])),
+                                }
+                                for item_id in pointers
+                            ],
+                            "budget": intent.page_budget,
+                        },
+                        {
+                            "kind": "section",
+                            "code": "paper-budget",
+                            "params": {
+                                "pages": intent.page_budget,
+                                "pointers": len(pointers),
+                            },
+                        },
+                    )
+                ],
+            )
+        )
+        intent.pointered = pointers
     return pages
 
 
@@ -596,7 +637,8 @@ def ledger_for(edition: Edition, items: dict[str, Item]) -> Ledger:
             if index in seen:
                 duplicates.append({"item": item_id, "block": index + 1})
             seen.add(index)
-        is_ref = item_id in edition.intent.references
+        pointered = item_id in getattr(edition.intent, "pointered", [])
+        is_ref = item_id in edition.intent.references or pointered
         for index in range(total):
             if index not in seen and not is_ref:
                 missing.append({"item": item_id, "block": index + 1})
@@ -606,7 +648,7 @@ def ledger_for(edition: Edition, items: dict[str, Item]) -> Ledger:
         )
         summarised = (
             [index for index in range(total) if index not in seen]
-            if item_id in edition.intent.references
+            if is_ref
             else []
         )
         stories.append(
@@ -614,11 +656,19 @@ def ledger_for(edition: Edition, items: dict[str, Item]) -> Ledger:
                 "item": item_id,
                 "title": _title(item),
                 "folios": folios,
-                "kind": "reference" if item_id in edition.intent.references else "story",
+                "kind": (
+                    "pointer"
+                    if pointered
+                    else ("reference" if item_id in edition.intent.references else "story")
+                ),
                 "blocks_total": total,
                 "blocks_printed": len(seen),
                 "blocks_summarised": len(summarised),
-                "summarised_code": "reference-index" if summarised else None,
+                "summarised_code": (
+                    "paper-budget"
+                    if pointered
+                    else ("reference-index" if summarised else None)
+                ),
                 "printed_order": printed == sorted(printed),
                 "first_block": printed[0] + 1 if printed else None,
                 "last_block": printed[-1] + 1 if printed else None,

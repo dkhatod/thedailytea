@@ -91,6 +91,7 @@ def composition_payload(
         "voice": edition.intent.voice,
         "format": asdict(fmt),
         "recipe": {
+            "page_budget": edition.intent.page_budget,
             "sections": edition.intent.sections,
             "lead_stories": edition.intent.lead_stories,
             "briefs": edition.intent.briefs,
@@ -176,6 +177,7 @@ def edition_json(
             },
         },
         "recipe": {
+            "page_budget": edition.intent.page_budget,
             "sections": edition.intent.sections,
             "lead_stories": edition.intent.lead_stories,
             "briefs": edition.intent.briefs,
@@ -226,6 +228,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--fixture", choices=["frozen", "quiet", "digest"], default="frozen")
     parser.add_argument("--measure", action="store_true", help="run the fit loop")
     parser.add_argument(
+        "--pages",
+        type=int,
+        default=0,
+        help="ceiling on reading pages; 0 means no ceiling",
+    )
+    parser.add_argument(
         "--order",
         choices=["ranked", "edition"],
         default="ranked",
@@ -274,9 +282,20 @@ def main(argv: list[str] | None = None) -> None:
             order=recipe.order,
             voice=recipe.voice,
         )
+    from composition_workbench.plan_recipe import Recipe
+
+    recipe = Recipe(
+        preset=recipe.preset,
+        lead_stories=recipe.lead_stories,
+        briefs=recipe.briefs,
+        pictures=recipe.pictures,
+        order=recipe.order,
+        voice=recipe.voice,
+    )
     intent, budget = recipe.build(
         list(items.values()), args.edition, keep_order=args.order == "edition"
     )
+    intent.page_budget = max(0, args.pages)
     contents = args.contents
     if budget:
         print(f"budget: {[reason['code'] for reason in budget]}")

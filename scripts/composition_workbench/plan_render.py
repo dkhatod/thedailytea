@@ -195,6 +195,20 @@ def _reference(
     )
 
 
+def _rest(rows: list[dict], budget: int) -> str:
+    """The stories a page budget left out, named so nothing disappears silently."""
+    cells = "".join(
+        f'<li><span class="bt">{_esc(row["title"])}</span>'
+        f'<span class="bm">{row["blocks"]} blocks</span></li>'
+        for row in rows
+    )
+    return (
+        f'<p class="pl-contents-lead">{_esc(f"the paper stops at {budget} pages · "
+                                            f"{len(rows)} stories held for the next edition")}</p>'
+        f'<div class="pl-briefs"><ol>{cells}</ol></div>'
+    )
+
+
 def _briefs(rows: list[dict], total: int, start: int) -> str:
     """Pointers, not a second printing: title, the story's own deck, and its page.
 
@@ -259,7 +273,10 @@ def render_page(
     inner = ""
     if page.item_id is None or page.page == "reference":
         for spec in page.moves:
-            if spec.kind == "reference":
+            if spec.kind == "rest":
+                inner += _rest(spec.params["rows"], int(spec.params["budget"]))
+                fired.append(spec.reason or {})
+            elif spec.kind == "reference":
                 inner += _reference(
                     spec.params["headings"],
                     spec.params["entries"],

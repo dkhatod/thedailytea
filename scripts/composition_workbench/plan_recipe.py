@@ -41,6 +41,8 @@ class Recipe:
     order: tuple[str, ...] = ("lead", "briefs", "features")
     # The voice the page is drawn in. One pack today; the seam for more.
     voice: str = "spread"
+    # A ceiling on reading pages. Past it, stories become pointers, not omissions.
+    pages: int = 0
 
     def validate(self) -> None:
         if self.pictures not in PICTURE_POLICIES:
@@ -63,6 +65,7 @@ class Recipe:
         intent.lead_stories = self.lead_stories
         intent.briefs = self.briefs
         intent.pictures = self.pictures
+        intent.page_budget = self.pages
         reasons: list[dict] = []
         order = intent.order
         if self.lead_stories > len(order):
