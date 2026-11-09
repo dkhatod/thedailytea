@@ -1,0 +1,436 @@
+"""Composition: intent, pagination, and the ledger that proves the material survived.
+
+- The intent is format-free: order, gestures, and a structured reason for each.
+- The composition belongs to a format: page breaks, exact block ranges, contents rows.
+- The ledger is the content claim, and `resolve()` refuses to return an edition that fails it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from composition_workbench.directions import Item
+from composition_workbench.plan_format import Format, caps_for
+from composition_workbench.plan_moves import (
+    MoveSpec,
+    blocks_of,
+    fieldable,
+    profile,
+)
+from composition_workbench.plan_render import Edition, Ledger, PagePlan, render
+from composition_workbench.visions import _deck, _images, _title
+
+
+@dataclass
+class Intent:
+    """Editorial decisions that do not depend on the sheet.
+
+    No block range appears here. The order, the gestures and the reasons are the same at A4
+    and on a phone; the composition that carries them out is not.
+    """
+
+    edition: str
+    voice: str
+    order: list[str]
+    opening: str
+    strip: str | None
+    turn: str | None
+    reasons: list[dict]
+    notes: list[str] = field(default_factory=list)
+
+
+def intent_for(items: list[Item], edition_id: str = "edition") -> Intent:
+    """Choose order and gestures from the material, and say why, in structured reasons."""
+    profiles = {item.id: profile(item) for item in items}
+    order = sorted(
+        items,
+        key=lambda item: (profiles[item.id].shape != "single", -profiles[item.id].words),
+    )
+    opening = next((item for item in order if profiles[item.id].can_plate), order[0])
+    rest = [item for item in order if item.id != opening.id]
+    # "Most pictured" must be the story with the most pictures, not the first one with two.
+    strip_item = max(
+        (item for item in rest if profiles[item.id].can_strip),
+        key=lambda item: profiles[item.id].pictures,
+        default=None,
+    )
+    turn_item = max(
+        (item for item in rest if profiles[item.id].can_turn),
+        key=lambda item: profiles[item.id].words,
+        default=None,
+    )
+    reasons: list[dict] = [
+        {
+            "kind": "order",
+            "code": "longest-read-first",
+            "params": {
+                "stories": len(order),
+                "blocks": sum(profiles[item.id].blocks for item in order),
+            },
+        },
+        {
+            "kind": "opening",
+            "code": "opens-on-widest-picture",
+            "params": {
+                "item": opening.id,
+                "pictures": profiles[opening.id].pictures,
+                "landscape": profiles[opening.id].landscape,
+            },
+        },
+    ]
+    if strip_item is not None:
+        others = sorted(
+            (p.pictures for i, p in profiles.items() if i not in {opening.id, strip_item.id})
+        )
+        reasons.append(
+            {
+                "kind": "gesture",
+                "code": "strip-on-most-pictured",
+                "params": {
+                    "item": strip_item.id,
+                    "pictures": profiles[strip_item.id].pictures,
+                    "runner_up": others[-1] if others else 0,
+                },
+            }
+        )
+    if turn_item is not None:
+        reasons.append(
+            {
+                "kind": "gesture",
+                "code": "turn-on-longest-read",
+                "params": {"item": turn_item.id, "words": profiles[turn_item.id].words},
+            }
+        )
+    return Intent(
+        edition=edition_id,
+        voice="spread",
+        order=[item.id for item in order],
+        opening=opening.id,
+        strip=strip_item.id if strip_item else None,
+        turn=turn_item.id if turn_item else None,
+        reasons=reasons,
+        notes=[
+            "No cover page: deferred by the owner until it can print a contents "
+            "list that earns it.",
+            "One story per page; a page never borrows a title, quote, picture or caption.",
+            "Pictures print at their own aspect. They are not cropped and not filtered.",
+            "Every story continues until its last block prints; the ledger checks it.",
+        ],
+    )
+
+
+# ------------------------------------------------------------------ pagination
+
+def _field_boundary(
+    item: Item, start: int, take: int, total: int
+) -> tuple[int, int] | None:
+    """Where to end a page so the next one starts on a block the field can print whole.
+
+    A colour field prints a block in full, so it can only sit where a page begins. Rather
+    than quote a fragment (and record the whole block as printed), the paginator moves the
+    page break to the next fieldable block. Returns `(take, field_index)` or None.
+    """
+    if total <= start + 1:
+        return None
+    blocks = blocks_of(item)
+    for index in range(start + 1, min(start + take, total)):
+        if fieldable(blocks[index]):
+            return index - start, index
+    return None
+
+
+def paginate(
+    intent: Intent,
+    items: dict[str, Item],
+    caps: dict[str, int],
+    tight: dict[tuple[str, int], int] | None = None,
+    *,
+    contents: bool = True,
+) -> list[PagePlan]:
+    """Turn the intent into pages with exact block ranges, at one format's capacity.
+
+    The paginator consumes blocks in source order until a story is exhausted, then starts the
+    next story on a new page. Nothing is dropped: a smaller cap makes more pages.
+    """
+    plate_scale = max(30, int(caps.get("plate", 100))) / 100
+    tight = tight or {}
+    pages: list[PagePlan] = []
+    for item_id in intent.order:
+        item = items[item_id]
+        total = len(blocks_of(item))
+        first = True
+        start = 0
+        field_at: int | None = None
+        field_done = False  # one colour field per edition, on the story the intent names
+        if total == 0:
+            pages.append(
+                PagePlan(str(len(pages) + 1), "opening", "opening", item_id, [])
+            )
+            continue
+        while start < total:
+            role = "opening" if first else "continuation"
+            # A page that overran in the last render keeps its own smaller capacity. The
+            # first page of a story is its opening; the rest are continuations.
+            take = min(tight.get((item_id, start), caps[role]), total - start)
+            if not field_done and field_at is None and item_id == intent.turn:
+                boundary = _field_boundary(item, start, take, total)
+                if boundary is not None:
+                    take, field_at = boundary
+            take = max(1, take)
+            moves: list[MoveSpec] = []
+            if first:
+                lead = item_id == intent.opening
+                moves.append(
+                    MoveSpec(
+                        "display",
+                        {"scale": 1.0 if lead else 0.62, "per_line": 17 if lead else 24},
+                        {
+                            "kind": "page",
+                            "code": "story-opens",
+                            "params": {"item": item_id},
+                        },
+                    )
+                )
+                pictures = profile(item).pictures
+                if item_id == intent.strip and profile(item).can_strip:
+                    moves.append(
+                        MoveSpec(
+                            "strip",
+                            {"count": 2, "cap": round(0.8 * plate_scale, 3)},
+                            {
+                                "kind": "gesture",
+                                "code": "strip-two-pictures",
+                                "params": {"pictures": pictures},
+                            },
+                        )
+                    )
+                else:
+                    cap = (1.0 if lead else 0.55) * plate_scale
+                    moves.append(
+                        MoveSpec(
+                            "plate",
+                            {"cap": round(cap, 3)},
+                            {
+                                "kind": "gesture",
+                                "code": "plate-one-picture",
+                                "params": {"pictures": pictures},
+                            },
+                        )
+                    )
+            else:
+                moves.append(MoveSpec("runner", {"scale": 0.3}))
+            if start == field_at:
+                moves.append(
+                    MoveSpec(
+                        "turn",
+                        {"index": start},
+                        {
+                            "kind": "gesture",
+                            "code": "turn-whole-block",
+                            "params": {"item": item_id, "block": start + 1},
+                        },
+                    )
+                )
+                # The field printed the block; the columns start at the next one.
+                remaining = max(0, take - 1)
+                if remaining:
+                    moves.append(
+                        MoveSpec("columns", {"start": start + 1, "count": remaining})
+                    )
+                field_at = None
+                field_done = True
+            else:
+                moves.append(MoveSpec("columns", {"start": start, "count": take}))
+            pages.append(
+                PagePlan(str(len(pages) + 1), "opening" if first else "continuation",
+                         role, item_id, moves, start=start)
+            )
+            start += take
+            first = False
+    return pages
+
+
+def _contents_pages(
+    intent: Intent, items: dict[str, Item], pages: list[PagePlan], rows: int
+) -> list[PagePlan]:
+    """A contents page lists every story. More stories means more contents pages."""
+    starts = {page.item_id: page.folio for page in reversed(pages) if page.item_id}
+    entries = [
+        {
+            "folio": starts.get(item_id, ""),
+            "title": _title(items[item_id]),
+            "deck": _deck(items[item_id]),
+            "blocks": len(blocks_of(items[item_id])),
+            "pictures": len(_images(items[item_id])),
+        }
+        for item_id in intent.order
+    ]
+    if not entries:
+        return []
+    out: list[PagePlan] = []
+    for offset in range(0, len(entries), rows):
+        chunk = entries[offset : offset + rows]
+        out.append(
+            PagePlan(
+                str(len(out) + 1),
+                "contents",
+                "contents",
+                None,
+                [
+                    MoveSpec(
+                        "contents",
+                        {
+                            "rows": chunk,
+                            "from": offset + 1,
+                            "total": len(entries),
+                            "stories": len(entries),
+                            "blocks": sum(entry["blocks"] for entry in entries),
+                            "pictures": sum(entry["pictures"] for entry in entries),
+                        },
+                        {
+                            "kind": "page",
+                            "code": "contents-lists-every-story",
+                            "params": {
+                                "from": offset + 1,
+                                "to": offset + len(chunk),
+                                "total": len(entries),
+                            },
+                        },
+                    )
+                ],
+            )
+        )
+    return out
+
+
+def compose(
+    intent: Intent,
+    items: dict[str, Item],
+    fmt: Format,
+    caps: dict[str, int],
+    tight: dict[tuple[str, int], int] | None = None,
+    *,
+    contents: bool = True,
+) -> Edition:
+    """Intent + format + capacity -> pages, with the contents pages in front when asked."""
+    rows = max(1, int(caps.get("contents", fmt.rows_for_contents)))
+    body = paginate(intent, items, caps, tight, contents=contents)
+    if not contents:
+        for index, page in enumerate(body):
+            page.folio = str(index + 1)
+        return Edition(
+            intent=intent,
+            format=fmt.name,
+            pages=body,
+            ledger=Ledger(
+                stories=[], missing_blocks=[], duplicate_blocks=[], duplicate_pictures=[]
+            ),
+        )
+    # The contents pages come first, so a story's page number is its body folio shifted by
+    # the number of contents pages. That count depends only on the story count and the rows.
+    lead = -(-len(intent.order) // rows)
+    for index, page in enumerate(body):
+        page.folio = str(index + lead + 1)
+    contents_pages = _contents_pages(intent, items, body, rows)
+    pages = contents_pages + body
+    for index, page in enumerate(pages):
+        page.folio = str(index + 1)
+    return Edition(
+        intent=intent,
+        format=fmt.name,
+        pages=pages,
+        ledger=Ledger(
+            stories=[], missing_blocks=[], duplicate_blocks=[], duplicate_pictures=[]
+        ),
+    )
+
+
+# --------------------------------------------------------------------- ledger
+
+def ledger_for(edition: Edition, items: dict[str, Item]) -> Ledger:
+    """Check that every block printed once, in emission order, and report every picture.
+
+    Order is part of completeness: a complete set of blocks in the wrong order is a
+    different edition. `printed` is kept in the order the page emitted it, never sorted,
+    so a reversed page cannot hide behind a tidy list.
+    """
+    stories: list[dict] = []
+    missing: list[dict] = []
+    duplicates: list[dict] = []
+    picture_dupes: list[dict] = []
+    for item_id in edition.intent.order:
+        item = items[item_id]
+        total = len(blocks_of(item))
+        printed: list[int] = []
+        folios: list[str] = []
+        images: list[int] = []
+        for page in edition.pages:
+            if page.item_id != item_id:
+                continue
+            folios.append(page.folio)
+            printed.extend(page.printed)
+            images.extend(page.pictures)
+        seen: set[int] = set()
+        for index in printed:
+            if index in seen:
+                duplicates.append({"item": item_id, "block": index + 1})
+            seen.add(index)
+        for index in range(total):
+            if index not in seen:
+                missing.append({"item": item_id, "block": index + 1})
+        picture_dupes.extend(
+            {"item": item_id, "picture": index + 1}
+            for index in sorted({p for p in images if images.count(p) > 1})
+        )
+        stories.append(
+            {
+                "item": item_id,
+                "title": _title(item),
+                "folios": folios,
+                "blocks_total": total,
+                "blocks_printed": len(seen),
+                "printed_order": printed == sorted(printed),
+                "first_block": printed[0] + 1 if printed else None,
+                "last_block": printed[-1] + 1 if printed else None,
+                "pictures_total": len(_images(item)),
+                "pictures_printed": len(set(images)),
+                "pictures": sorted(set(images)),
+                "pictures_unprinted": [
+                    {"picture": index + 1, "code": "prints-where-it-earns-the-page"}
+                    for index in range(len(_images(item)))
+                    if index not in set(images)
+                ],
+            }
+        )
+    return Ledger(
+        stories=stories,
+        missing_blocks=missing,
+        duplicate_blocks=duplicates,
+        duplicate_pictures=picture_dupes,
+    )
+
+
+def resolve(
+    intent: Intent,
+    items: dict[str, Item],
+    fmt: Format,
+    caps: dict[str, int] | None = None,
+    tight: dict[tuple[str, int], int] | None = None,
+    *,
+    contents: bool = True,
+) -> Edition:
+    """Compose, render, and account. The ledger is checked here, not in a test."""
+    edition = compose(intent, items, fmt, caps or caps_for(fmt), tight, contents=contents)
+    render(edition, items, fmt)
+    edition.ledger = ledger_for(edition, items)
+    if not edition.ledger.complete:
+        problems = {
+            "missing": edition.ledger.missing_blocks[:4],
+            "repeated": edition.ledger.duplicate_blocks[:4],
+            "out_of_order": [
+                story["item"] for story in edition.ledger.stories
+                if not story["printed_order"]
+            ][:4],
+        }
+        raise ValueError(f"composition did not print the material: {problems}")
+    return edition

@@ -17,22 +17,24 @@ from itertools import pairwise
 from pathlib import Path
 
 import pytest
-from composition_workbench import plan as plan_mod
+from composition_workbench import plan_moves as moves_mod
 from composition_workbench.model import Item
-from composition_workbench.plan import (
-    FORMATS,
-    MOVES,
-    blocks_of,
-    caps_for,
+from composition_workbench.plan import edition_hash, quiet_items, story_digest
+from composition_workbench.plan_compose import (
     compose,
-    fit,
     intent_for,
     ledger_for,
-    profile,
-    quiet_items,
-    render,
     resolve,
 )
+from composition_workbench.plan_fit import _over, fit
+from composition_workbench.plan_format import FORMATS, caps_for
+from composition_workbench.plan_moves import (
+    FIELD_LIMIT,
+    MOVES,
+    blocks_of,
+    profile,
+)
+from composition_workbench.plan_render import render
 
 S3 = "https://substack-post-media.s3.amazonaws.com/public/images/"
 
@@ -54,10 +56,15 @@ def item(item_id: str = "a", *, pictures: int = 2, blocks: int = 8) -> Item:
 @pytest.fixture(autouse=True)
 def aspects(monkeypatch: pytest.MonkeyPatch) -> None:
     aspects_map: dict[str, float] = {}
-    monkeypatch.setattr(plan_mod, "ASPECTS", aspects_map)
+    monkeypatch.setattr(moves_mod, "ASPECTS", aspects_map)
     for letter in "abcde":
         for n in range(20):
             aspects_map[f"{S3}{letter}{n}.jpg"] = 1.5
+
+
+def _sheet_count(path: Path) -> int:
+    """A measurement must answer for every sheet in the file, so stubs read the file."""
+    return len(re.findall(r'class="sheet" data-page=', path.read_text()))
 
 
 def _markup(html: str) -> str:
@@ -318,8 +325,9 @@ def test_the_fit_loop_moves_text_forward_instead_of_dropping_it() -> None:
     intent = intent_for(list(items.values()), "test")
     fmt = FORMATS["a4"]
 
-    def measure(_path: Path) -> list[dict]:
-        return [{"page": "2", "belowBoundary": 4}]
+    def measure(path: Path) -> list[dict]:
+        sheets = _sheet_count(path)
+        return [{"page": str(n + 1), "belowBoundary": 4} for n in range(sheets)]
 
     edition, report = fit(
         intent, items, fmt, out_html=Path(tempfile.mkdtemp()) / "plan-fit.html",
@@ -340,8 +348,9 @@ def test_fit_reports_a_page_it_cannot_fix() -> None:
     items = {"a": item("a", blocks=8)}
     intent = intent_for(list(items.values()), "test")
 
-    def measure(_path: Path) -> list[dict]:
-        return [{"page": "2", "belowBoundary": 9}]
+    def measure(path: Path) -> list[dict]:
+        sheets = _sheet_count(path)
+        return [{"page": str(n + 1), "belowBoundary": 9} for n in range(sheets)]
 
     edition, report = fit(
         intent,
@@ -364,7 +373,8 @@ def test_a_clean_fit_is_the_render_that_was_measured() -> None:
 
     def measure(path: Path) -> list[dict]:
         seen.append(path.read_text())
-        return [{"page": "1", "belowBoundary": 0}]
+        sheets = _sheet_count(path)
+        return [{"page": str(n + 1), "belowBoundary": 0} for n in range(sheets)]
 
     edition, _report = fit(intent, items, FORMATS["a4"], out_html=out, measure=measure)
     assert len(seen) == 1
@@ -373,6 +383,115 @@ def test_a_clean_fit_is_the_render_that_was_measured() -> None:
 
 
 def test_measure_flags_are_all_gated() -> None:
-    assert plan_mod._over({"overlapsFoot": 2})
-    assert plan_mod._over({"picturesUnloaded": 1})
-    assert not plan_mod._over({"overlapsFoot": 0, "picturesUnloaded": 0})
+    assert _over({"overlapsFoot": 2})
+    assert _over({"picturesUnloaded": 1})
+    assert not _over({"overlapsFoot": 0, "picturesUnloaded": 0})
+
+
+# ------------------------------------------- regressions from the review
+
+
+def test_the_colour_field_prints_a_whole_block_or_nothing() -> None:
+    """A field that quotes a fragment records a block it did not print. It must not."""
+    long_one = paragraph("A very long opening block. " * 60)  # well past FIELD_LIMIT
+    short = "A short paragraph that fits the field whole."
+    body = (long_one, paragraph("Second long block. " * 40), paragraph(short),
+            paragraph("Tail block. " * 30), paragraph("Another tail. " * 30))
+    story = Item(id="f", title="Field", source="test", body=body)
+    assert len(str(long_one["text"])) > FIELD_LIMIT
+    intent = intent_for([story], "test")
+    intent.turn = "f"
+    edition = resolve(intent, {"f": story}, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    html = render(edition, {"f": story}, FORMATS["a4"])
+    turn = re.search(r'<div class="pl-turn"><blockquote>(.*?)</blockquote>', html, re.S)
+    assert turn is not None, "the field should fire on the short block"
+    printed_block = turn.group(1)
+    assert "…" not in printed_block
+    assert printed_block == short  # whole block, character for character
+    assert edition.ledger.complete
+    assert len(re.findall(re.escape(short), html)) == 1  # printed once, not twice
+
+
+def test_the_colour_field_does_not_fire_when_no_block_fits_it_whole() -> None:
+    body = tuple(paragraph("A very long block. " * 60) for _ in range(6))
+    story = Item(id="g", title="No field", source="test", body=body)
+    intent = intent_for([story], "test")
+    intent.turn = "g"
+    edition = resolve(intent, {"g": story}, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    html = _markup(render(edition, {"g": story}, FORMATS["a4"]))
+    assert "pl-turn" not in html
+    assert edition.ledger.complete
+
+
+def test_the_ledger_rejects_an_out_of_order_edition() -> None:
+    items = {"a": item("a", pictures=0, blocks=6)}
+    intent = intent_for(list(items.values()), "test")
+    edition = resolve(intent, items, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    pages = [p for p in edition.pages if p.item_id == "a"]
+    assert len(pages) > 1
+    pages[0].printed, pages[1].printed = pages[1].printed, pages[0].printed
+    report = ledger_for(edition, items)
+    assert report.complete is False
+    assert report.stories[0]["printed_order"] is False
+
+
+def test_an_emitted_order_is_recorded_not_sorted() -> None:
+    """The render pass must not tidy the evidence a ledger needs."""
+    body = (paragraph("one " * 30), paragraph("two " * 30))
+    story = Item(id="o", title="Order", source="test", body=body)
+    edition = resolve(intent_for([story], "test"), {"o": story}, FORMATS["a4"],
+                      caps_for(FORMATS["a4"]))
+    page = next(p for p in edition.pages if p.item_id == "o")
+    assert page.printed == sorted(page.printed)
+    assert page.printed[0] == page.start
+
+
+def test_two_source_pictures_with_one_url_are_two_occurrences() -> None:
+    shared = image("shared")
+    body = (shared, dict(shared), paragraph("Body " * 80))
+    story = Item(id="i", title="Twins", source="test", body=body)
+    edition = resolve(intent_for([story], "test"), {"i": story}, FORMATS["a4"],
+                      caps_for(FORMATS["a4"]))
+    ledger = edition.ledger
+    assert ledger.complete  # text is complete; pictures are reported, not claimed
+    printed = ledger.stories[0]["pictures_printed"]
+    assert printed <= 1, "one rendered <img> cannot prove two source occurrences printed"
+    assert ledger.stories[0]["pictures_total"] == 2
+    assert len(ledger.stories[0]["pictures_unprinted"]) == 2 - printed
+
+
+def test_the_report_measures_the_edition_that_is_returned_at_the_round_limit() -> None:
+    items = {"a": item("a", pictures=0, blocks=8)}
+    intent = intent_for(list(items.values()), "test")
+    out = Path(tempfile.mkdtemp()) / "plan-limit.html"
+    seen: list[str] = []
+
+    def measure(path: Path) -> list[dict]:
+        seen.append(path.read_text())
+        sheets = _sheet_count(path)
+        return [{"page": str(n + 1), "belowBoundary": 3} for n in range(sheets)]
+
+    edition, report = fit(
+        intent, items, FORMATS["a4"], out_html=out, measure=measure, rounds=1
+    )
+    assert seen, "the edge needs at least one measurement"
+    assert seen[-1] == out.read_text()
+    assert report[0]["belowBoundary"] == 3
+    assert edition.pages  # the composition is still complete, only unresolved
+
+
+def test_provenance_is_stable_and_material_sensitive() -> None:
+    items = {"a": item("a", blocks=4)}
+    intent = intent_for(list(items.values()), "test")
+    first = resolve(intent, items, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    second = resolve(intent, items, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    assert edition_hash(first, items) == edition_hash(second, items)
+    changed = dict(items)
+    changed["a"] = Item(
+        id="a",
+        title=items["a"].title,
+        source="test",
+        body=(*items["a"].body, paragraph("an extra block")),
+    )
+    assert story_digest(changed["a"]) != story_digest(items["a"])
+    assert edition_hash(first, changed) != edition_hash(first, items)

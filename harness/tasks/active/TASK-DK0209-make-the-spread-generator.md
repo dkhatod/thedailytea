@@ -57,23 +57,43 @@ studio artifact. No mid-block (sentence) splitting — that is named as the next
 
 ## Claims
 
-- `resolve()` raises when a block is missing or repeated; both formats resolve complete.
-- Contents pages list every story with the page each starts on, paginated by rows.
-- Reasons come from the render pass, so `strip-on-most-pictured` is true on the frozen corpus.
-- Loose `python -m composition_workbench.plan ... --measure` exits non-zero if a sheet stays over.
+- `resolve()` raises when a block is missing, repeated, or **out of order**; both formats
+  resolve complete (338/338 blocks, A4 50 pages, phone 95 pages).
+- The colour field prints a **whole block or nothing**: the paginator moves the page break to
+  a fieldable block, and a story with none gets no field. No fragment is certified as a block.
+- Pictures are tracked by **occurrence index**, and a repeated identity (the same asset behind
+  a Substack resize prefix) is recognised with `directions.image_identity()`. A repeated picture
+  prints once; the ledger reports the unprinted occurrence instead of claiming it.
+- Contents pages list every story with its page, paginated by rows, and drop the deck line on
+  a narrow sheet so the list is not split for no reason.
+- Reasons come from the render pass; `strip-on-most-pictured` is true on the frozen corpus.
+- At the round limit the final revision is rendered and measured again, and the artifact
+  carries `unresolved`; `python -m composition_workbench.plan ... --measure` exits non-zero.
+- `provenance.edition_hash` is stable across resolves and changes with the material.
+- Both sequences are generated: contents first (`plan-a4.html`) and lead first
+  (`plan-a4-direct.html`); the choice is the owner's, not assumed.
 
 ## Artifacts
 
-- `scripts/composition_workbench/plan.py` (intent, paginate, compose, render, ledger, fit)
-- `scripts/composition_workbench/measure-study.mjs` (foot-rule overlap, unloaded pictures)
-- `scripts/composition_workbench/tests/test_plan.py` (23 tests)
-- `docs/spread-plan.md` (rewritten: what changed, what is promised, what is not)
-- `harness-local/review/plan-a4.html`, `plan-phone.html`, `plan-a4.json`, `plan-phone.json`,
-  `harness-local/review/index.html` (gallery and ledger table)
+- `scripts/composition_workbench/plan_format.py` — `Format`, `FORMATS`, `caps_for`
+- `scripts/composition_workbench/plan_moves.py` — material, `FIELD_LIMIT`, the gestures
+- `scripts/composition_workbench/plan_render.py` — page drawing, emission-order recording
+- `scripts/composition_workbench/plan_compose.py` — intent, pagination, ledger, `resolve`
+- `scripts/composition_workbench/plan_fit.py` — shrink/grow, `unresolved`, browser measure
+- `scripts/composition_workbench/plan.py` — CLI, re-exports, `edition_hash`, `story_digest`
+- `scripts/composition_workbench/measure-study.mjs` — foot rule, unloaded pictures
+- `scripts/composition_workbench/tests/test_plan.py` — 30 tests, including four regressions
+  for the review's findings (field truncation, order, duplicate URL, round limit)
+- `docs/spread-plan.md` — retractions, the four fixes, the module split, provenance and its
+  limit, the open sequence decision
+- `harness-local/review/plan-a4.html`, `plan-a4-direct.html`, `plan-phone.html`,
+  `plan-phone-direct.html`, their JSON artifacts, and `index.html` with the ledger table and
+  the contents-first / lead-first comparison
 
 ## Blockers
 
-None.
+None. Two questions are the owner's: contents first or lead first, and the picture policy
+(62 of 73 pictures do not print; the code is an inventory label, not evidence per picture).
 
 ## Terminal Status
 

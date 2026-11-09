@@ -1,0 +1,263 @@
+"""Drawing a composition, and recording exactly what each page emitted.
+
+The renderer is the only place that knows what a page actually drew. It writes back the
+block indices *in emission order*, the picture occurrences it consumed, and the reasons for
+moves that produced markup. Nothing here sorts, trims or repairs that record.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+from composition_workbench.directions import Item
+from composition_workbench.plan_format import Format
+from composition_workbench.plan_moves import MOVES, MoveSpec, blocks_of, profile
+from composition_workbench.visions import BASE_CSS, PIC_CSS, _esc, _title
+
+if TYPE_CHECKING:
+    from composition_workbench.plan_compose import Intent
+
+
+@dataclass
+class PagePlan:
+    folio: str
+    page: str  # contents | opening | continuation
+    role: str  # fit capacity key
+    item_id: str | None
+    moves: list[MoveSpec]
+    start: int = 0
+    note: str = ""
+    reasons: list[dict] = field(default_factory=list)
+    printed: list[int] = field(default_factory=list)
+    pictures: list[int] = field(default_factory=list)
+
+
+@dataclass
+class Ledger:
+    """What the composition did with the material, block by block and picture by picture."""
+
+    stories: list[dict]
+    missing_blocks: list[dict]
+    duplicate_blocks: list[dict]
+    duplicate_pictures: list[dict]
+
+    @property
+    def complete(self) -> bool:
+        return (
+            not self.missing_blocks
+            and not self.duplicate_blocks
+            and not self.duplicate_pictures
+            and all(
+                story["blocks_printed"] == story["blocks_total"]
+                and story["printed_order"]
+                for story in self.stories
+            )
+        )
+
+
+@dataclass
+class Edition:
+    intent: Intent
+    format: str
+    pages: list[PagePlan]
+    ledger: Ledger
+
+
+PAGE_CSS = """
+.pl-sheet{width:var(--w);height:var(--h);position:relative;background:#F6F3EC;color:#2B2A1E;
+  font-family:Georgia,'Iowan Old Style',serif;overflow:hidden;display:flex;flex-direction:column;
+  padding:0 0 var(--foot-pad)}
+.pl-sheet>*{flex:0 0 auto}
+.pl-run{display:flex;justify-content:space-between;padding:calc(var(--margin)*.5) var(--margin)
+  calc(var(--margin)*.25);font:700 9px 'Helvetica Neue',Arial;letter-spacing:.14em;
+  text-transform:uppercase;color:#5A1F22}
+.pl-display{margin:calc(var(--margin)*.6) var(--margin) 0;line-height:var(--display-lh);
+  letter-spacing:-.045em;font-weight:400}
+.pl-display em{font-style:italic;color:#5A1F22}
+.pl-runner{margin:calc(var(--margin)*.5) var(--margin) 0;font-weight:700;line-height:1.05;
+  letter-spacing:-.01em;color:#5A1F22}
+.pl-plate{margin:0}
+.pl-plate img{display:block;max-width:100%;height:auto}
+.pl-plate figcaption,.pl-stripfig figcaption{padding:8px var(--margin) 0;
+  font:400 9.5px 'Helvetica Neue',Arial;letter-spacing:.1em;text-transform:uppercase;
+  color:#6F6A56;display:flex;gap:8px}
+.pl-strip{display:flex;align-items:flex-start;margin:calc(var(--margin)*.5) var(--margin) 0}
+.pl-stripfig{margin:0;flex:0 0 auto}
+.pl-stripfig img{display:block}
+.pl-fig{color:#5A1F22;font-weight:700}
+.pl-columns{margin:calc(var(--margin)*.45) var(--margin) 0;column-gap:26px;
+  font-size:var(--body);line-height:var(--body-lh);text-align:justify;hyphens:auto}
+.pl-columns p{margin:0 0 .62em}
+.pl-columns h3{margin:.2em 0 .3em;font-size:calc(var(--body)*1.3);line-height:1.1}
+.pl-columns blockquote{margin:0 0 .62em;font-style:italic}
+.pl-columns ul{margin:0 0 .62em;padding-left:1.05em}
+.pl-columns li{margin:0 0 .3em}
+.pl-columns p:first-child::first-letter{float:left;font-size:calc(var(--body)*4.6);
+  line-height:.7;padding:.08em .08em 0 0;color:#5A1F22}
+.pl-turn{background:#B4693F;color:#F6F3EC;padding:16px var(--margin);margin:18px var(--margin) 0}
+.pl-turn blockquote{margin:0;font-size:var(--field);line-height:.98;letter-spacing:-.03em}
+.pl-turn cite{display:block;margin-top:10px;font:700 9px 'Helvetica Neue',Arial;
+  letter-spacing:.14em;text-transform:uppercase;font-style:normal}
+.pl-contents{margin:calc(var(--margin)*.5) var(--margin) 0;
+  font:400 13px/1.35 'Helvetica Neue',Arial}
+.pl-contents ol{margin:0;padding:0}
+.pl-contents li{display:grid;grid-template-columns:24px 1fr 40px;gap:12px;
+  min-height:var(--row);list-style:none;align-items:baseline;
+  border-top:1px solid #C9C4B4;padding:calc(var(--margin)*.16) 0}
+.pl-contents .n{color:#5A1F22;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
+.pl-contents .t{font-size:15px;line-height:1.25}
+.pl-contents .d{margin:3px 0 0;font-size:10px;line-height:1.35;color:#6F6A56;max-width:62ch}
+.pl-contents .m{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#6F6A56;
+  white-space:nowrap;text-align:right}
+.pl-contents-lead{margin:0 0 10px;font-size:9.5px;letter-spacing:.12em;
+  text-transform:uppercase;color:#6F6A56}
+.pl-standfirst{margin:calc(var(--margin)*.2) var(--margin) 0;font-size:11px;
+  letter-spacing:.02em;color:#6F6A56;max-width:56ch}
+.pl-foot{position:absolute;left:0;right:0;bottom:0;border-top:1px solid #2B2A1E;
+  padding:10px var(--margin) 14px;display:flex;justify-content:space-between;gap:12px;
+  font:400 9px 'Helvetica Neue',Arial;letter-spacing:.14em;text-transform:uppercase}
+"""
+
+
+def _contents(rows: list[dict], start: int, total: int, *, decks: bool = True) -> str:
+    items = "".join(
+        f'<li><span class="n">{start + offset:02d}</span>'
+        f'<span><span class="t">{_esc(row["title"])}</span>'
+        + (
+            f'<p class="d">{_esc(row["deck"])}</p>'
+            if decks and str(row.get("deck") or "").strip()
+            else ""
+        )
+        + '</span>'
+        f'<span class="m">p. {_esc(row["folio"])}</span></li>'
+        for offset, row in enumerate(rows)
+    )
+    label = (
+        "every story, with its page"
+        if start == 1 and len(rows) >= total
+        else f"stories {start} to {start + len(rows) - 1} of {total}"
+    )
+    lead = f'<p class="pl-contents-lead">{_esc(label)}</p>'
+    return f'{lead}<div class="pl-contents"><ol>{items}</ol></div>'
+
+
+def _span(first: int, last: int) -> str:
+    """One-based block range, or a single block: `1-4`, `12`."""
+    return f"{first + 1}" if first == last else f"{first + 1}-{last + 1}"
+
+
+def _note(printed: list[int], total: int) -> str:
+    """What a page says about itself, computed from the blocks it actually printed."""
+    if not printed:
+        return "no text printed on this page"
+    ordered = sorted(printed)
+    if ordered == list(range(total)):
+        return f"End · complete story · {total} blocks"
+    parts: list[str] = []
+    run_start = ordered[0]
+    previous = ordered[0]
+    for index in ordered[1:]:
+        if index == previous + 1:
+            previous = index
+            continue
+        parts.append(_span(run_start, previous))
+        run_start = previous = index
+    parts.append(_span(run_start, previous))
+    return f"Excerpt · blocks {' and '.join(parts)} of {total}"
+
+
+def render_page(
+    page: PagePlan, items: dict[str, Item], fmt: Format
+) -> tuple[str, list[dict], list[int], list[int]]:
+    """Draw one page. Returns markup plus what it actually emitted, in emission order.
+
+    The reasons, the block indices and the picture occurrences come from the same pass that
+    built the markup, so the plan cannot describe a gesture the page did not draw.
+    """
+    used: set[int] = set()
+    printed: list[int] = []
+    pictures: list[int] = []
+    fired: list[dict] = []
+    inner = ""
+    if page.item_id is None:
+        for spec in page.moves:
+            if spec.kind == "contents":
+                inner += _contents(
+                    spec.params["rows"],
+                    int(spec.params["from"]),
+                    int(spec.params["total"]),
+                    # A phone sheet carries a number and a title; a deck line would be a
+                    # word per line and would cost a second contents page.
+                    decks=fmt.measure >= 420,
+                )
+                fired.append(spec.reason or {})
+        return inner, fired, printed, pictures
+    item = items[page.item_id]
+    fit = profile(item)
+    for spec in page.moves:
+        move = MOVES[spec.kind]
+        if not move.fits(fit):
+            continue
+        used_before = set(used)
+        html = move.render(item, spec.params, fmt, used)
+        if not html:
+            continue
+        inner += html
+        if spec.reason is not None:
+            fired.append(spec.reason)
+        if spec.kind == "columns":
+            start = int(spec.params.get("start", 0))
+            count = int(spec.params.get("count", 0))
+            printed.extend(range(start, min(start + count, len(blocks_of(item)))))
+        elif spec.kind == "turn":
+            printed.append(int(spec.params.get("index", 0)))
+        elif spec.kind in {"plate", "strip"}:
+            pictures.extend(
+                index for index in sorted(used) if index not in used_before
+            )
+    return inner, fired, printed, pictures
+
+
+def render(edition: Edition, items: dict[str, Item], fmt: Format) -> str:
+    """Render the composition, and write back what each page emitted."""
+    sheets = []
+    for page in edition.pages:
+        inner, fired, printed, pictures = render_page(page, items, fmt)
+        page.reasons = fired
+        page.printed = printed
+        page.pictures = pictures
+        if page.item_id is not None:
+            total = len(blocks_of(items[page.item_id]))
+            page.note = _note(printed, total)
+        elif page.page == "contents":
+            page.note = "contents · every story, with its page"
+        label = _title(items[page.item_id]) if page.item_id else page.page
+        inner = (
+            f'<div class="pl-run"><span>Spread</span><span>{_esc(page.page)}</span>'
+            f"<span>{_esc(page.folio)}</span></div>"
+            + inner
+            + f'<div class="pl-foot"><span>{_esc(page.page)}</span>'
+            f"<span>{_esc(page.note)}</span></div>"
+        )
+        sheets.append(
+            f'<figure class="sheetframe"><div class="sheet" data-page="{page.folio}" '
+            f'style="width:{fmt.width}px;height:{fmt.height}px">'
+            f'<div class="pl-sheet">{inner}</div></div>'
+            f'<div class="sheetfoot" style="width:{fmt.width}px">'
+            f"<span>{_esc(label)}</span><span>{_esc(page.folio)}</span></div></figure>"
+        )
+    title = f"{edition.intent.edition} · {fmt.name} {fmt.width} by {fmt.height}"
+    return (
+        '<!doctype html><meta charset="utf-8"><title>Spread composition</title>'
+        f"<style>{BASE_CSS}{PIC_CSS}{fmt.css_vars()}{PAGE_CSS}</style>"
+        '<body><div class="wrap">'
+        '<h1 class="lead">Spread · one intent, composed at this format</h1>'
+        f'<p class="statement">{_esc(title)}</p>'
+        '<p class="thesis">The order and the gestures are the intent, and they are the same '
+        "at every format. The page breaks, the exact block ranges and the contents rows are "
+        "this format's composition. The ledger accounts for every block and picture.</p>"
+        '<div class="strip">' + "".join(sheets) + "</div>"
+        + "".join(f'<p class="note">{_esc(note)}</p>' for note in edition.intent.notes)
+        + "</div></body>"
+    )
