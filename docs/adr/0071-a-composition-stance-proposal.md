@@ -1,4 +1,10 @@
-# ADR-0070: the paper is composed from stances, not from a template
+# ADR-0071: a composition stance — a proposal, not a template
+
+> **Renumbered.** This ADR was drafted as "0070", which collides with
+> [ADR-0071](0070-a-body-prints-only-when-it-is-whole.md) (accepted: a body prints only
+> when the paper can prove it is the whole post). Any earlier reference to
+> "ADR-0071" in these documents means this one only where it says *stance*; everywhere
+> else it means the accepted body-completeness decision.
 
 **Status:** proposed. **Date:** January 2027. **Owner:** Dhruv.
 **Supersedes:** nothing. **Constrains:** the composition engine that replaces

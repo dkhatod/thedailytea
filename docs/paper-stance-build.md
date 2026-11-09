@@ -1,7 +1,7 @@
 # Build spec: procedural stances, pages and the spacing banker
 
 > **Status:** build specification, January 2027. Companion to
-> [ADR-0070](adr/0070-a-paper-is-a-stance-not-a-template.md). This document is written
+> [ADR-0071](adr/0071-a-composition-stance-proposal.md). This document is written
 > for the agent who builds the engine, not for the reader. It records the design
 > so the reasoning survives the hand-over: what we tried, what failed, why the
 > grammar is the thing, and exactly what to write.
@@ -142,7 +142,9 @@ Run `judge` and `critic` on the finished edition. Ship only when:
 - coverage: every source block printed once, in order (`judge`);
 - structure/headings/continuations/hierarchy/cells/gaps (`judge`);
 - critic: no `shouted`, `monotone`, `flat`, `unended`, `crowded`, `unled`, `orphaned`,
-  `hollow`, `widow`, `even-columns`, `float-drift`;
+  `hollow`, `widow`, `level-columns` (adjacent columns ending within two lines), `float-drift`.
+  A short page whose material is spent is legal (ADR-0060) and is not `hollow`; the fault
+  is unexplained air **while material remains**;
 - every banker decision is recorded; every `short-for-material` names its rows;
 - the type scale and the measure are inside their bounds (see §7).
 
@@ -229,6 +231,13 @@ fixtures.
 Selection: exact fit first, then editorial value, then the smallest change. A page
 may take **one** artistic banker (pull quote or statistic) and any number of
 structural ones (subhead, measure).
+
+## Do not copy from the workbench without reading `docs/workbench-reuse.md`
+
+Two examples of code that passes a check and worsens the paper: `cleaning.py` removes
+every repeated image identity by default (repetition is not proof of decoration), and
+`plan_fit.py` can densify a block to 80%, which trades legibility for a geometric pass.
+Reuse the tests and the discipline; question the weights and the defaults.
 
 ## The traps (each one was a real failure)
 

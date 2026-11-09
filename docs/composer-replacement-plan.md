@@ -1,7 +1,7 @@
 # Replacing the composer: a migration plan (revised)
 
 > **Status:** proposal, January 2027, **revised after an outside review**. Companion to
-> [ADR-0070](adr/0070-a-paper-is-a-stance-not-a-template.md) and
+> [ADR-0071](adr/0071-a-composition-stance-proposal.md) and
 > [`docs/paper-stance-build.md`](paper-stance-build.md).
 >
 > The first draft of this plan jumped from a visual direction to an engine and a rollout
@@ -268,6 +268,35 @@ safe outcome; runtime and memory stay inside an agreed budget on large editions.
 
 Automated critics catch known patterns; the owner's own read of consecutive editions is
 still the only evidence that a paper is inviting.
+
+## 8b. The comparison pack must be honest about what it compares
+
+Two corrections that block any comparison:
+
+1. **The baseline artefact in `docs/studies/` is a workbench prototype.** Its own title is
+   "Spread composition" — it is `scripts/composition_workbench/plan_render.py` output, not
+   the shipped composer and not the reader. A production baseline must come from the app
+   and the reader on the same frozen input; if the production path refuses a corpus, that
+   refusal is the finding, not a reason to substitute a diagnostic plan.
+2. **The workbench distinguishes production-default from production-solver**
+   (`scripts/composition_workbench/README.md`); the production-solver runs the real layout
+   solve but not production selection or ranking. Any parity claim must say which it ran.
+
+The evidence pack also cites the accepted and proposed decisions that already bind the
+work, so the comparison cannot silently contradict them:
+
+| ADR | status | why it is in the pack |
+|---|---|---|
+| ADR-0060 no filler | accepted | a short page beats invented content; unexplained air while material remains is the defect |
+| ADR-0062 page limit, complete stories | accepted | under a limit, full stories print or are omitted with reasons; omitted items are not marked seen |
+| ADR-0063 body indices on plate removal | accepted | removing a picture must not renumber the source body |
+| ADR-0064 a page may end short | proposed | fill percentage is not artistic quality; its voice algorithm is a proposal |
+| ADR-0065 summaries are pointers | proposed | a brief may point at a story without counting as a duplicate |
+| ADR-0066 looks require recomposition | proposed | a type or geometry change needs remeasurement |
+| ADR-0067 measured devices | proposed, unrefined | asks what a bleed or ink field costs; do not implement from the draft |
+| ADR-0068 source chrome | proposed | boilerplate is not promoted to a headline or a quote |
+| ADR-0070 body completeness | **accepted** | the *other* 0070. The stance proposal is ADR-0071, renumbered to end the collision |
+| ADR-0071 composition stance | proposed | this direction, including the reader's re-roll and the frozen stance |
 
 ## 9. Four hypotheses, not one plan
 

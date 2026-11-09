@@ -1,6 +1,9 @@
 # The page vocabulary: blocks, presentations, and what the composer fills
 
-> **Status:** design note, January 2027. Records the agreed direction for the page
+> **Status:** design note, January 2027. Read
+> [`paper-north-star.md`](paper-north-star.md) first for the feel, and
+> [`workbench-reuse.md`](workbench-reuse.md) for what already exists. `docs/studies/index.html`
+> holds the labelled reference set, owner-aligned set first. Records the agreed direction for the page
 > layer of the new composer. It does not change `docs/page-contract.md`, which stays
 > authoritative for a published page until the new model is ported with an ADR.
 > Reviewed with the owner in session; the corrections below are the owner's, not mine.

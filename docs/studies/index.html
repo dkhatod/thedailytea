@@ -40,20 +40,60 @@ footer{margin-top:34px;border-top:1px solid #332d26;padding-top:14px;color:#8d80
 <p class="k">The Daily Tea · visual reference index</p>
 <h1>What each study is, what it proves, and what it does not.</h1>
 <p class="lede">Every visual reference in one place, so no agent has to guess which study is the
-approved direction. <b>Chosen</b> means part of the current direction, <b>exploratory</b> means a
-live question, <b>rejected</b> means we tried it and moved on. <b>Hand</b> means composed by a
+approved direction. <b>Owner-aligned</b> means the owner recorded a preference for it;
+<b>exploratory</b> means a live question; <b>rejected</b> means we tried it and moved on. The
+owner-aligned set comes first — the newer five directions do not replace it until the owner says so. <b>Hand</b> means composed by a
 person for study; <b>proc</b> means produced by a composer. A study proves a look. It never proves
 that an engine can produce it.</p>
 
+
 <section class="set">
-<h2>Reference set — the current direction</h2>
-<p class="tag">Read these first, in this order</p>
+<h2>Owner-aligned direction (earlier, tracked)</h2>
+<p class="tag">The documented preference. Read before the newer experiments.</p>
+
+<article class="card">
+<div class="meta">
+<h3><a href="../mockups/reader/edition-art-directions.html">Seven art-direction studies</a></h3>
+<span class="badge chosen">owner-aligned</span><span class="badge hand">hand</span><span class="badge">A4</span>
+<dl>
+<dt>What it is</dt><dd>Seven directions, an opening and a continuation each, recorded in
+<code>docs/editorial-direction.md</code>. Study 7, "the unexpected pairing", was the owner's favourite.</dd>
+<dt>What it proves</dt><dd>A range of desired outcomes — not seven templates. One edition-wide voice;
+bold moments with quieter neighbours; emphasis that follows the material; the reader free to
+follow, skip and return.</dd>
+<dt>What it does not prove</dt><dd>That the composer can choose a direction or draw it. These are
+appearance studies.</dd>
+<dt>Status</dt><dd><b>Owner-aligned and still the recorded direction.</b> The newer five-direction set
+below is exploratory until the owner says it replaces this.</dd>
+</dl>
+</div>
+</article>
+
+<article class="card">
+<div class="meta">
+<h3>Supporting design records</h3>
+<span class="badge chosen">reference</span>
+<dl>
+<dt>Read</dt><dd><code>docs/editorial-direction.md</code> (the owner's direction and amendment),
+<code>docs/experimental-art-directed-edition-design.md</code> (five references and what each
+contributes), <code>docs/complete-edition-experiment-design.md</code> (later feedback: empty regions,
+competing headlines, a stranded subheading, a stronger image-and-headline opening).</dd>
+<dt>Why</dt><dd>They carry the owner's words. A new agent that skips them will invent a direction
+that was already decided against.</dd>
+</dl>
+</div>
+</article>
+</section>
+
+<section class="set">
+<h2>Newer experiments (exploratory)</h2>
+<p class="tag">Not yet the official direction — compare against the set above</p>
 
 <article class="card">
 <a class="shot" href="directions.html"><img src="shots/directions.png" alt="five art directions"></a>
 <div class="meta">
 <h3><a href="directions.html">Five directions</a></h3>
-<span class="badge chosen">chosen set</span><span class="badge hand">hand</span><span class="badge">A4</span>
+<span class="badge explore">exploratory</span><span class="badge hand">hand</span><span class="badge">A4</span>
 <dl>
 <dt>What it is</dt><dd>One story in five grammars: Broadside (type), Ledger (counts), Signal (scale and mark), Field Notes (margin voice), Spread (picture).</dd>
 <dt>What it proves</dt><dd>A paper's character can come from grammar, not palette — and Broadside can carry a page with no photograph at all.</dd>
@@ -67,7 +107,7 @@ that an engine can produce it.</p>
 <a class="shot" href="directions-scale.html"><img src="shots/directions-scale.png" alt="five directions at reading scale"></a>
 <div class="meta">
 <h3><a href="directions-scale.html">The same five at the reading scale</a></h3>
-<span class="badge chosen">chosen set</span><span class="badge hand">hand</span><span class="badge">A4</span>
+<span class="badge explore">exploratory</span><span class="badge hand">hand</span><span class="badge">A4</span>
 <dl>
 <dt>What it is</dt><dd>15px body at 1.5, hanging punctuation, one statistic and one pull quote per sheet.</dd>
 <dt>What it proves</dt><dd>The craft layer — bigger type, a lifted statistic, a quote that breaks the measure — is what makes a page stop being a wall of words.</dd>
@@ -93,12 +133,17 @@ that an engine can produce it.</p>
 <article class="card">
 <a class="shot" href="current-composer-a4.html"><img src="shots/current-composer-a4.png" alt="the current composer output"></a>
 <div class="meta">
-<h3><a href="current-composer-a4.html">The current composer, for comparison</a></h3>
-<span class="badge">baseline</span><span class="badge proc">proc</span><span class="badge">A4</span>
+<h3><a href="current-composer-a4.html">Workbench "Spread" plan (renamed — was mislabelled as the shipped composer)</a></h3>
+<span class="badge">workbench prototype</span><span class="badge proc">proc</span><span class="badge">A4</span>
 <dl>
-<dt>What it is</dt><dd>Four real articles composed by the engine that ships today: 18 pages, complete ledger, no clipping.</dd>
-<dt>What it proves</dt><dd>The baseline is honest: it accounts for every block and every picture. The problem is not correctness.</dd>
-<dt>What it does not prove</dt><dd>Anything about the new direction. It is here so a reviewer can see what "before" looks like on the same material.</dd>
+<dt>What it is</dt><dd>The <b>experimental Spread renderer</b> from <code>scripts/composition_workbench/plan_render.py</code>
+(its own title is "Spread composition"), run on four real articles: 18 pages, complete ledger, no clipping.</dd>
+<dt>What it proves</dt><dd>The workbench can compose a complete, measurable, accountable paper in one style.</dd>
+<dt>What it does not prove</dt><dd><b>It is not the production composer.</b> It does not run production selection or
+ranking, and it is not drawn by the reader. A comparison against it is a comparison against a prototype.</dd>
+<dt>Still owed</dt><dd>A genuine production baseline: an existing published edition rendered through the
+app and the reader, on the same frozen material. If the production path refuses a corpus, that refusal is
+reported — not replaced by a diagnostic partial plan.</dd>
 </dl>
 </div>
 </article>
