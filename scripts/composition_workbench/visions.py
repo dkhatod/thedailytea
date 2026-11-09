@@ -61,6 +61,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from urllib.parse import unquote
 
 from composition_workbench.directions import (
     Item,
@@ -110,34 +111,44 @@ def sp(text: str, cls: str = "") -> str:
     return f'<p class="{cls}">{_esc(text)}</p>' if cls else f"<p>{_esc(text)}</p>"
 
 
-def _plate_index(
-    item: Item, want: int = 0, *, landscape: bool = False, used: set[str] | None = None
-) -> int:
-    """The nth picture that reads as a picture, not as a divider or a banner.
+def image_key(url: str) -> str:
+    """One identity per source picture, whatever CDN variant printed it.
 
-    A slot that spans the measure needs a landscape picture: a portrait one would either
-    be cut (forbidden) or leave a hole beside it.
+    The same photograph arrives with different transform parameters (`w_1456` against
+    `w_800`) and the proxy URL-encodes the origin. Comparing raw URLs would let a page
+    print one picture twice and call them two; the decoded origin path is the identity.
     """
+    marker = "substack-post-media.s3.amazonaws.com/"
+    decoded = unquote(url)
+    if marker in decoded:
+        return "s3:" + decoded.split(marker, 1)[1].split("?")[0]
+    return decoded.split("?")[0]
+
+
+def _aspect(item: Item, index: int) -> float:
     images = _images(item)
-    def order(url: str) -> float:
-        return ASPECTS.get(url, 1.4)
+    return ASPECTS.get(images[index], 1.4) if index < len(images) else 1.4
+
+
+def _eligible(item: Item, *, landscape: bool = False, used: set[str] | None = None) -> list[int]:
+    """Indices whose picture can be printed here: a picture, not a rule, not already used."""
     used = used or set()
-    if landscape:
-        pool = [
-            i
-            for i, url in enumerate(images)
-            if 1.2 <= order(url) <= 2.6 and url not in used
-        ]
-    else:
-        pool = [
-            i
-            for i, url in enumerate(images)
-            if 0.45 <= order(url) <= 2.6 and url not in used
-        ]
+    low, high = (1.2, 2.6) if landscape else (0.45, 2.6)
+    images = _images(item)
+    return [
+        index
+        for index, url in enumerate(images)
+        if low <= ASPECTS.get(url, 1.4) <= high and image_key(url) not in used
+    ]
+
+
+def _pick(
+    item: Item, want: int, *, landscape: bool = False, used: set[str] | None = None
+) -> int | None:
+    """The nth eligible picture, or None when the material has none left."""
+    pool = _eligible(item, landscape=landscape, used=used)
     if not pool:
-        # Nothing left that reads as a picture: print fewer pictures rather than repeat
-        # one or stretch a banner into the slot.
-        return -1
+        return None
     return pool[want] if want < len(pool) else pool[-1]
 
 
@@ -149,22 +160,23 @@ def pic(
     caption: bool = True,
     avail: int = 714,
     cap: int = 300,
+    used: set[str] | None = None,
 ) -> str:
     """A picture sized by its own aspect, so no frame is left holding bare paper.
 
-    `avail` is the measure the slot gives the picture. When the picture is wide enough to
-    fill that measure under `cap`, it prints at full width; otherwise it prints at `cap`
-    tall and its natural width, and the page is expected to give the remaining width to
-    text (or to a row that fills the measure, see `plate_row`).
+    Returns nothing when no eligible picture remains: a page prints fewer pictures rather
+    than repeating one or stretching a rule.
     """
     images = _images(item)
     if not images:
         return ""
-    wide_slot = avail > cap * 1.2
-    index = (
-        _plate_index(item, want, landscape=True) if wide_slot else _plate_index(item, want)
-    )
-    aspect = ASPECTS.get(images[index], 1.4)
+    landscape = avail > cap * 1.2
+    index = _pick(item, want, landscape=landscape, used=used)
+    if index is None:
+        return ""
+    if used is not None:
+        used.add(image_key(images[index]))
+    aspect = _aspect(item, index)
     style = "width:100%" if aspect >= avail / cap else f"width:{round(cap * aspect)}px"
     cap_html = (
         f'<figcaption><span class="figno">Fig. {index + 1}</span>'
@@ -178,35 +190,6 @@ def pic(
     )
 
 
-def band(item: Item, want: int, texts: list[str], *, cls: str = "", height: int = 300) -> str:
-    """A picture and its copy side by side, filling the measure.
-
-    When a story has no landscape picture, a full-measure plate would sit in a column of
-    its own width and leave a hole beside it. The band gives the remaining width to text.
-    """
-    images = _images(item)
-    if not images:
-        return ""
-    index = _plate_index(item, want)
-    if index < 0:
-        return ""
-    aspect = ASPECTS.get(images[index], 1.4)
-    copy = "".join(f"<p>{_esc(text)}</p>" for text in texts)
-    if aspect >= 1.2:
-        # A landscape picture fills the measure. Setting copy beside it would leave a
-        # column of bare paper under the shorter of the two.
-        return pic(item, want, avail=714, cap=height) + f'<div class="band-copy">{copy}</div>'
-    width = round(height * aspect)
-    return (
-        f'<div class="band {cls}"><figure class="pic" style="width:{width}px">'
-        f'<img style="width:100%;height:auto" src="{_esc(images[index])}" '
-        f'alt="{_esc(_alt(item, index))}">'
-        f'<figcaption><span class="figno">Fig. {index + 1}</span>'
-        f"{_esc(_caption(item, index))}</figcaption></figure>"
-        f'<div class="band-copy">{copy}</div></div>'
-    )
-
-
 def plate_row(
     item: Item,
     wants: list[int],
@@ -215,36 +198,55 @@ def plate_row(
     gap: int = 14,
     used: set[str] | None = None,
 ) -> str:
-    """A row of pictures that exactly fills the measure: one height, natural widths.
+    """A row of pictures that fills the measure: one height, natural widths, own captions.
 
-    A photo strip is how a paper shows several pictures without leaving a gap beside a
-    fixed box: the pictures share a height and the height is solved from their aspects, so
-    their widths sum to the measure.
+    The height is solved from the chosen pictures' aspects, so their widths sum to the
+    measure instead of leaving a gap. A picture is never printed twice: the caller's `used`
+    set is updated, and if only one picture remains eligible the row prints one.
     """
     images = _images(item)
     used = used if used is not None else set()
     chosen: list[int] = []
     for want in wants:
-        index = _plate_index(item, want, used=used)
-        if index >= 0 and images[index] not in used:
-            chosen.append(index)
-            used.add(images[index])
+        index = _pick(item, want, used=used)
+        if index is None:
+            break
+        used.add(image_key(images[index]))
+        chosen.append(index)
     if not chosen:
         return ""
-    if len(chosen) == 1:
-        return pic(item, 0, avail=avail, cap=260)
-    ratios = [ASPECTS.get(images[i], 1.4) for i in chosen]
-    if not ratios:
-        return ""
+    ratios = [_aspect(item, index) for index in chosen]
     height = round((avail - gap * (len(chosen) - 1)) / sum(ratios))
     cells = "".join(
-        f'<figure class="pic" style="width:{round(height * ASPECTS.get(images[i], 1.4))}px">'
-        f'<img style="width:100%;height:{height}px;object-fit:fill" '
-        f'src="{_esc(images[i])}" alt="{_esc(_alt(item, i))}">'
-        f'<figcaption><span class="figno">Fig. {i + 1}</span></figcaption></figure>'
+        f'<figure class="pic" style="width:{round(height * _aspect(item, i))}px">'
+        f'<img style="width:100%;height:{height}px" src="{_esc(images[i])}" '
+        f'alt="{_esc(_alt(item, i))}">'
+        f'<figcaption><span class="figno">Fig. {i + 1}</span>'
+        f"{_esc(_caption(item, i))}</figcaption></figure>"
         for i in chosen
     )
     return f'<div class="picrow" style="gap:{gap}px">{cells}</div>'
+
+
+def spans_note(item: Item, spans: list[tuple[int, int]]) -> str:
+    """What a page says about itself, computed from the block ranges it actually prints.
+
+    Overlapping spans are refused: a page that prints block 5 twice cannot describe itself
+    with one honest range.
+    """
+    total = len(_flow(item))
+    printed: list[int] = []
+    for start, stop in spans:
+        rng = list(range(start, stop))
+        if set(rng) & set(printed):
+            raise ValueError(f"overlapping spans on one page: {spans}")
+        printed.extend(rng)
+    printed.sort()
+    if not printed:
+        return "no text printed on this page"
+    if printed == list(range(total)):
+        return f"End · complete story · {total} blocks"
+    return f"Excerpt · blocks {printed[0] + 1} to {printed[-1] + 1} of {total}"
 
 
 def display_lines(text: str, *, per_line: int) -> str:
@@ -351,7 +353,7 @@ def broadside(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> s
                 f'<aside class="bd-side"><h2>Also this page</h2>{side}</aside></div>'
                 f"{pic(longest, 0, cls='bd-plate')}"
                 '<div class="bd-foot"><span>Written for one reader</span>'
-                f"<span>{_esc(_excerpt(longest, 8))}</span></div>",
+                f"<span>{_esc(spans_note(longest, [(0, 3)]))}</span></div>",
                 folio="A1",
                 label="Broadside · opening · headline as wall",
                 direction="broadside",
@@ -366,7 +368,7 @@ def broadside(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> s
                 + "".join(sp(text) for text in _paragraphs(rich, 9))
                 + "</div>"
                 f'<div class="bd-foot"><span>Three columns, one measure</span>'
-                f"<span>{_esc(_excerpt(rich, 9))}</span></div>",
+                f"<span>{_esc(spans_note(rich, [(0, 9)]))}</span></div>",
                 folio="A2",
                 label="Broadside · dense continuation",
                 direction="broadside bd-dark",
@@ -393,7 +395,7 @@ def broadside(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> s
                 '<div class="bd-close">A quiet<em> page</em> is not<em> a failure</em>.</div>'
                 + pic(sparse, 0, cls="bd-plate")
                 + '<div class="bd-foot"><span>Close</span>'
-                f"<span>{_esc(_excerpt(sparse, 1))}</span></div>",
+                f"<span>{_esc(spans_note(sparse, []))}</span></div>",
                 folio="A4",
                 label="Broadside · close",
                 direction="broadside bd-rev",
@@ -454,7 +456,8 @@ LEDGER_CSS = """
 .ld-kicker{display:flex;gap:10px;font-size:9px;letter-spacing:.1em;text-transform:uppercase;
   color:#1633E0;margin:0 0 10px;font-weight:600}
 .ld-dek{font-size:15px;line-height:1.34;margin:0 0 12px;max-width:44ch;color:#333}
-.ld-body{column-count:2;column-gap:20px;font-size:14px;line-height:1.44;text-align:left}
+.ld-body{column-count:2;column-gap:20px;font-size:14px;line-height:1.44;
+  text-align:left}
 .ld-body p{margin:0 0 .6em}
 .ld-body p:first-child::first-letter{float:left;font-size:44px;line-height:.78;
   padding:.08em .07em 0 0;font-weight:600}
@@ -531,7 +534,7 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 + "".join(sp(text) for text in _paragraphs(longest, 7))
                 + "</div></div></div>"
                 '<div class="ld-close"><span>Index rail printed in the margin</span>'
-                f"<span>{_esc(_excerpt(longest, 7))}</span></div>",
+                f"<span>{_esc(spans_note(longest, [(0, 7)]))}</span></div>",
                 folio="B1",
                 label="Ledger · opening · the index rail",
                 direction="ledger",
@@ -630,8 +633,8 @@ SPREAD_CSS = """
 .sp-dek{padding:14px 40px 0;font-size:17px;line-height:1.3;max-width:40ch;font-style:italic;
   color:#3a3827}
 .sp-body{padding:14px 40px 0;column-count:2;column-gap:26px;
-  hyphens:auto;font-size:15px;line-height:1.5;
-  text-align:justify;hyphens:auto;flex:1;min-height:0}
+  font-size:15px;line-height:1.5;text-align:justify;hyphens:auto;
+  flex:1 0 auto}
 .sp-body p{margin:0 0 .62em}
 .sp-body p:first-child::first-letter{float:left;font-size:72px;line-height:.7;
   padding:.08em .08em 0 0;color:#5A1F22}
@@ -659,7 +662,7 @@ SPREAD_CSS = """
 
 def spread(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
     shown = display_lines(_title(longest), per_line=13)
-    quote = (next((str(b.get("text") or "").strip() for _, b in _flow(longest)
+    quote = (next((str(b.get("text") or "").strip() for _, b in _flow(rich)
                    if b.get("kind") == "quote"), "") or _paragraphs(longest, 1, offset=3)[0])
     quote = quote if len(quote) < 190 else quote[:180].rsplit(" ", 1)[0] + "…"
     seen: set[str] = set()
@@ -672,10 +675,10 @@ def spread(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 + f'<div class="sp-head"><h1>{shown}</h1></div>'
                 + dek(_deck(longest), "sp-dek")
                 + '<div class="sp-body">'
-                + "".join(sp(text) for text in _paragraphs(longest, 5))
+                + "".join(sp(text) for text in _paragraphs(longest, 4))
                 + "</div>"
                 '<div class="sp-foot"><span>Picture at its own aspect</span>'
-                f"<span>{_esc(_excerpt(longest, 5))}</span></div>",
+                f"<span>{_esc(spans_note(longest, [(0, 4)]))}</span></div>",
                 folio="C1",
                 label="Spread · opening · plate and colliding headline",
                 direction="spread",
@@ -690,14 +693,14 @@ def spread(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 f'<div class="sp-turn"><blockquote>{_esc(quote)}</blockquote>'
                 "<cite>A field of type, set on its own page</cite></div>"
                 '<div class="sp-foot"><span>One block, full width</span>'
-                f"<span>{_esc(_excerpt(rich, 6))}</span></div>",
+                f"<span>{_esc(spans_note(rich, [(0, 6)]))}</span></div>",
                 folio="C2",
                 label="Spread · the turn · a colour field of reversed type",
                 direction="spread",
             ),
             sheet(
                 '<div class="sp-run"><span>Spread</span><span>Plates</span><span>C3</span></div>'
-                f'<div class="sp-small" style="padding:0 40px 8px">{_esc(_title(sparse))}</div>'
+                f'<div class="sp-small" style="padding:0 40px 8px">{_esc(_title(rich))}</div>'
                 + plate_row(rich, [0, 1], avail=714, gap=16, used=seen)
                 + '<div class="sp-body" style="column-count:2;flex:0 0 auto">'
                 + "".join(sp(text) for text in _paragraphs(rich, 4, offset=2))
@@ -707,21 +710,21 @@ def spread(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 + "".join(sp(text) for text in _paragraphs(rich, 5, offset=5))
                 + "</div>"
                 '<div class="sp-foot"><span>Two plates, one height</span>'
-                f"<span>{_esc(_excerpt(rich, 7))}</span></div>",
+                f"<span>{_esc(spans_note(rich, [(2, 6), (6, 11)]))}</span></div>",
                 folio="C3",
                 label="Spread · image story · two plates and copy",
                 direction="spread sp-olive",
             ),
             sheet(
                 '<div class="sp-run"><span>Spread</span><span>Close</span><span>C4</span></div>'
-                '<div class="sp-head" style="margin-top:120px">'
-                '<h1 style="font-size:88px">A close<br><em>that closes.</em></h1></div>'
+                '<div class="sp-head" style="margin-top:64px">'
+                '<h1 style="font-size:76px">A close<br><em>that closes.</em></h1></div>'
                 '<div class="sp-body" style="column-count:1;max-width:52ch;flex:0">'
                 + "".join(sp(text) for text in _paragraphs(sparse, 0))
                 + "</div>"
-                + pic(sparse, 0, cls="sp-plate", avail=714, cap=340)
+                + pic(sparse, 0, cls="sp-plate", avail=714, cap=260)
                 + '<div class="sp-foot"><span>Close</span>'
-                f"<span>{_esc(_excerpt(sparse, 3))}</span></div>",
+                f"<span>{_esc(spans_note(sparse, [(0, 1)]))}</span></div>",
                 folio="C4",
                 label="Spread · close · one measure, one picture",
                 direction="spread",
@@ -765,7 +768,8 @@ SIGNAL_CSS = """
   margin:0 0 8px}
 .sg-title{font-size:58px;line-height:.94;letter-spacing:-.045em;margin:0 0 12px;font-weight:500}
 .sg-dek{font-size:15px;line-height:1.4;max-width:44ch;margin:0 0 12px}
-.sg-body{column-count:2;column-gap:24px;font-size:14.5px;line-height:1.5;flex:1;min-height:0}
+.sg-body{column-count:2;column-gap:24px;font-size:14.5px;line-height:1.5;
+  flex:1 0 auto}
 .sg-body p{margin:0 0 .6em}
 .sg-body p:first-child::first-letter{float:left;font-size:56px;line-height:.72;
   padding:.05em .08em 0 0;color:#2436C8;font-weight:500}
@@ -786,18 +790,40 @@ SIGNAL_CSS = """
 """
 
 
+def mark_facts(edition: list[Item]) -> dict:
+    """What the cover mark draws, as data: the label is generated from this, not typed.
+
+    One ring per story, filled when that story carries a picture, drawn outside in. An
+    edition with more stories than the mark can hold says how many it shows.
+    """
+    drawn = min(len(edition), 10)
+    rows = [(index, bool(_images(edition[index]))) for index in range(drawn)]
+    return {
+        "stories": len(edition),
+        "rings": drawn,
+        "rows": rows,
+        "filled": sum(1 for _, filled in rows if filled),
+        "truncated": len(edition) > drawn,
+    }
+
+
 def signal(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
     stories, pictures = len(edition), sum(len(_images(i)) for i in edition)
+    mark = mark_facts(edition)
+    drawn, ring_rows = mark["rings"], mark["rows"]
     rings = "".join(
-        f'<i class="sg-ring {"f" if i % 2 == 0 else "p"}" '
-        f'style="width:{286 - i * 34}px;height:{286 - i * 34}px"></i>'
-        for i in range(min(7, max(2, stories)))
+        f'<i class="sg-ring {"f" if filled else "p"}" '
+        f'style="width:{300 - index * 30}px;height:{300 - index * 30}px"></i>'
+        for index, filled in ring_rows
     )
+    # One block is six pixels of bar; the scale is printed, not implied.
+    blocks = max((len(_flow(item)) for item in edition), default=1)
+    bar_unit = min(6, max(1, 72 // max(1, blocks)))
     bars = "".join(
-        f'<i style="height:{18 + (len(_flow(i)) % 9) * 7}px"></i>' for i in edition
+        f'<i style="height:{max(4, bar_unit * len(_flow(i)))}px"></i>' for i in edition
     )
-    quote = next((str(b.get("text") or "").strip() for _, b in _flow(longest)
-                  if b.get("kind") == "quote"), _paragraphs(longest, 1, offset=2)[0])
+    quote = next((str(b.get("text") or "").strip() for _, b in _flow(rich)
+                  if b.get("kind") == "quote"), _paragraphs(rich, 1, offset=2)[0])
     quote = quote if len(quote) < 150 else quote[:140].rsplit(" ", 1)[0] + "…"
     pages = "".join(
         [
@@ -807,9 +833,11 @@ def signal(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 '<div class="sg-cover">'
                 f'<div class="sg-num">{stories:02d}</div>'
                 f'<div class="sg-mark">{rings}</div>'
-                '<p class="sg-cap">The mark is built from this edition: one ring per story, '
-                "even rings filled for a story that carries a picture, the bars below set to "
-                "each story's block count. It is generated, and it says so.</p>"
+                f'<p class="sg-cap">The mark is this edition, drawn: {drawn} rings for '
+                f"{stories} stories, a ring filled when that story carries a picture "
+                f"({sum(1 for _, filled in ring_rows if filled)} of {drawn} filled), drawn "
+                f"outside in. One bar per story below, one block of text to {bar_unit} px. "
+                "Generated from the material.</p>"
                 f'<div class="sg-chart">{bars}</div>'
                 "</div>"
                 '<div class="sg-foot"><span>Cover</span>'
@@ -845,7 +873,7 @@ def signal(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 + "</div></div>"
                 + pic(rich, 0, cls="sg-fig")
                 + '<div class="sg-foot"><span>Quote as structure</span>'
-                f"<span>{_esc(_excerpt(rich, 8))}</span></div>",
+                f"<span>{_esc(spans_note(rich, [(0, 9)]))}</span></div>",
                 folio="D3",
                 label="Signal · continuation · quote as structure",
                 direction="signal",
@@ -854,15 +882,12 @@ def signal(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 '<div class="sg-mast"><strong>The Daily Tea</strong>'
                 "<span>Close<br>End of edition</span></div>"
                 '<div class="sg-cover" style="justify-content:flex-start">'
-                '<p class="sg-kicker" style="margin-top:20px">Close</p>'
-                '<h1 class="sg-title" style="font-size:46px">The edition<br>ends here.</h1>'
-                '<div class="sg-body" style="column-count:1;max-width:50ch;flex:0;margin-top:10px">'
-                + "".join(sp(text) for text in _paragraphs(sparse, 0))
-                + "</div>"
-                + pic(sparse, 0, cls="sg-fig")
-                + "</div>"
+                '<p class="sg-kicker" style="margin-top:12px">Close</p>'
+                '<h1 class="sg-title" style="font-size:40px">The edition<br>ends here.</h1>'
+                + pic(sparse, 0, cls="sg-fig", cap=230)
+                + '</div>'
                 '<div class="sg-foot"><span>Close</span>'
-                f"<span>{_esc(_excerpt(sparse, 2))}</span></div>",
+                f"<span>{_esc(spans_note(sparse, [(0, 1)]))}</span></div>",
                 folio="D4",
                 label="Signal · close",
                 direction="signal sg-dark",
@@ -885,6 +910,7 @@ def signal(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
 
 PIC_CSS = """
 .pic{width:fit-content;max-width:100%}
+.pic figcaption{display:flex;gap:8px;flex-wrap:wrap}
 .pic img{display:block;max-width:100%;height:auto}
 .pic-tall img{height:var(--cap,300px);width:auto;max-width:100%}
 .pic-wide{width:100%}

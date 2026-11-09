@@ -5,6 +5,10 @@ visions into a composer. It does not change a contract, add a setting, or approv
 shape. `docs/paper-page-design.md` and the ADRs remain authoritative where they specify
 behaviour.
 
+**Status of this note.** Everything below is a proposal. The current prototypes are four
+hand-authored sequences around selected stories; they demonstrate a look, not a working
+curation system. Where this note and the code disagree, the code is what exists.
+
 **Question.** The visions show four voices a paper could have. They do not yet show how
 the paper *chooses* one — and the honest risk is that "procedural" produces a fifth,
 flatter voice: every edition the same slots, filled by the same rules, with a colour
@@ -83,6 +87,8 @@ procedural paper from flattening is **scarcity**:
 
 - one loud page per edition (`turn`), already in `docs/paper-page-design.md` rule 11;
 - one picture-led page per edition (`picture-lead`), already rule 5;
+- these pacing rules are experiments with a stated shape, not laws for every edition: a
+  paper of ten stories and a paper of one story are not paced the same way;
 - one gesture per page: a wall *or* a plate *or* a field, never two;
 - a quiet page is the default and does not need a reason; a loud page does.
 
