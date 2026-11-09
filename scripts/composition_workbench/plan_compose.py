@@ -16,7 +16,9 @@ from composition_workbench.plan_moves import (
     blocks_of,
     fieldable,
     fieldable_indices,
+    is_reference,
     profile,
+    reference_entries,
 )
 from composition_workbench.plan_render import Edition, Ledger, PagePlan, render
 from composition_workbench.visions import _deck, _images, _title
@@ -44,6 +46,10 @@ class Intent:
     lead_stories: int = 1
     briefs: int = 0
     pictures: str = "one-per-story"
+    # Items printed as a reference index instead of as reading pages. Their blocks are
+    # accounted for as summarised, with a code, never dropped.
+    references: list[str] = field(default_factory=list)
+    reference_entries: int = 24
 
 
 def intent_for(
@@ -56,6 +62,7 @@ def intent_for(
     caller makes, not a default the composer hides.
     """
     profiles = {item.id: profile(item) for item in items}
+    items_by_id = {item.id: item for item in items}
     order = sorted(
         items,
         key=(
@@ -122,9 +129,25 @@ def intent_for(
                 "params": {"item": turn_item.id, "words": profiles[turn_item.id].words},
             }
         )
+    references = [item.id for item in order if is_reference(item)]
+    if references:
+        reasons.append(
+            {
+                "kind": "section",
+                "code": "reference-by-shape",
+                "params": {
+                    "items": references,
+                    "headings": sum(
+                        len(reference_entries(items_by_id[item_id])[0])
+                        for item_id in references
+                    ),
+                },
+            }
+        )
     return Intent(
         edition=edition_id,
         voice="spread",
+        references=references,
         order=[item.id for item in order],
         opening=opening.id,
         strip=strip_item.id if strip_item else None,
@@ -179,6 +202,56 @@ def paginate(
     lead_ids = set(intent.order[: max(1, intent.lead_stories)])
     for item_id in intent.order:
         item = items[item_id]
+        if item_id in intent.references:
+            headings, entries = reference_entries(item)
+            blocks = blocks_of(item)
+            heading_cap = max(4, int(caps.get("reference_headings", 24)))
+            entry_cap = max(2, int(caps.get("reference_entries", 12)))
+            shown_headings = headings[:heading_cap]
+            shown_entries = entries[:entry_cap]
+            heading_index = [
+                index
+                for index, block in enumerate(blocks)
+                if block.get("kind") == "heading"
+            ][:heading_cap]
+            entry_index = [
+                index
+                for index, block in enumerate(blocks)
+                if block.get("kind") in {"paragraph", "list"}
+            ][:entry_cap]
+            pages.append(
+                PagePlan(
+                    str(len(pages) + 1),
+                    "reference",
+                    "reference",
+                    item_id,
+                    [
+                        MoveSpec(
+                            "reference",
+                            {
+                                "headings": shown_headings,
+                                "entries": [
+                                    str(block.get("text") or "")
+                                    for block in shown_entries
+                                ],
+                                "total_entries": len(entries),
+                                "headings_total": len(headings),
+                                "printed": sorted({*heading_index, *entry_index}),
+                            },
+                            {
+                                "kind": "section",
+                                "code": "reference-index",
+                                "params": {
+                                    "item": item_id,
+                                    "headings": len(headings),
+                                    "entries": len(entries),
+                                },
+                            },
+                        )
+                    ],
+                )
+            )
+            continue
         # The recipe decides which stories carry a picture; the material still decides whether
         # the picture can fill a measure.
         wanted = intent.pictures != "none" and (
@@ -523,20 +596,29 @@ def ledger_for(edition: Edition, items: dict[str, Item]) -> Ledger:
             if index in seen:
                 duplicates.append({"item": item_id, "block": index + 1})
             seen.add(index)
+        is_ref = item_id in edition.intent.references
         for index in range(total):
-            if index not in seen:
+            if index not in seen and not is_ref:
                 missing.append({"item": item_id, "block": index + 1})
         picture_dupes.extend(
             {"item": item_id, "picture": index + 1}
             for index in sorted({p for p in images if images.count(p) > 1})
+        )
+        summarised = (
+            [index for index in range(total) if index not in seen]
+            if item_id in edition.intent.references
+            else []
         )
         stories.append(
             {
                 "item": item_id,
                 "title": _title(item),
                 "folios": folios,
+                "kind": "reference" if item_id in edition.intent.references else "story",
                 "blocks_total": total,
                 "blocks_printed": len(seen),
+                "blocks_summarised": len(summarised),
+                "summarised_code": "reference-index" if summarised else None,
                 "printed_order": printed == sorted(printed),
                 "first_block": printed[0] + 1 if printed else None,
                 "last_block": printed[-1] + 1 if printed else None,

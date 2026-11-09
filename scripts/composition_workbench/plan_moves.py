@@ -84,6 +84,44 @@ def fieldable(block: dict) -> bool:
     return 0 < len(text) <= FIELD_LIMIT
 
 
+# --------------------------------------------------------------- material shape
+
+#: An item is a *reference* when it is navigable by its own headings rather than read as prose:
+#: a directory, a schedule, a listing. Block count is not the test — a 1,500-block essay is a
+#: story, and a 200-block directory is not. Shape decides, and the composer says so.
+REFERENCE_MIN_HEADINGS = 8
+REFERENCE_HEADING_SHARE = 0.12
+
+
+def is_reference(item: Item) -> bool:
+    """Many source headings and no pictures: the item is read by looking things up."""
+    blocks = blocks_of(item)
+    if not blocks:
+        return False
+    headings = sum(1 for block in blocks if block.get("kind") == "heading")
+    pictures = sum(1 for block in item.body if block.get("kind") == "image")
+    return (
+        headings >= REFERENCE_MIN_HEADINGS
+        and headings / len(blocks) >= REFERENCE_HEADING_SHARE
+        and pictures == 0
+    )
+
+
+def reference_entries(item: Item) -> tuple[list[str], list[dict]]:
+    """The item's own headings, and the entry blocks that print under them."""
+    headings = [
+        str(block.get("text") or "").strip()
+        for block in blocks_of(item)
+        if block.get("kind") == "heading" and str(block.get("text") or "").strip()
+    ]
+    entries = [
+        block
+        for block in blocks_of(item)
+        if block.get("kind") in {"paragraph", "list"}
+    ]
+    return headings, entries
+
+
 # ------------------------------------------------------------------- material
 
 @dataclass(frozen=True)

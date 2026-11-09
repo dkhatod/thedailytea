@@ -107,7 +107,13 @@ def fit(
             # Only a picture that actually rendered can step down; a plate whose fitness
             # test failed left no picture on the page.
             has_picture = bool(page.pictures)
-            if has_picture and caps["plate"] > 40:
+            if page.role == "reference" and caps["reference_headings"] > 8:
+                # The index gives up rows before the page gives up the entries themselves:
+                # a directory page that prints two addresses is not worth a page.
+                caps["reference_headings"] = max(8, caps["reference_headings"] - 4)
+            elif page.role == "reference" and caps["reference_entries"] > 2:
+                caps["reference_entries"] = max(2, caps["reference_entries"] - 2)
+            elif has_picture and caps["plate"] > 40:
                 caps["plate"] -= 10
             elif page.item_id is not None and len(page.printed) <= 1:
                 # One block is taller than the sheet. Cutting it is not an option, so the
@@ -135,7 +141,7 @@ def _grow(
     grown = dict(tight)
     changed = False
     for page in edition.pages:
-        if page.item_id is None:
+        if page.item_id is None or page.role not in caps:
             continue
         key = (page.item_id, page.start)
         capacity = tight.get(key, caps[page.role])

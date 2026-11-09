@@ -91,4 +91,8 @@ def caps_for(fmt: Format) -> dict[str, int]:
         "continuation": continuation,
         "contents": fmt.rows_for_contents,
         "plate": 100,
+        # A reference page prints an index and a sample of entries; measurement lowers both
+        # until the page fits, so a directory cannot swallow the sheet either.
+        "reference_entries": 6,
+        "reference_headings": 24,
     }

@@ -49,8 +49,13 @@ class Ledger:
             and not self.duplicate_blocks
             and not self.duplicate_pictures
             and all(
-                story["blocks_printed"] == story["blocks_total"]
+                story["blocks_printed"] + story.get("blocks_summarised", 0)
+                == story["blocks_total"]
                 and story["printed_order"]
+                and (
+                    story.get("kind") != "story"
+                    or story.get("blocks_summarised", 0) == 0
+                )
                 for story in self.stories
             )
         )
@@ -110,6 +115,12 @@ PAGE_CSS = """
 .pl-contents .d{margin:3px 0 0;font-size:10px;line-height:1.35;color:#6F6A56;max-width:62ch}
 .pl-contents .m{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#6F6A56;
   white-space:nowrap;text-align:right}
+.pl-index{margin:calc(var(--margin)*.3) var(--margin) 0;
+  font:400 12px/1.4 'Helvetica Neue',Arial}
+.pl-index ol{margin:0;padding:0;columns:2;column-gap:22px}
+.pl-index li{list-style:none;padding:2px 0;border-bottom:1px solid #ddd8c8;break-inside:avoid}
+.pl-index-more{margin:6px 0 0;font-size:9.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:#6F6A56}
 .pl-briefs{margin:calc(var(--margin)*.5) var(--margin) 0}
 .pl-briefs ol{margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
 .pl-briefs li{list-style:none;border-top:1px solid #C9C4B4;padding:10px 0 12px;
@@ -148,6 +159,40 @@ def _contents(rows: list[dict], start: int, total: int, *, decks: bool = True) -
     )
     lead = f'<p class="pl-contents-lead">{_esc(label)}</p>'
     return f'{lead}<div class="pl-contents"><ol>{items}</ol></div>'
+
+
+def _reference(
+    headings: list[str], entries: list[str], total_entries: int, headings_total: int
+) -> str:
+    """A reference page: the item's own sections as navigation, then its first entries.
+
+    A directory is read by looking something up, not by scrolling 266 pages of addresses. The
+    page prints the source's own headings, so nothing is invented, and a stated number of
+    entries, so the page still shows the material rather than only its table of contents.
+    """
+    shown = headings[:48]
+    cells = "".join(f'<li>{_esc(name)}</li>' for name in shown)
+    more = (
+        f'<p class="pl-index-more">and {headings_total - len(shown)} more sections</p>'
+        if headings_total > len(shown)
+        else ""
+    )
+    body = "".join(f"<p>{_esc(text)}</p>" for text in entries if text.strip())
+    note = (
+        f"Reference · {headings_total} sections · {total_entries} entries · "
+        f"the first {len(entries)} printed"
+    )
+    return (
+        f'<p class="pl-contents-lead">{_esc(note)}</p>'
+        f'<div class="pl-index"><ol>{cells}</ol>{more}</div>'
+        + (
+            '<div class="pl-columns pl-reference-entries" '
+            'style="column-count:2;font-size:calc(var(--body)*.86)">'
+            f"{body}</div>"
+            if body
+            else ""
+        )
+    )
 
 
 def _briefs(rows: list[dict], total: int, start: int) -> str:
@@ -212,9 +257,18 @@ def render_page(
     pictures: list[int] = []
     fired: list[dict] = []
     inner = ""
-    if page.item_id is None:
+    if page.item_id is None or page.page == "reference":
         for spec in page.moves:
-            if spec.kind == "briefs":
+            if spec.kind == "reference":
+                inner += _reference(
+                    spec.params["headings"],
+                    spec.params["entries"],
+                    int(spec.params["total_entries"]),
+                    int(spec.params["headings_total"]),
+                )
+                fired.append(spec.reason or {})
+                printed.extend(spec.params["printed"])
+            elif spec.kind == "briefs":
                 inner += _briefs(
                     spec.params["rows"],
                     int(spec.params["total"]),

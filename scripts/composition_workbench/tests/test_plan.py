@@ -730,3 +730,78 @@ def test_a_recipe_refuses_choices_the_paper_cannot_express() -> None:
         Recipe(briefs=-1).validate()
     with pytest.raises(ValueError, match="order"):
         Recipe(order=("lead", "sports")).validate()
+
+
+# ------------------------------------------ reference items: an index, not 266 pages
+
+
+def reference_item(item_id: str = "dir") -> Item:
+    body: list[dict] = []
+    for section in range(10):
+        body.append({"kind": "heading", "text": f"Section {section}"})
+        for entry in range(4):
+            body.append(paragraph(f"Entry {section}-{entry}: city, place, time. " * 4))
+    return Item(id=item_id, title="A directory", source="test", body=tuple(body))
+
+
+def test_a_directory_is_a_reference_by_shape_not_by_size() -> None:
+    from composition_workbench.plan_moves import is_reference
+
+    directory = reference_item()
+    essay = Item(
+        id="e",
+        title="A long essay",
+        source="test",
+        body=tuple(paragraph("Prose. " * 60) for _ in range(30)),
+    )
+    small = Item(
+        id="s",
+        title="A short story",
+        source="test",
+        body=(paragraph("One. " * 30), paragraph("Two. " * 30)),
+    )
+    assert is_reference(directory)
+    assert not is_reference(essay)  # long, but it is read in order
+    assert not is_reference(small)
+
+
+def test_a_reference_prints_one_index_page_and_accounts_for_the_rest() -> None:
+    items = [item("a", blocks=3), reference_item()]
+    store = {i.id: i for i in items}
+    edition = resolve(intent_for(items, "test"), store, FORMATS["a4"],
+                      caps_for(FORMATS["a4"]))
+    references = [p for p in edition.pages if p.page == "reference"]
+    assert len(references) == 1
+    story = next(s for s in edition.ledger.stories if s["item"] == "dir")
+    assert story["kind"] == "reference"
+    assert story["blocks_printed"] > 0
+    assert story["blocks_summarised"] == story["blocks_total"] - story["blocks_printed"]
+    assert story["summarised_code"] == "reference-index"
+    assert edition.ledger.complete  # the index is an account, not a loss
+
+
+def test_a_story_is_never_summarised() -> None:
+    items = [item("a", blocks=5), reference_item()]
+    store = {i.id: i for i in items}
+    edition = resolve(intent_for(items, "test"), store, FORMATS["a4"],
+                      caps_for(FORMATS["a4"]))
+    story = next(s for s in edition.ledger.stories if s["item"] == "a")
+    assert story["kind"] == "story"
+    assert story["blocks_summarised"] == 0
+
+
+def test_the_reference_page_gives_up_index_rows_before_entries() -> None:
+    items = [item("a", blocks=3), reference_item()]
+    intent = intent_for(items, "test")
+    out = Path(tempfile.mkdtemp()) / "reference.html"
+
+    def measure(path: Path) -> list[dict]:
+        sheets = _sheet_count(path)
+        return [{"page": str(n + 1), "belowBoundary": 4} for n in range(sheets)]
+
+    edition, _report = fit(intent, {i.id: i for i in items}, FORMATS["a4"],
+                           out_html=out, measure=measure, rounds=3)
+    reference = next(p for p in edition.pages if p.page == "reference")
+    params = reference.moves[0].params
+    assert len(params["headings"]) <= 24
+    assert edition.ledger.complete
