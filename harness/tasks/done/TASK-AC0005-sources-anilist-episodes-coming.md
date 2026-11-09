@@ -4,11 +4,11 @@ title: "sources: AniList episodes, coming up and trending"
 owner: "Andy Chang"
 branch: "feat/anilist-sources"
 base: "92c7363eae44e40fd9d3b19c697be5846b9997c2"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-05"
-updated: "2026-11-05"
+updated: "2026-11-09"
 ---
 
 ## Goal
@@ -144,7 +144,7 @@ rest of the paper still builds.
 - **Current state:** ready for review. All changes are uncommitted; the owner commits and pushes.
 - **Next action:** The owner opens the PR. Dhruv reviews ADR-0045 and the
   composer finding (front page swallows the items it selects but cannot place).
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/new/feat/anilist-sources
 - **Merge commit:**
 
 ## Verification
