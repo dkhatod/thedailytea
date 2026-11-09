@@ -1,82 +1,116 @@
-# ADR-0066: A look may vary type and plate treatment inside the page contract
+# ADR-0066: A look may vary type and plate treatment — and a geometry-changing look recomposes
 
-- **Status:** proposed (needs owner approval; drafted from the direction study of 2026-11-09)
+- **Status:** proposed, amended 2026-11-09 (needs owner approval)
 - **Date:** 2026-11-09
 - **Deciders:** Dhruv Khatod
 - **Related:** ADR-0051 (ceiling loss), ADR-0064 (a voice is judged by its reasons),
-  `docs/page-contract.md` §5–6, `docs/paper-page-design.md` §2–4,
-  `scripts/composition_workbench/experimental/look.py`
+  ADR-0067 (devices), `docs/page-contract.md` §5–6, `docs/paper-page-design.md` §2–4,
+  `scripts/composition_workbench/experimental/look.py`, `scripts/composition_workbench/looks/`
 
 ## Context
 
-Three artist directions were drawn in the studio: *paired* (a picture and the headline
-share the opening), *ink* (one warm ink field gives the opening a bold voice), and
-*passage* (a wide image becomes a change of pace). Each carries a palette, a display
-scale and a device set as data (`experimental/look.py`).
+The studio draws palettes and devices that the real reader cannot draw, and the reason is
+the contract: `docs/page-contract.md` fixes the type ladder, the plate aspect and the
+column count as *page* facts. So every edition must look like the same paper with
+different rectangles.
 
-The workbench can render their geometry, and the real reader cannot render their voice.
-The reason is the contract, not the renderer: `docs/page-contract.md` fixes the type
-ladder, the plate aspect and the column count as *page* facts, so a look has nothing to
-change. Today every edition must look like the same paper with different rectangles —
-which is exactly the complaint from the owner: "it renders the same as before".
+Two facts about the existing look library matter for this decision, and neither is what
+an earlier draft of this ADR claimed:
 
-The page contract exists for good reasons: rows are the coin of the paper, and a
-composer that can change type at will can no longer promise that a page fits.
+- A look file today carries **palette, planner weights, and enabled events/devices**
+  (`looks/*.toml`). It carries **no typography**: no size, no leading, no measure. Two
+  looks that differ only in palette cannot print different type scales, because no look
+  can set type at all.
+- Nothing in the library changes the grid, the plate, or the drawing plan. Those are
+  contract values, identical for every look.
 
 ## Decision
 
-Split the contract into a **frame** and a **voice**:
+Split the contract into a **frame** and a **voice**, and be explicit that a voice which
+moves geometry **recomposes the edition**:
 
-- **Frame (fixed for every paper).** Twelve columns, the A4 sheet, the foot and the
-  running head, the row that every placement is charged in, exactly-once source
-  coverage, and no placement past the foot. A look may not change these.
-- **Voice (look data, inside limits).** Body size and leading, headline ladder,
-  measure (1–3 columns), plate aspect inside 3:2…4:5, rules and ink (background,
-  text, accent), and which devices the edition may use. Every limit is a range with a
-  number, not a taste: body 11–15 px, leading 1.35–1.7, headline ladder 1.4–3.2× body,
-  plate aspect 1.4–1.8.
-- **Rows stay honest.** A placement is still charged with the look's own type spec
-  (`measure.py` takes the look's spec, not a global default), so a page that fits
-  under one look is measured under that look. The composer refuses a plan whose rows
-  exceed the sheet, whatever the look.
+- **Frame (fixed for every paper).** Twelve columns, the A4 sheet, the foot rule in the
+  margin, the row every placement is charged in, exactly-once source coverage, reading
+  order, and no placement past the foot. A look may not change these.
+- **Voice (look data, inside limits).** Body size and leading, headline ladder, measure
+  (1–3 columns), the plate box, and the ink/rule/palette set. The limits are numbers:
+  body 11–15 px, leading 1.35–1.7, headline ladder 1.4–3.2× body, and **one** plate
+  aspect range — the plate box is a cropped landscape box of **1.4–1.8** (width/height).
+  A portrait lead is not a plate in this contract; it prints as a body picture at its own
+  aspect. The earlier draft's "3:2…4:5" was wrong and contradicted this range: 4:5 would
+  be portrait and cannot share a box with 3:2.
+- **A geometry-changing look recomposes.** Rows are a prediction of drawn height, so any
+  change to size, leading, measure or plate box changes the rows every placement costs.
+  Such a look may not be applied to an already-composed edition: the edition is composed
+  again with the look's own type spec, and the new plan is what prints. **Only a
+  palette-and-rules change is free** — it moves no row, so it may be applied to a frozen
+  edition without recomposition. This ADR replaces the earlier draft's claim that looks
+  "can change without re-composing" for anything geometric.
+- **The composer measures with the look's spec.** `measure.py` takes the look's type spec
+  and plate box, not a global default, so a plan made under a look is charged under that
+  look. The composer still refuses a plan that exceeds the sheet.
 - **A paper chooses its look.** The look is a paper setting with a good default and one
-  sentence of explanation ("your paper's type and colour"), not a hidden profile.
+  sentence (“your paper's type and colour”). Choosing a look is choosing a composition
+  input, not a rendering mode.
 
-Every page keeps the page's own reasons, so a look is auditable: the edition records
-which look printed and why it was chosen (ADR-0064).
+## Archived editions: the effective look, frozen
+
+An edition stores the look it printed with, as **effective values**, not as a name to be
+resolved later:
+
+- `look.id` — for diagnosis and for the reasons;
+- `look.tokens` — the resolved palette, body size, leading, headline ladder, measure and
+  plate box, written into the edition at compose time;
+- `look.type` — the measured face's family, weights, size and leading, plus the
+  **content hash of the measured metric table** the composer used;
+- `composer_version` — unchanged from today.
+
+Rules that keep an archive stable:
+
+1. A look file may be edited, renamed or deleted; an archived edition never re-reads it.
+   It prints from `look.tokens`.
+2. A missing face does not fall back. The reader loads the pinned face; if it cannot, the
+   page fails its proof rather than printing a substitute with different line counts.
+   Fonts are self-hosted and versioned in the repository, and the metric table's hash is
+   what the proof compares.
+3. A palette-only change to a look file therefore affects only new editions. Reprinting an
+   old edition with the new palette would be a new composition, and is not implied by
+   editing a file.
 
 ## Consequences
 
 ### Positive
 
-- An edition can have a visual identity without forking the reader.
-- The row contract survives: measurements move with the look, and overflow is still a
-  refusal, not a styling accident.
-- A paper can change its look without re-composing, and compare looks page by page.
+- A paper can have a visual identity without forking the reader.
+- The row contract survives: rows are measured under the look that printed, and overflow
+  is a refusal.
+- An archived edition keeps its appearance without depending on a mutable file.
 
 ### Negative
 
-- Every renderer path that assumed fixed type must read the look's spec. The reader's
+- Changing a look's type re-composes every affected edition, which costs time; this is the
+  honest price of measuring instead of reflowing in the browser.
+- Every renderer path that assumed fixed type must read the edition's tokens. The reader's
   CSS variables are already the seam; the composer's defaults are not.
-- Stored editions carry a look. A missing look must mean "the house look", not "no
-  type", or old editions reflow.
+- More state in the edition document, and a proof that compares metric-table hashes.
 
 ### Neutral
 
-- Existing editions print as the house look and are unchanged.
-- The studio's three looks become the first three candidates for the setting.
+- Existing editions print as the house look and are unchanged: their tokens are the
+  current defaults.
+- Palette-only edits stay cheap, which covers most curator iteration.
 
 ## Alternatives considered
 
-- **Keep the ladder fixed and vary only palette and devices.** Rejected: the study shows
-  most of the difference the owner asked for is type and measure, not colour.
-- **Free type entirely.** Rejected: rows would stop meaning the same thing on two
-  papers, and the ceiling/no-overflow rules could not be checked.
-- **A second reader for expressive papers.** Rejected: two renderers drift, and the
-  owner has one paper.
+- **Change type in the reader and let rows be approximate.** Rejected: rows would stop
+  meaning the same thing on two pages, and the no-overflow rule could not be checked.
+- **Re-compose on every look edit, palette included.** Rejected as needless: a palette
+  change moves no row, and recomposing would rewrite archived editions for a colour.
+- **Store only `look.id` and resolve it at read time.** Rejected: a curator's edit would
+  silently change a paper the reader already has.
 
 ## References
 
-- `scripts/composition_workbench/experimental/look.py` (looks as data)
-- `scripts/composition_workbench/artist_studies.py` (the three directions drawn)
+- `scripts/composition_workbench/experimental/look.py` (look schema: palette, weights, events)
+- `scripts/composition_workbench/looks/*.toml` (eight curated looks, none with typography today)
 - `docs/paper-page-design.md` §2 "The page model", §4 "The type a block prints"

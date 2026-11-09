@@ -1,74 +1,90 @@
-# ADR-0068: Source chrome is not editorial voice
+# ADR-0068: Suspected source boilerplate is not promoted, but it is not dropped
 
-- **Status:** proposed (needs owner approval; found in the direction study of 2026-11-09)
+- **Status:** proposed (needs owner approval; narrower than the earlier draft)
 - **Date:** 2026-11-09
 - **Deciders:** Dhruv Khatod
 - **Related:** `docs/page-contract.md` §3, `docs/editorial-direction.md` "Let the material
-  guide the emphasis", `scripts/composition_workbench/directions.py` (`_is_chrome`)
+  guide the emphasis", `scripts/composition_workbench/directions.py` (`CHROME`, `_is_chrome`)
 
 ## Context
 
-The ten-story corpus contains a heading block whose text is "Like & Subscribe": the
-newsletter's own call to action, carried into the body by the source. The direction study
-printed it as a display headline, roughly 60 px, on an opening page.
+Aggregated items sometimes carry the source platform's own furniture as ordinary
+blocks: a subscribe prompt, a share line, a "read more" invitation. These blocks are
+short, they are frequently marked as headings, and a headline chooser therefore treats
+them as good candidates. When one is promoted, it becomes the largest type on the page
+and reads as the story's subject.
 
-The composer did nothing wrong by its own rules. The block is a heading, headings are
-eligible for display treatment, and nothing in the contract says which headings are the
-writer's and which are the platform's. The result is a page that looks broken and a reader
-who cannot tell a story's structure from a mailing-list prompt.
+The composer is not wrong by its own rules: the block is a heading, headings are
+eligible for display treatment, and nothing in the contract distinguishes the writer's
+structure from the platform's. The failure is that a page can spend its hierarchy on
+text that is not editorial voice.
 
-The same class of text appears across aggregators: "Share this post", "Leave a comment",
-"Support us", "Sign up", "Read more", "Follow us". They are structured blocks, they are
-short, and they are exactly the shape a headline chooser likes.
+Naming the exact source text here is not possible: the material that surfaced it is
+owner-authorized and stays local (`AGENTS.md`, private-corpus agreement). The behaviour
+below is therefore stated as a rule about *shape*, not about a list of observed strings.
 
-## Decision
+## Decision — narrow behaviour, no omission
 
-**Source chrome is not editorial voice.** The composer will not promote it:
+**Do not promote suspected source boilerplate.** When an item is read, a block that is
+short, self-contained, and reads as a platform prompt rather than story structure is
+marked `suspected-chrome`:
 
-- A block whose text is a recognised call to action, or whose heading level belongs to a
-  platform template rather than the story, is marked `chrome` when the item is read.
-- A `chrome` block may print in the flow at body size, or be dropped with a recorded
-  omission. It is never a display headline, never a plate caption, never a pull quote.
-- The marking is a **structured reason**, not a blacklist in the renderer: the edition
-  records `chrome-skipped` with the block index, so a page can explain why its headline is
-  the one it is.
-- The vocabulary lives with the other terms (`experimental/terms.py`) and is extended by
-  rule, not by ad-hoc string checks in the UI.
+- It is never a display headline, never a plate caption, never a pull quote, and never a
+  brief's headline.
+- It **still prints in the flow at body size**, at its own position, unless another
+  decision removes it. Page coverage, exactly-once, and reading order are unchanged.
+- The marking is a structured reason (`{kind: item, code: suspected-chrome, params:
+  {block, why}}`), so a page can explain both why its headline is the one it is and why
+  that block printed small.
 
-This is a content-hygiene rule, not a design rule: it changes no layout, and it should be
-the same under every look.
+**Dropping such a block is a separate decision, not this one.** Removal changes what the
+reader receives from the source, so it needs its own ADR with its own evidence and its
+own rule about disclosure. This ADR deliberately stops short of it.
+
+## How suspicion is decided
+
+Three conditions, all required, so a real short headline is not caught:
+
+1. the block is a heading or a single-line paragraph;
+2. its whole text matches a prompt pattern (an imperative about subscribing, sharing,
+   following, rating or paying), not merely contains a word;
+3. the item's own body around it continues after the block — that is, the block sits
+   inside prose rather than heading a section.
+
+A block that fails any condition prints as ordinary text without a marking.
 
 ## Consequences
 
 ### Positive
 
-- A newsletter's furniture cannot become the biggest type on the page.
-- The omission is visible and countable, so "where did that heading go?" has an answer.
-- The same rule protects briefs, pointers and captions, not only headlines.
+- A page cannot spend its largest type on a platform prompt.
+- The reader still receives everything the source printed; nothing is silently lost.
+- The rule is narrow and reviewable, and the omission question stays open instead of
+  being smuggled in.
 
 ### Negative
 
-- A genuine section heading that happens to read "Subscribe" would be demoted. The rule
-  is therefore narrow: whole-text match, short, and never applied to a heading followed by
-  body text in the same story (which means it is structural prose, not furniture).
-- The list will need maintenance as platforms change their wording.
+- A genuine short heading that reads like a prompt is demoted to body size. The narrow
+  pattern and the "inside prose" condition make that unlikely, not impossible.
+- The vocabulary is heuristic. It will need review as platforms change wording, and it
+  is marked as a suspicion, not a fact.
 
 ### Neutral
 
 - Existing editions are unaffected: the rule applies at compose time.
-- No reader change is implied; a chrome block that prints at body size is ordinary text.
+- No reader change is implied. A block that prints at body size is ordinary text.
 
 ## Alternatives considered
 
-- **Let the owner curate each source.** Rejected: it does not scale, and the failure is
-  generic rather than personal.
-- **Length threshold alone (a heading under N characters is a heading).** Rejected: it
-  catches "Like & Subscribe" and also every good short headline ("The long goodbye").
-- **Strip chrome in the reader.** Rejected: the reader would hide content the composer
-  charged, and the page would come out short with nothing to blame.
+- **Drop suspected boilerplate and record an omission.** Rejected here: it removes source
+  content, needs a disclosure decision, and is a larger promise than the failure
+  requires.
+- **Let each owner curate it.** Rejected: the failure is generic and repeating it per
+  reader does not scale.
+- **A length threshold alone.** Rejected: it catches every good short headline.
 
 ## References
 
-- `scripts/composition_workbench/directions.py` (`CHROME`, `_is_chrome`)
-- `scripts/composition_workbench/experimental/terms.py` (where the code is declared)
-- `docs/page-contract.md` §3 "What an item is"
+- `scripts/composition_workbench/directions.py` (`CHROME`, `_is_chrome` — the prototype's
+  pattern list; the production home for the vocabulary is `experimental/terms.py`)
+- `docs/editorial-direction.md` "Testing a treatment"

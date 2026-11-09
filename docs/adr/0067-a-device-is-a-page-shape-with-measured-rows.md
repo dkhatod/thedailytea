@@ -1,6 +1,9 @@
 # ADR-0067: A device is a page shape with its own measured rows
 
-- **Status:** proposed (needs owner approval; drafted from the direction study of 2026-11-09)
+- **Status:** proposed (needs owner approval; drafted from the direction study of 2026-11-09).
+  **Deliberately unrefined:** it stays at this level until a chosen direction demonstrates
+  which measured primitive is actually needed, and how content, background, crop and
+  overlap are accounted for. Do not implement from this draft.
 - **Date:** 2026-11-09
 - **Deciders:** Dhruv Khatod
 - **Related:** ADR-0066 (a look may vary type), ADR-0051 (ceiling loss),
@@ -20,9 +23,23 @@ field, a full-width pass) is "conceptual", and the only buildable papers are
 rearrangements of the same rectangles. That is the report from the owner: "we are
 overhauling composition and how the newspaper looks though".
 
-## Decision
+## Decision (shape of the answer, not yet the answer)
 
-A **device** becomes a page shape with a measured region, not a decoration:
+A **device** would become a page shape with a measured region, not a decoration. What a
+chosen direction must demonstrate before this is decided:
+
+- **Which primitive.** A bleed needs an image crop box that may leave the text grid; an
+  ink field needs a background region with a text-safe area. They are not the same
+  primitive, and a direction may need only one.
+- **Content accounting.** What happens to the rows a device covers: are they charged to
+  the device, to the placement above it, or to nothing? No device may make a page's rows
+  unaccountable.
+- **Overlap.** Which placements may sit over a background, and what proves the text stays
+  legible and inside its own box.
+- **Crop.** A bleed crops a source picture; the edition must record the crop box so the
+  picture is not silently re-framed later.
+
+The rest of this ADR describes the shape those answers would take.
 
 - A device declares **rows it needs** at a given look, measured by the composer with the
   look's type spec, exactly as a placement is measured today.
