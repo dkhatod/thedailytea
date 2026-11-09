@@ -104,7 +104,13 @@ studio artifact. No mid-block (sentence) splitting — that is named as the next
 
 ## Blockers
 
-None. Two questions are the owner's: contents first or lead first, and the picture policy
+The shared `make verify-fast` is red on **unrelated, uncommitted work from a concurrent plugin
+refactor** in this worktree: `backend/app/plugins/recipe.py` is untracked but imported by
+`backend/tests/test_plugin_web_recipe.py`, and pyrefly reports 11 errors across
+`test_plugin_web_recipe.py` and `test_plugins_sdk.py`. None of those files are part of this
+task. Verified on this revision instead: `ruff check scripts/composition_workbench/` clean,
+`pytest scripts/composition_workbench/tests` 335 passed, `pyrefly` 0 errors on the six
+`plan_*` modules, and the six generated editions complete, measured and hashed. Two questions are the owner's: contents first or lead first, and the picture policy
 (62 of 73 pictures do not print; the code is an inventory label, not evidence per picture).
 
 ## Terminal Status
