@@ -4,7 +4,7 @@ title: "make the spread generator account for a whole edition"
 owner: "Dhruv Khatod"
 branch: ""
 base: "c41aaa044247fb4656c84fe685a48e1e64ef8d49"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-09"
