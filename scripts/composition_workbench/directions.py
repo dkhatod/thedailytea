@@ -57,25 +57,81 @@ def _is_chrome(text: str) -> bool:
     return len(lowered) < 80 and any(phrase in lowered for phrase in CHROME)
 
 
-def _blocks_of(item: Item, kinds: set[str]) -> list[tuple[int, dict]]:
+def _flow(item: Item) -> list[tuple[int, dict]]:
+    """Every text block, in source order, with nothing removed.
+
+    A block that reads like the platform's own furniture is not promoted (it is never a
+    headline, caption or quote), but it is still part of the story and prints in the flow
+    at body size. Dropping it silently would change what the reader receives.
+    """
     return [
         (index, block)
         for index, block in enumerate(item.body)
-        if block.get("kind") in kinds and block.get("text")
-        and not _is_chrome(str(block.get("text")))
+        if block.get("kind") in {"paragraph", "quote", "heading"} and block.get("text")
+    ]
+
+
+def _blocks_of(item: Item, kinds: set[str]) -> list[tuple[int, dict]]:
+    """Flow blocks of the given kinds, unfiltered."""
+    return [
+        (index, block)
+        for index, block in _flow(item)
+        if block.get("kind") in kinds
+    ]
+
+
+def _display_headings(item: Item) -> list[str]:
+    """Headings that may act as a display line: chrome text is excluded, not deleted."""
+    return [
+        str(block.get("text") or "").strip()
+        for _, block in _blocks_of(item, {"heading"})
+        if not _is_chrome(str(block.get("text")))
     ]
 
 
 def _paragraphs(item: Item, want: int, offset: int = 0) -> list[str]:
-    texts = [
-        str(block.get("text") or "").strip()
-        for _, block in _blocks_of(item, {"paragraph", "quote"})
-    ]
+    """Body text in source order, headers included: a heading prints at body size here."""
+    texts = [str(block.get("text") or "").strip() for _, block in _flow(item)]
     return texts[offset : offset + want]
 
 
+def _excerpt(item: Item, printed: int) -> str:
+    """What a page says about itself: an excerpt, or the whole story."""
+    total = len(_flow(item))
+    if printed >= total:
+        return f"End · complete story · {total} blocks"
+    return f"Excerpt · blocks 1-{printed} of {total} · the rest continues"
+
+
 def _headings(item: Item) -> list[str]:
-    return [str(block.get("text") or "").strip() for _, block in _blocks_of(item, {"heading"})]
+    return _display_headings(item)
+
+
+def _caption(item: Item, index: int = 0) -> str:
+    """A picture's own caption, never a story heading.
+
+    A heading is not a caption: using one invents a relationship between text and picture
+    that the source never made.
+    """
+    images = [block for block in item.body if block.get("kind") == "image"]
+    if index < len(images):
+        block = images[index]
+        for key in ("caption", "alt", "title"):
+            value = str(block.get(key) or "").strip()
+            if value:
+                return value
+    return f"Plate {index + 1}"
+
+
+def _alt(item: Item, index: int = 0) -> str:
+    """The picture's own alt text, or a neutral label. Never empty on a content picture."""
+    images = [block for block in item.body if block.get("kind") == "image"]
+    if index < len(images):
+        value = str(images[index].get("alt") or "").strip()
+        if value:
+            return value
+    return f"Source image {index + 1}"
+
 
 
 def _images(item: Item) -> list[str]:
@@ -172,8 +228,8 @@ def grid(picked: dict[str, Item]) -> Screens:
         + "</div>"
         '<figure class="g-plate"><img src="'
         + _esc((_images(long) or [""])[0])
-        + '" alt=""><figcaption>'
-        + _esc((_headings(long) or ["Plate"])[0])
+        + f'" alt="{_esc(_alt(long))}"><figcaption>'
+        + _esc(_caption(long))
         + "</figcaption></figure>"
         '<div class="g-cols three">'
         + "".join(para(text) for text in _paragraphs(long, 2, offset=3))
@@ -209,13 +265,14 @@ def grid(picked: dict[str, Item]) -> Screens:
         f'<h1 class="g-title small">{_esc(rich.title)}</h1>'
         '<div class="g-pair">'
         + "".join(
-            f'<figure><img src="{_esc(url)}" alt=""></figure>' for url in _images(rich)[:2]
+            f'<figure><img src="{_esc(url)}" alt="{_esc(_alt(rich, index))}"></figure>'
+            for index, url in enumerate(_images(rich)[:2])
         )
         + "</div>"
         '<div class="g-cols two">'
-        + "".join(para(text) for text in _paragraphs(rich, 10))
+        + "".join(para(text) for text in _paragraphs(rich, 6))
         + "</div>"
-        '<p class="g-close">&#9632; End · this page ends short for material</p>',
+        f'<p class="g-close">&#9632; {_esc(_excerpt(rich, 10))}</p>',
         folio="04",
         label="Image-led",
         running="Two pictures · each at its own crop",
@@ -245,7 +302,7 @@ def pageone(picked: dict[str, Item]) -> Screens:
         return f'<p class="drop">{_esc(text)}</p>'
 
     opening = sheet(
-        '<div class="p-bleed"><img src="'
+        '<div class="p-bleed"><img data-crop="recorded" src="'
         + _esc((_images(long) or [""])[0])
         + '" alt=""></div>'
         '<div class="p-eyebrow">The long read</div>'
@@ -283,14 +340,17 @@ def pageone(picked: dict[str, Item]) -> Screens:
     )
     rich_sheet = sheet(
         '<div class="p-strip">'
-        + "".join(f'<img src="{_esc(url)}" alt="">' for url in _images(rich)[:3])
+        + "".join(
+            f'<img src="{_esc(url)}" alt="{_esc(_alt(rich, index))}">'
+            for index, url in enumerate(_images(rich)[:3])
+        )
         + "</div>"
         f'<h1 class="p-cover small">{_esc(rich.title)}</h1>'
         '<div class="p-body two">'
         + first_para(_paragraphs(rich, 1)[0] if _paragraphs(rich, 1) else "")
         + "".join(f"<p>{_esc(text)}</p>" for text in _paragraphs(rich, 9, offset=1))
         + "</div>"
-        '<p class="p-close">End &#9632;</p>',
+        f'<p class="p-close">&#9632; {_esc(_excerpt(rich, 9))}</p>',
         label="Image-led",
         folio="iv",
         tab="Pictures",
@@ -333,7 +393,7 @@ def bulletin(picked: dict[str, Item]) -> Screens:
         + "</div>"
         '<figure class="b-slab"><img src="'
         + _esc((_images(long) or [""])[0])
-        + '" alt=""></figure>',
+        + f'" alt="{_esc(_alt(long, 1))}"></figure>',
         label="Opening",
         folio="01",
         strip="Bulletin · one",
@@ -378,7 +438,7 @@ def bulletin(picked: dict[str, Item]) -> Screens:
         '<div class="b-cols two">'
         + "".join(para(text) for text in _paragraphs(rich, 9))
         + "</div>"
-        '<p class="b-close">END &#9632; · short for material</p>',
+        f'<p class="b-close">END &#9632; · {_esc(_excerpt(rich, 9))}</p>',
         label="Image-led",
         folio="04",
         strip="Bulletin · three",

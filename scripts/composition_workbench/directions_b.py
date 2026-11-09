@@ -34,8 +34,10 @@ from pathlib import Path
 from composition_workbench.directions import (
     Item,
     Scenario,
+    _alt,
     _card,
     _esc,
+    _excerpt,
     _headings,
     _images,
     _paragraphs,
@@ -86,7 +88,7 @@ def longlook(picked: dict[str, Item]) -> Screens:
         f'<div class="ll-measure">{body(_paragraphs(long, 3), drop=True)}</div>'
         '<figure class="ll-figure"><img src="'
         + _esc((_images(long) or [""])[0])
-        + '" alt=""></figure>',
+        + f'" alt="{_esc(_alt(long, 1))}"></figure>',
         folio="1",
         label="Opening",
         running="One measure · fifteen pixels",
@@ -104,7 +106,7 @@ def longlook(picked: dict[str, Item]) -> Screens:
         '<p class="ll-kicker">A note</p>'
         f'<h1 class="ll-title small">{_esc(sparse.title)}</h1>'
         f'<p class="ll-stand">{_esc(sparse.deck or "")}</p>'
-        f'<div class="ll-measure">{body(_paragraphs(sparse, 7), drop=True)}</div>'
+        f'<div class="ll-measure">{body(_paragraphs(sparse, 4), drop=True)}</div>'
         '<p class="ll-close">&#9632; End</p>',
         folio="3",
         label="Sparse, text only",
@@ -114,11 +116,11 @@ def longlook(picked: dict[str, Item]) -> Screens:
         f'<h1 class="ll-title small">{_esc(rich.title)}</h1>'
         '<figure class="ll-figure"><img src="'
         + _esc(_images(rich)[0] if _images(rich) else "")
-        + '" alt=""><figcaption>'
+        + f'" alt="{_esc(_alt(rich))}"><figcaption>'
         + _esc((_headings(rich) or ["Plate"])[0])
         + '</figcaption></figure>'
-        f'<div class="ll-measure">{body(_paragraphs(rich, 5))}</div>'
-        '<p class="ll-close">&#9632; End · short for material</p>',
+        f'<div class="ll-measure">{body(_paragraphs(rich, 2))}</div>'
+        f'<p class="ll-close">&#9632; {_esc(_excerpt(rich, 2))}</p>',
         folio="4",
         label="Image-led",
         running="A picture at the full measure",
@@ -156,30 +158,36 @@ def photoessay(picked: dict[str, Item]) -> Screens:
 
     hero = _images(long)[0] if _images(long) else ""
     opening = sheet(
-        f'<div class="pe-hero"><img src="{_esc(hero)}" alt="">'
+        f'<div class="pe-hero"><img src="{_esc(hero)}" alt="{_esc(_alt(long))}">'
         f'<p class="pe-cap">Plate one · {_esc((_headings(long) or ["Opening"])[0])}</p>'
         "</div>"
         f'<h1 class="pe-title">{_esc(long.title)}</h1>'
         f'<p class="pe-stand">{_esc(long.deck or "")}</p>'
-        + text(_paragraphs(long, 3)),
+        + text(_paragraphs(long, 2)),
         folio="I",
         label="Opening · the picture leads",
         caption="A picture is the page's subject",
     )
     second = _images(long)[1] if len(_images(long)) > 1 else ""
     continuation = sheet(
-        f'<div class="pe-band"><img src="{_esc(second)}" alt=""></div>'
-        + text(_paragraphs(long, 6, offset=3)),
+        f'<div class="pe-band"><img src="{_esc(second)}" alt="{_esc(_alt(long, 1))}"></div>'
+        + text(_paragraphs(long, 1, offset=3))
+        + f'<p class="pe-note">{_esc(_excerpt(long, 4))}</p>',
         folio="II",
         label="Continuation",
-        caption="Continued · one band, then type",
+        caption="Continued \u00b7 one band, then type",
     )
     sparse_sheet = sheet(
         f'<h1 class="pe-title small">{_esc(sparse.title)}</h1>'
         f'<p class="pe-stand">{_esc(sparse.deck or "")}</p>'
         + text(_paragraphs(sparse, 7), columns=2)
-        + '<p class="pe-note">No picture in this story: the page is type and air, '
-        "and says so.</p>",
+        + (
+            '<p class="pe-note">No picture in this story: the page is type and air, '
+            "and says so.</p>"
+            if not _images(sparse)
+            else f'<p class="pe-note">Least-pictured story · {len(_images(sparse))} '
+            "picture(s) left for its later pages.</p>"
+        ),
         folio="III",
         label="Sparse, text only",
         caption="Type-led · no gesture available",
@@ -187,7 +195,10 @@ def photoessay(picked: dict[str, Item]) -> Screens:
     plates = _images(rich)[:2]
     rich_sheet = sheet(
         '<div class="pe-pair">'
-        + "".join(f'<figure><img src="{_esc(url)}" alt=""></figure>' for url in plates)
+        + "".join(
+            f'<figure><img src="{_esc(url)}" alt="{_esc(_alt(rich, index))}"></figure>'
+            for index, url in enumerate(plates)
+        )
         + "</div>"
         f'<h1 class="pe-title small">{_esc(rich.title)}</h1>'
         + text(_paragraphs(rich, 5)),
@@ -267,7 +278,8 @@ def board(picked: dict[str, Item]) -> Screens:
     rich_sheet = sheet(
         '<div class="bd-slabs">'
         + "".join(
-            f'<figure><img src="{_esc(url)}" alt=""></figure>' for url in _images(rich)[:2]
+            f'<figure><img src="{_esc(url)}" alt="{_esc(_alt(rich, index))}"></figure>'
+            for index, url in enumerate(_images(rich)[:2])
         )
         + "</div>"
         f'<h1 class="bd-title small">{_esc(rich.title)}</h1>'
@@ -277,6 +289,72 @@ def board(picked: dict[str, Item]) -> Screens:
         section="Pictures",
     )
     return Screens(opening, continuation, sparse_sheet, rich_sheet)
+
+
+#: A synthetic text-only story. The frozen corpus has no story without a picture, and a
+#: sketch that claims "text only" must actually be text only. Five short paragraphs, so
+#: one page prints the whole story and says so.
+TEXT_ONLY = (
+    "A paper without pictures is not a paper missing something. It is a paper making a "
+    "different argument: that the sentence is the unit of attention, and that a page can "
+    "hold a reader by measure and leading alone.",
+    "The measure decides how long a line the eye travels. Too wide and the return sweep "
+    "loses its place; too narrow and the rhythm breaks into a list. Sixty to seventy "
+    "characters is where most readers stop noticing the line and start reading.",
+    "Leading is the second decision. A quiet page opens the lines; a dense page closes "
+    "them. Neither is better, but the choice has to be made once and kept, because a "
+    "reader feels a change of leading before they can name it.",
+    "Hierarchy is the third. Without a picture to carry the eye, the headline, the deck "
+    "and the first paragraph do all the work: a drop cap marks the entry, a rule marks "
+    "the department, and the folio tells the reader where they are.",
+    "That is the whole apparatus. No ornament, no colour field, no photograph. The page "
+    "is a page because the type is set with care, and because it ends where it said it "
+    "would end.",
+)
+
+
+def _text_only_page(cls: str, title: str, *, folio: str, label: str, extra: str) -> str:
+    paragraphs = "".join(f"<p>{_esc(text)}</p>" for text in TEXT_ONLY)
+    if cls == "longlook":
+        inner = (
+            '<p class="ll-kicker">Synthetic fixture</p>'
+            f'<h1 class="ll-title small">{_esc(title)}</h1>'
+            f'<div class="ll-measure">{paragraphs}</div>'
+            f'<p class="ll-close">&#9632; End · complete story</p>'
+        )
+    elif cls == "photoessay":
+        inner = (
+            f'<h1 class="pe-title small">{_esc(title)}</h1>'
+            f'<div class="pe-cols c2">{paragraphs}</div>'
+            f'<p class="pe-note">{_esc(extra)}</p>'
+        )
+    else:
+        inner = (
+            f'<h1 class="bd-title small">{_esc(title)}</h1>'
+            f'<div class="bd-cols">{paragraphs}</div>'
+        )
+    return _card(inner, label=label, folio=folio, cls=cls)
+
+
+def text_only_section() -> str:
+    """One text-only story, printed complete, drawn in all three directions."""
+    title = "A page of type, and nothing else"
+    pages = (
+        _text_only_page("longlook", title, folio="T1", label="Text only · complete",
+                        extra="")
+        + _text_only_page("photoessay", title, folio="T2", label="Text only · complete",
+                          extra="Synthetic fixture · no picture · printed complete")
+        + _text_only_page("board", title, folio="T3", label="Text only · complete",
+                          extra="")
+    )
+    return (
+        '<section class="direction" id="textonly"><h2>Text only, complete</h2>'
+        '<p class="about"><b>Synthetic fixture</b> — the frozen corpus has no story without '
+        "a picture, so this is a labelled fixture: five paragraphs, printed whole, in each "
+        "direction.</p>"
+        '<p class="spec">No images · all five paragraphs · the page ends where the story ends</p>'
+        f'<div class="sheets">{pages}</div></section>'
+    )
 
 
 DIRECTIONS = {
@@ -354,7 +432,7 @@ h1,h2,h3,p,figure,blockquote { margin:0; }
                     font-family:"source-serif-4", "Iowan Old Style", Georgia, serif; }
 .pe-main { padding: 0 44px; }
 .pe-hero { margin:0 -44px; position:relative; max-height:none; }
-.pe-hero img { width:100%; height:auto; display:block; }
+.pe-hero img { width:100%; height:auto; display:block; max-height:520px; object-fit:contain; }
 .pe-cap { position:absolute; left:44px; bottom:12px; color:#fff;
           font: 400 9px/1.4 ui-sans-serif; letter-spacing:.18em; text-transform:uppercase;
           text-shadow:0 1px 3px rgba(0,0,0,.6); }
@@ -366,7 +444,8 @@ h1,h2,h3,p,figure,blockquote { margin:0; }
 .pe-cols.c2 { column-count:2; }
 .pe-cols p { font-size:14px; line-height:1.5; text-align:justify; margin-bottom:10px; }
 .pe-band { margin:14px -44px 18px; }
-.pe-band img { width:100%; height:auto; display:block; }
+.pe-band img { width:100%; height:auto; display:block; max-height:300px;
+               object-fit:contain; }
 .pe-pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
 .pe-pair img { width:100%; height:auto; display:block; }
 .pe-note { margin-top:18px; font: 400 9.5px/1.5 ui-sans-serif; letter-spacing:.16em;
@@ -400,8 +479,19 @@ h1,h2,h3,p,figure,blockquote { margin:0; }
 """
 
 
-def render(scenario: Scenario) -> str:
+def render(scenario: Scenario, *, controlled: bool = False) -> str:
+    """Editorial studies (each direction picks its own lead) or a controlled comparison.
+
+    In the controlled version all three directions print the **same story and the same
+    pictures**, so a difference between pages can only come from the design; in the
+    editorial version each direction chooses its lead with a stated reason, so the whole
+    paper can be judged. Both are needed: one isolates the design, the other tests the
+    selection.
+    """
     picked = pick(scenario)
+    if controlled:
+        longest = picked["longest"]
+        picked = {"longest": longest, "sparse": longest, "rich": longest}
     sections = []
     for key, (name, blurb, builder) in DIRECTIONS.items():
         screens = builder(picked)
@@ -423,6 +513,7 @@ def render(scenario: Scenario) -> str:
         "13-15 px on 1.5 leading, and every picture prints as the source made it. These are "
         "studio-only prototypes: the reader cannot draw them yet.</p>"
         + "".join(sections)
+        + text_only_section()
         + "</body>"
     )
 
@@ -450,11 +541,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenario", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--controlled", action="store_true")
     args = parser.parse_args(argv)
     scenario = load_scenario(Path(args.scenario))
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render(scenario))
+    out.write_text(render(scenario, controlled=args.controlled))
     out.chmod(0o600)
     print(f"wrote {out} ({out.stat().st_size} bytes)")
     print(json.dumps(dict.fromkeys(DIRECTIONS, "4 sheets")))

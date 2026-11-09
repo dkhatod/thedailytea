@@ -49,11 +49,24 @@ moves geometry **recomposes the edition**:
 - **The composer measures with the look's spec.** `measure.py` takes the look's type spec
   and plate box, not a global default, so a plan made under a look is charged under that
   look. The composer still refuses a plan that exceeds the sheet.
-- **A look never alters a picture.** A look may crop a source picture into its box and
-  choose the box's size; it may not recolour, desaturate, filter, blur or blend what the
-  picture shows. Grayscale and duotone treatments are excluded: they change the evidence
-  an article presents, and a reader cannot tell a treated photograph from an untreated
-  one. The crop box is recorded (ADR-0067), so a later render cannot re-frame it either.
+- **A look never alters a picture's colour.** It may not recolour, desaturate, filter,
+  blur or blend what the picture shows. Grayscale and duotone are excluded: they change
+  the evidence an article presents, and a reader cannot tell a treated photograph from
+  an untreated one.
+- **Cropping is not "no crop", and it is one declared exception.** Printing a picture
+  inside a smaller box hides part of it, so a crop is a content change and is treated as
+  one:
+  1. **Default: no crop.** A picture prints at its own aspect inside its column. Nothing
+     is cut and no box overrides the ratio.
+  2. **One declared crop per edition, when a direction needs a gesture:** a bleed or a
+     hero may crop, and only when the page records `{kind: page, code: crop, params:
+     {item, block, box, why}}`. The edition keeps the **original** picture reference and
+     the crop box, so the full picture is still available and the decision is auditable.
+  3. **A crop never hides the story's only picture.** If the source picture is the item's
+     sole illustration, it prints uncropped; the crop budget is spent on an image the
+     item has more than one of.
+  4. **A recorded crop is reported, not excused.** A page measurement says "1 declared
+     crop", never "no crop".
 - **A paper chooses its look.** The look is a paper setting with a good default and one
   sentence (“your paper's type and colour”). Choosing a look is choosing a composition
   input, not a rendering mode.
