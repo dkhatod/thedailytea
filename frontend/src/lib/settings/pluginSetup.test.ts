@@ -41,6 +41,25 @@ describe('the setup card input, per plugin', () => {
 		expect(input.messages?.unsupported_source).toMatch(/public on AniList/);
 	});
 
+	it('reads any YouTube link into the address the plugin stores', () => {
+		const input = setupInputFor({
+			id: 'youtube',
+			config_schema: {
+				type: 'object',
+				properties: { url: { type: 'string', readOnly: true, title: 'Channel' } }
+			}
+		});
+		expect(input.field).toBe('url');
+		expect(input.parse('https://youtu.be/g6Die8gVFn0')).toEqual({
+			value: 'https://www.youtube.com/watch?v=g6Die8gVFn0'
+		});
+		expect(input.parse('@MKBHD')).toEqual({ value: 'https://www.youtube.com/@mkbhd' });
+		expect(input.parse('https://example.com')).toHaveProperty('error');
+		expect(input.name('https://www.youtube.com/@mkbhd')).toBe('@mkbhd');
+		// A feed outage no longer refuses the add (the source is kept, ADR-0046).
+		expect(input.messages?.source_unreachable).toBe('YouTube did not answer. Try again in a while.');
+	});
+
 	it('falls back to the schema identity field for an unknown plugin', () => {
 		// A second configured plugin needs no entry here and no component edit:
 		// the schema's first readOnly property is the identity, slugged plainly.

@@ -44,9 +44,14 @@
 	} = $props();
 
 	const input = $derived(setupInputFor(plugin));
-	// The schema's fields, minus the identity: the link field owns it.
+	// The schema's fields, minus the identity (the link field owns it) and
+	// minus secrets: creation cannot carry one (`configFromForm` drops it and
+	// the API refuses it in a plain config, ADR-0014), so a key typed here
+	// would be thrown away. A secret is set in the source's settings card.
 	const fields = $derived(
-		formFields(plugin.config_schema).filter((field) => field.name !== input.field)
+		formFields(plugin.config_schema).filter(
+			(field) => field.name !== input.field && field.kind !== 'secret'
+		)
 	);
 	const labels = $derived(Object.fromEntries(fields.map((field) => [field.name, field.label])));
 

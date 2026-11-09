@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "YouTube",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["url"],
+  "properties": {
+    "url": {
+      "type": "string",
+      "pattern": "^https://www\\.youtube\\.com/(channel/UC[A-Za-z0-9_-]{22}|@[^/?#\\s]{1,100}|(c|user)/[^/?#\\s]{1,100}|playlist\\?list=[A-Za-z0-9_-]{10,64}|watch\\?v=[A-Za-z0-9_-]{11})$",
+      "readOnly": true,
+      "title": "Channel, playlist or video",
+      "description": "The YouTube channel or playlist this source follows. A video link follows the channel that posted it. A different channel is a different source."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 15,
+      "title": "Videos",
+      "description": "How many of the newest videos to read. Without an API key YouTube's feed lists at most 15."
+    },
+    "api_key": {
+      "type": "string",
+      "secret": true,
+      "minLength": 1,
+      "maxLength": 200,
+      "title": "YouTube Data API key (optional)",
+      "description": "Adds video length, comments, tags, category, live status, captions and channel stats, and up to 50 videos. Create one in Google Cloud: enable \"YouTube Data API v3\", then Credentials → API key. Stored encrypted and never shown again."
+    }
+  }
+}

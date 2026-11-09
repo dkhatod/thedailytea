@@ -109,6 +109,9 @@ export const sourceActions = {
 		if (detected.kind === 'anilist') {
 			redirect(303, `/sources?setup=anilist&link=${encodeURIComponent(typed)}`);
 		}
+		if (detected.kind === 'youtube') {
+			redirect(303, `/sources?setup=youtube&link=${encodeURIComponent(typed)}`);
+		}
 		const result =
 			detected.kind === 'feed'
 				? await apiFetch<AddSourceResponse>(event, '/v1/sources/feed', {

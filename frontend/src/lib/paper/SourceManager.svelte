@@ -89,6 +89,13 @@
 			host: 'anilist.co',
 			blurb:
 				'New and upcoming episodes of the shows you are watching, and what is trending in anime and manga. Add your public AniList profile.'
+		},
+		youtube: {
+			label: 'YouTube',
+			genre: 'Video',
+			host: 'youtube.com',
+			blurb:
+				'New videos from a channel or playlist. Works with no setup; an optional API key adds length, comments, tags and more.'
 		}
 	};
 	const copyFor = (plugin: PluginOut) =>
@@ -100,10 +107,7 @@
 		};
 
 	/** Platforms people ask for. A plugin adds its own; these have none yet. */
-	const SOON = [
-		{ key: 'youtube', label: 'YouTube' },
-		{ key: 'spotify', label: 'Spotify' }
-	];
+	const SOON = [{ key: 'spotify', label: 'Spotify' }];
 
 	/** Loaded plugins without a platform of their own (not `substack`). */
 	const configurable = $derived(setupPlugins(plugins));
