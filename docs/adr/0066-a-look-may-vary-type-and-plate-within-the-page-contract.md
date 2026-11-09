@@ -49,6 +49,11 @@ moves geometry **recomposes the edition**:
 - **The composer measures with the look's spec.** `measure.py` takes the look's type spec
   and plate box, not a global default, so a plan made under a look is charged under that
   look. The composer still refuses a plan that exceeds the sheet.
+- **A look never alters a picture.** A look may crop a source picture into its box and
+  choose the box's size; it may not recolour, desaturate, filter, blur or blend what the
+  picture shows. Grayscale and duotone treatments are excluded: they change the evidence
+  an article presents, and a reader cannot tell a treated photograph from an untreated
+  one. The crop box is recorded (ADR-0067), so a later render cannot re-frame it either.
 - **A paper chooses its look.** The look is a paper setting with a good default and one
   sentence (“your paper's type and colour”). Choosing a look is choosing a composition
   input, not a rendering mode.

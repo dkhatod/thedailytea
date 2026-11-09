@@ -213,8 +213,9 @@ def grid(picked: dict[str, Item]) -> Screens:
         )
         + "</div>"
         '<div class="g-cols two">'
-        + "".join(para(text) for text in _paragraphs(rich, 8))
-        + "</div>",
+        + "".join(para(text) for text in _paragraphs(rich, 10))
+        + "</div>"
+        '<p class="g-close">&#9632; End · this page ends short for material</p>',
         folio="04",
         label="Image-led",
         running="Two pictures · each at its own crop",
@@ -287,8 +288,9 @@ def pageone(picked: dict[str, Item]) -> Screens:
         f'<h1 class="p-cover small">{_esc(rich.title)}</h1>'
         '<div class="p-body two">'
         + first_para(_paragraphs(rich, 1)[0] if _paragraphs(rich, 1) else "")
-        + "".join(f"<p>{_esc(text)}</p>" for text in _paragraphs(rich, 8, offset=1))
-        + "</div>",
+        + "".join(f"<p>{_esc(text)}</p>" for text in _paragraphs(rich, 9, offset=1))
+        + "</div>"
+        '<p class="p-close">End &#9632;</p>',
         label="Image-led",
         folio="iv",
         tab="Pictures",
@@ -374,8 +376,9 @@ def bulletin(picked: dict[str, Item]) -> Screens:
         )
         + "</div>"
         '<div class="b-cols two">'
-        + "".join(para(text) for text in _paragraphs(rich, 7))
-        + "</div>",
+        + "".join(para(text) for text in _paragraphs(rich, 9))
+        + "</div>"
+        '<p class="b-close">END &#9632; · short for material</p>',
         label="Image-led",
         folio="04",
         strip="Bulletin · three",
@@ -425,15 +428,15 @@ GRID_CSS = """
 .g-title { font-size:41px; line-height:1.0; letter-spacing:-.025em;
            font-weight:700; max-width:15ch; }
 .g-title.small { font-size:30px; }
-.g-stand { font-size:12.5px; line-height:1.45; margin-top:12px; max-width:58ch; color:#2b2b2b; }
+.g-stand { font-size:13.6px; line-height:1.42; margin-top:12px; max-width:56ch; color:#2b2b2b; }
 .g-cols { display:grid; gap:16px; margin-top:16px; }
 .g-cols.three { grid-template-columns: repeat(3, 1fr); }
 .g-cols.two { grid-template-columns: repeat(2, 1fr); }
 .g-cols p { font-family: "source-serif-4", "Iowan Old Style", Georgia, serif;
-            font-size:10.2px; line-height:1.6; text-align:left; color:#1b1b1b; }
+            font-size:12.2px; line-height:1.5; text-align:left; color:#1b1b1b; }
 .g-plate { margin:18px 0 4px; }
 .g-plate img { width:100%; height:250px; object-fit:cover; display:block; }
-.g-plate figcaption { font-size:8px; letter-spacing:.1em; text-transform:uppercase;
+.g-plate figcaption { font-size:8.8px; letter-spacing:.1em; text-transform:uppercase;
                       margin-top:5px; color:#444; }
 .g-dept { display:flex; justify-content:space-between; font-size:8px; letter-spacing:.22em;
           text-transform:uppercase; border-bottom:1px solid #111; padding-bottom:4px;
@@ -442,6 +445,8 @@ GRID_CSS = """
                                padding-right:5px; font-weight:700; }
 .g-jump { position:absolute; right:34px; bottom:54px; font-size:8px; letter-spacing:.2em;
           text-transform:uppercase; color:#333; }
+.g-close { position:absolute; left:34px; bottom:54px; font-size:8.5px; letter-spacing:.16em;
+           text-transform:uppercase; color:#444; }
 .g-run { font-size:9px; letter-spacing:.22em; text-transform:uppercase;
          border-top:2px solid #111; padding-top:5px; margin-bottom:4px; }
 .g-note { position:absolute; right:34px; bottom:70px; width:150px; border-top:3px solid #111;
@@ -468,19 +473,21 @@ PAGEONE_CSS = """
              color:#b4471f; margin-bottom:10px; }
 .p-cover { font-size:78px; line-height:.9; letter-spacing:-.035em; margin:0 0 14px; }
 .p-cover.small { font-size:40px; letter-spacing:-.02em; }
-.p-stand { font-size:16px; line-height:1.38; font-style:italic; color:#4a3f34;
-           max-width:52ch; margin-bottom:20px; }
+.p-stand { font-size:16.5px; line-height:1.36; font-style:italic; color:#4a3f34;
+           max-width:50ch; margin-bottom:20px; }
 .p-body { column-gap:24px; }
 .p-body.two { column-count:2; }
 .p-body.one { column-count:1; max-width:58ch; }
 .p-body p { font-family: "source-serif-4", "Iowan Old Style", Georgia, serif;
-            font-size:11.4px; line-height:1.56; text-align:justify; margin-bottom:9px; }
+            font-size:13px; line-height:1.5; text-align:justify; margin-bottom:9px; }
 .p-body p.drop::first-letter { float:left; font-size:46px; line-height:.78; padding-right:6px;
                                font-weight:700; }
 .p-quote { font-size:25px; line-height:1.22; text-align:center; font-style:italic;
            margin:8px auto 26px; width:84%; color:#2a2119; }
 .p-strip { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:20px; }
 .p-strip img { width:100%; height:230px; object-fit:cover; display:block; }
+.p-close { position:absolute; left:96px; bottom:56px; font: 400 9px/1 ui-sans-serif;
+           letter-spacing:.24em; text-transform:uppercase; color:#6c5f50; }
 .p-foot { position:absolute; left:96px; right:52px; bottom:22px; display:flex;
           justify-content:space-between; font: 400 9px/1 ui-sans-serif;
           letter-spacing:.2em; text-transform:uppercase; color:#6c5f50; }
@@ -496,31 +503,32 @@ BULLETIN_CSS = """
 .b-title { font-family:"Arial Black", "Helvetica Neue", sans-serif; font-size:34px;
            line-height:.98; letter-spacing:-.02em; text-transform:uppercase; }
 .b-title.small { font-size:24px; }
-.b-deck { font-size:10px; line-height:1.6; margin:10px 0 14px; max-width:70ch; color:#222; }
+.b-deck { font-size:11.4px; line-height:1.55; margin:10px 0 14px; max-width:68ch; color:#222; }
 .b-box { border:2px solid #101010; padding:10px 12px; margin:0 0 16px; }
 .b-box.tight { margin-bottom:14px; }
 .b-label { font-size:9px; letter-spacing:.22em; text-transform:uppercase;
            border-bottom:2px solid #101010; padding-bottom:4px; margin-bottom:8px; }
-.b-leader { display:flex; justify-content:space-between; font-size:9.5px; line-height:1.9;
+.b-leader { display:flex; justify-content:space-between; font-size:10.6px; line-height:1.85;
             border-bottom:1px dotted #8a857b; }
 .b-leader span:last-child { color:#b4471f; }
 .b-cols { column-gap:20px; }
 .b-cols.two { column-count:2; }
 .b-cols p { font-family: "source-serif-4", "Iowan Old Style", Georgia, serif;
-            font-size:10px; line-height:1.62; text-align:left; margin-bottom:8px; }
+            font-size:11.8px; line-height:1.55; text-align:left; margin-bottom:9px; }
 .b-slab { margin:14px 0 0; }
-.b-slab img { width:100%; height:230px; object-fit:cover; display:block;
-              filter: grayscale(1) contrast(1.1); }
+.b-slab img { width:100%; height:230px; object-fit:cover; display:block; }
 .b-rule { height:8px; background:#101010; margin-bottom:12px; }
+.b-close { margin-top:16px; border-top:2px solid #101010; padding-top:5px; font-size:9px;
+           letter-spacing:.22em; text-transform:uppercase; }
 .b-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0 14px; }
 .b-grid figure { margin:0; }
-.b-grid img { width:100%; height:210px; object-fit:cover; display:block; filter:grayscale(1); }
+.b-grid img { width:100%; height:210px; object-fit:cover; display:block; }
 .b-grid figcaption { font-size:8px; letter-spacing:.2em; text-transform:uppercase;
                      padding-top:3px; }
 .b-panel { border:2px solid #101010; padding:9px 10px; margin:10px 0 14px; }
 .b-tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
 .b-tiles figure { margin:0; }
-.b-tiles img { width:100%; height:120px; object-fit:cover; display:block; filter:grayscale(1); }
+.b-tiles img { width:100%; height:120px; object-fit:cover; display:block; }
 .b-tiles figcaption { font-size:8px; letter-spacing:.16em; }
 """
 
