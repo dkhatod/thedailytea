@@ -72,3 +72,46 @@ The ingestion contract becomes explicit:
 - `backend/app/fetch/__init__.py`, `backend/app/fetch/render.py`
 - `docs/plugins.md`, `docs/extension-seams.md`
 - ADR-0036, ADR-0061
+
+## Addendum: the live desk holds the page (TASK-DK0215)
+
+The editor first shipped with one dry run per button press. That welded two
+different costs together: reading a page (an outbound request, and a browser
+launch in `render` mode) and asking it a question (a selector pass over a
+document the worker already holds). A reader edits a selector far more often than
+a page changes, so the press paid the read every time.
+
+**Decision.** Split them, and keep the document.
+
+1. `POST /v1/recipes/inspect` reads the page once and holds the fetched document
+   in an in-process page tab, keyed by an opaque token that belongs to one
+   reader. It answers with the blocks that repeat on the page and spends the
+   existing preview budget, because it is the same outbound read.
+2. `POST /v1/recipes/probe` redeems the tab and resolves the recipe against the
+   held document. No network, no browser, no write, no rate. The page address
+   comes from the tab, never from the request, so a token can only look at the
+   page its reader asked for.
+3. A tab is a cache, not state. It expires after ten minutes, a reader holds at
+   most three, the worker holds at most two dozen, and a document over six
+   megabytes is not held at all (the reader falls back to one-off previews).
+   Losing a tab returns `410 page_expired`, which the client clears by reading
+   the page again. Nothing is shared between processes, so a multi-worker
+   deployment re-reads when a probe lands on the wrong worker, and degrades in
+   cost rather than in correctness.
+4. Holding the document makes the page legible. The same document answers which
+   blocks repeat and where the fields inside one block live. Every suggestion is
+   checked with the `ScrapeField` rule the scraper uses, so a suggestion cannot
+   promise a value a fetch would not read, and every suggestion carries a
+   `{code, params}` reason the surface renders into words.
+
+**Consequences.** The editor answers on a keystroke, and a page with a hard wall
+costs one render per session instead of one per press. In exchange the host keeps
+a bounded document cache, and a probe's CPU cost sits in a worker thread rather
+than on the event loop. Expiry is a normal path, not an error: the surface
+re-reads and the reader never sees it.
+
+**Rejected.** Re-running the whole preview on a debounce (pays the read per
+keystroke, and a browser launch in `render` mode); sending the document to the
+browser and querying it there (moves the parser into the client, duplicates the
+selector rule, and ships third-party markup to the reader); a shared cache such
+as Redis (a new dependency and a new failure mode for a ten-minute working set).

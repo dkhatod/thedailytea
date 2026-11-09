@@ -805,3 +805,69 @@ def test_the_reference_page_gives_up_index_rows_before_entries() -> None:
     params = reference.moves[0].params
     assert len(params["headings"]) <= 24
     assert edition.ledger.complete
+
+
+# ---------------------------- long articles are degraded, sources have a page share
+
+
+def long_item(item_id: str = "long", words: int = 5000) -> Item:
+    text = "word " * words
+    body = tuple(paragraph(text) for _ in range(max(1, words // 600)))
+    return Item(id=item_id, title="An enormous piece", source="big", body=body)
+
+
+def test_a_super_long_article_is_held_by_default() -> None:
+    from composition_workbench.plan_recipe import Recipe
+
+    items = [item("a", blocks=3), long_item()]
+    store = {i.id: i for i in items}
+    intent, _reasons = Recipe().build(items, "test")
+    assert intent.long_item_words == 6000
+    edition = resolve(intent, store, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    held = [s for s in edition.ledger.stories if s["kind"] == "pointer"]
+    assert [s["item"] for s in held] == ["long"]
+    assert held[0]["summarised_code"] == "too-long-for-paper"
+    assert edition.ledger.complete
+    assert not any(p.item_id == "long" for p in edition.pages)
+    rest = next(p for p in edition.pages if p.page == "rest")
+    assert rest.moves[0].params["rows"][0]["code"] == "too-long-for-paper"
+
+
+def test_a_source_cannot_take_more_than_its_share() -> None:
+    from composition_workbench.plan_recipe import Recipe
+
+    def source_item(item_id: str, source: str, letter: str) -> Item:
+        return Item(
+            id=item_id,
+            title=item_id,
+            source=source,
+            body=tuple(paragraph(f"{letter} " * 60) for _ in range(8)),
+        )
+
+    items = [
+        source_item("s1", "one", "a"),
+        source_item("s2", "one", "b"),
+        source_item("s3", "two", "c"),
+    ]
+    store = {i.id: i for i in items}
+    intent, _reasons = Recipe(source_limits={"one": 1}).build(items, "test")
+    edition = resolve(intent, store, FORMATS["phone"], caps_for(FORMATS["phone"]))
+    held = {s["item"]: s["summarised_code"] for s in edition.ledger.stories
+            if s["kind"] == "pointer"}
+    assert held == {"s2": "source-page-limit"}
+    assert edition.ledger.complete
+    assert not any(p.item_id == "s2" for p in edition.pages)
+    assert any(p.item_id == "s3" for p in edition.pages)  # another source still prints
+
+
+def test_the_page_budget_and_the_long_rule_report_different_codes() -> None:
+    from composition_workbench.plan_recipe import Recipe
+
+    items = [item("a", blocks=3), item("b", blocks=3), long_item()]
+    store = {i.id: i for i in items}
+    intent, _reasons = Recipe(pages=2).build(items, "test")
+    edition = resolve(intent, store, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    codes = {s["item"]: s["summarised_code"] for s in edition.ledger.stories
+             if s["kind"] == "pointer"}
+    assert codes["long"] == "too-long-for-paper"
+    assert edition.ledger.complete

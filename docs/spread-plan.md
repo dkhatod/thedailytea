@@ -210,6 +210,13 @@ changes what the paper is:
 | briefs | how many stories are teased on a briefs page | pointers with the page their full text starts on; `0` removes the section |
 | pictures | which stories carry a picture | `one-per-story`, `lead-only`, `none`; the material still decides whether one can fill a measure |
 | voice | how the page is drawn | the style-pack seam: one pack today |
+| long articles | an article past this many words is held, not printed | default 6,000; held with the code `too-long-for-paper` |
+| source share | pages one source may take | a source past its share keeps its place as a pointer, code `source-page-limit` |
+| page budget | a ceiling on reading pages | past it, stories are held on one "rest of the paper" list, code `paper-budget` |
+
+Held is not dropped. Every held item prints on the rest list with its title, its block count
+and the code that says why, and the ledger counts its blocks as `blocks_summarised`. A story
+is never summarised without being a reference or a held pointer; the ledger refuses that.
 
 Both a preset and a hand-tuned paper write the same `Intent`, so they share one composer, one
 ledger and one measurement. A budget the material cannot meet is a **structured reason**

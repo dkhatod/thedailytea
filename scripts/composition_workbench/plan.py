@@ -92,6 +92,8 @@ def composition_payload(
         "format": asdict(fmt),
         "recipe": {
             "page_budget": edition.intent.page_budget,
+            "long_item_words": edition.intent.long_item_words,
+            "source_limits": edition.intent.source_limits,
             "sections": edition.intent.sections,
             "lead_stories": edition.intent.lead_stories,
             "briefs": edition.intent.briefs,
@@ -178,6 +180,8 @@ def edition_json(
         },
         "recipe": {
             "page_budget": edition.intent.page_budget,
+            "long_item_words": edition.intent.long_item_words,
+            "source_limits": edition.intent.source_limits,
             "sections": edition.intent.sections,
             "lead_stories": edition.intent.lead_stories,
             "briefs": edition.intent.briefs,
@@ -234,6 +238,19 @@ def main(argv: list[str] | None = None) -> None:
         help="ceiling on reading pages; 0 means no ceiling",
     )
     parser.add_argument(
+        "--long-item-words",
+        type=int,
+        default=None,
+        help="hold an article longer than this many words instead of printing it (0 disables)",
+    )
+    parser.add_argument(
+        "--source-pages",
+        action="append",
+        default=[],
+        metavar="SOURCE=N",
+        help="pages one source may take; repeatable",
+    )
+    parser.add_argument(
         "--order",
         choices=["ranked", "edition"],
         default="ranked",
@@ -284,6 +301,12 @@ def main(argv: list[str] | None = None) -> None:
         )
     from composition_workbench.plan_recipe import Recipe
 
+    limits = dict(recipe.source_limits)
+    for pair in args.source_pages:
+        name, _, count = pair.partition("=")
+        if not name or not count.isdigit():
+            raise SystemExit(f"--source-pages wants SOURCE=N, got {pair!r}")
+        limits[name] = int(count)
     recipe = Recipe(
         preset=recipe.preset,
         lead_stories=recipe.lead_stories,
@@ -291,6 +314,13 @@ def main(argv: list[str] | None = None) -> None:
         pictures=recipe.pictures,
         order=recipe.order,
         voice=recipe.voice,
+        pages=args.pages or recipe.pages,
+        long_item_words=(
+            args.long_item_words
+            if args.long_item_words is not None
+            else recipe.long_item_words
+        ),
+        source_limits=limits,
     )
     intent, budget = recipe.build(
         list(items.values()), args.edition, keep_order=args.order == "edition"

@@ -53,6 +53,14 @@ class Intent:
     # A ceiling on reading pages. Past it, an item becomes a pointer in one "rest of the
     # paper" list. 0 means no ceiling.
     page_budget: int = 0
+    # An article longer than this is not a reading page any more: it goes to the briefs or
+    # to the held list. 0 disables the rule.
+    long_item_words: int = 0
+    # Pages a single source may take. A source that exhausts its share keeps its place in
+    # the paper as a pointer instead of crowding out every other source.
+    source_limits: dict[str, int] = field(default_factory=dict)
+    # item id -> the code that says why it is held, not printed
+    pointered: dict[str, str] = field(default_factory=dict)
 
 
 def intent_for(
@@ -203,11 +211,22 @@ def paginate(
     dense = dense or {}
     pages: list[PagePlan] = []
     lead_ids = set(intent.order[: max(1, intent.lead_stories)])
-    pointers: list[str] = []
+    pointers: dict[str, str] = {}
+    spent: dict[str, int] = {}
     for item_id in intent.order:
         item = items[item_id]
+        source_pages = spent.get(item.source, 0)
+        # The most specific reason wins: an item too long for a paper is held for its own
+        # sake, not because the paper happened to run out of pages first.
+        if intent.long_item_words and profile(item).words > intent.long_item_words:
+            pointers[item_id] = "too-long-for-paper"
+            continue
         if intent.page_budget and len(pages) >= intent.page_budget:
-            pointers.append(item_id)
+            pointers[item_id] = "paper-budget"
+            continue
+        limit = intent.source_limits.get(item.source)
+        if limit and source_pages >= limit:
+            pointers[item_id] = "source-page-limit"
             continue
         if item_id in intent.references:
             headings, entries = reference_entries(item)
@@ -373,6 +392,9 @@ def paginate(
             )
             start += take
             first = False
+        spent[item.source] = spent.get(item.source, 0) + sum(
+            1 for page in pages if page.item_id == item_id
+        )
     if pointers:
         pages.append(
             PagePlan(
@@ -389,8 +411,9 @@ def paginate(
                                     "item": item_id,
                                     "title": _title(items[item_id]),
                                     "blocks": len(blocks_of(items[item_id])),
+                                    "code": code,
                                 }
-                                for item_id in pointers
+                                for item_id, code in pointers.items()
                             ],
                             "budget": intent.page_budget,
                         },
@@ -637,7 +660,8 @@ def ledger_for(edition: Edition, items: dict[str, Item]) -> Ledger:
             if index in seen:
                 duplicates.append({"item": item_id, "block": index + 1})
             seen.add(index)
-        pointered = item_id in getattr(edition.intent, "pointered", [])
+        pointered_code = edition.intent.pointered.get(item_id)
+        pointered = pointered_code is not None
         is_ref = item_id in edition.intent.references or pointered
         for index in range(total):
             if index not in seen and not is_ref:
@@ -665,7 +689,7 @@ def ledger_for(edition: Edition, items: dict[str, Item]) -> Ledger:
                 "blocks_printed": len(seen),
                 "blocks_summarised": len(summarised),
                 "summarised_code": (
-                    "paper-budget"
+                    pointered_code
                     if pointered
                     else ("reference-index" if summarised else None)
                 ),

@@ -16,7 +16,7 @@ hand-tuned paper go through one composer, one ledger and one measurement.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from composition_workbench.directions import Item
 from composition_workbench.plan_compose import Intent, intent_for
@@ -43,6 +43,11 @@ class Recipe:
     voice: str = "spread"
     # A ceiling on reading pages. Past it, stories become pointers, not omissions.
     pages: int = 0
+    # An article longer than this is degraded by default: it is held for the briefs list or
+    # the next edition instead of taking reading pages. 6,000 words is three long reads.
+    long_item_words: int = 6000
+    # Pages a single source may take. Empty means no per-source share.
+    source_limits: dict[str, int] = field(default_factory=dict)
 
     def validate(self) -> None:
         if self.pictures not in PICTURE_POLICIES:
@@ -66,6 +71,8 @@ class Recipe:
         intent.briefs = self.briefs
         intent.pictures = self.pictures
         intent.page_budget = self.pages
+        intent.long_item_words = self.long_item_words
+        intent.source_limits = dict(self.source_limits)
         reasons: list[dict] = []
         order = intent.order
         if self.lead_stories > len(order):
