@@ -4,7 +4,7 @@ title: "Add a scoped recipe catalog and source install API"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e327f72add349bb6de72b1d3b8b69e1dc4a55ff1"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: READY_FOR_REVIEW
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-09"
@@ -81,6 +81,9 @@ Done means a user can install a recipe through the API without code, another use
   command: PYTHONPATH=backend:. uv run pytest backend/tests/test_recipes_api_db.py backend/tests/test_fetch_scrape.py backend/tests/test_plugin_web_recipe.py backend/tests/test_plugin_all_events.py backend/tests/test_plugins_sdk.py backend/tests/test_plugins_host.py backend/tests/test_plugins_manifest.py backend/tests/test_ingest_contract.py backend/tests/test_migration_graph.py -q
   result: pass — 86 passed
 - kind: gate_passed
+  command: make verify-fast
+  result: pass — 341 passed, 3 skipped; svelte-check clean
+- kind: gate_passed
   command: make docs-drift
   result: pass — OpenAPI and client clean
 - kind: gate_passed
@@ -100,11 +103,11 @@ Done means a user can install a recipe through the API without code, another use
   evidence: `test_a_duplicate_name_is_refused`
 
 ## Blockers
-- `make verify-fast` reaches 340 passing tests and fails only the two browser-measure tests. The shared Chrome endpoint `127.0.0.1:9333` has another agent's tabs, and `probe.measure` picks the first target, so it measures the wrong page. The failure is environmental, not this change. Rerun after the other agent releases the endpoint.
+- none. The earlier browser-measure failure was Chrome target contention on port 9333; the gate passed once the endpoint was free.
 
 ## Terminal Status
-- **Current state:** BLOCKED on the shared browser endpoint. Code, focused tests, docs drift and docs gate pass.
-- **Next action:** Release port 9333 or run `make verify-fast` when the other agent is idle.
+- **Current state:** READY_FOR_REVIEW. Recipe catalog and install API are complete.
+- **Next action:** Review and merge. The frontend settings card for recipes is a later slice.
 - **PR:** none yet
 - **Merge commit:** none yet
 
