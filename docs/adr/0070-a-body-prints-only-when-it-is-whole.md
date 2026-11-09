@@ -1,6 +1,6 @@
 # ADR-0070: A body prints only when the paper can prove it is the whole post
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-11-09
 - **Deciders:** Dhruv Khatod
 - **Related:** TASK-DK0216; ADR-0043 (the `substack` plugin), ADR-0044
@@ -95,8 +95,9 @@ the paper will print only a body it can prove is whole.**
 - **A broken archive endpoint now empties a paywalled source.** With the default
   settings, the archive is the only proof that a post is free. This is the
   reading the owner chose over ADR-0061's fail-open filter: the failure is
-  recorded, not printed. The snapshot count is the only reader-facing evidence
-  today; surfacing it in the preview is a separate, reader-facing change.
+  recorded, not printed. The preview says it in the reader's words — one line
+  per source, beside the fill reading (`settings/paywall.ts`) — so a section
+  that refused every post does not read as a broken source.
 - `include_paid` without a login now prints nothing extra, so the setting's
   perceivable effect runs through the login. The settings copy says so.
 - The classification is part of the content hash, so the first fetch after this
@@ -112,7 +113,7 @@ the paper will print only a body it can prove is whole.**
   is what the publication serves to everyone, so this is not a paywall leak.
 - A feed whose links the plugin cannot read at all (`/p/<slug>`) yields only
   `unverified` posts, so that source prints nothing until the plugin learns the
-  shape. The frozen count makes it visible; the log already warns.
+  shape. The preview names the count and the source; the log already warns.
 
 ## Alternatives considered
 
@@ -136,5 +137,8 @@ the paper will print only a body it can prove is whole.**
 
 - `plugins/substack/substack/__init__.py` — the writer of the claim
 - `backend/app/composition/paywall.py` — the vocabulary and the predicate
-- `backend/tests/test_paywall.py`, `backend/tests/test_paywall_pipeline.py`
+- `frontend/src/lib/settings/paywall.ts` — the reader's words for a refusal
+- `backend/tests/test_paywall.py`, `backend/tests/test_paywall_pipeline.py`,
+  `backend/tests/test_edition_preview.py`,
+  `frontend/src/lib/settings/paywall.test.ts`
 - ADR-0043, ADR-0044, ADR-0061, ADR-0037

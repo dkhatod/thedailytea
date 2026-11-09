@@ -18,6 +18,7 @@
 import type { Edition } from '../layout/types';
 import type { EditionDetailDto } from '../api/editions';
 import { toEdition } from '../layout/adapt';
+import { heldBackOf, type HeldBack } from './paywall';
 
 /** How long a draft must sit still before it is worth a compose. */
 export const PREVIEW_DELAY_MS = 400;
@@ -94,6 +95,11 @@ export interface PreviewState {
 	 */
 	cutSeen: number;
 	cutWindow: number;
+	/**
+	 * Posts the composer refused because it could not prove the body is whole,
+	 * by source (ADR-0070). Empty when nothing was refused.
+	 */
+	heldBack: HeldBack[];
 	/** How long the last compose took, in milliseconds. */
 	ms: number | null;
 	/** Why the last request failed, or why the drawing is old. */
@@ -179,6 +185,7 @@ export function createPreview(options: PreviewOptions): Preview {
 			pageCeiling: number | null;
 			cutSeen: number;
 			cutWindow: number;
+			heldBack: HeldBack[];
 			ms: number;
 		}
 	>();
@@ -192,6 +199,7 @@ export function createPreview(options: PreviewOptions): Preview {
 		ceilingCuts: 0,
 		cutSeen: 0,
 		cutWindow: 0,
+		heldBack: [],
 		ms: null,
 		message: null
 	};
@@ -223,6 +231,7 @@ export function createPreview(options: PreviewOptions): Preview {
 			ceilingCuts: known.ceilingCuts,
 			cutSeen: known.cutSeen,
 			cutWindow: known.cutWindow,
+			heldBack: known.heldBack,
 			ms: known.ms,
 			message: null
 		});
@@ -272,7 +281,17 @@ export function createPreview(options: PreviewOptions): Preview {
 		const ceilingCuts = typeof detail.ceiling_cuts === 'number' ? detail.ceiling_cuts : 0;
 		const cutSeen = typeof detail.cut_seen_count === 'number' ? detail.cut_seen_count : 0;
 		const cutWindow = typeof detail.cut_window_count === 'number' ? detail.cut_window_count : 0;
-		drawings.set(key, { edition, fill, ceilingCuts, pageCeiling, cutSeen, cutWindow, ms });
+		const heldBack = heldBackOf((answer.detail as { frozen_sources?: unknown }).frozen_sources);
+		drawings.set(key, {
+			edition,
+			fill,
+			ceilingCuts,
+			pageCeiling,
+			cutSeen,
+			cutWindow,
+			heldBack,
+			ms
+		});
 		publish({
 			status: ms > budget ? 'slow' : 'ready',
 			mode,
@@ -283,6 +302,7 @@ export function createPreview(options: PreviewOptions): Preview {
 			ceilingCuts,
 			cutSeen,
 			cutWindow,
+			heldBack,
 			ms,
 			message: null
 		});

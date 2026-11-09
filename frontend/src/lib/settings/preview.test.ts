@@ -200,6 +200,35 @@ describe('the preview policy', () => {
 		]);
 	});
 
+	it('carries what a source held back, and re-shows it with the drawing', async () => {
+		// The counts are the composer's own (ADR-0070); the surface only words them.
+		const { calls, send } = transport();
+		const preview = createPreview({ send, onstate });
+		preview.now(draft(4));
+		calls[0].resolve({
+			ok: true,
+			ms: 100,
+			detail: {
+				...detail(1),
+				frozen_sources: {
+					'margin': {
+						name: 'The Long Margin',
+						paywall: { printable: 2, refused_paid: 1, refused_unverified: 3 }
+					},
+					'harbour': { name: 'Harbour Review', priority: 2 }
+				}
+			} as unknown as EditionDetailDto
+		});
+		await vi.runAllTimersAsync();
+		expect(last().heldBack).toEqual([{ source: 'The Long Margin', paid: 1, unverified: 3 }]);
+
+		// A drawing already made for this draft is shown again without a compose.
+		preview.edit(draft(4));
+		await vi.runAllTimersAsync();
+		expect(calls).toHaveLength(1);
+		expect(last().heldBack).toHaveLength(1);
+	});
+
 	it('counts a quiet section as a drawing, not a failure', async () => {
 		// "0 of 4 pages" is an answer. The pane must show it, not "unavailable".
 		const { calls, send } = transport();

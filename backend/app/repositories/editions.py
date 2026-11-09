@@ -27,8 +27,28 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.composition.itemtime import is_current, parse_event_time
+from app.composition.paywall import Tally, Verdict, classify, verdict
 from app.composition.pipeline import ItemRef
 from app.models import edition_cuts, edition_items, editions, profile_item_seen
+
+
+@dataclass(frozen=True)
+class PoolRead:
+    """The pool, and what the paywall gate refused on the way in.
+
+    `candidates` is the **printable** supply: an item whose stored body is not
+    the whole post is not in it (docs/adr/0070). The gate lives here rather than
+    in a selection step because four passes read the pool independently
+    (`select`, the archive fill, the hand-back, the sketch), and one of them
+    forgetting the rule would print half a story.
+
+    `refused` is the per-source tally the edition freezes into its source
+    snapshot, so a source that went quiet can say why: it held items, and the
+    paper refused them. Keyed by the profile's source alias.
+    """
+
+    candidates: list[PoolCandidate]
+    refused: dict[str, dict[str, int]]
 
 
 @dataclass(frozen=True)
@@ -140,7 +160,7 @@ class EditionReadRepo:
         user_id: uuid.UUID,
         source_ids: list[uuid.UUID],
         now: datetime,
-    ) -> list[PoolCandidate]:
+    ) -> PoolRead:
         """The current candidate pool: the latest version of each item.
 
         An item whose own time axis is well past (an event that happened) is
@@ -149,9 +169,13 @@ class EditionReadRepo:
         (`app.composition.itemtime`, ADR-0037), applied here so no SQL string
         owns a domain constant or a JSON payload's meaning. `now` is the
         composer's injected clock, never `now()`.
+
+        An item whose body the paper cannot prove is whole is not in the pool
+        either, for the same reason: `app.composition.paywall` owns that rule,
+        and this read is the one place it is applied (docs/adr/0070).
         """
         if not source_ids:
-            return []
+            return PoolRead([], {})
         rows = await self._session.execute(
             text(
                 "SELECT DISTINCT ON (i.id)"
@@ -167,10 +191,18 @@ class EditionReadRepo:
             {"p": profile_id, "u": user_id, "ids": source_ids},
         )
         pool: list[PoolCandidate] = []
+        tallies: dict[str, Tally] = {}
         for r in rows.mappings():
             payload = r["payload"] if isinstance(r["payload"], dict) else {}
             event_at = parse_event_time(r["type"], payload)
             if not is_current(r["type"], event_at, now):
+                continue
+            # Only an item that makes a claim is tallied, so a source with no
+            # paywalled type keeps an unchanged snapshot.
+            facts = classify(payload)
+            if facts is not None:
+                tallies.setdefault(r["alias"], Tally()).add(verdict(facts))
+            if verdict(facts) is not Verdict.PRINTABLE:
                 continue
             pool.append(
                 PoolCandidate(
@@ -191,7 +223,8 @@ class EditionReadRepo:
                     payload=payload,
                 )
             )
-        return pool
+        refused = {alias: tally.to_json() for alias, tally in tallies.items() if tally}
+        return PoolRead(pool, refused)
 
     async def load_seen(
         self, *, profile_id: uuid.UUID, user_id: uuid.UUID

@@ -1,9 +1,9 @@
-"""The `substack` plugin skips paid posts (ADR-0043, ADR-0061). No real network.
+"""The `substack` plugin classifies paid posts (ADR-0043, ADR-0061, ADR-0070).
 
 Two requests per fetch: the feed, then Substack's archive endpoint, which says
 each post's `audience`. Both are served by an `httpx.MockTransport` that
-branches on the path. The archive is a filter, never a gate: see
-`test_an_unreadable_archive_keeps_the_feed_as_it_came`.
+branches on the path. The archive is a proof, never a gate: see
+`test_an_unreadable_archive_stores_every_post_unverified`.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import json
 import httpx
 import pytest
 
+from app.composition.paywall import BodyState, PaywallState, Verdict, classify, verdict
 from app.plugins.host import PluginHost
 from app.plugins.sdk import TypedFailure
 from app.services.ingest import HostContext
@@ -72,6 +73,24 @@ def titles(result) -> list[str]:
     return sorted(item["title"] for item in result)
 
 
+def claim(item) -> dict[str, object]:
+    """The classification the plugin stored, as it is on the payload."""
+    return item["payload"]["paywall"]
+
+
+def facts(item):
+    """The claim read the way the pipeline reads it, so the two cannot drift.
+
+    `app.composition.paywall` owns the vocabulary; a plugin that writes a key or
+    a value this parse does not recognise would store a claim nobody can print,
+    and these assertions fail first.
+    """
+    parsed = classify(item["payload"])
+    assert parsed is not None, "a Substack post must carry a classification"
+    assert parsed.readable, f"the pipeline cannot read {claim(item)!r}"
+    return parsed
+
+
 async def test_only_free_posts_are_kept_by_default(substack) -> None:
     web = FakeSubstack(feed(*POSTS, generator="Substack"))
     result = await substack.fetch(web.ctx(), {"url": FEED_URL})
@@ -81,11 +100,16 @@ async def test_only_free_posts_are_kept_by_default(substack) -> None:
     assert web.urls[1] == "https://demo.substack.com/api/v1/archive?sort=new&limit=25"
 
 
-async def test_include_paid_keeps_everything_without_asking_the_archive(substack) -> None:
+async def test_include_paid_keeps_paid_posts_and_asks_the_archive(substack) -> None:
+    """On, the previews are stored; the paper refuses them, not the plugin.
+
+    The archive is still asked: a free post must keep printing, and only the
+    archive can prove which posts are free (docs/adr/0070).
+    """
     web = FakeSubstack(feed(*POSTS, generator="Substack"))
     result = await substack.fetch(web.ctx(), {"url": FEED_URL, "include_paid": True})
     assert titles(result) == ["Founders", "Free post", "Paid post"]
-    assert web.urls == [FEED_URL]
+    assert web.urls[-1].startswith("https://demo.substack.com/api/v1/archive?")
 
 
 async def test_only_free_audience_counts_as_free(substack) -> None:
@@ -94,27 +118,30 @@ async def test_only_free_audience_counts_as_free(substack) -> None:
     assert titles(await substack.fetch(web.ctx(), {"url": FEED_URL})) == ["Free post"]
 
 
-async def test_a_post_the_archive_does_not_list_is_kept(substack) -> None:
-    """Silence proves nothing: the filter removes only what it can prove paid.
+async def test_a_post_the_archive_does_not_list_is_kept_and_marked_unverified(
+    substack,
+) -> None:
+    """Silence proves nothing, so the post is kept and refuses to print.
 
     The archive answers one page of the newest 25 (no `offset`), so a post it
-    does not mention may be old, or may be newer than its snapshot. Keeping it
-    prints what the publication published; dropping it would hide a free post
-    the reader can read (docs/adr/0061).
+    does not mention may be old, or may be newer than its snapshot. The plugin
+    stores what it read and says it could not prove it; the paper refuses it and
+    the edition's source snapshot counts it (docs/adr/0070).
     """
     web = FakeSubstack(feed(*POSTS, ("unlisted", "Unlisted"), generator="Substack"))
-    assert titles(await substack.fetch(web.ctx(), {"url": FEED_URL})) == [
-        "Free post",
-        "Unlisted",
-    ]
+    result = await substack.fetch(web.ctx(), {"url": FEED_URL})
+    assert titles(result) == ["Free post", "Unlisted"]
+    unlisted = next(item for item in result if item["title"] == "Unlisted")
+    assert claim(unlisted) == {"state": "unverified", "body": "unknown", "audience": None}
 
 
-async def test_a_feed_substack_did_not_generate_is_not_filtered(substack) -> None:
+async def test_a_feed_substack_did_not_generate_carries_no_claim(substack) -> None:
     """A publication that left Substack (e.g. for Ghost) has no Substack paywall."""
     web = FakeSubstack(feed(*POSTS, generator="Ghost 6.73"))
     result = await substack.fetch(web.ctx(), {"url": FEED_URL})
     assert titles(result) == ["Founders", "Free post", "Paid post"]
     assert web.urls == [FEED_URL]
+    assert all("paywall" not in item["payload"] for item in result)
 
 
 @pytest.mark.parametrize(
@@ -127,16 +154,19 @@ async def test_a_feed_substack_did_not_generate_is_not_filtered(substack) -> Non
         httpx.Response(200, json={"posts": "not a list"}),
     ],
 )
-async def test_an_unreadable_archive_keeps_the_feed_as_it_came(substack, archive) -> None:
-    """The paid filter is advisory, so losing it removes nothing.
+async def test_an_unreadable_archive_stores_every_post_unverified(substack, archive) -> None:
+    """The paid proof is lost, so the plugin says so and prints nothing itself.
 
     It used to fail the run: five sources fetched perfectly and showed an error
     instead, because a lookup nobody can act on was treated as the source's own
-    failure (docs/adr/0061).
+    failure (docs/adr/0061). It still does not fail the run; now it also does
+    not claim a body is whole (docs/adr/0070).
     """
     web = FakeSubstack(feed(*POSTS, generator="Substack"), archive)
     result = await substack.fetch(web.ctx(), {"url": FEED_URL})
     assert titles(result) == ["Founders", "Free post", "Paid post"]
+    assert {claim(item)["state"] for item in result} == {"unverified"}
+    assert {claim(item)["body"] for item in result} == {"unknown"}
 
 
 async def test_the_archive_is_not_asked_when_it_cannot_change_the_answer(substack) -> None:
@@ -207,6 +237,50 @@ def test_manifest_schema_defaults_paid_posts_off() -> None:
     # Same identity key as RSS, so moving a source between them keeps config_hash.
     assert properties["url"]["readOnly"] is True
     assert schema["required"] == ["url"]
+
+
+# --- What the plugin stores about a paywall (ADR-0070) ----------------------------
+
+
+async def test_a_free_post_is_stored_free_and_whole(substack) -> None:
+    web = FakeSubstack(feed(("free-post", "Free post"), generator="Substack"))
+    result = await substack.fetch(web.ctx(), {"url": FEED_URL})
+    assert isinstance(result, list)
+    assert claim(result[0]) == {"state": "free", "body": "full", "audience": "everyone"}
+    assert facts(result[0]).state is PaywallState.FREE
+    assert facts(result[0]).body is BodyState.FULL
+    assert verdict(facts(result[0])) is Verdict.PRINTABLE
+
+
+async def test_a_paid_preview_is_stored_paid_and_unprintable(substack) -> None:
+    """`include_paid` on without a login keeps the preview; the paper refuses it."""
+    web = FakeSubstack(feed(*POSTS, generator="Substack"))
+    result = await substack.fetch(web.ctx(), {"url": FEED_URL, "include_paid": True})
+    assert isinstance(result, list)
+    by_title = {item["title"]: item for item in result}
+    assert claim(by_title["Paid post"]) == {
+        "state": "paid",
+        "body": "preview",
+        "audience": "only_paid",
+    }
+    assert verdict(facts(by_title["Paid post"])) is Verdict.REFUSED_PAID
+    assert verdict(facts(by_title["Free post"])) is Verdict.PRINTABLE
+
+
+async def test_a_proven_paid_post_is_not_stored_unless_include_paid(substack) -> None:
+    """Default off keeps ADR-0043's promise: the store holds no paid preview."""
+    web = FakeSubstack(feed(*POSTS, generator="Substack"))
+    result = await substack.fetch(web.ctx(), {"url": FEED_URL})
+    assert isinstance(result, list)
+    assert titles(result) == ["Free post"]
+
+
+async def test_a_summary_only_source_still_classifies(substack) -> None:
+    """`full_text` off asks for a summary, not for half a story: no body either way."""
+    web = FakeSubstack(feed(("free-post", "Free post"), generator="Substack"))
+    result = await substack.fetch(web.ctx(), {"url": FEED_URL, "full_text": False})
+    assert isinstance(result, list)
+    assert facts(result[0]).body is BodyState.FULL
 
 
 # --- Signed in: the reader's own login reads paid posts in full (ADR-0044) ---------
@@ -364,6 +438,27 @@ async def test_an_unusable_post_answer_keeps_the_preview(substack, response) -> 
     }
 
 
+async def test_a_signed_in_paid_post_is_stored_paid_and_printable(substack) -> None:
+    """The reader paid for this body, and the body is whole, so the paper prints it."""
+    result = await substack.fetch(SignedInSubstack().ctx(), signed_in())
+    assert isinstance(result, list)
+    by_title = {item["title"]: item for item in result}
+    for title in ("Paid post", "Founders"):
+        assert facts(by_title[title]).state is PaywallState.PAID
+        assert facts(by_title[title]).body is BodyState.FULL
+        assert verdict(facts(by_title[title])) is Verdict.PRINTABLE
+
+
+async def test_a_failed_signed_in_read_stores_a_preview_the_paper_refuses(substack) -> None:
+    """Half a story is not a story: it keeps its preview and loses its print."""
+    web = SignedInSubstack({"paid-post": httpx.Response(500)})
+    result = await substack.fetch(web.ctx(), signed_in())
+    assert isinstance(result, list)
+    by_title = {item["title"]: item for item in result}
+    assert facts(by_title["Paid post"]).body is BodyState.PREVIEW
+    assert verdict(facts(by_title["Paid post"])) is Verdict.REFUSED_PAID
+
+
 async def test_the_login_does_not_follow_a_redirect(substack) -> None:
     """httpx drops a Cookie header on redirect; the other host never sees it."""
     web = SignedInSubstack(
@@ -410,9 +505,7 @@ async def test_the_archive_reads_the_envelope_the_host_sends_now(substack) -> No
     A bare list was the shape before that, and it is still read: neither shape
     may decide whether a source works.
     """
-    archive = httpx.Response(
-        200, json={"posts": [{"slug": "paid-post", "audience": "only_paid"}]}
-    )
+    archive = httpx.Response(200, json={"posts": [{"slug": "paid-post", "audience": "only_paid"}]})
     web = FakeSubstack(feed(("paid-post", "Paid post"), generator="Substack"), archive)
     assert await substack.fetch(web.ctx(), {"url": FEED_URL}) == []
 

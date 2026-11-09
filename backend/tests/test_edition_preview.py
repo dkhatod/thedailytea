@@ -18,6 +18,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 import httpx
 import pytest
@@ -170,6 +171,61 @@ async def test_preview_page_limit_is_a_specific_problem_and_writes_nothing(
     assert response.json()["code"] == "edition_page_limit"
     assert "page limit" in response.json()["detail"]
     assert await _counts(session) == before
+
+
+async def test_a_preview_says_which_posts_the_paper_refused(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The counts the settings surface turns into a sentence (ADR-0070).
+
+    A section that prints nothing because its source's posts could not be proven
+    is the one case the fill line cannot explain by itself, so the preview
+    carries the refusal per source.
+    """
+    user = await make_user(session)
+    profile = await seed_profile(session, user_id=user, layout=LAYOUT)
+    source_id = await seed_source(session, user_id=user, alias="alpha")
+    await link_source(session, user_id=user, profile_id=profile, source_id=source_id, alias="alpha")
+
+    def payload(text: str, paywall: dict[str, object]) -> dict[str, object]:
+        return {
+            "summary": f"Deck of {text}",
+            "body": [{"kind": "paragraph", "text": f"Body of {text}."}],
+            "paywall": paywall,
+        }
+
+    for index, (title, claim) in enumerate(
+        [
+            ("Free post", {"state": "free", "body": "full"}),
+            ("Paid post", {"state": "paid", "body": "preview"}),
+            ("Unproven", {"state": "unverified", "body": "unknown"}),
+        ]
+    ):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=source_id,
+            external_id=f"p{index}",
+            title=title,
+            url=f"https://a.example/p{index}",
+            published_at=NOW - timedelta(hours=index + 1),
+            payload=payload(title.lower(), cast("dict[str, object]", claim)),
+        )
+    await session.commit()
+    await _auth_cookie(client, session, user)
+
+    response = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+
+    assert [item["title"] for item in body["items"]] == ["Free post"]
+    assert body["frozen_sources"]["alpha"]["paywall"] == {
+        "printable": 1,
+        "refused_paid": 1,
+        "refused_unverified": 1,
+    }
 
 
 async def test_a_preview_draws_the_page_the_compose_prints(
