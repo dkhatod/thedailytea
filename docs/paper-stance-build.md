@@ -245,6 +245,19 @@ structural ones (subhead, measure).
 6. **The monolith trap.** The previous engine grew to ~700 lines per module. Split by
    responsibility: profile, stance, sequence, banker, pages, fit, proof.
 
+## Every page serves one beat
+
+Before composing, the sequence assigns each page one of the six beats from
+[`paper-north-star.md`](paper-north-star.md) — invitation, orientation, immersion,
+surprise, rest, return — and records it beside the role:
+
+```json
+{"kind": "page", "code": "beat", "params": {"page": 1, "beat": "invitation"}}
+```
+
+A page that serves no beat is refused before it is composed, not after. This is the
+cheapest guard there is against pages that pass every check and still feel mechanical.
+
 ## Acceptance for the first milestone
 
 One command produces a full edition from real material in the Broadside stance:

@@ -110,20 +110,25 @@ A page names its archetype and the reason it was earned. Seven, and no more for 
 one field, one 86px lead per edition; no two gestures adjacent; a quiet page is the
 default and needs no reason, a loud page must earn one.
 
-## The look, committed
+## The look (superseded numbers — see the north star)
+
+**Status:** this section was a study. Its numbers were too small to read comfortably and
+are superseded by the reading floor in [`docs/paper-north-star.md`](paper-north-star.md):
+**15px body at 1.5, a 10.5px floor for anything a reader reads, 104px display, 52–62
+characters a line.** The direction below still holds; the sizes do not.
 
 Quiet broadsheet, ink-led. Cream stock, one oxblood accent, hairlines, no shadows, no
 cards, no rounded corners. Colour enters once, on the field page.
 
 | step | size | use |
 |---|---|---|
-| display | 86px / .92 | the front page's lead |
+| display | ~~86px~~ → **104px** | the front page's lead |
 | display-m | 62px / 1.0 | a feature opener |
 | h26 | 26px / 1.1 | a reading page's head |
 | h19 | 19px / 1.16 | a second story on a page |
-| body | 13.5px / 1.45 | measure text, ~50 characters a line |
+| body | ~~13.5px~~ → **15px / 1.5** | superseded: the north star sets the reading floor |
 | brief | 12px / 1.45 | index items |
-| caption | 9px | pictures, credits, folios |
+| caption | ~~9px~~ → **10.5px** | the floor, not a target |
 
 Measured, not asserted: a page whose content exceeds the sheet is **recomposed**, not
 clipped. The bench that produced this note enforces that with a browser measurement,

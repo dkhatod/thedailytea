@@ -4,6 +4,12 @@
 **Supersedes:** nothing. **Constrains:** the composition engine that replaces
 `app/composition/` (the legacy solver) — not the reader's views, which stay.
 
+**Read the artistic direction first:** [`docs/paper-north-star.md`](../paper-north-star.md)
+records the promise, the six beats of an edition, the experience principles and the
+creative acceptance criteria. This ADR is the *decision*; the north star is the *feel*.
+Where they disagree on a number, the north star's reading floor wins, and anything marked
+"proposal" below may be challenged.
+
 ## Context
 
 The current engine is honest and complete: every block printed once, every page
@@ -115,9 +121,15 @@ The proof loop already exists and is the contract:
 - **critic** (`experimental/critique.py`): faults with pages and sentences —
   `unled`, `hollow`, `crowded`, `orphaned`, `monotone`, `shouted`, `flat`, `unended`
   — plus earned strengths.
-- **new terms this ADR requires:** `widow`, `even-columns`, `float-drift`,
-  `statless` (a page with no number where the material has one), `banal` (a page
-  whose only device is a heading).
+- **new terms this ADR requires, each defined precisely so they cannot contradict:**
+  - `widow` — a page or a column ends on one word;
+  - `level-columns` — two adjacent columns end within two lines of each other, so the
+    column block reads as a wall. (Staggered ends by 3–6 lines is the goal; the term is
+    named for the defect, not the goal. The earlier name `even-columns` read as praise
+    and is retired.)
+  - `float-drift` — a picture whose top or bottom is not on a baseline;
+  - `statless` — a page with no number where the material states one;
+  - `banal` — a page whose only device is a heading.
 - **goldens:** 4–6 frozen editions (dense, image-heavy, media, sparse, long read,
   one after a quiet week) with their stance, archetype sequence and critic score. A
   change that lowers a golden must say why in a commit or an ADR.
