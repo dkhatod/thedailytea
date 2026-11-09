@@ -150,14 +150,25 @@ standfirsts or figures, no LLM deciding a page, and no change to the reader's mo
 newspaper view, magazine view and the paged reader stay. The reader gains page
 designs to draw; it loses nothing.
 
-## Open questions
+## Decided by the owner, January 2027
 
-- **Block conflicts.** Two blocks demanding the same sheet, or a block whose section
-  runs out of pages: refuse the later block with a reason, or let the earlier one win
-  silently? Recommend: refuse, and name both.
-- **A gallery block's worth.** A photo set can fill a sheet at any density; the
-  composer needs a rule for how many pictures a page may print before it becomes a
-  contact sheet. Recommend: three to six, and one picture must be twice the others.
-- **The teaser.** "Briefs as a teaser for something later" needs a stated promise the
-  paper keeps: a teaser on the front must be followed by the item inside, or the
-  edition records that it was cut.
+- **Block conflicts.** Two blocks demanding the same sheet: **refuse the later block
+  and name both.** The page records `{kind: block, code: block-conflict, params: {kept,
+  refused, why}}`. A reader is told which block printed and which did not, rather than
+  losing one silently.
+- **A gallery's density.** **Three to six pictures on a page, and one of them at twice
+  the size of the others.** A page of equal thumbnails is a contact sheet, not a layout:
+  the large picture is the page's argument and the small ones are its evidence.
+- **The teaser.** A front-page teaser is **not** an edition-level promise the composer
+  must keep. Whether the teaser is followed by the item, and whether a cut is recorded,
+  belongs to curation — rankers, selection and the section's allowances decide what the
+  paper can carry — and the reading of a teaser stays adjustable. The composer's duty is
+  narrower and checkable: a teaser names an item that exists in the edition **or**
+  records `{kind: page, code: teaser-cut, params: {item, why}}`. It never invents a
+  promise the paper cannot print.
+
+## Still open
+
+- **Where a page's gesture budget is stored.** With the edition (frozen, archived) or
+  with the voice (recomputed per edition)? Recommend: with the edition, because an
+  archived paper must keep its one loud page.
