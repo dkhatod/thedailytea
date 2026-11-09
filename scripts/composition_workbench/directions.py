@@ -429,13 +429,13 @@ GRID_CSS = """
            font-weight:700; max-width:15ch; }
 .g-title.small { font-size:30px; }
 .g-stand { font-size:13.6px; line-height:1.42; margin-top:12px; max-width:56ch; color:#2b2b2b; }
-.g-cols { display:grid; gap:16px; margin-top:16px; }
-.g-cols.three { grid-template-columns: repeat(3, 1fr); }
-.g-cols.two { grid-template-columns: repeat(2, 1fr); }
+.g-cols { margin-top:16px; column-gap:16px; }
+.g-cols.three { column-count:3; }
+.g-cols.two { column-count:2; }
 .g-cols p { font-family: "source-serif-4", "Iowan Old Style", Georgia, serif;
             font-size:12.2px; line-height:1.5; text-align:left; color:#1b1b1b; }
 .g-plate { margin:18px 0 4px; }
-.g-plate img { width:100%; height:250px; object-fit:cover; display:block; }
+.g-plate img { width:100%; height:auto; display:block; }
 .g-plate figcaption { font-size:8.8px; letter-spacing:.1em; text-transform:uppercase;
                       margin-top:5px; color:#444; }
 .g-dept { display:flex; justify-content:space-between; font-size:8px; letter-spacing:.22em;
@@ -454,7 +454,7 @@ GRID_CSS = """
 .g-note span { font-size:8px; letter-spacing:.18em; text-transform:uppercase; }
 .g-note p { font-size:9.5px; line-height:1.5; margin-top:6px; }
 .g-pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0 6px; }
-.g-pair img { width:100%; height:300px; object-fit:cover; display:block; }
+.g-pair img { width:100%; height:auto; display:block; }
 .g-foot { position:absolute; left:34px; right:34px; bottom:16px; display:flex;
           justify-content:space-between; font-size:8px; letter-spacing:.18em;
           text-transform:uppercase; border-top:1px solid #111; padding-top:6px; }
@@ -485,7 +485,7 @@ PAGEONE_CSS = """
 .p-quote { font-size:25px; line-height:1.22; text-align:center; font-style:italic;
            margin:8px auto 26px; width:84%; color:#2a2119; }
 .p-strip { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:20px; }
-.p-strip img { width:100%; height:230px; object-fit:cover; display:block; }
+.p-strip img { width:100%; height:auto; display:block; }
 .p-close { position:absolute; left:96px; bottom:56px; font: 400 9px/1 ui-sans-serif;
            letter-spacing:.24em; text-transform:uppercase; color:#6c5f50; }
 .p-foot { position:absolute; left:96px; right:52px; bottom:22px; display:flex;
@@ -516,19 +516,19 @@ BULLETIN_CSS = """
 .b-cols p { font-family: "source-serif-4", "Iowan Old Style", Georgia, serif;
             font-size:11.8px; line-height:1.55; text-align:left; margin-bottom:9px; }
 .b-slab { margin:14px 0 0; }
-.b-slab img { width:100%; height:230px; object-fit:cover; display:block; }
+.b-slab img { width:100%; height:auto; display:block; }
 .b-rule { height:8px; background:#101010; margin-bottom:12px; }
 .b-close { margin-top:16px; border-top:2px solid #101010; padding-top:5px; font-size:9px;
            letter-spacing:.22em; text-transform:uppercase; }
 .b-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0 14px; }
 .b-grid figure { margin:0; }
-.b-grid img { width:100%; height:210px; object-fit:cover; display:block; }
+.b-grid img { width:100%; height:auto; display:block; }
 .b-grid figcaption { font-size:8px; letter-spacing:.2em; text-transform:uppercase;
                      padding-top:3px; }
 .b-panel { border:2px solid #101010; padding:9px 10px; margin:10px 0 14px; }
 .b-tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
 .b-tiles figure { margin:0; }
-.b-tiles img { width:100%; height:120px; object-fit:cover; display:block; }
+.b-tiles img { width:100%; height:auto; display:block; }
 .b-tiles figcaption { font-size:8px; letter-spacing:.16em; }
 """
 

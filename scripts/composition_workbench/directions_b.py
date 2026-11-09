@@ -130,8 +130,12 @@ def longlook(picked: dict[str, Item]) -> Screens:
 
 
 def photoessay(picked: dict[str, Item]) -> Screens:
-    """A picture owns half the sheet; the text runs two columns at 14 px beneath."""
-    long, sparse, rich = picked["longest"], picked["sparse"], picked["rich"]
+    """A picture owns half the sheet; the text runs two columns at 14 px beneath.
+
+    It leads with the story that carries the most pictures, not the longest one: the
+    direction is an argument about pictures, so the material that proves it opens the set.
+    """
+    long, sparse, rich = picked["rich"], picked["sparse"], picked["longest"]
 
     def text(texts: list[str], *, columns: int = 2) -> str:
         return (
@@ -198,8 +202,12 @@ def photoessay(picked: dict[str, Item]) -> Screens:
 
 
 def board(picked: dict[str, Item]) -> Screens:
-    """Two columns at 14 px under a grotesque headline, colour bars, boxed briefs."""
-    long, sparse, rich = picked["longest"], picked["sparse"], picked["rich"]
+    """Two columns at 14 px under a grotesque headline, colour bars, boxed briefs.
+
+    It leads with the picture story and gives a whole page to briefs: a paper that is loud
+    on every sheet is a dashboard, so one page in four is short entries only.
+    """
+    long, sparse, rich = picked["rich"], picked["longest"], picked["sparse"]
 
     def text(texts: list[str], *, drop: bool = False) -> str:
         return (
@@ -243,10 +251,17 @@ def board(picked: dict[str, Item]) -> Screens:
         section="Reading",
     )
     sparse_sheet = sheet(
-        f'<h1 class="bd-title small">{_esc(sparse.title)}</h1>'
-        + text(_paragraphs(sparse, 7)),
+        '<p class="bd-label">Briefly</p>'
+        f'<p class="bd-brief"><b>{_esc(sparse.title)}</b> — '
+        f'{_esc((_paragraphs(sparse, 1) or [""])[0][:220])}…</p>'
+        f'<p class="bd-brief"><b>{_esc(long.title)}</b> — '
+        f'{_esc((_paragraphs(long, 1) or [""])[0][:220])}…</p>'
+        f'<p class="bd-brief"><b>{_esc(rich.title)}</b> — '
+        f'{_esc((_paragraphs(rich, 1) or [""])[0][:220])}…</p>'
+        '<p class="bd-label">One line</p>'
+        f'<p class="bd-brief">{_esc((_paragraphs(picked["longest"], 1) or [""])[0][:160])}…</p>',
         folio="B1",
-        label="Sparse, text only",
+        label="Briefs board",
         section="Briefly",
     )
     rich_sheet = sheet(
@@ -282,17 +297,20 @@ ABOUT = {
     "longlook": (
         "Quiet newspaper",
         "Can a paper hold a reader for a page without a picture doing the work?",
-        "15 px/1.55, one measure of ~62 characters, margins 96 px",
+        "15 px/1.55, one measure of ~62 characters, margins 96 px; leads with the "
+        "longest read",
     ),
     "photoessay": (
         "Picture as subject",
         "Is a picture allowed to be the page's subject, not its decoration?",
-        "14 px/1.5, two columns, a half-sheet picture, captions in the margin",
+        "14 px/1.5, two columns, a half-sheet picture, captions in the margin; leads "
+        "with the most-pictured story",
     ),
     "board": (
         "Legible and loud",
         "Can a newspaper be loud without becoming a dashboard?",
-        "14 px/1.5, two columns, 46 px grotesque, colour section bars, boxed briefs",
+        "14 px/1.5, two columns, 46 px grotesque, colour section bars, boxed briefs; "
+        "leads with the picture story and gives one page to briefs",
     ),
 }
 
@@ -320,7 +338,7 @@ h1,h2,h3,p,figure,blockquote { margin:0; }
 .ll-measure p { font-size:15px; line-height:1.55; text-align:justify; margin-bottom:12px; }
 .ll-measure p.drop::first-letter { float:left; font-size:66px; line-height:.76; padding-right:8px; }
 .ll-figure { margin:22px 0 0; }
-.ll-figure img { width:100%; height:300px; object-fit:cover; display:block; }
+.ll-figure img { width:100%; height:auto; display:block; }
 .ll-figure figcaption { font: 400 9.5px/1.4 ui-sans-serif; letter-spacing:.14em;
                         text-transform:uppercase; color:#7a6c58; margin-top:6px; }
 .ll-note { position:absolute; left:96px; right:96px; bottom:70px; border-top:1px solid #1b1712;
@@ -335,8 +353,8 @@ h1,h2,h3,p,figure,blockquote { margin:0; }
 .sheet.photoessay { background:#f4f1ea; color:#171512; padding: 0 0 52px;
                     font-family:"source-serif-4", "Iowan Old Style", Georgia, serif; }
 .pe-main { padding: 0 44px; }
-.pe-hero { margin:0 -44px; position:relative; }
-.pe-hero img { width:100%; height:490px; object-fit:cover; display:block; }
+.pe-hero { margin:0 -44px; position:relative; max-height:none; }
+.pe-hero img { width:100%; height:auto; display:block; }
 .pe-cap { position:absolute; left:44px; bottom:12px; color:#fff;
           font: 400 9px/1.4 ui-sans-serif; letter-spacing:.18em; text-transform:uppercase;
           text-shadow:0 1px 3px rgba(0,0,0,.6); }
@@ -348,9 +366,9 @@ h1,h2,h3,p,figure,blockquote { margin:0; }
 .pe-cols.c2 { column-count:2; }
 .pe-cols p { font-size:14px; line-height:1.5; text-align:justify; margin-bottom:10px; }
 .pe-band { margin:14px -44px 18px; }
-.pe-band img { width:100%; height:210px; object-fit:cover; display:block; }
+.pe-band img { width:100%; height:auto; display:block; }
 .pe-pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
-.pe-pair img { width:100%; height:300px; object-fit:cover; display:block; }
+.pe-pair img { width:100%; height:auto; display:block; }
 .pe-note { margin-top:18px; font: 400 9.5px/1.5 ui-sans-serif; letter-spacing:.16em;
            text-transform:uppercase; color:#7a6c58; border-top:1px solid #171512; padding-top:8px; }
 .pe-foot { position:absolute; left:44px; right:44px; bottom:18px; display:flex;
@@ -378,7 +396,7 @@ h1,h2,h3,p,figure,blockquote { margin:0; }
 .bd-briefs { margin-top:6px; }
 .bd-brief { font-size:12.5px; line-height:1.5; margin-bottom:8px; }
 .bd-slabs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 -30px 16px; }
-.bd-slabs img { width:100%; height:260px; object-fit:cover; display:block; }
+.bd-slabs img { width:100%; height:auto; display:block; }
 """
 
 
