@@ -4,7 +4,7 @@ title: "Build the recipe box catalog UI"
 owner: "Dhruv Khatod"
 branch: ""
 base: "3706eda98f21472a1e140a73a6bba58cc6f2eec5"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-09"
@@ -121,26 +121,50 @@ flow.
 ## Claims
 <!-- Structured, verifiable assertions. Fill in at terminal status.
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
-- kind: command_ran
+- kind: gate_passed
   command: make verify-fast
-  result: pass
-- kind: file_exists
-  path: backend/app/plugins/rss.py
+  result: pass — 1255 passed, 6 skipped; workbench 341 passed, 3 skipped; svelte-check clean
+- kind: gate_passed
+  command: make verify-docs
+  result: pass — seam gate, scrub, 109 harness tests
+- kind: gate_passed
+  command: make docs-drift
+  result: pass — OpenAPI and generated client clean
+- kind: command_ran
+  command: uv run pytest backend/tests/test_recipe_preview.py backend/tests/test_recipes_api_db.py -q
+  result: pass — 13 passed
+- kind: command_ran
+  command: npm run check
+  result: pass — 0 errors, 0 warnings
+- kind: command_ran
+  command: npm run test:unit -- --run
+  result: pass — 1206 passed
+- kind: command_ran
+  command: npm run test:e2e:smoke
+  result: pass — 10 passed
 - kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  criterion: A reader can list, create, edit, preview, install and delete a saved recipe without leaving the page.
+  evidence: Playwright flows against the dev app: save, rename, JSON save, install, delete, validation recovery; preview read three Hacker News stories on desktop and mobile; empty/no-item/error states captured.
+- kind: command_ran
+  command: make verify-full
+  result: blocked — 2 slow tests unrelated to this diff fail on the base: test_job_queue partial-index plan and test_pool_batch event-time append. The gate stops before Vitest/Playwright, which were run separately and pass.
 
 ## Blockers
-- none
+- `make verify-full` is blocked on the two pre-existing slow tests above; neither touches recipes, preview or the frontend path.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** Code complete and ready for review. Fast, docs and smoke gates pass; full gate blocked on unrelated slow tests.
+- **Next action:** Review the recipe box on desktop and mobile, and rerun `make verify-full` after the two slow tests are repaired.
+- **PR:** none
+- **Merge commit:** none
 
 ## Verification
 
 ``` bash
 make verify-fast
+make verify-docs
+make docs-drift
+uv run pytest backend/tests/test_recipe_preview.py backend/tests/test_recipes_api_db.py -q
+cd frontend && npm run check && npm run test:unit -- --run && npm run test:e2e:smoke
 ```
+
