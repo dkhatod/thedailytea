@@ -14,8 +14,8 @@ promise something a fetch would not read.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from app.plugins.sdk import ScrapeField
@@ -28,7 +28,19 @@ Reason = dict[str, Any]
 
 # A block inside these is chrome: a menu is not a story, however often it repeats.
 CHROME_TAGS = frozenset(
-    {"script", "style", "noscript", "template", "svg", "iframe", "nav", "footer", "aside", "form"}
+    {
+        "script",
+        "style",
+        "noscript",
+        "template",
+        "svg",
+        "iframe",
+        "nav",
+        "header",
+        "footer",
+        "aside",
+        "form",
+    }
 )
 # An item is a container. These hold text, a link or an icon, never a story.
 LEAF_TAGS = frozenset(
@@ -72,6 +84,11 @@ STATE_CLASSES = frozenset(
     }
 )
 CLASS_TOKEN = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$")
+# CSS modules and Tailwind's JIT write names such as `q0eggf4`: a letter, a digit,
+# a letter. They change on the next deploy, so a selector built on one is fragile.
+GENERATED_CLASS = re.compile(r"[A-Za-z]\d[A-Za-z]")
+# How many members of a group are measured before it is scored.
+SAMPLED_MEMBERS = 8
 HEADLINE_TAGS = frozenset({"h1", "h2", "h3", "h4"})
 # A block shorter than this is a label, a caption or a menu entry.
 MIN_BLOCK_TEXT = 24
@@ -82,8 +99,12 @@ MEASURED_GROUPS = 24
 SAMPLE_CHARS = 88
 # A block with this much text is content even when it carries no headline of its own.
 SUBSTANTIAL_TEXT = 120
+# A paragraph is prose. Below this, a block without a headline is a list of labels.
+LONG_BLOCK_TEXT = 300
 # A suggestion that reads one story in twelve is noise, not a suggestion.
 MIN_PICK_MATCHES = 2
+# Above this, a block that does not carry a headline each is a wrapper or a menu.
+MAX_LOOSE_LINKS = 6
 # Some elements are named for the thing. `article` is the strongest signal a page
 # can give, and a wrapper that merely contains one should not outrank it.
 TAG_BIAS = {"article": 1.35, "li": 1.1, "section": 1.05}
@@ -104,6 +125,8 @@ class ItemCandidate:
     selector: str
     count: int
     sample: str
+    #: True when the selector leans on a class name the site generates.
+    fragile: bool
     reason: Reason
 
 
@@ -118,11 +141,17 @@ class FieldPick:
     sample: str
     matched: int
     sampled: int
+    #: True when the selector leans on a class name the site generates.
+    fragile: bool
     reason: Reason
 
 
 def _tag_of(node: Selector) -> str:
     return node.tag.lower() if isinstance(node.tag, str) else ""
+
+
+def _fragile(selector: str) -> bool:
+    return any(GENERATED_CLASS.search(token) for token in selector.split(".")[1:])
 
 
 def _class_tokens(attrib: Mapping[str, object]) -> list[str]:
@@ -228,6 +257,15 @@ def _headline_factor(headlines: int) -> float:
     return 0.2
 
 
+def _reads_as_a_story(average_text: float, anchors: float) -> bool:
+    """Without a headline each, a block still has to read like prose.
+
+    A story list shows a long headline, a date, a picture, or a paragraph. A menu
+    shows short labels, and a tag cloud shows words. This is the line between them.
+    """
+    return anchors >= HEADLINE_LINK_CHARS or average_text >= LONG_BLOCK_TEXT
+
+
 def _anchor_factor(chars: float) -> float:
     """A menu label is short. A headline is a sentence."""
     if chars >= HEADLINE_LINK_CHARS:
@@ -258,7 +296,7 @@ def item_candidates(document: Selector, *, limit: int = 6) -> list[ItemCandidate
     for selector, members in biggest:
         if len(members) < MIN_REPEAT:
             continue
-        head = members[:4]
+        head = members[:SAMPLED_MEMBERS]
         measured = [_metrics(node) for node in head]
         average_text = sum(m.text_chars for m in measured) / len(head)
         if average_text < MIN_BLOCK_TEXT:
@@ -266,15 +304,14 @@ def item_candidates(document: Selector, *, limit: int = 6) -> list[ItemCandidate
         links = sum(m.links for m in measured) / len(head)
         headlines = sum(m.headlines for m in measured) / len(head)
         anchors = sum(m.longest_anchor for m in measured) / len(head)
-        # No headline, no long anchor and little text means a menu, a tag cloud
-        # or a footer. A blurb list carries its headline inside the link.
-        if (
-            round(headlines) == 0
-            and anchors < HEADLINE_LINK_CHARS / 2
-            and average_text < SUBSTANTIAL_TEXT
+        with_one_headline = sum(1 for m in measured if m.headlines == 1) / len(head)
+        # A story block holds one headline each, or carries its headline inside
+        # the link. A wrapper around many stories links everywhere and reads as a
+        # list of lists; a menu is labels, so it has almost no text of its own.
+        if with_one_headline < 0.5 and (
+            links > MAX_LOOSE_LINKS or not _reads_as_a_story(average_text, anchors)
         ):
             continue
-        # Two or more headlines means a container of stories, or the page itself.
         if round(headlines) >= 2:
             continue
         score = (
@@ -307,6 +344,7 @@ def item_candidates(document: Selector, *, limit: int = 6) -> list[ItemCandidate
                 selector=selector,
                 count=len(members),
                 sample=sample,
+                fragile=_fragile(selector),
                 reason={
                     "code": "repeated_blocks",
                     "params": {
@@ -393,6 +431,10 @@ def _selector_attempts(node: Selector, tag: str) -> list[str]:
     # The bare tag comes before any parent chain: `p` reads better than
     # `div.entry > p`, and the value check below proves it lands on the element.
     attempts.append(tag)
+    # When the tag is ambiguous, its own class is the next shortest handle.
+    tokens = _class_tokens(node.attrib)
+    if tokens:
+        attempts.append(f"{tag}.{tokens[0]}")
     parent_tokens = _class_tokens(parent.attrib) if parent is not None else []
     if parent_tokens:
         attempts.append(f"{parent_tag}.{parent_tokens[0]} > {tag}")
@@ -485,6 +527,7 @@ def field_picks(
                 sample=samples[identity],
                 matched=matched,
                 sampled=len(sample),
+                fragile=_fragile(selector),
                 reason={
                     "code": "role_match",
                     "params": {

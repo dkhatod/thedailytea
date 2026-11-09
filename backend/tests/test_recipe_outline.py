@@ -140,5 +140,36 @@ def test_a_page_with_no_repeats_offers_nothing() -> None:
     assert item_candidates(document) == []
 
 
+def test_a_menu_of_labels_is_never_offered_as_a_story_list() -> None:
+    """The Verge genie menu: 29 items, a label each, no headline, no paragraph."""
+    labels = "".join(
+        f'<li class="q0eggf4"><a href="/{index}">Section {index}</a></li>' for index in range(29)
+    )
+    document = read_document(
+        f'<html><body><div class="body"><ul class="menu">{labels}</ul></div></body></html>',
+        url="https://example.com/",
+    )
+    assert item_candidates(document) == []
+
+
+def test_a_selector_built_on_a_generated_class_says_it_is_fragile() -> None:
+    """The Verge names its blocks `q0eggf4`; the next deploy renames them."""
+    cards = "".join(
+        '<div class="card"><h2>A headline long enough to read, number '
+        f'{index}</h2><a href="/story-{index}">Read</a>'
+        '<span class="tag">Analysis</span>'
+        '<span class="byline-q1abc2">Ada Lovelace</span></div>'
+        for index in range(5)
+    )
+    document = read_document(
+        f'<html><body><main class="q0eggf4">{cards}</main></body></html>',
+        url="https://example.com/",
+    )
+    picks = field_picks(document, "div.card")
+    assert picks["author"][0].fragile is True
+    assert picks["title"][0].fragile is False
+    assert picks["author"][0].sample == "Ada Lovelace"
+
+
 def test_an_unusable_recipe_is_a_typed_failure() -> None:
     assert isinstance(recipe_from_config({"url": "not a url"}), TypedFailure)

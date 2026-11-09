@@ -639,6 +639,28 @@ function send(res, status, body) {
 
 // Per-session state keeps profile browser cases independent of archive/home.
 const accounts = new Map();
+let inspections = 0;
+let probes = 0;
+const RECIPES = [
+	{
+		id: '11111111-1111-4111-8111-111111111111',
+		name: 'The Harbour Times',
+		recipe: {
+			url: 'https://example.com/news',
+			items: 'article',
+			mode: 'http',
+			limit: 50,
+			fields: {
+				title: { selector: 'h2 a' },
+				url: { selector: 'h2 a', attr: 'href' },
+				body: { selector: 'p', html: true, required: false },
+				author: { selector: '.byline', required: false }
+			}
+		},
+		created_at: new Date(0).toISOString(),
+		updated_at: new Date(0).toISOString()
+	}
+];
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
 	if (url.pathname === '/healthz') return send(res, 200, { status: 'ok' });
@@ -922,6 +944,152 @@ const server = http.createServer(async (req, res) => {
 		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
 		{ alias: 'doomberg', name: 'Doomberg', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
 	]);
+	// --- the recipe box: one page, read once, asked many times (ADR-0069) ---
+	if (url.pathname === '/v1/recipes' && req.method === 'GET') return send(res, 200, RECIPES);
+	if (url.pathname === '/v1/recipes/inspect' && req.method === 'POST') {
+		inspections += 1;
+		return send(res, 200, {
+			token: 'tab-e2e',
+			live: true,
+			page_url: 'https://example.com/news',
+			status: 200,
+			mode: 'http',
+			fetched_at: new Date(0).toISOString(),
+			elapsed_ms: 18,
+			bytes: 24_000,
+			items: [
+				{
+					selector: 'article',
+					count: 12,
+					sample: 'The council votes on the harbour plan',
+					fragile: false,
+					reason: {
+						code: 'repeated_blocks',
+						params: { count: 12, with_links: 12, with_headline: 12, sampled: 8, text_chars: 140 }
+					}
+				},
+				{
+					selector: 'li.headline',
+					count: 4,
+					sample: 'Letters to the editor',
+					fragile: false,
+					reason: {
+						code: 'repeated_blocks',
+						params: { count: 4, with_links: 4, with_headline: 0, sampled: 4, text_chars: 60 }
+					}
+				}
+			]
+		});
+	}
+	if (url.pathname === '/v1/recipes/probe' && req.method === 'POST') {
+		probes += 1;
+		const body = await readJson(req);
+		const recipe = body?.recipe ?? {};
+		// The stand-in answers like a page would: the right selectors read twelve
+		// stories, anything else reads none. No selector engine needed to prove
+		// that the surface shows what the API said.
+		const reads = recipe.items === 'article' && recipe.fields?.title?.selector === 'h2 a';
+		return send(res, 200, {
+			token: body?.token ?? 'tab-e2e',
+			page_url: 'https://example.com/news',
+			status: 200,
+			mode: 'http',
+			fetched_at: new Date(0).toISOString(),
+			elapsed_ms: 2,
+			item_count: reads ? 3 : 0,
+			page_item_count: reads ? 12 : 0,
+			items: reads
+				? [0, 1, 2].map((index) => ({
+						title: `Harbour plan, story ${index + 1}`,
+						url: `https://example.com/story-${index + 1}`,
+						body_text: 'The council met on Tuesday and voted seven to four.',
+						summary: '',
+						author: 'Ada Lovelace',
+						published_at: '2026-11-09',
+						image: '',
+						found: { title: true, url: true, body: true, author: true }
+					}))
+				: [],
+			fields: reads ? ['title', 'url', 'body', 'author'] : [],
+			field_status: reads
+				? {
+						title: { matched: 12, total: 12 },
+						url: { matched: 12, total: 12 },
+						body: { matched: 11, total: 12 },
+						author: { matched: 12, total: 12 }
+					}
+				: { title: { matched: 0, total: 0 }, url: { matched: 0, total: 0 } },
+			outline: body?.outline
+				? {
+						items: [
+							{
+								selector: 'article',
+								count: 12,
+								sample: 'The council votes on the harbour plan',
+								fragile: false,
+								reason: {
+									code: 'repeated_blocks',
+									params: { count: 12, with_links: 12, with_headline: 12, sampled: 8, text_chars: 140 }
+								}
+							},
+							{
+								selector: 'li.headline',
+								count: 4,
+								sample: 'Letters to the editor',
+								fragile: false,
+								reason: {
+									code: 'repeated_blocks',
+									params: { count: 4, with_links: 4, with_headline: 0, sampled: 4, text_chars: 60 }
+								}
+							}
+						],
+						fields: {
+							title: [
+								{
+									key: 'title',
+									selector: 'h2 a',
+									attr: null,
+									html: false,
+									sample: 'The council votes on the harbour plan',
+									fragile: false,
+									matched: 12,
+									sampled: 12,
+									reason: { code: 'role_match', params: { tag: 'a', matched: 12, sampled: 12 } }
+								},
+								{
+									key: 'title',
+									selector: 'h2',
+									attr: null,
+									html: false,
+									sample: 'The council votes on the harbour plan',
+									fragile: false,
+									matched: 12,
+									sampled: 12,
+									reason: { code: 'role_match', params: { tag: 'h2', matched: 12, sampled: 12 } }
+								}
+							],
+							url: [
+								{
+									key: 'url',
+									selector: 'h2 a',
+									attr: 'href',
+									html: false,
+									sample: 'https://example.com/harbour',
+									fragile: false,
+									matched: 12,
+									sampled: 12,
+									reason: { code: 'role_match', params: { tag: 'a', matched: 12, sampled: 12 } }
+								}
+							]
+						}
+					}
+				: null
+		});
+	}
+	// The recipe page counts its own reads, so a browser case can prove that a
+	// keystroke never fetched the page again.
+	if (url.pathname === '/__recipe-calls') return send(res, 200, { inspections, probes });
+
 	if (url.pathname === '/v1/plugins') return send(res, 200, [
 		{
 			id: 'all_events',

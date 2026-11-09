@@ -319,3 +319,97 @@ export function fieldSummary(recipe: Recipe | null | undefined): string {
 export function issueFor(issues: RecipeIssue[], field: string): string | undefined {
 	return issues.find((issue) => issue.field === field)?.message;
 }
+
+/* --- The live desk (ADR-0069) -----------------------------------------------
+ * A page is read once and then asked questions. These are the shapes the two
+ * API routes answer with, and the words a surface uses to explain a suggestion.
+ */
+
+export interface SuggestionReason {
+	code: 'repeated_blocks' | 'role_match';
+	params: Record<string, number | string>;
+}
+
+/** A block on the page that repeats. */
+export interface ItemCandidate {
+	selector: string;
+	count: number;
+	sample: string;
+	/** The selector leans on a class name the site generates; it may change. */
+	fragile: boolean;
+	reason: SuggestionReason;
+}
+
+/** One guess at where a field lives inside the repeated block. */
+export interface FieldPick {
+	key: string;
+	selector: string;
+	attr: string | null;
+	html: boolean;
+	sample: string;
+	matched: number;
+	sampled: number;
+	/** The selector leans on a class name the site generates; it may change. */
+	fragile: boolean;
+	reason: SuggestionReason;
+}
+
+export interface PageOutline {
+	items: ItemCandidate[];
+	fields: Record<string, FieldPick[]>;
+}
+
+export interface FieldStatus {
+	matched: number;
+	total: number;
+}
+
+/** The answer to "what is on this page". */
+export interface InspectedPage {
+	token: string | null;
+	live: boolean;
+	page_url: string;
+	status: number;
+	mode: 'http' | 'render';
+	fetched_at: string;
+	elapsed_ms: number;
+	bytes: number;
+	items: ItemCandidate[];
+}
+
+/** The answer to "what does this recipe read on this page". */
+export interface ProbedPage extends RecipePreview {
+	token: string;
+	page_item_count: number;
+	field_status: Record<string, FieldStatus>;
+	outline: PageOutline | null;
+}
+
+/** Why a block or a pick is offered, in a reader's words. */
+export function reasonLine(reason: SuggestionReason): string {
+	if (reason.code === 'repeated_blocks') {
+		const count = Number(reason.params.count ?? 0);
+		const chars = Number(reason.params.text_chars ?? 0);
+		return `${count} ${count === 1 ? 'block' : 'blocks'}, about ${chars} characters each`;
+	}
+	const matched = Number(reason.params.matched ?? 0);
+	const sampled = Number(reason.params.sampled ?? 0);
+	return `reads ${matched} of ${sampled}`;
+}
+
+/** The failure a read or a probe reports, as one line a reader can act on. */
+export function pageFailure(detail: string | null): string {
+	const text = detail ?? '';
+	if (text.includes('parse_error')) {
+		return 'One selector is not valid CSS. The last field you changed is the likely one.';
+	}
+	if (text.includes('auth_required')) {
+		return 'That page answered a wall. Try reading it as a rendered page.';
+	}
+	if (text.includes('not_found')) return 'That address answered “not found”.';
+	if (text.includes('rate_limited')) return 'The site is refusing for now. Try again shortly.';
+	if (text.includes('unreachable')) return 'The site did not answer. Check the address.';
+	if (text.includes('refused')) return 'The site reached us and refused the request.';
+	if (text.includes('render failed')) return 'The browser could not read that page.';
+	return 'The page could not be read. Check the address and the item selector.';
+}

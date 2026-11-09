@@ -1550,6 +1550,8 @@ export interface components {
             matched: number;
             /** Sampled */
             sampled: number;
+            /** Fragile */
+            fragile: boolean;
             /** Reason */
             reason: {
                 [key: string]: unknown;
@@ -1644,6 +1646,8 @@ export interface components {
             count: number;
             /** Sample */
             sample: string;
+            /** Fragile */
+            fragile: boolean;
             /** Reason */
             reason: {
                 [key: string]: unknown;

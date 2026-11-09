@@ -95,6 +95,8 @@ class ItemCandidateOut(BaseModel):
     selector: str
     count: int
     sample: str
+    #: True when the selector leans on a class name the site generates.
+    fragile: bool
     reason: dict[str, Any]
 
 
@@ -131,6 +133,8 @@ class FieldPickOut(BaseModel):
     sample: str
     matched: int
     sampled: int
+    #: True when the selector leans on a class name the site generates.
+    fragile: bool
     reason: dict[str, Any]
 
 

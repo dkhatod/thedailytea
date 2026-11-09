@@ -1,42 +1,27 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import type {
-		Recipe,
-		RecipeConfig,
-		RecipeDraft,
-		RecipeIssue,
-		RecipePreview
-	} from './recipe';
-	import {
-		RECIPE_FIELDS,
-		configFromDraft,
-		configOf,
-		hostOf,
-		hostOfUrl,
-		issueFor,
-		recipeText
-	} from './recipe';
+	import type { Recipe, RecipeDraft, RecipeIssue } from './recipe';
+	import { RECIPE_FIELDS, hostOf, issueFor, recipeText } from './recipe';
+	import type { RecipeDesk } from './live.svelte';
 
 	let {
 		recipe = null,
 		draft = null,
 		issues = [],
-		preview = null,
-		previewError = null,
 		notice = null,
-		isNew = false
+		isNew = false,
+		desk
 	}: {
 		recipe?: Recipe | null;
 		draft?: RecipeDraft | null;
 		issues?: RecipeIssue[];
-		preview?: RecipePreview | null;
-		previewError?: string | null;
 		notice?: string | null;
 		isNew?: boolean;
+		desk: RecipeDesk;
 	} = $props();
 
-	const initial = $derived<RecipeConfig>(draft ? configFromDraft(draft) : configOf(recipe));
+	const config = $derived(desk.config);
 	// svelte-ignore state_referenced_locally
 	let recipeName = $state(draft?.name ?? recipe?.name ?? '');
 	const editorMode = $derived(draft?.mode ?? 'fields');
@@ -46,21 +31,9 @@
 	let jsonOpen = $state(editorMode === 'json');
 	const host = $derived(recipe ? hostOf(recipe) : 'A page you have not read yet');
 	let saving = $state(false);
-	let previewing = $state(false);
 	let installing = $state(false);
 	let removing = $state(false);
-	let previewPanel = $state<HTMLElement>();
 
-	// A preview is a destination, not a status line: when one arrives, bring it
-	// into view once. `nearest` means an already-visible card does not jump.
-	$effect(() => {
-		if (!preview || !previewPanel) return;
-		const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		previewPanel.scrollIntoView({
-			behavior: reduce ? 'auto' : 'smooth',
-			block: 'nearest'
-		});
-	});
 	const saveIssue = $derived(issueFor(issues, 'recipe') ?? issueFor(issues, 'fields'));
 	const nameIssue = $derived(issueFor(issues, 'name'));
 	const urlIssue = $derived(issueFor(issues, 'url'));
@@ -68,6 +41,15 @@
 
 	function selectorInvalid(key: string): boolean {
 		return Boolean(issueFor(issues, `field_${key}_selector`));
+	}
+
+	function included(key: string): boolean {
+		return key in config.fields;
+	}
+
+	/** Reading the page is the live path; without JavaScript the form action does it. */
+	function readPage(): void {
+		void desk.read();
 	}
 </script>
 
@@ -84,7 +66,7 @@
 			<p class="card-note">
 				{isNew
 					? 'Point at the list, then at the fields inside one story.'
-					: `Reads ${Object.keys(initial.fields).length} ${Object.keys(initial.fields).length === 1 ? 'field' : 'fields'} from ${host}.`}
+					: `Reads ${Object.keys(config.fields).length} ${Object.keys(config.fields).length === 1 ? 'field' : 'fields'} from ${host}.`}
 			</p>
 		</div>
 		<div class="card-actions">
@@ -95,9 +77,10 @@
 				formaction="?/preview"
 				name="editor_mode"
 				value={jsonOpen ? 'json' : 'fields'}
-				disabled={previewing || saving}
+				disabled={desk.reading || saving}
+				onclick={readPage}
 			>
-				{previewing ? 'Reading page…' : 'Preview'}
+				{desk.reading ? 'Reading…' : desk.token ? 'Read again' : 'Read the page'}
 			</button>
 			{#if recipe && !isNew}
 				<form
@@ -145,104 +128,27 @@
 		</div>
 	</header>
 
-	{#if preview || previewError}
-		<section
-			class="preview"
-			bind:this={previewPanel}
-			aria-live="polite"
-			aria-labelledby="preview-heading"
-		>
-			<div class="preview-head">
-				<p id="preview-heading" class="preview-kicker">What the recipe reads</p>
-				{#if preview}
-					<p class="preview-meta">
-						<a href={preview.page_url} target="_blank" rel="noreferrer">
-							{hostOfUrl(preview.page_url) || 'The page'}
-						</a>
-						<span>{preview.item_count} {preview.item_count === 1 ? 'story' : 'stories'}</span>
-						<span>{preview.mode === 'render' ? 'Rendered' : 'HTTP'}</span>
-						<span>{preview.elapsed_ms} ms</span>
-					</p>
-				{/if}
-			</div>
-			{#if previewError}
-				<p class="preview-error" role="alert">{previewError}</p>
-				<p class="preview-hint">Nothing was saved. Fix the fields and press Preview again.</p>
-			{:else if preview}
-				{#if preview.items.length}
-					<div class="found-row" aria-label="Fields found in the first story">
-						{#each Object.keys(initial.fields) as key (key)}
-							<span class:missing={!preview.items[0]?.found[key]}>{key}</span>
-						{/each}
-					</div>
-					<ul class="clippings">
-						{#each preview.items as item, index (index)}
-							<li class="clipping">
-								{#if item.image}
-									<img
-										src={item.image}
-										alt={item.title || 'Story image'}
-										loading="lazy"
-										referrerpolicy="no-referrer"
-										onerror={(event) => ((event.currentTarget as HTMLImageElement).hidden = true)}
-									/>
-								{/if}
-								<div class="clipping-copy">
-									<p class="clipping-kicker">{index === 0 ? 'First story' : 'Next story'}</p>
-									<h3>{item.title || 'No title found'}</h3>
-									{#if item.author || item.published_at}
-										<p class="byline">
-											{[item.author, item.published_at].filter(Boolean).join(' · ')}
-										</p>
-									{/if}
-									<p class="excerpt">
-										{item.body_text ||
-											item.summary ||
-											'The title and link were found. The body selector is empty.'}
-									</p>
-									{#if item.url}
-										<a class="clipping-link" href={item.url} target="_blank" rel="noreferrer">
-											{hostOfUrl(item.url) || 'Open story'} <span aria-hidden="true">↗</span>
-										</a>
-									{/if}
-								</div>
-							</li>
-						{/each}
-					</ul>
-					<p class="preview-hint">
-						Preview reads the first {preview.items.length === 1 ? 'story' : `${preview.items.length} stories`}.
-						Nothing is stored, and the paper still fetches on its own schedule.
-					</p>
-				{:else}
-					<div class="preview-empty">
-						<p>No stories matched.</p>
-						<p>
-							Check the repeated item selector. It should wrap one story, not the link
-							or the whole page.
-						</p>
-					</div>
-				{/if}
-			{/if}
-		</section>
-	{/if}
-
 	<form
 		id="recipe-form"
 		method="POST"
 		action="?/save"
 		novalidate
-		use:enhance={({ submitter }) => {
-			const isPreview = submitter?.getAttribute('formaction')?.includes('/preview') ?? false;
-			if (isPreview) previewing = true;
-			else saving = true;
+		use:enhance={({ cancel, submitter }) => {
+			// "Read the page" is a live read when JavaScript is here. The form
+			// action stays for the case where it is not.
+			if (submitter?.getAttribute('formaction')?.includes('/preview')) {
+				cancel();
+				void desk.read();
+				return;
+			}
+			saving = true;
 			return async ({ update }) => {
 				try {
 					await update();
 					// A save that keeps the same URL would otherwise leave the index
 					// showing the old name beside the new one.
-					if (!isPreview) await invalidateAll();
+					await invalidateAll();
 				} finally {
-					previewing = false;
 					saving = false;
 				}
 			};
@@ -264,7 +170,17 @@
 						required
 						autocomplete="off"
 						placeholder="https://example.com/news"
-						value={initial.url}
+						value={config.url}
+						oninput={(event) => {
+							desk.setPage({ url: event.currentTarget.value });
+						}}
+						onkeydown={(event) => {
+							// Enter here means "read this page", not "save the recipe".
+							if (event.key === 'Enter') {
+								event.preventDefault();
+								readPage();
+							}
+						}}
 						aria-invalid={urlIssue ? 'true' : undefined}
 						aria-describedby={urlIssue ? 'url-error' : undefined}
 					/>
@@ -277,7 +193,11 @@
 						required
 						autocomplete="off"
 						placeholder="article"
-						value={initial.items}
+						value={config.items}
+						oninput={(event) => {
+							desk.setPage({ items: event.currentTarget.value });
+							desk.changed();
+						}}
 						aria-invalid={itemsIssue ? 'true' : undefined}
 						aria-describedby={itemsIssue ? 'items-error' : undefined}
 					/>
@@ -285,14 +205,31 @@
 				</label>
 				<label class="field">
 					<span>Read as</span>
-					<select name="mode" value={initial.mode ?? 'http'}>
+					<select
+						name="mode"
+						value={config.mode ?? 'http'}
+						onchange={(event) => {
+							desk.setPage({ mode: event.currentTarget.value === 'render' ? 'render' : 'http' });
+							void desk.read();
+						}}
+					>
 						<option value="http">Plain HTTP</option>
 						<option value="render">Rendered page</option>
 					</select>
 				</label>
 				<label class="field limit">
 					<span>Items at most</span>
-					<input name="limit" type="number" min="1" max="200" value={initial.limit ?? 50} />
+					<input
+						name="limit"
+						type="number"
+						min="1"
+						max="200"
+						value={config.limit ?? 50}
+						oninput={(event) => {
+							desk.setPage({ limit: Number(event.currentTarget.value) || 50 });
+							desk.changed();
+						}}
+					/>
 				</label>
 			</div>
 		</section>
@@ -309,9 +246,15 @@
 				<span>Attribute</span>
 			</div>
 			{#each RECIPE_FIELDS as definition (definition.key)}
-				{@const field = initial.fields[definition.key]}
-				{@const present = definition.required || Boolean(field?.selector)}
-				<div class="ingredient" class:muted={!present} data-field={definition.key}>
+				{@const field = config.fields[definition.key]}
+				{@const present = included(definition.key)}
+				{@const verdict = desk.fieldStatus[definition.key]}
+				<div
+					class="ingredient"
+					class:muted={!present}
+					class:reads={Boolean(verdict && verdict.matched)}
+					data-field={definition.key}
+				>
 					<div class="include">
 						{#if definition.required}
 							<span class="required-mark" role="img" aria-label="Required">✓</span>
@@ -322,6 +265,10 @@
 								name={`field_${definition.key}_present`}
 								checked={present}
 								aria-label={`Include ${definition.label}`}
+								onchange={(event) => {
+									desk.toggleField(definition.key, event.currentTarget.checked);
+									desk.changed();
+								}}
 							/>
 							<input
 								type="hidden"
@@ -331,7 +278,19 @@
 						{/if}
 					</div>
 					<div class="ingredient-name">
-						<strong>{definition.label}</strong>
+						<span class="ingredient-label">
+							<strong>{definition.label}</strong>
+							{#if verdict && present}
+								<span
+									class="reads-badge"
+									class:whole={verdict.matched === verdict.total && verdict.total > 0}
+									class:none={verdict.matched === 0 && verdict.total > 0}
+									title={`Reads ${verdict.matched} of ${verdict.total} stories`}
+								>
+									{verdict.matched}<span>/{verdict.total}</span>
+								</span>
+							{/if}
+						</span>
 						<span>{definition.hint}</span>
 					</div>
 					<label class="ingredient-control">
@@ -342,6 +301,10 @@
 							autocomplete="off"
 							placeholder={definition.placeholder}
 							value={field?.selector ?? ''}
+							oninput={(event) => {
+								desk.setField(definition.key, { selector: event.currentTarget.value });
+								desk.changed();
+							}}
 							aria-invalid={selectorInvalid(definition.key) ? 'true' : undefined}
 						/>
 					</label>
@@ -354,6 +317,10 @@
 								autocomplete="off"
 								placeholder={definition.attr}
 								value={field?.attr ?? ''}
+								oninput={(event) => {
+									desk.setField(definition.key, { attr: event.currentTarget.value });
+									desk.changed();
+								}}
 							/>
 						</label>
 					{:else}
@@ -365,6 +332,10 @@
 								type="checkbox"
 								name={`field_${definition.key}_html`}
 								checked={field?.html === true}
+								onchange={(event) => {
+									desk.setField(definition.key, { html: event.currentTarget.checked });
+									desk.changed();
+								}}
 							/>
 							Keep HTML
 						</label>
@@ -415,9 +386,10 @@
 					formaction="?/preview"
 					name="editor_mode"
 					value={jsonOpen ? 'json' : 'fields'}
-					disabled={previewing || saving}
+					disabled={desk.reading || saving}
+					onclick={readPage}
 				>
-					{previewing ? 'Reading…' : 'Preview'}
+					{desk.reading ? 'Reading…' : 'Read again'}
 				</button>
 				<button class="save" name="editor_mode" value={jsonOpen ? 'json' : 'fields'} disabled={saving}>
 					{saving ? 'Saving…' : 'Save recipe'}
@@ -611,164 +583,6 @@
 		border-color: var(--card-red);
 		background: var(--card-red);
 	}
-	/* ---- the dry run: a clipping sheet inside the card ------------------ */
-	.preview {
-		margin-top: 18px;
-		padding: 15px 16px 14px;
-		border: 1px solid #b9c9b8;
-		border-top: 3px solid var(--card-green);
-		border-radius: 3px;
-		background: #f1ede0;
-		box-shadow: 0 1px 0 #fff inset;
-	}
-	.preview-head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 4px 14px;
-	}
-	.preview-kicker {
-		margin: 0;
-		color: var(--card-green);
-		font: 700 9px/1.2 'Inter', system-ui, sans-serif;
-		letter-spacing: 0.16em;
-		text-transform: uppercase;
-	}
-	.preview-meta {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 3px 10px;
-		margin: 0;
-		color: var(--card-soft);
-		font: 600 10px/1.3 'Inter', system-ui, sans-serif;
-		letter-spacing: 0.04em;
-	}
-	.preview-meta a {
-		color: var(--card-green);
-		text-underline-offset: 3px;
-	}
-	.preview-meta span + span::before {
-		margin-right: 10px;
-		color: #a08f7b;
-		content: '·';
-	}
-	.found-row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 5px;
-		margin: 11px 0 12px;
-	}
-	.found-row span {
-		padding: 2px 7px;
-		border: 1px solid #9ab5a3;
-		border-radius: 3px;
-		background: #e7f0e5;
-		color: #24402f;
-		font: 600 9px/1.4 'Inter', system-ui, sans-serif;
-		letter-spacing: 0.06em;
-	}
-	.found-row span.missing {
-		border-color: #d7b98d;
-		border-style: dashed;
-		background: transparent;
-		color: #8a642d;
-	}
-	.clippings {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
-		gap: 10px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	.clipping {
-		display: flex;
-		flex-direction: column;
-		overflow: hidden;
-		border: 1px solid #d4c6ad;
-		border-radius: 2px;
-		background: #fffaf0;
-		box-shadow: 0 5px 12px -10px #241a12;
-	}
-	.clipping img {
-		display: block;
-		width: 100%;
-		height: 7.2rem;
-		object-fit: cover;
-		background: #e5dac5;
-	}
-	.clipping-copy {
-		display: flex;
-		flex-direction: column;
-		flex: 1;
-		padding: 10px 11px 11px;
-	}
-	.clipping-kicker {
-		margin: 0 0 3px;
-		color: var(--card-green);
-		font: 700 8px/1.2 'Inter', system-ui, sans-serif;
-		letter-spacing: 0.15em;
-		text-transform: uppercase;
-	}
-	.clipping h3 {
-		margin: 0;
-		font: 700 16px/1.2 'Playfair Display', Georgia, serif;
-		overflow-wrap: anywhere;
-	}
-	.byline {
-		margin: 4px 0 0;
-		color: var(--card-soft);
-		font: 600 9px/1.3 'Inter', system-ui, sans-serif;
-		letter-spacing: 0.04em;
-	}
-	.excerpt {
-		display: -webkit-box;
-		-webkit-line-clamp: 4;
-		line-clamp: 4;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-		margin: 7px 0 9px;
-		color: #4b3c30;
-		font-size: 12.5px;
-		line-height: 1.4;
-	}
-	.clipping-link {
-		margin-top: auto;
-		align-self: flex-start;
-		color: var(--card-green);
-		font: 600 9.5px/1.2 'Inter', system-ui, sans-serif;
-		letter-spacing: 0.06em;
-		text-underline-offset: 3px;
-	}
-	.preview-error {
-		margin: 10px 0 4px;
-		color: var(--card-red);
-		font-size: 14px;
-		font-weight: 700;
-	}
-	.preview-hint {
-		margin: 10px 0 0;
-		color: var(--card-soft);
-		font-size: 11.5px;
-		font-style: italic;
-	}
-	.preview-empty {
-		margin-top: 10px;
-		padding: 12px 14px;
-		border: 1px dashed #c7ad86;
-		border-radius: 3px;
-		background: #faf3e4;
-	}
-	.preview-empty p {
-		margin: 0;
-		font-size: 13px;
-		line-height: 1.45;
-	}
-	.preview-empty p + p {
-		margin-top: 4px;
-		color: var(--card-soft);
-	}
 	.card-section {
 		padding: 20px 0 4px;
 	}
@@ -919,6 +733,32 @@
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
+	}
+	.ingredient-label {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 8px;
+	}
+	.reads-badge {
+		font: 600 10.5px/1.2 'Inter', system-ui, sans-serif;
+		font-variant-numeric: tabular-nums;
+		color: var(--card-ochre, #8b6a2a);
+		letter-spacing: 0.01em;
+		white-space: nowrap;
+	}
+	.reads-badge span {
+		font-weight: 400;
+		opacity: 0.6;
+	}
+	.reads-badge.whole {
+		color: var(--card-green);
+	}
+	.reads-badge.none {
+		color: var(--card-red);
+	}
+	.ingredient.reads .ingredient-name strong {
+		color: var(--card-green);
 	}
 	.ingredient-name strong {
 		font-size: 14px;
@@ -1102,23 +942,6 @@
 		.recipe-card {
 			padding: 32px 18px 22px;
 		}
-		.preview {
-			padding: 13px 12px 12px;
-		}
-		.clippings {
-			grid-template-columns: 1fr;
-		}
-		.clipping {
-			flex-direction: row;
-		}
-		.clipping img {
-			flex: none;
-			width: 6.5rem;
-			height: 7.5rem;
-		}
-		.clipping-copy {
-			min-width: 0;
-		}
 		.card-head,
 		.card-foot {
 			flex-direction: column;
@@ -1141,32 +964,6 @@
 		}
 		.save-issue {
 			text-align: left;
-		}
-	}
-	@media (prefers-reduced-motion: no-preference) {
-		.preview {
-			animation: preview-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
-		}
-		.clipping {
-			animation: clipping-in 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
-		}
-		.clipping:nth-child(2) {
-			animation-delay: 40ms;
-		}
-		.clipping:nth-child(3) {
-			animation-delay: 80ms;
-		}
-	}
-	@keyframes preview-in {
-		from {
-			opacity: 0;
-			translate: 0 -5px;
-		}
-	}
-	@keyframes clipping-in {
-		from {
-			opacity: 0;
-			translate: 0 6px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

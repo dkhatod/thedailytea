@@ -5857,6 +5857,10 @@
             "type": "integer",
             "title": "Sampled"
           },
+          "fragile": {
+            "type": "boolean",
+            "title": "Fragile"
+          },
           "reason": {
             "additionalProperties": true,
             "type": "object",
@@ -5872,6 +5876,7 @@
           "sample",
           "matched",
           "sampled",
+          "fragile",
           "reason"
         ],
         "title": "FieldPickOut",
@@ -6097,6 +6102,10 @@
             "type": "string",
             "title": "Sample"
           },
+          "fragile": {
+            "type": "boolean",
+            "title": "Fragile"
+          },
           "reason": {
             "additionalProperties": true,
             "type": "object",
@@ -6108,6 +6117,7 @@
           "selector",
           "count",
           "sample",
+          "fragile",
           "reason"
         ],
         "title": "ItemCandidateOut",
