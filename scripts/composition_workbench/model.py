@@ -39,6 +39,9 @@ class Item:
     body: tuple[dict[str, Any], ...]
     deck: str | None = None
     byline: str | None = None
+    #: Where the story lives, when it was ingested from the web. A held item prints as a
+    #: pointer to the archive, so the link is part of the item, not a renderer detail.
+    url: str | None = None
     image: str | None = None
     image_width: int | None = None
     image_height: int | None = None
@@ -180,6 +183,7 @@ def _item(raw: Any, where: str) -> Item:
         body=tuple(_block(entry, f"{where} body[{index}]") for index, entry in enumerate(body)),
         deck=str(raw["deck"]) if raw.get("deck") else None,
         byline=str(raw["byline"]) if raw.get("byline") else None,
+        url=str(raw["url"]) if raw.get("url") else None,
         image=image_url,
         image_width=image_width,
         image_height=image_height,

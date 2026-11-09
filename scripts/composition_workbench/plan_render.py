@@ -195,11 +195,23 @@ def _reference(
     )
 
 
+def _held_title(row: dict) -> str:
+    """A held story is read in the archive, so its title goes there when we know where.
+
+    The archive already exists and is browsable; the paper's job is to point at it, not to
+    keep its own copy of the queue.
+    """
+    name = _esc(row["title"])
+    if row.get("url"):
+        return f'<a href="{_esc(row["url"])}">{name}</a>'
+    return name
+
+
 def _rest(rows: list[dict], budget: int) -> str:
     """The stories a page budget left out, named so nothing disappears silently."""
     cells = "".join(
-        f'<li><span class="bt">{_esc(row["title"])}</span>'
-        f'<span class="bm">{row["blocks"]} blocks</span></li>'
+        f'<li><span class="bt">{_held_title(row)}</span>'
+        f'<span class="bm">{row["blocks"]} blocks · {_esc(row.get("code") or "")}</span></li>'
         for row in rows
     )
     return (

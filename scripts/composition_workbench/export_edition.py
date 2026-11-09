@@ -194,6 +194,7 @@ def scenario_of(edition: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str
             "byline": str(payload.get("author") or "") or None,
             "deck": str(payload.get("summary") or "")[:280] or None,
             "kind": kind,
+            "url": str(payload.get("url") or "") or None,
             "body": body_of(payload),
         }
         image = payload.get("image") or payload.get("thumbnail")

@@ -412,6 +412,7 @@ def paginate(
                                     "title": _title(items[item_id]),
                                     "blocks": len(blocks_of(items[item_id])),
                                     "code": code,
+                                    "url": items[item_id].url,
                                 }
                                 for item_id, code in pointers.items()
                             ],
