@@ -44,11 +44,33 @@ SHEET_W = 794
 SHEET_H = 1123
 
 
+#: Source chrome that is not editorial voice: a newsletter's own furniture. These
+#: must never become a headline or a pull quote, however large the layout makes them.
+CHROME = (
+    "like & subscribe",
+    "like and subscribe",
+    "subscribe",
+    "share this",
+    "leave a comment",
+    "support us",
+    "read more",
+    "sign up",
+    "follow us",
+)
+
+
+def _is_chrome(text: str) -> bool:
+    lowered = " ".join(text.strip().lower().split())
+    return len(lowered) < 80 and any(phrase in lowered for phrase in CHROME)
+
+
 def _text_blocks(item: Item) -> list[str]:
     return [
         str(block.get("text") or "").strip()
         for block in item.body
-        if block.get("kind") in {"paragraph", "quote", "heading"} and block.get("text")
+        if block.get("kind") in {"paragraph", "quote", "heading"}
+        and block.get("text")
+        and not _is_chrome(str(block.get("text")))
     ]
 
 
@@ -86,6 +108,19 @@ def _imgs(item: Item, want: int, offset: int = 0) -> list[str]:
     return _image_blocks(item)[offset : offset + want]
 
 
+def _pull_quote(item: Item, limit: int = 140) -> str:
+    """A sentence from the prose that reads as a quotation, with its quotes."""
+    for text in _text_blocks(item):
+        sentence = text.strip()
+        if len(sentence) < 40:
+            continue
+        cut = sentence[:limit]
+        if " " in cut:
+            cut = cut.rsplit(" ", 1)[0]
+        return f"“{cut}…”"
+    return ""
+
+
 def _esc(value: str) -> str:
     return html.escape(value, quote=True)
 
@@ -100,12 +135,23 @@ class Screens:
     rich: str
 
 
-def _sheet(body: str, *, eyebrow: str, folio: str, cls: str = "") -> str:
+def _sheet(
+    body: str,
+    *,
+    eyebrow: str,
+    folio: str,
+    cls: str = "",
+    label: str = "",
+) -> str:
+    """One printed sheet, in a labelled card so pages cannot be mistaken for each other."""
     return (
+        f'<figure class="page"><figcaption><b>{_esc(folio)}</b>'
+        f"<span>{_esc(label or eyebrow)}</span></figcaption>"
         f'<section class="sheet {cls}" data-page="{_esc(folio)}">'
         f"{body}"
-        f'<footer class="folio"><span>{_esc(eyebrow)}</span><span>{_esc(folio)}</span></footer>'
-        "</section>"
+        f'<footer class="folio"><span>{_esc(eyebrow)}</span>'
+        f"<span>{_esc(folio)}</span></footer>"
+        "</section></figure>"
     )
 
 
@@ -139,6 +185,7 @@ def register(picked: dict[str, Item]) -> Screens:
             + "</aside></div>",
             eyebrow="The Daily Tea",
             folio="A1",
+            label=f"Opening · {long.title}",
         )
 
     continuation = _sheet(
@@ -148,6 +195,7 @@ def register(picked: dict[str, Item]) -> Screens:
         + "</div>",
         eyebrow="Continued from A1",
         folio="A2",
+        label="Continuation · the same story",
     )
     sparse_sheet = _sheet(
         f'<h2 class="display small">{_esc(sparse.title)}</h2>'
@@ -158,6 +206,7 @@ def register(picked: dict[str, Item]) -> Screens:
         + "</div>",
         eyebrow="In brief",
         folio="B1",
+        label=f"Sparse text-only · {sparse.title}",
     )
     rich_paras = _paras(rich, 2)
     rich_imgs = _imgs(rich, 2)
@@ -169,6 +218,7 @@ def register(picked: dict[str, Item]) -> Screens:
         + "".join(f"<p>{_esc(text)}</p>" for text in rich_paras),
         eyebrow="Pictures",
         folio="C1",
+        label=f"Image-rich · {rich.title}",
     )
     return Screens(
         lead_sheet(lead_paras, lead_img, "front page"),
@@ -197,16 +247,18 @@ def feature(picked: dict[str, Item]) -> Screens:
         eyebrow="01",
         folio="F1",
         cls="feature",
+        label="Opening · the same long story",
     )
     continuation = _sheet(
-        '<div class="pull"><span>“</span>'
-        f"{_esc((_text_blocks(long) or [''])[1][:120])}…</div>"
+        '<div class="pull">'
+        f"{_esc(_pull_quote(long))}</div>"
         '<div class="columns three">'
         + "".join(f"<p>{_esc(text)}</p>" for text in _paras(long, 6, offset=2))
         + "</div>",
         eyebrow="02",
         folio="F2",
         cls="feature",
+        label="Continuation · the same story",
     )
     sparse_sheet = _sheet(
         '<div class="kicker">Note</div>'
@@ -221,6 +273,7 @@ def feature(picked: dict[str, Item]) -> Screens:
         eyebrow="03",
         folio="F3",
         cls="feature",
+        label="Sparse text-only",
     )
     rich_sheet = _sheet(
         '<div class="strip">'
@@ -235,6 +288,7 @@ def feature(picked: dict[str, Item]) -> Screens:
         eyebrow="04",
         folio="F4",
         cls="feature",
+        label="Image-rich",
     )
     return Screens(opening, continuation, sparse_sheet, rich_sheet)
 
@@ -258,6 +312,7 @@ def notes(picked: dict[str, Item]) -> Screens:
         eyebrow="one",
         folio="N1",
         cls="notes",
+        label="Opening · the same long story",
     )
     continuation = _sheet(
         '<div class="measure"><div class="catch">Continued</div>'
@@ -269,6 +324,7 @@ def notes(picked: dict[str, Item]) -> Screens:
         eyebrow="one · continued",
         folio="N2",
         cls="notes",
+        label="Continuation · the same story",
     )
     sparse_sheet = _sheet(
         '<header class="ident"><span class="mark">The Daily Tea</span>'
@@ -281,6 +337,7 @@ def notes(picked: dict[str, Item]) -> Screens:
         eyebrow="two",
         folio="N3",
         cls="notes",
+        label="Sparse text-only",
     )
     rich_sheet = _sheet(
         '<div class="measure">'
@@ -296,6 +353,7 @@ def notes(picked: dict[str, Item]) -> Screens:
         eyebrow="three",
         folio="N4",
         cls="notes",
+        label="Image-rich",
     )
     return Screens(opening, continuation, sparse_sheet, rich_sheet)
 
@@ -319,7 +377,12 @@ p { margin:0 0 9px; hyphens:auto; }
                   letter-spacing:.16em; text-transform:uppercase; margin: 0 0 4px 40px; }
 .direction > p { color:#b9ab97; font: 400 13px/1.5 ui-sans-serif, system-ui;
                  margin: 0 0 14px 40px; }
-.sheets { display:flex; gap:26px; padding: 0 40px; overflow-x:auto; }
+.sheets { display:flex; gap:34px; padding: 0 40px 8px; overflow-x:auto; align-items:flex-start; }
+.page { margin:0; }
+.page figcaption { display:flex; gap:10px; align-items:baseline; color:#cfc2ad;
+                   font: 400 11px/1.3 ui-sans-serif, system-ui; letter-spacing:.1em;
+                   text-transform:uppercase; margin: 0 0 8px 2px; }
+.page figcaption b { color:#f2e9d9; letter-spacing:.16em; }
 .sheet { width:794px; height:1123px; flex:0 0 794px; background: var(--paper);
          position:relative; padding: 34px 44px 46px; overflow:hidden;
          box-shadow: 0 8px 26px rgba(0,0,0,.35); }
@@ -341,8 +404,8 @@ p { margin:0 0 9px; hyphens:auto; }
 .deck { font-size:15px; font-style:italic; color: var(--muted); margin-bottom:6px; }
 .byline { font: 400 10px/1 ui-sans-serif; letter-spacing:.16em; text-transform:uppercase;
           color: var(--muted); margin-bottom:12px; }
-.lead .flow { column-count:2; column-gap:16px; column-rule:1px solid var(--hair); }
-.flow.two { column-count:2; column-gap:18px; column-rule:1px solid var(--hair); }
+.lead .flow { column-count:2; column-gap:20px; }
+.flow.two { column-count:2; column-gap:22px; }
 .flow p, .band p { font-size:12.6px; line-height:1.46; text-align:justify; }
 .plate img { width:100%; display:block; margin-bottom:10px; }
 .rail { border-left:1px solid var(--hair); padding-left:16px; }
@@ -365,16 +428,17 @@ p { margin:0 0 9px; hyphens:auto; }
          position:relative; color: var(--paper); mix-blend-mode:difference; }
 .cover.small { color: var(--ink); mix-blend-mode:normal; font-size:40px; margin:6px 0 10px; }
 .standfirst { font-size:17px; line-height:1.35; max-width:74%; color:#3a312a; margin-bottom:8px; }
-.columns { column-count:2; column-gap:20px; column-rule:1px solid var(--hair); }
-.columns.three { column-count:3; column-gap:16px; }
+.columns { column-count:2; column-gap:22px; }
+.columns.three { column-count:3; column-gap:18px; }
 .feature p { font-size:12.8px; line-height:1.5; text-align:justify; }
 .columns p.first::first-letter { float:left; font-size:52px; line-height:.8; padding-right:6px;
                                  font-weight:700; }
-.pull { font-size:26px; line-height:1.14; color: var(--accent); margin:0 0 18px; width:62%;
-        font-style:italic; }
-.pull span { font-size:44px; line-height:0; }
-.quiet { font-size:19px; line-height:1.3; font-style:italic; color:#463a2f;
-         border-left:3px solid var(--accent); padding-left:14px; margin:0 0 18px; }
+.pull { font-size:23px; line-height:1.22; color: var(--ink); margin:0 auto 22px;
+        width:76%; text-align:center; font-style:italic; }
+.pull::before { content:""; display:block; width:34px; height:2px; background: var(--accent);
+                margin:0 auto 12px; }
+.quiet { font-size:17px; line-height:1.4; font-style:italic; color:#463a2f;
+         margin:0 0 20px; width:78%; }
 .strip { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:16px; }
 .strip img { width:100%; height:250px; object-fit:cover; display:block; }
 
