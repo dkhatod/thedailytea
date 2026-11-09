@@ -1,27 +1,20 @@
-"""Three editorial directions, drawn on one edition's own material.
+"""Three editorial directions that share one thing with the paper: the A4 sheet.
 
-The workbench can only draw what the reader can already render, and the reader's
-visual language (type scale, grid, palette, furniture) has not changed. So a design
-comparison needs a surface that is allowed to draw more than the reader can: this
-module writes a private HTML prototype, one sheet per page, from real source images
-and text. Nothing here is production code and nothing is committed.
+Nothing else is borrowed from the production look — not its masthead, its serif body,
+its 12-column newspaper grid, its plate, or its folio. These are visual systems, each
+drawn on the same four stories from one edition:
 
-Four pages per direction, the same four stories in each:
+- **grid** — Swiss grotesque: strict columns, heavy rules, numerals as furniture,
+  flush-left type, captions in the margin.
+- **pageone** — a magazine: 96 px display serif overlapping a bleed image, sand ground,
+  accent colour, drop cap, centred pull quote, a vertical section tab.
+- **bulletin** — a zine: monospace body, black bars, boxed sections, dot-leader contents,
+  pictures as hard slabs.
 
-- **opening** — the edition's longest story, with its own pictures;
-- **continuation** — the same story's next page;
-- **sparse** — the shortest story with no picture at all;
-- **image-rich** — the story that carries the most pictures.
-
-Three directions, deliberately different in type, hierarchy, section identity,
-pacing and how a picture earns its space:
-
-- ``register`` — a broadsheet: display masthead, banded lead with a rail, hairline
-  rules, running head and folio. Closest to the current reader.
-- ``feature`` — a magazine feature: a full-bleed hero, a display headline that
-  overlaps it, a drop-cap body, a pull quote in the margin, a numbered section.
-- ``notes`` — a text-led paper: a narrow measure against a wide margin, marginalia,
-  inset plates with captions in the margin, a type-led opening.
+Each direction prints four pages — an opening, a continuation, a sparse text-only story,
+and an image-heavy story — at 794x1123 px, separated and labelled. It is a private
+prototype: the production reader draws none of this yet, which is the point of the
+exercise. ADR-0066 and ADR-0067 describe what a reader change would have to allow.
 
 Usage::
 
@@ -35,6 +28,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,7 +36,6 @@ from composition_workbench.model import Item, Scenario, load_scenario
 
 SHEET_W = 794
 SHEET_H = 1123
-
 
 #: Source chrome that is not editorial voice: a newsletter's own furniture. These
 #: must never become a headline or a pull quote, however large the layout makes them.
@@ -64,17 +57,28 @@ def _is_chrome(text: str) -> bool:
     return len(lowered) < 80 and any(phrase in lowered for phrase in CHROME)
 
 
-def _text_blocks(item: Item) -> list[str]:
+def _blocks_of(item: Item, kinds: set[str]) -> list[tuple[int, dict]]:
     return [
-        str(block.get("text") or "").strip()
-        for block in item.body
-        if block.get("kind") in {"paragraph", "quote", "heading"}
-        and block.get("text")
+        (index, block)
+        for index, block in enumerate(item.body)
+        if block.get("kind") in kinds and block.get("text")
         and not _is_chrome(str(block.get("text")))
     ]
 
 
-def _image_blocks(item: Item) -> list[str]:
+def _paragraphs(item: Item, want: int, offset: int = 0) -> list[str]:
+    texts = [
+        str(block.get("text") or "").strip()
+        for _, block in _blocks_of(item, {"paragraph", "quote"})
+    ]
+    return texts[offset : offset + want]
+
+
+def _headings(item: Item) -> list[str]:
+    return [str(block.get("text") or "").strip() for _, block in _blocks_of(item, {"heading"})]
+
+
+def _images(item: Item) -> list[str]:
     return [
         str(block.get("url"))
         for block in item.body
@@ -82,42 +86,22 @@ def _image_blocks(item: Item) -> list[str]:
     ]
 
 
-def pick(scenario: Scenario) -> dict[str, Item]:
-    """Four stories that exercise the four page types, from the same edition."""
-    items = [scenario.item(item_id) for item_id in scenario.all_item_ids()]
-    longest = max(items, key=lambda item: len(item.body))
-    sparse = min(
-        (item for item in items if item.id != longest.id),
-        key=lambda item: (len(_image_blocks(item)), item.word_count),
-    )
-    rich = max(items, key=lambda item: len(_image_blocks(item)))
-    if rich.id in {longest.id, sparse.id}:
-        rich = max(
-            (item for item in items if item.id not in {longest.id, sparse.id}),
-            key=lambda item: len(_image_blocks(item)),
-        )
-    return {"longest": longest, "sparse": sparse, "rich": rich}
+def _sentences(item: Item) -> list[str]:
+    out: list[str] = []
+    for text in _paragraphs(item, 6):
+        out.extend(part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip())
+    return out
 
 
-def _paras(item: Item, want: int, offset: int = 0) -> list[str]:
-    texts = _text_blocks(item)
-    return texts[offset : offset + want]
-
-
-def _imgs(item: Item, want: int, offset: int = 0) -> list[str]:
-    return _image_blocks(item)[offset : offset + want]
-
-
-def _pull_quote(item: Item, limit: int = 140) -> str:
-    """A sentence from the prose that reads as a quotation, with its quotes."""
-    for text in _text_blocks(item):
-        sentence = text.strip()
-        if len(sentence) < 40:
-            continue
-        cut = sentence[:limit]
-        if " " in cut:
-            cut = cut.rsplit(" ", 1)[0]
-        return f"“{cut}…”"
+def _pull(item: Item, limit: int = 128) -> str:
+    """A whole sentence from the prose: a quotation, not a fragment."""
+    for sentence in _sentences(item):
+        if 40 <= len(sentence) <= limit:
+            return sentence
+    for sentence in _sentences(item):
+        if len(sentence) > 40:
+            cut = sentence[:limit]
+            return cut.rsplit(" ", 1)[0] + "…"
     return ""
 
 
@@ -125,349 +109,387 @@ def _esc(value: str) -> str:
     return html.escape(value, quote=True)
 
 
+def pick(scenario: Scenario) -> dict[str, Item]:
+    """Four stories that exercise the four page types, from the same edition."""
+    items = [scenario.item(item_id) for item_id in scenario.all_item_ids()]
+    longest = max(items, key=lambda item: len(item.body))
+    others = [item for item in items if item.id != longest.id]
+    sparse = min(others, key=lambda item: (len(_images(item)), item.word_count))
+    rich = max(
+        (item for item in others if item.id != sparse.id),
+        key=lambda item: len(_images(item)),
+    )
+    return {"longest": longest, "sparse": sparse, "rich": rich}
+
+
 @dataclass(frozen=True)
 class Screens:
-    """The four page types, as HTML fragments for one direction."""
-
     opening: str
     continuation: str
     sparse: str
     rich: str
 
 
-def _sheet(
-    body: str,
-    *,
-    eyebrow: str,
-    folio: str,
-    cls: str = "",
-    label: str = "",
-) -> str:
-    """One printed sheet, in a labelled card so pages cannot be mistaken for each other."""
+def _card(body: str, *, label: str, folio: str, cls: str) -> str:
     return (
         f'<figure class="page"><figcaption><b>{_esc(folio)}</b>'
-        f"<span>{_esc(label or eyebrow)}</span></figcaption>"
-        f'<section class="sheet {cls}" data-page="{_esc(folio)}">'
-        f"{body}"
-        f'<footer class="folio"><span>{_esc(eyebrow)}</span>'
-        f"<span>{_esc(folio)}</span></footer>"
-        "</section></figure>"
+        f"<span>{_esc(label)}</span></figcaption>"
+        f'<div class="sheet {cls}" data-page="{_esc(folio)}">{body}</div></figure>'
     )
 
 
-def register(picked: dict[str, Item]) -> Screens:
-    """A broadsheet: masthead, banded lead, a rail, hairline rules."""
+# --------------------------------------------------------------------------- grid
+
+
+def grid(picked: dict[str, Item]) -> Screens:
+    """Swiss: grotesque, tight columns, numerals and rules as the only ornament."""
     long, sparse, rich = picked["longest"], picked["sparse"], picked["rich"]
-    lead_paras = _paras(long, 2)
-    lead_img = _imgs(long, 1)
-    rail = _paras(sparse, 2)
 
-    def lead_sheet(paras: list[str], img: list[str], note: str) -> str:
-        picture = (
-            f'<figure class="plate"><img src="{_esc(img[0])}" alt=""></figure>'
-            if img
-            else ""
-        )
-        body = "".join(f"<p>{_esc(text)}</p>" for text in paras)
-        return _sheet(
-            '<header class="masthead"><span class="rule"></span>'
-            "<h1>The Daily Tea</h1>"
-            f'<span class="dateline">Friday, 6 November 2026 · No. 1 · {_esc(note)}</span></header>'
-            '<div class="band"><div class="lead">'
-            f'<h2 class="display">{_esc(long.title)}</h2>'
-            f'<p class="deck">{_esc(long.deck or "")}</p>'
-            f'<p class="byline">{_esc(long.byline or "")}</p>'
-            f"{picture}"
-            f'<div class="flow">{body}</div></div>'
-            '<aside class="rail"><h3>Also inside</h3>'
-            f'<h4>{_esc(sparse.title)}</h4>'
-            + "".join(f"<p>{_esc(text)}</p>" for text in rail[:1])
-            + "</aside></div>",
-            eyebrow="The Daily Tea",
-            folio="A1",
-            label=f"Opening · {long.title}",
+    def para(text: str) -> str:
+        return f"<p>{_esc(text)}</p>"
+
+    def sheet(body: str, *, folio: str, label: str, running: str) -> str:
+        return _card(
+            f'<header class="g-head"><span class="g-index">{_esc(folio)}</span>'
+            f'<span class="g-running">{_esc(running)}</span></header>'
+            f'<main class="g-main">{body}</main>'
+            f'<footer class="g-foot"><span>{_esc(label)}</span>'
+            f'<span>{_esc(folio)}</span></footer>',
+            label=label,
+            folio=folio,
+            cls="grid",
         )
 
-    continuation = _sheet(
-        f'<h2 class="run-head">{_esc(long.title)}</h2>'
-        '<div class="flow two">'
-        + "".join(f"<p>{_esc(text)}</p>" for text in _paras(long, 5, offset=2))
-        + "</div>",
-        eyebrow="Continued from A1",
-        folio="A2",
-        label="Continuation · the same story",
-    )
-    sparse_sheet = _sheet(
-        f'<h2 class="display small">{_esc(sparse.title)}</h2>'
-        f'<p class="deck">{_esc(sparse.deck or "")}</p>'
-        f'<p class="byline">{_esc(sparse.byline or "")}</p>'
-        '<div class="flow two">'
-        + "".join(f"<p>{_esc(text)}</p>" for text in _paras(sparse, 6))
-        + "</div>",
-        eyebrow="In brief",
-        folio="B1",
-        label=f"Sparse text-only · {sparse.title}",
-    )
-    rich_paras = _paras(rich, 2)
-    rich_imgs = _imgs(rich, 2)
-    rich_sheet = _sheet(
-        f'<h2 class="display small">{_esc(rich.title)}</h2>'
-        '<div class="gallery">'
-        + "".join(f'<img src="{_esc(url)}" alt="">' for url in rich_imgs)
+    opening = sheet(
+        f'<h1 class="g-title">{_esc(long.title)}</h1>'
+        f'<p class="g-stand">{_esc(long.deck or "")}</p>'
+        '<div class="g-cols three">'
+        + "".join(para(text) for text in _paragraphs(long, 3))
         + "</div>"
-        + "".join(f"<p>{_esc(text)}</p>" for text in rich_paras),
-        eyebrow="Pictures",
-        folio="C1",
-        label=f"Image-rich · {rich.title}",
+        '<figure class="g-plate"><img src="'
+        + _esc((_images(long) or [""])[0])
+        + '" alt=""><figcaption>'
+        + _esc((_headings(long) or ["Plate"])[0])
+        + "</figcaption></figure>"
+        '<div class="g-cols three">'
+        + "".join(para(text) for text in _paragraphs(long, 2, offset=3))
+        + "</div>",
+        folio="01",
+        label="Opening",
+        running="The Daily Tea · one story, set in three columns",
     )
-    return Screens(
-        lead_sheet(lead_paras, lead_img, "front page"),
-        continuation,
-        sparse_sheet,
-        rich_sheet,
+    continuation = sheet(
+        '<h2 class="g-run">Continued</h2>'
+        '<div class="g-cols three">'
+        + "".join(para(text) for text in _paragraphs(long, 9, offset=5))
+        + "</div>",
+        folio="02",
+        label="Continuation",
+        running="The same story · column flow only",
     )
-
-
-def feature(picked: dict[str, Item]) -> Screens:
-    """A magazine feature: full-bleed hero, overlapping display type, drop cap."""
-    long, sparse, rich = picked["longest"], picked["sparse"], picked["rich"]
-    hero = (_imgs(long, 1) or [""])[0]
-    opening = _sheet(
-        f'<div class="bleed"><img src="{_esc(hero)}" alt=""></div>'
-        '<div class="kicker">Feature · The long read</div>'
-        f'<h1 class="cover">{_esc(long.title)}</h1>'
-        f'<p class="standfirst">{_esc(long.deck or "")}</p>'
-        f'<p class="byline">{_esc(long.byline or "")}</p>'
-        '<div class="columns">'
+    sparse_sheet = sheet(
+        f'<h1 class="g-title small">{_esc(sparse.title)}</h1>'
+        f'<p class="g-stand">{_esc(sparse.deck or "")}</p>'
+        '<div class="g-cols two">'
+        + "".join(para(text) for text in _paragraphs(sparse, 8))
+        + "</div>"
+        '<aside class="g-note"><span>No picture</span>'
+        "<p>A page of type is a page: the measure carries it.</p></aside>",
+        folio="03",
+        label="Sparse, text only",
+        running="No image · measure and leading do the work",
+    )
+    rich_sheet = sheet(
+        f'<h1 class="g-title small">{_esc(rich.title)}</h1>'
+        '<div class="g-pair">'
         + "".join(
-            f'<p class="{"first" if index == 0 else ""}">{_esc(text)}</p>'
-            for index, text in enumerate(_paras(long, 2))
-        )
-        + "</div>",
-        eyebrow="01",
-        folio="F1",
-        cls="feature",
-        label="Opening · the same long story",
-    )
-    continuation = _sheet(
-        '<div class="pull">'
-        f"{_esc(_pull_quote(long))}</div>"
-        '<div class="columns three">'
-        + "".join(f"<p>{_esc(text)}</p>" for text in _paras(long, 6, offset=2))
-        + "</div>",
-        eyebrow="02",
-        folio="F2",
-        cls="feature",
-        label="Continuation · the same story",
-    )
-    sparse_sheet = _sheet(
-        '<div class="kicker">Note</div>'
-        f'<h1 class="cover small">{_esc(sparse.title)}</h1>'
-        f'<p class="standfirst">{_esc(sparse.deck or "")}</p>'
-        "<blockquote class=\"quiet\">"
-        + _esc((_paras(sparse, 1) or [""])[0][:180])
-        + "…</blockquote>"
-        '<div class="columns">'
-        + "".join(f"<p>{_esc(text)}</p>" for text in _paras(sparse, 4))
-        + "</div>",
-        eyebrow="03",
-        folio="F3",
-        cls="feature",
-        label="Sparse text-only",
-    )
-    rich_sheet = _sheet(
-        '<div class="strip">'
-        + "".join(
-            f'<img src="{_esc(url)}" alt="">' for url in _imgs(rich, 3)
+            f'<figure><img src="{_esc(url)}" alt=""></figure>' for url in _images(rich)[:2]
         )
         + "</div>"
-        f'<h1 class="cover small">{_esc(rich.title)}</h1>'
-        '<div class="columns"><p class="first">'
-        + _esc((_paras(rich, 1) or [""])[0])
-        + "</p></div>",
-        eyebrow="04",
-        folio="F4",
-        cls="feature",
-        label="Image-rich",
+        '<div class="g-cols two">'
+        + "".join(para(text) for text in _paragraphs(rich, 4))
+        + "</div>",
+        folio="04",
+        label="Image-led",
+        running="Two pictures · each at its own crop",
     )
     return Screens(opening, continuation, sparse_sheet, rich_sheet)
 
 
-def notes(picked: dict[str, Item]) -> Screens:
-    """A text-led paper: narrow measure, wide margin, marginalia, insets."""
+# ------------------------------------------------------------------------ pageone
+
+
+def pageone(picked: dict[str, Item]) -> Screens:
+    """A magazine: display serif over a bleed, sand ground, accent, drop cap."""
     long, sparse, rich = picked["longest"], picked["sparse"], picked["rich"]
-    lead_img = (_imgs(long, 1) or [""])[0]
-    opening = _sheet(
-        '<header class="ident"><span class="mark">The Daily Tea</span>'
-        "<span class=\"section\">Reading · one</span></header>"
-        f'<h1 class="quiet-title">{_esc(long.title)}</h1>'
-        f'<p class="small-deck">{_esc(long.deck or "")}</p>'
-        '<div class="measure">'
-        + "".join(f"<p>{_esc(text)}</p>" for text in _paras(long, 3))
-        + "</div>"
-        '<aside class="margin"><span class="note-label">Note</span>'
-        f"<p>{_esc(sparse.title)}</p>"
-        f'<img src="{_esc(lead_img)}" alt="">'
-        "<p class=\"caption\">The picture prints at the size it was made.</p></aside>",
-        eyebrow="one",
-        folio="N1",
-        cls="notes",
-        label="Opening · the same long story",
-    )
-    continuation = _sheet(
-        '<div class="measure"><div class="catch">Continued</div>'
-        + "".join(f"<p>{_esc(text)}</p>" for text in _paras(long, 5, offset=3))
-        + "</div>"
-        '<aside class="margin"><span class="note-label">Margin</span>'
-        "<p>A pull quote belongs here when the writer said it better than the "
-        "reporter could.</p></aside>",
-        eyebrow="one · continued",
-        folio="N2",
-        cls="notes",
-        label="Continuation · the same story",
-    )
-    sparse_sheet = _sheet(
-        '<header class="ident"><span class="mark">The Daily Tea</span>'
-        '<span class="section">Reading · two</span></header>'
-        f'<h1 class="quiet-title">{_esc(sparse.title)}</h1>'
-        f'<p class="small-deck">{_esc(sparse.deck or "")}</p>'
-        '<div class="measure">'
-        + "".join(f"<p>{_esc(text)}</p>" for text in _paras(sparse, 8))
-        + "</div>",
-        eyebrow="two",
-        folio="N3",
-        cls="notes",
-        label="Sparse text-only",
-    )
-    rich_sheet = _sheet(
-        '<div class="measure">'
-        f'<h1 class="quiet-title small">{_esc(rich.title)}</h1>'
-        + "".join(f"<p>{_esc(text)}</p>" for text in _paras(rich, 2))
-        + "</div>"
-        '<aside class="margin plates">'
-        + "".join(
-            f'<figure><img src="{_esc(url)}" alt=""></figure>'
-            for url in _imgs(rich, 3)
+
+    def sheet(body: str, *, label: str, folio: str, tab: str) -> str:
+        return _card(
+            f'<div class="p-tab">{_esc(tab)}</div>'
+            f'<main class="p-main">{body}</main>'
+            f'<footer class="p-foot"><span>{_esc(label)}</span>'
+            f"<span>{_esc(folio)}</span></footer>",
+            label=label,
+            folio=folio,
+            cls="pageone",
         )
-        + "<p class=\"caption\">Plates print in the margin, never stretched.</p></aside>",
-        eyebrow="three",
-        folio="N4",
-        cls="notes",
-        label="Image-rich",
+
+    def first_para(text: str) -> str:
+        return f'<p class="drop">{_esc(text)}</p>'
+
+    opening = sheet(
+        '<div class="p-bleed"><img src="'
+        + _esc((_images(long) or [""])[0])
+        + '" alt=""></div>'
+        '<div class="p-eyebrow">The long read</div>'
+        f'<h1 class="p-cover">{_esc(long.title)}</h1>'
+        f'<p class="p-stand">{_esc(long.deck or "")}</p>'
+        '<div class="p-body two">'
+        + first_para(_paragraphs(long, 1)[0] if _paragraphs(long, 1) else "")
+        + "".join(f"<p>{_esc(text)}</p>" for text in _paragraphs(long, 3, offset=1))
+        + "</div>",
+        label="Opening",
+        folio="i",
+        tab="Feature",
+    )
+    quote = _pull(long)
+    continuation = sheet(
+        f'<blockquote class="p-quote">{_esc(quote)}</blockquote>'
+        '<div class="p-body two">'
+        + "".join(f"<p>{_esc(text)}</p>" for text in _paragraphs(long, 8, offset=4))
+        + "</div>",
+        label="Continuation",
+        folio="ii",
+        tab="Feature",
+    )
+    sparse_sheet = sheet(
+        '<div class="p-eyebrow">A note</div>'
+        f'<h1 class="p-cover small">{_esc(sparse.title)}</h1>'
+        f'<p class="p-stand">{_esc(sparse.deck or "")}</p>'
+        '<div class="p-body one">'
+        + first_para(_paragraphs(sparse, 1)[0] if _paragraphs(sparse, 1) else "")
+        + "".join(f"<p>{_esc(text)}</p>" for text in _paragraphs(sparse, 5, offset=1))
+        + "</div>",
+        label="Sparse, text only",
+        folio="iii",
+        tab="Notes",
+    )
+    rich_sheet = sheet(
+        '<div class="p-strip">'
+        + "".join(f'<img src="{_esc(url)}" alt="">' for url in _images(rich)[:3])
+        + "</div>"
+        f'<h1 class="p-cover small">{_esc(rich.title)}</h1>'
+        '<div class="p-body two">'
+        + first_para(_paragraphs(rich, 1)[0] if _paragraphs(rich, 1) else "")
+        + "".join(f"<p>{_esc(text)}</p>" for text in _paragraphs(rich, 4, offset=1))
+        + "</div>",
+        label="Image-led",
+        folio="iv",
+        tab="Pictures",
+    )
+    return Screens(opening, continuation, sparse_sheet, rich_sheet)
+
+
+# ------------------------------------------------------------------------ bulletin
+
+
+def bulletin(picked: dict[str, Item]) -> Screens:
+    """A zine: monospace body, black bars, boxes, dot leaders, hard slabs."""
+    long, sparse, rich = picked["longest"], picked["sparse"], picked["rich"]
+
+    def para(text: str) -> str:
+        return f"<p>{_esc(text)}</p>"
+
+    def sheet(body: str, *, label: str, folio: str, strip: str) -> str:
+        return _card(
+            f'<header class="b-bar"><span>{_esc(strip)}</span>'
+            f"<span>{_esc(folio)}</span></header>"
+            f'<main class="b-main">{body}</main>',
+            label=label,
+            folio=folio,
+            cls="bulletin",
+        )
+
+    opening = sheet(
+        f'<h1 class="b-title">{_esc(long.title)}</h1>'
+        f'<p class="b-deck">{_esc(long.deck or "")}</p>'
+        '<div class="b-box">'
+        '<p class="b-label">In this issue</p>'
+        f'<p class="b-leader"><span>{_esc(_headings(long)[0] if _headings(long) else "One")}</span>'
+        "<span>01</span></p>"
+        f'<p class="b-leader"><span>{_esc(sparse.title)}</span><span>03</span></p>'
+        f'<p class="b-leader"><span>{_esc(rich.title)}</span><span>04</span></p>'
+        "</div>"
+        '<div class="b-cols two">'
+        + "".join(para(text) for text in _paragraphs(long, 4))
+        + "</div>"
+        '<figure class="b-slab"><img src="'
+        + _esc((_images(long) or [""])[0])
+        + '" alt=""></figure>',
+        label="Opening",
+        folio="01",
+        strip="Bulletin · one",
+    )
+    continuation = sheet(
+        '<div class="b-rule"></div>'
+        '<div class="b-cols two">'
+        + "".join(para(text) for text in _paragraphs(long, 10, offset=4))
+        + "</div>",
+        label="Continuation",
+        folio="02",
+        strip="Bulletin · one, continued",
+    )
+    sparse_sheet = sheet(
+        f'<h1 class="b-title small">{_esc(sparse.title)}</h1>'
+        '<div class="b-box tight"><p class="b-label">No pictures</p>'
+        "<p>Type, boxes and rules. A page can be finished without an image.</p></div>"
+        '<div class="b-cols two">'
+        + "".join(para(text) for text in _paragraphs(sparse, 8))
+        + "</div>",
+        label="Sparse, text only",
+        folio="03",
+        strip="Bulletin · two",
+    )
+    rich_sheet = sheet(
+        f'<h1 class="b-title small">{_esc(rich.title)}</h1>'
+        '<div class="b-grid">'
+        + "".join(
+            f'<figure><img src="{_esc(url)}" alt=""><figcaption>plate</figcaption></figure>'
+            for url in _images(rich)[:3]
+        )
+        + "</div>"
+        '<div class="b-cols two">'
+        + "".join(para(text) for text in _paragraphs(rich, 3))
+        + "</div>",
+        label="Image-led",
+        folio="04",
+        strip="Bulletin · three",
     )
     return Screens(opening, continuation, sparse_sheet, rich_sheet)
 
 
 DIRECTIONS = {
-    "register": ("The Register", "A broadsheet: banded lead, rail, hairlines.", register),
-    "feature": ("The Feature", "A magazine feature: bleed, display type, drop caps.", feature),
-    "notes": ("Field Notes", "Text-led: narrow measure against a wide margin.", notes),
+    "grid": ("Grid", "Swiss grotesque: columns, numerals, rules, no ornament.", grid),
+    "pageone": ("Page One", "A magazine: 96 px serif over a bleed, drop cap, pull quote.", pageone),
+    "bulletin": ("Bulletin", "A zine: monospace, black bars, boxes, dot leaders.", bulletin),
 }
 
-CSS = """
-:root { --paper:#f7f3e8; --ink:#221d18; --muted:#6f6250; --rule:#221d18;
-        --accent:#8c3a12; --hair:rgba(34,29,24,.28); }
+BASE_CSS = """
 * { box-sizing: border-box; }
-body { margin:0; background:#2c2823; font-family: "Iowan Old Style", Georgia, serif;
-       color: var(--ink); }
-h1,h2,h3,h4 { margin:0; font-weight:700; }
-p { margin:0 0 9px; hyphens:auto; }
-.direction { padding: 28px 0 40px; }
-.direction > h2 { color:#f0e9dc; font: 600 15px/1.2 ui-sans-serif, system-ui;
-                  letter-spacing:.16em; text-transform:uppercase; margin: 0 0 4px 40px; }
-.direction > p { color:#b9ab97; font: 400 13px/1.5 ui-sans-serif, system-ui;
-                 margin: 0 0 14px 40px; }
-.sheets { display:flex; gap:34px; padding: 0 40px 8px; overflow-x:auto; align-items:flex-start; }
+body { margin:0; background:#191715; color:#e9e0d2;
+       font: 400 14px/1.5 ui-sans-serif, system-ui; }
+h1,h2,h3,h4,p,figure,blockquote { margin:0; }
+.direction { padding: 26px 0 46px; }
+.direction > h2 { color:#f2e9d9; font: 600 14px/1.2 ui-sans-serif;
+                  letter-spacing:.2em; text-transform:uppercase; margin: 0 0 4px 40px; }
+.direction > p { color:#a99a86; font: 400 12.5px/1.5 ui-sans-serif; margin: 0 0 16px 40px; }
+.sheets { display:flex; gap:36px; padding: 0 40px 10px; overflow-x:auto; align-items:flex-start; }
 .page { margin:0; }
-.page figcaption { display:flex; gap:10px; align-items:baseline; color:#cfc2ad;
-                   font: 400 11px/1.3 ui-sans-serif, system-ui; letter-spacing:.1em;
-                   text-transform:uppercase; margin: 0 0 8px 2px; }
-.page figcaption b { color:#f2e9d9; letter-spacing:.16em; }
-.sheet { width:794px; height:1123px; flex:0 0 794px; background: var(--paper);
-         position:relative; padding: 34px 44px 46px; overflow:hidden;
-         box-shadow: 0 8px 26px rgba(0,0,0,.35); }
-.folio { position:absolute; left:44px; right:44px; bottom:16px; display:flex;
-         justify-content:space-between; font: 400 10.5px/1 ui-sans-serif, system-ui;
-         letter-spacing:.14em; text-transform:uppercase; color: var(--muted); }
-
-/* register */
-.rule { display:block; border-top:3px solid var(--rule); margin-bottom:8px; }
-.masthead h1 { font-size:58px; line-height:.94; letter-spacing:-.02em; text-align:center; }
-.dateline { display:block; text-align:center; font: 400 10px/1.4 ui-sans-serif, system-ui;
-            letter-spacing:.18em; text-transform:uppercase; margin:8px 0 12px;
-            border-top:1px solid var(--hair); border-bottom:1px solid var(--hair);
-            padding:5px 0; }
-.band { display:grid; grid-template-columns: 8fr 4fr; gap:22px;
-        border-top:1px solid var(--rule); padding-top:12px; }
-.display { font-size:35px; line-height:1.02; letter-spacing:-.015em; margin-bottom:8px; }
-.display.small { font-size:28px; }
-.deck { font-size:15px; font-style:italic; color: var(--muted); margin-bottom:6px; }
-.byline { font: 400 10px/1 ui-sans-serif; letter-spacing:.16em; text-transform:uppercase;
-          color: var(--muted); margin-bottom:12px; }
-.lead .flow { column-count:2; column-gap:20px; }
-.flow.two { column-count:2; column-gap:22px; }
-.flow p, .band p { font-size:12.6px; line-height:1.46; text-align:justify; }
-.plate img { width:100%; display:block; margin-bottom:10px; }
-.rail { border-left:1px solid var(--hair); padding-left:16px; }
-.rail h3 { font: 400 10px/1 ui-sans-serif; letter-spacing:.18em; text-transform:uppercase;
-           color: var(--muted); margin-bottom:8px; }
-.rail h4 { font-size:16px; line-height:1.1; margin-bottom:6px; }
-.rail p { font-size:11.4px; line-height:1.42; color:#3b332b; }
-.run-head { font-size:22px; border-bottom:2px solid var(--rule); padding-bottom:6px;
-            margin-bottom:12px; }
-.gallery { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
-.gallery img { width:100%; display:block; }
-
-/* feature */
-.feature { padding-top:0; }
-.bleed { margin:0 -44px 0; height:430px; overflow:hidden; }
-.bleed img { width:100%; height:100%; object-fit:cover; display:block; }
-.kicker { font: 600 10.5px/1 ui-sans-serif; letter-spacing:.22em; text-transform:uppercase;
-          color: var(--accent); margin:18px 0 10px; }
-.cover { font-size:64px; line-height:.92; letter-spacing:-.03em; margin:-64px 0 12px;
-         position:relative; color: var(--paper); mix-blend-mode:difference; }
-.cover.small { color: var(--ink); mix-blend-mode:normal; font-size:40px; margin:6px 0 10px; }
-.standfirst { font-size:17px; line-height:1.35; max-width:74%; color:#3a312a; margin-bottom:8px; }
-.columns { column-count:2; column-gap:22px; }
-.columns.three { column-count:3; column-gap:18px; }
-.feature p { font-size:12.8px; line-height:1.5; text-align:justify; }
-.columns p.first::first-letter { float:left; font-size:52px; line-height:.8; padding-right:6px;
-                                 font-weight:700; }
-.pull { font-size:23px; line-height:1.22; color: var(--ink); margin:0 auto 22px;
-        width:76%; text-align:center; font-style:italic; }
-.pull::before { content:""; display:block; width:34px; height:2px; background: var(--accent);
-                margin:0 auto 12px; }
-.quiet { font-size:17px; line-height:1.4; font-style:italic; color:#463a2f;
-         margin:0 0 20px; width:78%; }
-.strip { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:16px; }
-.strip img { width:100%; height:250px; object-fit:cover; display:block; }
-
-/* notes */
-.notes { font-family: "Source Serif 4", Georgia, serif; }
-.ident { display:flex; justify-content:space-between; align-items:baseline;
-         border-bottom:1px solid var(--rule); padding-bottom:6px; margin-bottom:26px; }
-.ident .mark { font: 600 11px/1 ui-sans-serif; letter-spacing:.24em; text-transform:uppercase; }
-.ident .section { font: 400 10px/1 ui-sans-serif; letter-spacing:.18em;
-                  text-transform:uppercase; color: var(--muted); }
-.quiet-title { font-size:31px; line-height:1.06; letter-spacing:-.01em; max-width:62%;
-               margin-bottom:8px; }
-.quiet-title.small { font-size:22px; max-width:100%; }
-.small-deck { font-size:13.5px; font-style:italic; color:#5b5044; max-width:58%;
-              margin-bottom:22px; }
-.measure { width: 470px; }
-.measure p { font-size:13px; line-height:1.62; text-align:justify; }
-.measure .catch { font: 400 9.5px/1 ui-sans-serif; letter-spacing:.2em;
-                  text-transform:uppercase; color: var(--muted); margin-bottom:10px; }
-.margin { position:absolute; right:44px; top:150px; width:196px;
-          border-top:1px solid var(--rule); padding-top:10px; }
-.margin .note-label { font: 400 9px/1 ui-sans-serif; letter-spacing:.22em;
-                      text-transform:uppercase; color: var(--accent); }
-.margin p { font-size:10.5px; line-height:1.5; color:#4a4037; margin-top:8px; }
-.margin img { width:100%; display:block; margin:10px 0 6px; }
-.margin .caption { font-size:9.5px; color: var(--muted); font-style:italic; }
-.margin.plates figure { margin:0 0 12px; }
-.margin.plates img { margin:0; }
+.page figcaption { display:flex; gap:10px; align-items:baseline; color:#bfae97;
+                   font: 400 10.5px/1.3 ui-sans-serif; letter-spacing:.14em;
+                   text-transform:uppercase; margin: 0 0 7px 1px; }
+.page figcaption b { color:#f4ecdd; letter-spacing:.2em; }
+.sheet { width:794px; height:1123px; flex:0 0 794px; position:relative;
+         overflow:hidden; box-shadow: 0 10px 30px rgba(0,0,0,.42); }
 """
+
+GRID_CSS = """
+.sheet.grid { background:#fff; color:#111; padding: 30px 34px 46px;
+              font-family:"Helvetica Neue", Helvetica, Arial, sans-serif; }
+.g-head { display:flex; justify-content:space-between; align-items:baseline;
+          border-bottom:6px solid #111; padding-bottom:6px; }
+.g-index { font-size:52px; font-weight:700; letter-spacing:-.04em; line-height:.8; }
+.g-running { font-size:8.5px; letter-spacing:.16em; text-transform:uppercase;
+             max-width:420px; text-align:right; line-height:1.4; }
+.g-main { padding-top:16px; }
+.g-title { font-size:41px; line-height:1.0; letter-spacing:-.025em;
+           font-weight:700; max-width:15ch; }
+.g-title.small { font-size:30px; }
+.g-stand { font-size:12.5px; line-height:1.45; margin-top:12px; max-width:58ch; color:#2b2b2b; }
+.g-cols { display:grid; gap:16px; margin-top:16px; }
+.g-cols.three { grid-template-columns: repeat(3, 1fr); }
+.g-cols.two { grid-template-columns: repeat(2, 1fr); }
+.g-cols p { font-size:9.6px; line-height:1.62; text-align:left; color:#1b1b1b; }
+.g-plate { margin:18px 0 4px; }
+.g-plate img { width:100%; height:250px; object-fit:cover; display:block; }
+.g-plate figcaption { font-size:8px; letter-spacing:.1em; text-transform:uppercase;
+                      margin-top:5px; color:#444; }
+.g-run { font-size:9px; letter-spacing:.22em; text-transform:uppercase;
+         border-top:2px solid #111; padding-top:5px; margin-bottom:4px; }
+.g-note { position:absolute; right:34px; bottom:70px; width:150px; border-top:3px solid #111;
+          padding-top:6px; }
+.g-note span { font-size:8px; letter-spacing:.18em; text-transform:uppercase; }
+.g-note p { font-size:9.5px; line-height:1.5; margin-top:6px; }
+.g-pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0 6px; }
+.g-pair img { width:100%; height:300px; object-fit:cover; display:block; }
+.g-foot { position:absolute; left:34px; right:34px; bottom:16px; display:flex;
+          justify-content:space-between; font-size:8px; letter-spacing:.18em;
+          text-transform:uppercase; border-top:1px solid #111; padding-top:6px; }
+"""
+
+PAGEONE_CSS = """
+.sheet.pageone { background:#efe7d8; color:#1d1915; padding: 42px 52px 60px 96px;
+                 font-family:"Iowan Old Style", Georgia, serif; }
+.p-tab { position:absolute; left:0; top:0; bottom:0; width:34px; background:#b4471f; }
+.p-tab { writing-mode: vertical-rl; transform: rotate(180deg); color:#f7efe2;
+         font: 600 10px/1 ui-sans-serif; letter-spacing:.34em; text-transform:uppercase;
+         writing-mode: vertical-rl; text-align:center; padding:22px 0; }
+.p-bleed { margin:0 -52px 18px -96px; height:392px; overflow:hidden; }
+.p-bleed img { width:100%; height:100%; object-fit:cover; display:block; }
+.p-eyebrow { font: 600 9.5px/1 ui-sans-serif; letter-spacing:.28em; text-transform:uppercase;
+             color:#b4471f; margin-bottom:10px; }
+.p-cover { font-size:78px; line-height:.9; letter-spacing:-.035em; margin:0 0 14px; }
+.p-cover.small { font-size:40px; letter-spacing:-.02em; }
+.p-stand { font-size:16px; line-height:1.38; font-style:italic; color:#4a3f34;
+           max-width:52ch; margin-bottom:20px; }
+.p-body { column-gap:24px; }
+.p-body.two { column-count:2; }
+.p-body.one { column-count:1; max-width:58ch; }
+.p-body p { font-size:11.4px; line-height:1.56; text-align:justify; margin-bottom:9px; }
+.p-body p.drop::first-letter { float:left; font-size:46px; line-height:.78; padding-right:6px;
+                               font-weight:700; }
+.p-quote { font-size:25px; line-height:1.22; text-align:center; font-style:italic;
+           margin:8px auto 26px; width:84%; color:#2a2119; }
+.p-strip { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:20px; }
+.p-strip img { width:100%; height:230px; object-fit:cover; display:block; }
+.p-foot { position:absolute; left:96px; right:52px; bottom:22px; display:flex;
+          justify-content:space-between; font: 400 9px/1 ui-sans-serif;
+          letter-spacing:.2em; text-transform:uppercase; color:#6c5f50; }
+"""
+
+BULLETIN_CSS = """
+.sheet.bulletin { background:#f4f1e9; color:#101010; padding: 0 0 40px;
+                  font-family:"Menlo", "Courier New", monospace; }
+.b-bar { background:#101010; color:#f4f1e9; display:flex; justify-content:space-between;
+         padding:9px 26px; font: 700 10px/1 "Menlo", monospace; letter-spacing:.2em;
+         text-transform:uppercase; }
+.b-main { padding: 22px 26px 0; }
+.b-title { font-family:"Arial Black", "Helvetica Neue", sans-serif; font-size:34px;
+           line-height:.98; letter-spacing:-.02em; text-transform:uppercase; }
+.b-title.small { font-size:24px; }
+.b-deck { font-size:10px; line-height:1.6; margin:10px 0 14px; max-width:70ch; color:#222; }
+.b-box { border:2px solid #101010; padding:10px 12px; margin:0 0 16px; }
+.b-box.tight { margin-bottom:14px; }
+.b-label { font-size:9px; letter-spacing:.22em; text-transform:uppercase;
+           border-bottom:2px solid #101010; padding-bottom:4px; margin-bottom:8px; }
+.b-leader { display:flex; justify-content:space-between; font-size:9.5px; line-height:1.9;
+            border-bottom:1px dotted #8a857b; }
+.b-leader span:last-child { color:#b4471f; }
+.b-cols { column-gap:20px; }
+.b-cols.two { column-count:2; }
+.b-cols p { font-size:9.2px; line-height:1.7; text-align:left; margin-bottom:8px; }
+.b-slab { margin:14px 0 0; }
+.b-slab img { width:100%; height:230px; object-fit:cover; display:block;
+              filter: grayscale(1) contrast(1.1); }
+.b-rule { height:8px; background:#101010; margin-bottom:12px; }
+.b-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0 14px; }
+.b-grid figure { margin:0; }
+.b-grid img { width:100%; height:210px; object-fit:cover; display:block; filter:grayscale(1); }
+.b-grid figcaption { font-size:8px; letter-spacing:.2em; text-transform:uppercase;
+                     padding-top:3px; }
+"""
+
+CSS = BASE_CSS + GRID_CSS + PAGEONE_CSS + BULLETIN_CSS
 
 
 def render(scenario: Scenario) -> str:
@@ -475,26 +497,17 @@ def render(scenario: Scenario) -> str:
     blocks = []
     for key, (title, blurb, builder) in DIRECTIONS.items():
         screens = builder(picked)
-        sheets = "".join(
-            [
-                screens.opening,
-                screens.continuation,
-                screens.sparse,
-                screens.rich,
-            ]
-        )
+        sheets = screens.opening + screens.continuation + screens.sparse + screens.rich
         blocks.append(
             f'<section class="direction" id="{key}"><h2>{_esc(title)}</h2>'
-            f"<p>{_esc(blurb)} · same four stories, same order</p>"
+            f"<p>{_esc(blurb)} · the same four stories, in the same order</p>"
             f'<div class="sheets">{sheets}</div></section>'
         )
     return (
-        "<!doctype html><meta charset=\"utf-8\">"
-        "<title>Three editorial directions</title>"
-        f"<style>{CSS}</style>"
-        "<body>"
-        "<h1 style=\"color:#f0e9dc;font:600 13px/1.2 ui-sans-serif;letter-spacing:.2em;"
-        "text-transform:uppercase;margin:28px 0 0 40px\">Three directions · one edition</h1>"
+        '<!doctype html><meta charset="utf-8"><title>Three directions</title>'
+        f"<style>{CSS}</style><body>"
+        '<h1 style="color:#f2e9d9;font:600 13px/1.2 ui-sans-serif;letter-spacing:.24em;'
+        'text-transform:uppercase;margin:26px 0 0 40px">Three directions · one A4 sheet</h1>'
         + "".join(blocks)
         + "</body>"
     )
