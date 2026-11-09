@@ -93,19 +93,6 @@ def load_aspects(path: Path | None) -> None:
     )
 
 
-def _plate_index(item: Item, want: int = 0) -> int:
-    """The nth picture that reads as a picture, not as a divider or a banner."""
-    images = _images(item)
-    good = [
-        index
-        for index, url in enumerate(images)
-        if 0.45 <= ASPECTS.get(url, 1.4) <= 2.6
-    ]
-    if not good:
-        return min(want, max(0, len(images) - 1))
-    return good[want] if want < len(good) else good[-1]
-
-
 # --------------------------------------------------------------------------- frame
 
 
@@ -123,22 +110,132 @@ def sp(text: str, cls: str = "") -> str:
     return f'<p class="{cls}">{_esc(text)}</p>' if cls else f"<p>{_esc(text)}</p>"
 
 
-def pic(item: Item, want: int, *, cls: str = "", caption: bool = True) -> str:
-    """A picture the page can print: whole, uncropped, with its own caption and alt."""
+def _plate_index(
+    item: Item, want: int = 0, *, landscape: bool = False, used: set[str] | None = None
+) -> int:
+    """The nth picture that reads as a picture, not as a divider or a banner.
+
+    A slot that spans the measure needs a landscape picture: a portrait one would either
+    be cut (forbidden) or leave a hole beside it.
+    """
+    images = _images(item)
+    def order(url: str) -> float:
+        return ASPECTS.get(url, 1.4)
+    used = used or set()
+    if landscape:
+        pool = [
+            i
+            for i, url in enumerate(images)
+            if 1.2 <= order(url) <= 2.6 and url not in used
+        ]
+    else:
+        pool = [
+            i
+            for i, url in enumerate(images)
+            if 0.45 <= order(url) <= 2.6 and url not in used
+        ]
+    if not pool:
+        # Nothing left that reads as a picture: print fewer pictures rather than repeat
+        # one or stretch a banner into the slot.
+        return -1
+    return pool[want] if want < len(pool) else pool[-1]
+
+
+def pic(
+    item: Item,
+    want: int,
+    *,
+    cls: str = "",
+    caption: bool = True,
+    avail: int = 714,
+    cap: int = 300,
+) -> str:
+    """A picture sized by its own aspect, so no frame is left holding bare paper.
+
+    `avail` is the measure the slot gives the picture. When the picture is wide enough to
+    fill that measure under `cap`, it prints at full width; otherwise it prints at `cap`
+    tall and its natural width, and the page is expected to give the remaining width to
+    text (or to a row that fills the measure, see `plate_row`).
+    """
     images = _images(item)
     if not images:
         return ""
-    index = _plate_index(item, want)
-    cap = (
+    wide_slot = avail > cap * 1.2
+    index = (
+        _plate_index(item, want, landscape=True) if wide_slot else _plate_index(item, want)
+    )
+    aspect = ASPECTS.get(images[index], 1.4)
+    style = "width:100%" if aspect >= avail / cap else f"width:{round(cap * aspect)}px"
+    cap_html = (
         f'<figcaption><span class="figno">Fig. {index + 1}</span>'
         f"{_esc(_caption(item, index))}</figcaption>"
         if caption
         else ""
     )
     return (
-        f'<figure class="{cls}"><img src="{_esc(images[index])}" '
-        f'alt="{_esc(_alt(item, index))}">{cap}</figure>'
+        f'<figure class="{cls} pic"><img style="{style};height:auto" '
+        f'src="{_esc(images[index])}" alt="{_esc(_alt(item, index))}">{cap_html}</figure>'
     )
+
+
+def band(item: Item, want: int, texts: list[str], *, cls: str = "", height: int = 300) -> str:
+    """A picture and its copy side by side, filling the measure.
+
+    When a story has no landscape picture, a full-measure plate would sit in a column of
+    its own width and leave a hole beside it. The band gives the remaining width to text.
+    """
+    images = _images(item)
+    if not images:
+        return ""
+    index = _plate_index(item, want)
+    if index < 0:
+        return ""
+    aspect = ASPECTS.get(images[index], 1.4)
+    copy = "".join(f"<p>{_esc(text)}</p>" for text in texts)
+    if aspect >= 1.2:
+        # A landscape picture fills the measure. Setting copy beside it would leave a
+        # column of bare paper under the shorter of the two.
+        return pic(item, want, avail=714, cap=height) + f'<div class="band-copy">{copy}</div>'
+    width = round(height * aspect)
+    return (
+        f'<div class="band {cls}"><figure class="pic" style="width:{width}px">'
+        f'<img style="width:100%;height:auto" src="{_esc(images[index])}" '
+        f'alt="{_esc(_alt(item, index))}">'
+        f'<figcaption><span class="figno">Fig. {index + 1}</span>'
+        f"{_esc(_caption(item, index))}</figcaption></figure>"
+        f'<div class="band-copy">{copy}</div></div>'
+    )
+
+
+def plate_row(item: Item, wants: list[int], *, avail: int = 742, gap: int = 14) -> str:
+    """A row of pictures that exactly fills the measure: one height, natural widths.
+
+    A photo strip is how a paper shows several pictures without leaving a gap beside a
+    fixed box: the pictures share a height and the height is solved from their aspects, so
+    their widths sum to the measure.
+    """
+    images = _images(item)
+    used: set[str] = set()
+    chosen: list[int] = []
+    for want in wants:
+        index = _plate_index(item, want, used=used)
+        if index >= 0 and images[index] not in used:
+            chosen.append(index)
+            used.add(images[index])
+    if not chosen:
+        return ""
+    if len(chosen) == 1:
+        return pic(item, 0, avail=avail, cap=260)
+    ratios = [ASPECTS.get(images[i], 1.4) for i in chosen]
+    height = round((avail - gap * (len(chosen) - 1)) / sum(ratios))
+    cells = "".join(
+        f'<figure class="pic" style="width:{round(height * ASPECTS.get(images[i], 1.4))}px">'
+        f'<img style="width:100%;height:{height}px;object-fit:fill" '
+        f'src="{_esc(images[i])}" alt="{_esc(_alt(item, i))}">'
+        f'<figcaption><span class="figno">Fig. {i + 1}</span></figcaption></figure>'
+        for i in chosen
+    )
+    return f'<div class="picrow" style="gap:{gap}px">{cells}</div>'
 
 
 def display_lines(text: str, *, per_line: int) -> str:
@@ -204,9 +301,7 @@ BROADSIDE_CSS = """
   font-family:'Helvetica Neue',Arial,sans-serif;font-size:9px;letter-spacing:.1em;
   text-transform:uppercase;display:flex;justify-content:space-between}
 .bd-plate{margin:0 0 0;flex:0 0 auto}
-.bd-plate img{width:100%;max-height:300px;object-fit:contain;object-position:left center;
-  height:auto;display:block;border-top:2px solid #12100D;
-  border-bottom:1px solid #12100D;padding:6px 0;background:#fff}
+.bd-plate img{border-top:2px solid #12100D;border-bottom:1px solid #12100D;padding:6px 0}
 .bd-plate figcaption{font-family:'Helvetica Neue',Arial,sans-serif;font-size:9px;
   letter-spacing:.08em;text-transform:uppercase;padding-top:5px;display:flex;gap:10px}
 .bd-plate figcaption .figno{font-weight:700;color:#C3311F}
@@ -358,19 +453,27 @@ LEDGER_CSS = """
   border-bottom:1px solid #111;padding:5px 0;margin:12px 0;
   font-size:9px;letter-spacing:.09em;text-transform:uppercase;color:#6B6F73}
 .ld-fig{margin:0;flex:0 0 auto}
-.ld-fig img{width:100%;max-height:250px;object-fit:contain;object-position:left center;
-  height:auto;display:block;border:1px solid #111;padding:3px;background:#fff}
+.ld-fig img{border:1px solid #111;padding:3px}
 .ld-fig figcaption{font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;
   color:#6B6F73;padding-top:4px;display:flex;gap:8px}
 .ld-fig .figno{color:#1633E0;font-weight:700}
-.ld-audit{display:grid;grid-template-columns:repeat(2,1fr);border-top:2px solid #111}
-.ld-audit div{border-bottom:1px solid #CFCFC8;padding:9px 0;display:flex;
-  justify-content:space-between;align-items:baseline}
-.ld-audit b{font-size:34px;font-weight:600;letter-spacing:-.04em;
+.ld-audit{border-top:2px solid #111;margin-top:12px}
+.ld-audit div{border-bottom:1px solid #CFCFC8;padding:7px 0;display:flex;
+  justify-content:space-between;align-items:baseline;gap:14px}
+.ld-audit b{font-size:28px;font-weight:600;letter-spacing:-.04em;
   font-variant-numeric:tabular-nums;color:#1633E0}
-.ld-audit span{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#6B6F73}
+.ld-audit span{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#6B6F73;
+  white-space:nowrap}
 .ld-num{font-size:172px;line-height:.78;letter-spacing:-.07em;font-weight:600;
   color:#1633E0;font-variant-numeric:tabular-nums}
+.ld-bars{margin:14px 0 0;border-top:1px solid #111}
+.ld-bars div{display:grid;grid-template-columns:1fr 46px;gap:10px;align-items:center;
+  padding:4px 0;border-bottom:1px solid #DADAD3}
+.ld-bars span{font-size:10.5px;line-height:1.2;letter-spacing:-.01em;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ld-bars i{display:block;height:8px;background:#1633E0}
+.ld-bars b{font-size:10px;font-variant-numeric:tabular-nums;color:#6B6F73;font-weight:500;
+  text-align:right}
 .ld-numlabel{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#6B6F73;
   margin:0 0 10px}
 .ld-plate{margin:0 0 12px}
@@ -384,6 +487,11 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
     words = len(" ".join(str(b.get("text") or "") for _, b in _flow(longest)).split())
     pictures = sum(len(_images(item)) for item in edition)
     sections = max(1, len({(item.title or "?")[:1] for item in edition}))
+    bars = "".join(
+        f'<div><span>{_esc(_title(item))}</span>'
+        f'<b>{len(_flow(item))}</b></div>'
+        for item in edition
+    )
     audit = "".join(
         f"<div><span>{label}</span><b>{value}</b></div>"
         for label, value in (
@@ -392,7 +500,7 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
             ("Pictures", pictures),
             ("Sections", sections),
             ("Paragraphs", len(_flow(longest))),
-            ("Words on this page", len(_deck(longest).split())),
+            ("Largest story", max(len(_flow(item)) for item in edition)),
         )
     )
     pages = "".join(
@@ -432,6 +540,9 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 'color:#6B6F73">stories in this edition</div></div>'
                 f'<div style="width:300px">{pic(rich, 0, cls="ld-fig")}</div></div>'
                 f'<div class="ld-audit" style="margin-top:16px">{audit}</div>'
+                '<div class="ld-kicker" style="margin-top:12px">'
+                '<span>Blocks per story</span><span>Every one counted</span></div>'
+                f'<div class="ld-bars">{bars}</div>'
                 '<div class="ld-close"><span>The paper is a countable object</span>'
                 "<span>Figures from the frozen corpus</span></div>",
                 folio="B2",
@@ -441,16 +552,17 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
             sheet(
                 '<div class="ld-head"><strong>The Daily Tea</strong>'
                 '<span>Ledger · pictures</span></div>'
-                '<p class="ld-kicker" style="margin-top:16px"><span>Plates</span>'
-                f"<span>{len(_images(rich))} in this story</span></p>"
-                f"<h1 style=\"font-size:36px;margin-bottom:12px\">{_esc(_title(rich))}</h1>"
-                f'{pic(rich, 0, cls="ld-fig")}'
-                f'<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px">'
-                f'{pic(rich, 1, cls="ld-fig")}</div>'
-                '<div class="ld-close" style="margin-top:14px"><span>Pictures at their own '
-                "aspect</span>" + f"<span>{_esc(_excerpt(rich, 3))}</span></div>",
+                '<p class="ld-kicker" style="margin-top:14px"><span>Plates</span>'
+                f'<span>{len(_images(rich))} in this story</span></p>'
+                f'<h1 style="font-size:34px;margin-bottom:10px">{_esc(_title(rich))}</h1>'
+                + band(rich, 0, _paragraphs(rich, 3, offset=1), height=290)
+                + '<div class="ld-body">'
+                + "".join(sp(text) for text in _paragraphs(rich, 6, offset=5))
+                + "</div>"
+                + '<div class="ld-close"><span>Pictures at their own aspect</span>'
+                + f'<span>{_esc(_excerpt(rich, 3))}</span></div>',
                 folio="B3",
-                label="Ledger · plates · three pictures, one grid",
+                label="Ledger · plates · a strip, then the story",
                 direction="ledger",
             ),
             sheet(
@@ -466,7 +578,7 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                     f'<span style="font-size:9px;letter-spacing:.1em;color:#6B6F73;'
                     f'text-transform:uppercase;white-space:nowrap">{len(_flow(item))} blocks</span>'
                     f"</div></div>"
-                    for item in edition[4:7]
+                    for item in edition[4:8]
                 )
                 + f'<div style="margin-top:auto">{pic(sparse, 0, cls="ld-fig")}</div>'
                 '<div class="ld-close"><span>Close</span>'
@@ -498,8 +610,7 @@ SPREAD_CSS = """
   padding:20px 40px 10px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;
   font-family:'Helvetica Neue',Arial,sans-serif;color:#5A1F22}
 .sp-plate{margin:0;position:relative;flex:0 0 auto}
-.sp-plate img{width:100%;height:auto;max-height:330px;object-fit:contain;
-  object-position:left top;display:block;background:#EDEAE0}
+.sp-plate img{display:block}
 .sp-plate figcaption{padding:6px 40px 0;font-size:9.5px;letter-spacing:.1em;
   text-transform:uppercase;font-family:'Helvetica Neue',Arial,sans-serif;color:#6b6653;
   display:flex;gap:10px}
@@ -529,8 +640,7 @@ SPREAD_CSS = """
 .sp-olive .sp-dek{color:#D8D3C0}
 .sp-half{display:grid;grid-template-columns:1fr 1fr;gap:0;flex:1;min-height:0}
 .sp-half figure{margin:0}
-.sp-half img{width:100%;height:auto;max-height:330px;object-fit:contain;
-  object-position:left top;display:block;background:#2B2A1E}
+.sp-half img{display:block}
 .sp-half .sp-copy{padding:18px 26px;display:flex;flex-direction:column;justify-content:flex-end}
 .sp-half .sp-copy p{font-size:13.5px;line-height:1.45;margin:0 0 .6em}
 .sp-small{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#5A1F22;
@@ -578,16 +688,14 @@ def spread(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
             sheet(
                 '<div class="sp-run"><span>Spread</span><span>Plates</span><span>C3</span></div>'
                 f'<div class="sp-small" style="padding:0 40px 8px">{_esc(_title(sparse))}</div>'
-                '<div class="sp-half">'
-                + pic(rich, 0, cls="sp-plate")
-                + '<div class="sp-copy">'
+                + pic(rich, 0, cls="sp-plate", avail=714, cap=300)
+                + '<div class="sp-body" style="column-count:2;flex:0 0 auto">'
                 + "".join(sp(text) for text in _paragraphs(rich, 2, offset=2))
-                + "</div></div>"
-                '<div class="sp-half" style="border-top:1px solid #2B2A1E">'
-                + pic(rich, 1, cls="sp-plate")
-                + '<div class="sp-copy">'
-                + "".join(sp(text) for text in _paragraphs(rich, 1, offset=5))
-                + "</div></div>"
+                + "</div>"
+                + pic(rich, 1, cls="sp-plate", avail=714, cap=210)
+                + '<div class="sp-body" style="column-count:2;flex:0 0 auto">'
+                + "".join(sp(text) for text in _paragraphs(rich, 2, offset=5))
+                + "</div>"
                 '<div class="sp-foot"><span>Two plates, two measures</span>'
                 f"<span>{_esc(_excerpt(rich, 7))}</span></div>",
                 folio="C3",
@@ -601,7 +709,7 @@ def spread(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 '<div class="sp-body" style="column-count:1;max-width:52ch;flex:0">'
                 + "".join(sp(text) for text in _paragraphs(sparse, 0))
                 + "</div>"
-                + pic(sparse, 0, cls="sp-plate")
+                + pic(sparse, 0, cls="sp-plate", avail=714, cap=340)
                 + '<div class="sp-foot"><span>Close</span>'
                 f"<span>{_esc(_excerpt(sparse, 3))}</span></div>",
                 folio="C4",
@@ -652,8 +760,7 @@ SIGNAL_CSS = """
 .sg-body p:first-child::first-letter{float:left;font-size:56px;line-height:.72;
   padding:.05em .08em 0 0;color:#2436C8;font-weight:500}
 .sg-fig{margin:0}
-.sg-fig img{width:100%;height:auto;max-height:340px;object-fit:contain;
-  object-position:left center;display:block;background:#DBD8D0}
+.sg-fig img{display:block}
 .sg-fig figcaption{font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;
   color:#555;padding-top:5px;display:flex;gap:8px}
 .sg-fig .figno{color:#2436C8;font-weight:700}
@@ -724,7 +831,7 @@ def signal(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 '<div style="padding-top:16px">'
                 f'<div class="sg-quote"><p>{_esc(quote)}</p></div>'
                 '<div class="sg-body">'
-                + "".join(sp(text) for text in _paragraphs(rich, 5))
+                + "".join(sp(text) for text in _paragraphs(rich, 9))
                 + "</div></div>"
                 + pic(rich, 0, cls="sg-fig")
                 + '<div class="sg-foot"><span>Quote as structure</span>'
@@ -765,6 +872,21 @@ def signal(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
 
 
 # ------------------------------------------------------------------------ render
+
+PIC_CSS = """
+.pic{width:fit-content;max-width:100%}
+.pic img{display:block;max-width:100%;height:auto}
+.pic-tall img{height:var(--cap,300px);width:auto;max-width:100%}
+.pic-wide{width:100%}
+.pic-wide img{width:100%}
+.picrow{display:flex;gap:16px;align-items:flex-start}
+.picrow .pic{flex:0 0 auto}
+.band{display:flex;gap:20px;align-items:flex-start;margin:0 0 8px}
+.band .pic{flex:0 0 auto}
+.band-copy{flex:1;min-width:0;column-width:250px;column-gap:18px;font-size:13.5px;
+  line-height:1.45;text-align:justify;hyphens:auto}
+.band-copy p{margin:0 0 .6em}
+"""
 
 BASE_CSS = """
 *{box-sizing:border-box}
@@ -816,7 +938,7 @@ def render(scenario: Scenario) -> str:
     edition = [scenario.item(item_id) for item_id in scenario.all_item_ids()]
     return (
         '<!doctype html><meta charset="utf-8"><title>Four visions</title>'
-        f"<style>{BASE_CSS}{BROADSIDE_CSS}{LEDGER_CSS}{SPREAD_CSS}{SIGNAL_CSS}</style>"
+        f"<style>{BASE_CSS}{PIC_CSS}{BROADSIDE_CSS}{LEDGER_CSS}{SPREAD_CSS}{SIGNAL_CSS}</style>"
         '<body><div class="wrap">'
         '<h1 class="lead">Studio prototypes · four visions</h1>'
         '<p class="statement">A paper is an object with a character, not a container for '

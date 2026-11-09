@@ -21,6 +21,12 @@ Usage::
     PYTHONPATH=backend:scripts uv run python -m composition_workbench.directions \\
         --scenario harness-local/corpus/ten-story.scenario.json \\
         --out harness-local/review/directions.html
+
+
+Retired. The visual language of this module (Grid, Page One, Bulletin) is
+superseded by `visions.py`: it was drawn before the sheet was measured for clipped columns,
+before source pictures were checked for aspect, and before captions were separated from
+story titles. Kept because the tests and the shared helpers live here; it is not a proposal.
 """
 
 from __future__ import annotations

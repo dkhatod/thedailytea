@@ -100,8 +100,9 @@ const { result } = await send(
           entry.fit = getComputedStyle(el).objectFit;
           entry.alt = el.getAttribute("alt");
           /* content box: padding and border on the picture are frame, not crop */
-          const cw = el.clientWidth || r.width;
-          const ch = el.clientHeight || r.height;
+          const cs = getComputedStyle(el);
+          const cw = (el.clientWidth || r.width) - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+          const ch = (el.clientHeight || r.height) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
           if (el.naturalWidth && el.naturalHeight) {
             const expected = (cw * el.naturalHeight) / el.naturalWidth;
             const fit = getComputedStyle(el).objectFit;

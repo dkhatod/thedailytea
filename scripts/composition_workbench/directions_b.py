@@ -22,6 +22,11 @@ Usage::
     PYTHONPATH=backend:scripts uv run python -m composition_workbench.directions_b \\
         --scenario harness-local/corpus/ten-story.scenario.json \\
         --out harness-local/review/directions-b.html
+
+
+Retired. Long Look, Photo Essay and Board were drawn before the sheet was measured for
+clipped columns, before source pictures were checked for aspect, and before captions were
+separated from story titles. `visions.py` replaces them. Kept for the tests.
 """
 
 from __future__ import annotations

@@ -50,7 +50,7 @@ No production changes, new models, publisher-specific sanitizer rules, or expans
 3. Evaluate reversible exclusions, verify results, and record limitations.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- Audited frozen stage matches and captured six diagnostic workbench reader runs. The Verge run produced no edition; the residual inventory and disclosure-safe exclusion comparison remain incomplete.
 
 ## Recall
 ### 2026-11-09T17:40:34+00:00 ingestion: INBOX, INBOX, INBOX, INBOX, INBOX
@@ -59,28 +59,28 @@ No production changes, new models, publisher-specific sanitizer rules, or expans
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `harness-local/scratch/cactus-platformer/READER-AUDIT-IN-PROGRESS.md`
+- `harness-local/scratch/cactus-platformer/corpus-v1/stage-identity-audit.json`
+- `harness-local/scratch/cactus-platformer/corpus-v1/reader-capture-audit.json`
 
 ## Claims
 <!-- Structured, verifiable assertions. Fill in at terminal status.
      Kinds: command_ran | file_exists | gate_passed | criterion_met -->
 - kind: command_ran
-  command: make verify-fast
-  result: pass
-- kind: file_exists
-  path: backend/app/plugins/rss.py
-- kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
+  command: PYTHONPATH=harness-local/scratch/cactus-platformer:. uv run python -m unittest -v test_element_evidence
+  result: pass (9 tests)
+- kind: command_ran
+  command: PYTHONPATH=. uv run python harness-local/scratch/cactus-platformer/audit-stage-identities.py
+  result: pass (7 snapshots; identity correspondence remains approximate)
 
 ## Blockers
-- none
+- The Verge diagnostic composition produced no edition. Source-to-render identity is not retained by the block converter; complete residual-ad review and disclosure-safe exclusion comparison remain open.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** IN_PROGRESS; audit incomplete.
+- **Next action:** Resolve the Verge composition blocker; finish complete source and reader review, then evaluate safe exclusions.
+- **PR:** none
+- **Merge commit:** none
 
 ## Verification
 
