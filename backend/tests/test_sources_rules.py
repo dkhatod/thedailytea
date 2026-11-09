@@ -103,6 +103,15 @@ def test_identity_config_keeps_only_the_city_for_all_events() -> None:
     )
 
 
+def test_identity_config_keeps_only_the_username_for_anilist() -> None:
+    """One AniList user is one source: which parts it prints are settings (ADR-0045)."""
+    config = {"username": "reader", "upcoming_days": 3, "trending_manga": True}
+    assert identity_config("anilist", config) == {"username": "reader"}
+    assert config_hash(identity_config("anilist", config)) == config_hash(
+        identity_config("anilist", {"username": "reader"})
+    )
+
+
 def test_identity_config_refuses_a_plugin_with_no_rule() -> None:
     import pytest
 

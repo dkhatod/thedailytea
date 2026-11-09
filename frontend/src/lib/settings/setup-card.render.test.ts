@@ -55,6 +55,19 @@ describe('the AllEvents setup card, from its own schema', () => {
 		expect(html).toContain('name="field.timezone"');
 	});
 
+	it('sets the field to fill in apart from the options, as a box of its own', () => {
+		// The identity used to share the options' row classes, whose styles are
+		// scoped to ConfigFieldRow: on this card it had no border or background,
+		// and readers could not see where to type (AniList review, 2026-11-09).
+		const html = setupHtml();
+		expect(html).toMatch(/<input[^>]*class="identity-input/);
+		const identity = html.indexOf('name="identity"');
+		const options = html.indexOf('Options');
+		expect(identity).toBeGreaterThan(-1);
+		expect(options).toBeGreaterThan(identity);
+		expect(html.indexOf('name="field.window"')).toBeGreaterThan(options);
+	});
+
 	it('keeps the setup form free of secrets and of a hardcoded city label', () => {
 		// A secret is not settable at creation: the API refuses one in a plain
 		// config, so the card must not offer it (docs/adr/0014).

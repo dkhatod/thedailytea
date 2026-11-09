@@ -70,6 +70,12 @@ Plugins import the SDK, never each other, so code two plugins need lives here
   secret), paid posts they subscribe to come in full from
   `/api/v1/posts/<slug>`; a refused login fails the run as `auth_required`
   (docs/adr/0044).
+- `anilist` — one public AniList user, through AniList's public GraphQL API
+  (no key). New episodes of the shows on their Watching list, a daily
+  "Coming up on your list" box, and trending anime and manga, all `article`
+  items; each part is a setting. Adult titles
+  are never printed; a private profile fails as `auth_required`
+  (docs/adr/0045).
 
 ## 3. Items
 
@@ -166,7 +172,8 @@ settings card shows them read-only, so creating the source is the only place
 they can be set. The setup card takes the identity from the schema's first
 `readOnly` property, so a second configured plugin needs no frontend change.
 `all_events` is the first configured plugin: one source per city, rendered
-through `ctx.render` (ADR-0036).
+through `ctx.render` (ADR-0036). `anilist` is the second: one source per
+AniList username, stored lowercase (AniList names are case-insensitive).
 
 The catalog the client builds that form from is `GET /v1/plugins`: every loaded
 plugin with its name, version, config schema and `timeout_s`.

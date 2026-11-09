@@ -336,3 +336,93 @@ async def test_the_plugin_catalog_answers_the_setup_card(
 async def test_the_plugin_catalog_needs_a_login(api: httpx.AsyncClient) -> None:
     r = await api.get("/v1/plugins")
     assert r.status_code == 401
+
+
+def _anilist_answer() -> bytes:
+    """One answer for every AniList query: each query reads only its own key.
+
+    `FakeWeb` serves one body per host and path, and AniList is one endpoint.
+    Times are relative to the real clock, because the worker's `ctx.now` is.
+    """
+    import json
+    from datetime import UTC, datetime, timedelta
+
+    now = datetime.now(UTC)
+
+    def at(*, days: int) -> int:
+        return int((now + timedelta(days=days)).timestamp())
+
+    def show(media_id: int, title: str) -> dict:
+        return {
+            "id": media_id,
+            "isAdult": False,
+            "episodes": 12,
+            "siteUrl": f"https://anilist.co/anime/{media_id}",
+            "title": {"english": title, "romaji": title},
+            "coverImage": {"large": f"https://s4.anilist.co/cover/{media_id}.jpg"},
+        }
+
+    data = {
+        "MediaListCollection": {
+            "lists": [{"entries": [{"progress": 4, "media": {"id": 1, "isAdult": False}}]}]
+        },
+        "Page": {
+            "pageInfo": {"hasNextPage": False},
+            "airingSchedules": [
+                {"episode": 5, "airingAt": at(days=-1), "media": show(1, "Frieren")},
+                {"episode": 6, "airingAt": at(days=2), "media": show(1, "Frieren")},
+            ],
+            "media": [
+                {**show(7, "Trending show"), "description": "<p>Everyone is watching it.</p>"},
+            ],
+        },
+    }
+    return json.dumps({"data": data}).encode()
+
+
+@pytest.mark.usefixtures("worker_alive", "catalog")
+async def test_an_anilist_user_is_added_and_prints_in_the_paper(
+    api: httpx.AsyncClient,
+    database: Database,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """ADR-0045 end to end: add by username, check it, generate, read the paper.
+
+    The default layout prints all three parts: a new episode, the day's
+    "coming up" box and a trending title.
+    """
+    await sign_up(api, users)
+    web.bodies["graphql.anilist.co"] = _anilist_answer()
+
+    r = await _post_with_worker(
+        api, database, web, plugins, fake_render(),
+        {"plugin_id": "anilist", "config": {"username": "reader"}, "name": "AniList · reader"},
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["checked"] is True
+    listed = await _listed(api)
+    assert [(s["plugin_id"], s["health"], s["last_run_items"]) for s in listed] == [
+        ("anilist", "ok", 3)
+    ]
+    # The settings the add did not name are stored with their defaults.
+    source_id = listed[0]["id"]
+    settings = (await api.get(f"/v1/sources/{source_id}/settings")).json()
+    assert settings["config"]["upcoming_days"] == 7
+    assert settings["config"]["trending_manga"] is False
+
+    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    r = await api.post(f"/v1/profiles/{paper}/editions")
+    assert r.status_code == 202, r.text
+    async with web.client() as http:
+        await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
+    summary = (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"][0]
+    edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
+    # Distinct items: a front-page teaser and its full story are one item.
+    printed = sorted({(item["type"], item["title"]) for item in edition["items"]})
+    assert printed == [
+        ("article", "Coming up on your list"),
+        ("article", "Frieren: Episode 5"),
+        ("article", "Trending show"),
+    ]

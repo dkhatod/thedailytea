@@ -119,33 +119,37 @@
 		{/if}
 
 		<div class="card-body">
-			<div class="property-list">
-				<div class="property-row">
+			<!-- The one thing the reader must fill in, set apart from the options:
+			     a full-width box with its own label and help, not one more row. -->
+			<div class="identity">
+				<label class="identity-label" for={`${uid}-field-identity`}>
 					<PropertyIcon kind="url" />
-					<label class="field-label" for={`${uid}-field-identity`}>{input.label}</label>
-					<div class="value-cell">
-						<div class="control-field link-field">
-							<input
-								id={`${uid}-field-identity`}
-								name="identity"
-								type="text"
-								required
-								autocomplete="off"
-								autocapitalize="none"
-								placeholder={input.placeholder}
-								aria-invalid={identityErrors.length > 0}
-								aria-describedby={`${uid}-identity-help`}
-								bind:value={identityDraft}
-							/>
-						</div>
-						{#if identityError}
-							<div class="field-help"><p class="error">{identityError}</p></div>
-						{/if}
-						<div id={`${uid}-identity-help`} class="field-help">
-							<p>{input.help}</p>
-						</div>
-					</div>
-				</div>
+					<span>{input.label}</span>
+				</label>
+				<input
+					id={`${uid}-field-identity`}
+					class="identity-input"
+					name="identity"
+					type="text"
+					required
+					autocomplete="off"
+					autocapitalize="none"
+					spellcheck="false"
+					placeholder={input.placeholder}
+					aria-invalid={identityErrors.length > 0 || Boolean(identityError)}
+					aria-describedby={`${uid}-identity-help`}
+					bind:value={identityDraft}
+					oninput={() => (identityError = '')}
+				/>
+				{#if identityError}
+					<p class="identity-help error" role="alert">{identityError}</p>
+				{/if}
+				<p id={`${uid}-identity-help`} class="identity-help">{input.help}</p>
+			</div>
+			{#if fields.length > 0}
+				<h2 class="options-heading">Options <span>· you can change these later</span></h2>
+			{/if}
+			<div class="property-list">
 				{#each fields as field (field.name)}
 					{@const id = `${uid}-field-${field.name}`}
 					<ConfigFieldRow
@@ -182,7 +186,17 @@
 	.header-actions { display:flex; align-items:center; gap:9px; margin-left:auto; flex:none; }
 	.close { display:grid; place-items:center; width:27px; height:29px; font-size:22px; line-height:1; text-decoration:none; color:var(--card-muted); }
 	.card-body { max-height:60dvh; overflow-y:auto; }
-	.property-list { padding:7px 8px; } .property-list .property-row:hover { background:#eeeadb55; border-radius:4px; }
+	.identity { display:grid; gap:6px; padding:14px 14px 13px; border-bottom:1px solid var(--card-line); }
+	.identity-label { display:flex; align-items:center; gap:7px; color:var(--card-ink); font-size:13px; font-weight:600; }
+	.identity-input { box-sizing:border-box; width:100%; min-height:38px; padding:8px 11px; border:1px solid var(--card-edge); border-radius:5px; background:#fff; color:var(--card-ink); font:inherit; font-size:14px; box-shadow:inset 0 1px 2px rgb(48 44 37 / .08); }
+	.identity-input::placeholder { color:#8a8374; opacity:1; }
+	.identity-input:hover { border-color:var(--card-accent); }
+	.identity-input:focus-visible { outline:2px solid var(--card-accent); outline-offset:1px; border-color:var(--card-accent); }
+	.identity-input[aria-invalid='true'] { border-color:#a03228; }
+	.identity-help { margin:0; color:var(--card-muted); font-size:12px; line-height:1.45; }
+	.options-heading { margin:0; padding:11px 14px 0; color:var(--card-muted); font:600 10px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif; letter-spacing:.08em; text-transform:uppercase; }
+	.options-heading span { font-weight:400; letter-spacing:0; text-transform:none; }
+	.property-list { padding:4px 8px 7px; }
 	.form-message { padding:10px 14px; font-size:11px; border-bottom:1px solid var(--card-line); } .form-message p { margin:0; }
 	.error { color:#9e3027; }
 	.card-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:9px; padding:10px 14px; border-top:1px solid var(--card-line); background:#f9f7ee; }

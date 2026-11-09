@@ -117,6 +117,8 @@ IDENTITY_KEYS: Mapping[str, tuple[str, ...]] = {
     # Same key as RSS, so a source moved from `rss` keeps its config_hash (ADR-0043).
     "substack": ("url",),
     "all_events": ("city",),
+    # One source per AniList user; which parts it prints are settings (ADR-0045).
+    "anilist": ("username",),
 }
 
 

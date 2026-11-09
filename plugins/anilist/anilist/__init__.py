@@ -1,0 +1,539 @@
+"""AniList plugin: first-party, operator-trusted (docs/plugins.md, docs/adr/0045).
+
+Follows one public AniList user (`config["username"]`) through AniList's
+public GraphQL API, `POST https://graphql.anilist.co`, which needs no key.
+Three parts, each turned on by a setting:
+
+- **New episodes** (`new_episodes`): episodes that aired in the last 7 days,
+  for the shows on the user's Watching (or Rewatching) list. One `article@1`
+  item per episode, published when it aired.
+- **Coming up** (`upcoming_days`): episodes of the same shows that air in the
+  next days, as one "Coming up on your list" listings box per day
+  (`article@1`, published at the start of the reader's day). Not one item per
+  episode: the front page ranks newest first, and an item timed by when it
+  airs would outrank all of today's news.
+- **Trending** (`trending_anime`, `trending_manga`): the titles AniList ranks
+  as trending, one `article@1` item each. AniList has no chapter release
+  dates, so manga appears only here.
+
+Adult titles are always left out. Only parts that are turned on are asked
+for, and the whole fetch is at most about seven small requests (AniList
+allows 30 a minute).
+
+A problem reading the user's list (a private or unknown profile, a rate
+limit) fails the run, so the source shows it. A trending query that fails
+while the episodes came through keeps the episodes.
+
+This module may import `app.plugins.*` (the SDK) and the standard library,
+nothing else (AGENTS.md hard invariant: plugin boundary).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from app.plugins.feedparse import html_to_blocks, http_failure
+from app.plugins.sdk import FetchResult, Item, TypedFailure
+
+API_URL = "https://graphql.anilist.co"
+
+# "New episodes" looks back this far: one paper week.
+NEW_EPISODE_DAYS = 7
+MAX_UPCOMING_DAYS = 14
+MAX_TRENDING = 25
+# Airing schedules come 50 to a page; four pages cover any real Watching list
+# for a fortnight, and keep the fetch inside AniList's rate limit.
+PAGE_SIZE = 50
+MAX_PAGES = 4
+_SUMMARY_MAX = 500
+
+DEFAULTS: dict[str, object] = {
+    "new_episodes": True,
+    "upcoming_days": 7,
+    "trending_anime": True,
+    "trending_manga": False,
+    "trending_limit": 10,
+    "timezone": "UTC",
+}
+
+_USERNAME = re.compile(r"^[a-z0-9_-]{1,20}$")
+# AniList ends many descriptions with a credit line: "(Source: WEBTOON)".
+_SOURCE_CREDIT = re.compile(r"^\(\s*source:.*\)$", re.IGNORECASE)
+
+LIST_QUERY = """
+query ($user: String) {
+  MediaListCollection(userName: $user, type: ANIME, status_in: [CURRENT, REPEATING]) {
+    lists { entries { progress media { id isAdult } } }
+  }
+}
+"""
+
+AIRING_QUERY = """
+query ($ids: [Int], $from: Int, $to: Int, $page: Int) {
+  Page(page: $page, perPage: 50) {
+    pageInfo { hasNextPage }
+    airingSchedules(
+      mediaId_in: $ids, airingAt_greater: $from, airingAt_lesser: $to, sort: TIME
+    ) {
+      episode
+      airingAt
+      media { id isAdult episodes siteUrl title { english romaji } coverImage { large } }
+    }
+  }
+}
+"""
+
+TRENDING_QUERY = """
+query ($type: MediaType, $perPage: Int) {
+  Page(perPage: $perPage) {
+    media(sort: TRENDING_DESC, type: $type, isAdult: false) {
+      id
+      isAdult
+      siteUrl
+      title { english romaji }
+      coverImage { large }
+      description(asHtml: true)
+    }
+  }
+}
+"""
+
+
+@dataclass(frozen=True)
+class Config:
+    """The settings this fetch will use, already validated."""
+
+    username: str
+    new_episodes: bool
+    upcoming_days: int
+    trending_anime: bool
+    trending_manga: bool
+    trending_limit: int
+    zone: ZoneInfo
+
+    @property
+    def wants_episodes(self) -> bool:
+        return self.new_episodes or self.upcoming_days > 0
+
+
+def _config(config: dict[str, object]) -> Config | TypedFailure:
+    """The validated config, or the typed reason it is not usable.
+
+    An absent key takes the schema's default; a key that is present and wrong
+    is a typed failure, never a silent guess (as in `all_events`).
+    """
+    username = config.get("username")
+    if not isinstance(username, str) or not _USERNAME.match(username):
+        return TypedFailure("schema_violation", "config.username is missing or not a username")
+    values = {key: config.get(key, default) for key, default in DEFAULTS.items()}
+    for key in ("new_episodes", "trending_anime", "trending_manga"):
+        if not isinstance(values[key], bool):
+            return TypedFailure("schema_violation", f"config.{key} is not true or false")
+    upcoming = _int_in(values["upcoming_days"], 0, MAX_UPCOMING_DAYS)
+    if upcoming is None:
+        return TypedFailure("schema_violation", "config.upcoming_days is out of range")
+    limit = _int_in(values["trending_limit"], 1, MAX_TRENDING)
+    if limit is None:
+        return TypedFailure("schema_violation", "config.trending_limit is out of range")
+    zone = _zone(values["timezone"])
+    if zone is None:
+        return TypedFailure("schema_violation", "config.timezone is not an IANA zone")
+    return Config(
+        username=username,
+        new_episodes=bool(values["new_episodes"]),
+        upcoming_days=upcoming,
+        trending_anime=bool(values["trending_anime"]),
+        trending_manga=bool(values["trending_manga"]),
+        trending_limit=limit,
+        zone=zone,
+    )
+
+
+def _int_in(value: object, low: int, high: int) -> int | None:
+    """`value` when it is a whole number in `low..high` (a bool is not), else `None`."""
+    if isinstance(value, int) and not isinstance(value, bool) and low <= value <= high:
+        return value
+    return None
+
+
+def _zone(name: object) -> ZoneInfo | None:
+    if not isinstance(name, str) or not name:
+        return None
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        return None
+
+
+async def fetch(ctx, config: dict[str, object]) -> FetchResult:
+    clean = _config(config)
+    if isinstance(clean, TypedFailure):
+        return clean
+    now = ctx.now()
+    items: list[Item] = []
+
+    if clean.wants_episodes:
+        episodes = await _episodes(ctx, clean, now)
+        if isinstance(episodes, TypedFailure):
+            return episodes  # the user's own list: a problem here must show
+        items.extend(episodes)
+
+    kinds = [
+        kind
+        for kind, on in (("ANIME", clean.trending_anime), ("MANGA", clean.trending_manga))
+        if on
+    ]
+    failures: list[TypedFailure] = []
+    for kind in kinds:
+        trending = await _trending(ctx, kind, clean.trending_limit)
+        if isinstance(trending, TypedFailure):
+            failures.append(trending)
+        else:
+            items.extend(trending)
+    if failures and not clean.wants_episodes and len(failures) == len(kinds):
+        return failures[0]  # nothing that was asked for came through
+    return items
+
+
+# --- AniList requests ----------------------------------------------------------
+
+
+async def _query(ctx, query: str, variables: dict[str, object]) -> dict | TypedFailure:
+    """One GraphQL request: its `data`, or the typed reason there is none.
+
+    AniList answers a private or unknown user with HTTP 404 *and* a GraphQL
+    error saying which, so the body is read before the status.
+    """
+    response = await ctx.http.post(
+        API_URL,
+        json={"query": query, "variables": variables},
+        headers={"Accept": "application/json"},
+    )
+    if response.status_code == 429:
+        return TypedFailure("rate_limited", "http 429")
+    try:
+        document = json.loads(response.content)
+    except ValueError:
+        document = None
+    if isinstance(document, dict):
+        failure = _graphql_failure(document.get("errors"))
+        if failure is not None:
+            return failure
+    status = http_failure(response.status_code)
+    if status is not None:
+        return status
+    data = document.get("data") if isinstance(document, dict) else None
+    if not isinstance(data, dict):
+        return TypedFailure("parse_error", "anilist answer has no data")
+    return data
+
+
+def _graphql_failure(errors: object) -> TypedFailure | None:
+    if not isinstance(errors, list) or not errors:
+        return None
+    messages = [str(e.get("message", "")) for e in errors if isinstance(e, dict)]
+    statuses = [e.get("status") for e in errors if isinstance(e, dict)]
+    if any(m.strip().lower() == "private user" for m in messages):
+        return TypedFailure("auth_required", "anilist profile is private")
+    if 429 in statuses:
+        return TypedFailure("rate_limited", "anilist rate limit")
+    if 404 in statuses or any(m.strip().lower().startswith("not found") for m in messages):
+        return TypedFailure("not_found", "anilist user not found")
+    return TypedFailure("parse_error", "anilist refused the query")
+
+
+# --- Episodes ------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Airing:
+    """One usable airing-schedule row."""
+
+    media_id: int
+    show: str
+    site_url: str
+    episode: int
+    total: int | None
+    airs: datetime
+    image: dict[str, object] | None
+
+
+async def _episodes(ctx, config: Config, now: datetime) -> list[Item] | TypedFailure:
+    data = await _query(ctx, LIST_QUERY, {"user": config.username})
+    if isinstance(data, TypedFailure):
+        return data
+    progress = watching(data)
+    if progress is None:
+        return TypedFailure("parse_error", "anilist list has an unexpected shape")
+    if not progress:
+        return []
+
+    start = now - timedelta(days=NEW_EPISODE_DAYS) if config.new_episodes else now
+    end = now + timedelta(days=config.upcoming_days)
+    rows: list[dict] = []
+    for page in range(1, MAX_PAGES + 1):
+        data = await _query(
+            ctx,
+            AIRING_QUERY,
+            {
+                "ids": sorted(progress),
+                "from": int(start.timestamp()),
+                "to": int(end.timestamp()),
+                "page": page,
+            },
+        )
+        if isinstance(data, TypedFailure):
+            return data
+        block = data.get("Page")
+        if not isinstance(block, dict) or not isinstance(block.get("airingSchedules"), list):
+            return TypedFailure("parse_error", "anilist schedule has an unexpected shape")
+        rows.extend(s for s in block["airingSchedules"] if isinstance(s, dict))
+        info = block.get("pageInfo")
+        if not (isinstance(info, dict) and info.get("hasNextPage") is True):
+            break
+
+    airings: dict[tuple[int, int], Airing] = {}
+    for row in rows:
+        airing = airing_of(row)
+        if airing is not None:
+            airings.setdefault((airing.media_id, airing.episode), airing)
+    ordered = sorted(airings.values(), key=lambda a: (a.airs, a.show))
+    aired = [a for a in ordered if a.airs <= now]
+    coming = [a for a in ordered if a.airs > now]
+
+    items: list[Item] = []
+    if config.new_episodes:
+        items.extend(episode_item(a, progress.get(a.media_id, 0), config.zone) for a in aired)
+    if config.upcoming_days > 0 and coming:
+        items.append(schedule_item(coming, config, now))
+    return items
+
+
+def watching(data: dict) -> dict[int, int] | None:
+    """`media id -> episodes watched` for the non-adult shows on the list.
+
+    `None` when the answer does not have the expected shape.
+    """
+    collection = data.get("MediaListCollection")
+    if not isinstance(collection, dict) or not isinstance(collection.get("lists"), list):
+        return None
+    progress: dict[int, int] = {}
+    for group in collection["lists"]:
+        entries = group.get("entries") if isinstance(group, dict) else None
+        for entry in entries if isinstance(entries, list) else []:
+            media = entry.get("media") if isinstance(entry, dict) else None
+            if not isinstance(media, dict) or media.get("isAdult") is not False:
+                continue
+            media_id = media.get("id")
+            if isinstance(media_id, int):
+                watched = entry.get("progress")
+                progress[media_id] = watched if isinstance(watched, int) else 0
+    return progress
+
+
+def airing_of(row: dict) -> Airing | None:
+    """A schedule row as an `Airing`, or `None` when it is unusable or adult."""
+    media = row.get("media")
+    if not isinstance(media, dict) or media.get("isAdult") is not False:
+        return None
+    media_id = media.get("id")
+    episode = _int_in(row.get("episode"), 1, 100_000)
+    airing_at = row.get("airingAt")
+    if not isinstance(media_id, int) or episode is None:
+        return None
+    if not isinstance(airing_at, int) or isinstance(airing_at, bool):
+        return None
+    show = title_of(media)
+    url = media.get("siteUrl")
+    if not show or not isinstance(url, str) or not url.startswith("https://anilist.co/"):
+        return None
+    total = media.get("episodes")
+    return Airing(
+        media_id=media_id,
+        show=show,
+        site_url=url,
+        episode=episode,
+        total=total if isinstance(total, int) and total > 0 else None,
+        airs=datetime.fromtimestamp(airing_at, tz=UTC),
+        image=cover_of(media, show),
+    )
+
+
+def _when(moment: datetime, zone: ZoneInfo) -> str:
+    return moment.astimezone(zone).strftime("%a %d %b · %H:%M")
+
+
+def episode_item(airing: Airing, watched: int, zone: ZoneInfo) -> Item:
+    """An episode that has aired, as `article@1` published when it aired."""
+    of_total = f" of {airing.total}" if airing.total else ""
+    title = f"{airing.show}: Episode {airing.episode}"
+    # One address per episode: the composer hides an item whose canonical URL
+    # already printed (the fragment is dropped, the query is kept), so the
+    # shared show page would hide next week's episode behind this week's.
+    # AniList ignores the query.
+    url = f"{airing.site_url}?episode={airing.episode}"
+    summary = f"Episode {airing.episode}{of_total} aired {_when(airing.airs, zone)}."
+    if watched >= airing.episode:
+        summary += " You're caught up."
+    elif watched:
+        summary += f" You've watched {watched}."
+    payload: dict[str, object] = {
+        "title": title,
+        "url": url,
+        "summary": summary,
+        "published_at": airing.airs.isoformat(),
+    }
+    if airing.image is not None:
+        payload["image"] = airing.image
+    return Item(
+        type="article",
+        schema_version=1,
+        external_id=f"episode:{airing.media_id}:{airing.episode}",
+        title=title,
+        url=url,
+        published_at=airing.airs,
+        payload=payload,
+    )
+
+
+def schedule_item(coming: list[Airing], config: Config, now: datetime) -> Item:
+    """The episodes coming up, as one `article@1` listings box for the reader's day.
+
+    One box, not one item per episode: the front page ranks newest first, and
+    an item timed by when it *airs* would outrank all of today's news. The
+    box is published at the start of the reader's day, so it never outranks a
+    story published later that day, and each day has its own box (its own id
+    and address), so a daily paper prints today's schedule.
+    """
+    local = now.astimezone(config.zone)
+    day = local.date().isoformat()
+    published = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    lines = [
+        f"{_when(a.airs, config.zone)} — {a.show}, episode {a.episode}"
+        + (f" of {a.total}" if a.total else "")
+        for a in coming
+    ]
+    days = config.upcoming_days
+    span = "tomorrow" if days == 1 else f"the next {days} days"
+    one = len(coming) == 1
+    count = f"{len(coming)} episode{'' if one else 's'}"
+    verb = "airs" if one else "air"
+    title = "Coming up on your list"
+    first = coming[0]
+    url = f"https://anilist.co/user/{config.username}/animelist?coming={day}"
+    # The summary says how many and which is next; the body is the listings.
+    # A paragraph repeating the count printed it twice under the headline.
+    body: list[dict[str, object]] = [{"kind": "list", "ordered": False, "items": lines}]
+    return Item(
+        type="article",
+        schema_version=1,
+        external_id=f"schedule:{day}",
+        title=title,
+        url=url,
+        published_at=published,
+        payload={
+            "title": title,
+            "url": url,
+            "summary": f"{count} {verb} in {span}. Next: {first.show}, episode {first.episode},"
+            f" {_when(first.airs, config.zone)}.",
+            "body": body,
+            "published_at": published.isoformat(),
+        },
+    )
+
+
+# --- Trending ------------------------------------------------------------------
+
+
+async def _trending(ctx, kind: str, limit: int) -> list[Item] | TypedFailure:
+    data = await _query(ctx, TRENDING_QUERY, {"type": kind, "perPage": limit})
+    if isinstance(data, TypedFailure):
+        return data
+    block = data.get("Page")
+    media = block.get("media") if isinstance(block, dict) else None
+    if not isinstance(media, list):
+        return TypedFailure("parse_error", "anilist trending has an unexpected shape")
+    items = [trending_item(entry, kind) for entry in media[:limit] if isinstance(entry, dict)]
+    return [item for item in items if item is not None]
+
+
+def trending_item(media: dict, kind: str) -> Item | None:
+    """One trending title as `article@1`, or `None` if unusable.
+
+    No rank, score or count goes in the item: the rank moves every day, and a
+    moving value would store a new version of the same title on every fetch.
+    """
+    if media.get("isAdult") is not False:
+        return None
+    media_id = media.get("id")
+    title = title_of(media)
+    url = media.get("siteUrl")
+    if not isinstance(media_id, int) or not title:
+        return None
+    if not isinstance(url, str) or not url.startswith("https://anilist.co/"):
+        return None
+    description = media.get("description")
+    body = description_blocks(description) if isinstance(description, str) else []
+    label = "anime" if kind == "ANIME" else "manga"
+    payload: dict[str, object] = {
+        "title": title,
+        "url": url,
+        "summary": _summary(body) or f"Trending {label} on AniList.",
+    }
+    if body:
+        payload["body"] = body
+    image = cover_of(media, title)
+    if image is not None:
+        payload["image"] = image
+    return Item(
+        type="article",
+        schema_version=1,
+        external_id=f"trending:{label}:{media_id}",
+        title=title,
+        url=url,
+        published_at=None,
+        payload=payload,
+    )
+
+
+def description_blocks(html: str) -> list[dict[str, object]]:
+    """AniList's description as body blocks, without the trailing source credit."""
+    blocks = html_to_blocks(html)
+    while blocks and _SOURCE_CREDIT.match(str(blocks[-1].get("text", "")).strip()):
+        blocks.pop()
+    return [block for block in blocks if block.get("kind") != "image"]
+
+
+# --- Shared pieces -------------------------------------------------------------
+
+
+def title_of(media: dict) -> str:
+    """The English title, else the romaji one; "" when neither is there."""
+    titles = media.get("title")
+    if not isinstance(titles, dict):
+        return ""
+    for key in ("english", "romaji"):
+        value = titles.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
+def cover_of(media: dict, title: str) -> dict[str, object] | None:
+    cover = media.get("coverImage")
+    url = cover.get("large") if isinstance(cover, dict) else None
+    if isinstance(url, str) and url.startswith("https://"):
+        return {"url": url, "alt": f"Cover of {title}"}
+    return None
+
+
+def _summary(body: list[dict[str, object]]) -> str:
+    for block in body:
+        text = block.get("text")
+        if isinstance(text, str) and text.strip():
+            return text.strip()[:_SUMMARY_MAX]
+    return ""

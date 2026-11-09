@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	anilistUserFromInput,
 	asSourceResult,
 	cityFromInput,
 	cityName,
@@ -30,10 +31,13 @@ describe('plugins that get a generic setup card', () => {
 	it('leaves out substack, which has its own platform (ADR-0043)', () => {
 		// Kept in, it would be a second "Substack" platform with the same key,
 		// and a setup card that adds a Substack around its own add flow.
-		const ids = setupPlugins([plugin('all_events'), plugin('rss'), plugin('substack')]).map(
-			(p) => p.id
-		);
-		expect(ids).toEqual(['all_events', 'rss']);
+		const ids = setupPlugins([
+			plugin('all_events'),
+			plugin('anilist'),
+			plugin('rss'),
+			plugin('substack')
+		]).map((p) => p.id);
+		expect(ids).toEqual(['all_events', 'anilist', 'rss']);
 	});
 });
 
@@ -51,6 +55,22 @@ describe('status label', () => {
 describe('error note', () => {
 	it('says nothing for a healthy source', () => {
 		expect(errorNote({ ...base })).toBeNull();
+	});
+
+	it('names a private AniList profile, not a missing login', () => {
+		// AniList sources have no login (ADR-0045): "Add it in Settings" would
+		// send the reader looking for a field that does not exist.
+		const failed = { health: 'failed', last_run_status: 'failed', last_run_error: 'auth_required' };
+		expect(errorNote({ ...failed, plugin_id: 'anilist' })).toBe(
+			'This AniList profile is private. Make it public on AniList to follow it.'
+		);
+		expect(errorNote({ ...failed, plugin_id: 'substack' })).toBe(
+			'Needs a login. Add it in Settings.'
+		);
+		// A code AniList does not override keeps the general sentence.
+		expect(errorNote({ ...failed, last_run_error: 'parse_error', plugin_id: 'anilist' })).toBe(
+			'Did not return a readable feed. Check the address in Settings.'
+		);
 	});
 
 	it('says a timeout will be retried while the source is retrying', () => {
@@ -170,6 +190,7 @@ describe('containers by platform', () => {
 	it('puts Substacks in one container, local events in their own, other feeds in another', () => {
 		const groups = groupSources([
 			src({ id: '1', tags: ['substack'] }),
+			src({ id: '5', plugin_id: 'anilist' }),
 			src({ id: '2', plugin_id: 'all_events' }),
 			src({ id: '3' }),
 			src({ id: '4', tags: ['substack'] })
@@ -177,6 +198,7 @@ describe('containers by platform', () => {
 		expect(groups.map((g) => [g.label, g.sources.length])).toEqual([
 			['Substack', 2],
 			['Local events', 1],
+			['Anime & manga', 1],
 			['Website feeds', 1]
 		]);
 	});
@@ -289,7 +311,45 @@ describe('a city, as the allevents.in URL spells it', () => {
 	});
 });
 
+describe('an AniList profile, as the plugin stores its user', () => {
+	it('reads the user from a profile link, lowercased', () => {
+		// AniList names are case-insensitive: the lowercase name is one source.
+		expect(anilistUserFromInput('https://anilist.co/user/Lif428/')).toEqual({ username: 'lif428' });
+		expect(anilistUserFromInput('anilist.co/user/reader/animelist')).toEqual({ username: 'reader' });
+		expect(anilistUserFromInput('https://www.anilist.co/user/reader?x=1')).toEqual({
+			username: 'reader'
+		});
+	});
+
+	it('takes a typed username, with or without @', () => {
+		expect(anilistUserFromInput('Reader')).toEqual({ username: 'reader' });
+		expect(anilistUserFromInput('@reader')).toEqual({ username: 'reader' });
+	});
+
+	it('refuses what is not an AniList user', () => {
+		expect(anilistUserFromInput('')).toHaveProperty('error');
+		expect(anilistUserFromInput('two words')).toHaveProperty('error');
+		expect(anilistUserFromInput('a'.repeat(21))).toHaveProperty('error');
+		// A link to another site is never slugged into a username.
+		expect(anilistUserFromInput('https://example.com/user/reader')).toEqual({
+			error: 'That link is not an AniList profile.'
+		});
+		// An AniList link that is not a profile names what to paste.
+		expect(anilistUserFromInput('https://anilist.co/anime/1')).toHaveProperty('error');
+	});
+});
+
 describe('which plugin takes a pasted link', () => {
+	it('takes an AniList profile link as an AniList source', () => {
+		expect(detectSource('https://anilist.co/user/Reader/')).toEqual({
+			kind: 'anilist',
+			username: 'reader'
+		});
+		expect(detectSource('https://anilist.co/anime/1')).toHaveProperty('error');
+		// A look-alike host is just a link, not AniList.
+		expect(detectSource('https://notanilist.co/user/reader')).toEqual({ kind: 'feed' });
+	});
+
 	it('reads the city from an allevents.in link', () => {
 		expect(detectSource('https://allevents.in/blacksburg')).toEqual({
 			kind: 'allevents',
