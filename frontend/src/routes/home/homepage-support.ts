@@ -60,7 +60,11 @@ export async function skipEntrance(page: Page) {
   await expect(page.locator('.greeting')).toContainText('Good ');
   if (await page.locator(".delivery-scene").count()) {
     await expect(delivery(page)).toBeVisible();
-    await skipButton(page).click();
+    try {
+      await skipButton(page).click({ timeout: 3000 });
+    } catch (error) {
+      if (await delivery(page).isVisible()) throw error;
+    }
     await expect(delivery(page)).toBeHidden();
   } else {
     // Verify a live client control before typing into the weather form.
@@ -104,8 +108,25 @@ export async function expectTheme(page: Page, theme: string) {
   }
 }
 
-export async function mockWeather(page: Page) {
-  const requests = { searches: 0, forecasts: 0, fail: false };
+export const PARIS = { version: 1 as const, label: CITY, latitude: 48.86, longitude: 2.35 };
+export type WeatherPrefs = { location: typeof PARIS | null; unit: 'F' | 'C'; mode?: 'manual' | 'device' };
+
+export async function mockWeatherPrefs(page: Page, initial: WeatherPrefs = { location: null, unit: 'F' }) {
+  const state = { preferences: initial, saved: initial.location !== null || initial.unit !== 'F', writes: 0 };
+  await page.route('**/api/weather/prefs', async (route) => {
+    if (route.request().method() === 'PUT') {
+      state.preferences = route.request().postDataJSON() as WeatherPrefs;
+      state.saved = true;
+      state.writes++;
+    }
+    await route.fulfill({ json: { saved: state.saved, preferences: state.preferences } });
+  });
+  return state;
+}
+
+export async function mockWeather(page: Page, initial?: WeatherPrefs) {
+  const account = await mockWeatherPrefs(page, initial);
+  const requests = { searches: 0, forecasts: 0, fail: false, account };
   await page.route("https://geocoding-api.open-meteo.com/**", (route) => {
     requests.searches++;
     return route.fulfill({
@@ -150,7 +171,7 @@ export async function selectCity(page: Page) {
 }
 
 export async function delayedForecast(page: Page) {
-  await mockWeather(page);
+  const requests = await mockWeather(page);
   await page.addInitScript(() => {
     const fetch = window.fetch.bind(window);
     window.fetch = (input, init) =>
@@ -190,6 +211,7 @@ export async function delayedForecast(page: Page) {
     if (first) finished();
   });
   return {
+    account: requests.account,
     pending,
     release: async () => {
       release();

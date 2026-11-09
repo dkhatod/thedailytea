@@ -41,6 +41,7 @@ from app.api.v1.reader import router as reader_router
 from app.api.v1.reads import router as reads_router
 from app.api.v1.schedules import router as schedules_router
 from app.api.v1.sources import router as sources_router
+from app.api.v1.weather_prefs import router as weather_prefs_router
 from app.config import Settings, load_settings
 from app.core.auth.touch import SessionToucher
 from app.logging_utils import safe_exception
@@ -144,6 +145,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     app.include_router(auth_router)
     app.include_router(account_router)
+    app.include_router(weather_prefs_router)
     app.include_router(sources_router)
     app.include_router(editions_router)
     app.include_router(onboarding_router)

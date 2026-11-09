@@ -229,6 +229,7 @@ const initialAnnotation = { id: 'mark-1', item_version_id: OLD_VERSION, block_in
 function emptyNotebook() {
 	return {
 		preferences: new Map(),
+		weatherPreferences: new Map(),
 		preferenceStatus: 200,
 		notes: new Map(),
 		keptMarks: new Map(),
@@ -253,7 +254,7 @@ const sessionOf = (req) => (/tdt_session=([^;\s]+)/.exec(req.headers.cookie ?? '
  * session token; both accounts of one file (`-b`, and the bare `y` the appearance
  * cases use) read the same store, exactly as one global store used to.
  */
-const storeKeyOf = (token) => (!token ? 'x' : token === 'y' ? 'x' : token.replace(/-b$/, ''));
+const storeKeyOf = (token) => (!token ? 'x' : token === 'y' ? 'x' : token.replace(/-(?:b|again)$/, ''));
 
 function notebookFor(req) {
 	const key = storeKeyOf(sessionOf(req));
@@ -690,6 +691,18 @@ const server = http.createServer(async (req, res) => {
 	if (url.pathname === '/__notebook-prefs-status' && req.method === 'POST') {
 		db.preferenceStatus = (await readJson(req))?.get ?? 200;
 		return send(res, 200, { updated: true });
+	}
+	if (url.pathname === '/v1/me/weather') {
+		const account = /-b$|^y$/.test(sessionOf(req) ?? '') ? 'b' : 'a';
+		if (req.method === 'PUT') {
+			const body = await readJson(req);
+			if (!body || !('location' in body) || !['F', 'C'].includes(body.unit)) return send(res, 422, { code: 'validation_error' });
+			db.weatherPreferences.set(account, body);
+		}
+		if (req.method === 'GET' || req.method === 'PUT') return send(res, 200, {
+			saved: db.weatherPreferences.has(account),
+			preferences: db.weatherPreferences.get(account) ?? { location: null, unit: 'F' }
+		});
 	}
 	if (url.pathname === '/v1/notebook/prefs') {
 		// Two fixture accounts, NOT token-derived cache keys: the second is the

@@ -109,6 +109,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/weather": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Prefs */
+        get: operations["read_prefs_v1_me_weather_get"];
+        /** Save Prefs */
+        put: operations["save_prefs_v1_me_weather_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sources/substack": {
         parameters: {
             query?: never;
@@ -2193,6 +2211,42 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** WeatherLocationPayload */
+        WeatherLocationPayload: {
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+            /** Label */
+            label: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+        };
+        /** WeatherPrefsPayload */
+        WeatherPrefsPayload: {
+            location: components["schemas"]["WeatherLocationPayload"] | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "F" | "C";
+            /**
+             * Mode
+             * @description Location source; omitted by older clients defaults to manual.
+             * @default manual
+             * @enum {string}
+             */
+            mode: "manual" | "device";
+        };
+        /** WeatherPrefsResponse */
+        WeatherPrefsResponse: {
+            /** Saved */
+            saved: boolean;
+            preferences: components["schemas"]["WeatherPrefsPayload"];
+        };
     };
     responses: never;
     parameters: never;
@@ -2479,6 +2533,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_prefs_v1_me_weather_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherPrefsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_prefs_v1_me_weather_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeatherPrefsPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherPrefsResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

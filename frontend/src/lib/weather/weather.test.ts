@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { coordinatesValid, formatTemperature, isFresh, locationRecord, MAX_AGE_MS, parseWeather, weatherTheme } from './weather';
 import { loadLocation, loadTemperatureUnit, parseLocation, saveLocation, saveTemperatureUnit, STORAGE_KEY, UNIT_STORAGE_KEY } from './storage';
-import { fetchWeather, parseCities, REQUEST_TIMEOUT_MS, searchCities } from './provider';
+import { fetchWeather, parseCities, REQUEST_TIMEOUT_MS, reverseLocation, searchCities } from './provider';
 
 const now = Date.now();
 const current = { temperature_2m: 20, weather_code: 0, wind_speed_10m: 10, time: Math.floor(now / 1000) };
@@ -65,6 +65,20 @@ describe('weather and location validation', () => {
 		expect(isFresh(now - MAX_AGE_MS - 1, now)).toBe(false);
 		expect(isFresh(now + 300001, now)).toBe(false);
 		for (const value of [null, {}, { current: { ...current, temperature_2m: '20' } }, { current: { ...current, time: (now - MAX_AGE_MS - 1000) / 1000 } }, { current: { ...current, wind_speed_10m: NaN } }]) expect(() => parseWeather(value, now)).toThrow();
+	});
+});
+
+describe('reverse location labels', () => {
+	it('prefers a local place over a broader city and falls back for blank or invalid values', async () => {
+		for (const [locality, city, expected] of [
+			['Leesburg', 'Washington', 'Leesburg, Virginia'],
+			['  ', 'Washington', 'Washington, Virginia'],
+			[42, 'Washington', 'Washington, Virginia'],
+			['Leesburg', '', 'Leesburg, Virginia'],
+		] as const) {
+			const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ locality, city, principalSubdivision: 'Virginia' })));
+			await expect(reverseLocation(place, new AbortController().signal, fetcher)).resolves.toBe(expected);
+		}
 	});
 });
 

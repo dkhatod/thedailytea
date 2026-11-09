@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { CITY, EDITION, LOCATION_KEY, backdropCases, delivery, expectTheme, openWeather, queueDelivery, returnFromReader, skipButton, skipEntrance } from './homepage-support';
+import { EDITION, PARIS, mockWeatherPrefs, backdropCases, delivery, expectTheme, openWeather, queueDelivery, returnFromReader, skipButton, skipEntrance } from './homepage-support';
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([
@@ -14,19 +14,7 @@ for (const weather of backdropCases.filter(({ theme }) =>
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.addInitScript(
-      ({ key, city }) =>
-        localStorage.setItem(
-          key,
-          JSON.stringify({
-            version: 1,
-            label: city,
-            latitude: 48.86,
-            longitude: 2.35,
-          }),
-        ),
-      { key: LOCATION_KEY, city: CITY },
-    );
+    await mockWeatherPrefs(page, { location: PARIS, unit: 'F' });
     await page.route("https://api.open-meteo.com/**", (route) =>
       route.fulfill({
         json: {

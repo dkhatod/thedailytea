@@ -41,6 +41,14 @@ responses and profile pages use `Cache-Control: private, no-store`.
   non-interlaced 8-bit RGB/RGBA pixels up to 1024 × 1024. The API validates CRCs,
   bounds decompression, strips metadata and rejects animation/trailing data.
   Writes use atomic replacement. Avatar reads are not public file serving.
+- `GET /v1/me/weather` returns `{saved, preferences}` for the signed-in user.
+  Preferences contain a nullable versioned location, an `F` or `C` unit, and
+  a top-level `mode` of `manual` or `device`. An unsaved account defaults to
+  no location, `F`, and `manual`. `PUT /v1/me/weather` replaces the full
+  preferences. Older payloads that omit `mode` default to `manual`, even when
+  replacing a device preference. A null location requires `manual` mode. Both responses are private and no-store, and
+  mutations require the origin check. The browser uses the SvelteKit proxy.
+  Legacy device preferences are not automatically imported into an account.
 - With JavaScript, the profile form resizes PNG/JPEG/WebP locally and converts
   to PNG before upload. Without JavaScript, upload a PNG within the API limits.
   Origin checks apply to mutations at both boundaries. No paper switcher is added.

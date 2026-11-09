@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CITY, LOCATION_KEY, mockWeather, openWeather, skipEntrance } from './homepage-support';
+import { CITY, PARIS, mockWeather, openWeather, skipEntrance } from './homepage-support';
 
 const routes = [
 	{ path: '/home', label: 'Home', surface: '.newsstand' },
@@ -82,24 +82,16 @@ for (const viewport of [
 			reducedMotion: 'no-preference'
 		});
 
-		test.beforeEach(async ({ page, context }) => {
+		test.beforeEach(async ({ context }) => {
 			await context.addCookies([
 				{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }
 			]);
-			await page.addInitScript(
-				({ key, city }) => localStorage.setItem(key, JSON.stringify({
-					version: 1,
-					label: city,
-					latitude: 48.86,
-					longitude: 2.35
-				})),
-				{ key: LOCATION_KEY, city: CITY }
-			);
+
 		});
 
 		for (const route of routes) {
 			test(`direct entry to ${route.path} restores saved rain and the weather control`, async ({ page }) => {
-				const requests = await mockWeather(page);
+				const requests = await mockWeather(page, { location: PARIS, unit: 'F' });
 				await page.goto(route.path);
 				await expectRoute(page, route);
 				await expectRain(page);
@@ -126,7 +118,7 @@ for (const viewport of [
 		}
 
 		test('navigation preserves the exact backdrop, control, pause choice and shared ground without refetching', async ({ page }) => {
-			const requests = await mockWeather(page);
+			const requests = await mockWeather(page, { location: PARIS, unit: 'F' });
 			await page.goto('/home');
 			await expectRoute(page, routes[0]);
 			await expectRain(page);

@@ -1,12 +1,12 @@
 import { locationRecord, parseWeather, type City, type WeatherLocation } from './weather';
 export const REQUEST_TIMEOUT_MS = 10000;
 export type WeatherFetch = typeof fetch;
-async function request(url: URL, signal: AbortSignal, fetcher: WeatherFetch): Promise<unknown> {
+async function request(url: URL, signal: AbortSignal, fetcher: WeatherFetch, timeout = REQUEST_TIMEOUT_MS): Promise<unknown> {
 	const controller = new AbortController();
 	const abort = () => controller.abort();
 	signal.addEventListener('abort', abort, { once: true });
 	if (signal.aborted) controller.abort();
-	const timer = setTimeout(abort, REQUEST_TIMEOUT_MS);
+	const timer = setTimeout(abort, timeout);
 	try {
 		const response = await fetcher(url, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' });
 		if (!response.ok) throw new Error('Weather provider unavailable');
@@ -33,6 +33,18 @@ export async function searchCities(query: string, signal: AbortSignal, fetcher: 
 	const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
 	url.search = new URLSearchParams({ name, count: '8', language: 'en', format: 'json' }).toString();
 	return parseCities(await request(url, signal, fetcher));
+}
+export async function reverseLocation(location: WeatherLocation, signal: AbortSignal, fetcher: WeatherFetch = fetch): Promise<string | null> {
+	const place = locationRecord(location.label, location.latitude, location.longitude);
+	const url = new URL('https://api.bigdatacloud.net/data/reverse-geocode-client');
+	url.search = new URLSearchParams({ latitude: String(place.latitude), longitude: String(place.longitude), localityLanguage: 'en' }).toString();
+	const result = await request(url, signal, fetcher, 3000) as { city?: unknown; locality?: unknown; principalSubdivision?: unknown } | null;
+	const localName = [result?.locality, result?.city].find((name): name is string => typeof name === 'string' && !!name.trim());
+	const parts = [localName, result?.principalSubdivision]
+		.filter((part): part is string => typeof part === 'string' && !!part.trim())
+		.map((part) => part.trim());
+	const label = [...new Set(parts)].join(', ');
+	return label && label.length <= 200 ? label : null;
 }
 export async function fetchWeather(location: WeatherLocation, signal: AbortSignal, fetcher: WeatherFetch = fetch) {
 	const place = locationRecord(location.label, location.latitude, location.longitude);

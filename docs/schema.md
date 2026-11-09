@@ -804,6 +804,23 @@ CREATE TABLE reader_prefs (
 );
 ```
 
+``` sql
+CREATE TABLE weather_prefs (
+    user_id UUID NOT NULL,
+    location_version INT,
+    label TEXT,
+    latitude NUMERIC,
+    longitude NUMERIC,
+    unit TEXT NOT NULL,
+    mode TEXT NOT NULL DEFAULT 'manual',
+    PRIMARY KEY (user_id),
+    CHECK (mode IN ('manual', 'device')),
+    CHECK (location_version IS NOT NULL OR mode = 'manual'),
+    CHECK ((((location_version IS NULL) AND (label IS NULL) AND (latitude IS NULL) AND (longitude IS NULL)) OR ((location_version IS NOT NULL) AND (location_version = 1) AND (label IS NOT NULL) AND ((length(label) >= 1) AND (length(label) <= 200)) AND (latitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)) AND (longitude IS NOT NULL) AND ((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric))))),
+    CHECK ((unit = ANY (ARRAY['F'::text, 'C'::text])))
+);
+```
+
 <!-- GENERATED-DDL: end -->
 
 ---

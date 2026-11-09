@@ -24,6 +24,12 @@ users ─┬─ sessions
   ADR-0001), optional email (unique when set), password hash, timezone,
   `interests` (text array), `role` (`user` | `admin`), `onboarded_at`,
   disabled flag.
+- `weather_prefs`: at most one row per user, deleted with the account. It stores
+  an `F` or `C` unit, a `manual` or `device` mode, and an optional versioned
+  location with a label and coordinates rounded to two decimal places. A null
+  location requires `manual` mode; legacy rows default to `manual`. It stores no observations or
+  forecasts. Rounding limits precision but does not anonymize a location; the
+  label and approximate coordinates remain visible to the server operator.
 - `sessions`: hashed token, user, expiry, last seen.
 - `invites`: hashed token, creator, expiry, used-by.
 - `instance_settings`: signup mode, default quotas. Environment variables supply

@@ -67,36 +67,48 @@ attributes are changed. Panel background can be customized with
   controls and focus elsewhere are left alone, including on restore and background
   completion. Focus repair runs after the DOM update and is skipped on unmount.
 - No provider requests until an explicit search/geolocation action or restoration
-  of a valid remembered location. Geolocation is never re-requested on restore.
-- Direct, credential-free requests only to fixed Open-Meteo origins; no backend,
-  account, logging, cookies, or application URL changes. Provider requests contain
-  the city query or rounded coordinates, as explained before opt-in.
-- Location `{ version: 1, label, latitude, longitude }` is persisted under
-  `dailytea.weather.location.v1`; coordinates are rounded to two decimals.
-- Display units default to Fahrenheit. The compact °F/°C toggle saves `F` or `C`
-  separately under `dailytea.weather.unit.v1`. `onunit` reports restoration and
-  changes so the parent can format its weather chip consistently. Use the shared
+  of a valid remembered location. Device mode requests location once on mount or return;
+    manual and legacy preferences never request geolocation automatically.
+- Provider requests go directly to fixed Open-Meteo origins without credentials.
+  They contain the city query or rounded coordinates, as explained before opt-in.
+  After an explicit device-location choice, a separate request sends rounded
+  coordinates and the browser IP to BigDataCloud to resolve a city and region.
+  The lookup times out after three seconds and never blocks the weather forecast;
+  if it fails, the label remains `Your selected area`. The name is saved with the
+  account preference. A stale result cannot overwrite a newer location or clear.
+- The panel restores and saves account preferences through the same-origin
+  `/api/weather/prefs` proxy. The account stores only a nullable location
+  `{ version: 1, label, latitude, longitude }`, an `F` or `C` unit, and a
+    `manual` or `device` mode, not
+  observations or forecasts. Coordinates are rounded to two decimals; rounding
+  does not anonymize a location, and the label and approximate coordinates are
+  visible to the server operator. Legacy browser-storage preferences are not
+  automatically imported into an account.
+- Display units default to Fahrenheit. `onunit` reports restoration and changes
+  so the parent can format its weather chip consistently. Use the shared
   `formatTemperature` helper; provider data and theme thresholds stay in Celsius.
   Switching units does not fetch weather. Clearing the place keeps the unit choice.
-  Invalid or inaccessible unit storage defaults to Fahrenheit.
+- A failed device refresh retains the saved location and informs the reader. A
+  successful refresh saves rounded coordinates and the resolved label. Clear resets
+  mode to manual. Device location is never watched continuously.
 - A restored/selected place triggers one forecast request, with a ten-second
   timeout. No polling, watch, or automatic retry. Search requires submit; choosing
   a result requires a separate button activation.
 - Observations older than 90 minutes or over five minutes in the future are
   rejected. A one-shot expiry timer resets a displayed observation to neutral;
   it does not fetch. Errors offer manual retry.
-- Clear cancels work and removes storage. A generation guard also ignores late
-  geolocation callbacks and obsolete fetch responses. Unmount clears timers and
-  aborts requests. Storage failures leave the feature usable for the visit and
-  clearly warn if a saved location could not be removed.
+- Clear cancels work and saves a null account location. A generation guard also
+  ignores late geolocation callbacks and obsolete fetch responses. Unmount clears
+  timers and aborts requests. Preference failures are reported in the panel.
 - Open-Meteo supplies WMO codes, not hazard alerts. `heat` uses >=32°C for otherwise
   dry/non-fog conditions; `wind` uses >=40 km/h; `blizzard` is a decorative snow
   plus >=50 km/h theme, not a claim of an official blizzard warning.
 
 `weather.ts` exports pure location validation/rounding, WMO mapping, observation
-validation, freshness helpers, and shared types. `storage.ts` is a replaceable
-storage adapter. `provider.ts` exports provider calls (injectable fetch) and pure
-city-result validation.
+validation, freshness helpers, and shared types. `preferences.ts` loads account
+preferences and serializes writes. `storage.ts` retains the legacy storage adapter;
+the account preference path does not import it. `provider.ts` exports provider
+calls (injectable fetch) and pure city-result validation.
 
 ## Checks
 
