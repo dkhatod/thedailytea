@@ -201,3 +201,61 @@ archived paper keeps its loud pages even when today's voice would spend them dif
 - **It changes what "hollow" means.** A page that ends short is a fault only when the
   archive could have filled it and the reader said no; otherwise the page records
   `short-for-material` with the rows it left free, and that is the honest answer.
+
+## Paper settings are constraints, not suggestions
+
+The reader's settings are the composer's first-class inputs. Each one becomes a
+constraint the sequence and the banker must satisfy, and each forced choice is recorded
+as `pinned-by-owner`.
+
+| setting (already in the product) | what the composer must do | ledger record |
+|---|---|---|
+| section `feed.aliases`, `feed.tags` | only pull items from that scope for that section | a section whose scope is empty prints its `empty` sentence, not another source |
+| section `pages` (1–24, last may be *as needed*) | the section starts at most that many pages; continuations may exceed it | `{kind: section, code: page-limit, params: {section, pages}}` |
+| section order / `blocks` order | the order is fixed; the composer may not reorder a section or a block | — |
+| block with items pinned | those items print, in that order, on that page | `{kind: block, code: pinned-by-owner, params: {block, items}}` |
+| block with a presentation (`style`) | that presentation is used; if the material cannot fill it, refuse | `{kind: block, code: unmet, params: {style, why}}` |
+| block `max`, `width`, `height` | the block's box is bounded by them; the leftover is the composer's | `{kind: page, code: leftover-filled, params: {rows}}` |
+| two blocks demanding one sheet | the later block is refused and both are named | `{kind: block, code: block-conflict, params: {kept, refused}}` |
+| `allow_archive` | the archive may fill air only, marked, unread first | `{kind: page, code: archive-fill, params: {items, rows}}` |
+| stance | the edition's grammar; a block may not import a device the stance refuses | `{kind: block, code: stance-refused, params: {device, stance}}` |
+
+A section header is itself a block: it prints as the page's department label, and it
+is the one place a section's name appears in the paper. It is not free text — a header
+carries the section's key, its page allowance, and whether briefs run as a section or
+as a teaser for something later.
+
+## Devices that break a page (the break-up catalogue)
+
+Each of these absorbs 1–9 rows and gives the eye something that is not a paragraph.
+The banker draws from this list; the composer may not invent one outside it.
+
+| device | rows | what it does |
+|---|---|---|
+| pull quote | 5–9 | the only device that both adds and removes text |
+| statistic | 3–4 | a number the item states, at 58px, with its clause |
+| margin note | 4–6 | the second voice, or a counted detail |
+| subhead with clearance | 2 | divides a long run without a new story |
+| reversed band | 3 | one sentence reversed out of the ink |
+| drop cap | 0 | enters the text; no rows, only presence |
+| section number | 2 | `02` at 34px above a section of a long read |
+| dot-leader list | 3–8 | a directory, a tracklist, a roll of names |
+| rule with air | 1–2 | ends a run; cheap and always legal |
+| placard index | 6+ | the rest of the paper, in two columns |
+| figure band | 4 | a small bar or ring chart drawn from counts the paper already has |
+| end slug | 1 | `■ the end · source, 11 min` |
+
+Rules: one *artistic* device per page (pull quote, statistic, reversed band, figure
+band); structural devices (subhead, rule, end slug) are free. No device may appear
+twice in a row on adjacent pages.
+
+## The close carries no unheadlined text
+
+A defect from the first Broadside edition: the close printed three paragraphs of
+article body under the end band with no headline and no attribution. A reader cannot
+tell whose words they are, and the paper cannot defend them.
+
+The rule: **a close prints no body text that does not belong to a named item.** If it
+has rows left, it spends them on the shelf, the counts, the held list, the letter, or
+it shortens the page and records `close-short`. Filler paragraphs are the filler trap
+in its purest form.
