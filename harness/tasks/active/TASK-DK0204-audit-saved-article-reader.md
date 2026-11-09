@@ -50,7 +50,14 @@ No production changes, new models, publisher-specific sanitizer rules, or expans
 3. Evaluate reversible exclusions, verify results, and record limitations.
 
 ## Progress
-- Audited frozen stage matches and captured six diagnostic workbench reader runs. The Verge run produced no edition; the residual inventory and disclosure-safe exclusion comparison remain incomplete.
+- Audited frozen stage matches and captured six full-page diagnostic workbench readers.
+- Traced the Verge full-page refusal to an 80-item navigation list at 41 rows on a 39-row page, not to advertising. Its current feed entry composes.
+- Traced both merged Verge disclosures to raw block conversion before extraction.
+- Classified all fourteen missing references/recommendations; all drop at the extraction gate.
+- Verified all seven current feed titles exactly; five current feed readers captured.
+- Confirmed a residual Pragmatic Engineer feed case: three sponsor paragraphs and two sponsor images survive while the disclosure is dropped by extraction.
+- A manual five-node exclusion removed exactly those five blocks, added none, and caused no new normalized reader nonmatch. Disclosure-safe for that case only.
+- TechCrunch and The Record are rejected by the full-text feed parser; no feed reader exists. The audit remains incomplete for those paths and the Verge full page.
 
 ## Recall
 ### 2026-11-09T17:40:34+00:00 ingestion: INBOX, INBOX, INBOX, INBOX, INBOX
@@ -59,9 +66,15 @@ No production changes, new models, publisher-specific sanitizer rules, or expans
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- `harness-local/scratch/cactus-platformer/READER-AUDIT-IN-PROGRESS.md`
-- `harness-local/scratch/cactus-platformer/corpus-v1/stage-identity-audit.json`
-- `harness-local/scratch/cactus-platformer/corpus-v1/reader-capture-audit.json`
+- `harness-local/scratch/cactus-platformer/READER-AUDIT-REPORT.md`
+- `harness-local/scratch/cactus-platformer/corpus-v1/verge-baseline-trace.json`
+- `harness-local/scratch/cactus-platformer/corpus-v1/verge-composer-trace.json`
+- `harness-local/scratch/cactus-platformer/corpus-v1/feed-title-audit.json`
+- `harness-local/scratch/cactus-platformer/corpus-v1/feed-body-audit.json`
+- `harness-local/scratch/cactus-platformer/corpus-v1/feed-loss-trace.json`
+- `harness-local/scratch/cactus-platformer/corpus-v1/feed-residual-inventory.json`
+- `harness-local/scratch/cactus-platformer/corpus-v1/feed-oracle-evaluation.json`
+- `harness-local/scratch/cactus-platformer/corpus-v1/unseen-newcomer-review.json`
 
 ## Claims
 <!-- Structured, verifiable assertions. Fill in at terminal status.
@@ -72,13 +85,22 @@ No production changes, new models, publisher-specific sanitizer rules, or expans
 - kind: command_ran
   command: PYTHONPATH=. uv run python harness-local/scratch/cactus-platformer/audit-stage-identities.py
   result: pass (7 snapshots; identity correspondence remains approximate)
+- kind: criterion_met
+  criterion: Verge failure diagnosed through source, extraction, block conversion and composition
+  evidence: corpus-v1/verge-baseline-trace.json, corpus-v1/verge-composer-trace.json
+- kind: criterion_met
+  criterion: confirmed residual ad removed reversibly without observed editorial loss in one case
+  evidence: corpus-v1/feed-oracle-evaluation.json, 62->57 blocks, 0 added
 
 ## Blockers
-- The Verge diagnostic composition produced no edition. Source-to-render identity is not retained by the block converter; complete residual-ad review and disclosure-safe exclusion comparison remain open.
+- TechCrunch and The Record have no full-text feed body and are rejected by the parser, so no feed-path reader exists to audit.
+- The Verge full-page diagnostic is blocked by an 80-item navigation list; its current feed path composes.
+- Source-to-render identity is not retained by the block converter. Complete coverage of all seven feed readers remains open.
+- One manually reviewed exclusion case does not establish automatic detection or unseen-publisher recall.
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS; audit incomplete.
-- **Next action:** Resolve the Verge composition blocker; finish complete source and reader review, then evaluate safe exclusions.
+- **Current state:** IN_PROGRESS; audit reported with documented coverage gaps.
+- **Next action:** Capture or record blocked feed readers for TechCrunch and The Record; decide the production marker/extraction order in its own task.
 - **PR:** none
 - **Merge commit:** none
 

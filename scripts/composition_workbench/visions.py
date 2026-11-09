@@ -69,7 +69,6 @@ from composition_workbench.directions import (
     _alt,
     _caption,
     _esc,
-    _excerpt,
     _flow,
     _images,
     _paragraphs,
@@ -105,6 +104,10 @@ def sheet(inner: str, *, folio: str, label: str, direction: str) -> str:
         f'<div class="sheetfoot"><span>{_esc(label)}</span><span>{_esc(folio)}</span></div>'
         f"</div></figure>"
     )
+
+
+def run(*parts: str) -> str:
+    return '<div class="sp-run">' + "".join(f"<span>{_esc(p)}</span>" for p in parts) + "</div>"
 
 
 def sp(text: str, cls: str = "") -> str:
@@ -177,7 +180,10 @@ def pic(
     if used is not None:
         used.add(image_key(images[index]))
     aspect = _aspect(item, index)
-    style = "width:100%" if aspect >= avail / cap else f"width:{round(cap * aspect)}px"
+    # A landscape picture in a wide slot prints at full measure: a fixed-height slot would
+    # leave bare paper beside it. A portrait picture prints at the cap and keeps its width.
+    full_measure = landscape and aspect >= 1.2
+    style = "width:100%" if full_measure else f"width:{round(cap * aspect)}px"
     cap_html = (
         f'<figcaption><span class="figno">Fig. {index + 1}</span>'
         f"{_esc(_caption(item, index))}</figcaption>"
@@ -226,6 +232,29 @@ def plate_row(
         for i in chosen
     )
     return f'<div class="picrow" style="gap:{gap}px">{cells}</div>'
+
+
+def text_block(
+    item: Item,
+    start: int,
+    count: int,
+    *,
+    cls: str = "sp-body",
+    wrap: bool = True,
+    style: str = "",
+) -> tuple[str, tuple[int, int]]:
+    """Body text and the block range it printed, from one call.
+
+    The page's footer is generated from the same list that built the markup, so a page
+    cannot claim a range it did not print. `spans_note` refuses overlapping ranges.
+    """
+    paras = _paragraphs(item, count, offset=start)
+    span = (start, start + len(paras))
+    html = "".join(sp(text) for text in paras)
+    if not wrap:
+        return html, span
+    attr = f' style="{style}"' if style else ""
+    return f'<div class="{cls}"{attr}>{html}</div>', span
 
 
 def spans_note(item: Item, spans: list[tuple[int, int]]) -> str:
@@ -283,7 +312,7 @@ def _title(item: Item) -> str:
 # ------------------------------------------------------------------- A broadside
 
 BROADSIDE_CSS = """
-.dx-broadside .page{background:#EDE6D6;color:#12100D;padding:34px 40px 30px;
+.dx-broadside .page{background:#EDE6D6;color:#12100D;padding:34px 40px 54px;
   display:flex;flex-direction:column;font-family:Georgia,'Iowan Old Style',serif}
 .bd-run{display:flex;justify-content:space-between;align-items:baseline;
   border-bottom:2px solid #12100D;padding-bottom:7px;
@@ -308,7 +337,7 @@ BROADSIDE_CSS = """
 .bd-side h2{font-size:10px;letter-spacing:.16em;text-transform:uppercase;margin:0 0 8px;
   border-bottom:1px solid #EDE6D6;padding-bottom:6px;font-weight:700}
 .bd-side p{margin:0 0 .6em}
-.bd-foot{margin-top:14px;border-top:2px solid #12100D;padding-top:8px;
+.bd-foot{border-top:2px solid #12100D;padding:8px 40px 18px;
   font-family:'Helvetica Neue',Arial,sans-serif;font-size:9px;letter-spacing:.1em;
   text-transform:uppercase;display:flex;justify-content:space-between}
 .bd-plate{margin:0 0 0;flex:0 0 auto}
@@ -336,8 +365,11 @@ BROADSIDE_CSS = """
 def broadside(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
     wall = _title(longest).upper()
     words = wall.split()
-    body = "".join(sp(text) for text in _paragraphs(longest, 2))
-    side = "".join(sp(text) for text in _paragraphs(longest, 1, offset=2))
+    body, body_span = text_block(longest, 0, 2, cls="bd-cols")
+    side, side_span = text_block(longest, 3, 1, cls="bd-side", wrap=False)
+    dense, dense_span = text_block(rich, 0, 9, cls="bd-cols", style="column-count:3;flex:1")
+    close, close_span = text_block(sparse, 0, 1, cls="bd-cols", wrap=False)
+
     pages = "".join(
         [
             sheet(
@@ -349,11 +381,14 @@ def broadside(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> s
                 "</h1></div>"
                 + dek(_deck(longest), "bd-dek")
                 + '<div class="bd-rule"></div>'
-                f'<div class="bd-body"><div class="bd-cols">{body}</div>'
-                f'<aside class="bd-side"><h2>Also this page</h2>{side}</aside></div>'
-                f"{pic(longest, 0, cls='bd-plate')}"
-                '<div class="bd-foot"><span>Written for one reader</span>'
-                f"<span>{_esc(spans_note(longest, [(0, 3)]))}</span></div>",
+                + '<div class="bd-body">'
+                + body.replace('class="bd-cols"', 'class="bd-cols"')
+                + '<aside class="bd-side"><h2>Also this page</h2>'
+                + side
+                + "</aside></div>"
+                + pic(longest, 0, cls="bd-plate")
+                + '<div class="bd-foot"><span>Written for one reader</span>'
+                + f"<span>{_esc(spans_note(longest, [body_span, side_span]))}</span></div>",
                 folio="A1",
                 label="Broadside · opening · headline as wall",
                 direction="broadside",
@@ -363,12 +398,10 @@ def broadside(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> s
                 "<span>A2</span></div>"
                 '<div class="bd-wall" style="margin-top:10px"><h1 style="--wall:86px">'
                 f"{_esc(_title(rich).upper()[:40])}</h1></div>"
-                '<div class="bd-rule"></div>'
-                '<div class="bd-cols" style="column-count:3;flex:1">'
-                + "".join(sp(text) for text in _paragraphs(rich, 9))
-                + "</div>"
-                f'<div class="bd-foot"><span>Three columns, one measure</span>'
-                f"<span>{_esc(spans_note(rich, [(0, 9)]))}</span></div>",
+                + '<div class="bd-rule"></div>'
+                + dense
+                + '<div class="bd-foot"><span>Three columns, one measure</span>'
+                + f"<span>{_esc(spans_note(rich, [dense_span]))}</span></div>",
                 folio="A2",
                 label="Broadside · dense continuation",
                 direction="broadside bd-dark",
@@ -377,10 +410,10 @@ def broadside(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> s
                 '<div class="bd-run"><span>The Broadside</span>'
                 '<span>The rest of the paper</span><span>A3</span></div>'
                 '<div class="bd-wall" style="margin-top:8px"><h1 style="--wall:74px">'
-                "Everything<span class=\"rev\">else</span></h1></div>"
+                'Everything<span class="rev">else</span></h1></div>'
                 '<div class="bd-index"><ul>' + rail_entries(edition) + "</ul></div>"
-                f"{pic(rich, 0, cls='bd-plate')}"
-                '<div class="bd-foot"><span>Index</span>'
+                + pic(rich, 0, cls="bd-plate")
+                + '<div class="bd-foot"><span>Index</span>'
                 "<span>Every story in this edition</span></div>",
                 folio="A3",
                 label="Broadside · department · the index as a placard",
@@ -393,9 +426,10 @@ def broadside(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> s
                 'max-width:34ch">The paper ends where the reading ends.</p>'
                 '<div class="bd-rule"></div>'
                 '<div class="bd-close">A quiet<em> page</em> is not<em> a failure</em>.</div>'
+                + close
                 + pic(sparse, 0, cls="bd-plate")
                 + '<div class="bd-foot"><span>Close</span>'
-                f"<span>{_esc(spans_note(sparse, []))}</span></div>",
+                + f"<span>{_esc(spans_note(sparse, [close_span]))}</span></div>",
                 folio="A4",
                 label="Broadside · close",
                 direction="broadside bd-rev",
@@ -436,7 +470,7 @@ def dek(text: str, cls: str) -> str:
 # ---------------------------------------------------------------------- B ledger
 
 LEDGER_CSS = """
-.dx-ledger .page{background:#F2F2EE;color:#111;padding:26px 26px 22px;
+.dx-ledger .page{background:#F2F2EE;color:#111;padding:26px 26px 46px;
   display:flex;flex-direction:column;
   font-family:'Helvetica Neue',Arial,'Inter',sans-serif}
 .ld-head{display:grid;grid-template-columns:1fr auto;align-items:end;
@@ -480,7 +514,7 @@ LEDGER_CSS = """
   color:#1633E0;font-variant-numeric:tabular-nums}
 .ld-bars{margin:14px 0 0;border-top:1px solid #111}
 .ld-bars div{display:grid;grid-template-columns:1fr 46px;gap:10px;align-items:center;
-  padding:4px 0;border-bottom:1px solid #DADAD3}
+  padding:3px 0;border-bottom:1px solid #DADAD3}
 .ld-bars span{font-size:10.5px;line-height:1.2;letter-spacing:-.01em;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ld-bars i{display:block;height:8px;background:#1633E0}
@@ -490,7 +524,7 @@ LEDGER_CSS = """
   margin:0 0 10px}
 .ld-plate{margin:0 0 12px}
 .ld-plate .ld-fig img{max-height:230px}
-.ld-close{margin-top:auto;border-top:2px solid #111;padding-top:8px;display:flex;
+.ld-close{border-top:2px solid #111;padding:4px 26px 16px;display:flex;
   justify-content:space-between;font-size:9px;letter-spacing:.1em;text-transform:uppercase}
 """
 
@@ -500,9 +534,8 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
     pictures = sum(len(_images(item)) for item in edition)
     sections = max(1, len({(item.title or "?")[:1] for item in edition}))
     bars = "".join(
-        f'<div><span>{_esc(_title(item))}</span>'
-        f'<b>{len(_flow(item))}</b></div>'
-        for item in edition
+        f'<div><span>{_esc(_title(item))}</span><b>{len(_flow(item))}</b></div>'
+        for item in edition[:6]
     )
     audit = "".join(
         f"<div><span>{label}</span><b>{value}</b></div>"
@@ -515,6 +548,10 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
             ("Largest story", max(len(_flow(item)) for item in edition)),
         )
     )
+    opening, open_span = text_block(longest, 0, 7, cls="ld-body")
+    plate, plate_span = text_block(rich, 5, 5, cls="ld-body")
+    _, spare_span = text_block(sparse, 0, 1, cls="ld-body", wrap=False)
+
     pages = "".join(
         [
             sheet(
@@ -530,11 +567,10 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 + '<div class="ld-meta"><span>Reported</span>'
                 f"<span>{len(_flow(longest))} blocks</span>"
                 f"<span>Read time {max(1, words // 220)} min</span></div>"
-                '<div class="ld-body">'
-                + "".join(sp(text) for text in _paragraphs(longest, 7))
-                + "</div></div></div>"
-                '<div class="ld-close"><span>Index rail printed in the margin</span>'
-                f"<span>{_esc(spans_note(longest, [(0, 7)]))}</span></div>",
+                + opening
+                + "</div></div>"
+                + '<div class="ld-close"><span>Index rail printed in the margin</span>'
+                + f"<span>{_esc(spans_note(longest, [open_span]))}</span></div>",
                 folio="B1",
                 label="Ledger · opening · the index rail",
                 direction="ledger",
@@ -544,14 +580,12 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 '<span>Ledger · the edition audits itself</span></div>'
                 '<p class="ld-kicker" style="margin-top:18px"><span>Data page</span>'
                 "<span>This edition</span></p>"
-                '<div style="display:flex;justify-content:space-between;align-items:flex-start">'
-                '<div><div class="ld-dek" style="margin:0 0 6px">Every number below is counted '
+                '<div class="ld-dek" style="margin:10px 0 4px">Every number below is counted '
                 "from the material, not set by hand.</div>"
                 f'<div class="ld-num">{len(edition)}</div>'
-                '<div style="font-size:9px;letter-spacing:.12em;text-transform:uppercase;'
-                'color:#6B6F73">stories in this edition</div></div>'
-                f'<div style="width:300px">{pic(rich, 0, cls="ld-fig")}</div></div>'
-                f'<div class="ld-audit" style="margin-top:16px">{audit}</div>'
+                '<div class="ld-numlabel">stories in this edition</div>'
+                '<div class="ld-plate">' + pic(rich, 0, cls="ld-fig", cap=190) + "</div>"
+                f'<div class="ld-audit">{audit}</div>'
                 '<div class="ld-kicker" style="margin-top:12px">'
                 '<span>Blocks per story</span><span>Every one counted</span></div>'
                 f'<div class="ld-bars">{bars}</div>'
@@ -565,14 +599,14 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 '<div class="ld-head"><strong>The Daily Tea</strong>'
                 '<span>Ledger · pictures</span></div>'
                 '<p class="ld-kicker" style="margin-top:14px"><span>Plates</span>'
-                f'<span>{len(_images(rich))} in this story</span></p>'
+                f"<span>{len(_images(rich))} in this story</span></p>"
                 f'<h1 style="font-size:34px;margin-bottom:10px">{_esc(_title(rich))}</h1>'
                 + plate_row(rich, [0, 1], avail=742, gap=12)
-                + '<div class="ld-body">'
-                + "".join(sp(text) for text in _paragraphs(rich, 6, offset=5))
-                + "</div>"
+                + '<div class="ld-kicker" style="margin-top:10px">'
+                '<span>Two plates</span><span>One height, natural widths</span></div>'
+                + plate
                 + '<div class="ld-close"><span>Pictures at their own aspect</span>'
-                + f'<span>{_esc(_excerpt(rich, 3))}</span></div>',
+                + f"<span>{_esc(spans_note(rich, [plate_span]))}</span></div>",
                 folio="B3",
                 label="Ledger · plates · a strip, then the story",
                 direction="ledger",
@@ -592,9 +626,9 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                     f"</div></div>"
                     for item in edition[4:8]
                 )
-                + f'<div style="margin-top:auto">{pic(sparse, 0, cls="ld-fig")}</div>'
-                '<div class="ld-close"><span>Close</span>'
-                f"<span>{_esc(_excerpt(sparse, 1))}</span></div>",
+                + '<div style="margin-top:auto">' + pic(sparse, 0, cls="ld-fig") + "</div>"
+                + '<div class="ld-close"><span>Close</span>'
+                + f"<span>{_esc(spans_note(sparse, [spare_span]))}</span></div>",
                 folio="B4",
                 label="Ledger · department · the remainder",
                 direction="ledger",
@@ -613,36 +647,34 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
     )
 
 
-# ---------------------------------------------------------------------- C spread
-
 SPREAD_CSS = """
-.dx-spread .page{background:#F6F3EC;color:#2B2A1E;padding:0;display:flex;
+.dx-spread .page{background:#F6F3EC;color:#2B2A1E;padding:0 0 44px;display:flex;
   flex-direction:column;font-family:Georgia,'Iowan Old Style',serif;overflow:hidden}
 .sp-run{display:flex;justify-content:space-between;align-items:baseline;
   padding:20px 40px 10px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;
   font-family:'Helvetica Neue',Arial,sans-serif;color:#5A1F22}
 .sp-plate{margin:0;position:relative;flex:0 0 auto}
 .sp-plate img{display:block}
-.sp-plate figcaption{padding:6px 40px 0;font-size:9.5px;letter-spacing:.1em;
+.sp-plate figcaption{padding:8px 40px 0;font-size:9.5px;letter-spacing:.1em;
   text-transform:uppercase;font-family:'Helvetica Neue',Arial,sans-serif;color:#6b6653;
   display:flex;gap:10px}
 .sp-plate figcaption .figno{color:#5A1F22;font-weight:700}
-.sp-head{padding:0 40px;margin-top:-26px;position:relative;z-index:2}
-.sp-head h1{margin:0;font-size:104px;line-height:.86;letter-spacing:-.045em;font-weight:400}
+.sp-head{padding:0 40px;margin-top:34px;position:relative;z-index:2}
+.sp-head h1{margin:0;font-size:72px;line-height:.84;letter-spacing:-.045em;font-weight:400}
 .sp-head h1 em{font-style:italic;color:#5A1F22}
 .sp-dek{padding:14px 40px 0;font-size:17px;line-height:1.3;max-width:40ch;font-style:italic;
   color:#3a3827}
 .sp-body{padding:14px 40px 0;column-count:2;column-gap:26px;
   font-size:15px;line-height:1.5;text-align:justify;hyphens:auto;
-  flex:1 0 auto}
+  flex:0 1 auto}
 .sp-body p{margin:0 0 .62em}
 .sp-body p:first-child::first-letter{float:left;font-size:72px;line-height:.7;
   padding:.08em .08em 0 0;color:#5A1F22}
 .sp-turn{background:#B4693F;color:#F6F3EC;padding:26px 40px;margin:0;flex:0 0 auto}
-.sp-turn blockquote{margin:0;font-size:52px;line-height:.98;letter-spacing:-.035em}
+.sp-turn blockquote{margin:0;font-size:40px;line-height:.98;letter-spacing:-.035em}
 .sp-turn cite{display:block;margin-top:12px;font-size:9.5px;letter-spacing:.14em;
   text-transform:uppercase;font-family:'Helvetica Neue',Arial,sans-serif;font-style:normal}
-.sp-foot{margin-top:auto;padding:12px 40px 18px;display:flex;justify-content:space-between;
+.sp-foot{padding:10px 40px 14px;display:flex;justify-content:space-between;
   border-top:1px solid #2B2A1E;font-size:9px;letter-spacing:.14em;text-transform:uppercase;
   font-family:'Helvetica Neue',Arial,sans-serif}
 .sp-olive .page{background:#2B2A1E;color:#F6F3EC}
@@ -661,70 +693,69 @@ SPREAD_CSS = """
 
 
 def spread(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
-    shown = display_lines(_title(longest), per_line=13)
-    quote = (next((str(b.get("text") or "").strip() for _, b in _flow(rich)
-                   if b.get("kind") == "quote"), "") or _paragraphs(longest, 1, offset=3)[0])
+    shown = display_lines(_title(longest), per_line=17)
+    quote = next(
+        (str(b.get("text") or "").strip() for _, b in _flow(rich) if b.get("kind") == "quote"),
+        "",
+    )
+    quote = quote or (_paragraphs(rich, 1, offset=2) or [""])[0]
     quote = quote if len(quote) < 190 else quote[:180].rsplit(" ", 1)[0] + "…"
+
+    opening, opening_span = text_block(longest, 0, 4)
+    turn_body, turn_span = text_block(rich, 0, 6, style="column-count:3")
+    plates_a, plates_a_span = text_block(rich, 2, 4)
+    plates_b, plates_b_span = text_block(rich, 6, 5)
+    close_body, close_span = text_block(sparse, 0, 0, cls="sp-body", wrap=False)
     seen: set[str] = set()
+
     pages = "".join(
         [
             sheet(
-                '<div class="sp-run"><span>Spread</span>'
-                f"<span>Edition {len(edition)}</span><span>C1</span></div>"
+                run("Spread", f"Edition {len(edition)}", "C1")
                 + pic(longest, 0, cls="sp-plate")
                 + f'<div class="sp-head"><h1>{shown}</h1></div>'
                 + dek(_deck(longest), "sp-dek")
-                + '<div class="sp-body">'
-                + "".join(sp(text) for text in _paragraphs(longest, 4))
-                + "</div>"
-                '<div class="sp-foot"><span>Picture at its own aspect</span>'
-                f"<span>{_esc(spans_note(longest, [(0, 4)]))}</span></div>",
+                + opening
+                + '<div class="sp-foot"><span>Picture at its own aspect</span>'
+                + f"<span>{_esc(spans_note(longest, [opening_span]))}</span></div>",
                 folio="C1",
                 label="Spread · opening · plate and colliding headline",
                 direction="spread",
             ),
             sheet(
-                '<div class="sp-run"><span>Spread</span><span>Turn</span><span>C2</span></div>'
-                f'<div class="sp-head" style="margin-top:24px"><h1 style="font-size:74px">'
-                f"{_esc(_title(rich).upper()[:34])}</h1></div>"
-                '<div class="sp-body" style="column-count:3">'
-                + "".join(sp(text) for text in _paragraphs(rich, 6))
-                + "</div>"
-                f'<div class="sp-turn"><blockquote>{_esc(quote)}</blockquote>'
+                run("Spread", "Turn", "C2")
+                + f'<div class="sp-head" style="margin-top:24px">'
+                f'<h1 style="font-size:62px">{_esc(_title(rich).upper()[:34])}</h1></div>'
+                + turn_body
+                + f'<div class="sp-turn"><blockquote>{_esc(quote)}</blockquote>'
                 "<cite>A field of type, set on its own page</cite></div>"
-                '<div class="sp-foot"><span>One block, full width</span>'
-                f"<span>{_esc(spans_note(rich, [(0, 6)]))}</span></div>",
+                + '<div class="sp-foot"><span>One block, full width</span>'
+                + f"<span>{_esc(spans_note(rich, [turn_span]))}</span></div>",
                 folio="C2",
                 label="Spread · the turn · a colour field of reversed type",
                 direction="spread",
             ),
             sheet(
-                '<div class="sp-run"><span>Spread</span><span>Plates</span><span>C3</span></div>'
-                f'<div class="sp-small" style="padding:0 40px 8px">{_esc(_title(rich))}</div>'
+                run("Spread", "Plates", "C3")
+                + f'<div class="sp-small" style="padding:0 40px 8px">{_esc(_title(rich))}</div>'
                 + plate_row(rich, [0, 1], avail=714, gap=16, used=seen)
-                + '<div class="sp-body" style="column-count:2;flex:0 0 auto">'
-                + "".join(sp(text) for text in _paragraphs(rich, 4, offset=2))
-                + "</div>"
+                + plates_a
                 + plate_row(rich, [2, 3], avail=714, gap=16, used=seen)
-                + '<div class="sp-body" style="column-count:2;flex:0 0 auto">'
-                + "".join(sp(text) for text in _paragraphs(rich, 5, offset=5))
-                + "</div>"
-                '<div class="sp-foot"><span>Two plates, one height</span>'
-                f"<span>{_esc(spans_note(rich, [(2, 6), (6, 11)]))}</span></div>",
+                + plates_b
+                + '<div class="sp-foot"><span>Two plates, one height</span>'
+                + f"<span>{_esc(spans_note(rich, [plates_a_span, plates_b_span]))}</span></div>",
                 folio="C3",
                 label="Spread · image story · two plates and copy",
                 direction="spread sp-olive",
             ),
             sheet(
-                '<div class="sp-run"><span>Spread</span><span>Close</span><span>C4</span></div>'
-                '<div class="sp-head" style="margin-top:64px">'
+                run("Spread", "Close", "C4")
+                + '<div class="sp-head" style="margin-top:64px">'
                 '<h1 style="font-size:76px">A close<br><em>that closes.</em></h1></div>'
-                '<div class="sp-body" style="column-count:1;max-width:52ch;flex:0">'
-                + "".join(sp(text) for text in _paragraphs(sparse, 0))
-                + "</div>"
-                + pic(sparse, 0, cls="sp-plate", avail=714, cap=260)
+                + close_body
+                + pic(sparse, 0, cls="sp-plate", avail=714, cap=220)
                 + '<div class="sp-foot"><span>Close</span>'
-                f"<span>{_esc(spans_note(sparse, [(0, 1)]))}</span></div>",
+                + f"<span>{_esc(spans_note(sparse, [close_span]))}</span></div>",
                 folio="C4",
                 label="Spread · close · one measure, one picture",
                 direction="spread",
@@ -734,19 +765,17 @@ def spread(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
     return _section(
         "spread",
         "The Spread",
-        "A magazine composition: the plate is the page's ground, the headline collides into "
-        "it, and one colour field of reversed display type splits the paper in half. Boldness "
-        "is spent on the plate and the field; the reading pages stay plain.",
+        "A magazine composition: the plate is the page's ground, the headline sits into it, "
+        "and one colour field of reversed display type splits the paper. Boldness is spent on "
+        "the plate and the field; the reading pages stay plain.",
         "Chalk · olive · oxblood · clay",
         ("#F6F3EC", "#2B2A1E", "#5A1F22", "#B4693F"),
         pages,
     )
 
 
-# ---------------------------------------------------------------------- D signal
-
 SIGNAL_CSS = """
-.dx-signal .page{background:#E7E4DC;color:#111;padding:30px 36px 24px;display:flex;
+.dx-signal .page{background:#E7E4DC;color:#111;padding:30px 36px 48px;display:flex;
   flex-direction:column;font-family:'Futura','Century Gothic','Avenir Next',sans-serif}
 .sg-mast{display:flex;justify-content:space-between;align-items:flex-start;
   border-bottom:3px solid #111;padding-bottom:8px}
@@ -763,7 +792,7 @@ SIGNAL_CSS = """
 .sg-cap{font-size:9px;letter-spacing:.13em;text-transform:uppercase;line-height:1.6;
   color:#333;max-width:46ch}
 .sg-foot{display:flex;justify-content:space-between;border-top:1px solid #111;
-  padding-top:7px;font-size:8.5px;letter-spacing:.14em;text-transform:uppercase}
+  padding:6px 36px 16px;font-size:8.5px;letter-spacing:.14em;text-transform:uppercase}
 .sg-kicker{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:#2436C8;
   margin:0 0 8px}
 .sg-title{font-size:58px;line-height:.94;letter-spacing:-.045em;margin:0 0 12px;font-weight:500}
@@ -825,6 +854,9 @@ def signal(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
     quote = next((str(b.get("text") or "").strip() for _, b in _flow(rich)
                   if b.get("kind") == "quote"), _paragraphs(rich, 1, offset=2)[0])
     quote = quote if len(quote) < 150 else quote[:140].rsplit(" ", 1)[0] + "…"
+    quote_body, quote_span = text_block(rich, 0, 4)
+    open_body, open_span = text_block(longest, 0, 3, cls="sg-body",
+                                      style="margin-top:12px")
     pages = "".join(
         [
             sheet(
@@ -854,11 +886,10 @@ def signal(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 f'<h1 class="sg-title">{_esc(_title(longest))}</h1>'
                 + dek(_deck(longest), "sg-dek")
                 + pic(longest, 0, cls="sg-fig")
-                + '<div class="sg-body" style="margin-top:12px">'
-                + "".join(sp(text) for text in _paragraphs(longest, 3))
-                + "</div></div>"
+                + open_body
+                + "</div>"
                 '<div class="sg-foot"><span>One family, two scales</span>'
-                f"<span>{_esc(_excerpt(longest, 6))}</span></div>",
+                + f"<span>{_esc(spans_note(longest, [open_span]))}</span></div>",
                 folio="D2",
                 label="Signal · opening · austere, wide measure",
                 direction="signal",
@@ -868,12 +899,11 @@ def signal(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 "<span>Continuation<br>Inside</span></div>"
                 '<div style="padding-top:16px">'
                 f'<div class="sg-quote"><p>{_esc(quote)}</p></div>'
-                '<div class="sg-body">'
-                + "".join(sp(text) for text in _paragraphs(rich, 9))
-                + "</div></div>"
-                + pic(rich, 0, cls="sg-fig")
+                + quote_body
+                + "</div>"
+                + pic(rich, 0, cls="sg-fig", cap=170)
                 + '<div class="sg-foot"><span>Quote as structure</span>'
-                f"<span>{_esc(spans_note(rich, [(0, 9)]))}</span></div>",
+                + f"<span>{_esc(spans_note(rich, [quote_span]))}</span></div>",
                 folio="D3",
                 label="Signal · continuation · quote as structure",
                 direction="signal",
@@ -908,6 +938,7 @@ def signal(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
 
 # ------------------------------------------------------------------------ render
 
+
 PIC_CSS = """
 .pic{width:fit-content;max-width:100%}
 .pic figcaption{display:flex;gap:8px;flex-wrap:wrap}
@@ -923,6 +954,7 @@ PIC_CSS = """
   line-height:1.45;text-align:justify;hyphens:auto}
 .band-copy p{margin:0 0 .6em}
 """
+
 
 BASE_CSS = """
 *{box-sizing:border-box}
@@ -944,6 +976,7 @@ h1.lead{font:600 11px/1.2 'Helvetica Neue',ui-sans-serif;letter-spacing:.26em;
 .sheet{width:794px;height:1123px;position:relative;box-shadow:0 10px 34px #0008;
   transform-origin:top left}
 .sheet .page{position:absolute;inset:0;overflow:hidden}
+.sp-foot,.ld-close,.sg-foot,.bd-foot{position:absolute;left:0;right:0;bottom:0}
 .sheetfoot{display:flex;justify-content:space-between;gap:18px;font-size:10px;
   letter-spacing:.1em;text-transform:uppercase;color:#8d8271;padding-top:6px;max-width:794px}
 .note{color:#8d8271;font-size:12.5px;max-width:80ch}

@@ -74,6 +74,9 @@ CSS = """
 .fa-foot{margin-top:auto;padding:12px 40px 18px;display:flex;justify-content:space-between;
   border-top:1px solid #2B2A1E;font:400 9px 'Helvetica Neue',Arial;letter-spacing:.14em;
   text-transform:uppercase}
+.fa-stamp{position:absolute;right:26px;top:64px;border:1px solid #5A1F22;color:#5A1F22;
+  padding:5px 8px;font:700 8px 'Helvetica Neue',Arial;letter-spacing:.16em;
+  text-transform:uppercase;background:#F6F3EC;z-index:3}
 .fa-fact{background:#2B2A1E;color:#F6F3EC;padding:10px 40px;font:400 10px 'Helvetica Neue';
   letter-spacing:.12em;text-transform:uppercase}
 .fa-coverpage .page{background:#E7E4DC}
@@ -81,7 +84,16 @@ CSS = """
   justify-content:space-between;padding:26px 34px 20px;
   font-family:'Futura','Century Gothic','Avenir Next',sans-serif}
 .fa-cover strong{font-size:26px;letter-spacing:-.04em;font-weight:500}
-.fa-cover .num{font-size:180px;line-height:.8;letter-spacing:-.05em;color:#2436C8;font-weight:500}
+.fa-cover .num{font-size:104px;line-height:.82;letter-spacing:-.05em;color:#2436C8;
+  font-weight:500}
+.fa-inside{border-top:2px solid #111;padding-top:8px;margin-top:6px}
+.fa-inside .small{margin:0 0 6px}
+.fa-inside ol{list-style:none;margin:0;padding:0;font-size:12px;line-height:1.35}
+.fa-inside li{display:grid;grid-template-columns:18px 1fr auto;gap:8px;padding:4px 0;
+  border-bottom:1px solid #CFCFC8}
+.fa-inside .n{font-variant-numeric:tabular-nums;color:#2436C8;font-weight:600}
+.fa-inside .m{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#6B6F73;
+  white-space:nowrap}
 .fa-cover p{font-size:12.5px;line-height:1.5;max-width:48ch;margin:0}
 .fa-cover .small{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#555}
 .fa-note{padding:10px 40px;font:400 10.5px/1.5 'Helvetica Neue',Arial;color:#5A5A4A;
@@ -106,7 +118,9 @@ def run(title: str, right: str) -> str:
     )
 
 
-def opening(story: Item, *, folio: str, label: str, page_note: str) -> str:
+def opening(
+    story: Item, *, folio: str, label: str, page_note: str, stamp: str = ""
+) -> str:
     """One story's opening: its title, its picture, its text, its own ranges."""
     shown = display_lines(_title(story), per_line=13)
     kept = _pick(story, 0, landscape=True)
@@ -114,6 +128,7 @@ def opening(story: Item, *, folio: str, label: str, page_note: str) -> str:
     printed = _paragraphs(story, 3)
     return sheet(
         run("The Daily Tea", f"Opening · {page_note}")
+        + (f'<div class="fa-stamp">{_esc(stamp)}</div>' if stamp else "")
         + figure
         + f'<div class="fa-head"><h1>{shown}</h1></div>'
         + f'<div class="fa-body">{"".join(f"<p>{_esc(t)}</p>" for t in printed)}</div>'
@@ -146,14 +161,32 @@ def continuation(story: Item, *, folio: str, label: str, start: int = 4) -> str:
 
 
 def cover(edition: list[Item], *, folio: str, label: str, promise: str) -> str:
-    """A cover that promises only what the inside pages deliver."""
+    """A cover earns its page by doing navigation, not by making a promise.
+
+    The contents list is the work: it tells the reader what is inside, in order, with the
+    size of each story. A cover holding a slogan is a wasted sheet; on a one-story edition
+    the list has one line, and that is the honest answer to whether the cover earns itself.
+    """
     facts = mark_facts(edition)
     pictures = sum(len(_images(item)) for item in edition)
+    entries = "".join(
+        f'<li><span class="n">{index + 1:02d}</span>'
+        f'<span>{_esc(_title(item))}</span>'
+        f'<span class="m">{len(_flow(item))} blocks · {len(_images(item))} pic</span></li>'
+        for index, item in enumerate(edition[:6])
+    )
+    more = (
+        f'<p class="small" style="margin:6px 0 0">and {facts["stories"] - 6} more</p>'
+        if facts["stories"] > 6
+        else ""
+    )
     return sheet(
         '<div class="fa-cover">'
         '<div><strong>The Daily Tea</strong></div>'
         f'<div class="num">{facts["stories"]:02d}</div>'
         f'<p>{_esc(promise)}</p>'
+        '<div class="fa-inside"><p class="small">Inside this edition</p>'
+        f"<ol>{entries}</ol>{more}</div>"
         f'<p class="small">{facts["stories"]} '
         f'{"story" if facts["stories"] == 1 else "stories"} · '
         f'{pictures} {"picture" if pictures == 1 else "pictures"} · '
@@ -182,31 +215,40 @@ def render() -> str:
 
     matched = "".join(
         [
-            opening(story, folio="F1", label="Direct opening · the story starts here",
+            opening(story, folio="F1", label="Pair A · direct opening · the story starts on page 1",
                     page_note="page 1"),
-            continuation(story, folio="F2", label="Direct continuation · same story, blocks 5-10"),
+            continuation(
+                story,
+                folio="F2",
+                label="Pair A · continuation · same story, blocks 5 to 10",
+            ),
             cover(
                 edition,
                 folio="F3",
-                label="Cover · a promise it can keep",
+                label="Pair B · cover · contents, not a slogan",
                 promise=(
                     "Ten stories, pictures where they earn the space, and one long read that "
                     "starts on the next page. Nothing on this page is a story."
                 ),
             ),
-            opening(story, folio="F4", label="Opening after a cover · the story starts here",
-                    page_note="page 2, after one page of cover"),
+            opening(
+                story,
+                folio="F4",
+                label="Pair B · identical to F1 · shown again so the delay is visible",
+                page_note="page 2 · same page as F1",
+                stamp="Identical to F1",
+            ),
         ]
     )
 
     short_compare = "".join(
         [
-            opening(short, folio="F5", label="Short text-only edition · direct opening",
+            opening(short, folio="F5", label="Pair C · direct opening · page 1",
                     page_note="page 1"),
             cover(
                 [short],
                 folio="F6",
-                label="Short text-only edition · does a cover earn it?",
+                label="Pair C · cover on a thin edition · one line of contents",
                 promise=(
                     "One story, no pictures. There is nothing for a cover to promise that the "
                     "story does not say on its first page."
@@ -225,11 +267,15 @@ def render() -> str:
         "pictures to its own continuation, with the block ranges it printed named on the "
         "page. Then the same opening twice — once direct, once behind a cover — so the delay "
         "is visible. Then the same comparison for a short, text-only edition.</p>"
-        '<p class="note">Delay is printed, not argued: F1 carries the first word of the story '
-        "on page 1; F4 carries it on page 2.</p>"
+        '<p class="note">How to read this page: <b>Pair A</b> is the story printed direct — '
+        "opening then continuation. <b>Pair B</b> is a cover followed by an <b>identical copy "
+        "of the Pair A opening</b>, printed twice on purpose so you can see exactly what one "
+        "page of cover costs. <b>Pair C</b> repeats the test on a one-story, text-only "
+        "edition, where a cover has one line of contents and no navigation to do.</p>"
         '<section class="dir" id="faithful"><h2>Source-faithful Spread</h2>'
         '<p class="sub">One item per page. No borrowed quote, no borrowed title, no invented '
-        "caption, no claim of an ending.</p>"
+        "caption, no claim of an ending. F1 and F4 print the same story, the same picture and "
+        "the same paragraph range: that is the control, not a mistake.</p>"
         f'<div class="strip">{matched}</div></section>'
         '<section class="dir" id="short"><h2>Cover versus direct, on a thin edition</h2>'
         '<p class="sub">A cover can give an edition identity, but it also stands between the '
