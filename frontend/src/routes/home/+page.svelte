@@ -6,7 +6,7 @@
 	import { readEditionView, VIEW_STORAGE_PREFIX } from '../../lib/paper/editionViews';
 	// Playfair Display is declared in src/lib/fonts/fonts.css (subset).
 	import { homeWeather } from '../../lib/weather/context';
-	import WeatherBackdrop from '../../lib/weather/WeatherBackdrop.svelte';
+
 	import { readerPath } from '../../lib/paper/routes';
 	import DeliveryScene from './DeliveryScene.svelte';
 		import { getDeliveryLifecycle } from '../../lib/delivery';
@@ -82,7 +82,7 @@
 {/if}
 <div class="newsstand" data-weather={theme} data-delivery-pending={!deliveryReady}>
 	<div class="homepage-content" inert={delivering}>
-	<WeatherBackdrop {theme} />
+
 	<div class="page">
 		<main>
 			<div class="editions-toolbar">
@@ -129,13 +129,7 @@
 </div>
 
 <style>
-	.newsstand { --home-paper: #f6f2ea; --home-sheet: #fbf9f4; --home-ink: #2a1a10; --home-soft: #5c4a3d; --home-muted: #786758; --home-line: #d9cdb9; position: relative; isolation: isolate; min-height: 100vh; color: var(--home-ink); font-family: 'Source Serif 4', Georgia, serif; background: radial-gradient(ellipse at 20% 0%, #fffaf0, transparent 60%), radial-gradient(ellipse at 100% 100%, #e9dfcc, transparent 55%), var(--home-paper); }
-	.newsstand[data-weather='cloudy'], .newsstand[data-weather='rain'] { --home-paper: #eeebe4; }
-	.newsstand[data-weather='heat'] { --home-paper: #f6e6c8; }
-	.newsstand[data-weather='thunder'] { --home-paper: #e8e8e3; }
-	.newsstand[data-weather='snow'], .newsstand[data-weather='blizzard'] { --home-paper: #f1f4f5; }
-	.newsstand[data-weather='fog'] { --home-paper: #eeeee8; }
-	.newsstand[data-weather='wind'] { --home-paper: #efede5; }
+	.newsstand { --home-sheet: #fbf9f4; --home-ink: #2a1a10; --home-soft: #5c4a3d; --home-muted: #786758; --home-line: #d9cdb9; min-height: 100vh; color: var(--home-ink); font-family: 'Source Serif 4', Georgia, serif; }
 	.page { position: relative; z-index: 2; max-width: 1180px; margin: auto; padding: 8px 24px 80px; }
 	:global(html:has(.delivery-scene.play)) { overflow: hidden; }
 	h1, h3, p { margin: 0; }

@@ -7,6 +7,7 @@
 	import { onDestroy } from 'svelte';
 	import { page } from '$app/state';
 	import WeatherControl from '#lib/weather/WeatherControl.svelte';
+		import WeatherBackdrop from '#lib/weather/WeatherBackdrop.svelte';
 	import { provideHomeWeather, type HomeWeather } from '../lib/weather/context';
 
 	import { createDeliveryLifecycle, provideDeliveryLifecycle } from '../lib/delivery';
@@ -116,7 +117,8 @@
 		DESK_PATHS.some((p) => page.url.pathname === p || page.url.pathname.startsWith(`${p}/`))
 	);
 
-	const settingsWorkspace = $derived(page.route.id === '/papers/[slug]/settings');
+	const weatherPage = $derived(['/home', '/archive', '/profile', '/sources'].includes(page.url.pathname));
+		const settingsWorkspace = $derived(page.route.id === '/papers/[slug]/settings');
 	const editionReader = $derived(page.route.id === '/papers/[slug]/editions/[number]');
 	let { children }: LayoutProps = $props();
 </script>
@@ -128,13 +130,14 @@
 {#if !desk && !settingsWorkspace && !editionReader && page.url.pathname !== '/login' && page.url.pathname !== '/onboarding'}
 <Mastbar inert={(page.url.pathname === '/home' && weather.delivering) || phase !== 'idle'}>
 	{#snippet weatherControl()}
-		{#if page.url.pathname === '/home'}
+		{#if weatherPage}
 			<WeatherControl />
 		{/if}
 	{/snippet}
 </Mastbar>
 {/if}
-<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:onboarding={page.url.pathname === '/onboarding'} class:desk={desk} class:settings-workspace={settingsWorkspace || editionReader} inert={phase !== 'idle'}>
+<div class="app-content" class:weather-ground={weatherPage} data-weather={weatherPage ? weather.theme : undefined} class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:onboarding={page.url.pathname === '/onboarding'} class:desk={desk} class:settings-workspace={settingsWorkspace || editionReader} inert={phase !== 'idle'}>
+	{#if weatherPage}<WeatherBackdrop theme={weather.theme} />{/if}
 	{@render children()}
 </div>
 
@@ -149,6 +152,17 @@
 		overflow: hidden;
 	}
 
+	:global(body:has(.delivery-scene.play) .mastbar) {
+		visibility: hidden;
+		opacity: 0;
+	}
+
+	:global(body:has(.delivery-scene.play.done) .mastbar) {
+		visibility: visible;
+		opacity: 1;
+		transition: opacity 0.7s;
+	}
+
 	/* Tab eligibility is browser-only. Keep SSR readable without JS and never
 	   hide reduced-motion content while waiting for the hydration decision. */
 	@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
@@ -157,6 +171,24 @@
 			visibility: hidden;
 		}
 	}
+
+	.weather-ground {
+		--weather-paper: #f6f2ea;
+		position: relative;
+		isolation: isolate;
+		min-height: 100vh;
+		background: radial-gradient(ellipse at 20% 0%, #fffaf0, transparent 60%), radial-gradient(ellipse at 100% 100%, #e9dfcc, transparent 55%), var(--weather-paper);
+	}
+	.weather-ground[data-weather='cloudy'], .weather-ground[data-weather='rain'] { --weather-paper: #eeebe4; }
+	.weather-ground[data-weather='heat'] { --weather-paper: #f6e6c8; }
+	.weather-ground[data-weather='thunder'] { --weather-paper: #e8e8e3; }
+	.weather-ground[data-weather='snow'], .weather-ground[data-weather='blizzard'] { --weather-paper: #f1f4f5; }
+	.weather-ground[data-weather='fog'] { --weather-paper: #eeeee8; }
+	.weather-ground[data-weather='wind'] { --weather-paper: #efede5; }
+	.weather-ground > :global(.newsstand),
+		.weather-ground > :global(.archive),
+		.weather-ground > :global(.profile-desk),
+		.weather-ground > :global(.sources-desk) { position: relative; z-index: 1; background: transparent; }
 
 	.app-content.settings-workspace { --masthead-space: 0rem; }
 	.app-content {
@@ -188,7 +220,7 @@
 		padding-top: calc(var(--masthead-space) + 32px);
 	}
 
-	:global(body:has(.profile-desk, .reader-surface)) {
+	:global(body:has(.reader-surface)) {
 		--masthead-ink: #f5efe3;
 	}
 
