@@ -97,6 +97,9 @@ MIN_REPEAT = 3
 # biggest groups hold every repeated story list there is.
 MEASURED_GROUPS = 24
 SAMPLE_CHARS = 88
+# Enough of the first line to tell two lists apart, short enough that a nested
+# wrapper of the same card collapses into the card.
+LIST_IDENTITY_CHARS = 60
 # A block with this much text is content even when it carries no headline of its own.
 SUBSTANTIAL_TEXT = 120
 # A paragraph is prose. Below this, a block without a headline is a list of labels.
@@ -334,10 +337,12 @@ def item_candidates(document: Selector, *, limit: int = 6) -> list[ItemCandidate
         # The first line of the first block names the list; the same line twice
         # means the same list at a different level of the page.
         sample = _sample_of(members[0])
-        # A block whose content starts with nothing readable is a wrapper.
-        if not sample or sample in offered:
+        # A block whose content starts with nothing readable is a wrapper. Nested
+        # wrappers of one card read the same, so one line is the whole identity.
+        identity = sample[:LIST_IDENTITY_CHARS]
+        if not sample or identity in offered:
             continue
-        offered.add(sample)
+        offered.add(identity)
         head = [_metrics(node) for node in members[:8]]
         candidates.append(
             ItemCandidate(
