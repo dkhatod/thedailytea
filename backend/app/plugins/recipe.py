@@ -20,11 +20,27 @@ _DEFAULT_LIMIT = 50
 _MAX_LIMIT = 200
 
 
+def page_url(value: object) -> str | TypedFailure:
+    """The one rule for what a recipe's page address may be."""
+    if not isinstance(value, str) or not value.strip().startswith(("http://", "https://")):
+        return TypedFailure("schema_violation", "config.url must be an http(s) URL")
+    return value.strip()
+
+
+def page_mode(value: object) -> str | TypedFailure:
+    """The one rule for how a page is fetched."""
+    if value is None:
+        return "http"
+    if not isinstance(value, str) or value not in _MODES:
+        return TypedFailure("schema_violation", "config.mode must be http or render")
+    return value
+
+
 def recipe_from_config(config: dict[str, object]) -> ScrapeRecipe | TypedFailure:
     """The typed recipe in `config`, or the typed reason it is not usable."""
-    url = config.get("url")
-    if not isinstance(url, str) or not url.startswith(("http://", "https://")):
-        return TypedFailure("schema_violation", "config.url must be an http(s) URL")
+    url = page_url(config.get("url"))
+    if isinstance(url, TypedFailure):
+        return url
     items = config.get("items")
     if not isinstance(items, str) or not items.strip():
         return TypedFailure("schema_violation", "config.items must be a non-empty selector")
@@ -57,9 +73,9 @@ def recipe_from_config(config: dict[str, object]) -> ScrapeRecipe | TypedFailure
         return TypedFailure(
             "schema_violation", f"recipe is missing required fields: {', '.join(sorted(missing))}"
         )
-    raw_mode = config.get("mode", "http")
-    if not isinstance(raw_mode, str) or raw_mode not in _MODES:
-        return TypedFailure("schema_violation", "config.mode must be http or render")
+    raw_mode = page_mode(config.get("mode"))
+    if isinstance(raw_mode, TypedFailure):
+        return raw_mode
     mode: Literal["http", "render"] = "render" if raw_mode == "render" else "http"
     limit = config.get("limit", _DEFAULT_LIMIT)
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= _MAX_LIMIT:
@@ -76,4 +92,4 @@ def field_value(fields: dict[str, str], name: str) -> str | None:
     return value or None
 
 
-__all__ = ["RECIPE_FIELDS", "field_value", "recipe_from_config"]
+__all__ = ["RECIPE_FIELDS", "field_value", "page_mode", "page_url", "recipe_from_config"]

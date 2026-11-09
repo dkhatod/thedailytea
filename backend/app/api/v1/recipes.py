@@ -8,6 +8,7 @@ already owns source creation.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import uuid
 from typing import Any, Literal
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, require_same_origin
 from app.core.auth.service import AuthenticatedUser
+from app.services.recipe_desk import inspect_page, probe_page
 from app.services.recipe_preview import preview_recipe
 from app.services.recipes import (
     RECIPE_NAME_MAX,
@@ -30,7 +32,8 @@ from app.services.throttle import check_rate
 
 router = APIRouter(prefix="/v1", tags=["recipes"], dependencies=[Depends(require_same_origin)])
 
-# A preview is one outbound read. Plenty for building a recipe, not a crawler.
+# Reading a page is one outbound read. Plenty for building a recipe, not a
+# crawler. The live desk spends the same budget: `inspect` reads, `probe` does not.
 RECIPE_PREVIEWS_PER_HOUR = 60
 
 
@@ -86,6 +89,88 @@ class RecipePreviewOut(BaseModel):
     fields: list[str]
 
 
+class ItemCandidateOut(BaseModel):
+    """A block on the page that repeats, with the reason it is offered."""
+
+    selector: str
+    count: int
+    sample: str
+    reason: dict[str, Any]
+
+
+class RecipeInspectIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(min_length=1, max_length=2048)
+    mode: Literal["http", "render"] = "http"
+
+
+class RecipeInspectOut(BaseModel):
+    """One page, read once and held open for the live editor."""
+
+    # `live` false means the document was too big to keep; the reader falls back
+    # to one-off previews and nothing else changes.
+    token: str | None
+    live: bool
+    page_url: str
+    status: int
+    mode: Literal["http", "render"]
+    fetched_at: str
+    elapsed_ms: int
+    bytes: int
+    items: list[ItemCandidateOut]
+
+
+class FieldPickOut(BaseModel):
+    """One suggestion for one field, with the value it would read."""
+
+    key: str
+    selector: str
+    attr: str | None
+    html: bool
+    sample: str
+    matched: int
+    sampled: int
+    reason: dict[str, Any]
+
+
+class RecipeOutlineOut(BaseModel):
+    items: list[ItemCandidateOut]
+    fields: dict[str, list[FieldPickOut]]
+
+
+class FieldStatusOut(BaseModel):
+    matched: int
+    total: int
+
+
+class RecipeProbeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=1, max_length=128)
+    recipe: dict[str, Any]
+    # Fresh field suggestions cost a walk of the page; only ask when the item
+    # selector changed.
+    outline: bool = False
+
+
+class RecipeProbeOut(BaseModel):
+    """A recipe answered against a page the reader already has open."""
+
+    token: str
+    page_url: str
+    status: int
+    mode: Literal["http", "render"]
+    fetched_at: str
+    elapsed_ms: int
+    item_count: int
+    page_item_count: int
+    items: list[RecipePreviewItemOut]
+    fields: list[str]
+    field_status: dict[str, FieldStatusOut]
+    outline: RecipeOutlineOut | None
+
+
 @router.get("/recipes", response_model=list[RecipeOut])
 async def get_recipes(
     user: AuthenticatedUser = Depends(current_user),
@@ -137,6 +222,42 @@ async def post_recipe_preview(
     await session.commit()
     result = await preview_recipe(body.recipe)
     return RecipePreviewOut(**result)
+
+
+@router.post("/recipes/inspect", response_model=RecipeInspectOut)
+async def post_recipe_inspect(
+    body: RecipeInspectIn,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> RecipeInspectOut:
+    """Read a page once, hold it open, and say which blocks repeat on it."""
+    await check_rate(
+        session,
+        scope="recipe_preview",
+        subject=str(user.id),
+        limit=RECIPE_PREVIEWS_PER_HOUR,
+    )
+    await session.commit()
+    result = await inspect_page(url=body.url, mode=body.mode, user_id=user.id)
+    return RecipeInspectOut(**result)
+
+
+@router.post("/recipes/probe", response_model=RecipeProbeOut)
+async def post_recipe_probe(
+    body: RecipeProbeIn,
+    user: AuthenticatedUser = Depends(current_user),
+) -> RecipeProbeOut:
+    """Resolve a recipe against the open page. No network, no rate, no write."""
+    # Parsing and resolving a held document is CPU work, so it stays off the
+    # event loop: a keystroke must never wait behind someone else's probe.
+    result = await asyncio.to_thread(
+        probe_page,
+        token=body.token,
+        recipe=body.recipe,
+        user_id=user.id,
+        outline=body.outline,
+    )
+    return RecipeProbeOut(**result)
 
 
 @router.patch("/recipes/{recipe_id}", response_model=RecipeOut)

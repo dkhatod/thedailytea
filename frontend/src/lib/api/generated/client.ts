@@ -659,6 +659,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recipes/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Recipe Inspect
+         * @description Read a page once, hold it open, and say which blocks repeat on it.
+         */
+        post: operations["post_recipe_inspect_v1_recipes_inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recipes/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Recipe Probe
+         * @description Resolve a recipe against the open page. No network, no rate, no write.
+         */
+        post: operations["post_recipe_probe_v1_recipes_probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/recipes/{recipe_id}": {
         parameters: {
             query?: never;
@@ -1491,6 +1531,37 @@ export interface components {
             finished: boolean;
             source: components["schemas"]["SourceOut"];
         };
+        /**
+         * FieldPickOut
+         * @description One suggestion for one field, with the value it would read.
+         */
+        FieldPickOut: {
+            /** Key */
+            key: string;
+            /** Selector */
+            selector: string;
+            /** Attr */
+            attr: string | null;
+            /** Html */
+            html: boolean;
+            /** Sample */
+            sample: string;
+            /** Matched */
+            matched: number;
+            /** Sampled */
+            sampled: number;
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
+        };
+        /** FieldStatusOut */
+        FieldStatusOut: {
+            /** Matched */
+            matched: number;
+            /** Total */
+            total: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1561,6 +1632,22 @@ export interface components {
             colour?: ("amber" | "sky" | "rose" | "sage") | null;
             /** Note */
             note?: string | null;
+        };
+        /**
+         * ItemCandidateOut
+         * @description A block on the page that repeats, with the reason it is offered.
+         */
+        ItemCandidateOut: {
+            /** Selector */
+            selector: string;
+            /** Count */
+            count: number;
+            /** Sample */
+            sample: string;
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
         };
         /** ItemSearchRequest */
         ItemSearchRequest: {
@@ -2000,6 +2087,44 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** RecipeInspectIn */
+        RecipeInspectIn: {
+            /** Url */
+            url: string;
+            /**
+             * Mode
+             * @default http
+             * @enum {string}
+             */
+            mode: "http" | "render";
+        };
+        /**
+         * RecipeInspectOut
+         * @description One page, read once and held open for the live editor.
+         */
+        RecipeInspectOut: {
+            /** Token */
+            token: string | null;
+            /** Live */
+            live: boolean;
+            /** Page Url */
+            page_url: string;
+            /** Status */
+            status: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "http" | "render";
+            /** Fetched At */
+            fetched_at: string;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Bytes */
+            bytes: number;
+            /** Items */
+            items: components["schemas"]["ItemCandidateOut"][];
+        };
         /** RecipeOut */
         RecipeOut: {
             /**
@@ -2023,6 +2148,15 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** RecipeOutlineOut */
+        RecipeOutlineOut: {
+            /** Items */
+            items: components["schemas"]["ItemCandidateOut"][];
+            /** Fields */
+            fields: {
+                [key: string]: components["schemas"]["FieldPickOut"][];
+            };
         };
         /**
          * RecipePatch
@@ -2085,6 +2219,54 @@ export interface components {
             items: components["schemas"]["RecipePreviewItemOut"][];
             /** Fields */
             fields: string[];
+        };
+        /** RecipeProbeIn */
+        RecipeProbeIn: {
+            /** Token */
+            token: string;
+            /** Recipe */
+            recipe: {
+                [key: string]: unknown;
+            };
+            /**
+             * Outline
+             * @default false
+             */
+            outline: boolean;
+        };
+        /**
+         * RecipeProbeOut
+         * @description A recipe answered against a page the reader already has open.
+         */
+        RecipeProbeOut: {
+            /** Token */
+            token: string;
+            /** Page Url */
+            page_url: string;
+            /** Status */
+            status: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "http" | "render";
+            /** Fetched At */
+            fetched_at: string;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Item Count */
+            item_count: number;
+            /** Page Item Count */
+            page_item_count: number;
+            /** Items */
+            items: components["schemas"]["RecipePreviewItemOut"][];
+            /** Fields */
+            fields: string[];
+            /** Field Status */
+            field_status: {
+                [key: string]: components["schemas"]["FieldStatusOut"];
+            };
+            outline: components["schemas"]["RecipeOutlineOut"] | null;
         };
         /** ScheduleIn */
         ScheduleIn: {
@@ -3739,6 +3921,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecipePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_recipe_inspect_v1_recipes_inspect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeInspectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeInspectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_recipe_probe_v1_recipes_probe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeProbeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeProbeOut"];
                 };
             };
             /** @description Validation Error */

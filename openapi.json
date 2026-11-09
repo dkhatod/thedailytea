@@ -2413,6 +2413,126 @@
         }
       }
     },
+    "/v1/recipes/inspect": {
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Post Recipe Inspect",
+        "description": "Read a page once, hold it open, and say which blocks repeat on it.",
+        "operationId": "post_recipe_inspect_v1_recipes_inspect_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeInspectIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeInspectOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recipes/probe": {
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Post Recipe Probe",
+        "description": "Resolve a recipe against the open page. No network, no rate, no write.",
+        "operationId": "post_recipe_probe_v1_recipes_probe_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeProbeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeProbeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/recipes/{recipe_id}": {
       "patch": {
         "tags": [
@@ -5700,6 +5820,81 @@
         ],
         "title": "FetchNowResponse"
       },
+      "FieldPickOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "selector": {
+            "type": "string",
+            "title": "Selector"
+          },
+          "attr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attr"
+          },
+          "html": {
+            "type": "boolean",
+            "title": "Html"
+          },
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "matched": {
+            "type": "integer",
+            "title": "Matched"
+          },
+          "sampled": {
+            "type": "integer",
+            "title": "Sampled"
+          },
+          "reason": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "selector",
+          "attr",
+          "html",
+          "sample",
+          "matched",
+          "sampled",
+          "reason"
+        ],
+        "title": "FieldPickOut",
+        "description": "One suggestion for one field, with the value it would read."
+      },
+      "FieldStatusOut": {
+        "properties": {
+          "matched": {
+            "type": "integer",
+            "title": "Matched"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "matched",
+          "total"
+        ],
+        "title": "FieldStatusOut"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5887,6 +6082,36 @@
         },
         "type": "object",
         "title": "HighlightPatch"
+      },
+      "ItemCandidateOut": {
+        "properties": {
+          "selector": {
+            "type": "string",
+            "title": "Selector"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "reason": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "selector",
+          "count",
+          "sample",
+          "reason"
+        ],
+        "title": "ItemCandidateOut",
+        "description": "A block on the page that repeats, with the reason it is offered."
       },
       "ItemSearchRequest": {
         "properties": {
@@ -6871,6 +7096,99 @@
         ],
         "title": "RecipeIn"
       },
+      "RecipeInspectIn": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "http",
+              "render"
+            ],
+            "title": "Mode",
+            "default": "http"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "RecipeInspectIn"
+      },
+      "RecipeInspectOut": {
+        "properties": {
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "live": {
+            "type": "boolean",
+            "title": "Live"
+          },
+          "page_url": {
+            "type": "string",
+            "title": "Page Url"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "http",
+              "render"
+            ],
+            "title": "Mode"
+          },
+          "fetched_at": {
+            "type": "string",
+            "title": "Fetched At"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "title": "Elapsed Ms"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemCandidateOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "live",
+          "page_url",
+          "status",
+          "mode",
+          "fetched_at",
+          "elapsed_ms",
+          "bytes",
+          "items"
+        ],
+        "title": "RecipeInspectOut",
+        "description": "One page, read once and held open for the live editor."
+      },
       "RecipeOut": {
         "properties": {
           "id": {
@@ -6907,6 +7225,33 @@
           "updated_at"
         ],
         "title": "RecipeOut"
+      },
+      "RecipeOutlineOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemCandidateOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "fields": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/FieldPickOut"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "fields"
+        ],
+        "title": "RecipeOutlineOut"
       },
       "RecipePatch": {
         "properties": {
@@ -7064,6 +7409,121 @@
           "fields"
         ],
         "title": "RecipePreviewOut"
+      },
+      "RecipeProbeIn": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Token"
+          },
+          "recipe": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Recipe"
+          },
+          "outline": {
+            "type": "boolean",
+            "title": "Outline",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token",
+          "recipe"
+        ],
+        "title": "RecipeProbeIn"
+      },
+      "RecipeProbeOut": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "page_url": {
+            "type": "string",
+            "title": "Page Url"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "http",
+              "render"
+            ],
+            "title": "Mode"
+          },
+          "fetched_at": {
+            "type": "string",
+            "title": "Fetched At"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "title": "Elapsed Ms"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count"
+          },
+          "page_item_count": {
+            "type": "integer",
+            "title": "Page Item Count"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecipePreviewItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields"
+          },
+          "field_status": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldStatusOut"
+            },
+            "type": "object",
+            "title": "Field Status"
+          },
+          "outline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecipeOutlineOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "page_url",
+          "status",
+          "mode",
+          "fetched_at",
+          "elapsed_ms",
+          "item_count",
+          "page_item_count",
+          "items",
+          "fields",
+          "field_status",
+          "outline"
+        ],
+        "title": "RecipeProbeOut",
+        "description": "A recipe answered against a page the reader already has open."
       },
       "ScheduleIn": {
         "properties": {
