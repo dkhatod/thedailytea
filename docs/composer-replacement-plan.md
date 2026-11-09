@@ -1,144 +1,310 @@
-# Replacing the composer: a migration plan
+# Replacing the composer: a migration plan (revised)
 
-> **Status:** proposal, January 2027. Companion to
+> **Status:** proposal, January 2027, **revised after an outside review**. Companion to
 > [ADR-0070](adr/0070-a-paper-is-a-stance-not-a-template.md) and
-> [`docs/paper-stance-build.md`](paper-stance-build.md). This is the *how we swap it*
-> document: what is reused, what is retired, in what order, with which gates, and how
-> to go back.
+> [`docs/paper-stance-build.md`](paper-stance-build.md).
+>
+> The first draft of this plan jumped from a visual direction to an engine and a rollout
+> schedule. The review found six things that did not hold. This revision records the
+> corrections, most of which change the order of work rather than the ambition.
 
-## What exists today
+## What the review changed
 
-The legacy composer is not one module; it is a pipeline of 26 modules with a real
-separation of concerns. That matters, because a lot of it survives.
-
-| group | modules | fate |
+| finding | what was wrong | what this plan does now |
 |---|---|---|
-| **selection** | `pipeline.py`, `feed.py`, `facets.py`, `items.py`, `kinds.py`, `itemtime.py`, `paywall.py` | **reuse** — what an item is, what a section takes, what may print |
-| **measurement** | `measure.py`, `typography.py`, `page_measure.py`, `look_measure.py`, `widths.py` | **reuse, then extend** — the new engine also needs the ten-step scale and the baseline grid |
-| **contract & check** | `page_contract.py`, `page_bounds.py`, `page_check.py`, `page_snapshot.py` | **reuse as the legacy contract**; the new page model gets its own conformance check, and the old one stays for old editions |
-| **arrangement** | `arrange.py`, `layout.py`, `sheet.py`, `plan.py`, `contents.py`, `walk*.py` | **replace** — this is the packing machine: it fills pages but cannot decide them |
-| **solver recovery** | `recovery.py`, `release.py`, `sketch.py`, `split.py` | **retire** — they exist to repair the packer's failures (`shed story`, `duplicate cut`) |
-| **looks** | `looks.py`, `look_measure.py` | **superseded** by stances; the look catalogue informs the stance files |
-| **output** | `plan.py` (`LayoutPlan`), `versions.py` (`composer_version`), `services/compose.py`, `edition_writer.py` | **keep the seam**, change what flows through it |
+| `editions.plan` does not exist | the storage contract was assumed, not designed | §2 defines a versioned composition artifact, its relationship to `edition_items`, and its migration |
+| "switch at one function" understates coupling | `services/selection.py` imports `arrange`, `layout`, `feed`, `pipeline`; `compose.py` is 716 lines of orchestration | §3 extracts a typed boundary as a prerequisite task, and replaces the env-var switch with an operator-controlled precedence |
+| the reuse/retire table confuses modules with capabilities | `page_check` checks a grid `PageSnapshot`; `contents` is solver-bound; `split` preserves block ranges; `recovery`/`release` guard a claims-vs-print invariant | §4 is a capability table with acceptance tests; disposal decisions move *after* the vertical slice |
+| the archive promise is stronger than the design | frozen plan + stance is necessary, not sufficient | §5 states three levels of fidelity and promises the first, designs for the second |
+| the shadow gate both over- and under-compares | "same blocks in order" conflicts with a paper that may legitimately reorganise; and two DB reads cannot be compared | §6 splits hard invariants from editorial differences and freezes the inputs |
+| the banker optimises for the wrong thing | "within two rows of capacity" became the definition of good | §7 reorders: editorial justification first, fit last; never trade type size; a quiet page may be right |
 
-Two findings from the scout that change the plan:
+## 1. The goal, restated
 
-1. **`page_check.py` is already a rule-per-bound conformance checker.** The new
-   archetypes should not invent a second checker; they should extend this one with
-   per-archetype rules (required furniture, gesture budget, banker record).
-2. **`contents.py` already reserves rows for an index and names entries.** That is the
-   *placard index* and the *roll* from the catalogue — reuse it as a device rather than
-   writing a second one.
+Composition is a product experience, not an implementation detail: it turns
+unpredictable source material into a paper that feels authored, legible, varied,
+navigable and recognisably yours, every day.
 
-## The strategy: a strangled seam, not a rewrite
+The foundation that makes that possible is **not** a big engine. It is a small set of
+well-owned responsibilities that let more than one strategy compose a paper, prove what
+it produced, and evolve without breaking the reader or the archive.
 
-The new engine is built *beside* the old one and switched at the seam
-`services/compose.py`. Nothing is deleted until the new path passes the parity gates on
-real material.
+Five concerns, each with one owner and its own tests:
 
+1. **Material** — immutable source versions, structure, media, provenance.
+2. **Editorial intent** — lead, scan, reference, continue, defer, and why.
+3. **Composition** — one strategy turning intent into a format-specific, bounded plan.
+4. **Proof** — source accounting, constraints, rendered fit, accessibility, diagnostics.
+5. **Experience** — reader navigation, typography, interaction, archived rendering.
+
+No plugin framework, no universal intermediate representation. The boundary stays as
+small as the first two real strategies require.
+
+## 2. The storage contract (designed, not assumed)
+
+**Finding:** there is no `editions.plan`. `editions` carries `frozen_layout`,
+`frozen_sources`, `geometry`, `type_spec`, `layout_schema`, `page_count`,
+`composer_version`, `layout_schema`; the printed paper lives in `edition_items` rows
+(`page`, `row`, `col`, `col_span`, `row_span`, `block_start`, `block_end`, `part`,
+`parts`, `continues_on_page`, `continued_from_page`, `lines`). The API reconstructs a
+response from those rows, and the reader draws one placement per grid cell.
+
+That means the new plan cannot "go into the existing JSON". It needs a contract.
+
+### The artifact
+
+Add one nullable column, written once at publish:
+
+```sql
+ALTER TABLE editions ADD COLUMN frozen_composition JSONB;
+ALTER TABLE editions ADD COLUMN composition_schema SMALLINT;
 ```
-profile + settings ──► composer choice ──► [legacy pipeline]  ──► LayoutPlan ──► edition
-                                      └──► [stance engine]  ──► PagePlan  ──► edition
+
+`frozen_composition` is **versioned and self-describing**:
+
+```json
+{
+  "schema": 1,
+  "strategy": "stance",
+  "strategy_version": "broadside-1",
+  "stance": {"id": "broadside", "version": 3},
+  "format": {"name": "a4", "width_px": 794, "height_px": 1123, "dpi": 96},
+  "renderer": {"name": "paper-surface", "version": 2},
+  "type": {"scale_id": "tea-10", "body_px": 15.0, "leading": 1.5, "grid_px": 22.5},
+  "pages": [
+    {"number": 1, "archetype": "front", "devices": ["band", "placard"], "regions": [
+      {"kind": "body", "item": "…", "version": "…", "blocks": [0, 12], "columns": 3,
+       "role": "lead", "banker": {"chosen": "pull_quote", "rows_free": 1}}
+    ]}
+  ],
+  "decisions": [{"kind": "page", "code": "banked", "params": {}}],
+  "introspection": {"coverage": {"printed": 144, "source": 144}}
+}
 ```
 
-- The choice is a setting: `COMPOSER=legacy|stance` (default `legacy` until parity).
-- Both paths write the same frozen artifact: `editions.composer_version` bumps, and the
-  page plan is stored with the edition so an archive re-renders its own pages.
-- **Old editions never change.** They keep their `composer_version` and their stored
-  plan. No backfill.
+### Frozen versus derived
 
-### Shadow mode (weeks 1–4 of the new path)
-
-For every real edition, compose both ways, publish the legacy one, store the new one
-with `shadow: true`. Compare:
-
-| gate | rule |
+| frozen at publish | derived at read |
 |---|---|
-| coverage | every source block printed once, in order — must match exactly |
-| reading order | the item sequence matches |
-| paywall | nothing paid prints on the new path that the legacy path refused |
-| item count | the same items, or the new one explains each difference with a reason |
-| render | the new plan draws without clipping at A4 and phone |
+| source version ids, order, block ranges | current image availability (media is stored as URLs) |
+| page sequence, archetype, devices, regions | seen/read state |
+| decisions and reasons | navigation affordances |
+| geometry, type scale id, stance id + version, renderer version | reader's own settings |
 
-Pixels are allowed to differ — that is the point. Anything that differs *structurally*
-fails the gate and blocks the rollout.
+### Relationship to `edition_items`
 
-## Phases and gates
+`edition_items` stays the **authoritative list of what was selected and printed** —
+it carries `reasons`, seen-state seeds and the paywall decisions, and other features
+read it. The composition artifact references those rows by `item_version_id` and range;
+it does not duplicate their meaning.
 
-| phase | work | gate to leave the phase |
+- **New editions** write both: rows (for selection/seen state and the legacy renderer)
+  and `frozen_composition` (for the new renderer and for the archive).
+- **Old editions** keep `frozen_composition = null` and render through the legacy path.
+  Nothing is backfilled; the archive renders old papers the way they were published.
+- **Cuts** stay in `edition_cuts` and are also referenced from `decisions`.
+
+### Tests this contract must pass
+
+1. An edition published before the change is retrieved and rendered by the legacy path,
+   untouched.
+2. An edition published after the change is retrieved and rendered by the new path from
+   `frozen_composition` alone, plus item versions and images.
+3. Re-reading an archived edition after a stance file changes returns the frozen stance,
+   not the current one.
+4. A missing image degrades visibly (a caption, a placeholder) rather than breaking the
+   page.
+
+## 3. The seam (extracted, then proven)
+
+**Finding:** `services/compose.py` is 716 lines that coordinate selection and claims,
+contents reservation, solving, recovery and duplicate release, resolving contents against
+final placements, cuts, reasons, seen state and persistence. `services/selection.py`
+imports `composition.arrange`, `composition.layout`, `composition.feed` and
+`composition.pipeline`. There is no single function to switch at yet.
+
+### Prerequisite: T0, the boundary
+
+Define narrow typed inputs and outputs, and move the shared facts out of the modules the
+old packer owns:
+
+```text
+frozen sources + selection decision + settings + stance + format + facts
+        ↓  CompositionInput
+one strategy  (legacy | stance)
+        ↓  CompositionOutput
+versioned plan + decisions + diagnostics
+        ↓
+proof + rendering + persistence
+```
+
+Concretely:
+
+- `CompositionInput`: frozen source snapshot, the selection decision (kept as-is), the
+  reader's settings, the stance id, the format, the clock, and the facts both strategies
+  need (item shapes, picture aspects, paywall verdicts).
+- `CompositionOutput`: `frozen_composition`, plus a diagnostics record (rows planned vs
+  drawn, banker decisions, refusals).
+- `selection.py` stops importing `arrange`/`layout`; the types it needs (section, block,
+  quota) move to `composition/facts.py` — a module owned by neither strategy.
+
+T0 is a task with its own tests before any strategy work: *the same selection decision
+feeds both strategies without either importing the other's internals.*
+
+### Rollout is an operator decision, not an env var
+
+Precedence, highest first:
+
+1. **profile override** (a row on the profile, set by an operator): `stance`, `legacy`,
+   `shadow-only`.
+2. **global default** (config): `legacy` until the gates pass.
+3. **fallback**: `legacy`.
+
+Whoever is testing gets `stance` on their own profile; nobody else changes. The switch is
+one row, auditable, and reversible without a deploy.
+
+## 4. Capabilities, not modules
+
+Disposal decisions happen **after** the vertical slice. Before that, only capabilities and
+their acceptance tests exist.
+
+| capability | where it lives today | acceptance test | provisional decision |
+|---|---|---|---|
+| source accounting (every block printed, omitted, or pointed) | `plan.py`, `edition_writer.py`, `plan.py` coverage | count matches frozen source; every omission named | reuse |
+| paywall policy | `paywall.py` | nothing paid prints; nothing unverified prints silently | reuse unchanged |
+| text measurement | `measure.py`, `typography.py` | line counts match the browser within tolerance | reuse, extend with the ten-step scale and baseline grid |
+| **block-range preservation on continuation** | `split.py` | a continued story prints each source range exactly once, in order | **capability required**; code may be rewritten, the invariant may not be dropped |
+| **claims vs print** (a selected-but-unprinted item must not suppress a printable alternative) | `recovery.py`, `release.py` | no case where an unprinted selection starves a printable item | **capability required**; the new design may avoid the extra passes, but must prove the invariant |
+| contract conformance | `page_check.py` over `PageSnapshot` (grid placements) | a page's rule set holds on the drawn page | **reuse the rules, not the snapshot**; the new page model needs its own snapshot type |
+| reference index / contents | `contents.py` (bound to solver layout and geometry) | pointers resolve to printed pages | evaluate after the slice; the placard/roll device may reuse its row logic |
+| preview sketch with synthetic supply | `sketch.py` | preview does not look like a promise | **product decision**, not decided by this migration |
+| grid placement rows | `edition_items`, `edition_writer.py` | old editions render | keep for legacy editions and selection facts |
+| packing (arrange/layout/sheet/walk*) | `composition/` | — | replaced *if* the slice shows it must be |
+
+## 5. The archive promise, stated honestly
+
+Frozen plan and stance are necessary, not sufficient: appearance also depends on renderer
+code, CSS, fonts, image availability and viewport.
+
+Three levels, and we choose the first:
+
+1. **Semantic and structural fidelity — promised.** The same source versions, order,
+   decisions, page content and navigation are retrievable for any edition, forever.
+2. **Visual fidelity within a defined environment — designed for.** A versioned renderer,
+   pinned fonts and CSS per renderer version, and the frozen geometry. Where an asset is
+   gone, the page degrades visibly, with the caption and the credit intact.
+3. **Pixel-exact reproduction — not promised.** It would require a preserved rendering
+   environment or a stored image; we will consider it only if a product need appears and
+   we can test it.
+
+**Formats are separate plans.** A4 and phone paginate differently, so each published
+edition freezes one plan per format it was published in, and every archive link names the
+plan and the format it refers to. "One adaptive plan" is not assumed.
+
+## 6. The shadow gate, split in two
+
+The first draft compared too much (block identity in order) and too little (two
+independently changing reads). Both are fixed:
+
+**Same frozen inputs.** A shadow run reads one snapshot — selection decision, clock,
+source versions, settings, seen state — and feeds it to both strategies. Two separate
+reads make every difference unexplainable.
+
+**Hard invariants (a difference blocks the rollout):**
+
+- the same authorised source snapshot and paywall policy;
+- no invented or unattributed material;
+- no accidental loss, duplication, inaccessible continuation, or clipping;
+- every printed range, intentional omission, pointer and deferred item is accounted for;
+- no incorrect seen-state or claim changes;
+- no cross-user data exposure;
+- a failed shadow run cannot affect the published edition.
+
+**Editorial differences (reported, not failed):** story order, prominence, page role,
+grouping, imagery, quiet space, and intentional summaries. Each difference is reported
+with its structured reason, so a human can judge it.
+
+**Sequencing fix:** the renderer cannot come after the shadow wiring — a shadow run has
+to prove *rendered* fit. The renderer moves into the slice, before any shadow gate.
+
+## 7. The banker, reordered
+
+**Finding:** "within two rows of capacity" became the definition of a good page. That is
+the wrong objective, and it can produce a template made of pull quotes.
+
+The banker's priority is now:
+
+1. **Is the device editorially justified and source-faithful?** A pull quote must be
+   verbatim *and* anchored to its context (the paragraph it came from, shown on demand); a
+   statistic must carry its unit, qualifier or date, or it is not used.
+2. **Does it improve hierarchy, rhythm or comprehension on this page?**
+3. **Does it satisfy the format's constraints?**
+4. **If no candidate earns its place, the page ends honestly without one.**
+
+Consequences:
+
+- The two-row target is a **diagnostic**, not the goal. Deliberate air is legal and is
+  recorded as `{kind: page, code: air-by-design, params: {rows, why}}`.
+- **Type size is never traded for fit.** Content that cannot fit within the reading
+  constraints gets a continuation, a different format, or an explicit refusal.
+- A quiet page is a valid outcome, and the gesture budget (2/3/4 by length, never
+  adjacent) exists so gestures stay scarce.
+
+## 8. Proof: a hostile corpus, not three goldens
+
+Three goldens are regression fixtures, not evidence. The corpus must be small and
+deliberately unkind:
+
+- sparse and image-free days; image-heavy and mixed-media days;
+- many short items; long narrative articles; indivisible blocks;
+- a structured directory (the meetup item); difficult headings, links, lists, quotes and
+  character sets; paywalled or unavailable material;
+- narrow and wide formats, larger reader text, and browser zoom.
+
+For each, assert what the **reader receives**, not the planned rectangles: nothing
+overlaps or clips; keyboard and reading order agree; headings, links and continuations
+stay navigable; source ranges and devices are attributable; failures produce a named,
+safe outcome; runtime and memory stay inside an agreed budget on large editions.
+
+Automated critics catch known patterns; the owner's own read of consecutive editions is
+still the only evidence that a paper is inviting.
+
+## 9. The next move: a vertical slice, not T1 + T3
+
+One end-to-end slice, production-grade, before any replacement schedule is committed:
+
+1. **Freeze inputs:** a real edition snapshot including the directory and a long article.
+2. **Define the smallest versioned plan** and decision records that can express one
+   distinctive page sequence (a Broadside cover, a lead, a continuation, a close).
+3. **Compose it with a second strategy** beside the current path, reusing selection and
+   measurement only where they actually fit.
+4. **Render it in the real reader** at phone width and a larger width.
+5. **Prove** source accounting, rendered fit, navigation, and one meaningful failure case.
+6. **Compare** with the current composer on the same frozen inputs, and document which
+   existing constraints genuinely block the desired result.
+
+If the slice shows the packing core must be replaced, this plan has firm footing. If a
+smaller change to the existing composer reaches the same experience, we avoid carrying two
+engines.
+
+## 10. Revised task order
+
+| # | task | exit criterion |
 |---|---|---|
-| **0 · foundations** | `typography.py` (ten-step scale, baseline grid), `stances.py` (load/validate/freeze), stance files for Broadside and Spread | a stance file round-trips; an edition freezes its stance; a page's every size is in the scale |
-| **1 · page model** | `pages.py` (archetypes, furniture, refusals) on top of `page_check.py`; `blocks.py` (pinned blocks, leftovers, conflicts) | archetype conformance runs on hand-built plans; a block conflict refuses the later block and names both |
-| **2 · the banker** | `banker.py` with the catalogue and the legality rules; `fit.py` measure→rebalance | every non-final page ends within 2 rows of capacity **or** records `short-for-material`; the close never prints unheadlined text |
-| **3 · sequence** | `sequence.py` bounded beam search over roles; critic terms `widow`, `even-columns`, `float-drift` | deterministic; respects gesture budget and section page limits; the critic finds no fault on 3 goldens |
-| **4 · shadow run** | wire behind `COMPOSER=stance`, publish legacy, store shadow plans | 10 consecutive real editions pass every gate in the table above |
-| **5 · stance publish** | publish the stance edition for the owner's profile only, flag-gated | the owner reads 7 consecutive editions without reverting; the loop's goldens hold |
-| **6 · default on** | `COMPOSER=stance` for new editions on opted-in profiles | 2 weeks without a structural failure; rollback has been rehearsed once |
-| **7 · retire** | delete `walk*.py`, `recovery.py`, `release.py`, `sketch.py`, `split.py`, `arrange.py`, `layout.py`, `sheet.py`; keep `measure`, `page_check`, `paywall`, selection | `make verify-full` green after deletion; no dead imports; import-linter boundaries intact |
+| T0 | the boundary: `CompositionInput`/`Output`, `composition/facts.py`, selection stops importing the packer | both strategies consume one decision; no strategy imports the other |
+| T1 | the composition artifact: schema, write path, retrieval, old-edition path | the four storage tests in §2 pass |
+| T2 | the vertical slice: one stance, four pages, real reader, two widths, one failure case | slice renders, proves accounting and fit, and is reviewed |
+| T3 | decision point: replace the packer, or extend it | an ADR records which, with the slice's evidence |
+| T4 | typography + stances as data | a stance round-trips and freezes onto an edition |
+| T5 | banker with the reordered priority | no page trades type size; every device justified or absent |
+| T6 | renderer for the stance devices | drawn pages match the plan; no clipping |
+| T7 | shadow gate with frozen inputs and the split invariants | 10 consecutive editions, zero hard-invariant differences |
+| T8 | operator rollout, then retirement | owner prefers it blind; legacy modules deleted with `make verify-full` green |
 
-Deletion is deliberately last and is its own task with its own review. A retired module
-that is still referenced by an old edition's renderer stays until the archive renderer is
-proven version-aware.
+## 11. Definition of done
 
-## What the reader sees, and when
-
-The reader keeps its views (newspaper, magazine, paged). What changes is the payload:
-a `PagePlan` with archetypes, devices, banker records and exact type sizes instead of a
-grid of placements.
-
-- Phase 1–3: nothing user-visible. All work behind the flag.
-- Phase 4: nothing visible either — the shadow plan renders only in the review bench.
-- Phase 5: visible for the owner's profile only. The reader gets a `pages` payload with
-  `composer_version = stance-1`; the old payload still renders old editions.
-- Phase 6: default for new editions; the setting `stance` becomes readable and
-  re-rollable before print.
-
-The renderer work is one new component tree per stance device (band, placard, pull
-quote, statistic, margin note, figure band) plus the page shell. It is additive: the old
-placement renderer stays for archived editions.
-
-## Data and API changes
-
-| change | where | note |
-|---|---|---|
-| `editions.stance` (nullable text) | migration | frozen with the edition; null means legacy |
-| `editions.composer_version` | existing column | new value `stance-1`; old editions untouched |
-| page plan storage | `editions.plan` (existing JSON) | now holds archetypes + banker records; versions distinguish |
-| settings: `stance`, `blocks` (pinned) | settings API | `stance` re-rollable before print; pins are `pinned-by-owner` |
-| reader payload | edition detail API | `pages: [{number, archetype, devices[], regions[]}]` |
-| OpenAPI | regenerate | drift gate already exists |
-
-## Risks, and the answer to each
-
-| risk | mitigation |
-|---|---|
-| the new paper looks designed and reads worse | legibility invariants are gated in code (measure bounds, minimum sizes) and the critic terms `widow`/`even-columns` fail the build |
-| the banker becomes filler by another name | the banker may only choose from the catalogue, must be earned by the material, and its rejection list is recorded |
-| a stance file change silently alters old editions | stance frozen on the edition at publish time; stances are versioned |
-| rollout takes months and nothing ships | phases 4–5 ship owner-visible value after ~4 weeks; the flag makes a partial engine useful |
-| two engines drift and confuse everyone | the seam is one function; shadow mode compares structure; deletion is a scheduled task, not a hope |
-| the archive stops re-rendering | plans are stored with the edition; the renderer is version-aware; old plans keep the old renderer |
-
-## Task breakdown
-
-1. **T1 typography + stances** (foundations) — 2 days.
-2. **T2 page model + blocks** (archetypes, pins, conflicts) — 3 days.
-3. **T3 banker + fit** (the "always looks good" core) — 3 days.
-4. **T4 sequence search + critic terms** — 3 days.
-5. **T5 shadow wiring + comparison gates** — 2 days.
-6. **T6 renderer for the stance devices** (band, placard, quote, statistic, margin, figure) — 4 days.
-7. **T7 owner-only publish + review loop** — 1 day, ongoing.
-8. **T8 default on, then retire the legacy modules** — 2 days plus a review.
-
-T1–T4 are the engine; T5 makes it safe; T6 makes it visible; T7 proves it with a reader;
-T8 removes what we no longer need.
-
-## Definition of done
-
-- `COMPOSER=stance` produces an edition from real material with no clipping, no
-  unexplained air, and a complete ledger.
-- The critic returns no faults on three consecutive real editions.
-- The owner prefers the stance edition to the legacy one in a blind read.
-- The legacy packing modules are deleted, and `make verify-full` passes without them.
-- An edition published in May re-renders in December exactly as it printed, in its own
-  stance.
+- The composition artifact is the archive's contract, and one old and one new edition
+  render through their own paths in the same release.
+- Hard invariants are gated in CI; editorial differences are reported for a human.
+- No page trades legibility for fit; no device prints without a reason.
+- The owner keeps reading the paper a week after it ships.
