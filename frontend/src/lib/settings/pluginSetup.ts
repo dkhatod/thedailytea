@@ -70,10 +70,10 @@ const INPUTS: Record<string, Omit<SetupInput, 'field'>> = {
 		name: (value) => cityName(value)
 	},
 	anilist: {
-		label: 'AniList user',
+		label: 'Your AniList profile',
 		placeholder: 'https://anilist.co/user/yourname — or just yourname',
 		help:
-			'Your AniList profile link, or your username. The profile must be public: ' +
+			'Paste the link to your AniList profile, or just type your username. The profile must be public: ' +
 			'the paper reads your Watching list for new and upcoming episodes.',
 		parse: (value) => {
 			const parsed = anilistUserFromInput(value);
