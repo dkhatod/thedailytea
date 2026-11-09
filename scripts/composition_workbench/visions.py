@@ -207,7 +207,14 @@ def band(item: Item, want: int, texts: list[str], *, cls: str = "", height: int 
     )
 
 
-def plate_row(item: Item, wants: list[int], *, avail: int = 742, gap: int = 14) -> str:
+def plate_row(
+    item: Item,
+    wants: list[int],
+    *,
+    avail: int = 742,
+    gap: int = 14,
+    used: set[str] | None = None,
+) -> str:
     """A row of pictures that exactly fills the measure: one height, natural widths.
 
     A photo strip is how a paper shows several pictures without leaving a gap beside a
@@ -215,7 +222,7 @@ def plate_row(item: Item, wants: list[int], *, avail: int = 742, gap: int = 14) 
     their widths sum to the measure.
     """
     images = _images(item)
-    used: set[str] = set()
+    used = used if used is not None else set()
     chosen: list[int] = []
     for want in wants:
         index = _plate_index(item, want, used=used)
@@ -227,6 +234,8 @@ def plate_row(item: Item, wants: list[int], *, avail: int = 742, gap: int = 14) 
     if len(chosen) == 1:
         return pic(item, 0, avail=avail, cap=260)
     ratios = [ASPECTS.get(images[i], 1.4) for i in chosen]
+    if not ratios:
+        return ""
     height = round((avail - gap * (len(chosen) - 1)) / sum(ratios))
     cells = "".join(
         f'<figure class="pic" style="width:{round(height * ASPECTS.get(images[i], 1.4))}px">'
@@ -555,7 +564,7 @@ def ledger(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
                 '<p class="ld-kicker" style="margin-top:14px"><span>Plates</span>'
                 f'<span>{len(_images(rich))} in this story</span></p>'
                 f'<h1 style="font-size:34px;margin-bottom:10px">{_esc(_title(rich))}</h1>'
-                + band(rich, 0, _paragraphs(rich, 3, offset=1), height=290)
+                + plate_row(rich, [0, 1], avail=742, gap=12)
                 + '<div class="ld-body">'
                 + "".join(sp(text) for text in _paragraphs(rich, 6, offset=5))
                 + "</div>"
@@ -620,7 +629,7 @@ SPREAD_CSS = """
 .sp-head h1 em{font-style:italic;color:#5A1F22}
 .sp-dek{padding:14px 40px 0;font-size:17px;line-height:1.3;max-width:40ch;font-style:italic;
   color:#3a3827}
-.sp-body{padding:14px 40px 0;column-count:2;column-fill:auto;column-gap:26px;
+.sp-body{padding:14px 40px 0;column-count:2;column-gap:26px;
   hyphens:auto;font-size:15px;line-height:1.5;
   text-align:justify;hyphens:auto;flex:1;min-height:0}
 .sp-body p{margin:0 0 .62em}
@@ -653,6 +662,7 @@ def spread(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
     quote = (next((str(b.get("text") or "").strip() for _, b in _flow(longest)
                    if b.get("kind") == "quote"), "") or _paragraphs(longest, 1, offset=3)[0])
     quote = quote if len(quote) < 190 else quote[:180].rsplit(" ", 1)[0] + "…"
+    seen: set[str] = set()
     pages = "".join(
         [
             sheet(
@@ -688,15 +698,15 @@ def spread(longest: Item, rich: Item, sparse: Item, edition: list[Item]) -> str:
             sheet(
                 '<div class="sp-run"><span>Spread</span><span>Plates</span><span>C3</span></div>'
                 f'<div class="sp-small" style="padding:0 40px 8px">{_esc(_title(sparse))}</div>'
-                + pic(rich, 0, cls="sp-plate", avail=714, cap=300)
+                + plate_row(rich, [0, 1], avail=714, gap=16, used=seen)
                 + '<div class="sp-body" style="column-count:2;flex:0 0 auto">'
-                + "".join(sp(text) for text in _paragraphs(rich, 2, offset=2))
+                + "".join(sp(text) for text in _paragraphs(rich, 4, offset=2))
                 + "</div>"
-                + pic(rich, 1, cls="sp-plate", avail=714, cap=210)
+                + plate_row(rich, [2, 3], avail=714, gap=16, used=seen)
                 + '<div class="sp-body" style="column-count:2;flex:0 0 auto">'
-                + "".join(sp(text) for text in _paragraphs(rich, 2, offset=5))
+                + "".join(sp(text) for text in _paragraphs(rich, 5, offset=5))
                 + "</div>"
-                '<div class="sp-foot"><span>Two plates, two measures</span>'
+                '<div class="sp-foot"><span>Two plates, one height</span>'
                 f"<span>{_esc(_excerpt(rich, 7))}</span></div>",
                 folio="C3",
                 label="Spread · image story · two plates and copy",
