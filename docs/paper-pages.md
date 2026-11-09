@@ -167,8 +167,37 @@ designs to draw; it loses nothing.
   records `{kind: page, code: teaser-cut, params: {item, why}}`. It never invents a
   promise the paper cannot print.
 
-## Still open
+## The gesture budget, decided
 
-- **Where a page's gesture budget is stored.** With the edition (frozen, archived) or
-  with the voice (recomputed per edition)? Recommend: with the edition, because an
-  archived paper must keep its one loud page.
+The owner left the call to the composer, so this is it:
+
+A gesture is a page that spends attention rather than carrying it: a **plate** (a picture
+that fills the measure), a **field** (one sentence at 56px), an **86px display** (the front
+page only), and a **department strip**.
+
+The budget is **proportional but bounded** and depends on the edition, not on the calendar:
+
+| edition | gestures allowed |
+|---|---|
+| up to 6 pages | 2 |
+| 7–16 pages | 3 |
+| 17 pages or more | 4 |
+
+Two gestures never sit adjacent, and a gesture is spent only where the material earns it: a
+plate needs a picture at the frozen box, a field needs a sentence the item prints, a display
+belongs to the front page and nowhere else. The **spend is frozen with the edition**, so an
+archived paper keeps its loud pages even when today's voice would spend them differently.
+
+## The archive, decided
+
+- **Air-fill only.** The archive never displaces today's material. It fills what would
+  otherwise print as air.
+- **Marked on the page.** A pulled item carries `from the archive` so the reader knows it
+  is not today's writing.
+- **No hard age limit by default.** Rank by date and by items the reader has never opened;
+  a window is a setting the reader may narrow, not a rule the composer imposes.
+- **Still a promise when a block asks for it.** `allow_archive` on a block is an explicit
+  request, and it is recorded like any other forced choice.
+- **It changes what "hollow" means.** A page that ends short is a fault only when the
+  archive could have filled it and the reader said no; otherwise the page records
+  `short-for-material` with the rows it left free, and that is the honest answer.
