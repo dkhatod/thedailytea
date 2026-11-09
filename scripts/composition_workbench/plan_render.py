@@ -93,8 +93,8 @@ PAGE_CSS = """
 .pl-columns blockquote{margin:0 0 .62em;font-style:italic}
 .pl-columns ul{margin:0 0 .62em;padding-left:1.05em}
 .pl-columns li{margin:0 0 .3em}
-.pl-columns p:first-child::first-letter{float:left;font-size:calc(var(--body)*4.6);
-  line-height:.7;padding:.08em .08em 0 0;color:#5A1F22}
+.pl-columns.pl-drop p:first-child::first-letter{float:left;
+  font-size:calc(var(--body)*4.6);line-height:.7;padding:.08em .08em 0 0;color:#5A1F22}
 .pl-turn{background:#B4693F;color:#F6F3EC;padding:16px var(--margin);margin:18px var(--margin) 0}
 .pl-turn blockquote{margin:0;font-size:var(--field);line-height:.98;letter-spacing:-.03em}
 .pl-turn cite{display:block;margin-top:10px;font:700 9px 'Helvetica Neue',Arial;

@@ -46,12 +46,23 @@ class Intent:
     pictures: str = "one-per-story"
 
 
-def intent_for(items: list[Item], edition_id: str = "edition") -> Intent:
-    """Choose order and gestures from the material, and say why, in structured reasons."""
+def intent_for(
+    items: list[Item], edition_id: str = "edition", *, keep_order: bool = False
+) -> Intent:
+    """Choose order and gestures from the material, and say why, in structured reasons.
+
+    `keep_order` respects the sequence the edition already has. Re-ranking a composed paper
+    is a different paper: it changes which story a reader meets first, so it is a choice the
+    caller makes, not a default the composer hides.
+    """
     profiles = {item.id: profile(item) for item in items}
     order = sorted(
         items,
-        key=lambda item: (profiles[item.id].shape != "single", -profiles[item.id].words),
+        key=(
+            (lambda item: item.id)
+            if keep_order
+            else (lambda item: (profiles[item.id].shape != "single", -profiles[item.id].words))
+        ),
     )
     opening = next((item for item in order if profiles[item.id].can_plate), order[0])
     rest = [item for item in order if item.id != opening.id]
@@ -72,7 +83,7 @@ def intent_for(items: list[Item], edition_id: str = "edition") -> Intent:
     reasons: list[dict] = [
         {
             "kind": "order",
-            "code": "longest-read-first",
+            "code": "edition-order-kept" if keep_order else "longest-read-first",
             "params": {
                 "stories": len(order),
                 "blocks": sum(profiles[item.id].blocks for item in order),
@@ -154,6 +165,7 @@ def paginate(
     items: dict[str, Item],
     caps: dict[str, int],
     tight: dict[tuple[str, int], int] | None = None,
+    dense: dict[tuple[str, int], int] | None = None,
 ) -> list[PagePlan]:
     """Turn the intent into pages with exact block ranges, at one format's capacity.
 
@@ -162,6 +174,7 @@ def paginate(
     """
     plate_scale = max(30, int(caps.get("plate", 100))) / 100
     tight = tight or {}
+    dense = dense or {}
     pages: list[PagePlan] = []
     lead_ids = set(intent.order[: max(1, intent.lead_stories)])
     for item_id in intent.order:
@@ -263,7 +276,17 @@ def paginate(
                 field_at = None
                 field_done = True
             else:
-                moves.append(MoveSpec("columns", {"start": start, "count": take}))
+                moves.append(
+                    MoveSpec(
+                        "columns",
+                        {
+                            "start": start,
+                            "count": take,
+                            "drop": first,
+                            "body": dense.get((item_id, start), 100) / 100,
+                        },
+                    )
+                )
             pages.append(
                 PagePlan(str(len(pages) + 1), "opening" if first else "continuation",
                          role, item_id, moves, start=start)
@@ -394,6 +417,7 @@ def compose(
     fmt: Format,
     caps: dict[str, int],
     tight: dict[tuple[str, int], int] | None = None,
+    dense: dict[tuple[str, int], int] | None = None,
     *,
     contents: str = "front",
 ) -> Edition:
@@ -406,7 +430,7 @@ def compose(
     if contents not in {"front", "back", "none"}:
         raise ValueError(f"contents must be front, back or none, not {contents!r}")
     rows = max(1, int(caps.get("contents", fmt.rows_for_contents)))
-    body = paginate(intent, items, caps, tight)
+    body = paginate(intent, items, caps, tight, dense)
     # Briefs come after the lead section, or after the features when the recipe says so.
     lead = min(max(1, intent.lead_stories), len(intent.order))
     briefs: list[PagePlan] = []
@@ -554,11 +578,14 @@ def resolve(
     fmt: Format,
     caps: dict[str, int] | None = None,
     tight: dict[tuple[str, int], int] | None = None,
+    dense: dict[tuple[str, int], int] | None = None,
     *,
     contents: str = "front",
 ) -> Edition:
     """Compose, render, and account. The ledger is checked here, not in a test."""
-    edition = compose(intent, items, fmt, caps or caps_for(fmt), tight, contents=contents)
+    edition = compose(
+        intent, items, fmt, caps or caps_for(fmt), tight, dense, contents=contents
+    )
     render(edition, items, fmt)
     edition.ledger = ledger_for(edition, items)
     edition.intent.placed = _placed(edition)

@@ -14,6 +14,7 @@ Two rules keep it honest:
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -73,7 +74,8 @@ def fit(
     """
     caps = caps_for(fmt)
     tight: dict[tuple[str, int], int] = {}
-    edition = resolve(intent, items, fmt, caps, tight, contents=contents)
+    dense: dict[tuple[str, int], int] = {}
+    edition = resolve(intent, items, fmt, caps, tight, dense, contents=contents)
     report: list[dict] = []
     best: tuple[dict[tuple[str, int], int], Edition, list[dict]] | None = None
     for _ in range(rounds):
@@ -88,7 +90,7 @@ def fit(
             if grown is None:
                 return edition, report
             tight = grown
-            edition = resolve(intent, items, fmt, caps, tight, contents=contents)
+            edition = resolve(intent, items, fmt, caps, tight, dense, contents=contents)
             continue
         if best is not None:
             # Growth overshot: keep the last composition that measured clean.
@@ -107,13 +109,18 @@ def fit(
             has_picture = bool(page.pictures)
             if has_picture and caps["plate"] > 40:
                 caps["plate"] -= 10
+            elif page.item_id is not None and len(page.printed) <= 1:
+                # One block is taller than the sheet. Cutting it is not an option, so the
+                # page is set tighter; below 80% the fit pass reports it unresolved instead.
+                key = (page.item_id, page.start)
+                dense[key] = max(80, dense.get(key, 100) - 5)
             elif page.item_id is not None:
                 # This page, not every page of its kind.
                 key = (page.item_id, page.start)
                 tight[key] = max(1, len(page.printed) - 1)
             else:
                 caps["contents"] = max(1, caps["contents"] - 1)
-        edition = resolve(intent, items, fmt, caps, tight, contents=contents)
+        edition = resolve(intent, items, fmt, caps, tight, dense, contents=contents)
     # Round limit: measure the revision that is actually returned, and return that report.
     out_html.write_text(render(edition, items, fmt))
     if measure is not None:
@@ -161,20 +168,30 @@ def node_measure(path: Path) -> list[dict]:
     node = shutil.which("node")
     if node is None:  # pragma: no cover - environment guard
         raise RuntimeError("node is not on PATH")
+    # The measurement server is rooted at harness-local/review, so a composition written
+    # anywhere else is measured from a byte-identical copy there. The exact file is still what
+    # gets measured; the copy only puts it inside the served root.
+    served = Path("harness-local/review")
+    served.mkdir(parents=True, exist_ok=True)
+    place = served / f".measure-{path.stem}-{os.getpid()}.html"
+    place.write_bytes(path.read_bytes())
     # The fit loop rewrites the same filename every round. A cache-buster makes the browser
     # measure the file on disk, not the one it saw last round.
-    url = f"http://127.0.0.1:8832/{path.name}?round={time.time_ns()}"
+    url = f"http://127.0.0.1:8832/{place.name}?round={time.time_ns()}"
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as handle:
         target = Path(handle.name)
-    subprocess.run(  # noqa: S603 - fixed local script, no user input in the command
-        [
-            node,
-            "scripts/composition_workbench/measure-study.mjs",
-            "http://127.0.0.1:9333",
-            url,
-            str(target),
-        ],
-        check=True,
-        capture_output=True,
-    )
-    return json.loads(target.read_text())
+    try:
+        subprocess.run(  # noqa: S603 - fixed local script, no user input in the command
+            [
+                node,
+                "scripts/composition_workbench/measure-study.mjs",
+                "http://127.0.0.1:9333",
+                url,
+                str(target),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return json.loads(target.read_text())
+    finally:
+        place.unlink(missing_ok=True)

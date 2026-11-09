@@ -248,8 +248,17 @@ def _columns(item: Item, params: dict, fmt: Format, used: set[int]) -> str:
     # A measure needs something to divide: three columns need three printable units, and a
     # twelve-row list is twelve. One paragraph still does not become three columns.
     cols = max(1, min(cols, sum(units_of(block) for block in blocks)))
-    style = f' style="column-count:{cols}"' if cols > 1 else ""
-    return f'<div class="pl-columns"{style}>{body}</div>'
+    style = f"column-count:{cols};" if cols > 1 else ""
+    body_scale = float(params.get("body", 1.0))
+    if body_scale != 1.0:
+        # A block taller than the sheet has one honest lever left: set it tighter. Below 80%
+        # the page is not a page any more, and the fit pass reports it instead.
+        style += f"font-size:calc(var(--body)*{body_scale:.2f});"
+    if not params.get("drop", False):
+        style += "text-indent:0;"
+    classes = "pl-columns pl-drop" if params.get("drop", False) else "pl-columns"
+    attr = f' style="{style}"' if style else ""
+    return f'<div class="{classes}"{attr}>{body}</div>'
 
 
 def _turn(item: Item, params: dict, fmt: Format, used: set[int]) -> str:

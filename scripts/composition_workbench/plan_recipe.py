@@ -53,11 +53,11 @@ class Recipe:
             raise ValueError("briefs cannot be negative")
 
     def build(
-        self, items: list[Item], edition: str = "edition"
+        self, items: list[Item], edition: str = "edition", *, keep_order: bool = False
     ) -> tuple[Intent, list[dict]]:
         """Intent plus the budgets the material could not meet."""
         self.validate()
-        intent = intent_for(items, edition)
+        intent = intent_for(items, edition, keep_order=keep_order)
         intent.voice = self.voice
         intent.sections = [section for section in self.order if self._exists(section)]
         intent.lead_stories = self.lead_stories

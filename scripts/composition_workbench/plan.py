@@ -226,6 +226,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--fixture", choices=["frozen", "quiet", "digest"], default="frozen")
     parser.add_argument("--measure", action="store_true", help="run the fit loop")
     parser.add_argument(
+        "--order",
+        choices=["ranked", "edition"],
+        default="ranked",
+        help="keep the edition's own story order instead of ranking by length",
+    )
+    parser.add_argument(
         "--recipe",
         default="spread",
         help="spread | digest | briefs-forward: the paper's settings",
@@ -268,7 +274,9 @@ def main(argv: list[str] | None = None) -> None:
             order=recipe.order,
             voice=recipe.voice,
         )
-    intent, budget = recipe.build(list(items.values()), args.edition)
+    intent, budget = recipe.build(
+        list(items.values()), args.edition, keep_order=args.order == "edition"
+    )
     contents = args.contents
     if budget:
         print(f"budget: {[reason['code'] for reason in budget]}")
