@@ -67,14 +67,14 @@ Plugins import the SDK, never each other, so code two plugins need lives here
 **First-party plugins.**
 
 - `rss` — any RSS / Atom feed.
-- `substack` — a Substack publication's feed. Unless the source sets
-  `include_paid`, it skips posts Substack's archive endpoint
-  (`/api/v1/archive`) marks as paid-only, and fails the run rather than
-  guess when the archive can't be read (docs/adr/0043). With
-  `include_paid` and the reader's own login (`session_cookie`, a write-only
-  secret), paid posts they subscribe to come in full from
-  `/api/v1/posts/<slug>`; a refused login fails the run as `auth_required`
-  (docs/adr/0044).
+- `substack` — a Substack publication's feed. It asks Substack's archive
+  endpoint (`/api/v1/archive`) what each post costs and stores that on the item
+  (`payload.paywall`, §3.2). The paper prints only a body it can prove is whole,
+  so a paid preview never prints; with the reader's own login (`session_cookie`,
+  a write-only secret), paid posts they subscribe to come in full from
+  `/api/v1/posts/<slug>` and do print. Unless the source sets `include_paid`,
+  proven paid posts are not stored at all. A refused login fails the run as
+  `auth_required` (docs/adr/0043, 0044, 0061, 0070).
 - `web_recipe` — a declarative web adapter (ADR-0069). Its config is a JSON
   recipe: `url`, `mode` (`http` or `render`), `items`, `fields` and `limit`.
   `title` and `url` are required fields; `body`, `summary`, `author`, `image`,
@@ -106,6 +106,29 @@ populate it when the source provides the data — word count for text, duration
 in seconds for audio and video. The composer uses `length_hint` for pagination
 measurement; items without it are measured conservatively (see
 `docs/composition.md` §2 step 8).
+
+### 3.2 A paywall claim
+
+A paywalled item type says what the source charges for the post, and whether the
+stored text is all of it, under `payload.paywall` (ADR-0070):
+
+``` json
+{"state": "free" | "paid" | "unverified",
+ "body":  "full" | "preview" | "unknown",
+ "audience": "<the source's own word, or null>"}
+```
+
+`state` is the classification, `body` is the printability fact, and `audience`
+is evidence that decides nothing. **The paper prints only `body: "full"`** — a
+free post, or a paid post the reader's own login read in full. A preview is half
+a story and an `unknown` body is a post whose proof was lost; neither prints.
+The rule lives in `app.composition.paywall` and is applied at the pool, at the
+measure step and at the edition read.
+
+The key is **absent** on a type with no paywall, so no other plugin needs to
+write it. A plugin that can meet a paywall writes these exact keys and values;
+`backend/tests/test_plugin_substack.py` parses them back with
+`app.composition.paywall`, so the writer and the reader cannot drift.
 
 **The `longform` type tag** marks items above roughly 1500 words or 20 minutes.
 It is populated by the plugin when the source's metadata supports the estimate,

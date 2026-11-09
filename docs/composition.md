@@ -32,6 +32,13 @@ Per section, in layout order:
    neither is given, all enabled linked sources. Candidates are the latest
    version of each item. Muted and disabled sources are excluded.
 
+   The pool holds only what the paper may **print** (ADR-0070): an item whose
+   stored body the paper cannot prove is the whole post — a paywalled preview,
+   or a post whose paywall proof was lost — is not a candidate, and the edition
+   freezes the count per source in `frozen_sources[alias].paywall`. The rule is
+   applied when the pool is read, not here, because every later pass (the
+   archive fill, the hand-back, the sketch) reads that same pool.
+
    A tag is a word on a source (ADR-0046). Every new source is seeded with the
    word for where it came from — `substack`, `feed`, or a plugin's id — and with
    the kind its plugin emits (`article` for a feed, `event` for an events
