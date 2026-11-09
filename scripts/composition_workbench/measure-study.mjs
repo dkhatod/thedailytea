@@ -7,7 +7,11 @@
 //   - how many elements have their bottom below the sheet's,
 //   - per picture: its visible box against its natural aspect (a picture whose visible
 //     height differs from width / natural ratio is cropped by the layout, not by CSS),
-//   - per text block: whether it is fully inside.
+//   - per text block: whether it is fully inside,
+//   - whether content reaches the foot rule: an absolutely positioned foot is not the
+//     sheet edge, so a page can be "inside" and still sit on top of its own footer,
+//   - whether every picture actually loaded: a missing image has no natural size, so the
+//     crop check alone cannot tell you it never displayed.
 //
 // usage: node measure-study.mjs <endpoint> <url> <out-json>
 
@@ -131,6 +135,22 @@ const { result } = await send(
         }
       }
       const below = items.filter((entry) => entry.bottom > Math.round(box.height) + 1);
+      /* The foot rule is inside the sheet, absolutely positioned. Content that reaches it
+         overlaps the footer even though it never leaves the sheet. */
+      const foot = sheet.querySelector(".pl-foot, .foot, .sp-foot");
+      const footTop = foot ? Math.round(foot.getBoundingClientRect().top - box.top) : null;
+      /* An element that ends below the foot rule's top, and is not the foot itself. */
+      let overlapsFoot = 0;
+      if (footTop !== null) {
+        for (const el of sheet.querySelectorAll("*")) {
+          /* the footer, its children, and any box that wraps the footer are frame, not
+             content: their bottom is the sheet's, by construction. */
+          if (el === foot || foot.contains(el) || el.contains(foot)) continue;
+          const r = el.getBoundingClientRect();
+          if (r.height === 0) continue;
+          if (Math.round(r.bottom - box.top) > footTop + 1) overlapsFoot += 1;
+        }
+      }
       const pictures = items.filter((entry) => entry.kind === "img");
       return {
         section: section ? section.id : "",
@@ -147,6 +167,11 @@ const { result } = await send(
         picturesCroppedByLayout: pictures.filter((entry) => entry.croppedByLayout).length,
         picturesWithDeclaredCrop: pictures.filter((entry) => entry.declaredCrop).length,
         picturesWithoutAlt: pictures.filter((entry) => !entry.alt).length,
+        picturesUnloaded: pictures.filter(
+          (entry) => !entry.natural.width || !entry.natural.height,
+        ).length,
+        footTop,
+        overlapsFoot,
         pictureDetail: pictures.map((entry) => ({
           natural: entry.natural,
           rendered: entry.rendered,
