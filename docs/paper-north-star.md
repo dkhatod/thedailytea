@@ -100,7 +100,7 @@ second.
 - does page one invite? name the sentence or image that does it;
 - can you tell, in half a second, what leads?
 - is there one moment you would screenshot, and one page you would have cut?
-- does the edition change pace at least twice, and is any quiet page quiet on purpose?
+- does the edition change pace in proportion to its length (a one-page edition cannot and need not), and is any quiet page quiet on purpose?
 - does a dense day look different from a sparse day **without** looking worse?
 - would you open tomorrow's?
 
@@ -115,7 +115,8 @@ and marks the newer five directions as exploratory. `docs/workbench-reuse.md` li
 the workbench already proved and what must not be copied. Each entry says what it is, what it
 proves, what it does not, and whether it is chosen, exploratory or rejected; and whether
 it is hand-composed or procedural. **A study is evidence about a look, never about a
-composer.** If a page is not in that index, it is not a reference.
+composer.** The index is the starting point and the curated record, not an exclusion list:
+if a useful earlier study is missing from it, add it rather than dismissing it.
 
 ## What this document supersedes
 

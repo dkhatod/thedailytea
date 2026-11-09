@@ -273,6 +273,11 @@ still the only evidence that a paper is inviting.
 
 Two corrections that block any comparison:
 
+Read [`baseline-provenance.md`](baseline-provenance.md) first: it separates an
+**A published-edition render** from a **B full input replay** from an **A′ workbench plan
+render**, and requires each comparison to declare which one it ran, with its code revision,
+whether selection and ranking ran, its reader route and viewport, and its result or refusal.
+
 1. **The baseline artefact in `docs/studies/` is a workbench prototype.** Its own title is
    "Spread composition" — it is `scripts/composition_workbench/plan_render.py` output, not
    the shipped composer and not the reader. A production baseline must come from the app
@@ -317,6 +322,10 @@ choose between them, and the task order changes accordingly.
 ## 10. Evidence first: a probe, not a program
 
 ### Step E1 · Freeze an input set (half a day)
+
+First capture **A** — an existing published edition rendered through the real reader, with
+the provenance block — before any B bundle. `export_edition.py` gives selected material
+(A′), not a candidate pool, so it cannot support B on its own.
 
 Four days of real material, frozen as snapshots so neither strategy can be blamed on a
 changing database:

@@ -254,18 +254,21 @@ Reuse the tests and the discipline; question the weights and the defaults.
 6. **The monolith trap.** The previous engine grew to ~700 lines per module. Split by
    responsibility: profile, stance, sequence, banker, pages, fit, proof.
 
-## Every page serves one beat
+## Beats, recorded but never required
 
-Before composing, the sequence assigns each page one of the six beats from
-[`paper-north-star.md`](paper-north-star.md) — invitation, orientation, immersion,
-surprise, rest, return — and records it beside the role:
+The six beats from [`paper-north-star.md`](paper-north-star.md) — invitation,
+orientation, immersion, surprise, rest, return — are **review lenses**. The sequence may
+*record* a beat for a page when one is clear:
 
 ```json
-{"kind": "page", "code": "beat", "params": {"page": 1, "beat": "invitation"}}
+{"kind": "page", "code": "beat", "params": {"page": 1, "beat": "invitation"}, "confidence": "clear"}
 ```
 
-A page that serves no beat is refused before it is composed, not after. This is the
-cheapest guard there is against pages that pass every check and still feel mechanical.
+Recording is optional and the label is never a gate. A page without a beat label is not
+refused, and an edition without all six is not a failure: a one-page paper can invite,
+orient and conclude on one sheet, and four continuation pages of one long read are a
+measure kept, not a missing surprise. The beats exist so a reviewer can ask *what this
+page does for the reader*, not so a composer can tick them off.
 
 ## Acceptance for the first milestone
 
