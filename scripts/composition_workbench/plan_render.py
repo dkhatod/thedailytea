@@ -110,6 +110,14 @@ PAGE_CSS = """
 .pl-contents .d{margin:3px 0 0;font-size:10px;line-height:1.35;color:#6F6A56;max-width:62ch}
 .pl-contents .m{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#6F6A56;
   white-space:nowrap;text-align:right}
+.pl-briefs{margin:calc(var(--margin)*.5) var(--margin) 0}
+.pl-briefs ol{margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
+.pl-briefs li{list-style:none;border-top:1px solid #C9C4B4;padding:10px 0 12px;
+  display:flex;flex-direction:column;gap:4px}
+.pl-briefs .bt{font:400 17px/1.16 Georgia,serif;letter-spacing:-.02em}
+.pl-briefs .bd{font:400 10.5px/1.4 'Helvetica Neue',Arial;color:#4A4636;max-width:34ch}
+.pl-briefs .bm{font:700 8.5px 'Helvetica Neue',Arial;letter-spacing:.12em;
+  text-transform:uppercase;color:#5A1F22}
 .pl-contents-lead{margin:0 0 10px;font-size:9.5px;letter-spacing:.12em;
   text-transform:uppercase;color:#6F6A56}
 .pl-standfirst{margin:calc(var(--margin)*.2) var(--margin) 0;font-size:11px;
@@ -140,6 +148,30 @@ def _contents(rows: list[dict], start: int, total: int, *, decks: bool = True) -
     )
     lead = f'<p class="pl-contents-lead">{_esc(label)}</p>'
     return f'{lead}<div class="pl-contents"><ol>{items}</ol></div>'
+
+
+def _briefs(rows: list[dict], total: int, start: int) -> str:
+    """Pointers, not a second printing: title, the story's own deck, and its page.
+
+    A brief prints no story block. It is the one place the grid does real work — a two-up
+    list is how a paper teases six stories without spending six pages.
+    """
+    cells = "".join(
+        f'<li><span class="bt">{_esc(row["title"])}</span>'
+        + (f'<span class="bd">{_esc(row["deck"])}</span>' if row.get("deck") else "")
+        + f'<span class="bm">{row["blocks"]} blocks · {row["pictures"]} pic · '
+        f'p. {_esc(row["folio"])}</span></li>'
+        for row in rows
+    )
+    label = (
+        "the rest of the paper, with its pages"
+        if start == 1 and len(rows) >= total
+        else f"stories {start} to {start + len(rows) - 1} of {total}"
+    )
+    return (
+        f'<p class="pl-contents-lead">{_esc(label)}</p>'
+        f'<div class="pl-briefs"><ol>{cells}</ol></div>'
+    )
 
 
 def _span(first: int, last: int) -> str:
@@ -182,7 +214,14 @@ def render_page(
     inner = ""
     if page.item_id is None:
         for spec in page.moves:
-            if spec.kind == "contents":
+            if spec.kind == "briefs":
+                inner += _briefs(
+                    spec.params["rows"],
+                    int(spec.params["total"]),
+                    int(spec.params["from"]),
+                )
+                fired.append(spec.reason or {})
+            elif spec.kind == "contents":
                 inner += _contents(
                     spec.params["rows"],
                     int(spec.params["from"]),

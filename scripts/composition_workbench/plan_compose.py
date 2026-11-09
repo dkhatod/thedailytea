@@ -39,6 +39,11 @@ class Intent:
     reasons: list[dict]
     notes: list[str] = field(default_factory=list)
     placed: dict = field(default_factory=dict)
+    # A recipe writes these; the defaults are the plain Spread.
+    sections: list[str] = field(default_factory=lambda: ["lead", "features"])
+    lead_stories: int = 1
+    briefs: int = 0
+    pictures: str = "one-per-story"
 
 
 def intent_for(items: list[Item], edition_id: str = "edition") -> Intent:
@@ -158,8 +163,14 @@ def paginate(
     plate_scale = max(30, int(caps.get("plate", 100))) / 100
     tight = tight or {}
     pages: list[PagePlan] = []
+    lead_ids = set(intent.order[: max(1, intent.lead_stories)])
     for item_id in intent.order:
         item = items[item_id]
+        # The recipe decides which stories carry a picture; the material still decides whether
+        # the picture can fill a measure.
+        wanted = intent.pictures != "none" and (
+            intent.pictures == "one-per-story" or item_id in lead_ids
+        )
         total = len(blocks_of(item))
         first = True
         start = 0
@@ -189,7 +200,9 @@ def paginate(
             take = max(1, take)
             moves: list[MoveSpec] = []
             if first:
-                lead = item_id == intent.opening
+                # The recipe decides the lead budget; the opening story is simply the first
+                # of them, which keeps an unset recipe identical to the old behaviour.
+                lead = item_id in lead_ids
                 moves.append(
                     MoveSpec(
                         "display",
@@ -202,7 +215,7 @@ def paginate(
                     )
                 )
                 pictures = profile(item).pictures
-                if item_id == intent.strip and profile(item).can_strip:
+                if wanted and item_id == intent.strip and profile(item).can_strip:
                     moves.append(
                         MoveSpec(
                             "strip",
@@ -214,7 +227,7 @@ def paginate(
                             },
                         )
                     )
-                else:
+                elif wanted:
                     cap = (1.0 if lead else 0.55) * plate_scale
                     moves.append(
                         MoveSpec(
@@ -313,6 +326,68 @@ def _contents_pages(
     return out
 
 
+def _briefs_pages(
+    intent: Intent,
+    items: dict[str, Item],
+    body: list[PagePlan],
+    rows: int,
+    lead: int,
+    shift: int,
+) -> list[PagePlan]:
+    """Briefs: a pointer row per teased story, with the page its full text starts on.
+
+    A briefs page placed before the features moves every teased story's folio by the number of
+    briefs pages; when the briefs section is last, nothing moves. `shift` says which, and the
+    page count is fixed before the rows are filled, so a pointer cannot drift.
+    """
+    teased = intent.order[lead:][: intent.briefs]
+    if not teased:
+        return []
+    starts = {page.item_id: int(page.folio) for page in reversed(body) if page.item_id}
+    out: list[PagePlan] = []
+    for offset in range(0, len(teased), rows):
+        chunk = teased[offset : offset + rows]
+        entries = [
+            {
+                "item": item_id,
+                "title": _title(items[item_id]),
+                "deck": _deck(items[item_id]),
+                "folio": str(starts[item_id] + shift),
+                "pictures": len(_images(items[item_id])),
+                "blocks": len(blocks_of(items[item_id])),
+            }
+            for item_id in chunk
+        ]
+        out.append(
+            PagePlan(
+                "0",
+                "briefs",
+                "briefs",
+                None,
+                [
+                    MoveSpec(
+                        "briefs",
+                        {
+                            "rows": entries,
+                            "from": offset + 1,
+                            "total": len(teased),
+                        },
+                        {
+                            "kind": "page",
+                            "code": "briefs-pointers",
+                            "params": {
+                                "from": offset + 1,
+                                "to": offset + len(entries),
+                                "total": len(teased),
+                            },
+                        },
+                    )
+                ],
+            )
+        )
+    return out
+
+
 def compose(
     intent: Intent,
     items: dict[str, Item],
@@ -332,6 +407,31 @@ def compose(
         raise ValueError(f"contents must be front, back or none, not {contents!r}")
     rows = max(1, int(caps.get("contents", fmt.rows_for_contents)))
     body = paginate(intent, items, caps, tight)
+    # Briefs come after the lead section, or after the features when the recipe says so.
+    lead = min(max(1, intent.lead_stories), len(intent.order))
+    briefs: list[PagePlan] = []
+    if "briefs" in intent.sections and intent.briefs > 0:
+        sections = list(intent.sections)
+        at_end = sections.index("briefs") == len(sections) - 1
+        teased = min(intent.briefs, max(0, len(intent.order) - lead))
+        brief_rows = max(1, int(caps.get("briefs", rows)))
+        pages_needed = -(-teased // brief_rows) if teased else 0
+        briefs = _briefs_pages(
+            intent,
+            items,
+            body,
+            brief_rows,
+            lead,
+            shift=0 if at_end else pages_needed,
+        )
+        if briefs and at_end:
+            body = body + briefs
+        elif briefs:
+            cut = 0
+            for index, page in enumerate(body):
+                if page.item_id in set(intent.order[:lead]):
+                    cut = index + 1
+            body = body[:cut] + briefs + body[cut:]
     if contents == "none":
         for index, page in enumerate(body):
             page.folio = str(index + 1)
@@ -345,9 +445,13 @@ def compose(
         )
     if contents == "front":
         # A story's page number is its body folio shifted by the number of contents pages.
-        lead = -(-len(intent.order) // rows)
+        contents_pages = -(-len(intent.order) // rows)
         for index, page in enumerate(body):
-            page.folio = str(index + lead + 1)
+            page.folio = str(index + contents_pages + 1)
+            # A briefs pointer is a page number too, so it moves with the same shift.
+            if page.page == "briefs":
+                for row in page.moves[0].params["rows"]:
+                    row["folio"] = str(int(row["folio"]) + contents_pages)
         pages = _contents_pages(intent, items, body, rows) + body
     else:
         for index, page in enumerate(body):

@@ -198,13 +198,42 @@ That ordering matters for replacing the current engine: the ledger, the measurem
 provenance are engine-independent and can land first; the style pack is a seam that needs an
 ADR; the settings page is a surface over `intent`.
 
+## Paper settings: a recipe over the intent
+
+A reader adjusts a **recipe**, never a pixel. The recipe is the smallest set of choices that
+changes what the paper is:
+
+| knob | one sentence | what the composer does |
+|---|---|---|
+| preset | which paper this is | `spread`, `digest`, `briefs-forward`; a preset is just a starting recipe |
+| lead stories | how many stories open with a display and a plate | the first N of the intent order |
+| briefs | how many stories are teased on a briefs page | pointers with the page their full text starts on; `0` removes the section |
+| pictures | which stories carry a picture | `one-per-story`, `lead-only`, `none`; the material still decides whether one can fill a measure |
+| voice | how the page is drawn | the style-pack seam: one pack today |
+
+Both a preset and a hand-tuned paper write the same `Intent`, so they share one composer, one
+ledger and one measurement. A budget the material cannot meet is a **structured reason**
+(`briefs-underfilled` with `asked` and `got`), which is what a settings page shows instead of a
+control that silently does nothing.
+
+The four decisions this slice encodes, agreed with the owner: presets plus five knobs; fixed
+section kinds with a budget; the composer trims to the material and explains; briefs use the
+grid two-up while stories keep one measure.
+
+A brief is a pointer, not a second printing: it carries the story's title, its own deck and its
+page number, and prints no story block, so the ledger stays a claim about the stories. Pointers
+are computed from the folios **after** the section is inserted, which is why they cannot drift.
+
+Not built yet, and deliberately: a drag-and-drop placement editor, per-section appearance
+beyond the voice, and teasers that pick a sentence instead of the story's own deck. Each is a
+new seam; the first needs the owner's answer on how much of the grid a reader may rearrange.
+
 ## Open, and the owner's to decide
 
 1. **Sequence** — contents first, lead first with the index at the back, lead first plus an
    "Inside" rail, or no contents. All but the rail are generated today.
-2. **Paper settings** — the surface over `intent`: sections, budgets, briefs, teasers, and how
-   much of the grid a reader may rearrange. Three questions are with the owner (surface shape,
-   section model, who wins when a budget does not fit the material).
+2. **Paper settings, next three seams** — grid placement, per-section appearance, sentence
+   teasers. The first slice (presets, lead, briefs, pictures, voice) is built and measured.
 3. **62 unprinted pictures.** A policy question: one picture per story, a gallery page, or
    print-on-earned-space only.
 4. **No mid-block split.** A paragraph is the smallest unit, so a story can end with a short

@@ -90,6 +90,13 @@ def composition_payload(
         "schema": COMPOSITION_SCHEMA,
         "voice": edition.intent.voice,
         "format": asdict(fmt),
+        "recipe": {
+            "sections": edition.intent.sections,
+            "lead_stories": edition.intent.lead_stories,
+            "briefs": edition.intent.briefs,
+            "pictures": edition.intent.pictures,
+            "voice": edition.intent.voice,
+        },
         "intent": {
             "order": edition.intent.order,
             "opening": edition.intent.opening,
@@ -168,6 +175,13 @@ def edition_json(
                 for item_id in edition.intent.order
             },
         },
+        "recipe": {
+            "sections": edition.intent.sections,
+            "lead_stories": edition.intent.lead_stories,
+            "briefs": edition.intent.briefs,
+            "pictures": edition.intent.pictures,
+            "voice": edition.intent.voice,
+        },
         "intent": {
             "order": edition.intent.order,
             "opening": edition.intent.opening,
@@ -212,6 +226,19 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--fixture", choices=["frozen", "quiet", "digest"], default="frozen")
     parser.add_argument("--measure", action="store_true", help="run the fit loop")
     parser.add_argument(
+        "--recipe",
+        default="spread",
+        help="spread | digest | briefs-forward: the paper's settings",
+    )
+    parser.add_argument("--lead", type=int, default=None, help="stories with a lead page")
+    parser.add_argument("--briefs", type=int, default=None, help="stories teased on briefs pages")
+    parser.add_argument(
+        "--pictures",
+        choices=["one-per-story", "lead-only", "none"],
+        default=None,
+        help="which stories carry a picture",
+    )
+    parser.add_argument(
         "--contents",
         choices=["front", "back", "none"],
         default="front",
@@ -229,8 +256,22 @@ def main(argv: list[str] | None = None) -> None:
         if digests:
             items = {item.id: item for item in digests}
     fmt = FORMATS[args.format]
-    intent = intent_for(list(items.values()), args.edition)
+    from composition_workbench.plan_recipe import preset
+
+    recipe = preset(args.recipe)
+    if args.lead is not None or args.briefs is not None or args.pictures is not None:
+        recipe = type(recipe)(
+            preset=recipe.preset,
+            lead_stories=args.lead if args.lead is not None else recipe.lead_stories,
+            briefs=args.briefs if args.briefs is not None else recipe.briefs,
+            pictures=args.pictures or recipe.pictures,
+            order=recipe.order,
+            voice=recipe.voice,
+        )
+    intent, budget = recipe.build(list(items.values()), args.edition)
     contents = args.contents
+    if budget:
+        print(f"budget: {[reason['code'] for reason in budget]}")
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

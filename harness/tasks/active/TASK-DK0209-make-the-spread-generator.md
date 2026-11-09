@@ -67,6 +67,10 @@ studio artifact. No mid-block (sentence) splitting — that is named as the next
   `status` is `clean` / `unresolved` / `unmeasured`, so an empty report cannot read as clean.
 - `--contents front|back|none` generates the three sequences; lead-first + index-at-back is a
   real navigation surface, not a loss of discoverability.
+- `plan_recipe.py` turns a preset plus five knobs into the same `Intent` the composer reads:
+  lead budget, briefs pointers, picture policy, section order, voice. A budget the material
+  cannot meet is a structured reason (`briefs-underfilled`). A brief prints no story block, so
+  the ledger is unaffected, and its pointer equals the story's actual first folio (tested).
 
 - `resolve()` raises when a block is missing, repeated, or **out of order**; both formats
   resolve complete (338/338 blocks, A4 50 pages, phone 95 pages).
@@ -98,6 +102,8 @@ studio artifact. No mid-block (sentence) splitting — that is named as the next
 - `docs/spread-plan.md` — retractions, the four fixes, the module split, provenance and its
   limit, the open sequence decision
 - `scripts/composition_workbench/plan_gallery.py` — the ledger table, built from artifacts
+- `scripts/composition_workbench/plan_recipe.py` — presets, knobs, budget reasons
+- `harness-local/review/recipe-a4-digest.html`, `recipe-phone.html`, `recipe-a4-briefs.html`
 - `harness-local/review/plan-a4.html`, `plan-a4-lead.html`, `plan-a4-none.html`,
   `plan-phone.html`, `plan-phone-lead.html`, `plan-phone-none.html`, their JSON artifacts, and
   `index.html` with the generated ledger table and all three sequences

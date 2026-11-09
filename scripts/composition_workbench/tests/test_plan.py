@@ -646,3 +646,87 @@ def test_contents_placement_is_a_position_not_a_boolean() -> None:
         assert edition.ledger.complete
         for index, page in enumerate(edition.pages, start=1):
             assert page.folio == str(index)
+
+
+# ------------------------------------------------------- recipe: the settings
+
+
+def test_a_preset_writes_an_intent_the_composer_reads() -> None:
+    from composition_workbench.plan_recipe import preset
+
+    items = [item(letter, blocks=4) for letter in "abcde"]
+    intent, reasons = preset("digest").build(items, "test")
+    assert intent.sections == ["lead", "briefs", "features"]
+    assert intent.briefs == 6
+    # Five stories, six briefs asked: the material cannot meet the budget, and says so.
+    assert [reason["code"] for reason in reasons] == ["briefs-underfilled"]
+    edition = resolve(intent, {i.id: i for i in items}, FORMATS["a4"],
+                      caps_for(FORMATS["a4"]))
+    briefs = [p for p in edition.pages if p.page == "briefs"]
+    assert len(briefs) == 1
+    assert edition.ledger.complete
+
+
+def test_a_brief_points_at_the_page_the_story_starts_on() -> None:
+    from composition_workbench.plan_recipe import preset
+
+    items = [item(letter, blocks=4) for letter in "abcde"]
+    store = {i.id: i for i in items}
+    intent, _reasons = preset("digest").build(items, "test")
+    edition = resolve(intent, store, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    briefs = next(p for p in edition.pages if p.page == "briefs")
+    starts = {p.item_id: p.folio for p in reversed(edition.pages) if p.item_id}
+    for row in briefs.moves[0].params["rows"]:
+        assert row["folio"] == starts[row["item"]]
+    assert briefs.printed == []  # a pointer prints no story block
+
+
+def test_a_budget_the_material_cannot_meet_is_a_reason() -> None:
+    from composition_workbench.plan_recipe import Recipe
+
+    items = [item(letter, blocks=4) for letter in "abc"]
+    _intent, reasons = Recipe(lead_stories=1, briefs=9).build(items, "test")
+    codes = {reason["code"] for reason in reasons}
+    assert "briefs-underfilled" in codes
+    code = next(r for r in reasons if r["code"] == "briefs-underfilled")
+    assert code["params"] == {"asked": 9, "got": 2}
+
+
+def test_the_picture_knob_changes_the_page_not_the_ledger() -> None:
+    from composition_workbench.plan_recipe import Recipe
+
+    items = [item("a", pictures=3, blocks=4), item("b", pictures=3, blocks=4)]
+    store = {i.id: i for i in items}
+    off = Recipe(pictures="none").build(items, "test")[0]
+    edition = resolve(off, store, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    html = _markup(render(edition, store, FORMATS["a4"]))
+    assert "<img" not in html
+    assert edition.ledger.complete
+    assert edition.intent.pictures == "none"
+
+
+def test_the_lead_budget_decides_how_many_stories_open() -> None:
+    from composition_workbench.plan_recipe import Recipe
+
+    items = [item(letter, blocks=4) for letter in "abcd"]
+    store = {i.id: i for i in items}
+    intent, _reasons = Recipe(lead_stories=2).build(items, "test")
+    edition = resolve(intent, store, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    opening = [p for p in edition.pages if p.role == "opening"]
+    assert len(opening) == len(items)  # every story has a first page
+    leads = [p for p in edition.pages if p.role == "opening"
+             and any(m.kind == "display" and m.params["scale"] == 1.0 for m in p.moves)]
+    assert len(leads) == 2
+
+
+def test_a_recipe_refuses_choices_the_paper_cannot_express() -> None:
+    from composition_workbench.plan_recipe import Recipe
+
+    with pytest.raises(ValueError, match="pictures"):
+        Recipe(pictures="sometimes").validate()
+    with pytest.raises(ValueError, match="lead"):
+        Recipe(lead_stories=0).validate()
+    with pytest.raises(ValueError, match="briefs"):
+        Recipe(briefs=-1).validate()
+    with pytest.raises(ValueError, match="order"):
+        Recipe(order=("lead", "sports")).validate()
