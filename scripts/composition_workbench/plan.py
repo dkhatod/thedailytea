@@ -61,6 +61,9 @@ from composition_workbench.visions import load_aspects
 
 # ------------------------------------------------------------------ provenance
 
+# Bump when the canonical payload changes shape: an old hash must not be read as a new one.
+COMPOSITION_SCHEMA = 2
+
 
 def story_digest(item: Item) -> str:
     """A stable digest of the material a composition read for one story."""
@@ -72,25 +75,39 @@ def story_digest(item: Item) -> str:
     return hashlib.sha256(blob).hexdigest()[:16]
 
 
-def edition_hash(edition: Edition, items: dict[str, Item]) -> str:
-    """A stable digest of intent + composition + the material it was composed from.
+def composition_payload(
+    edition: Edition, items: dict[str, Item], fmt: Format
+) -> dict:
+    """The canonical, versioned shape an edition hash is computed over.
 
-    The same material, intent and format produce the same hash. A changed block, a moved
-    page break or a different format changes it, which is what an archive needs to prove it
-    is showing the edition it says it is.
+    It has to include everything that changes what a reader sees: the format's full
+    geometry and type scale, every page's role and range, and **each move with its
+    parameters**. Hashing only page identity and ranges lets a display scale or a plate cap
+    change without the hash moving, which would make the hash a claim about the plan, not
+    about the page.
     """
-    payload = {
+    return {
+        "schema": COMPOSITION_SCHEMA,
         "voice": edition.intent.voice,
-        "format": edition.format,
-        "intent": asdict(edition.intent),
+        "format": asdict(fmt),
+        "intent": {
+            "order": edition.intent.order,
+            "opening": edition.intent.opening,
+            "strip": edition.intent.strip,
+            "turn": edition.intent.turn,
+        },
         "pages": [
             {
                 "folio": page.folio,
                 "page": page.page,
+                "role": page.role,
                 "item": page.item_id,
                 "start": page.start,
                 "printed": page.printed,
                 "pictures": page.pictures,
+                "moves": [
+                    {"kind": move.kind, "params": move.params} for move in page.moves
+                ],
             }
             for page in edition.pages
         ],
@@ -98,21 +115,54 @@ def edition_hash(edition: Edition, items: dict[str, Item]) -> str:
             item_id: story_digest(items[item_id]) for item_id in edition.intent.order
         },
     }
+
+
+def edition_hash(
+    edition: Edition, items: dict[str, Item], fmt: Format | None = None
+) -> str:
+    """A stable digest of the resolved composition and the material it printed.
+
+    The same material, intent and format produce the same hash. A changed block, a moved
+    page break, a display scale, a plate cap or a different format changes it.
+    """
+    payload = composition_payload(edition, items, fmt or FORMATS[edition.format])
     blob = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()
     return hashlib.sha256(blob).hexdigest()[:32]
 
 
+def measurement_status(report: list[dict]) -> str:
+    """`clean`, `unresolved` or `unmeasured` — three states, never two.
+
+    An empty report means nobody measured the file. That is not evidence of a clean fit and
+    must not read as one.
+    """
+    if not report:
+        return "unmeasured"
+    return "unresolved" if unresolved(report) else "clean"
+
+
 def edition_json(
-    edition: Edition, items: dict[str, Item], report: list[dict]
+    edition: Edition,
+    items: dict[str, Item],
+    report: list[dict],
+    *,
+    html: str = "",
+    contents: str = "front",
+    fmt: Format | None = None,
 ) -> dict:
     """The artifact: intent, composition, ledger, measurement, and provenance."""
     return {
         "edition": edition.intent.edition,
         "voice": edition.intent.voice,
         "format": edition.format,
+        "contents": contents,
         "notes": edition.intent.notes,
         "provenance": {
-            "edition_hash": edition_hash(edition, items),
+            "schema": COMPOSITION_SCHEMA,
+            "edition_hash": edition_hash(edition, items, fmt),
+            "measured_digest": (
+                hashlib.sha256(html.encode()).hexdigest()[:32] if html else None
+            ),
             "stories": {
                 item_id: story_digest(items[item_id])
                 for item_id in edition.intent.order
@@ -123,6 +173,7 @@ def edition_json(
             "opening": edition.intent.opening,
             "strip": edition.intent.strip,
             "turn": edition.intent.turn,
+            "placed": edition.intent.placed,
             "reasons": edition.intent.reasons,
         },
         "ledger": asdict(edition.ledger),
@@ -141,7 +192,8 @@ def edition_json(
             }
             for page in edition.pages
         ],
-        "measured": report,
+        "measured": report or None,
+        "status": measurement_status(report),
         "unresolved": unresolved(report),
     }
 
@@ -160,9 +212,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--fixture", choices=["frozen", "quiet", "digest"], default="frozen")
     parser.add_argument("--measure", action="store_true", help="run the fit loop")
     parser.add_argument(
-        "--no-contents",
-        action="store_true",
-        help="open on the lead story instead of a contents page",
+        "--contents",
+        choices=["front", "back", "none"],
+        default="front",
+        help="where the contents list sits: before the lead, after the last story, or nowhere",
     )
     args = parser.parse_args(argv)
 
@@ -177,7 +230,7 @@ def main(argv: list[str] | None = None) -> None:
             items = {item.id: item for item in digests}
     fmt = FORMATS[args.format]
     intent = intent_for(list(items.values()), args.edition)
-    contents = not args.no_contents
+    contents = args.contents
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -204,7 +257,17 @@ def main(argv: list[str] | None = None) -> None:
         )
     if args.plan:
         Path(args.plan).write_text(
-            json.dumps(edition_json(edition, items, report), indent=1)
+            json.dumps(
+                edition_json(
+                    edition,
+                    items,
+                    report,
+                    html=out.read_text(),
+                    contents=contents,
+                    fmt=fmt,
+                ),
+                indent=1,
+            )
         )
     print(f"wrote {out} ({out.stat().st_size} bytes, {len(edition.pages)} pages)")
     if over:

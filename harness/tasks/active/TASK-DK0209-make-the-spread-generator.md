@@ -57,6 +57,17 @@ studio artifact. No mid-block (sentence) splitting — that is named as the next
 
 ## Claims
 
+- The provenance hash covers the format geometry, every page's ranges **and every move with
+  its parameters**; changing a display scale or a margin changes the hash (tests).
+- The colour field's candidate is chosen from fieldable material, and `placed` records
+  whether composition drew the gesture; an intent never promises a field it cannot place.
+- The gallery's ledger table is generated from the artifacts by `plan_gallery.py`, which
+  refuses a folio the edition does not have; the comparison section is filled from that run.
+- Measurement matches **exact folios, unique**, and carries a digest of the rendered file;
+  `status` is `clean` / `unresolved` / `unmeasured`, so an empty report cannot read as clean.
+- `--contents front|back|none` generates the three sequences; lead-first + index-at-back is a
+  real navigation surface, not a loss of discoverability.
+
 - `resolve()` raises when a block is missing, repeated, or **out of order**; both formats
   resolve complete (338/338 blocks, A4 50 pages, phone 95 pages).
 - The colour field prints a **whole block or nothing**: the paginator moves the page break to
@@ -86,9 +97,10 @@ studio artifact. No mid-block (sentence) splitting — that is named as the next
   for the review's findings (field truncation, order, duplicate URL, round limit)
 - `docs/spread-plan.md` — retractions, the four fixes, the module split, provenance and its
   limit, the open sequence decision
-- `harness-local/review/plan-a4.html`, `plan-a4-direct.html`, `plan-phone.html`,
-  `plan-phone-direct.html`, their JSON artifacts, and `index.html` with the ledger table and
-  the contents-first / lead-first comparison
+- `scripts/composition_workbench/plan_gallery.py` — the ledger table, built from artifacts
+- `harness-local/review/plan-a4.html`, `plan-a4-lead.html`, `plan-a4-none.html`,
+  `plan-phone.html`, `plan-phone-lead.html`, `plan-phone-none.html`, their JSON artifacts, and
+  `index.html` with the generated ledger table and all three sequences
 
 ## Blockers
 

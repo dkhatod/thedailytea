@@ -28,23 +28,25 @@ from composition_workbench.plan_render import Edition, render
 
 
 def _measure_checked(
-    measure: Callable[[Path], list[dict]], path: Path, sheets: int
+    measure: Callable[[Path], list[dict]], path: Path, folios: list[str]
 ) -> list[dict]:
-    """Measure and refuse a report that does not describe this file.
+    """Measure and refuse a report that does not describe *these* pages.
 
-    A report with the wrong number of sheets is not a quiet zero: it means the browser read
-    a different file, a stale copy, or a partial write. Retry, then fail loudly. Without
-    this, "0 sheets over" can be an empty report.
+    A report with the right number of rows but the wrong folios is not clean: it means the
+    browser read a stale copy, a partial write, or a different edition. The folios must match
+    the composition one for one, with no duplicates. Retry, then fail loudly.
     """
-    last = 0
+    expected = set(folios)
+    last: list[dict] = []
     for _attempt in range(3):
         rows = measure(path)
-        last = len(rows)
-        if last == sheets:
+        seen = [str(row.get("page")) for row in rows]
+        if len(seen) == len(folios) and len(set(seen)) == len(seen) and set(seen) == expected:
             return rows
+        last = rows
     raise RuntimeError(
-        f"measurement saw {last} sheets but the composition has {sheets}; the report does "
-        "not describe the returned file"
+        f"measurement reported {len(last)} rows for {len(folios)} pages and the folios do "
+        "not match the composition; the report does not describe the returned file"
     )
 
 
@@ -56,7 +58,7 @@ def fit(
     out_html: Path,
     rounds: int = 40,
     measure: Callable[[Path], list[dict]] | None = None,
-    contents: bool = True,
+    contents: str = "front",
 ) -> tuple[Edition, list[dict]]:
     """Compose, render, measure; shrink a spilled page, then grow into the space left.
 
@@ -78,7 +80,7 @@ def fit(
         out_html.write_text(render(edition, items, fmt))
         if measure is None:
             return edition, report
-        report = _measure_checked(measure, out_html, len(edition.pages))
+        report = _measure_checked(measure, out_html, [p.folio for p in edition.pages])
         over = [row for row in report if _over(row)]
         if not over:
             best = (dict(tight), edition, report)
@@ -115,7 +117,7 @@ def fit(
     # Round limit: measure the revision that is actually returned, and return that report.
     out_html.write_text(render(edition, items, fmt))
     if measure is not None:
-        report = _measure_checked(measure, out_html, len(edition.pages))
+        report = _measure_checked(measure, out_html, [p.folio for p in edition.pages])
     return edition, report
 
 

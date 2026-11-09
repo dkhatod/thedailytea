@@ -19,7 +19,13 @@ from pathlib import Path
 import pytest
 from composition_workbench import plan_moves as moves_mod
 from composition_workbench.model import Item
-from composition_workbench.plan import edition_hash, quiet_items, story_digest
+from composition_workbench.plan import (
+    edition_hash,
+    edition_json,
+    measurement_status,
+    quiet_items,
+    story_digest,
+)
 from composition_workbench.plan_compose import (
     compose,
     intent_for,
@@ -28,6 +34,7 @@ from composition_workbench.plan_compose import (
 )
 from composition_workbench.plan_fit import _over, fit
 from composition_workbench.plan_format import FORMATS, caps_for
+from composition_workbench.plan_gallery import ledger_table
 from composition_workbench.plan_moves import (
     FIELD_LIMIT,
     MOVES,
@@ -486,6 +493,7 @@ def test_provenance_is_stable_and_material_sensitive() -> None:
     first = resolve(intent, items, FORMATS["a4"], caps_for(FORMATS["a4"]))
     second = resolve(intent, items, FORMATS["a4"], caps_for(FORMATS["a4"]))
     assert edition_hash(first, items) == edition_hash(second, items)
+    assert edition_hash(first, items, FORMATS["a4"]) == edition_hash(second, items)
     changed = dict(items)
     changed["a"] = Item(
         id="a",
@@ -495,3 +503,146 @@ def test_provenance_is_stable_and_material_sensitive() -> None:
     )
     assert story_digest(changed["a"]) != story_digest(items["a"])
     assert edition_hash(first, changed) != edition_hash(first, items)
+
+
+# ------------------------------------- provenance, intent truth, gallery, status
+
+
+def test_the_hash_covers_moves_and_their_parameters() -> None:
+    """A display scale changes the page, so it must change the hash."""
+    items = {"a": item("a", blocks=4)}
+    intent = intent_for(list(items.values()), "test")
+    edition = resolve(intent, items, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    before = edition_hash(edition, items)
+    page = next(p for p in edition.pages if p.item_id == "a")
+    display = next(m for m in page.moves if m.kind == "display")
+    display.params["scale"] = 0.5
+    assert edition_hash(edition, items) != before
+
+
+def test_the_hash_covers_the_format_geometry() -> None:
+    items = {"a": item("a", blocks=4)}
+    intent = intent_for(list(items.values()), "test")
+    edition = resolve(intent, items, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    other = dict(FORMATS["a4"].__dict__)
+    other["margin"] = FORMATS["a4"].margin + 4
+    from composition_workbench.plan_format import Format
+
+    assert edition_hash(edition, items, Format(**other)) != edition_hash(edition, items)
+
+
+def test_the_intent_does_not_promise_a_field_it_cannot_place() -> None:
+    long_story = Item(
+        id="l",
+        title="Long",
+        source="test",
+        body=tuple(paragraph("A very long block. " * 60) for _ in range(5)),
+    )
+    other = Item(
+        id="m",
+        title="Also long",
+        source="test",
+        body=tuple(paragraph("Another very long block. " * 60) for _ in range(5)),
+    )
+    intent = intent_for([long_story, other], "test")
+    assert intent.turn is None
+    assert "turn-on-longest-read" not in {r["code"] for r in intent.reasons}
+    store = {story.id: story for story in (long_story, other)}
+    edition = resolve(intent, store, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    assert edition.intent.placed["turn"] is False
+    assert not any(m.kind == "turn" for p in edition.pages for m in p.moves)
+
+
+def test_a_placed_gesture_is_recorded_as_placed() -> None:
+    lead = Item(id="k", title="Lead", source="test",
+                body=tuple(paragraph("Lead prose. " * 50) for _ in range(4)))
+    body = (
+        paragraph("A long opening block. " * 40),
+        paragraph("A short block that the field can carry whole."),
+        paragraph("More prose. " * 40),
+        paragraph("Tail. " * 40),
+    )
+    story = Item(id="p", title="Placed", source="test", body=body)
+    store = {"k": lead, "p": story}
+    intent = intent_for(list(store.values()), "test")
+    assert intent.turn == "p"
+    edition = resolve(intent, store, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    assert edition.intent.placed["turn"] is True
+
+
+def test_the_gallery_refuses_a_folio_the_edition_does_not_have() -> None:
+    items = {"a": item("a", blocks=3)}
+    edition = resolve(intent_for(list(items.values()), "test"), items, FORMATS["a4"],
+                      caps_for(FORMATS["a4"]))
+    artifact = edition_json(edition, items, [], html="<html></html>")
+    ledger_table({"A4": artifact})  # a real artifact passes
+    broken = json.loads(json.dumps(artifact))
+    broken["ledger"]["stories"][0]["folios"] = ["99"]
+    with pytest.raises(ValueError, match="folio 99"):
+        ledger_table({"A4": broken})
+
+
+def test_the_gallery_ranges_match_the_artifacts() -> None:
+    items = {"a": item("a", blocks=3)}
+    edition = resolve(intent_for(list(items.values()), "test"), items, FORMATS["a4"],
+                      caps_for(FORMATS["a4"]))
+    artifact = edition_json(edition, items, [], html="<html></html>")
+    table = ledger_table({"A4": artifact})
+    folios = artifact["ledger"]["stories"][0]["folios"]
+    en_dash = "\u2013"
+    assert f"{folios[0]}{en_dash}{folios[-1]} ({len(folios)})" in table
+
+
+def test_measurement_has_three_states() -> None:
+    assert measurement_status([]) == "unmeasured"
+    assert measurement_status([{"page": "1", "belowBoundary": 0}]) == "clean"
+    assert measurement_status([{"page": "1", "belowBoundary": 2}]) == "unresolved"
+    items = {"a": item("a", blocks=3)}
+    edition = resolve(intent_for(list(items.values()), "test"), items, FORMATS["a4"],
+                      caps_for(FORMATS["a4"]))
+    artifact = edition_json(edition, items, [], html="<html></html>")
+    assert artifact["measured"] is None
+    assert artifact["status"] == "unmeasured"
+
+
+def test_the_measured_digest_is_the_rendered_file() -> None:
+    import hashlib
+
+    items = {"a": item("a", blocks=3)}
+    edition = resolve(intent_for(list(items.values()), "test"), items, FORMATS["a4"],
+                      caps_for(FORMATS["a4"]))
+    html = render(edition, items, FORMATS["a4"])
+    artifact = edition_json(edition, items, [{"page": "1", "belowBoundary": 0}], html=html)
+    assert artifact["provenance"]["measured_digest"] == hashlib.sha256(
+        html.encode()
+    ).hexdigest()[:32]
+
+
+def test_measurement_must_report_the_exact_folios() -> None:
+    items = {"a": item("a", pictures=0, blocks=6)}
+    intent = intent_for(list(items.values()), "test")
+    out = Path(tempfile.mkdtemp()) / "plan-folios.html"
+
+    def bogus(_path: Path) -> list[dict]:
+        sheets = len(re.findall(r'class="sheet" data-page=', _path.read_text()))
+        return [{"page": "1", "belowBoundary": 0} for _ in range(sheets)]
+
+    with pytest.raises(RuntimeError, match="folios do not match"):
+        fit(intent, items, FORMATS["a4"], out_html=out, measure=bogus, rounds=1)
+
+
+def test_contents_placement_is_a_position_not_a_boolean() -> None:
+    items = [item("a", blocks=3), item("b", blocks=3)]
+    intent = intent_for(items, "test")
+    store = {i.id: i for i in items}
+    front = resolve(intent, store, FORMATS["a4"], caps_for(FORMATS["a4"]), contents="front")
+    back = resolve(intent, store, FORMATS["a4"], caps_for(FORMATS["a4"]), contents="back")
+    none = resolve(intent, store, FORMATS["a4"], caps_for(FORMATS["a4"]), contents="none")
+    assert front.pages[0].page == "contents"
+    assert back.pages[-1].page == "contents"
+    assert all(p.page != "contents" for p in none.pages)
+    assert len(none.pages) == len(front.pages) - 1
+    for edition in (front, back, none):
+        assert edition.ledger.complete
+        for index, page in enumerate(edition.pages, start=1):
+            assert page.folio == str(index)

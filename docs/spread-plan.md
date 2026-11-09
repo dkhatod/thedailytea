@@ -28,6 +28,10 @@ They are fixed, and each has a regression test:
 
 | defect | fix |
 |---|---|
+| the hash covered pages and ranges but not the moves or the format, so a display scale could change the page without the hash moving | the hash is computed over a **versioned payload** (`COMPOSITION_SCHEMA`) that includes the format's full geometry and every move with its parameters |
+| the intent could name a colour field on a story with no block the field can print | the candidate is chosen from **fieldable material**, and `placed` records whether composition actually drew the gesture |
+| the gallery's phone ranges drifted one page from the artifact | the table is **generated from the artifacts** (`plan_gallery.py`) and refuses a folio the edition does not have |
+| a report with the right row count but the wrong folios was accepted, and `unmeasured` read as clean | the guard matches **exact folios, unique**, and status is one of `clean` / `unresolved` / `unmeasured`; the artifact also carries a digest of the rendered file |
 | the colour field truncated a 911-character block, then the ledger certified the whole block as printed | the field prints a **whole block or nothing**; the paginator moves the page break to a block that fits the field in full |
 | `printed_order` was calculated but not enforced, and the render pass sorted the evidence | `Ledger.complete` requires order; `printed` keeps **emission order** |
 | two source pictures sharing a URL were counted as two printed occurrences | pictures are tracked by **occurrence index**, and a repeated identity (the same asset behind a resize prefix) is recognised via `image_identity()`; a repeated picture prints once and the ledger reports the rest |
@@ -113,10 +117,16 @@ step is `provenance` in the artifact:
 }
 ```
 
-The hash covers the intent, the composition (page breaks, printed ranges, picture
-occurrences) and a digest of the material each story was composed from. Two resolves of the
+The hash covers the intent, the **format's full geometry and type scale**, the composition
+(page breaks, printed ranges, picture occurrences) and **every move with its parameters**, plus
+a digest of the material each story was composed from. A display scale, a plate cap or a margin
+change moves the hash, because each of them changes the page. Two resolves of the
 same material hash equal; a changed block, a moved page break or a different format changes
 the hash. That makes an edition *identifiable*, which is the precondition for reproducing it.
+
+The artifact also carries `status` (`clean`, `unresolved`, `unmeasured`) and a
+`measured_digest` — the sha256 of the rendered file that was measured. `unmeasured` is its own
+state: an empty report is never read as a clean fit.
 
 It is still not a self-contained edition. Missing for production:
 
@@ -141,17 +151,66 @@ pictures print: one per story, two on the strip story. The ledger names the othe
 code. That code is an inventory label, **not** evidence that each picture failed to earn its
 place — whether a picture should print is an editorial decision the generator does not make.
 
+## Sequence: three placements, generated
+
+`--contents front | back | none`. On the frozen corpus:
+
+| sequence | A4 | phone |
+|---|---|---|
+| contents first | 50 | 95 |
+| lead first, index at the back | 50 | 95 |
+| no contents | 49 | 94 |
+
+The recommendation in the review — lead first — does not have to cost discoverability: with
+`back`, page one is the lead and page N is the index, the same list at a place the reader can
+reach. A front-page rail ("Inside") is the next option and belongs with the settings work, not
+before it.
+
+## Replacing the composition engine
+
+The reader's composer today is contract-driven: a page is a 12-column grid, a `Section` carries
+a page budget, `candidates()` proposes layouts, `check()` enforces six bounds, `score()` picks a
+winner. The Spread workbench is a different page model — one measure, plates, a colour field —
+but the same four questions. The replacement should keep the contract as the arbiter and
+generalise around it:
+
+```
+material ──► intent ──► assembly ──► proof
+              │           │           │
+              │           │           └── ledger (blocks, pictures, order)
+              │           │               measurement (sheet, foot, columns, pictures)
+              │           │               provenance (hash of the resolved composition)
+              │           └── style pack (measure, grid, plate, field) + contract
+              └── sections, budgets, gestures, reasons
+```
+
+- **Intent** is what the reader gets: sections, their order, their budget in stories or pages,
+  and the gestures allowed. This is what a settings page writes.
+- **Style pack** is how a section is drawn: the Spread (one measure, plate, field), the grid
+  (12 columns of spans), briefs (a list of pointers). A pack is data, so a new look is not a
+  new engine.
+- **Contract** stays the arbiter. Whatever a pack proposes, `check()` decides. That is what lets
+  one engine serve both the newspaper grid and the poster page.
+- **Proof** is shared and non-optional: a composition that loses a block, repeats one, prints a
+  truncated one, or cannot be measured against the file it returned, fails.
+
+That ordering matters for replacing the current engine: the ledger, the measurement and the
+provenance are engine-independent and can land first; the style pack is a seam that needs an
+ADR; the settings page is a surface over `intent`.
+
 ## Open, and the owner's to decide
 
-1. **Contents first, or the lead first?** Both are generated: `plan-a4.html` (contents on page
-   1) and `plan-a4-direct.html` (story one on page 1). A deferred cover and a contents page
-   before the lead have a similar reader cost; this needs the owner's eye, not an assumption.
-2. **62 unprinted pictures.** A policy question: one picture per story, a gallery page, or
+1. **Sequence** — contents first, lead first with the index at the back, lead first plus an
+   "Inside" rail, or no contents. All but the rail are generated today.
+2. **Paper settings** — the surface over `intent`: sections, budgets, briefs, teasers, and how
+   much of the grid a reader may rearrange. Three questions are with the owner (surface shape,
+   section model, who wins when a budget does not fit the material).
+3. **62 unprinted pictures.** A policy question: one picture per story, a gallery page, or
    print-on-earned-space only.
-3. **No mid-block split.** A paragraph is the smallest unit, so a story can end with a short
+4. **No mid-block split.** A paragraph is the smallest unit, so a story can end with a short
    page. Sentence-level atoms are the fix; it changes the accounting from blocks to atoms and
    is not done.
-4. **The reader page model.** A reader page today is a 12-column grid of measured blocks; the
+5. **The reader page model.** A reader page today is a 12-column grid of measured blocks; the
    Spread prints a story in one measure with its own plate. Nobody has rendered one Spread
    page through the reader's model to find out which gestures it can carry.
 

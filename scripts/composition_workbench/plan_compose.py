@@ -15,6 +15,7 @@ from composition_workbench.plan_moves import (
     MoveSpec,
     blocks_of,
     fieldable,
+    fieldable_indices,
     profile,
 )
 from composition_workbench.plan_render import Edition, Ledger, PagePlan, render
@@ -37,6 +38,7 @@ class Intent:
     turn: str | None
     reasons: list[dict]
     notes: list[str] = field(default_factory=list)
+    placed: dict = field(default_factory=dict)
 
 
 def intent_for(items: list[Item], edition_id: str = "edition") -> Intent:
@@ -54,8 +56,11 @@ def intent_for(items: list[Item], edition_id: str = "edition") -> Intent:
         key=lambda item: profiles[item.id].pictures,
         default=None,
     )
+    # The colour field prints a whole block, so a candidate must have one to print. An
+    # intent that promises a gesture the material cannot carry is a false claim.
     turn_item = max(
-        (item for item in rest if profiles[item.id].can_turn),
+        (item for item in rest
+         if profiles[item.id].can_turn and fieldable_indices(item)),
         key=lambda item: profiles[item.id].words,
         default=None,
     )
@@ -144,8 +149,6 @@ def paginate(
     items: dict[str, Item],
     caps: dict[str, int],
     tight: dict[tuple[str, int], int] | None = None,
-    *,
-    contents: bool = True,
 ) -> list[PagePlan]:
     """Turn the intent into pages with exact block ranges, at one format's capacity.
 
@@ -172,7 +175,14 @@ def paginate(
             # A page that overran in the last render keeps its own smaller capacity. The
             # first page of a story is its opening; the rest are continuations.
             take = min(tight.get((item_id, start), caps[role]), total - start)
-            if not field_done and field_at is None and item_id == intent.turn:
+            # The move and the candidate share one condition: the field prints a whole
+            # block, and the story is long enough to earn the gesture.
+            if (
+                not field_done
+                and field_at is None
+                and item_id == intent.turn
+                and profile(item).can_turn
+            ):
                 boundary = _field_boundary(item, start, take, total)
                 if boundary is not None:
                     take, field_at = boundary
@@ -310,12 +320,19 @@ def compose(
     caps: dict[str, int],
     tight: dict[tuple[str, int], int] | None = None,
     *,
-    contents: bool = True,
+    contents: str = "front",
 ) -> Edition:
-    """Intent + format + capacity -> pages, with the contents pages in front when asked."""
+    """Intent + format + capacity -> pages.
+
+    `contents` is a placement, not a boolean: `front` (a contents page before the lead),
+    `back` (an index after the last story) or `none`. The lead-first sequence needs a
+    navigation surface that is not page one; that is what `back` is for.
+    """
+    if contents not in {"front", "back", "none"}:
+        raise ValueError(f"contents must be front, back or none, not {contents!r}")
     rows = max(1, int(caps.get("contents", fmt.rows_for_contents)))
-    body = paginate(intent, items, caps, tight, contents=contents)
-    if not contents:
+    body = paginate(intent, items, caps, tight)
+    if contents == "none":
         for index, page in enumerate(body):
             page.folio = str(index + 1)
         return Edition(
@@ -326,13 +343,16 @@ def compose(
                 stories=[], missing_blocks=[], duplicate_blocks=[], duplicate_pictures=[]
             ),
         )
-    # The contents pages come first, so a story's page number is its body folio shifted by
-    # the number of contents pages. That count depends only on the story count and the rows.
-    lead = -(-len(intent.order) // rows)
-    for index, page in enumerate(body):
-        page.folio = str(index + lead + 1)
-    contents_pages = _contents_pages(intent, items, body, rows)
-    pages = contents_pages + body
+    if contents == "front":
+        # A story's page number is its body folio shifted by the number of contents pages.
+        lead = -(-len(intent.order) // rows)
+        for index, page in enumerate(body):
+            page.folio = str(index + lead + 1)
+        pages = _contents_pages(intent, items, body, rows) + body
+    else:
+        for index, page in enumerate(body):
+            page.folio = str(index + 1)
+        pages = body + _contents_pages(intent, items, body, rows)
     for index, page in enumerate(pages):
         page.folio = str(index + 1)
     return Edition(
@@ -410,6 +430,20 @@ def ledger_for(edition: Edition, items: dict[str, Item]) -> Ledger:
     )
 
 
+def _placed(edition: Edition) -> dict:
+    """Which gestures the composition actually drew, by kind.
+
+    An intent can name a gesture the material or the fit pass could not place. Recording
+    `placed` keeps that distinction visible instead of letting the intent imply a page.
+    """
+    codes = {reason.get("code") for page in edition.pages for reason in page.reasons}
+    return {
+        "plate": bool(codes & {"plate-one-picture"}),
+        "strip": "strip-two-pictures" in codes,
+        "turn": "turn-whole-block" in codes,
+    }
+
+
 def resolve(
     intent: Intent,
     items: dict[str, Item],
@@ -417,12 +451,13 @@ def resolve(
     caps: dict[str, int] | None = None,
     tight: dict[tuple[str, int], int] | None = None,
     *,
-    contents: bool = True,
+    contents: str = "front",
 ) -> Edition:
     """Compose, render, and account. The ledger is checked here, not in a test."""
     edition = compose(intent, items, fmt, caps or caps_for(fmt), tight, contents=contents)
     render(edition, items, fmt)
     edition.ledger = ledger_for(edition, items)
+    edition.intent.placed = _placed(edition)
     if not edition.ledger.complete:
         problems = {
             "missing": edition.ledger.missing_blocks[:4],

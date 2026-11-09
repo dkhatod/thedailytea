@@ -66,6 +66,16 @@ def block_text(block: dict) -> str:
     return str(block.get("text") or "").strip()
 
 
+def fieldable_indices(item: Item, start: int = 1) -> list[int]:
+    """Blocks the colour field can print whole, from `start` on.
+
+    Index 0 is skipped by default: a field there would sit on the story's opening page
+    beside the display and the plate, which is a different gesture, not this one.
+    """
+    blocks = blocks_of(item)
+    return [index for index in range(start, len(blocks)) if fieldable(blocks[index])]
+
+
 def fieldable(block: dict) -> bool:
     """Can this block print whole in a colour field? A list cannot, and long prose will not."""
     if block.get("kind") == "list":
