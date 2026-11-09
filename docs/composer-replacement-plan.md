@@ -269,42 +269,96 @@ safe outcome; runtime and memory stay inside an agreed budget on large editions.
 Automated critics catch known patterns; the owner's own read of consecutive editions is
 still the only evidence that a paper is inviting.
 
-## 9. The next move: a vertical slice, not T1 + T3
+## 9. Four hypotheses, not one plan
 
-One end-to-end slice, production-grade, before any replacement schedule is committed:
+The title of this document is misleading, and the review is right to say so. "Replacing
+the composer" presumes the answer. What we actually have is four hypotheses about how to
+get a paper that feels authored, and we have not yet earned the evidence to choose.
 
-1. **Freeze inputs:** a real edition snapshot including the directory and a long article.
-2. **Define the smallest versioned plan** and decision records that can express one
-   distinctive page sequence (a Broadside cover, a lead, a continuation, a close).
-3. **Compose it with a second strategy** beside the current path, reusing selection and
-   measurement only where they actually fit.
-4. **Render it in the real reader** at phone width and a larger width.
-5. **Prove** source accounting, rendered fit, navigation, and one meaningful failure case.
-6. **Compare** with the current composer on the same frozen inputs, and document which
-   existing constraints genuinely block the desired result.
+| option | what it means | strength | risk | what would prove it |
+|---|---|---|---|---|
+| **A · Evolve the current composer** | extend its page decisions and renderer where they block the design | reuses correctness, integration, archives | the grid and the packer's assumptions keep constraining the design | a targeted change produces one *designed* page sequence on real material without fighting the contract |
+| **B · Replace only the composition core** | keep selection, accounting, publishing; change how pages are planned | artistic freedom without rebuilding the product | the seam may be harder to extract than it looks | the boundary can be extracted and both strategies consume one selection decision |
+| **C · Build a new composition path beside it** | new planning model and renderer, dual-run | freedom to rethink the experience end to end | duplication, migration cost, premature architecture | the slice proves the new path and the comparison proves it is better |
+| **D · Hybrid experience** | different treatments by material: a composed front, a navigable reference section, a photo essay | matches how material actually differs | consistency if there is no edition-wide direction | a hybrid edition judges better than a single-strategy one on the same material |
 
-If the slice shows the packing core must be replaced, this plan has firm footing. If a
-smaller change to the existing composer reaches the same experience, we avoid carrying two
-engines.
+None of these is "optimal" today. The rest of this section is the evidence that would
+choose between them, and the task order changes accordingly.
 
-## 10. Revised task order
+## 10. Evidence first: a probe, not a program
 
-| # | task | exit criterion |
-|---|---|---|
-| T0 | the boundary: `CompositionInput`/`Output`, `composition/facts.py`, selection stops importing the packer | both strategies consume one decision; no strategy imports the other |
-| T1 | the composition artifact: schema, write path, retrieval, old-edition path | the four storage tests in §2 pass |
-| T2 | the vertical slice: one stance, four pages, real reader, two widths, one failure case | slice renders, proves accounting and fit, and is reviewed |
-| T3 | decision point: replace the packer, or extend it | an ADR records which, with the slice's evidence |
-| T4 | typography + stances as data | a stance round-trips and freezes onto an edition |
-| T5 | banker with the reordered priority | no page trades type size; every device justified or absent |
-| T6 | renderer for the stance devices | drawn pages match the plan; no clipping |
-| T7 | shadow gate with frozen inputs and the split invariants | 10 consecutive editions, zero hard-invariant differences |
-| T8 | operator rollout, then retirement | owner prefers it blind; legacy modules deleted with `make verify-full` green |
+### Step E1 · Freeze an input set (half a day)
 
-## 11. Definition of done
+Four days of real material, frozen as snapshots so neither strategy can be blamed on a
+changing database:
 
-- The composition artifact is the archive's contract, and one old and one new edition
-  render through their own paths in the same release.
-- Hard invariants are gated in CI; editorial differences are reported for a human.
-- No page trades legibility for fit; no device prints without a reason.
-- The owner keeps reading the paper a week after it ships.
+1. **a strong narrative lead** (the long read);
+2. **the directory** (the 1,580-block meetup item);
+3. **an image-heavy day** (three or more usable pictures);
+4. **a sparse day** (two or three short items, no pictures).
+
+Each snapshot records: source versions, section settings, stance, format, clock, seen
+state, paywall verdicts. The same snapshot feeds every experiment below.
+
+### Step E2 · Probe what the current system can express (one day)
+
+For each snapshot, produce the best edition the current composer can make, in the real
+reader, at A4 and phone. Then answer, in writing, with page references:
+
+- **E2.1** What can it already express? (name the pages that work)
+- **E2.2** What desired result can it *not* express? (name the page and the reason: a
+  grid assumption, a block style, a missing device, a type floor)
+- **E2.3** Is each limitation a **contract** limitation (the page model) or a
+  **composition** limitation (the strategy)?
+
+A limitation that turns out to be composition — "it fills pages instead of deciding
+them" — argues for B or C. A limitation that is the contract — "a page cannot be a
+poster" — argues for C or for a contract revision with its own ADR.
+
+### Step E3 · Try the smallest targeted change (one to two days)
+
+Take the single most valuable limitation from E2 and change the least that removes it,
+inside the current composer. No new artifact, no new strategy, no boundary. If the result
+reaches the desired page, option A has evidence and the rest of this document is moot.
+
+### Step E4 · Slice only if E3 is not enough
+
+The slice is the same one described before, but now its scope is set by E2/E3: one stance,
+three to five pages (cover, lead, continuation, a quiet page, a close), the real reader, two
+widths, one deliberate failure case. It must pass the hard invariants and the *experience*
+questions from the north star, not only the mechanical ones.
+
+### Step E5 · Extract the boundary from the slice
+
+CompositionInput / CompositionOutput, the facts module, and the write path are extracted
+**after** the slice exists, from what the slice actually needed. A boundary designed
+around a second strategy before that strategy exists is a guess wearing a type signature.
+
+## 11. Task order, revised
+
+| # | task | exit criterion | kills which option |
+|---|---|---|---|
+| E1 | freeze the four input snapshots | four snapshots replay identically | — |
+| E2 | probe the current system | a written list of contract vs composition limitations, with pages | — |
+| E3 | smallest targeted change | the valuable limitation is gone, or a reason it cannot be | may settle **A** |
+| E4 | the slice (if E3 fails) | renders in the real reader, passes hard invariants and the experience questions | may settle **B** or **C** |
+| E5 | extract the boundary from the slice | both paths consume one selection decision | prerequisite for B or C |
+| E6 | the composition artifact (only if a second strategy exists) | old and new editions render through their own paths | required by B and C |
+| E7 | stance data + banker | no page trades type size; every device justified or absent | shared by A, B, C |
+| E8 | shadow comparison on frozen inputs | hard invariants equal; editorial differences reported | required by B and C |
+| E9 | decision ADR: A, B, C or D | the ADR cites E2–E4 evidence page by page | — |
+
+**Deletion of legacy modules is not in this plan.** It is a separate decision, taken only
+if E9 chooses B or C *and* the archive path is proven. Removing working code is a
+consequence of evidence, not a milestone.
+
+## 12. What would make me abandon the new path
+
+Stated up front, so the plan can lose:
+
+- E3 produces the designed sequence with a targeted change → **A**, and the stance engine
+  is shelved (its studies remain as the design reference).
+- E2 shows the limitation is the page *contract*, not the strategy, and a contract
+  revision is acceptable → **contract ADR** instead of a new engine.
+- E4's slice fails the experience questions on the real reader → the direction is wrong,
+  not the implementation, and we return to the studies.
