@@ -201,3 +201,27 @@ def test_the_bundle_never_silently_drops_a_path(tmp_path: Path) -> None:
     else:
         assert archive["missing"] == [], archive
         assert archive["files"] == len(worktree["untracked"])
+
+
+def test_a_clean_tree_reports_no_patch_and_no_bundle(tmp_path: Path) -> None:
+    """An earlier freeze's files must not be reported as this run's state."""
+    source = tmp_path / "source"
+    _init_repo(source)
+    first = freeze.freeze(
+        tmp_path / "out", name="state", scenario=_scenario(tmp_path), repo=source
+    )
+    stale = json.loads(first.manifest_path.read_text())["code"]["worktree"]
+    (source / "scratch.txt").write_text("untracked\n")
+    freeze.freeze(tmp_path / "out", name="state", scenario=_scenario(tmp_path), repo=source)
+    (source / "scratch.txt").unlink()
+    clean = freeze.freeze(
+        tmp_path / "out", name="state", scenario=_scenario(tmp_path), repo=source
+    )
+    worktree = json.loads(clean.manifest_path.read_text())["code"]["worktree"]
+    assert worktree["patch"] is None
+    assert worktree["untracked_archive"] is None
+    assert worktree["untracked"] == []
+    assert worktree["modified"] == []
+    assert stale["untracked_archive"] is None or not Path(
+        stale["untracked_archive"]["path"]
+    ).exists()

@@ -89,6 +89,11 @@ def _worktree(out: Path, name: str, repo: Path | None = None) -> dict[str, Any]:
     """
     patch_text = _git("diff", "HEAD", repo=repo)
     patch = out / f"{name}.worktree.patch"
+    # A clean tree has nothing to save, and an earlier freeze's files must not be
+    # reported as this run's: the manifest said "0 files" while the bundle on disk
+    # still held a previous tree's 125.
+    for stale in (patch, out / f"{name}.untracked.tar.gz"):
+        stale.unlink(missing_ok=True)
     if patch_text:
         _write_private(patch, patch_text + "\n")
     # `git status` collapses a new directory into one line; `ls-files --others`
