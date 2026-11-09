@@ -585,6 +585,46 @@ def _lead_image(blocks: list[dict[str, object]]) -> dict[str, object] | None:
     return fallback
 
 
+def _image_card(body: list[dict[str, object]]) -> dict[str, object] | None:
+    """The item card's picture: the body's lead image, `url` and `alt` only."""
+    image = _lead_image(body)
+    if image is None:
+        return None
+    card: dict[str, object] = {"url": image["url"]}
+    if image.get("alt"):
+        card["alt"] = image["alt"]
+    return card
+
+
+def with_body_html(item: Item, html: str, *, include_images: bool = True) -> Item:
+    """The same item with its body rebuilt from a fuller copy of the post.
+
+    For a plugin that can fetch more of a post than its feed carried (e.g. a
+    subscriber's full Substack post, docs/adr/0044). The body goes through
+    the same conversion as a feed body (`article_blocks`), and the card's
+    picture and summary follow the new body. HTML that yields no body leaves
+    the item unchanged, so a fetch that came back empty never costs a post
+    its preview.
+    """
+    body = article_blocks(html, url=item.get("url") or None)
+    if not include_images:
+        body = [block for block in body if block.get("kind") != "image"]
+    if not body:
+        return item
+    payload = dict(item["payload"])
+    payload["body"] = body
+    payload.pop("image", None)
+    card = _image_card(body)
+    if card is not None:
+        payload["image"] = card
+    summary = _summary_from_blocks(body)
+    if summary:
+        payload["summary"] = summary
+    rebuilt = item.copy()
+    rebuilt["payload"] = payload
+    return rebuilt
+
+
 def _item(
     *,
     external_id: str,
@@ -608,11 +648,8 @@ def _item(
     # triggers on that None — an explicit `[]` would render nothing instead.
     if body:
         payload["body"] = body
-    image = _lead_image(body)
-    if image is not None:
-        card: dict[str, object] = {"url": image["url"]}
-        if image.get("alt"):
-            card["alt"] = image["alt"]
+    card = _image_card(body)
+    if card is not None:
         payload["image"] = card
     if author:
         payload["author"] = author
