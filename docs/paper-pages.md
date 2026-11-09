@@ -1,0 +1,163 @@
+# The page vocabulary: blocks, presentations, and what the composer fills
+
+> **Status:** design note, January 2027. Records the agreed direction for the page
+> layer of the new composer. It does not change `docs/page-contract.md`, which stays
+> authoritative for a published page until the new model is ported with an ADR.
+> Reviewed with the owner in session; the corrections below are the owner's, not mine.
+
+## The problem this answers
+
+The paper is complete and measured and still reads as mediocre, because the composer
+has one page shape: a headline, two or three columns, a rule. A newspaper is not a
+column of text with headings in it. It is a **set of page kinds**, chosen for the
+material, with **gestures spent deliberately** and **quiet pages between them**.
+
+Two things have to be true before the new composer can be built:
+
+1. A page is a **decision**, not a packing result. Somebody — the reader, or the
+   composer — must be able to say *what this page is for*.
+2. The reader can already configure sections and page allowances. That control must
+   survive, and it must become stronger, not weaker: a **block** is how a reader
+   forces something into the paper.
+
+## What a block is
+
+A block is a **promise**. The reader states what it is for; the composer honours it
+and composes around it. A block guarantees three things:
+
+- **the section it belongs to**, and that section's lead;
+- **what it prints** — the items, in order;
+- **how it prints** — the presentation (see below).
+
+A block does not guarantee that it uses the whole sheet. **Space the block does not
+spend is the composer's**, and the composer fills it: with the section's next story,
+a brief, a figure panel, a photograph, or air that is explained. `pinned-by-owner`
+is recorded on the page so the edition can always say what was forced and what was
+chosen.
+
+The settings a section exposes, in the reader's words:
+
+| setting | what it controls | example |
+|---|---|---|
+| section lead | which item opens the section, and at what size | "the longest read leads; if it has a plate, give it a page" |
+| pages | how many pages the section may start | "four pages, then the next section" |
+| sources | which sources feed it | "only the three newsletters" |
+| block sources | which sources the blocks inside may draw on | "briefs may pull from any source; the lead may not" |
+| briefs mode | briefs as a section, or a teaser for something later | "briefs after the reading pages, and one teaser on the front" |
+
+## What already exists, and what this adds
+
+The reader's configuration already reaches further than this note first assumed, and
+the new layer has to widen it rather than replace it.
+
+| already in the product | where | what this note adds |
+|---|---|---|
+| section `feed.aliases`, `feed.tags` — which sources and tags feed a section | `docs/composer-extensibility.md` §9 | nothing; the block inherits its section's scope |
+| section `pages` (1–24, last may be *as needed*), `window`, `rank`, `empty`, `overflow` | same | a section also names its **lead** and how its **briefs** are used |
+| block order, `max` (1–30 items), `look`, `width` (`narrow`/`half`/`wide`/`full`), `height` (`quarter`/`half`/`page`), `allow_archive` | same | blocks keep all of it, and gain **presentation** below |
+| block `style` ∈ `lead`, `story`, `brief`, `rail`, `panel` | `backend/app/composition/measure.py` `BLOCK_STYLES` | five presentations become ten, and a kind maps to the ones it can fill |
+| block `selection` — the block's own source/tag/media filter | same | unchanged |
+| `BlockSpec`/`Block` with span, style, contents rows | `backend/app/composition/arrange.py` | a page object above the block: archetype, gesture budget, remainder |
+| the page contract: 12 columns, measured rows, panels, rails, `turn`, `picture-lead`, `close-short` | `docs/page-contract.md`, `docs/paper-page-design.md` | the archetypes are named combinations of these, not new geometry |
+| newspaper view, magazine view, the paged reader | `frontend/src/lib/reader/` | unchanged. The reader draws the pages it is given |
+
+So the build is a **widening, not a rewrite**: the same block, with a declared
+presentation, composed into a named page, with the leftover sheet filled by the
+composer and every forced choice recorded as `pinned-by-owner`.
+
+## Presentation is a property of the block, not of the source kind
+
+The same album can print three ways, and the choice belongs to the page:
+
+| presentation | what it prints | best for |
+|---|---|---|
+| `plate` | one picture that fills the measure, with a deck | an item that earns the page |
+| `cover rack` | 1:1 art, title, one line, in a row of 2–4 | albums, where the art is the argument |
+| `title list` | title, author, one line, no art | where the art is weak or the block is dense |
+| `thumbnail row` | 16:9 frame, title, channel, duration | video |
+| `quote row` | a sentence set in type, with attribution | podcasts, talks, interviews |
+| `gallery` | a grid of pictures with captions | photo sets, art, a directory |
+| `index` | numbered items, rule-separated, two or three columns | briefs, digests, directories |
+| `measure` | text at the reading measure, with drop cap and subheads | essays, papers, long reads |
+| `media panel` | one kind grouped: header, tiles, count | "WATCH · 3 of 5" |
+| `figure` | one number the item states, set large | anything with a quantity in it |
+| `title only` | title, author, one line, no picture | an album when its cover is weak, a paper, a link |
+
+The first five of these ship today as `BLOCK_STYLES` (`lead`, `story`, `brief`, `rail`,
+`panel`). The rest are new, and each one states what it needs from the material before
+it may be chosen.
+
+A source kind declares which presentations it can support and what each needs
+(aspect, a deck, a sentence of 90–190 characters, a quantity). Adding Spotify,
+YouTube or a gallery is a **registry entry**, never a composer change. A kind that
+cannot fill its chosen presentation is refused with a reason, not printed badly.
+
+## The page archetypes
+
+A page names its archetype and the reason it was earned. Seven, and no more for now:
+
+| archetype | earned by | furniture | refuses |
+|---|---|---|---|
+| `front` | page one | display lead, deck, byline, measure body, rail of the day's other stories, one figure | two leads; a plate and a field |
+| `feature` | a read that deserves a page and a plate that fills the measure | 62px display, plate at 3:2, pull quote | a second story |
+| `reading` | a continuation with enough text to hold the measure | 26px head, two columns, one field | a competing head above it |
+| `catch-up` | two or more stories in flight, none deserving a page | continuations only, small heads | a story's first part; a field; a plate |
+| `briefs` | five or more short items, or a digest | index, department strip, one column of reading | a story with a deck |
+| `department` | a block with a media scope | panel header, tiles, count, one line of context | two kinds on one page |
+| `close` | the last page | end mark, what was spent, held items with reasons and links | a close that neither spends nor explains |
+
+**Scarcity is the rule that keeps a procedural paper from flattening:** one plate,
+one field, one 86px lead per edition; no two gestures adjacent; a quiet page is the
+default and needs no reason, a loud page must earn one.
+
+## The look, committed
+
+Quiet broadsheet, ink-led. Cream stock, one oxblood accent, hairlines, no shadows, no
+cards, no rounded corners. Colour enters once, on the field page.
+
+| step | size | use |
+|---|---|---|
+| display | 86px / .92 | the front page's lead |
+| display-m | 62px / 1.0 | a feature opener |
+| h26 | 26px / 1.1 | a reading page's head |
+| h19 | 19px / 1.16 | a second story on a page |
+| body | 13.5px / 1.45 | measure text, ~50 characters a line |
+| brief | 12px / 1.45 | index items |
+| caption | 9px | pictures, credits, folios |
+
+Measured, not asserted: a page whose content exceeds the sheet is **recomposed**, not
+clipped. The bench that produced this note enforces that with a browser measurement,
+and every sheet reports 0px over the foot.
+
+## What the composer does with a page
+
+1. **Take the blocks first.** A block fixes its items and presentation. The composer
+   may not rework its inside.
+2. **Fill the remainder.** The next unit of the section, then a brief, then a
+   picture, then a figure; air only when the material is spent, and then with a
+   reason (`short-for-material`).
+3. **Choose the archetype** from what the page ended up carrying, and record why.
+4. **Compose the sequence**: one gesture, quiet neighbours, no two pages of the same
+   archetype adjacent, the close spends or explains.
+5. **Prove it**: ledger complete, every block honored (`pinned-by-owner` in the
+   ledger), measured 0px over the foot, no picture repeated, no invented caption,
+   deck or figure.
+
+## Non-goals
+
+No free-form drag-and-drop grid, no per-story templates, no invented captions,
+standfirsts or figures, no LLM deciding a page, and no change to the reader's modes:
+newspaper view, magazine view and the paged reader stay. The reader gains page
+designs to draw; it loses nothing.
+
+## Open questions
+
+- **Block conflicts.** Two blocks demanding the same sheet, or a block whose section
+  runs out of pages: refuse the later block with a reason, or let the earlier one win
+  silently? Recommend: refuse, and name both.
+- **A gallery block's worth.** A photo set can fill a sheet at any density; the
+  composer needs a rule for how many pictures a page may print before it becomes a
+  contact sheet. Recommend: three to six, and one picture must be twice the others.
+- **The teaser.** "Briefs as a teaser for something later" needs a stated promise the
+  paper keeps: a teaser on the front must be followed by the item inside, or the
+  edition records that it was cut.
