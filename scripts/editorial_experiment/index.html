@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Daily Tea — An edition in conversation</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="toolbar">
+  <a class="brand" href="#top">THE DAILY TEA <span> / FIELD STUDY 01</span></a>
+  <div class="controls" aria-label="Edition navigation">
+    <button id="previous" type="button" aria-label="Previous page">←</button>
+    <span id="page-count" aria-live="polite">Building edition…</span>
+    <button id="next" type="button" aria-label="Next page">→</button>
+  </div>
+  <a href="#notes" class="about">ABOUT THIS STUDY ↗</a>
+</header>
+<main id="top">
+  <div class="intro"><span>AN EXPERIMENT IN EDITORIAL RHYTHM</span><span>FICTIONAL STORIES · LIVE PAGE COMPOSITION</span></div>
+  <div id="error" role="alert" hidden></div>
+  <div id="page-frame"><div id="pages" aria-label="Edition pages"></div></div>
+  <div class="bottom-nav"><button id="previous-bottom" type="button">← Previous page</button><button id="next-bottom" type="button">Next page →</button></div>
+  <section id="notes" class="notes"><p class="eyebrow">THE EXPERIMENT</p><h2>A paper should have<br><em>a point of view.</em></h2><p>This edition is fictional. The opening, its interruption, and the return are authored experiments—not inferred relationships. Pages are composed from source blocks using browser measurements. The artwork is an abstract placeholder, not a photograph of the story.</p><p id="diagnostics">Measuring source blocks…</p></section>
+</main>
+<div id="measurement" aria-hidden="true"></div>
+<script type="module" src="./reader.mjs"></script>
+</body>
+</html>

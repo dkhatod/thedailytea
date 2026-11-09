@@ -95,12 +95,9 @@ def without_plate(item: BlockItem) -> BlockItem:
     """
     if item.image_url is None:
         return item
-    blocks = tuple(
-        block
-        for block in item.blocks
-        if not (isinstance(block, Mapping) and block.get("url") == item.image_url)
-    )
-    return replace(item, image_url=None, blocks=blocks)
+    # Placement ranges index the original body. Removing the image block here
+    # would shift every subsequent index when the reader draws the story.
+    return replace(item, image_url=None)
 
 
 # --- The walk --------------------------------------------------------------

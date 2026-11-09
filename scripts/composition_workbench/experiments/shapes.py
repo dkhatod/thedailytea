@@ -99,16 +99,21 @@ SHAPE = SHAPES["eight-four"]
 """The split used for every second sheet, and for the opening."""
 
 
-def _block_item(scenario: Scenario, item: Item) -> BlockItem:
+def _block_item(scenario: Scenario, item: Item, *, plate: bool = True) -> BlockItem:
+    # The version id names the treatment: the measurer caches rows by it, so a
+    # no-plate measurement sharing an id with the plate one would return the plate's
+    # rows and the fallback would decide on a fiction.
     return BlockItem(
-        item_version_id=uuid.uuid5(_NAMESPACE, f"{scenario.name}:{item.id}"),
+        item_version_id=uuid.uuid5(
+            _NAMESPACE, f"{scenario.name}:{item.id}:{'plate' if plate else 'text'}"
+        ),
         text="\n\n".join(str(block.get("text", "")) for block in item.body),
         blocks=tuple(dict(block) for block in item.body),
         title=item.title,
         summary=item.deck,
         byline=item.byline,
         source=item.source,
-        image_url=item.image,
+        image_url=item.image if plate else None,
     )
 
 
@@ -119,19 +124,93 @@ def _role(name: str) -> Any:
 class _Pages:
     """Measure one item's blocks, and know how many rows each costs."""
 
-    def __init__(self, scenario: Scenario) -> None:
+    def __init__(self, scenario: Scenario, *, plate: bool = True) -> None:
         self.scenario = scenario
         self.geometry = PageGeometry()
         self.spec = TypeSpec()
         self.measurer = Measurer(self.geometry, self.spec)
         self.capacity = self.geometry.rows_per_page(self.spec.leading_px)
-        self._rows: dict[tuple[str, int, str], tuple[int, ...]] = {}
+        #: Whether an opening is measured with its promoted plate. A plate is what
+        #: a story's cover picture costs at the top of its first placement; when the
+        #: plate is what makes the opening taller than a page, the composer retries
+        #: without it and the picture prints at its own block instead.
+        self.plate = plate
+        #: Stories whose opening gave the plate up. The decision belongs to the
+        #: story, not to the page: a story that opened without its plate prints
+        #: without it on every later page too. Leaving the continuation plated
+        #: charged its picture to a plate that no later part draws — the picture
+        #: then appeared in neither the plate nor the runs, and it was lost.
+        self.unplated: set[str] = set()
+        self._rows: dict[tuple[str, int, str, bool], tuple[int, ...]] = {}
+
+    def promotable(self, item: Item, span: int, role: str) -> bool:
+        """Whether the page contract lets this cover print as a plate."""
+        if not item.image:
+            return False
+        return self.measurer.plate(
+            _block_item(self.scenario, item, plate=True), span, _role(role)
+        )
+
+    def plated(self, item: Item, span: int = SECTION_SPAN, role: str = "story") -> bool:
+        """Which model measures this story: with its plate, or without it.
+
+        Promotability belongs here, not only in the drawing decision. A cover the
+        contract refuses to promote never draws a plate, so charging its rows
+        reserved space no reader sees and scored shapes for a page nobody printed:
+        a banner cover measured as a plate, drawn as nothing, and the page came
+        out short by the plate's rows.
+        """
+        if not self.plate or item.id in self.unplated:
+            return False
+        return self.promotable(item, span, role)
+
+    def with_unplated(self, item_id: str) -> _Pages:
+        """This page model, with one more story measured without its plate.
+
+        A fallback must be *trialled* under exactly the model that will be
+        committed. Trialling with a globally unplated model and committing with a
+        per-story one measures a page two ways whenever it also carries another
+        story's continuation: the score then comes from a page nobody printed.
+        Caches are shared because their keys name the item and the treatment.
+        """
+        clone = type(self).__new__(type(self))
+        clone.scenario = self.scenario
+        clone.geometry = self.geometry
+        clone.spec = self.spec
+        clone.measurer = self.measurer
+        clone.capacity = self.capacity
+        clone.plate = self.plate
+        clone.unplated = set(self.unplated) | {item_id}
+        clone._rows = self._rows
+        return clone
+
+    def plate_decision(self, item: Item, span: int, role: str) -> bool:
+        """Whether this placement *draws* a promoted plate.
+
+        This is the *story's* answer, not the placement's: the story prints a
+        plate on its first part, and every part of it then suppresses the body's
+        copy of that picture. A continuation that said `false` made the reader
+        reprint the cover inside the text, so the same photograph appeared twice.
+
+        The model says how the page was measured; this says what the reader
+        draws, and the two differ for a cover the page contract refuses to
+        promote — a 1100x100 banner is a divider, not a photograph. Emitting the
+        model flag drew a 390 px plate in a 156 px placement and overflowed page
+        C57 by 205 px, on a document whose plan and emission agreed perfectly.
+        """
+        if role in {"brief", "rail"}:
+            return False
+        return self.plated(item, span, role)
 
     def rows(self, item: Item, span: int, role: str) -> tuple[int, ...]:
-        key = (item.id, span, role)
+        key = (item.id, span, role, self.plated(item, span, role))
         cached = self._rows.get(key)
         if cached is None:
-            cached = self.measurer.rows(_block_item(self.scenario, item), span, _role(role))
+            cached = self.measurer.rows(
+                _block_item(self.scenario, item, plate=self.plated(item, span, role)),
+                span,
+                _role(role),
+            )
             self._rows[key] = cached
         return cached
 
@@ -167,6 +246,9 @@ def _placed(
     *,
     part: int = 1,
     parts: int = 1,
+    plate: bool | None = None,
+    plate_model: bool | None = None,
+    summary: bool = False,
 ) -> Segment:
     return Segment(
         item_id=item.id,
@@ -178,6 +260,9 @@ def _placed(
         part=part,
         parts=parts,
         rect=rect,
+        plate=plate,
+        plate_model=plate_model,
+        summary=summary,
     )
 
 
@@ -211,6 +296,7 @@ def _fill_region(
     *,
     brief_limit: int | None = None,
     only_section: str | None = None,
+    summary_ids: frozenset[str] = frozenset(),
 ) -> list[Segment]:
     """Place whole units into one region until it is full.
 
@@ -254,7 +340,18 @@ def _fill_region(
             break
         row += label
         page_section[0] = section
-        segments.append(_placed(item, cursor, end, role, span, Rect(row, col, span, height)))
+        segments.append(
+            _placed(
+                item,
+                cursor,
+                end,
+                role,
+                span,
+                Rect(row, col, span, height),
+                plate=pages.plate_decision(item, span, role),
+                plate_model=pages.plated(item, span, role),
+            )
+        )
         row += height
         if end + 1 >= len(item.body):
             stories.pop(0)
@@ -277,7 +374,15 @@ def _fill_region(
         row += label
         page_section[0] = section
         segments.append(
-            _placed(item, 0, len(item.body) - 1, "brief", span, Rect(row, col, span, height))
+            _placed(
+                item,
+                0,
+                len(item.body) - 1,
+                "brief",
+                span,
+                Rect(row, col, span, height),
+                summary=item.id in summary_ids,
+            )
         )
         row += height
         briefs.pop(0)
@@ -296,8 +401,20 @@ def _paginate(
     first: bool,
     reserve_brief: bool = False,
     top_rows: int = 0,
+    teasers: list[Item] | None = None,
 ) -> tuple[Page, int]:
     """One sheet: fill every region the shape offers, then report what it used."""
+    # The page's measurement model is the one its opening story is measured by,
+    # captured before the regions consume the queue: the emitter must measure every
+    # placement on the page the same way, or the drawn page costs different rows
+    # than the plan reserved.
+    opening = stories[0][0] if stories else None
+    page_plate = (
+        pages.plated(opening, shape.main_span, role_of[opening.id])
+        if opening is not None and opening.id in role_of
+        else False
+    )
+
     page_section: list[str | None] = [None]
     segments: list[Segment] = []
     # A sheet that opens a section prints its label inside the first placement
@@ -327,11 +444,17 @@ def _paginate(
         briefs.pop(0)
         row += height
 
-    # The margin beside the measure holds a few short entries; the rest are kept
-    # for later sheets, because a page that eats every brief leaves the next one
-    # bare.
+    # The margin beside the measure holds briefs, and — when the experiment
+    # offers them — a teaser: an unstarted story printed as a pointer, so the
+    # reader can see what comes next. The teaser is not consumed: the story still
+    # prints in full, in source order, on a later sheet.
     margin_used = row
+    teaser_ids = frozenset(item.id for item in teasers or ())
     if shape.margin_span:
+        # Without teasers this is the *same list* the main region reads, so a brief
+        # the margin takes is gone from the queue. Copying it here printed `market`
+        # on page 2 and again on page 5: both regions saw the same brief.
+        column = briefs if not teasers else [*briefs, *teasers]
         margin = _fill_region(
             pages,
             shape.margin_span,
@@ -339,14 +462,18 @@ def _paginate(
             row,
             pages.capacity,
             [],
-            briefs,
+            column,
             role_of,
             section_of,
             page_section,
-            brief_limit=shape.margin_max,
+            brief_limit=1 if teasers else shape.margin_max,
             only_section=page_section[0],
+            summary_ids=teaser_ids,
         )
         segments.extend(margin)
+        if teasers:
+            left = {id(item) for item in column}
+            briefs[:] = [item for item in briefs if id(item) in left]
         margin_used = max((segment.rect.row + segment.rect.rows for segment in margin), default=row)
 
     # The measure holds stories, then whatever briefs are left over.
@@ -372,8 +499,23 @@ def _paginate(
         max((segment.rect.row + segment.rect.rows for segment in main), default=row),
     )
 
+    # A teaser is a *later-story* pointer. The margin is filled before the main
+    # region, so the page it teases can still start on this same page — page C56
+    # carried a summary and a full opening of the same story. The full opening
+    # already does the teaser's job, so the pointer is dropped and the margin is
+    # left as air (never filled for its own sake).
+    started_here = {segment.item_id for segment in segments if not segment.summary}
+    segments = [
+        segment
+        for segment in segments
+        if not (segment.summary and segment.item_id in started_here)
+    ]
+
     shape_name = "opening" if first else shape.name
-    return Page(number=0, segments=tuple(segments), shape=shape_name), used
+    return (
+        Page(number=0, segments=tuple(segments), shape=shape_name, plate=page_plate),
+        used,
+    )
 
 
 def best_shape(
@@ -383,6 +525,8 @@ def best_shape(
     briefs: list[Item],
     role_of: dict[str, str],
     section_of: dict[str, str],
+    *,
+    teasers: list[Item] | None = None,
 ) -> Shape:
     """The fuller of the two measures, with the rhythm breaking a tie.
 
@@ -404,6 +548,7 @@ def best_shape(
             role_of,
             section_of,
             first=False,
+            teasers=teasers,
         )
         if best is None or used > best[1]:
             best = (candidate, used)
@@ -506,6 +651,7 @@ def compose(scenario: Scenario) -> ExperimentResult:
                         ),
                     ),
                     shape="oversize",
+                    plate=pages_of.plate,
                 )
                 omissions.append(
                     Omission(
@@ -533,6 +679,7 @@ def compose(scenario: Scenario) -> ExperimentResult:
                         ),
                     ),
                     shape="brief",
+                    plate=False,
                 )
                 used = height
         page = replace(page, number=number)

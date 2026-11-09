@@ -198,6 +198,13 @@ figure, another text run. The composer charges each run separately
 spanning figure inside one multi-column flow would balance the columns itself
 and leave a tail the composer could never charge.
 
+An **inline** picture prints inside a column of a text run, which is what "small
+picture inside a column" means. A part can hold one with no text at all — a banner
+that opens a story, a divider alone on its rows — and there is then no column to
+draw it inside, so it prints as a figure of the same measured rows. A run list
+that names a picture the renderer cannot draw is a contract violation, and the
+reader that dropped it drew nothing while the composer charged the rows.
+
 A figure's box is drawn in **page pixels** (`rows × rowPx`), the same unit the
 grid uses. The reader's `--reader-leading` is a line-height *multiplier*, not a
 length: a `calc()` against it is invalid CSS, the declaration is dropped, and

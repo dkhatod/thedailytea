@@ -40,7 +40,12 @@
 - **Fetch-layer security tests.** Cover SSRF through redirects, DNS rebinding,
   oversized responses, and slow-loris timeouts.
 - **Schedule tests.** Cover timezones, DST gaps and overlaps, missed runs, and
-  double ticks.
+  double ticks. They share one database, so they are exclusive by construction:
+  pytest runs in one process here (no `-n`, no xdist), and each test parks every
+  profile that is due before it runs `work_tick`, then restores those slots with
+  a compare-and-set (`backend/tests/test_scheduler_db.py`). Running this module
+  with `-n` or against a second worker would break that, because `work_tick` has
+  no paper scope.
 - **Playwright flows.** Cover onboarding, login, reading an edition, history,
   and print rendering. One flow per surface carries `@smoke` for the PR gate.
 - **Plugin fixtures** are recorded responses. A live-network smoke test runs

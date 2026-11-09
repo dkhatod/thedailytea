@@ -24,9 +24,22 @@ from app.composition.layout import (
 from app.composition.typography import TypeSpec
 
 from ..model import Scenario
-from ..results import COMPOSED, REFUSED, ExperimentResult, Omission, Page, Segment
+from ..results import COMPOSED, REFUSED, ExperimentResult, Omission, Page, Rect, Segment
 
 NAME = "production-solver"
+
+#: What the forced-partial control says about itself. Repeated in the default
+#: module's own words, because the two are different claims, not synonyms.
+LABEL = "Production solver (diagnostic partial plan)"
+CAVEAT = (
+    "Runs today's solver on items that are already selected and assigned to "
+    "sections, then draws them with the workbench renderer. Selection, ranking "
+    "and the production reader are not exercised. **This is a diagnostic partial "
+    "plan:** the workbench passes `allow_ceiling_loss=True` (ADR-0051), so the "
+    "solver keeps going past a section ceiling and records what it cut. Those cuts "
+    "are the study's, not evidence that a normal production run would publish "
+    "them. A default production run refuses instead."
+)
 
 _NAMESPACE = uuid.UUID("6f9619ff-8b86-d011-b42d-00c04fc964ff")
 
@@ -56,6 +69,42 @@ def _block_item(scenario: Scenario, item_id: str) -> BlockItem:
 
 
 def compose(scenario: Scenario) -> ExperimentResult:
+    """The forced-partial control: keep going past a ceiling and report the cuts."""
+    return solve(
+        scenario,
+        allow_ceiling_loss=True,
+        name=NAME,
+        label=LABEL,
+        caveat=CAVEAT,
+        refusal=(
+            "The solver refused this material under the edition page limit, so "
+            "there are no pages to compare. This is the solver's policy, not a "
+            "renderer failure."
+        ),
+        refusal_warnings=(
+            "The production solver refused the paper: it exceeds the edition page limit.",
+            "Reduce the stories per section, or split them across more sections, then re-run.",
+        ),
+    )
+
+
+def solve(
+    scenario: Scenario,
+    *,
+    allow_ceiling_loss: bool,
+    name: str,
+    label: str,
+    caveat: str,
+    refusal: str,
+    refusal_warnings: tuple[str, ...],
+) -> ExperimentResult:
+    """Run the production solver once, under a named policy.
+
+    Two controls share this code because they answer the same question under
+    different rules: the default policy, which refuses a paper it cannot hold, and
+    the forced-partial policy the workbench studies. Writing the solving twice
+    would let the two drift.
+    """
     sections = [
         Section(
             key=section.key,
@@ -78,28 +127,20 @@ def compose(scenario: Scenario) -> ExperimentResult:
             type_spec=TypeSpec(),
             spans=[[_PATTERN for _ in section.blocks] for section in scenario.sections],
             masthead=True,
-            # The workbench draws a shape and reports what it lost (ADR-0051).
-            # Refusing here would hide the only interesting fact: which stories
-            # the paper could not hold.
-            allow_ceiling_loss=True,
+            # The policy is the caller's: the forced-partial control reports what
+            # the paper could not hold (ADR-0051), the default control refuses.
+            allow_ceiling_loss=allow_ceiling_loss,
         )
     except EditionPageLimitError:
         # The solver's own policy, reported as a result rather than a crash: a
         # paper over the page limit is not laid out at all. That is a real
         # comparison point, and the workbench shows it instead of hiding it.
         return ExperimentResult(
-            name=NAME,
-            label="Production solver (layout stage)",
-            caveat=(
-                "The solver refused this material under the edition page limit, so "
-                "there are no pages to compare. This is the solver's policy, not a "
-                "renderer failure."
-            ),
+            name=name,
+            label=label,
+            caveat=refusal,
             pages=(),
-            warnings=(
-                "The production solver refused the paper: it exceeds the edition page limit.",
-                "Reduce the stories per section, or split them across more sections, then re-run.",
-            ),
+            warnings=refusal_warnings,
             metrics={"page_count": 0, "placements": 0},
             status=REFUSED,
         )
@@ -123,6 +164,22 @@ def compose(scenario: Scenario) -> ExperimentResult:
                 layout="solver-story",
                 role=str(display.get("unit") or "story"),
                 span=placement.col_span,
+                # The solver numbers a story's parts and the reader draws the plate
+                # on part 1 only. Dropping these here made every part look like part
+                # one, so the reader reprinted the cover on each continuation page:
+                # nineteen extra pictures in one edition, with page counts that
+                # still added up.
+                part=placement.part,
+                parts=placement.parts,
+                # The solver's own box and drawing plan: the control must draw the
+                # page production drew, not a second measurement of it.
+                rect=Rect(
+                    row=placement.row,
+                    col=placement.col,
+                    span=placement.col_span,
+                    rows=placement.row_span,
+                ),
+                display=dict(placement.display),
                 note=placement.block_key,
             )
         )
@@ -145,19 +202,16 @@ def compose(scenario: Scenario) -> ExperimentResult:
     )
     decisions = [
         f"{len(plan.placements)} placements across {len(order)} pages",
+        "diagnostic partial plan: allow_ceiling_loss=True, so this page count and "
+        "these cuts are a study, not production publication",
         f"{len(plan.cuts)} cuts reported by the solver",
         "one full-width block per authored block; the solver's own arrangement was not used",
     ]
     decisions.extend(f"note: {_note_text(note)}" for note in plan.notes)
     return ExperimentResult(
-        name=NAME,
-        label="Production solver (layout stage)",
-        caveat=(
-            "Runs today's solver on items that are already selected and assigned to "
-            "sections, then draws them with the workbench renderer. Selection, ranking "
-            "and the production reader are not exercised. Ceiling losses are allowed "
-            "and reported as omissions rather than refusing the shape (ADR-0051)."
-        ),
+        name=name,
+        label=label,
+        caveat=caveat,
         pages=pages,
         omissions=omissions,
         decisions=tuple(decisions),

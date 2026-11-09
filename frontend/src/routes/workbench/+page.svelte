@@ -7,6 +7,18 @@
 	let { data }: PageProps = $props();
 
 	/**
+	 * A study switch for pointer treatment, not a product setting.
+	 *
+	 * `?pointer=label` says "Excerpt" before a pointer's clipped text; the default
+	 * says where the story starts. Both draw the same document with the same
+	 * reader, so a judgement about the difference is a judgement about the words
+	 * and the mark, not about two implementations.
+	 */
+	let pointerStyle = $derived(
+		typeof window === 'undefined' ? 'page' : (new URLSearchParams(location.search).get('pointer') ?? 'page')
+	);
+
+	/**
 	 * What the production renderer measured, not what the experiment predicted.
 	 *
 	 * Two measurements, because they fail differently: a sheet that overflows its
@@ -63,6 +75,97 @@
 	<main class="workbench">
 		<h1>Composition workbench</h1>
 		<p class="note">{data.missing}</p>
+	</main>
+{:else if data.compare}
+	<!-- One treatment per column, one sheet per row, in reading order. The reader
+	     draws every sheet, so the comparison is the reader's own output. -->
+	<main class="workbench" data-pointer={pointerStyle}>
+		<header>
+			<p class="eyebrow">Composition workbench · comparison</p>
+			<h1>{data.index.scenario.name}</h1>
+			<p class="blurb">
+				Same corpus, same consecutive pages, different treatments.
+			</p>
+			<nav class="sheet-nav">
+				<a href="?experiment={data.chosen?.name}">← whole paper</a>
+				{#each data.compare.sheets.map((_, i) => data.compare.sheets[i]) as page (page)}
+					<a href="?compare={data.compare.columns.map((c) => c.name).join(',')}&sheets={page}">
+						{page}
+					</a>
+				{/each}
+			</nav>
+		</header>
+		<div class="columns">
+			{#each data.compare.columns as column (column.name)}
+				<section class="column">
+					<h2><a href="?experiment={column.name}">{column.label}</a></h2>
+					{#each column.sheets as sheet (sheet.page)}
+						<figure class="sheet-figure">
+							<figcaption>
+								<a href="?experiment={column.name}&sheet={sheet.page}">{sheet.page} at full size</a>
+							</figcaption>
+							<div class="thumb tall">
+								<Reader
+									data={{
+										slug: `compare-${column.name}-${sheet.page}`,
+										edition: sheet.edition,
+										previous: null,
+										next: null,
+										editions: [],
+										hasMore: false,
+										nextEdition: null
+									}}
+									prefs={data.prefs}
+								/>
+							</div>
+						</figure>
+					{/each}
+				</section>
+			{/each}
+		</div>
+	</main>
+{:else if data.focus}
+	<!-- One sheet, drawn by the reader at its own size. The contact sheet answers
+	     "what is the rhythm"; this answers "what does this page say". -->
+	<main class="workbench focus" data-pointer={pointerStyle}>
+		<nav class="sheet-nav">
+			<a href="?experiment={data.chosen?.name}">← whole paper</a>
+			<span class="where">
+				page {data.focus.sheet}
+				· {data.focus.position} of {data.focus.total}
+			</span>
+			{#if data.focus.previous}
+				<a href="?experiment={data.chosen?.name}&sheet={data.focus.previous}">
+					← {data.focus.previous}
+				</a>
+			{/if}
+			{#if data.focus.next}
+				<a href="?experiment={data.chosen?.name}&sheet={data.focus.next}">
+					{data.focus.next} →
+				</a>
+			{/if}
+		</nav>
+		{#if data.edition}
+			<!-- The reader, not the flow layout: it draws the composer's placements by
+			     their own page reference. `EditionPage` re-paginates the items into a
+			     plan of its own, so it cannot show *this* page. -->
+			<div class="paper one">
+				<Reader
+					data={{
+						slug: 'workbench-sheet',
+						edition: data.edition,
+						previous: null,
+						next: null,
+						editions: [],
+						hasMore: false,
+						nextEdition: null
+					}}
+					prefs={data.prefs}
+				/>
+			</div>
+		{:else}
+			<p class="note">{data.missing}</p>
+		{/if}
 	</main>
 {:else}
 	<main class="workbench">
@@ -194,6 +297,8 @@
 							<figure class="panel">
 								<figcaption>
 									<a href="?experiment={panel.name}">{panel.label}</a>
+									·
+									<a href="?experiment={panel.name}&sheet=A1">page 1 at full size</a>
 								</figcaption>
 								<div class="thumb">
 									<Reader
@@ -256,6 +361,53 @@
 {/if}
 
 <style>
+	.sheet-nav {
+		display: flex;
+		gap: 1rem;
+		align-items: baseline;
+		padding: 0.5rem 0;
+		font-size: 0.8rem;
+	}
+	/* The two pointer treatments, on the same document and the same reader. */
+	.workbench[data-pointer='label'] :global(.brief-pointer)::before {
+		content: 'Excerpt · ';
+	}
+	.workbench[data-pointer='page'] :global(.brief-pointer)::before {
+		content: '';
+	}
+	.columns {
+		display: flex;
+		gap: 1rem;
+		overflow-x: auto;
+		align-items: flex-start;
+	}
+	.column {
+		flex: 0 0 340px;
+	}
+	.column h2 {
+		font-size: 13px;
+		margin: 0 0 0.4rem;
+	}
+	.sheet-figure {
+		margin: 0 0 0.8rem;
+		border: 1px solid #c9c3b6;
+		background: #ded9cf;
+	}
+	.sheet-figure figcaption {
+		padding: 0.2rem 0.5rem;
+		font-size: 11px;
+		border-bottom: 1px solid #c9c3b6;
+	}
+	.thumb.tall {
+		height: 480px;
+		overflow: hidden;
+		position: relative;
+	}
+	.sheet-nav .where {
+		color: var(--muted, #666);
+	}
+
+	/* One sheet at a third of the width... */
 	.workbench {
 		padding: 1.5rem;
 		display: grid;
@@ -360,17 +512,20 @@
 		margin-top: 2rem;
 	}
 
+	/* The family wide enough to judge: a 211-pixel thumbnail shows rhythm, not
+	   typography. Panels scroll sideways rather than shrinking below legibility. */
 	.panels {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		display: flex;
 		gap: 1rem;
+		overflow-x: auto;
+		padding-bottom: 0.5rem;
 	}
 
 	.panel {
 		margin: 0;
 		border: 1px solid #c9c3b6;
 		background: #ded9cf;
-		min-width: 0;
+		flex: 0 0 420px;
 	}
 
 	.panel figcaption {
@@ -382,7 +537,7 @@
 	/* One sheet at a third of the width: the reader lays the page out at A4 and the
 	   wrapper clips the viewport, so this is a window onto the real page. */
 	.thumb {
-		height: 420px;
+		height: 594px;
 		overflow: hidden;
 		position: relative;
 	}

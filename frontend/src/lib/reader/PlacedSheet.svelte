@@ -1,4 +1,21 @@
 <script lang="ts">
+	import { page as currentPage } from '$app/state';
+
+	/**
+	 * Where a pointer's target lives, when the surface can address a page.
+	 *
+	 * The workbench addresses a sheet with `?sheet=`; a production edition has no
+	 * such route, so the pointer prints as text there rather than as a dead link.
+	 */
+	function pointerHref(target: string | undefined): string | null {
+		if (!target) return null;
+		const url = currentPage.url;
+		if (!url.searchParams.has('experiment')) return null;
+		const params = new URLSearchParams(url.searchParams.toString());
+		params.set('sheet', target);
+		return `${url.pathname}?${params.toString()}`;
+	}
+
 	/**
 	 * One frozen page, drawn where the composer put it (docs/reader-rebuild-design.md (Layout and opening),
 	 * §10). Every number comes from the edition; this component measures nothing.
@@ -443,7 +460,12 @@
 					{@const partBody = brief ? split.rest : partBlocks(item)}
 					<!-- A contract edition prints the item's own picture as the
 					     plate on part 1. A pre-contract edition keeps the old
-					     lifted cut. Body pictures print in their column. -->
+					     lifted cut. Body pictures print in their column.
+					     The body's copy of a picture is skipped only when that
+					     picture is the one drawn above it: skipping on the item's
+					     cover alone lost four pictures per edition, because a cover
+					     the contract refuses to promote (`plate === false`) is
+					     charged in the flow and never drawn as a plate. -->
 					{@const plate = plateAspect
 						? (part === 1 &&
 								columns > 1 &&
@@ -453,6 +475,16 @@
 								: null)
 						: split.plate}
 					{@const rest = plateAspect ? partBody : split.rest}
+					<!-- The body's copy of the plate is skipped on *every* part, because the
+					     plate prints once on part 1. A cover the contract refuses to promote
+					     (`display.plate === false`) is not drawn as a plate at all, so its
+					     body copy must print where the story put it: skipping on the item's
+					     cover alone lost four pictures per edition. -->
+					{@const skipCover = plateAspect
+						? item.display?.plate === false
+							? undefined
+							: item.image?.url
+						: plate?.url}
 					<!-- The composer's drawing plan: text runs, spanning figures and
 					     the inline pictures it measured (docs/page-contract.md §6).
 					     An older edition has none and prints one column flow. -->
@@ -489,7 +521,7 @@
 										{rowPx}
 										preview
 										imageAspect={plateAspect}
-										skipImageUrl={plateAspect ? item.image?.url : plate?.url}
+										skipImageUrl={skipCover}
 									/>
 								</div>
 							{:else if run.kind === 'figure'}
@@ -526,7 +558,7 @@
 								blocks={rest}
 								preview
 								imageAspect={plateAspect}
-								skipImageUrl={plateAspect ? item.image?.url : plate?.url}
+								skipImageUrl={skipCover}
 							/>
 						</div>
 					{/if}
@@ -540,6 +572,23 @@
 							style="font-size: {microPx}px;"
 						>
 							{brief.source}
+						</p>
+					{/if}
+					{#if item.display?.summary && item.display?.pointer}
+						<!-- A pointer, not a brief that stands for the story (ADR-0065,
+						     proposed). It says where the story itself starts, so a clipped
+						     excerpt cannot be mistaken for the whole of it, and the page in
+						     the workbench is one click away. -->
+						<p
+							class="font-label mt-1 tracking-[0.14em] text-(--muted) uppercase brief-pointer"
+							style="font-size: {microPx}px;"
+						>
+							Full story, page
+							{#if pointerHref(item.display.pointer)}
+								<a href={pointerHref(item.display.pointer)}>{item.display.pointer}</a>
+							{:else}
+								<span>{item.display.pointer}</span>
+							{/if}
 						</p>
 					{/if}
 				{:else}

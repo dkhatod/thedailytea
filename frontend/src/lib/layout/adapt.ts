@@ -441,8 +441,6 @@ function displayFrom(
   }
   // The block label the composer charged on the first entry of a brief block
   // (page-contract §7): the renderer draws it in the two rows above.
-  const label = text(raw.label);
-  if (label) display.label = label;
   // The composer's resolved reading unit and look (ADR-0039 §5, TASK-DK0093),
   // and the day header it charged to an agenda entry.
   const look = text(raw.look);
@@ -463,6 +461,9 @@ function displayFrom(
   }
   if (raw.truncated === true) display.truncated = true;
   if (raw.plate === false) display.plate = false;
+  // A pointer, not the story's printing (ADR-0065, proposed). Kept, not
+  // recomputed: the composer resolved the target page after the solve.
+  if (raw.summary === true) display.summary = true;
   const runs = runsFrom(raw.runs);
   if (runs) display.runs = runs;
   return Object.keys(display).length > 0 ? display : undefined;

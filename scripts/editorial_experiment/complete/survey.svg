@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" role="img" aria-labelledby="title description">
+<title id="title">An unplanned benefit</title>
+<desc id="description">A fictional council survey found that journeys through the street took forty seconds longer and the number of people stopping to talk roughly doubled.</desc>
+<rect width="600" height="900" fill="#203e3a"/>
+<path d="M42 58H558M42 842H558" stroke="#dce4c8" stroke-width="2"/>
+<text x="44" y="96" fill="#dce4c8" font-family="Arial,sans-serif" font-size="16" font-weight="700" letter-spacing="3">FROM THE FICTIONAL STORY / THE SURVEY</text>
+<circle cx="300" cy="344" r="196" fill="#e6b09a"/>
+<text x="300" y="315" text-anchor="middle" fill="#332c27" font-family="Georgia,serif" font-size="125" font-weight="700" letter-spacing="-9">40</text>
+<text x="300" y="365" text-anchor="middle" fill="#332c27" font-family="Arial,sans-serif" font-size="26" font-weight="700" letter-spacing="4">SECONDS</text>
+<text x="300" y="405" text-anchor="middle" fill="#332c27" font-family="Georgia,serif" font-size="22">longer journeys through the street</text>
+<text x="44" y="646" fill="#f2eedb" font-family="Georgia,serif" font-size="72" font-weight="700">Roughly twice</text>
+<text x="46" y="698" fill="#f2eedb" font-family="Georgia,serif" font-size="27">as many people stopped to talk.</text>
+<text x="45" y="810" fill="#dce4c8" font-family="Arial,sans-serif" font-size="15" letter-spacing="1">AN EXPERIMENTAL GRAPHIC · NOT SOURCE ART</text>
+</svg>

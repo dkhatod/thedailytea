@@ -20,12 +20,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.composition.measure import ROLES, BlockItem, Measurer
+from app.composition.measure import ROLES, BlockItem, Measurer, Role
 from app.composition.sheet import PageGeometry
 from app.composition.typography import TypeSpec
 
 from .model import Item, Scenario
-from .results import ExperimentResult
+from .results import ExperimentResult, Segment, page_ref
 
 _NAMESPACE = uuid.UUID("6f9619ff-8b86-d011-b42d-00c04fc964ff")
 
@@ -60,12 +60,27 @@ def page_fill(
         for page, bottom in used.items()
         if page != last and bottom < rows_per_page - strip_rows
     ]
+    # A placement can be taller than the sheet it sits on. The production solver
+    # refuses such a plan (`page_check.grid_rows`), but an experiment that measures
+    # with a different model than it draws with can still emit one, and the reader
+    # then paints past the foot of the page. Reporting it as fill (a negative
+    # blank) hid it: one page in a 24-page control run printed 46 rows of a
+    # 39-row page and nothing but the browser said so.
+    over: dict[str, int] = {}
+    for entry in document["items"]:
+        bottom = int(entry["row"]) + int(entry["row_span"])
+        if bottom > rows_per_page:
+            over[str(entry["page"])] = max(over.get(str(entry["page"]), 0), bottom)
     return {
         "rows_per_page": rows_per_page,
         "pages": len(used),
         "short": sorted(short, key=lambda item: item["blank"], reverse=True),
         "blank_rows": sum(max(0, rows_per_page - bottom) for bottom in used.values()),
         "wasted_outside_last": sum(item["blank"] for item in short),
+        "over": [
+            {"page": page, "bottom": bottom, "excess": bottom - rows_per_page}
+            for page, bottom in sorted(over.items())
+        ],
     }
 
 
@@ -81,17 +96,75 @@ def page_rows() -> int:
     return geometry.rows_per_page(TypeSpec().leading_px)
 
 
-def _block_item(scenario: Scenario, item: Item) -> BlockItem:
+def _block_item(scenario: Scenario, item: Item, *, plate: bool = True) -> BlockItem:
+    """The unit as the plan measured it.
+
+    A page whose plan dropped the promoted plate must be *measured* and *drawn*
+    without it. The version id names the treatment because the measurer caches
+    rows by it: a no-plate measurement sharing an id with the plate one would
+    draw the plate's rows on a page that has no plate (581,396 paginations taught
+    me to look at the id before the arithmetic).
+    """
     return BlockItem(
-        item_version_id=uuid.uuid5(_NAMESPACE, f"{scenario.name}:{item.id}"),
+        item_version_id=uuid.uuid5(
+            _NAMESPACE, f"{scenario.name}:{item.id}:{'plate' if plate else 'text'}"
+        ),
         text="\n\n".join(str(block.get("text", "")) for block in item.body),
         blocks=tuple(dict(block) for block in item.body),
         title=item.title,
         summary=item.deck,
         byline=item.byline,
         source=item.source,
-        image_url=item.image,
+        image_url=item.image if plate else None,
     )
+
+
+def _derived_plan(
+    measurer: Measurer,
+    block_item: BlockItem,
+    segment: Segment,
+    span: int,
+    role: Role,
+    plated: bool,
+) -> dict[str, Any]:
+    """The drawing the emitter computes for an experiment that names none.
+
+    Kept beside `edition_document` because it is *its* answer, not the
+    experiment's: the plate decision, the model that charged the rows, and the
+    runs the reader follows.
+    """
+    display: dict[str, Any] = {
+        "unit": segment.role,
+        "look": "brief" if _brief(segment) else "story",
+        # What the reader draws, not how the page was measured: a continuation
+        # never draws the plate, and a cover the contract refuses to promote never
+        # draws one either.
+        "plate": (
+            segment.plate
+            if segment.plate is not None
+            else measurer.plate(block_item, span, role)
+        ),
+        # The model that charged this placement's rows. Two placements on one page
+        # may disagree: an unplated continuation and a plated opening. Exposed so
+        # the review instrument can compare plan, emission and reader per
+        # placement instead of per page.
+        "plate_model": plated,
+        # The drawing plan. Without it the reader re-breaks the text itself and
+        # clips the placement, so the page looks like it fits while hiding the end
+        # of the story.
+        "runs": measurer.runs(block_item, segment.block_start, segment.block_end, span, role),
+    }
+    # A brief prints the headline and body the composer clipped, never the full
+    # text: the contract charges two lines and the rail draws two.
+    display.update(measurer.display(block_item, role, span))
+    if segment.summary:
+        # A pointer is allowed to clip (ADR-0065, proposed): the story it names
+        # prints in full on a later page. The pointer names that page so the
+        # excerpt is identifiable and can be followed.
+        display["summary"] = True
+        if segment.pointer:
+            display["pointer"] = segment.pointer
+    return display
 
 
 def edition_document(
@@ -135,8 +208,20 @@ def edition_document(
         row = 0
         for segment in page.segments:
             item = scenario.item(segment.item_id)
-            block_item = _block_item(scenario, item)
+            # Two questions, and conflating them cost a page thirteen rows. *Which
+            # model measured this page* is the page's answer and applies to every
+            # segment on it, continuations included: their rows were charged by the
+            # same model, so measuring them the other way draws a taller page than
+            # the plan reserved. *Does this placement draw a plate* is the
+            # segment's answer, and a continuation never does.
+            plated = True if segment.plate_model is None else segment.plate_model
+            block_item = _block_item(scenario, item, plate=plated)
             placed = segment.rect
+            # An experiment that already has a drawing plan keeps it. The
+            # production control reads the solver's measured placement; measuring it
+            # again here gave one placement 46 rows on a 39-row page and painted
+            # past the foot of the sheet, because the two used different models.
+            own = segment.display if segment.display and "runs" in segment.display else None
             # A shaped page names the region; a run does not. Either way the
             # measured height is what prints, so a region the experiment sized
             # too small overflows in the reader instead of being tidied away.
@@ -146,28 +231,26 @@ def edition_document(
                 else (segment.span if segment.layout == "support-brief" else SECTION_SPAN)
             )
             charged = measurer.rows(block_item, span, _role_for(segment.role))
-            height = charged_height(
-                block_item.blocks,
-                charged,
-                segment.block_start,
-                segment.block_end,
-                clearance=True,
+            height = (
+                placed.rows
+                if own is not None and placed is not None
+                else charged_height(
+                    block_item.blocks,
+                    charged,
+                    segment.block_start,
+                    segment.block_end,
+                    clearance=True,
+                )
             )
             role = _role_for(segment.role)
-            display: dict[str, Any] = {
-                "unit": segment.role,
-                "look": "brief" if _brief(segment) else "story",
-                "plate": measurer.plate(block_item, span, role),
-                # The drawing plan. Without it the reader re-breaks the text
-                # itself and clips the placement, so the page looks like it fits
-                # while hiding the end of the story.
-                "runs": measurer.runs(
-                    block_item, segment.block_start, segment.block_end, span, role
-                ),
-            }
-            # A brief prints the headline and body the composer clipped, never the
-            # full text: the contract charges two lines and the rail draws two.
-            display.update(measurer.display(block_item, role, span))
+            if own is not None:
+                # Publish the experiment's own plan. One placement, one drawing:
+                # a second opinion here is a page nobody printed.
+                display: dict[str, Any] = dict(own)
+            else:
+                display = {}
+            if own is None:
+                display.update(_derived_plan(measurer, block_item, segment, span, role, plated))
             section_key = section_of.get(item.id, scenario.sections[0].key)
             positions[section_key] = positions.get(section_key, 0) + 1
             entries.append(
@@ -192,7 +275,7 @@ def edition_document(
                     "reasons": [],
                     "section_key": section_key,
                     "position": positions[section_key],
-                    "page": _page_ref(page.number, page.section),
+                    "page": page_ref(page.number),
                     "row": placed.row if placed else min(row, capacity - 1),
                     "col": placed.col if placed else 0,
                     "col_span": span,
@@ -227,6 +310,7 @@ def edition_document(
             "label": result.label,
             "caveat": result.caveat,
             "decisions": list(result.decisions),
+            "metrics": result.metrics,
             "warnings": list(result.warnings),
             "omissions": [
                 {
@@ -297,13 +381,6 @@ def _brief(segment: Any) -> bool:
     return segment.layout == "support-brief" or segment.role in {"support", "brief", "rail"}
 
 
-def _page_ref(number: int, section: str) -> str:
-    """A stable page label. The reader groups pages by this string."""
-    letter = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    index = max(0, number - 1)
-    return f"{letter[index // 26 % 26]}{index + 1}"
-
-
 def write_run(
     out: Path,
     scenario: Scenario,
@@ -338,6 +415,7 @@ def write_run(
                 "placements": len(document["items"]),
                 "problems": problems.get(name, []),
                 "decisions": list(result.decisions),
+                "metrics": result.metrics,
                 "warnings": list(result.warnings),
                 "edition": f"editions/{name}.edition.json",
                 "family": (families or {}).get(name, ""),

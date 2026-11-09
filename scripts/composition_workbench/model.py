@@ -40,6 +40,8 @@ class Item:
     image_width: int | None = None
     image_height: int | None = None
     kind: str = "article"
+    duration_s: int | None = None
+    """A video or audio item's length in seconds. A panel tile prints it."""
 
     @property
     def word_count(self) -> int:
@@ -136,6 +138,7 @@ def _block(raw: Any, where: str) -> dict[str, Any]:
             "alt": str(raw.get("alt") or ""),
             "width": _int_or_none(raw.get("width"), where),
             "height": _int_or_none(raw.get("height"), where),
+            "caption": str(raw.get("caption") or ""),
         }
     block: dict[str, Any] = {"kind": kind, "text": _text(raw.get("text"), where)}
     if kind == "heading":
@@ -168,6 +171,7 @@ def _item(raw: Any, where: str) -> Item:
         image_width=image_width,
         image_height=image_height,
         kind=str(raw.get("kind") or "article"),
+        duration_s=_int_or_none(raw.get("duration_s"), where),
     )
 
 
@@ -240,8 +244,15 @@ def scenario_from_dict(raw: Any, *, origin: str) -> Scenario:
 
 
 def load_scenario(path: Path) -> Scenario:
-    origin = "private" if "private" in path.name else "synthetic"
-    return scenario_from_dict(json.loads(path.read_text()), origin=origin)
+    """Read a scenario file, keeping the origin it declares.
+
+    A frozen file can be named anything, so a private run must not depend on the
+    word "private" surviving in its path: the file says what it is. Older files
+    (and the shipped scenarios) declare nothing, and the name is the fallback.
+    """
+    raw = json.loads(path.read_text())
+    origin = str(raw.get("origin") or ("private" if "private" in path.name else "synthetic"))
+    return scenario_from_dict(raw, origin=origin)
 
 
 def scenario_from_private_snapshot(path: Path, group_size: int = 4) -> Scenario:

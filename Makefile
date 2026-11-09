@@ -42,6 +42,10 @@ verify-fast:
 	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**' --project-excludes 'scripts/composition_workbench/**'
 	uv run lint-imports
 	uv run pytest backend/tests harness/tests -x -q -m "not slow"
+# The composition workbench: a plan that agrees with itself is not evidence, so its
+# round-trip check (every block of every printed item appears in the drawn page)
+# runs on every gate, not on request.
+	uv run pytest scripts/composition_workbench/tests -q
 	cd frontend && npm run check
 
 verify-full: verify-fast
