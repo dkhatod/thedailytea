@@ -4,7 +4,7 @@ title: "sources: YouTube channels, videos and playlists"
 owner: "Andy Chang"
 branch: "feat/youtube-sources"
 base: "25eec55e3a0c194a079d25c2412917aa892ceffb"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-09"
@@ -154,7 +154,7 @@ What the paper prints is not part of this task.
 - **Current state:** ready for review. Nothing is committed; the owner commits and pushes.
 - **Next action:** The owner reviews and opens the PR. Optionally, create a
   YouTube Data API key and verify the API path live. Dhruv reviews ADR-0046.
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/new/feat/youtube-sources
 - **Merge commit:**
 
 ## Verification
