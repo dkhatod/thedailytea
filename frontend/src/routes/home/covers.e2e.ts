@@ -252,13 +252,7 @@ test("primary navigation opens sources", async ({ page }) => {
   const brand = page.getByRole("banner").getByRole("link", { name: "The Daily Tea" });
   expect(await brand.evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Playfair Display");
   const nav = page.getByRole("navigation", { name: "Primary", exact: true });
-  await expect(nav.getByRole("link")).toHaveText([
-    "Home",
-    "My Sources",
-    "Recipes",
-    "Archive",
-    "Profile",
-  ]);
+  await expect(nav.getByRole("link")).toHaveText(["Home", "My Sources", "Archive", "Profile"]);
   await expect(page.getByRole("banner").getByRole("link", { name: "Open local weather settings" })).toHaveCount(0);
   await expect(page.locator('.newsstand').getByRole('link', { name: 'Paper settings', exact: true })).toHaveCount(0);
   await expect(page.getByText('Make time for a little tea.', { exact: true })).toHaveCount(0);

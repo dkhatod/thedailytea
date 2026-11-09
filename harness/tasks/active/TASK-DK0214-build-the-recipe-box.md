@@ -100,6 +100,9 @@ flow.
   the same guarded scrape path, shows a field-found map and clipping preview,
   and is rate-limited per user. Tested with Hacker News on desktop and mobile,
   including the no-item state.
+- 2026-11-09: Owner chose Sources-only placement. Removed the fifth primary-nav
+  item; the recipe box stays in the Sources header and the Web recipe card in
+  Add a source.
 
 ## Recall
 ### 2026-11-09T20:52:31+00:00 api: INBOX, INBOX, INBOX, INBOX, INBOX
