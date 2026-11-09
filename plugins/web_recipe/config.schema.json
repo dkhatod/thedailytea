@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["url", "items", "fields"],
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "The page that holds the listing."
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["http", "render"],
+      "default": "http",
+      "description": "Plain HTTP, or the stealth renderer for a walled page."
+    },
+    "items": {
+      "type": "string",
+      "minLength": 1,
+      "description": "CSS selector for one item container."
+    },
+    "fields": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["selector"],
+        "properties": {
+          "selector": { "type": "string", "minLength": 1 },
+          "attr": { "type": "string", "minLength": 1 },
+          "html": { "type": "boolean", "default": false },
+          "required": { "type": "boolean", "default": true }
+        }
+      },
+      "description": "title and url are required; body, summary, author, image, published_at and external_id are optional."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "default": 50
+    }
+  }
+}

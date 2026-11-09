@@ -46,8 +46,13 @@ items or a typed failure. `ctx` provides:
   and keep it out of hot paths. The host gives it the plugin's `timeout_s`
   as the budget; the entry-point SSRF guard is the caller's URL only, not
   every redirect.
+- `ctx.scrape(recipe)`: the host-owned selector resolver (ADR-0069). It
+  fetches through `ctx.http` or `ctx.render`, then returns
+  `ScrapedPage {url, status, items}`. Recipes and plugins never import
+  Scrapling.
 - `ctx.state`: a small per-source value persisted between runs (ETag, cursor,
-  last-seen ID), so fetches are incremental.
+  last-seen ID), so fetches are incremental. The host reads it from
+  `source_state.state` and writes it back after the fetch.
 - `ctx.log` and `ctx.now`.
 
 Plugins have **no database access**.
@@ -70,6 +75,12 @@ Plugins import the SDK, never each other, so code two plugins need lives here
   secret), paid posts they subscribe to come in full from
   `/api/v1/posts/<slug>`; a refused login fails the run as `auth_required`
   (docs/adr/0044).
+- `web_recipe` — a declarative web adapter (ADR-0069). Its config is a JSON
+  recipe: `url`, `mode` (`http` or `render`), `items`, `fields` and `limit`.
+  `title` and `url` are required fields; `body`, `summary`, `author`, `image`,
+  `published_at` and `external_id` are optional. The host resolves the
+  selectors and the plugin maps the fields to `article@1`. Users can add this
+  source without installing code.
 
 ## 3. Items
 
@@ -233,4 +244,5 @@ in-process. This is accepted for trusted plugins.
 
 The `fetch()` contract does not assume trust. Moving plugins into subprocesses
 or a sandbox later does not change the contract. **End users never install
-code.**
+code.** They install recipes: a URL plus selectors, executed by the host
+(ADR-0069). A code plugin is an operator decision; a recipe is a user decision.

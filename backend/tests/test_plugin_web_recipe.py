@@ -3,25 +3,38 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
-from plugins.web_recipe.web_recipe import fetch
+import pytest
 
+from app.plugins.host import PluginHost
 from app.plugins.recipe import recipe_from_config
 from app.plugins.sdk import ScrapedItem, ScrapedPage, TypedFailure
 
-CONFIG = {
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+FIELDS: dict[str, dict[str, object]] = {
+    "title": {"selector": "h2"},
+    "url": {"selector": "a", "attr": "href"},
+    "body": {"selector": ".body", "html": True},
+    "summary": {"selector": ".summary"},
+    "author": {"selector": ".byline"},
+    "published_at": {"selector": "time", "attr": "datetime"},
+    "image": {"selector": "img", "attr": "src"},
+}
+
+CONFIG: dict[str, object] = {
     "url": "https://example.com/list",
     "items": "article",
-    "fields": {
-        "title": {"selector": "h2"},
-        "url": {"selector": "a", "attr": "href"},
-        "body": {"selector": ".body"},
-        "summary": {"selector": ".summary"},
-        "author": {"selector": ".byline"},
-        "published_at": {"selector": "time", "attr": "datetime"},
-        "image": {"selector": "img", "attr": "src"},
-    },
+    "fields": FIELDS,
 }
+
+
+@pytest.fixture(scope="module")
+def web_recipe():
+    loaded, skipped = PluginHost(REPO_ROOT / "plugins").discover()
+    assert skipped == []
+    return next(plugin for plugin in loaded if plugin.manifest.id == "web_recipe")
 
 
 @dataclass
@@ -32,7 +45,7 @@ class FakeCtx:
         return self.page
 
 
-async def test_recipe_becomes_an_article_with_a_converted_body() -> None:
+async def test_recipe_becomes_an_article_with_a_converted_body(web_recipe) -> None:
     page = ScrapedPage(
         url="https://example.com/list",
         status=200,
@@ -50,7 +63,7 @@ async def test_recipe_becomes_an_article_with_a_converted_body() -> None:
             ),
         ),
     )
-    items = await fetch(FakeCtx(page), CONFIG)
+    items = await web_recipe.module.fetch(FakeCtx(page), CONFIG)
     assert len(items) == 1
     item = items[0]
     assert item["type"] == "article"
@@ -64,29 +77,32 @@ async def test_recipe_becomes_an_article_with_a_converted_body() -> None:
     assert item["payload"]["image"] == {"url": "https://example.com/cover.png"}
 
 
-async def test_a_recipe_can_use_an_explicit_external_id() -> None:
+async def test_a_recipe_can_use_an_explicit_external_id(web_recipe) -> None:
     config = {
         **CONFIG,
-        "fields": {**CONFIG["fields"], "external_id": {"selector": "[data-id]", "attr": "data-id"}},
+        "fields": {**FIELDS, "external_id": {"selector": "[data-id]", "attr": "data-id"}},
     }
     page = ScrapedPage(
         url="https://example.com/list",
         status=200,
         items=(ScrapedItem(fields={"title": "T", "url": "/t", "external_id": "stable-1"}),),
     )
-    items = await fetch(FakeCtx(page), config)
+    items = await web_recipe.module.fetch(FakeCtx(page), config)
     assert items[0]["external_id"] == "stable-1"
 
 
 def test_recipe_rejects_an_unknown_field() -> None:
-    bad = {**CONFIG, "fields": {**CONFIG["fields"], "price": {"selector": ".price"}}}
+    bad: dict[str, object] = {
+        **CONFIG,
+        "fields": {**FIELDS, "price": {"selector": ".price"}},
+    }
     result = recipe_from_config(bad)
     assert isinstance(result, TypedFailure)
     assert result.kind == "schema_violation"
 
 
 def test_recipe_requires_title_and_url() -> None:
-    bad = {**CONFIG, "fields": {"summary": {"selector": ".summary"}}}
+    bad: dict[str, object] = {**CONFIG, "fields": {"summary": {"selector": ".summary"}}}
     result = recipe_from_config(bad)
     assert isinstance(result, TypedFailure)
     assert "title" in result.detail and "url" in result.detail

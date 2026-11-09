@@ -32,7 +32,9 @@ import httpx
 # `feedparse.with_body_html` (rebuild an item from a fuller copy, docs/adr/0044).
 # 1.4.0: the `refused` kind (a host that answered and refused, docs/adr/0061),
 # additively: it is one more value in the closed set, not a new member.
-SDK_VERSION = "1.4.0"
+# 1.5.0: `scrape` joined `FetchContext`, with the typed recipe page. The host
+# owns the scraper; recipes and plugins never import Scrapling (ADR-0069).
+SDK_VERSION = "1.5.0"
 
 # §6: the closed set of typed errors every ingest records.
 FailureKind = Literal[
@@ -115,6 +117,61 @@ class RenderedPage:
     status: int
 
 
+@dataclass(frozen=True)
+class ScrapeField:
+    """One field in a declarative scrape recipe.
+
+    `selector` is CSS. `attr` is shorthand for `::attr(name)`; leave it out to
+    take the node's text, or use a Scrapling pseudo-element in `selector`.
+    `required` false means a missing field is an empty string, not a dropped
+    item.
+    """
+
+    selector: str
+    attr: str | None = None
+    html: bool = False
+    required: bool = True
+
+    def css(self) -> str:
+        value = self.selector.strip()
+        if self.attr and "::" not in value:
+            return f"{value}::attr({self.attr})"
+        if not self.html and "::" not in value:
+            return f"{value}::text"
+        return value
+
+
+@dataclass(frozen=True)
+class ScrapeRecipe:
+    """A URL plus the selectors that turn its listing into fields (ADR-0069).
+
+    The host resolves it. `mode` chooses the guarded HTTP client or the stealth
+    render capability; it never gives a recipe its own network policy.
+    """
+
+    url: str
+    items: str
+    fields: Mapping[str, ScrapeField]
+    mode: Literal["http", "render"] = "http"
+    limit: int = 50
+
+
+@dataclass(frozen=True)
+class ScrapedItem:
+    """The fields one item selector matched. Values are text or HTML."""
+
+    fields: Mapping[str, str]
+
+
+@dataclass(frozen=True)
+class ScrapedPage:
+    """A resolved recipe, before the plugin turns it into item envelopes."""
+
+    url: str
+    status: int
+    items: tuple[ScrapedItem, ...]
+
+
 class FetchContext(Protocol):
     """What a plugin sees at fetch time (§2). No database access.
 
@@ -124,7 +181,8 @@ class FetchContext(Protocol):
 
     http: httpx.AsyncClient  # the shared fetch layer; the only route to the network
     render: Callable[[str], Awaitable[RenderedPage]]  # stealth render; worker-only (ADR-0036)
-    state: Mapping[str, object]  # per-source values persisted between runs (ETag, cursor)
+    scrape: Callable[[ScrapeRecipe], Awaitable[ScrapedPage]]  # host-owned selectors (ADR-0069)
+    state: dict[str, object]  # per-source values persisted between runs (ETag, cursor)
     log: Callable[..., None]  # (level, message, ...) — structured, host-side
     now: Callable[[], datetime]  # injectable clock
 

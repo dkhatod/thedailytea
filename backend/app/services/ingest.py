@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import json
 import logging
 import time
 import uuid
@@ -29,8 +30,9 @@ from app.composition.versions import content_hash, should_insert_version
 from app.core.source_secrets import SecretsUnreadableError, decrypt_secrets
 from app.core.sources.canonical import CANONICAL_URL_VERSION, canonical_url
 from app.fetch.render import RenderError
+from app.fetch.scrape import ScrapeError, ScrapeService
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import RenderedPage, TypedFailure
+from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailure
 from app.repositories.pool import PoolRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
@@ -79,7 +81,8 @@ class HostContext:
 
     http: httpx.AsyncClient
     render: Callable[[str], Awaitable[RenderedPage]] | None = None
-    state: Mapping[str, object] = field(default_factory=dict)
+    scrape: Callable[[ScrapeRecipe], Awaitable[ScrapedPage]] | None = None
+    state: dict[str, object] = field(default_factory=dict)
     log: Callable[..., None] = _no_log
     now: Callable[[], dt.datetime] = utcnow
 
@@ -127,7 +130,7 @@ async def _call_plugin(
         return TypedFailure("timeout", "fetch timed out")
     except httpx.TransportError as exc:
         return TypedFailure("unreachable", type(exc).__name__)
-    except RenderError as exc:  # a walled render fails this source only (§6)
+    except (RenderError, ScrapeError) as exc:  # a fetch capability fails this source only (§6)
         return TypedFailure(exc.kind, exc.detail)
     except Exception as exc:  # fail small: a plugin crash is a typed failure
         return TypedFailure("plugin_crash", type(exc).__name__)
@@ -164,6 +167,25 @@ async def _no_render(url: str) -> RenderedPage:
     raise RenderError("unreachable", "render capability unavailable in this process")
 
 
+def _declared(raw: dict[str, Any], produces: set[str]) -> bool:
+    """Whether the item is one of the manifest's declared `type@version` pairs."""
+    return f"{raw.get('type')}@{raw.get('schema_version')}" in produces
+
+
+async def _save_plugin_state(
+    sources: SourceRepository, source_id: uuid.UUID, state: dict[str, object]
+) -> None:
+    """Persist plugin state, but never fail a run because a plugin put a
+    non-JSON value in it. The state is advisory; the item store is not.
+    """
+    try:
+        json.dumps(state)
+    except (TypeError, ValueError):
+        logger.warning("plugin state for source=%s is not JSON-serialisable", source_id)
+        return
+    await sources.set_plugin_state(source_id, state)
+
+
 async def run_ingest(
     session: AsyncSession,
     *,
@@ -184,6 +206,8 @@ async def run_ingest(
     sources = SourceRepository(session, user_id=user_id)
     pool = PoolRepository(session, user_id=user_id)
     source = await sources.get(source_id)
+    plugin_state = await sources.get_plugin_state(source_id)
+    scraper = ScrapeService(http=http, render=render)
 
     # A disabled or archived source is a user choice, not a failure: no run
     # row, no health change, nothing fetched.
@@ -202,16 +226,16 @@ async def run_ingest(
     elif isinstance(config, TypedFailure):
         outcome = config
     else:
-        outcome = await _call_plugin(
-            plugin,
-            HostContext(
-                http=http,
-                render=render or _no_render,
-                log=_plugin_log(source_id, source.plugin_id),
-                now=now,
-            ),
-            config,
+        context = HostContext(
+            http=http,
+            render=render or _no_render,
+            scrape=scraper.scrape,
+            state=dict(plugin_state),
+            log=_plugin_log(source_id, source.plugin_id),
+            now=now,
         )
+        outcome = await _call_plugin(plugin, context, config)
+        await _save_plugin_state(sources, source_id, context.state)
 
     seen = new = invalid = 0
     error_code: str | None = None
@@ -227,9 +251,10 @@ async def run_ingest(
         # dedupe, version diff) are unchanged.
         rows: list[dict[str, Any]] = []
         external_ids: set[str] = set()
+        declared = set(plugin.manifest.produces) if plugin is not None else set()
         for raw in outcome:
             seen += 1
-            if not _valid(raw):
+            if not _valid(raw) or not _declared(raw, declared):
                 invalid += 1
                 continue
             external_id = raw["external_id"].strip()
