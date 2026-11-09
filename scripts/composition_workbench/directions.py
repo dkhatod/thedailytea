@@ -161,10 +161,14 @@ def grid(picked: dict[str, Item]) -> Screens:
         )
 
     opening = sheet(
+        '<p class="g-dept"><span>01</span><span>Reading</span></p>'
         f'<h1 class="g-title">{_esc(long.title)}</h1>'
         f'<p class="g-stand">{_esc(long.deck or "")}</p>'
         '<div class="g-cols three">'
-        + "".join(para(text) for text in _paragraphs(long, 3))
+        + "".join(
+            f'<p class="{"drop" if index == 0 else ""}">{_esc(text)}</p>'
+            for index, text in enumerate(_paragraphs(long, 4))
+        )
         + "</div>"
         '<figure class="g-plate"><img src="'
         + _esc((_images(long) or [""])[0])
@@ -179,10 +183,12 @@ def grid(picked: dict[str, Item]) -> Screens:
         running="The Daily Tea · one story, set in three columns",
     )
     continuation = sheet(
-        '<h2 class="g-run">Continued</h2>'
+        '<p class="g-dept"><span>02</span><span>Reading</span></p>'
+        '<h2 class="g-run">Continued from 01</h2>'
         '<div class="g-cols three">'
-        + "".join(para(text) for text in _paragraphs(long, 9, offset=5))
-        + "</div>",
+        + "".join(para(text) for text in _paragraphs(long, 12, offset=5))
+        + "</div>"
+        '<p class="g-jump">Turn to 03 · the rail and the pictures</p>',
         folio="02",
         label="Continuation",
         running="The same story · column flow only",
@@ -207,7 +213,7 @@ def grid(picked: dict[str, Item]) -> Screens:
         )
         + "</div>"
         '<div class="g-cols two">'
-        + "".join(para(text) for text in _paragraphs(rich, 4))
+        + "".join(para(text) for text in _paragraphs(rich, 8))
         + "</div>",
         folio="04",
         label="Image-led",
@@ -268,7 +274,7 @@ def pageone(picked: dict[str, Item]) -> Screens:
         f'<p class="p-stand">{_esc(sparse.deck or "")}</p>'
         '<div class="p-body one">'
         + first_para(_paragraphs(sparse, 1)[0] if _paragraphs(sparse, 1) else "")
-        + "".join(f"<p>{_esc(text)}</p>" for text in _paragraphs(sparse, 5, offset=1))
+        + "".join(f"<p>{_esc(text)}</p>" for text in _paragraphs(sparse, 8, offset=1))
         + "</div>",
         label="Sparse, text only",
         folio="iii",
@@ -281,7 +287,7 @@ def pageone(picked: dict[str, Item]) -> Screens:
         f'<h1 class="p-cover small">{_esc(rich.title)}</h1>'
         '<div class="p-body two">'
         + first_para(_paragraphs(rich, 1)[0] if _paragraphs(rich, 1) else "")
-        + "".join(f"<p>{_esc(text)}</p>" for text in _paragraphs(rich, 4, offset=1))
+        + "".join(f"<p>{_esc(text)}</p>" for text in _paragraphs(rich, 8, offset=1))
         + "</div>",
         label="Image-led",
         folio="iv",
@@ -350,16 +356,25 @@ def bulletin(picked: dict[str, Item]) -> Screens:
         folio="03",
         strip="Bulletin · two",
     )
+    media = _images(rich)[:3]
     rich_sheet = sheet(
+        '<div class="b-panel"><p class="b-label">Watch · 3 items</p>'
+        '<div class="b-tiles">'
+        + "".join(
+            f'<figure><img src="{_esc(url)}" alt="">'
+            f"<figcaption>0:{30 + index * 7}</figcaption></figure>"
+            for index, url in enumerate(media)
+        )
+        + "</div></div>"
         f'<h1 class="b-title small">{_esc(rich.title)}</h1>'
         '<div class="b-grid">'
         + "".join(
-            f'<figure><img src="{_esc(url)}" alt=""><figcaption>plate</figcaption></figure>'
-            for url in _images(rich)[:3]
+            f'<figure><img src="{_esc(url)}" alt=""></figure>'
+            for url in _images(rich)[3:5]
         )
         + "</div>"
         '<div class="b-cols two">'
-        + "".join(para(text) for text in _paragraphs(rich, 3))
+        + "".join(para(text) for text in _paragraphs(rich, 7))
         + "</div>",
         label="Image-led",
         folio="04",
@@ -373,6 +388,11 @@ DIRECTIONS = {
     "pageone": ("Page One", "A magazine: 96 px serif over a bleed, drop cap, pull quote.", pageone),
     "bulletin": ("Bulletin", "A zine: monospace, black bars, boxes, dot leaders.", bulletin),
 }
+
+#: The face the composer has measured. A look varies size, leading, measure and colour
+#: inside ADR-0066's ranges, but body copy stays in a measured face or the rows stop
+#: meaning what the plan reserved (docs/paper-page-design.md, rule 2).
+MEASURED = '"source-serif-4", "Iowan Old Style", Georgia, serif'
 
 BASE_CSS = """
 * { box-sizing: border-box; }
@@ -409,11 +429,19 @@ GRID_CSS = """
 .g-cols { display:grid; gap:16px; margin-top:16px; }
 .g-cols.three { grid-template-columns: repeat(3, 1fr); }
 .g-cols.two { grid-template-columns: repeat(2, 1fr); }
-.g-cols p { font-size:9.6px; line-height:1.62; text-align:left; color:#1b1b1b; }
+.g-cols p { font-family: "source-serif-4", "Iowan Old Style", Georgia, serif;
+            font-size:10.2px; line-height:1.6; text-align:left; color:#1b1b1b; }
 .g-plate { margin:18px 0 4px; }
 .g-plate img { width:100%; height:250px; object-fit:cover; display:block; }
 .g-plate figcaption { font-size:8px; letter-spacing:.1em; text-transform:uppercase;
                       margin-top:5px; color:#444; }
+.g-dept { display:flex; justify-content:space-between; font-size:8px; letter-spacing:.22em;
+          text-transform:uppercase; border-bottom:1px solid #111; padding-bottom:4px;
+          margin-bottom:10px; }
+.g-cols p.drop::first-letter { float:left; font-size:34px; line-height:.8;
+                               padding-right:5px; font-weight:700; }
+.g-jump { position:absolute; right:34px; bottom:54px; font-size:8px; letter-spacing:.2em;
+          text-transform:uppercase; color:#333; }
 .g-run { font-size:9px; letter-spacing:.22em; text-transform:uppercase;
          border-top:2px solid #111; padding-top:5px; margin-bottom:4px; }
 .g-note { position:absolute; right:34px; bottom:70px; width:150px; border-top:3px solid #111;
@@ -445,7 +473,8 @@ PAGEONE_CSS = """
 .p-body { column-gap:24px; }
 .p-body.two { column-count:2; }
 .p-body.one { column-count:1; max-width:58ch; }
-.p-body p { font-size:11.4px; line-height:1.56; text-align:justify; margin-bottom:9px; }
+.p-body p { font-family: "source-serif-4", "Iowan Old Style", Georgia, serif;
+            font-size:11.4px; line-height:1.56; text-align:justify; margin-bottom:9px; }
 .p-body p.drop::first-letter { float:left; font-size:46px; line-height:.78; padding-right:6px;
                                font-weight:700; }
 .p-quote { font-size:25px; line-height:1.22; text-align:center; font-style:italic;
@@ -477,7 +506,8 @@ BULLETIN_CSS = """
 .b-leader span:last-child { color:#b4471f; }
 .b-cols { column-gap:20px; }
 .b-cols.two { column-count:2; }
-.b-cols p { font-size:9.2px; line-height:1.7; text-align:left; margin-bottom:8px; }
+.b-cols p { font-family: "source-serif-4", "Iowan Old Style", Georgia, serif;
+            font-size:10px; line-height:1.62; text-align:left; margin-bottom:8px; }
 .b-slab { margin:14px 0 0; }
 .b-slab img { width:100%; height:230px; object-fit:cover; display:block;
               filter: grayscale(1) contrast(1.1); }
@@ -487,6 +517,11 @@ BULLETIN_CSS = """
 .b-grid img { width:100%; height:210px; object-fit:cover; display:block; filter:grayscale(1); }
 .b-grid figcaption { font-size:8px; letter-spacing:.2em; text-transform:uppercase;
                      padding-top:3px; }
+.b-panel { border:2px solid #101010; padding:9px 10px; margin:10px 0 14px; }
+.b-tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+.b-tiles figure { margin:0; }
+.b-tiles img { width:100%; height:120px; object-fit:cover; display:block; filter:grayscale(1); }
+.b-tiles figcaption { font-size:8px; letter-spacing:.16em; }
 """
 
 CSS = BASE_CSS + GRID_CSS + PAGEONE_CSS + BULLETIN_CSS
