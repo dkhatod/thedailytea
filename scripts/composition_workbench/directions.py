@@ -114,21 +114,25 @@ def _caption(item: Item, index: int = 0) -> str:
     that the source never made.
     """
     images = [block for block in item.body if block.get("kind") == "image"]
+    title = str(item.title or "").strip()
     if index < len(images):
-        block = images[index]
-        for key in ("caption", "alt", "title"):
-            value = str(block.get(key) or "").strip()
-            if value:
-                return value
+        value = str(images[index].get("caption") or "").strip()
+        # A source caption that merely repeats the story's title is not a caption: it is
+        # the title, copied onto the picture. Printing it would invent a relationship.
+        if value and value != title:
+            return value
     return f"Plate {index + 1}"
 
 
 def _alt(item: Item, index: int = 0) -> str:
     """The picture's own alt text, or a neutral label. Never empty on a content picture."""
     images = [block for block in item.body if block.get("kind") == "image"]
+    title = str(item.title or "").strip()
     if index < len(images):
         value = str(images[index].get("alt") or "").strip()
-        if value:
+        # The corpus fills alt with the story title. That describes the story, not the
+        # picture, so it is not usable as alt text.
+        if value and value != title:
             return value
     return f"Source image {index + 1}"
 

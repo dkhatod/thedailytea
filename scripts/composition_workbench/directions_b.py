@@ -35,6 +35,7 @@ from composition_workbench.directions import (
     Item,
     Scenario,
     _alt,
+    _caption,
     _card,
     _esc,
     _excerpt,
@@ -117,7 +118,7 @@ def longlook(picked: dict[str, Item]) -> Screens:
         '<figure class="ll-figure"><img src="'
         + _esc(_images(rich)[0] if _images(rich) else "")
         + f'" alt="{_esc(_alt(rich))}"><figcaption>'
-        + _esc((_headings(rich) or ["Plate"])[0])
+        + _esc(_caption(rich))
         + '</figcaption></figure>'
         f'<div class="ll-measure">{body(_paragraphs(rich, 2))}</div>'
         f'<p class="ll-close">&#9632; {_esc(_excerpt(rich, 2))}</p>',

@@ -81,7 +81,7 @@ const { result } = await send(
   {
     expression: `JSON.stringify([...document.querySelectorAll(".sheet")].map((sheet) => {
       const box = sheet.getBoundingClientRect();
-      const section = sheet.closest(".direction");
+      const section = sheet.closest(".direction, .dir");
       const items = [];
       for (const el of sheet.querySelectorAll("*")) {
         const r = el.getBoundingClientRect();
@@ -99,17 +99,35 @@ const { result } = await send(
           entry.rendered = { width: Math.round(r.width), height: Math.round(r.height) };
           entry.fit = getComputedStyle(el).objectFit;
           entry.alt = el.getAttribute("alt");
+          /* content box: padding and border on the picture are frame, not crop */
+          const cw = el.clientWidth || r.width;
+          const ch = el.clientHeight || r.height;
           if (el.naturalWidth && el.naturalHeight) {
-            const expected = (r.width * el.naturalHeight) / el.naturalWidth;
+            const expected = (cw * el.naturalHeight) / el.naturalWidth;
             const fit = getComputedStyle(el).objectFit;
             /* contain letterboxes: the whole picture is inside the box, so a box
                that is taller or shorter than the natural ratio is not a crop. */
             entry.declaredCrop = el.getAttribute("data-crop") === "recorded";
             entry.croppedByLayout =
-              !entry.declaredCrop && fit !== "contain" && Math.abs(expected - r.height) > 2;
+              !entry.declaredCrop &&
+              fit !== "contain" &&
+              Math.abs(expected - ch) > Math.max(2, ch * 0.02);
           }
         }
         items.push(entry);
+      }
+      /* A multi-column box clips its own overflow, so a fragment can sit past the box's
+         foot without any element rect leaving the sheet. Compare the box's scroll height
+         against its client height, and report the worst offender. */
+      let multicolOverflow = 0;
+      let multicolWhere = "";
+      for (const el of sheet.querySelectorAll("*")) {
+        if (getComputedStyle(el).columnCount === "auto") continue;
+        const extra = el.scrollHeight - el.clientHeight;
+        if (extra > multicolOverflow) {
+          multicolOverflow = extra;
+          multicolWhere = el.className || el.tagName;
+        }
       }
       const below = items.filter((entry) => entry.bottom > Math.round(box.height) + 1);
       const pictures = items.filter((entry) => entry.kind === "img");
@@ -120,12 +138,22 @@ const { result } = await send(
         sheet: { width: Math.round(box.width), height: Math.round(box.height) },
         contentHeight: Math.round(sheet.scrollHeight),
         overflowPx: Math.max(0, Math.round(sheet.scrollHeight - box.height)),
+        multicolOverflow,
+        multicolWhere,
         belowBoundary: below.length,
         belowKinds: [...new Set(below.map((entry) => entry.kind))].slice(0, 6),
         pictures: pictures.length,
         picturesCroppedByLayout: pictures.filter((entry) => entry.croppedByLayout).length,
         picturesWithDeclaredCrop: pictures.filter((entry) => entry.declaredCrop).length,
         picturesWithoutAlt: pictures.filter((entry) => !entry.alt).length,
+        pictureDetail: pictures.map((entry) => ({
+          natural: entry.natural,
+          rendered: entry.rendered,
+          fit: entry.fit,
+          cropped: Boolean(entry.croppedByLayout),
+          top: entry.top,
+          bottom: entry.bottom,
+        })),
         textBottom: items
           .filter((entry) => ["p", "blockquote", "h1", "h2"].includes(entry.kind))
           .reduce((max, entry) => Math.max(max, entry.bottom), 0),
