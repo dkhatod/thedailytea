@@ -270,6 +270,7 @@ def render(
     if fonts:
         write_fonts(page_dir)
     m = Measure(scenario, chosen_look=look.DEFAULT)
+    scenario = m.scenario
     m.look = look.DEFAULT
     written = claims(m, plan)
     total = len(plan.pages)

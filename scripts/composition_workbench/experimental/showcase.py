@@ -38,6 +38,7 @@ def states(scenario: Scenario) -> tuple[tuple[str, PageState, Measure], ...]:
     no picture story in it.
     """
     m = Measure(scenario)
+    scenario = m.scenario
     section = scenario.sections[0]
     stories, briefs = queues(section, scenario, m)
     out: list[tuple[str, PageState, Measure]] = [

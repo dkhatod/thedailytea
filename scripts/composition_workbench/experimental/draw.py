@@ -587,6 +587,10 @@ def draw_page(
     *,
     jumps: dict[tuple[str, int], int] | None = None,
 ) -> str:
+    # The plan's ranges index the measured scenario, which is the cleaned body.
+    # Drawing the caller's original scenario would shift every picture and every
+    # paragraph after a removed block.
+    scenario = m.scenario
     tokens = plan.tokens
     regions = []
     plated_items = {

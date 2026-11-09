@@ -20,6 +20,7 @@ import argparse
 from html import escape
 from pathlib import Path
 
+from composition_workbench.cleaning import CleanPolicy, clean_scenario
 from composition_workbench.experimental import judge, terms, voice
 from composition_workbench.experimental.compare import write_fonts
 from composition_workbench.experimental.proof import _one_page
@@ -51,7 +52,12 @@ p.intro code{color:#d8cfb8}
 """
 
 
-def build(out: Path, corpora: tuple[tuple[str, Path, str], ...]) -> Path:
+def build(
+    out: Path,
+    corpora: tuple[tuple[str, Path, str], ...],
+    *,
+    cleaning: CleanPolicy | None = None,
+) -> Path:
     """Draw every page of every corpus's own edition, and index them.
 
     Each corpus carries a section name. A **stress** corpus is the one built to
@@ -66,7 +72,7 @@ def build(out: Path, corpora: tuple[tuple[str, Path, str], ...]) -> Path:
     cards: list[str] = []
     written = 0
     for label, path, section in corpora:
-        scenario = load_scenario(path)
+        scenario, _audit = clean_scenario(load_scenario(path), cleaning)
         # Calibration is a tool, not a default yet: adopting a drawn row can
         # reserve a region tighter than the block that later lands in it, and
         # the browser caught four new clips when it did. The loop needs a guard
@@ -121,6 +127,11 @@ def build(out: Path, corpora: tuple[tuple[str, Path, str], ...]) -> Path:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", default=str(DEFAULT_OUT))
+    parser.add_argument(
+        "--keep-repeated-images",
+        action="store_true",
+        help="print a paper with repeated images instead of removing them",
+    )
     args = parser.parse_args(argv)
     corpora = (
         ("harbour", SCENARIOS / "harbour-issue.json", "review"),
@@ -130,7 +141,11 @@ def main(argv: list[str] | None = None) -> int:
         # the composer, and hiding it would make every number above look better.
         ("breadth", SCENARIOS / "breadth.json", "stress"),
     )
-    index = build(Path(args.out), corpora)
+    index = build(
+        Path(args.out),
+        corpora,
+        cleaning=CleanPolicy(drop_repeated_images=not args.keep_repeated_images),
+    )
     print(f"review sheet: {index}")
     print(f"  serve it: python3 -m http.server -d {ROOT / '.out'} 8832")
     return 0

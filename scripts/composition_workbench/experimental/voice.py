@@ -32,6 +32,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Final
 
+from ..cleaning import CleanPolicy, clean_scenario
 from ..model import Item, Scenario
 from . import kinds, terms
 from . import look as looks_mod
@@ -114,6 +115,7 @@ def _rows_of(m: Measure, item: Item) -> int:
 def survey(scenario: Scenario, m: Measure | None = None) -> Evidence:
     """Count the material. Nothing here reads a topic, a title or a tag."""
     m = m or Measure(scenario)
+    scenario = m.scenario
     items = list(scenario.items.values())
     pictures = sum(1 for item in items if item.image)
     large = sum(
@@ -302,6 +304,7 @@ def compose(
     catalogue: tuple[looks_mod.Look, ...] | None = None,
     designer=None,
     calibration: dict[str, int] | None = None,
+    cleaning: CleanPolicy | None = None,
 ):
     """Print the edition in the voice its material chose, or the best voice heard.
 
@@ -315,6 +318,9 @@ def compose(
     """
     from . import select
 
+    # The policy travels on the scenario, so the survey, every candidate, the
+    # scorer and the judge below read the same body.
+    scenario, _ = clean_scenario(scenario, cleaning)
     voice = choose(scenario, catalogue=catalogue)
     others = [
         entry
@@ -350,6 +356,7 @@ def compose(
                 chosen_look=candidate,
                 designer=designer,
                 calibration=calibration,
+                cleaning=cleaning,
             )
             score = _score(
                 Measure(scenario, chosen_look=candidate, calibration=calibration), plan

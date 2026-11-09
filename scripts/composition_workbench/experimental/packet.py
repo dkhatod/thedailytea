@@ -336,6 +336,7 @@ def packet(
 ) -> dict[str, Any]:
     """One revision-specific record of an edition, for an agent to review."""
     m = Measure(scenario, chosen_look=look)
+    scenario = m.scenario
     verdict = judge(scenario, plan, drift=(probe or {}).get("pages"))
     problems = check(scenario, plan)
     raw = plan_json(plan)

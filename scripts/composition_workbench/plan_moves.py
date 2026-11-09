@@ -11,6 +11,7 @@ Two rules live here.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -154,15 +155,15 @@ def _pick_index(item: Item, used: set[int], *, landscape: bool = False) -> int |
     occurrence wins; layout does not alter the source body or its audit.
     """
     images = _images(item)
-    used_identities = {image_identity(images[i]) for i in used if i < len(images)}
-    seen: set[str] = set()
+    identities = [image_identity(url) for url in images]
+    used_identities = {identities[i] for i in used if i < len(identities)}
+    counts = Counter(identities)
     for index, url in enumerate(images):
         if index in used:
             continue
-        identity = image_identity(url)
-        if identity in used_identities or identity in seen:
+        identity = identities[index]
+        if counts[identity] > 1 or identity in used_identities:
             continue
-        seen.add(identity)
         aspect = ASPECTS.get(url, 1.4)
         if landscape and not 1.2 <= aspect <= 2.6:
             continue

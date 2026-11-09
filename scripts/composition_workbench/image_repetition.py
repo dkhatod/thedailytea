@@ -1,45 +1,41 @@
-"""Composition-only rules for repeated source images.
+"""Compatibility wrapper for the workbench's old body-cleaning entry points.
 
-The source body is never edited. A caller may derive a body with repeated
-image identities removed, and the removed occurrences stay in an audit.
+The canonical rules live in `composition_workbench.cleaning`. This module keeps
+the earlier function names for the review script and its tests, so there is one
+implementation of image identity and one of each rule.
 """
 from __future__ import annotations
 
-import re
-from urllib.parse import unquote, urlsplit, urlunsplit
+from .cleaning import CleanPolicy, clean_body, image_identity
+
+__all__ = ["dedupe_image_blocks", "drop_link_stubs", "image_identity"]
 
 
-def image_identity(url: str) -> str:
-    """A stable identity for a repeated image occurrence.
+def dedupe_image_blocks(
+    body: list[dict],
+) -> tuple[list[dict], list[dict]]:
+    """Remove every occurrence of a repeated image identity."""
+    kept, removed = clean_body(
+        body,
+        item_id="",
+        policy=CleanPolicy(drop_link_stubs=False),
+    )
+    return list(kept), [
+        {
+            "index": entry.source_index,
+            "url": body[entry.source_index].get("url"),
+            "identity": entry.params.get("identity"),
+            "repeat_count": entry.params.get("repeat_count"),
+        }
+        for entry in removed
+    ]
 
-    Substack serves the same asset through transform prefixes. Decode the
-    embedded URL and ignore query/fragment so a resize does not make a repeat
-    look new. Ordinary URLs keep their host and path.
-    """
-    value = str(url or "").strip()
-    proxy = re.search(r"/image/fetch/.*?/(https?%3A%2F%2F.+)$", value, re.I)
-    if proxy:
-        value = unquote(proxy.group(1))
-    parts = urlsplit(value)
-    return urlunsplit((parts.scheme.casefold(), parts.netloc.casefold(), parts.path, "", ""))
 
-
-def dedupe_image_blocks(body) -> tuple[list[dict], list[dict]]:
-    """Keep the first occurrence of each image identity; report later ones."""
-    seen: dict[str, int] = {}
-    kept: list[dict] = []
-    removed: list[dict] = []
-    for index, block in enumerate(body):
-        if block.get("kind") == "image" and block.get("url"):
-            identity = image_identity(str(block["url"]))
-            if identity in seen:
-                removed.append({
-                    "index": index,
-                    "first_index": seen[identity],
-                    "url": block["url"],
-                    "identity": identity,
-                })
-                continue
-            seen[identity] = index
-        kept.append(block)
-    return kept, removed
+def drop_link_stubs(body: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Remove paragraphs that contain only the attribution text ``(Link)``."""
+    kept, removed = clean_body(
+        body,
+        item_id="",
+        policy=CleanPolicy(drop_repeated_images=False),
+    )
+    return list(kept), [{"index": entry.source_index, "text": "(Link)"} for entry in removed]

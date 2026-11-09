@@ -15,9 +15,12 @@ Nothing here reads the database, the API, or the network.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .cleaning import CleanAudit, CleanPolicy
 
 SCHEMA = 1
 
@@ -80,6 +83,16 @@ class Scenario:
     sections: tuple[SectionSpec, ...]
     items: dict[str, Item]
     origin: str = "synthetic"
+    #: The body-cleaning policy this paper carries. Set by `clean_scenario`;
+    #: `None` means the default policy (repeated images removed). Keeping the
+    #: policy on the scenario is what lets the planner, drawing and checks agree
+    #: without threading a flag through every call. A `TYPE_CHECKING` import
+    #: avoids a model <-> cleaning cycle at runtime.
+    cleaning: CleanPolicy | None = field(default=None, compare=False)
+    #: The removals behind `cleaning`, carried forward so a second pass does not
+    #: erase the audit a reviewer needs. `CleanAudit` is under TYPE_CHECKING for
+    #: the same reason as `CleanPolicy`.
+    cleaning_audit: CleanAudit | None = field(default=None, compare=False)
 
     def item(self, item_id: str) -> Item:
         try:

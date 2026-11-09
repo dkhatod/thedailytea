@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..cleaning import CleanPolicy
 from ..experiments.shapes import _split
 from ..model import Item, Scenario
 from . import designers, kinds, look, rules, search
@@ -57,6 +58,7 @@ def compose(
     chosen_look: look.Look | None = None,
     designer: designers.Designer | None = None,
     calibration: dict[str, int] | None = None,
+    cleaning: CleanPolicy | None = None,
 ) -> EditionPlan:
     """Compose the edition: one search over the material of the whole paper.
 
@@ -79,8 +81,8 @@ def compose(
         chosen_weights = rules.Weights(
             **{**{f: getattr(chosen_weights, f) for f in rules.FIELDS}, "page": policy.page}
         )
-    m = Measure(scenario, chosen_look=active, calibration=calibration)
-
+    m = Measure(scenario, chosen_look=active, calibration=calibration, cleaning=cleaning)
+    scenario = m.scenario
     sections = [(section.title, *_queues(section, scenario, m)) for section in scenario.sections]
     queue = search.Queue.of(scenario, sections)
     plans = search.plan_edition(
@@ -130,6 +132,7 @@ def _edition(
         decisions=tuple(decisions),
         notes=(f"{len(pages)} pages, {len(scenario.all_item_ids())} source items.",),
         meta={
+            "cleaning": m.cleaning.as_dict(),
             "fallbacks": list(plan.fallbacks),
             "choices": [
                 {

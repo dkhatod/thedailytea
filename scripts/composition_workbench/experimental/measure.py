@@ -35,6 +35,7 @@ from app.composition.page_measure import text_columns
 from app.composition.sheet import PageGeometry
 from app.composition.typography import TypeSpec, lines_of
 
+from ..cleaning import CleanPolicy, clean_scenario
 from ..emit import charged_height
 from ..model import Item, Scenario
 from . import events, look
@@ -98,8 +99,13 @@ class Measure:
         geometry: PageGeometry | None = None,
         chosen_look: look.Look | None = None,
         calibration: dict[str, int] | None = None,
+        cleaning: CleanPolicy | None = None,
     ) -> None:
-        self.scenario = scenario
+        # The body every other experimental boundary sees. Cleaning here, once,
+        # is what keeps the plan's block ranges, the drawing and the verifier on
+        # the same body. It is idempotent, so a caller may pass an already
+        # cleaned scenario.
+        self.scenario, self.cleaning = clean_scenario(scenario, cleaning)
         #: Rows the browser drew for a region that the model charged less. Opt-in:
         #: a table on one machine must not silently change what a test asserts.
         self.calibration: dict[str, int] = dict(calibration or {})

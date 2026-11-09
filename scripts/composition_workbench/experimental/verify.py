@@ -136,6 +136,7 @@ def check(scenario: Scenario, plan: EditionPlan) -> list[str]:
     itself is exactly the failure this repository has already had once.
     """
     m = Measure(scenario)
+    scenario = m.scenario
     problems: list[str] = []
     printed: dict[str, int] = {}
     closed: dict[str, int] = {}
@@ -202,6 +203,7 @@ def check(scenario: Scenario, plan: EditionPlan) -> list[str]:
 def report(scenario: Scenario, plan: EditionPlan) -> dict[str, Any]:
     """The numbers to show next to the edition, including what is not proven."""
     m = Measure(scenario)
+    scenario = m.scenario
     pages = []
     for page in plan.pages:
         capacity = m.capacity_for(page.number)
@@ -226,6 +228,7 @@ def report(scenario: Scenario, plan: EditionPlan) -> dict[str, Any]:
         "short_pages": [entry for entry in pages[:-1] if entry["blank"] > 4],
         "coverage": len(plan.coverage()),
         "source_blocks": sum(len(scenario.item(i).body) for i in scenario.all_item_ids()),
+        "removed_blocks": len(m.cleaning.removed),
     }
 
 

@@ -118,6 +118,7 @@ def _opening_candidates(
     from .select import _queues
 
     m = Measure(scenario, chosen_look=base)
+    scenario = m.scenario
     # The opening page is the one state every plan shares, and the only one this
     # ledger can rebuild without replaying the search. It is built from the whole
     # first department, not its first block: a candidate table scored against a

@@ -198,6 +198,7 @@ def _complete(
 def compose(scenario: Scenario) -> EditionPlan:
     """The hand-made edition: four pages, each with one idea."""
     m = Measure(scenario)
+    scenario = m.scenario
     top1 = m.top_rows(1)
     cap1 = m.capacity_for(1)
     top = m.top_rows(2)
