@@ -29,12 +29,21 @@ RENDERER: Final[dict[str, Any]] = {
 }
 
 
+def _page_label(shape: str, number: int) -> str:
+    """A4 paper names its pages A1..; the phone names screens S1.. — no scrolling implied."""
+    return f"A{number}" if shape == "a4" else f"S{number}"
+
+
 def _shape(shape: str) -> dict[str, Any]:
     if shape == "phone":
         return {"label": "phone paper", "wide": False, "span": 12, "plate": False}
     if shape == "a4":
         return {"label": "a4 paper", "wide": True, "span": 12, "plate": True}
     raise ValueError(f"unknown shape {shape!r}: this slice draws a4 and phone only")
+
+
+def _page_limits(page: Page) -> dict[int, float]:
+    return {block: max_px for block, _factor, max_px in page.shrunk}
 
 
 def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
@@ -58,6 +67,7 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
                         "url": block["url"],
                         "block": index,
                         "occurrence": occurrence,
+                        "max_height_px": _page_limits(page).get(index),
                     }
                 )
             occurrence += 1
@@ -173,9 +183,20 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             "overflow_px": round(page.overflow_px, 1),
             "fits": page.fits,
             "shrunk": [list(row) for row in page.shrunk],
+            "running_title": str(envelope.get("title") or ""),
         }
         if page.role == "close":
-            row["note"] = page.note
+            content_pages = [p for p in contract.pages if p.role != "close"]
+            row["counts"] = {
+                "edition_pages": len(content_pages),
+                "blocks": sum(span.end - span.start for p in content_pages for span in p.ranges),
+                "pictures": sum(len(p.pictures) for p in content_pages),
+                "held": len(contract.held),
+            }
+            row["archive"] = [
+                {"label": "earlier editions", "detail": "kept, not reprinted here"},
+            ]
+            row["note"] = None
             row["list"] = [
                 {
                     "title": held.title,
@@ -192,6 +213,19 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         row["regions"] = story["regions"]
         row["wide"] = story["wide"]
         pages.append(row)
+
+    # Orientation names the destination, and the final segment names nothing: a cue that
+    # points nowhere (or implies scrolling) is worse than no cue.
+    content = [page for page in pages if page.get("role") in ("front", "reading")]
+    for position, page in enumerate(content):
+        page["jump_in"] = (
+            None if position == 0 else f"continued from {_page_label(shape, page['number'] - 1)}"
+        )
+        page["jump_out"] = (
+            None
+            if position == len(content) - 1
+            else f"Continued on {_page_label(shape, page['number'] + 1)}"
+        )
 
     return {
         "schema": 1,

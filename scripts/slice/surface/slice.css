@@ -58,7 +58,8 @@ body {
 
 .page-head { display: flex; gap: .8rem; align-items: baseline; border-bottom: 1px solid var(--ink); padding-bottom: .35rem; }
 .page-head .section { font-family: var(--sans); font-size: .7rem; letter-spacing: .18em; text-transform: uppercase; }
-.page-head .role { margin-left: auto; font-family: var(--sans); font-size: .7rem; letter-spacing: .12em; color: var(--quiet); }
+.page-head .running { font-family: var(--serif); font-size: .95rem; letter-spacing: 0; color: var(--ink); margin-left: auto; }
+.page-head .role { margin-left: .6rem; font-family: var(--sans); font-size: .7rem; letter-spacing: .12em; color: var(--quiet); }
 .page-head .role button { border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; text-transform: uppercase; }
 
 .sheet { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); margin-top: var(--gap); }
@@ -81,7 +82,7 @@ h2.head { margin: .1rem 0 .4rem; font-size: clamp(1.6rem, 4.2vw, 2.5rem); line-h
 .body p + p { text-indent: 1.1em; }
 .body h3 { font-size: clamp(1.05rem, 1.3vw, 1.25rem); margin: 1.5em 0 .4em; line-height: 1.2; }
 .body figure { margin: 1.2em 0; }
-.body img { max-width: 100%; height: auto; display: block; }
+.body img { max-width: 100%; height: auto; max-height: none; object-fit: contain; display: block; }
 /* One column, always: a column count that changes with the viewport would change every
    measured block height, and the pagination measured at one width would be wrong at the
    other. The page format, not the window, decides the measure. */

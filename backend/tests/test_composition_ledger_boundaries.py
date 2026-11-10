@@ -446,11 +446,15 @@ def test_a_rejected_number_is_recorded_even_when_another_number_is_used():
 
     assert figure.used is True
     assert isinstance(figure.payload, Figure)
-    assert figure.payload.value == "64"
+    # "42 states" carries its own meaning now, so it is used, not skipped; the year in the
+    # parenthetical is still recorded as rejected.
+    assert figure.payload.value == "64 boats"
     skipped = figure.reason.params["skipped"]
+    # Both numbers in the parenthetical are recorded as rejected; the used figure comes
+    # from the next paragraph, where the count has its noun and its clause.
     assert {row["value"]: row["why"] for row in skipped} == {
         "2023": "parenthetical",
-        "42": "parenthetical",
+        "42 states.)": "parenthetical",
     }
 
 

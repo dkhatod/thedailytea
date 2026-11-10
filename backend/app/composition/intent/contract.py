@@ -103,7 +103,7 @@ class Page:
     note: str | None = None
     used_px: float = 0.0
     overflow_px: float = 0.0
-    shrunk: tuple[tuple[int, float], ...] = ()
+    shrunk: tuple[tuple[int, float, float], ...] = ()
 
     @property
     def fits(self) -> bool:
@@ -338,6 +338,25 @@ FIGURE_CONTEXT_WORDS: Final[tuple[str, ...]] = (
 )
 
 
+NOUN_WORDS: Final[tuple[str, ...]] = FIGURE_CONTEXT_WORDS
+
+
+def _meaning(sentence: str, match: re.Match[str]) -> tuple[str, str]:
+    """The number plus the noun that gives it meaning, or a reason it has none."""
+    value = match.group(0).strip()
+    if any(word in value.lower() for word in ("%", "percent", "million", "billion", "bn")):
+        return value, "unit-with-clause"
+    rest = sentence[match.end() :].strip()
+    for word in rest.split()[:2]:
+        cleaned = re.sub(r"[^a-z]", "", word.lower())
+        if cleaned in NOUN_WORDS:
+            return f"{value} {word.strip('.,;:')}", "noun-with-clause"
+    if any(word in sentence.lower() for word in NOUN_WORDS):
+        # the noun is elsewhere in the clause: keep the bare value, and say how it earns it
+        return value, "clause-with-noun"
+    return value, "no-meaning"
+
+
 def _justify(sentence: str, match: re.Match[str]) -> tuple[bool, str]:
     """Can this number be shown big, with this clause, without overclaiming?"""
     before = sentence[: match.start()]
@@ -374,14 +393,22 @@ def _figure(body: Sequence[Mapping[str, Any]], ranges: Sequence[BlockRange]) -> 
                     if not _has_substance(match.group(0)):
                         continue
                     justified, why = _justify(sentence, match)
-                    value = match.group(0).strip()
+                    value, salience = _meaning(sentence, match)
+                    if justified and salience == "no-meaning":
+                        justified, why = False, "no-meaning"
                     if justified:
                         return Device(
                             used=True,
                             reason=Reason(
                                 "device",
                                 "figure.number-with-context",
-                                {"block": index, "value": value, "why": why, "skipped": skipped},
+                                {
+                                    "block": index,
+                                    "value": value,
+                                    "why": why,
+                                    "salience": salience,
+                                    "skipped": skipped,
+                                },
                             ),
                             payload=Figure(value, sentence, BlockRange(index, index + 1)),
                             repeats=True,
@@ -560,7 +587,13 @@ def build_intent(
         if index != lead_index
     )
 
-    if held or single_page:
+    # A close page must spend or fold. A one-page edition has no close page: the story ends
+    # and the paper ends. A close page that exists carries something a reader could keep.
+    close_carried: list[str] = []
+    if held:
+        close_carried.append("held")
+    if len([page for page in pages if page.role != "close"]) > 1:
+        close_carried.extend(["counts", "archive"])
         pages.append(
             Page(
                 number=len(pages) + 1,
@@ -568,13 +601,41 @@ def build_intent(
                 reason=Reason(
                     "page",
                     "page.close",
-                    {"held": len(held), "continued": not single_page},
+                    {"held": len(held), "pages": len([p for p in pages if p.role != "close"])},
                 ),
-                note=None
-                if not single_page
-                else "This edition has one short item. Nothing follows it.",
+                note=None,
             )
         )
+        closing = [
+            Finding(
+                "close.spent",
+                {"carried": close_carried, "held": len(held), "edition_pages": len(pages) - 1},
+            )
+        ]
+    else:
+        closing = [
+            Finding(
+                "close.folded",
+                {
+                    "pages": len(pages),
+                    "blocks": len(body),
+                    "why": "the edition ends with the story",
+                },
+            )
+        ]
+        if held:
+            # A held list never costs a page. If there is no page to spend, it is not printed,
+            # and the fact that it was omitted is recorded rather than hidden.
+            closing.append(
+                Finding(
+                    "held.omitted-for-space",
+                    {
+                        "rows": [row.title for row in held],
+                        "would_need_px": round(page_box.capacity(1), 1),
+                        "why": "no page has space to fill after the story ends",
+                    },
+                )
+            )
 
     return Contract(
         lead=Lead(
@@ -600,7 +661,7 @@ def build_intent(
         heights={
             index: item.height for index, item in enumerate(page_items(body, page_box, heights))
         },
-        findings=fit.findings,
+        findings=(*fit.findings, *closing),
     )
 
 

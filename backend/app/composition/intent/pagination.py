@@ -36,6 +36,14 @@ IMAGE_MAX_SHARE: Final[float] = 0.55
 # better one: the page must be at least this full before a short last block is pushed.
 WIDOW_FILL_SHARE: Final[float] = 0.6
 
+# A page must give the reader somewhere to start: the front page carries at least this
+# many lines of body text, and the last page of the edition is not left with one line.
+MIN_FRONT_LINES: Final[int] = 8
+MIN_LAST_LINES: Final[int] = 2
+
+# A step budget is a guard against a defect, not a plan. If it trips, the caller hears it.
+MAX_PAGES: Final[int] = 64
+
 
 @dataclass(frozen=True)
 class Item:
@@ -58,7 +66,7 @@ class Fitted:
     used_px: float
     overflow_px: float
     reason: Reason
-    shrunk: tuple[tuple[int, float], ...] = ()
+    shrunk: tuple[tuple[int, float, float], ...] = ()
 
     @property
     def fits(self) -> bool:
@@ -103,17 +111,36 @@ def _lines_of(item: Item, box: PageBox) -> int:
     return item.lines or max(1, round(item.height / box.line_px))
 
 
-def paginate(items: Sequence[Item], box: PageBox) -> PageFit:
-    """Greedy capacity fill with the boundary rules above. Deterministic."""
+def _text_lines(blocks: Sequence[int], items: Mapping[int, Item], box: PageBox) -> int:
+    return sum(_lines_of(items[block], box) for block in blocks if items[block].kind != "image")
+
+
+def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES) -> PageFit:
+    """Greedy capacity fill with the boundary rules above. Deterministic, and it advances.
+
+    Progress guarantee: every iteration consumes at least one item or stops with a finding.
+    An empty page is never emitted, so a rule that cannot be satisfied cannot loop.
+    """
     findings: list[Finding] = []
     pages: list[Fitted] = []
     remaining = list(items)
+    by_block = {item.block: item for item in items}
 
     while remaining:
-        capacity = box.capacity(len(pages) + 1)
+        if len(pages) >= max_pages:
+            findings.append(
+                Finding(
+                    "pagination.budget-exhausted",
+                    {"max_pages": max_pages, "unplaced": len(remaining)},
+                )
+            )
+            break
+
+        page_number = len(pages) + 1
+        capacity = box.capacity(page_number)
         blocks: list[int] = []
         used = 0.0
-        shrunk: list[tuple[int, float]] = []
+        shrunk: list[tuple[int, float, float]] = []
         reason: Reason | None = None
 
         while remaining:
@@ -123,10 +150,16 @@ def paginate(items: Sequence[Item], box: PageBox) -> PageFit:
 
             if item.kind == "image":
                 limit = capacity * IMAGE_MAX_SHARE
+                reserved_for_start = None
+                if page_number == 1 and any(row.kind != "image" for row in remaining[1:]):
+                    # The front page owes the reader a start: eight lines plus the paragraph
+                    # gaps that carry them. The picture gives way; the text never does.
+                    reserved_for_start = MIN_FRONT_LINES * box.line_px + 4 * box.para_gap
+                    limit = min(limit, max(0.0, capacity - reserved_for_start))
                 if height > limit:
                     factor = limit / height if height else 1.0
                     height = limit
-                    shrunk.append((item.block, round(factor, 4)))
+                    shrunk.append((item.block, round(factor, 4), round(limit, 1)))
                     findings.append(
                         Finding(
                             "pagination.image-shrunk",
@@ -134,6 +167,11 @@ def paginate(items: Sequence[Item], box: PageBox) -> PageFit:
                                 "block": item.block,
                                 "max_px": round(limit, 1),
                                 "factor": round(factor, 4),
+                                "for": (
+                                    "front-page-min-lines"
+                                    if reserved_for_start is not None
+                                    else "image-share"
+                                ),
                             },
                         )
                     )
@@ -177,9 +215,36 @@ def paginate(items: Sequence[Item], box: PageBox) -> PageFit:
                 break
 
             # A heading must not be the last thing on a page: it would introduce nothing.
-            if item.kind == "heading" and item is not remaining[-1]:
+            if item.kind == "heading" and len(remaining) > 1:
                 lookahead = remaining[1].height
                 if lookahead > room - height:
+                    if not blocks:
+                        # The heading is already at the top of an empty page: moving it on
+                        # would emit an empty page and never advance. Place it, and say so.
+                        blocks.append(item.block)
+                        used += height
+                        remaining.pop(0)
+                        findings.append(
+                            Finding(
+                                "pagination.heading-orphaned",
+                                {
+                                    "heading": item.block,
+                                    "next": remaining[0].block,
+                                    "heading_px": round(height, 1),
+                                    "next_px": round(lookahead, 1),
+                                    "capacity": round(capacity, 1),
+                                },
+                            )
+                        )
+                        reason = Reason(
+                            "break",
+                            "break.heading-alone",
+                            {
+                                "heading": item.block,
+                                "next": remaining[0].block if remaining else None,
+                            },
+                        )
+                        break
                     reason = Reason(
                         "break",
                         "break.stranded-heading",
@@ -194,6 +259,9 @@ def paginate(items: Sequence[Item], box: PageBox) -> PageFit:
                 and blocks
                 and len(remaining) > 1
                 and used >= capacity * WIDOW_FILL_SHARE
+                # The front page's start comes before its tail: a short paragraph may end
+                # the front page only once the page has given the reader its eight lines.
+                and not (page_number == 1 and _text_lines(blocks, by_block, box) < MIN_FRONT_LINES)
             ):
                 reason = Reason(
                     "break",
@@ -205,6 +273,34 @@ def paginate(items: Sequence[Item], box: PageBox) -> PageFit:
             blocks.append(item.block)
             used += height
             remaining.pop(0)
+
+        if not blocks and remaining:
+            # No rule consumed anything: make progress and record the exceptional case.
+            forced = remaining.pop(0)
+            findings.append(
+                Finding(
+                    "pagination.no-progress",
+                    {
+                        "block": forced.block,
+                        "kind": forced.kind,
+                        "height_px": round(forced.height, 1),
+                    },
+                )
+            )
+            findings.append(
+                Finding(
+                    "pagination.block-overflows",
+                    {
+                        "block": forced.block,
+                        "kind": forced.kind,
+                        "height_px": round(forced.height, 1),
+                        "content_h": round(capacity, 1),
+                    },
+                )
+            )
+            blocks.append(forced.block)
+            used = forced.height
+            reason = Reason("break", "break.single-block", {"block": forced.block})
 
         if reason is None:
             reason = Reason("break", "break.source-exhausted", {"blocks": len(blocks)})
@@ -218,6 +314,65 @@ def paginate(items: Sequence[Item], box: PageBox) -> PageFit:
                 overflow_px=overflow,
                 reason=reason,
                 shrunk=tuple(shrunk),
+            )
+        )
+
+    # The front page owes the reader a start; if the material cannot give it, say so.
+    if pages and pages[0].blocks:
+        front_lines = _text_lines(pages[0].blocks, by_block, box)
+        if front_lines < MIN_FRONT_LINES:
+            findings.append(
+                Finding(
+                    "pagination.front-short",
+                    {"lines": front_lines, "target": MIN_FRONT_LINES, "page": pages[0].number},
+                )
+            )
+
+    # The last page is a page, not a remainder: if a block can move back to fill it, move it.
+    if len(pages) > 1:
+        last = pages[-1]
+        previous = pages[-2]
+        if (
+            _text_lines(last.blocks, by_block, box) < MIN_LAST_LINES
+            and len(previous.blocks) > 1
+            and sum(by_block[block].height for block in last.blocks)
+            + by_block[previous.blocks[-1]].height
+            <= box.capacity(last.number)
+        ):
+            moved = previous.blocks[-1]
+            pages[-2] = Fitted(
+                number=previous.number,
+                blocks=previous.blocks[:-1],
+                used_px=previous.used_px - by_block[moved].height,
+                overflow_px=max(
+                    0.0, previous.used_px - by_block[moved].height - box.capacity(previous.number)
+                ),
+                reason=Reason("break", "break.balanced", {"moved": moved, "to": last.number}),
+                shrunk=tuple(row for row in previous.shrunk if row[0] != moved),
+            )
+            pages[-1] = Fitted(
+                number=last.number,
+                blocks=(moved, *last.blocks),
+                used_px=last.used_px + by_block[moved].height,
+                overflow_px=last.overflow_px,
+                reason=Reason("break", "break.balanced", {"from": previous.number}),
+                shrunk=last.shrunk,
+            )
+        if _text_lines(pages[-1].blocks, by_block, box) < MIN_LAST_LINES:
+            findings.append(
+                Finding(
+                    "pagination.short-page",
+                    {
+                        "page": pages[-1].number,
+                        "lines": _text_lines(pages[-1].blocks, by_block, box),
+                    },
+                )
+            )
+    elif pages and _text_lines(pages[0].blocks, by_block, box) < MIN_LAST_LINES:
+        findings.append(
+            Finding(
+                "pagination.short-page",
+                {"page": pages[0].number, "lines": _text_lines(pages[0].blocks, by_block, box)},
             )
         )
 

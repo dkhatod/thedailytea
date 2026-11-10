@@ -79,8 +79,8 @@ def test_the_renderer_reads_the_geometry_and_declares_no_width_of_its_own():
 
 def test_the_box_numbers_are_the_a4_and_phone_numbers():
     assert round(A4.page_w) == 794 and round(A4.page_h) == 1123
-    assert round(A4.content_w) == 658 and round(A4.content_h) == 885
-    assert PHONE.content_w == 358 and PHONE.content_h == 719
+    assert round(A4.content_w) == 658 and round(A4.content_h) == 881
+    assert PHONE.content_w == 358 and round(PHONE.content_h) == 715
     # The box adds up: page = margins + head + folio + content.
     for page_box in (A4, PHONE):
         assert (
@@ -124,6 +124,9 @@ def test_the_break_carries_its_reason_and_the_numbers_that_caused_it():
 def test_the_continuation_names_where_it_resumes():
     contract = build_intent(material(long_body(40)))
     for page in contract.pages[1:]:
+        if page.role == "close":
+            assert page.jump_head is None
+            continue
         assert page.jump_head is not None
         assert page.jump_head.startswith("continued")
     assert contract.pages[1].ranges[0].start == contract.pages[0].ranges[-1].end
@@ -154,7 +157,9 @@ def test_an_image_taller_than_a_page_is_shrunk_not_clipped():
     assert image.used_px <= A4.capacity(1) + 0.5, "a shrunk picture still fits the page"
     assert image.shrunk and image.shrunk[0][0] == 0
     assert image.overflow_px == 0
-    assert [finding.code for finding in fit.findings] == ["pagination.image-shrunk"]
+    codes = [finding.code for finding in fit.findings]
+    assert "pagination.image-shrunk" in codes
+    assert "pagination.block-overflows" not in codes
 
 
 def test_the_page_reserves_room_for_its_own_furniture():
@@ -227,8 +232,9 @@ def test_the_tracked_fixture_paginates_without_findings_on_both_shapes():
     for shape in ("a4", "phone"):
         contract = build_intent(material_json, shape=shape)
         ledger = emission_ledger(contract)
-        # Shrinking a picture is an allowed, recorded fallback; overflow is not.
-        assert not [f.code for f in contract.findings if f.code not in ("pagination.image-shrunk",)]
+        # Shrinking a picture and spending a close page are recorded outcomes, not defects.
+        allowed = {"pagination.image-shrunk", "close.spent"}
+        assert not [f.code for f in contract.findings if f.code not in allowed]
         assert reconcile(ledger, plan=surface_plan(contract, shape=shape)) == []
         for page in contract.pages:
             assert page.fits, f"{shape} page {page.number} does not fit its content box"

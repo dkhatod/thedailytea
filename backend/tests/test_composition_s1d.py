@@ -1,0 +1,428 @@
+"""S1d: the reopened S1c findings, each as the case that used to fail.
+
+1. pagination could loop forever (a heading at the top of an empty page);
+2. the image shrink was recorded but never applied by the surface;
+3. every overflow was given the same cause, whether or not the evidence showed it;
+4. three design answers: the front page must give the reader a start, a figure must carry
+   its own meaning, and orientation must name the destination without repeating itself.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from app.composition.intent import Figure, build_intent, surface_plan
+from app.composition.intent.geometry import A4
+from app.composition.intent.pagination import Item, paginate
+from app.composition.intent.report import diagnose_overflow
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+# 1. Pagination must make progress -------------------------------------------
+
+
+def test_a_heading_that_cannot_fit_beside_its_block_still_finishes():
+    capacity = A4.capacity(2)
+    items = [
+        Item(0, "heading", 100, lines=1),
+        Item(1, "paragraph", 700, lines=26),
+        Item(2, "paragraph", 50, lines=3),
+    ]
+    fit = paginate(items, A4, max_pages=10)
+
+    placed = [block for page in fit.pages for block in page.blocks]
+    assert placed == [0, 1, 2], "every block is placed exactly once"
+    assert all(page.blocks for page in fit.pages), "no empty page is ever emitted"
+    codes = [finding.code for finding in fit.findings]
+    assert "pagination.heading-orphaned" in codes
+    assert "pagination.no-progress" not in codes
+    assert fit.pages[0].reason.code == "break.heading-alone"
+    assert capacity > 0
+
+
+def test_a_heading_followed_by_an_oversized_block_still_finishes():
+    items = [
+        Item(0, "heading", 100, lines=1),
+        Item(1, "paragraph", A4.capacity(2) * 2, lines=60),
+    ]
+    fit = paginate(items, A4, max_pages=10)
+
+    assert [page.blocks for page in fit.pages] == [(0,), (1,)]
+    codes = sorted(f.code for f in fit.findings)
+    assert "pagination.heading-orphaned" in codes
+    assert "pagination.block-overflows" in codes
+    assert "pagination.no-progress" not in codes
+
+
+def test_pagination_refuses_rather_than_looping_when_it_cannot_advance():
+    # A step budget is a guard, not a plan: if it trips, the caller hears about it.
+    items = [Item(index, "paragraph", 10, lines=1) for index in range(200)]
+    fit = paginate(items, A4, max_pages=3)
+    assert len(fit.pages) <= 3
+    assert any(f.code == "pagination.budget-exhausted" for f in fit.findings)
+
+
+# 2. The image shrink is applied, not just recorded --------------------------
+
+
+def shrunk_material():
+    body = [
+        {"kind": "image", "url": "https://example.invalid/tall.png"},
+        *[
+            {
+                "kind": "paragraph",
+                "text": f"Paragraph {n}: enough words to take a line or two here.",
+            }
+            for n in range(20)
+        ],
+    ]
+    return {
+        "schema": 1,
+        "name": "shrunk",
+        "blurb": "",
+        "sections": [],
+        "items": [
+            {
+                "id": "item-00",
+                "title": "A tall picture",
+                "source": "The Harbour Gazette",
+                "byline": "A. Correspondent",
+                "deck": "",
+                "kind": "article",
+                "url": "https://example.invalid/x",
+                "body": body,
+                "image": None,
+            }
+        ],
+    }
+
+
+def test_the_plan_carries_the_max_height_for_a_shrunk_picture():
+    contract = build_intent(shrunk_material(), shape="a4", heights={0: 900.0})
+    plan = surface_plan(contract)
+    image = next(
+        block
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        for block in region.get("blocks", {}).get("body", ())
+        if block.get("kind") == "image"
+    )
+    assert image["max_height_px"] is not None
+    assert image["max_height_px"] <= A4.capacity(1) * 0.55 + 0.5
+
+
+def test_the_surface_applies_the_planned_max_height_to_body_pictures_only():
+    script = (ROOT / "scripts" / "slice" / "surface" / "slice.js").read_text()
+    style = (ROOT / "scripts" / "slice" / "surface" / "slice.css").read_text()
+
+    assert "maxHeight" in script, "the renderer must apply the plan's max height"
+    assert "object-fit: contain" in style, "the aspect ratio is kept, never cropped"
+    plate = style.split(".plate img", 1)[1].split("}", 1)[0]
+    assert "object-fit: cover" in plate, "the lead plate keeps its own treatment (it may crop)"
+    body = style.split(".body img", 1)[1].split("}", 1)[0]
+    assert "object-fit: contain" in body, "a body picture is never cropped"
+
+
+def test_the_rendered_picture_height_is_checked_against_the_box():
+    contract = build_intent(shrunk_material(), shape="a4", heights={0: 900.0})
+    plan = surface_plan(contract)
+    planned = next(
+        block["max_height_px"]
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        for block in region.get("blocks", {}).get("body", ())
+        if block.get("kind") == "image"
+    )
+    # What the browser reports for that picture, taller than planned: the check must see it.
+    drawn = {
+        "pages": [
+            {
+                "role": "front",
+                "height": 1000,
+                "blocks": [
+                    {
+                        "block": 0,
+                        "kind": "image",
+                        "occurrence": 0,
+                        "src": "https://example.invalid/tall.png",
+                        "height": 362.6,
+                    },
+                ],
+                "repeats": [],
+            }
+        ]
+    }
+    from app.composition.intent.report import rendered_picture_findings
+
+    findings = rendered_picture_findings(plan, drawn)
+    assert any(f.code == "pagination.rendered-image-taller-than-planned" for f in findings)
+    assert planned < 362.6
+
+
+# 3. Overflow causes are diagnosed, not asserted -----------------------------
+
+
+def test_an_overflow_with_a_device_on_the_page_names_the_device():
+    plan_page = {
+        "number": 2,
+        "used_px": 700.0,
+        "regions": [
+            {"role": "stat", "value": "42 states", "clause": "…"},
+            {
+                "role": "continuation",
+                "blocks": {"body": [{"block": 3, "kind": "paragraph", "height_px": 400}]},
+            },
+        ],
+    }
+    drawn_page = {
+        "number": 2,
+        "height": 1200,
+        "blocks": [{"block": 3, "kind": "paragraph", "height": 400}],
+    }
+    cause, evidence = diagnose_overflow(plan_page, drawn_page, A4)
+    assert cause == "device-furniture"
+    assert evidence["devices"] == ["stat"]
+
+
+def test_an_overflow_without_a_device_is_not_blamed_on_one():
+    plan_page = {
+        "number": 7,
+        "used_px": 820.0,
+        "regions": [
+            {
+                "role": "continuation",
+                "blocks": {"body": [{"block": 30, "kind": "paragraph", "height_px": 500}]},
+            },
+        ],
+    }
+    drawn_page = {
+        "number": 7,
+        "height": 1160,
+        "blocks": [{"block": 30, "kind": "paragraph", "height": 500}],
+    }
+    cause, evidence = diagnose_overflow(plan_page, drawn_page, A4)
+    assert cause == "unknown", "no device, no oversized block: the evidence does not say"
+    assert evidence["devices"] == []
+    assert evidence["over_px"] == round(1160 - A4.page_h, 1)
+
+
+def test_a_block_taller_than_the_box_is_named_as_the_cause():
+    plan_page = {
+        "number": 3,
+        "used_px": 1000.0,
+        "regions": [{"role": "continuation", "blocks": {"body": []}}],
+    }
+    drawn_page = {
+        "number": 3,
+        "height": 1400,
+        "blocks": [{"block": 9, "kind": "paragraph", "height": 1200}],
+    }
+    cause, _ = diagnose_overflow(plan_page, drawn_page, A4)
+    assert cause == "block-taller-than-box"
+
+
+# 4a. The front page gives the reader a start --------------------------------
+
+
+def test_the_front_page_carries_at_least_eight_lines_of_body():
+    material = shrunk_material()
+    contract = build_intent(material, shape="a4")
+    first = contract.pages[0]
+    span = first.ranges[0]
+    body_lines = sum(
+        max(1, round(contract.heights[index] / A4.line_px))
+        for index in range(span.start, span.end)
+        if index != 0
+    )
+    assert body_lines >= 8, f"front page has only {body_lines} body lines"
+
+
+def test_a_front_page_that_cannot_reach_eight_lines_records_it():
+    material = {
+        "schema": 1,
+        "name": "thin",
+        "blurb": "",
+        "sections": [],
+        "items": [
+            {
+                "id": "item-00",
+                "title": "One line",
+                "source": "The Harbour Gazette",
+                "byline": "A.",
+                "deck": "",
+                "kind": "article",
+                "url": "https://example.invalid/x",
+                "body": [{"kind": "paragraph", "text": "A single short paragraph."}],
+                "image": None,
+            }
+        ],
+    }
+    contract = build_intent(material)
+    assert any(f.code == "pagination.front-short" for f in contract.findings)
+
+
+# 4b. The figure carries its own meaning -------------------------------------
+
+
+def figure_of(sentence: str):
+    material = {
+        "schema": 1,
+        "name": "figure",
+        "blurb": "",
+        "sections": [],
+        "items": [
+            {
+                "id": "item-00",
+                "title": "A number",
+                "source": "The Harbour Gazette",
+                "byline": "A.",
+                "deck": "",
+                "kind": "article",
+                "url": "https://example.invalid/x",
+                "body": [
+                    {"kind": "paragraph", "text": sentence},
+                    *[
+                        {"kind": "paragraph", "text": "Filler: more text for the measure."}
+                        for _ in range(16)
+                    ],
+                ],
+                "image": None,
+            }
+        ],
+    }
+    return build_intent(material).devices["figure"]
+
+
+def test_a_figure_carries_its_noun_so_the_reader_need_not_decode_it():
+    figure = figure_of("And 42 states led by New York are investigating the company this month.")
+    assert figure.used is True
+    assert isinstance(figure.payload, Figure)
+    assert figure.payload.value == "42 states"
+    assert figure.reason.params["salience"] == "noun-with-clause"
+
+
+def test_a_bare_number_without_its_meaning_is_withheld():
+    figure = figure_of("The company was mentioned 42 times in the filing that nobody read.")
+    assert figure.used is False
+    assert figure.reason.code == "figure.withheld"
+    assert figure.reason.params["why"] in {"no-meaning", "no-context"}
+
+
+# 4c. Orientation names the destination --------------------------------------
+
+
+def test_the_page_orients_with_the_story_title_not_a_generic_role():
+    contract = build_intent(shrunk_material())
+    plan = surface_plan(contract)
+    reading = [page for page in plan["pages"] if page.get("role") == "reading"]
+    assert reading
+    assert reading[0]["running_title"] == "A tall picture"
+    assert reading[0]["section"] == "The Harbour Gazette"
+
+
+def test_a_continuation_names_where_it_goes_and_the_last_segment_does_not():
+    contract = build_intent(shrunk_material())
+    plan = surface_plan(contract, shape="a4")
+    content = [page for page in plan["pages"] if page.get("role") in ("front", "reading")]
+    assert content[-1]["jump_out"] is None, "no continuation cue on the final segment"
+    for page in content[:-1]:
+        assert page["jump_out"] == f"Continued on A{page['number'] + 1}"
+    assert content[1]["jump_in"] == "continued from A1"
+
+
+# 4d. A phone page is not left mostly empty ----------------------------------
+
+
+def test_a_page_that_would_hold_one_short_line_is_rebalanced():
+    material = {
+        "schema": 1,
+        "name": "balanced",
+        "blurb": "",
+        "sections": [],
+        "items": [
+            {
+                "id": "item-00",
+                "title": "Balance",
+                "source": "The Harbour Gazette",
+                "byline": "A.",
+                "deck": "",
+                "kind": "article",
+                "url": "https://example.invalid/x",
+                "body": [
+                    *[
+                        {"kind": "paragraph", "text": f"Paragraph {n}: " + "word " * 60}
+                        for n in range(6)
+                    ],
+                    {"kind": "paragraph", "text": "The last line."},
+                ],
+                "image": None,
+            }
+        ],
+    }
+    contract = build_intent(material, shape="phone")
+    content = [page for page in contract.pages if page.role != "close"]
+    last = content[-1]
+    from app.composition.intent.geometry import PHONE
+
+    lines = max(1, round(last.used_px / PHONE.line_px))
+    assert lines >= 2 or any(f.code == "pagination.short-page" for f in contract.findings)
+
+
+# 5. A close page must spend or fold -----------------------------------------
+
+
+def one_short_item():
+    return {
+        "schema": 1,
+        "name": "one",
+        "blurb": "",
+        "sections": [],
+        "items": [
+            {
+                "id": "item-00",
+                "title": "A short note",
+                "source": "The Harbour Gazette",
+                "byline": "A.",
+                "deck": "",
+                "kind": "article",
+                "url": "https://example.invalid/x",
+                "body": [
+                    {"kind": "paragraph", "text": "Two sentences only. Nothing more follows them."},
+                ],
+                "image": None,
+            }
+        ],
+    }
+
+
+def test_a_one_page_edition_has_no_close_page():
+    contract = build_intent(one_short_item())
+    content = [page for page in contract.pages if page.role != "close"]
+    assert len(content) == 1
+    assert [page.role for page in contract.pages] == ["front"], "the paper ends with the story"
+    assert any(f.code == "close.folded" for f in contract.findings)
+    assert not any(f.code == "close.spent" for f in contract.findings)
+
+
+def test_a_multi_page_close_carries_something_and_says_what():
+    contract = build_intent(shrunk_material())
+    assert len([page for page in contract.pages if page.role != "close"]) > 1
+    close = next((page for page in contract.pages if page.role == "close"), None)
+    assert close is not None
+    assert close.note is None, "no bordered box with one sentence announcing the end"
+    spent = next(f for f in contract.findings if f.code == "close.spent")
+    assert spent.params["carried"], "a close page says what it carried"
+    plan = surface_plan(contract)
+    drawn_close = next(page for page in plan["pages"] if page.get("role") == "close")
+    assert any(drawn_close.get(key) for key in ("list", "counts", "archive")), (
+        "the close page carries counts, held rows, or the archive — not an announcement"
+    )
+
+
+def test_the_surface_draws_no_empty_announcement_box():
+    script = (ROOT / "scripts" / "slice" / "surface" / "slice.js").read_text()
+    assert "This edition has one short item" not in script
+    assert "page.note" not in script, (
+        "the one-sentence box is gone; the surface has no such element"
+    )

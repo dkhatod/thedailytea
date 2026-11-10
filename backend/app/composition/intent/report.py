@@ -24,8 +24,104 @@ from typing import Any
 from app.composition.intent.contract import Contract, build_intent, check_contract
 from app.composition.intent.ledger import Ledger, dom_check, emission_ledger, reconcile
 from app.composition.intent.plan import surface_plan
+from app.composition.intent.terms import Finding
 
 SURFACE_FILES: tuple[str, ...] = ("index.html", "slice.css", "slice.js")
+
+
+def diagnose_overflow(
+    plan_page: Mapping[str, Any], drawn_page: Mapping[str, Any], page_box: Any
+) -> tuple[str, dict[str, Any]]:
+    """Why this page is taller than its box, from the evidence on the page.
+
+    Three causes the evidence can support, and one it often cannot:
+
+    * `block-taller-than-box` — a block on the page is taller than the content box;
+    * `device-furniture` — a repeat or a stat renders on the page, which the capacity
+      reserved by position rather than by content;
+    * `margin-error` — the page fits by its planned use but renders over: the page margins
+      or the folio are wrong;
+    * `unknown` — none of the above is shown. Saying "unknown" is the honest answer; the
+      plan must not blame a device that is not there.
+    """
+    boxes = [
+        row
+        for region in plan_page.get("regions", ())
+        for row in region.get("blocks", {}).get("body", ())
+    ]
+    devices = [
+        region.get("role")
+        for region in plan_page.get("regions", ())
+        if region.get("role") == "stat"
+    ]
+    if any(region.get("pull_quote") for region in plan_page.get("regions", ())):
+        devices.append("pull_quote")
+
+    height = drawn_page.get("height")
+    over = (height - page_box.page_h) if height is not None else None
+    capacity = page_box.capacity(int(plan_page.get("number") or 1))
+    evidence: dict[str, Any] = {
+        "page": plan_page.get("number"),
+        "height_px": height,
+        "page_h": round(page_box.page_h, 1),
+        "capacity": round(capacity, 1),
+        "planned_used_px": plan_page.get("used_px"),
+        "devices": devices,
+        "over_px": round(over, 1) if over is not None else None,
+        "tallest_block_px": max(
+            [row.get("height") or 0 for row in drawn_page.get("blocks", ())]
+            + [row.get("height_px") or 0 for row in boxes]
+            + [0]
+        ),
+    }
+
+    if evidence["tallest_block_px"] > page_box.content_h:
+        return "block-taller-than-box", evidence
+    if devices:
+        return "device-furniture", evidence
+    planned = plan_page.get("used_px") or 0
+    if (
+        evidence["height_px"] is not None
+        and planned
+        and evidence["height_px"] > page_box.page_h
+        and planned <= capacity + 0.5
+        and evidence["tallest_block_px"] < page_box.content_h
+    ):
+        # The page was filled within its capacity but renders over: the box arithmetic
+        # (margins, head, folio) is wrong, not the content.
+        return "margin-error", evidence
+    return "unknown", evidence
+
+
+def rendered_picture_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
+    """A picture's rendered height against the height the plan allowed it (55% rule)."""
+    findings: list[Finding] = []
+    allowed = {
+        block["block"]: block.get("max_height_px")
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        for block in region.get("blocks", {}).get("body", ())
+        if block.get("kind") == "image"
+    }
+    for page in drawn.get("pages") or ():
+        for row in page.get("blocks") or ():
+            if row.get("kind") != "image":
+                continue
+            limit = allowed.get(row.get("block"))
+            height = row.get("height")
+            if limit is not None and height is not None and height > limit + 2:
+                findings.append(
+                    Finding(
+                        "pagination.rendered-image-taller-than-planned",
+                        {
+                            "block": row.get("block"),
+                            "rendered_px": height,
+                            "planned_max_px": limit,
+                        },
+                    )
+                )
+    return findings
+
 
 PAGE = """<!doctype html>
 <html lang="en">

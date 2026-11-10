@@ -121,7 +121,7 @@ A4: Final[PageBox] = PageBox(
     furniture_reading=110,
     # Calibrated from the rendered page: the first paginated render was 32px over the box
     # on both formats, which is the folio plus its rule plus the running head's descenders.
-    folio_h=69,
+    folio_h=73.5,
 )
 
 # The phone is a viewport, not paper: 390 x 844 CSS px, 16px sides, 44px running head.
@@ -137,9 +137,12 @@ PHONE: Final[PageBox] = PageBox(
     font_px=17,
     line_h=1.5,
     para_gap=13,
-    furniture_front=430,
-    furniture_reading=150,
-    folio_h=57,
+    # The phone page's own head and folio are taller than the A4 equivalent, measured:
+    # without this the page renders 23px over its box on every page, with or without
+    # a device.
+    furniture_front=453,
+    furniture_reading=173,
+    folio_h=61,
 )
 
 BOXES: Final[dict[str, PageBox]] = {"a4": A4, "phone": PHONE}

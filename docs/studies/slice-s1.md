@@ -466,17 +466,11 @@ The loop is measure → place → re-measure: `build.py` (estimates) → `probe-
 
 ### Pages, against the box (measured pass)
 
-| snapshot | format | pages | max measured height | box | pages over | recorded overflows |
-|---|---|---|---|---|---|---|
-| long-read | A4 | 13 | 1154 | 1122.5 | 4 of 13 | max 117.5px |
-| long-read | phone | 19 | 988 | 844 | 3 of 19 | max 144px |
-| image-heavy | A4 | 16 | 1285 | 1122.5 | 3 of 16 | max 162.6px |
-| image-heavy | phone | 28 | 885 | 844 | 1 of 28 | 40.9px |
-| sparse | both | 1 + close | 1123 / 844 | fits | 0 | — |
-| synthetic | A4 | 4 | 1304 | 1122.5 | 1 of 4 | 181.1px |
-
-The 3,814px continuation is gone: the longest page is 1,285px against a 1,122.5px box, and
-every overflow is recorded with a page number, a measured height and a named cause.
+Every maximum, every fit count and every overflow cause is **generated** from the recorded
+DOM measurements by `scripts/slice/pagination_numbers.py` into
+[`slice-pagination-numbers.md`](slice-pagination-numbers.md). Do not quote a number here that
+the generated file does not carry: the S1c table did, and it contradicted the artifacts
+(1,154px in the table against a recorded 1,240px page).
 
 **Why those pages still overflow, stated plainly.** The paginator reserves furniture by
 *page position*, not by *what lands on the page*: a pull quote or a stat can land on a
@@ -540,3 +534,98 @@ This is the **intermediate surface** (`scripts/slice/surface`, renderer `paper-s
 HTML/CSS/JS, not the reader). The plan says so (`renderer.kind = "intermediate"`), the page
 header says so, and this document says so. Until the reader draws a stance page, nothing here
 is a claim about the product's reader.
+
+## S1d · the reopened findings, and the design answers
+
+### Implementation fixes
+
+| finding | was | now |
+|---|---|---|
+| pagination could loop forever | a heading at the top of an empty page emitted an empty page and never advanced (reproduced: 100px heading + 700px paragraph, hang) | the heading is placed with `pagination.heading-orphaned` and `break.heading-alone`; a step budget (`max_pages`) refuses with `pagination.budget-exhausted`; if a rule ever consumes nothing, `pagination.no-progress` + `pagination.block-overflows` force progress |
+| the image shrink was recorded, not applied | plan metadata only; body images used `max-width:100%; height:auto` | the plan carries `max_height_px` per body picture; `slice.js` sets `maxHeight`, CSS uses `object-fit: contain`; the DOM height is asserted against the plan with `pagination.rendered-image-taller-than-planned`. The lead plate keeps its own treatment (`object-fit: cover`) |
+| overflow causes were asserted | every overflow blamed on "unreserved quote or statistic furniture" | `diagnose_overflow()` returns `block-taller-than-box`, `device-furniture`, `margin-error`, or **`unknown`**, with the evidence (devices present, tallest block, planned use, over px). The generated cause table is in the numbers file |
+| the summary contradicted its numbers | maxima hand-copied | the maxima are generated from the DOM |
+
+### Design answers
+
+1. **The opening gives the reader a start.** The front page reserves eight lines of body text
+   (plus the paragraph gaps that carry them) out of the same page budget: the picture gives
+   way, never the text and never the type size. If the material cannot reach eight lines,
+   `pagination.front-short` records the shortfall. Tested on a front page whose image would
+   otherwise take the whole page.
+2. **The figure carries its own meaning.** A figure prints as the number *plus its noun*
+   (`42 states`, `128 minutes`, `12.6 percent`) and records `salience`; a number whose noun
+   cannot be established is withheld (`figure.withheld`, `why: no-meaning`). Rejected numbers
+   stay visible in `params.skipped`.
+3. **Orientation stays, repetition goes.** The running title leads and the section label is
+   subordinate; the page no longer prints the generic role word. A continuation names its
+   destination (`Continued on A3`, `S5` on the phone) and the final content page prints no
+   cue at all.
+4. **The phone is treated like the front page.** The same minimum-content rule applies to the
+   last page of the edition (`pagination.short-page`, and a balance pass that moves a block
+   back when it fits).
+
+### The close page and the held list
+
+A one-page edition has **no close page**: the story ends and the paper ends
+(`close.folded`). A close page exists only when it can **spend**: it carries the edition's
+counts and the archive line, and it records `close.spent` with what it carried. A held list
+never costs a page: when there is no page to carry it, it is not printed and
+`held.omitted-for-space` records the rows it would have needed. The single-sentence bordered
+box is gone from the surface, and a test asserts the surface has no such element.
+
+### Claims
+
+```
+Claim:        Pagination always terminates, and a heading that cannot sit with its block is recorded.
+Evidence:     [measured] 19 tests in test_composition_s1d.py; heading+700px and
+              heading+oversized-block cases terminate under a 10-page budget; the defect
+              reproduced as a 3-second hang before the fix.
+Not proved:   that a heading alone at the foot is editorially acceptable; it is the least bad
+              of the available outcomes, not a good one.
+Viewed:       not viewed in this pass.
+```
+```
+Claim:        The image shrink is applied by the renderer and checked in the DOM.
+Evidence:     [measured] plan carries max_height_px (test); slice.js sets maxHeight and the CSS
+              uses object-fit: contain; a rendered 362.6px picture against a 305.5px plan is a
+              finding; body and plate treatments differ by test.
+Not proved:   the visual quality of a shrunk picture at 55% of the page.
+Viewed:       not viewed in this pass.
+```
+```
+Claim:        Overflow causes are evidence, or "unknown".
+Evidence:     [measured] device-furniture / block-taller-than-box / margin-error / unknown,
+              with the evidence attached; generated per page in slice-pagination-numbers.md.
+Not proved:   the true cause of the ~23px phone residual: the box arithmetic is off, and the
+              diagnosis says margin-error or unknown rather than guessing.
+Viewed:       not viewed in this pass.
+```
+```
+Claim:        A close page spends or folds, and a held list never costs a page.
+Evidence:     [measured] a one-item snapshot yields one page and close.folded
+              (held.omitted-for-space when rows exist); a multi-page edition's close carries
+              counts + archive and records close.spent; the surface has no announcement box.
+Not proved:   that the counts are the most useful close content (an archive row is a stub).
+Viewed:       not viewed in this pass.
+```
+```
+Claim:        The front page gives the reader a start.
+Evidence:     [measured] the front page reserves eight lines of body and shrinks the picture to
+              get them; a page that cannot reach eight lines records pagination.front-short.
+Not proved:   eight lines is a target, not a proof that the page reads well.
+Viewed:       not viewed in this pass.
+```
+
+### Content boundary (counted, not judged)
+
+While the pagination is correct in geometry, the page still carries material that is not the
+lead's reporting. Counting pages whose blocks include promo or closing matter (subscribe,
+sponsor, tips, interviews, gift copy) while the lead's running title stands over them:
+
+| snapshot | content pages (A4) | pages carrying promo/closing matter |
+|---|---|---|
+| long-read | 12 | 2 (pages 7 and 12) |
+| image-heavy | 15 | 1 (page 15) |
+
+That is a content-boundary question, not a layout one, and it is the next pass.

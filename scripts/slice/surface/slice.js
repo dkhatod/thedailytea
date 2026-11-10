@@ -60,6 +60,12 @@ function blockView(block) {
       "data-kind": "image",
       "data-occurrence": block.occurrence,
     });
+    // The plan decides how tall a body picture may be; the renderer applies it and keeps
+    // the aspect ratio (object-fit: contain). The lead plate has its own treatment below.
+    if (block.max_height_px) {
+      img.style.maxHeight = `${block.max_height_px}px`;
+      img.dataset.maxHeight = block.max_height_px;
+    }
     return el("figure", {}, img);
   }
   return el("p", { "data-block": block.block, "data-kind": "paragraph" }, block.text ?? "");
@@ -69,9 +75,9 @@ function story(region) {
   const item = region.blocks ?? {};
   const wrap = el("div", { class: `region ${region.role}` });
   wrap.style.setProperty("--span", region.span);
-  wrap.append(
-    el("p", { class: "kicker" }, [item.source || "", region.continued ? "continued" : ""].filter(Boolean).join(" · ")),
-  );
+  // Orientation: the story's running title leads, the section is subordinate. A repeated
+  // word ("READING") tells the reader nothing they can use at the top of a page.
+  wrap.append(el("p", { class: "kicker" }, item.source || ""));
   wrap.append(el("h2", { class: "head" }, item.title ?? ""));
   if (!region.continued && item.deck) wrap.append(el("p", { class: "deck" }, item.deck));
   if (!region.continued && item.byline) wrap.append(el("p", { class: "byline" }, item.byline));
@@ -94,7 +100,7 @@ function story(region) {
   }
 
   wrap.append(el("div", { class: "body" }, (item.body ?? []).map(blockView)));
-  if (region.jump) wrap.append(el("p", { class: "jump" }, "continues ·"));
+  if (region.jump_out) wrap.append(el("p", { class: "jump" }, region.jump_out));
   return wrap;
 }
 
@@ -134,7 +140,9 @@ function pageView(page, total) {
   const head = el("div", { class: "page-head" });
   head.append(el("span", { class: "section" }, page.section || "The Daily Tea"));
   const role = el("span", { class: "role" });
-  const toggle = el("button", { type: "button", "aria-expanded": "false" }, page.role ?? "");
+  const running = page.running_title || page.role || "";
+  const toggle = el("button", { type: "button", "aria-expanded": "false", title: "why this page" }, page.role ?? "");
+  head.append(el("span", { class: "running" }, running));
   role.append(toggle);
   head.append(role);
   section.append(head);
@@ -157,7 +165,16 @@ function pageView(page, total) {
         el("li", {},
           el("span", { class: "held-title" }, row.title),
           el("span", { class: "why-code" }, `${row.blocks} blocks · ${String(row.code || "").replace(/-/g, " ")}`))))));
-    if (page.note) sheet.append(el("p", { class: "region note" }, page.note));
+    if (page.counts) {
+      sheet.append(
+        el("div", { class: "region counts" },
+          el("p", { class: "kicker" }, "this edition"),
+          el("ul", {},
+            el("li", {}, `${page.counts.edition_pages} pages, ${page.counts.blocks} source blocks, ${page.counts.pictures} pictures`),
+            el("li", {}, `${page.counts.held} items held`),
+            ...(page.archive ?? []).map((row) => el("li", {}, `${row.label} — ${row.detail}`)))),
+      );
+    }
   } else {
     for (const region of page.regions ?? []) {
       sheet.append(region.role === "stat" ? statView(region) : story(region));
