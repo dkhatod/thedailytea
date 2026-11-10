@@ -232,14 +232,18 @@ def test_a_front_picture_that_waits_behind_the_readers_start_is_not_a_reorder():
         "the front said how much room the reader's start needed"
     )
     # The start prints first; the paragraph behind it continues onto the next page (item 4) and
-    # the plate waits behind them both. A continuation is not a reorder: the same block printing
-    # twice in order is not material moving earlier.
+    # the plate waits *behind its tail*: two halves of one sentence keep nothing between them
+    # (Q20), so the picture yields rather than print inside the paragraph.
     assert [row["block"] for row in rows_of(plan["pages"][0])] == [1, 2], "the start prints first"
     assert [f.params["block"] for f in contract.findings if f.code == "paragraph.continued"] == [2]
+    assert [row["block"] for row in rows_of(plan["pages"][1])] == [2, 0], (
+        "the tail prints first on the page it continues on, and the picture follows it"
+    )
     assert [f for f in reconcile(ledger, plan=plan) if "order-across-pages" in f.code] == []
+    assert [f for f in reconcile(ledger, plan=plan) if "continued-interrupted" in f.code] == []
 
     # And it is still a move: the picture prints on the page the record names.
-    assert plan["pages"][1]["regions"][0]["blocks"]["body"][0]["block"] == 0
+    assert 0 in [row["block"] for row in rows_of(plan["pages"][1])]
 
 
 # 4. The boundary, at the first and the last page pair -----------------------------

@@ -141,8 +141,10 @@ def test_a_front_picture_that_would_leave_no_paragraph_defers_to_the_next_page()
     before, after = continued[0].params["lines_before"], continued[0].params["lines_after"]
     assert before + after == 5, "the whole paragraph prints, in two pieces"
     assert min(before, after) >= 2, "a split never strands one line on either side"
-    assert 0 in fit.pages[1].blocks, "and the picture leads the page it moved to"
-    assert 2 in fit.pages[1].blocks, "with the rest of the paragraph behind it"
+    # The picture pays, not the sentence (Q20): the tail of block 2 prints first on the page it
+    # continues on, and the plate follows it. Printed above the tail it would sit *inside* the
+    # paragraph — `long-read`'s phone front did exactly that, and no check refused it.
+    assert fit.pages[1].blocks == (2, 0), "the tail, then the picture that waited for it"
 
 
 def test_a_phone_front_whose_plate_takes_every_line_records_the_numbers():

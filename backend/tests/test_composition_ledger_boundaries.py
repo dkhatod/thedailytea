@@ -31,7 +31,7 @@ from app.composition.intent import (
     reconcile,
     surface_plan,
 )
-from app.composition.intent.ledger import REPEAT_LABEL, asset_identity
+from app.composition.intent.ledger import REPEAT_LABEL, asset_identity, part_index
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -594,3 +594,93 @@ def test_a_continued_block_is_not_a_duplicate_in_the_contract():
     )
     refused = [finding.code for finding in check_contract(stripped, continued_material())]
     assert "body.duplicated" in refused, "without the record, a block on two pages is a defect"
+
+
+# 6b. Nothing prints between two halves of one paragraph --------------------------
+#
+# Owner's Q20: the picture pays. `long-read`'s phone front ended mid-block 5 and page 2 opened
+# with the deferred lead photograph, then printed the rest of block 5 — a sentence with a
+# photograph in the middle of it. The join paired the halves wherever they came, so the ledger
+# called that page clean. The exemption is gone and the break no longer separates them.
+
+
+def front_page_with_a_deferred_plate_and_a_split():
+    """One break carrying both events: a picture defers and a paragraph continues.
+
+    The same numbers as the front-fill counterexample: the plate's floor cannot sit beside the
+    reader's start, so the plate waits, and the paragraph behind the start is long enough to be
+    cut legally.
+    """
+    from app.composition.intent.geometry import PHONE
+    from app.composition.intent.pagination import Item, paginate
+
+    return paginate(
+        [
+            Item(0, "image", 300.0, picture_px=300.0),
+            Item(1, "paragraph", 400.0, lines=16, text="The start of the piece."),
+            Item(2, "paragraph", 120.0, lines=5, text="The paragraph that has to be cut."),
+        ],
+        PHONE,
+    )
+
+
+def test_a_deferred_picture_prints_behind_the_tail_not_between_the_halves():
+    """The break may carry a deferral and a continuation, but not in that order on the page."""
+    fit = front_page_with_a_deferred_plate_and_a_split()
+    deferred = [f for f in fit.findings if f.code == "pagination.picture-deferred"]
+    continued = [f for f in fit.findings if f.code == "paragraph.continued"]
+    assert deferred and deferred[0].params["block"] == 0, "the fixture defers the plate"
+    assert continued, "the fixture continues a paragraph at the same break"
+    block = continued[0].params["block"]
+
+    # The tail opens the page it continues on; the picture that waited for it follows it, so
+    # the two halves are neighbours in the drawn order and nothing prints between them.
+    assert fit.pages[0].blocks[-1] == block, "the first half ends the page it was cut on"
+    assert fit.pages[1].blocks[:2] == (block, 0), (
+        "the reader meets the rest of the sentence first, and the plate after it"
+    )
+
+
+def test_a_block_between_two_halves_of_one_paragraph_is_refused():
+    """Class 10's neighbour: material separated from its own sentence, on both artifacts."""
+    contract, plan = continued_plan()
+    ledger = emission_ledger(contract)
+    record = next(f for f in contract.findings if f.code == "paragraph.continued")
+    block, to_page = int(record.params["block"]), int(record.params["to_page"])
+    assert [f.code for f in reconcile(ledger, plan=plan) if "continued" in f.code] == []
+    assert [f.code for f in reconcile(ledger, drawn=drawn_pieces(plan)) if "continued" in f.code] == []
+
+    intruder = {
+        "kind": "image",
+        "block": 99,
+        "occurrence": 99,
+        "url": "https://example.invalid/between.png",
+        "deferred_from_page": 1,
+    }
+
+    def put_between(rows):
+        at = next(i for i, row in enumerate(rows) if part_index(row) == 2)
+        return rows[:at] + [dict(intruder)] + rows[at:]
+
+    # The plan says the picture prints between the halves: refused, with the three facts a
+    # reader of the record needs — the block, both pages, and what interrupted them.
+    page = plan["pages"][to_page - 1]
+    page["regions"][0]["blocks"]["body"] = put_between(page["regions"][0]["blocks"]["body"])
+    findings = [f for f in reconcile(ledger, plan=plan) if f.code == "ledger.continued-interrupted"]
+    assert findings, "the plan cannot print a block between the halves"
+    assert findings[0].params["block"] == block
+    assert findings[0].params["to_page"] == to_page
+    assert findings[0].params["interrupted_by"] == 99
+
+    # The drawn page says the same, whatever the plan said (class 3).
+    contract, plan = continued_plan()
+    ledger = emission_ledger(contract)
+    drawn = drawn_pieces(plan)
+    for page in drawn["pages"]:
+        if any(part_index(row) == 2 for row in page["blocks"]):
+            page["blocks"] = put_between(page["blocks"])
+    drawn_findings = [
+        f for f in reconcile(ledger, drawn=drawn) if f.code == "ledger.drawn.continued-interrupted"
+    ]
+    assert drawn_findings, "the drawn page cannot print a block between the halves"
+    assert drawn_findings[0].params["interrupted_by"] == 99

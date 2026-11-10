@@ -111,6 +111,11 @@ class Page:
     number: int
     role: str
     reason: Reason
+    # The blocks the page prints, in the order the paginator put them down. Not derivable from
+    # `ranges`: a deferred picture can print behind the tail of a continued paragraph, and a set
+    # of runs cannot say which of the two comes first. One author for the order — the paginator —
+    # and the plan draws it.
+    blocks: tuple[int, ...] = ()
     ranges: tuple[BlockRange, ...] = ()
     passages: tuple[Passage, ...] = ()
     pictures: tuple[str, ...] = ()
@@ -149,6 +154,7 @@ class Page:
             "number": self.number,
             "role": self.role,
             "reason": self.reason.as_dict(),
+            "blocks": list(self.blocks),
             "ranges": [r.as_dict() for r in self.ranges],
             "passages": [p.as_dict() for p in self.passages],
             "pictures": list(self.pictures),
@@ -909,6 +915,7 @@ def build_intent(
                 number=page.number,
                 role="front" if page.number == 1 else "reading",
                 reason=page.reason,
+                blocks=tuple(page.blocks),
                 ranges=runs,
                 passages=tuple(passage for run in runs for passage in _paragraph_ranges(body, run)),
                 pictures=tuple(url for run in runs for url in _pictures_in(body, run)),

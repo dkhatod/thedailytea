@@ -172,33 +172,45 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
     # The plate is the front page's first printing picture. It is flagged on its own row,
     # not copied into a second field: one row, one drawing path, one declared box.
     plate_block: int | None = None
-    occurrence = 0
+    # A picture's occurrence number is its place among the source's pictures, counted before
+    # anything moves, so a deferral cannot renumber the picture that stayed.
+    occurrence_of: dict[int, int] = {}
     for index, block in enumerate(body):
         if index in excluded:
             continue
         if block.get("kind") == "image" and block.get("url"):
-            if index in drawn_indices:
-                height, width = boxes.get(index, (None, None))
-                if page.role == "front" and plate_block is None:
-                    plate_block = index
-                drawn.append(
-                    {
-                        "kind": "image",
-                        "url": block["url"],
-                        "block": index,
-                        "occurrence": occurrence,
-                        # The declared box: the renderer applies this height and no other.
-                        "height_px": None if height is None else round(height, 1),
-                        "width_px": None if width is None else round(width, 1),
-                        # The lead picture is a flag on the row, not a second drawing path.
-                        "plate": index == plate_block,
-                        # It did not fit where it arrived; it prints here instead, having
-                        # left the source order on the page the record names.
-                        "deferred_from_page": left_on.get(index) if index in deferred else None,
-                    }
-                )
-            occurrence += 1
-        elif index in drawn_indices:
+            occurrence_of[index] = len(occurrence_of)
+    # The order the rows print in. The paginator placed these blocks (`page.blocks`, in the order
+    # it put them down), and the plan draws what it placed: a deferred picture can print *behind*
+    # the tail of a continued paragraph, and reading the source order instead would draw it above
+    # the sentence it must follow. A row in the page's ranges that the placement does not name
+    # keeps its source place at the end — the plan may never drop a row by an ordering rule.
+    placed = [index for index in page.blocks if index in drawn_indices]
+    placed_set = set(placed)
+    order = placed + [index for index in sorted(drawn_indices) if index not in placed_set]
+    for index in order:
+        block = body[index]
+        if block.get("kind") == "image" and block.get("url"):
+            height, width = boxes.get(index, (None, None))
+            if page.role == "front" and plate_block is None:
+                plate_block = index
+            drawn.append(
+                {
+                    "kind": "image",
+                    "url": block["url"],
+                    "block": index,
+                    "occurrence": occurrence_of[index],
+                    # The declared box: the renderer applies this height and no other.
+                    "height_px": None if height is None else round(height, 1),
+                    "width_px": None if width is None else round(width, 1),
+                    # The lead picture is a flag on the row, not a second drawing path.
+                    "plate": index == plate_block,
+                    # It did not fit where it arrived; it prints here instead, having
+                    # left the source order on the page the record names.
+                    "deferred_from_page": left_on.get(index) if index in deferred else None,
+                }
+            )
+        else:
             kind = str(block.get("kind") or "")
             if kind in ("paragraph", "heading", "quote") and block.get("text"):
                 drawn.append(

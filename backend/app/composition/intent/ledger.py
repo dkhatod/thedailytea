@@ -310,10 +310,11 @@ def _join_continued(rows: Sequence[Mapping[str, Any]], *, drawn: bool) -> list[M
     plan does not name arrives as two unmarked rows and stays three findings: the exemption is
     the record, not the shape of the page.
 
-    The two rows need not be adjacent: a picture deferred onto the page the paragraph continues
-    on prints *between* them, by the same recorded rule that lets it lead that page. So the join
-    pairs a second half with the first half of the same block wherever it came, and the block
-    keeps the first half's place in the reading order.
+    The two rows need not be adjacent in the artifact: the join pairs a second half with the
+    first half of the same block wherever it came, and the block keeps the first half's place in
+    the reading order. That is a statement about *counting* one block, not a licence to separate
+    the halves on the page: `_compare_continuity` reads the drawn order and refuses a block
+    printed between them. Two checks, two questions, each with one home.
 
     The two artifacts carry different things, so the join reads them differently. The plan states
     one text per block — the source's own words — on both pieces, because the cut is a line the
@@ -670,6 +671,49 @@ def _rows_by_page(
     return rows
 
 
+def _compare_continuity(
+    document: Mapping[str, Any], *, page_key: str, scope: str
+) -> list[Finding]:
+    """The two halves of a continued paragraph are neighbours in the drawn order.
+
+    A paragraph the paginator continued is one sentence cut in two, and the reader meets the
+    second piece next or not at all: `long-read`'s phone front ended mid-block 5 while page 2
+    opened with the deferred lead photograph and printed the rest of block 5 underneath it, so
+    the sentence ran behind a picture. Nothing refused it — `_join_continued` *pairs* the halves
+    wherever they came, which is how the ledger reconciled that page as clean. The join answers
+    "one block, how much text"; this answers "did anything print between the halves", and names
+    the block, both pages and the block that interrupted it.
+    """
+    findings: list[Finding] = []
+    rows = _rows_by_page(document, page_key=page_key)
+    for position, (page, row) in enumerate(rows):
+        if part_index(row) != 1 or row.get("block") is None:
+            continue
+        block = int(row["block"])
+        if position + 1 >= len(rows):
+            findings.append(Finding(f"{scope}.continued-cut", {"block": block, "page": page}))
+            continue
+        next_page, next_row = rows[position + 1]
+        following = next_row.get("block")
+        if (following is not None and int(following) == block) and part_index(next_row) == 2:
+            continue
+        findings.append(
+            Finding(
+                f"{scope}.continued-interrupted",
+                {
+                    "block": block,
+                    "from_page": page,
+                    "to_page": next_page,
+                    "interrupted_by": following,
+                    "interrupted_kind": next_row.get("kind"),
+                    "why": "a continued paragraph's halves must print one after the other, "
+                    "with nothing drawn between them",
+                },
+            )
+        )
+    return findings
+
+
 def _compare_source_order(
     document: Mapping[str, Any], *, page_key: str, scope: str
 ) -> list[Finding]:
@@ -681,20 +725,27 @@ def _compare_source_order(
     title before the divider that ends the old one. Nothing reported it: `_compare_reading`
     steps around deferred blocks by design, so the pair was never compared at all.
 
-    A recorded move may push material **later**; it may never pull material earlier. The front
-    page's reader's start is the one place a picture waits behind later blocks by design
-    (`reserved_px` in the deferral record), so a block that prints behind a picture deferred
-    from page 1 is not a reorder. Everything else is, and it names both blocks and both pages.
+    A recorded move may push material **later**; it may never pull material earlier. A picture
+    is the one thing that moves later on purpose, in two recorded shapes: it waits on the front
+    for the reader's start (`reserved_px` in the deferral record names the room it left), and on
+    any page it prints behind the tail of the paragraph it could not sit beside, because the two
+    halves of a continued paragraph keep nothing between them. Those two states are not a
+    reorder; everything else is, and it names both blocks and both pages.
     """
     findings: list[Finding] = []
     highest: tuple[int, int] | None = None
+    previous: Mapping[str, Any] | None = None
     for page, row in _rows_by_page(document, page_key=page_key):
         if row.get("kind") == "unsupported" or row.get("block") is None:
             continue
         block = int(row["block"])
         if highest is not None and block < highest[0]:
             waited = row.get("deferred_from_page") or row.get("deferred_from")
-            if not (waited and int(waited) == 1):
+            # The front's reader's start, or a continued paragraph's second half, is what a
+            # deferred picture may print behind. `part_index` is the drawn spelling and the
+            # plan's, so the exemption cannot hold on one artifact and not the other.
+            behind_tail = previous is not None and part_index(previous) == 2
+            if not (waited and (int(waited) == 1 or behind_tail)):
                 findings.append(
                     Finding(
                         f"{scope}.order-across-pages",
@@ -710,6 +761,7 @@ def _compare_source_order(
                 )
         if highest is None or block > highest[0]:
             highest = (block, page)
+        previous = row
     return findings
 
 
@@ -771,9 +823,11 @@ def reconcile(
         findings.extend(_compare_omissions(ledger, plan))
         findings.extend(_compare_identity(ledger, plan))
         findings.extend(_compare_source_order(plan, page_key="number", scope="ledger"))
+        findings.extend(_compare_continuity(plan, page_key="number", scope="ledger"))
     if drawn is not None:
         rows = [row for page in drawn.get("pages") or () for row in page.get("blocks") or ()]
         findings.extend(_compare_source_order(drawn, page_key="id", scope="ledger.drawn"))
+        findings.extend(_compare_continuity(drawn, page_key="id", scope="ledger.drawn"))
         findings.extend(_compare_reading(ledger, rows, drawn=True))
         findings.extend(_compare_pictures(ledger, rows, drawn=True))
         findings.extend(_compare_drawn_repeats(ledger, drawn))

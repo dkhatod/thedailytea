@@ -456,8 +456,8 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
     by_block = {item.block: item for item in items}
 
     # Pictures that did not fit at or above their floor on the page they arrived at. They
-    # print on the next page, before its own material, so a picture is never dropped and
-    # never printed as a slit. The record names both pages.
+    # print on the next page, behind the paragraph it continues if there is one, so a picture is
+    # never dropped and never printed as a slit. The record names both pages.
     deferred: list[Item] = []
 
     while remaining or deferred:
@@ -481,8 +481,16 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
 
         # A deferred picture leads the page it moved to: that is what "defers to the next
         # page" means, and a page that starts with a picture is the shape the owner asked for.
+        # One thing outranks that: the second half of a continued paragraph must print next to
+        # its first half, so where this page opens on a paragraph's tail the tail prints first
+        # and the picture follows it. Nothing prints between the halves; the picture pays, and
+        # may travel one page further if it does not fit behind the tail.
         if deferred:
+            waiting = len(deferred)
             remaining = deferred + remaining
+            if len(remaining) > waiting and remaining[waiting].continued:
+                tail = remaining.pop(waiting)
+                remaining.insert(0, tail)
             deferred = []
 
         while remaining:
