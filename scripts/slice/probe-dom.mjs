@@ -51,6 +51,35 @@ const probe = await send("Runtime.evaluate", {
   expression: `JSON.stringify({
     innerWidth, scrollWidth: document.documentElement.scrollWidth,
     pages: [...document.querySelectorAll('.page')].map((page) => {
+      // The measure is the body column's characters per line, sampled from the longest
+      // paragraphs on the page. Reading it from one short line (a label, a last line) reports
+      // 3ch on a page of text, which is a measurement artefact, not a defect of the page.
+      const bodyParas = [...page.querySelectorAll('.body > p')]
+        .filter((p) => (p.textContent ?? '').trim().length >= 120)
+        .sort((a, b) => (b.textContent ?? '').length - (a.textContent ?? '').length)
+        .slice(0, 3);
+      let sampledChars = 0;
+      let sampledLines = 0;
+      let bodyTextPx = null;
+      for (const para of bodyParas) {
+        const range = document.createRange();
+        range.selectNodeContents(para);
+        const tops = new Set();
+        for (const rect of range.getClientRects()) {
+          if (rect.width > 2 && rect.height > 2) tops.add(Math.round(rect.top));
+        }
+        sampledChars += (para.textContent ?? '').length;
+        sampledLines += tops.size;
+        const box = para.getBoundingClientRect();
+        bodyTextPx = Math.round(box.width);
+      }
+      const measure = {
+        body_text_px: bodyTextPx,
+        sampled_chars: sampledChars,
+        sampled_lines: sampledLines,
+        chars_per_line: sampledLines ? Math.round(sampledChars / sampledLines) : null,
+        font_px: bodyParas.length ? parseFloat(getComputedStyle(bodyParas[0]).fontSize) : null,
+      };
       const text = (el) => el ? el.textContent.trim() : null;
       const ps = [...page.querySelectorAll('.body p')].map((p) => p.textContent.trim());
       const pageRect = page.getBoundingClientRect();
@@ -101,6 +130,7 @@ const probe = await send("Runtime.evaluate", {
           label: node.querySelector('[data-repeat-label]')?.textContent?.trim() ?? '',
         })),
         bodyFontPx: page.querySelector('.body p') ? parseFloat(getComputedStyle(page.querySelector('.body p')).fontSize) : null,
+        measure,
       };
     }),
   })`,

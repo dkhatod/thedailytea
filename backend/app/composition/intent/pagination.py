@@ -20,6 +20,7 @@ after placing (`report.py` runs the loop); this module never assumes its estimat
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
@@ -39,6 +40,17 @@ WIDOW_FILL_SHARE: Final[float] = 0.6
 # A page must give the reader somewhere to start: the front page carries at least this
 # many lines of body text, and the last page of the edition is not left with one line.
 MIN_FRONT_LINES: Final[int] = 8
+
+#: A "start" is readable body, not any line at all. A disclosure, a credit, or a numeral is
+#: a stub: it takes lines on the front page without giving the reader anything to read.
+STUB_MAX_CHARS: Final[int] = 140
+STUB_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"(?ix)("
+    r"ethics\s+disclosure|full\s+disclosure|works?\s+at\s+\w+|i\s+work\s+at|"
+    r"this\s+is\s+a\s+column|conflict\s+of\s+interest|disclosure:|"
+    r"subscribe|sign\s+up|newsletter|photo(?:graph)?\s+by|illustration\s+by|credit:"
+    r")"
+)
 MIN_LAST_LINES: Final[int] = 2
 
 # A step budget is a guard against a defect, not a plan. If it trips, the caller hears it.
@@ -55,6 +67,7 @@ class Item:
     lines: int = 0
     measured: bool = False
     rows: int = 0
+    text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -109,6 +122,20 @@ def estimate_height(kind: str, text: str | None, box: PageBox, *, rows: int = 0)
 
 def _lines_of(item: Item, box: PageBox) -> int:
     return item.lines or max(1, round(item.height / box.line_px))
+
+
+def _is_stub(item: Item, text: str | None) -> tuple[bool, str]:
+    """Is this block a stub that should not count as the reader's start?"""
+    body = (text or "").strip()
+    if item.kind not in ("paragraph", "heading"):
+        return False, ""
+    if len(body) > STUB_MAX_CHARS:
+        return False, ""
+    if STUB_PATTERN.search(body):
+        return True, "disclosure"
+    if len(body.split()) <= 3:
+        return True, "label"
+    return False, ""
 
 
 def _text_lines(blocks: Sequence[int], items: Mapping[int, Item], box: PageBox) -> int:
@@ -320,11 +347,32 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
     # The front page owes the reader a start; if the material cannot give it, say so.
     if pages and pages[0].blocks:
         front_lines = _text_lines(pages[0].blocks, by_block, box)
-        if front_lines < MIN_FRONT_LINES:
+        stubs = [
+            {
+                "block": block,
+                "chars": len(str(by_block[block].text or "")),
+                "why": _is_stub(by_block[block], by_block[block].text)[1],
+            }
+            for block in pages[0].blocks
+            if _is_stub(by_block[block], by_block[block].text)[0]
+        ]
+        readable = sum(
+            _lines_of(by_block[block], box)
+            for block in pages[0].blocks
+            if by_block[block].kind != "image"
+            and not _is_stub(by_block[block], by_block[block].text)[0]
+        )
+        if readable < MIN_FRONT_LINES and (stubs or front_lines < MIN_FRONT_LINES):
             findings.append(
                 Finding(
                     "pagination.front-short",
-                    {"lines": front_lines, "target": MIN_FRONT_LINES, "page": pages[0].number},
+                    {
+                        "lines": front_lines,
+                        "readable_lines": readable,
+                        "target": MIN_FRONT_LINES,
+                        "page": pages[0].number,
+                        "stub": stubs,
+                    },
                 )
             )
 

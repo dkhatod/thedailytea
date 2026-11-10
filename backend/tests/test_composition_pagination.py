@@ -144,7 +144,9 @@ def test_a_block_taller_than_a_page_is_placed_alone_and_recorded():
     assert first.blocks == (0,), "a block that cannot fit goes alone; it is not clipped"
     assert first.overflow_px > 0
     assert first.reason.code == "break.single-block"
-    assert [finding.code for finding in fit.findings] == ["pagination.block-overflows"]
+    codes = [finding.code for finding in fit.findings]
+    assert "pagination.block-overflows" in codes
+    assert "pagination.no-progress" not in codes
     assert fit.pages[1].blocks == (1,)
 
 

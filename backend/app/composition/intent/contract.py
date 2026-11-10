@@ -527,6 +527,7 @@ def page_items(
                 lines=max(1, round(height / box.line_px)) if kind != "image" else 0,
                 measured=index in measured,
                 rows=rows,
+                text=text or None,
             )
         )
     return items

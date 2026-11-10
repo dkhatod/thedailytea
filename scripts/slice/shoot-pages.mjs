@@ -51,18 +51,25 @@ const probe = await send("Runtime.evaluate", {
         const body = page.querySelector('.body');
         const box = body?.getBoundingClientRect();
         const size = paragraph ? parseFloat(getComputedStyle(paragraph).fontSize) : null;
-        let chars = null;
-        let lines = null;
-        if (paragraph) {
+        // Sample the body column, not one stray line: the longest paragraphs on the page.
+        const samples = [...page.querySelectorAll('.body > p')]
+          .filter((p) => (p.textContent ?? '').trim().length >= 120)
+          .sort((a, b) => (b.textContent ?? '').length - (a.textContent ?? '').length)
+          .slice(0, 3);
+        let sampledChars = 0;
+        let sampledLines = 0;
+        for (const sample of samples) {
           const range = document.createRange();
-          range.selectNodeContents(paragraph);
+          range.selectNodeContents(sample);
           const tops = new Set();
           for (const rect of range.getClientRects()) {
             if (rect.width > 2 && rect.height > 2) tops.add(Math.round(rect.top));
           }
-          lines = tops.size;
-          chars = lines ? Math.round(paragraph.textContent.length / lines) : null;
+          sampledChars += (sample.textContent ?? '').length;
+          sampledLines += tops.size;
         }
+        const lines = sampledLines || null;
+        const chars = sampledLines ? Math.round(sampledChars / sampledLines) : null;
         return {
           role: page.dataset.role,
           id: page.id,

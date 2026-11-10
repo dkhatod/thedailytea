@@ -80,6 +80,14 @@ DIVIDER_MIN_OCCURRENCES: Final[int] = 2
 DIVIDER_MIN_ASPECT: Final[float] = 6.0
 DIVIDER_MAX_HEIGHT_SHARE: Final[float] = 0.04
 
+#: A sponsor unit at the head of an item is a pair in the wild: a label ("Presented by …")
+#: and/or a banner image, before the lede. The label words come from `feedparse`; the banner
+#: is a strip, so the shape test is the same one dividers use.
+SPONSOR_TEXT: Final[re.Pattern[str]] = re.compile(
+    r"(?ix)(sponsor|presented\s+by|brought\s+to\s+you\s+by|advertis|paid\s+(?:post|partner|content)|promo\s+code|partner\s+content|chargebee)"
+)
+SPONSOR_BANNER_MIN_ASPECT: Final[float] = 6.0
+
 #: A payload that is mostly pictures is a photo set or an illustrated post. Repeated pictures
 #: there are the content, and a divider rule would delete the author's material. Above this
 #: share of standalone pictures the rule does not fire at all.
@@ -226,8 +234,20 @@ class Segmentation:
         raise ValueError(f"block {block} is outside every segment: the partition has a hole")
 
     def excluded(self) -> tuple[Exclusion, ...]:
-        """Paid placement, with the boundary that found it and the policy that removes it."""
-        return (
+        """Every exclusion, one row per block, strongest claim first.
+
+        A block can meet two rules at once — a banner at the head of the item that also repeats
+        later is both a sponsor unit and a duplicate figure. One exclusion, with the strongest
+        evidence, is the honest record; two rows for one block double-count it.
+        """
+        priority = {
+            "exclude.sponsor-copy": 0,
+            "excluded.sponsor": 1,
+            "excluded.divider": 2,
+            "excluded.duplicate-figure": 3,
+        }
+        covered = {index for row in self.repeats for index in row.blocks}
+        rows = (
             tuple(
                 Exclusion(
                     kind=row.kind,
@@ -245,10 +265,23 @@ class Segmentation:
                     evidence=row.evidence,
                 )
                 for row in self.segments
-                if row.kind in EXCLUDED_KINDS
+                if row.kind in EXCLUDED_KINDS and not set(range(row.start, row.end)) <= covered
             )
             + self.repeats
         )
+        kept: list[Exclusion] = []
+        claimed: set[int] = set()
+        for row in sorted(rows, key=lambda r: priority.get(r.reason.code, 9)):
+            fresh = [index for index in row.blocks if index not in claimed]
+            if not fresh:
+                continue
+            kept.append(
+                replacement_block(row, fresh[0], fresh[-1] + 1)
+                if len(fresh) < len(row.blocks)
+                else row
+            )
+            claimed.update(fresh)
+        return tuple(sorted(kept, key=lambda row: row.start))
 
     def accounting(self, printed: Iterable[int]) -> dict[str, dict[str, int]]:
         """Per kind: source, printed, excluded. Printed + excluded = source, by check."""
@@ -367,6 +400,11 @@ class _Mark:
     evidence: Reason
 
 
+def replacement_block(row: Exclusion, start: int, end: int) -> Exclusion:
+    """The same claim over the blocks that no stronger claim already covers."""
+    return Exclusion(kind=row.kind, start=start, end=end, reason=row.reason, evidence=row.evidence)
+
+
 def _standalone_image(block: Mapping[str, Any]) -> bool:
     """An image block with no text in it: the only kind that can be furniture."""
     return (
@@ -413,6 +451,79 @@ def _divider_shape(
     if aspect >= DIVIDER_MIN_ASPECT or share <= DIVIDER_MAX_HEIGHT_SHARE:
         return True, "divider-shape", evidence
     return False, "shape", evidence
+
+
+def _sponsor_label(block: Mapping[str, Any]) -> str | None:
+    """The words that make a block a sponsor label, or None."""
+    text = f"{_text(block)} {block.get('alt') or ''}".strip()
+    match = SPONSOR_TEXT.search(text)
+    return text[:80] if match else None
+
+
+def find_inline_sponsor(
+    body: Sequence[Mapping[str, Any]],
+    *,
+    image_shapes: Mapping[int, tuple[int, int]] | None = None,
+    page_h: float = 0.0,
+    content_w: float = 0.0,
+) -> tuple[Exclusion, ...]:
+    """A sponsor unit at the head of the item, before the lede.
+
+    The labelled case (a text block matching `feedparse`'s ad markers) is handled by the
+    main loop. This is the other shape the gate found: one or more banner images before the
+    first text block, with no heading to announce them. A unit is a banner when the shape is
+    a strip (aspect >= 6:1) and the alt or identity says sponsor, **or** it is the first
+    block and the shape is a banner strip and the alt carries the label.
+
+    A plain photo at the head is not a sponsor: a photo has ordinary proportions or no
+    sponsor words, and this function returns nothing for it.
+    """
+    shapes = image_shapes or {}
+    rows: list[Exclusion] = []
+    index = 0
+    while index < len(body) and _standalone_image(_block_at(body, index)):
+        block = _block_at(body, index)
+        shape = shapes.get(index)
+        label = _sponsor_label(block)
+        wide = (
+            shape is not None and shape[1] > 0 and shape[0] / shape[1] >= SPONSOR_BANNER_MIN_ASPECT
+        )
+        if shape is None:
+            index += 1
+            continue  # no shape evidence: print it and claim nothing
+        if not (wide and (label or index == 0)):
+            break
+        height_share = (
+            round(content_w * shape[1] / shape[0] / page_h, 4) if page_h and shape[0] else None
+        )
+        rows.append(
+            Exclusion(
+                kind="sponsor-unit",
+                start=index,
+                end=index + 1,
+                reason=Reason(
+                    "exclusion",
+                    "excluded.sponsor",
+                    {
+                        "block": index,
+                        "label": label or "unlabelled banner",
+                        "label_source": "alt" if label else "first-block-banner",
+                        "why": "head-banner",
+                        "shape": {
+                            "aspect": round(shape[0] / shape[1], 2) if shape[1] else None,
+                            "height_share": height_share,
+                        },
+                    },
+                ),
+                evidence=Reason(
+                    "boundary",
+                    "boundary.sponsor",
+                    {"block": index, "label": label or "", "why": "head-banner"},
+                ),
+            )
+        )
+        index += 1
+    return tuple(rows)
 
 
 def find_repeats(
@@ -551,7 +662,20 @@ def segment(
         content_w=content_w,
         plate_url=plate_url,
     )
+    sponsor_rows = find_inline_sponsor(
+        body, image_shapes=image_shapes, page_h=page_h, content_w=content_w
+    )
     marks: list[_Mark] = list(repeat_marks)
+    if sponsor_rows:
+        marks.append(
+            _Mark(
+                KIND_SPONSOR,
+                sponsor_rows[0].start,
+                sponsor_rows[-1].end,
+                None,
+                sponsor_rows[0].evidence,
+            )
+        )
     gaps: list[Gap] = []
     index = 0
     while index < len(body):
@@ -681,7 +805,11 @@ def segment(
             )
         index += 1
 
-    return Segmentation(_assemble(body, marks, item_title), tuple(gaps), repeat_exclusions)
+    return Segmentation(
+        _assemble(body, marks, item_title),
+        tuple(gaps),
+        repeat_exclusions + sponsor_rows,
+    )
 
 
 def _closing_run(
