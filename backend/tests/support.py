@@ -58,6 +58,7 @@ def app_settings(
     login_attempts_per_user_per_hour: int = 1000,
     environment: Literal["development", "test", "production"] = "development",
     allowed_origins: str = "",
+    connections: bool = False,
 ) -> Settings:
     """Settings for database tests, built explicitly rather than from `.env`.
 
@@ -73,6 +74,11 @@ def app_settings(
         database_url=PostgresDsn(db_url()),
         database_direct_url=PostgresDsn(db_url()),
         secrets_key=SecretStr("k" * 32),
+        # A Spotify app and our address, so Connect Spotify is offered (the fake
+        # in `tests/spotify_fake.py` stands in for Spotify).
+        public_base_url="http://127.0.0.1:5173" if connections else None,
+        spotify_client_id="test-client-id" if connections else None,
+        spotify_client_secret=SecretStr("test-client-secret") if connections else None,
     )
 
 
