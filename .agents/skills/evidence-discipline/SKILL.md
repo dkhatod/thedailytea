@@ -30,6 +30,7 @@ list; add a class only when a real defect fits none of them.
 | 7 | **duplication** | the same rule, constant or field exists twice, so the next change fixes one copy | change the rule in one place and assert the other copy moves with it, or delete the copy and assert all callers still pass |
 | 8 | **stale record** | a saved record speaks for a revision it was not taken under | change the plan or surface, assert the record is refused, not reused |
 | 9 | **silent omission** | something disappears without a structured reason in the ledger | remove an item and assert the ledger names it, its amount and why |
+| 10 | **orphan and widow** | a heading is separated from its material, or material is separated from its heading, so a reader meets a title with nothing under it (found on p6: "Following" alone at the foot, its section on p7) | place the heading last on a page and its material on the next, and assert the page either moves the heading or names the orphan |
 
 Two rules for using the list:
 
