@@ -57,32 +57,64 @@ capture whose plan, surface or page count no longer matches is stale.
 - Never commit, push, or open a pull request unless the brief says so.
 - Never widen scope. A second defect is a named finding in the report, not a second commit.
 
-## Ask
+## Asking is part of the job
 
-A subagent **cannot reach the UI**, so `ask_user_question` is not in your tool list however the
-profile reads. Do not try it and do not treat the absence as a reason to guess. Ask through a file:
+This is a duty, not a courtesy, and it applies to the manager as much as to the agent. An
+unguessed ambiguity is worth more than a fast wrong answer. Two failures cost us the most this
+week: a guess encoded into code and tests (an amended commit that rewrote someone else's work),
+and a question that arrived in a report after the work was already built.
 
-1. write the question to `harness-local/questions.md`, one block each: the one-line question, where
-   it bites (`file:line`, or page and snapshot), the options you considered, your recommendation
-   first, and which item it blocks;
-2. the manager writes answers to `harness-local/answers.md` and messages you;
-3. check that file before each item. If the answer is missing, take the most reversible option, keep
-   going, and say in the report which one you took and why.
+### What to ask about
 
-The manager is told when a question lands: a watcher on the TUI session steers a note into the
-conversation for every unanswered block, and `make questions` prints them. So write the question
-first and keep working — you do not need to wait for the reply to make progress on the rest.
+Ask whenever you want, and certainly when any of these is true:
 
-Ask when the brief is ambiguous, when two designs are plausible, when a claim cannot be proved with
-what you have, when the choice shows to a reader, or when the data says the brief is wrong. Silence
-is not a decision. Asking is a correct outcome.
+| trigger | example from our own work |
+|---|---|
+| the brief is ambiguous, or has two readings that lead to different code | "do not touch the task file" — create, or edit? |
+| two designs are both defensible and the brief picked neither | a section opener vs a "continued" mark |
+| a claim cannot be proved with what you have | the look, without a capture |
+| **the change shows to a reader** | where a cue sits, what the folio prints, how a title behaves on the phone |
+| the data says the brief is wrong | a reserve measured on pages that were missing a line |
+| a number you were given disagrees with the artifact | "88px is five lines" — it is 3.3 |
 
+### How to ask, when you have no UI tool
+
+A subagent **cannot reach the UI**; `ask_user_question` does not exist for it, whatever the
+profile lists. The channel is a file:
+
+1. **write** to `harness-local/questions.md`, one block per question:
+
+   ```text
+   ## Q<n> · one line
+   - where: file:line, or page and snapshot
+   - blocks: which item
+   - options: A … | B … | C …
+   - recommend: A, because …
+   ```
+
+2. **keep working** on everything that does not depend on the answer — do not stall;
+3. **read** `harness-local/answers.md` before each item; `make questions` lists what is open;
+4. **no answer** → take the most reversible option, and say in the report which one you took and
+   why. Silence is not a decision.
+
+The manager is notified when a question lands (a watcher steers a note into its session), so the
+reply is minutes, not a report away.
+
+### What the manager owes you
+
+- **The brief names the forks it expects you to hit**, so asking is not a surprise.
+- **A fast answer**, or an honest "not decided yet — take the reversible option".
+- **The trajectory with every steer**: what is done, what remains, whether to keep going. Three
+  corrections in a row with no status line reads as failure and produces either an early stop or an
+  over-correction.
+- **A question that the brief should have answered is a defect in the brief**, not in the agent.
+  The manager records it.
 
 ## Name the failure class before you test
 
-`.agents/skills/evidence-discipline/SKILL.md` carries nine classes of defect we have actually hit:
+`.agents/skills/evidence-discipline/SKILL.md` carries ten classes of defect we have actually hit:
 two authors, unbound claim, plan-not-output, witness-writes-intent, early stop, boundary
-off-by-one, duplication, stale record, silent omission. Each entry says what fails and the shape of
+off-by-one, duplication, stale record, silent omission, orphan and widow. Each entry says what fails and the shape of
 a test that would fail for it.
 
 A brief names the classes at risk ("classes at risk: 2, 6"). Your Plan names the test shape you

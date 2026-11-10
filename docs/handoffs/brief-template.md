@@ -69,6 +69,22 @@ that passes, refactor. Report the failing output then the passing output. Use
 - Time box: [N] minutes. If not done, stop and report what is blocking.
 - Do not run `make verify-*` unless the task changes app code.
 
+## Ask, and the forks I expect
+
+Asking is part of the job, not a courtesy. The channel is `harness-local/questions.md` (a subagent
+has no UI tool): one block per question — `## Q<n> · one line`, `where:`, `blocks:`, `options:`,
+`recommend:` — and `harness-local/answers.md` carries my reply. Keep working on whatever does not
+depend on the answer. No answer means take the most reversible option and say which.
+
+Forks I expect you to hit in this task, and how I will answer them:
+
+1. [fork] — my likely answer, and the number that would change it
+2. [fork]
+3. [fork]
+
+Anything outside this list that you are unsure about: ask. A question the brief should have
+answered is a defect in the brief, and I want to know about it.
+
 ## Report back
 1. [the artifact, verbatim where it is structured]
 2. [counts / hashes / paths]

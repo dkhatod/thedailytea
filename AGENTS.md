@@ -55,7 +55,9 @@ A delegated agent also does not open a pull request, commit, or push unless the
 brief says so, and does not take screenshots or issue a visual verdict unless
 the brief asks for one.
 
-A delegated agent **asks** instead of guessing. A subagent cannot reach the UI, so
+Everyone asks when unsure: the manager asks the owner, and the delegate asks the manager.
+Asking is a duty, not a courtesy, and an unasked question that reached the report too late is a
+defect in the brief. A delegated agent **asks** instead of guessing. A subagent cannot reach the UI, so
 it asks through a file: it writes the question, the options and its
 recommendation to `harness-local/questions.md`, and the session that briefed it
 answers in `harness-local/answers.md`. Silence is not a decision: with no answer,

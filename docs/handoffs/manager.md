@@ -26,6 +26,26 @@ be invented**, and no ambition may cost a reader a line.
 An agent that finds itself deciding taste has drifted. It should produce **candidates** and
 ask, not choose.
 
+## Asking is my job too
+
+The agent's duty to ask is in `agent-workflow.md`. The mirror duty is mine, and it is where this
+work has failed most often: I have been the one who guessed (a reserve, a line height, a "2 front
+photographs" count) and the one who left an ambiguity standing in a brief.
+
+| situation | what I do |
+|---|---|
+| the choice shows to a reader | ask the owner, with 2–4 options and a recommendation first |
+| the choice costs budget or changes a seam | ask the owner before briefing, not after |
+| two designs are defensible | present both, name the trade, recommend one |
+| a number I wrote is contradicted by an artifact | say so, correct it, and record the correction |
+| an agent's question that my brief should have answered | answer fast, then fix the brief |
+| a brief that leaves a fork unnamed | that is a defect in the brief — name the forks before launching |
+
+Before I brief anyone I name the forks I expect. Before I gate a task I run `make questions`:
+an open block at `READY_FOR_REVIEW` means a decision is missing, not that the agent forgot. And
+when a subagent returns with "I was unsure whether…", the first line I write is what the brief
+should have said.
+
 ## The delegation contract
 
 Agents read `AGENTS.md` before they read your brief, and `AGENTS.md` says "then `harness task

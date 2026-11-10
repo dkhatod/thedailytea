@@ -1565,6 +1565,22 @@ def cmd_task(a) -> int:
                         file=sys.stderr,
                     )
                     return 1
+                # An open question is a decision that is missing, not a detail: asking is
+                # part of the job, and gating with one open is the manager deciding by default.
+                open_questions = subprocess.run(
+                    [sys.executable, str(ROOT / "scripts" / "questions.py"), "--quiet"],
+                    capture_output=True,
+                    text=True,
+                    cwd=ROOT,
+                )
+                if open_questions.returncode != 0:
+                    print(
+                        "[error] a question is still open — status NOT changed\n"
+                        "        run `make questions` to see it, and answer it in\n"
+                        "        harness-local/answers.md before gating.",
+                        file=sys.stderr,
+                    )
+                    return 1
             if a.status in gate_statuses and not a.skip_verify:
                 key = "docs" if a.docs_only else "full" if a.full else "fast"
                 cmd = CFG.get("verify", {}).get(key, "" if a.docs_only else "make verify-fast")
