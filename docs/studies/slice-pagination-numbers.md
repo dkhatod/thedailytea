@@ -1,7 +1,7 @@
 # S1 pagination numbers (generated)
 
 Written by `scripts/slice/manifest.py` from the recorded artifacts. Do not edit by hand.
-Surface revision: `90393a8e741c90d4`.
+Surface revision: `a38344e481b28b0b`.
 
 A DOM snapshot whose plan hash or surface hash does not match is **stale** and is not
 used for a number. Stale records are listed at the end.
@@ -11,13 +11,13 @@ used for a number. Stale records are listed at the end.
 | snapshot | shape | width | status | pages | fit | max height | box | over (page: px) |
 |---|---|---|---|---|---|---|---|---|
 | synthetic | a4 | 1440 | current | 5 | 5 | 1122.5 | 1122.52 | — |
-| synthetic | phone | 390 | current | 6 | 6 | 844 | 844.0 | — |
+| synthetic | phone | 390 | current | 5 | 5 | 844 | 844.0 | — |
 | long-read | a4 | 1440 | current | 11 | 11 | 1122.5 | 1122.52 | — |
 | long-read | phone | 390 | current | 16 | 16 | 844 | 844.0 | — |
 | sparse | a4 | 1440 | current | 1 | 1 | 1122.5 | 1122.52 | — |
 | sparse | phone | 390 | current | 1 | 1 | 844 | 844.0 | — |
-| image-heavy | a4 | 1440 | current | 15 | 15 | 1122.5 | 1122.52 | — |
-| image-heavy | phone | 390 | current | 24 | 24 | 844 | 844.0 | — |
+| image-heavy | a4 | 1440 | current | 14 | 14 | 1122.5 | 1122.52 | — |
+| image-heavy | phone | 390 | current | 25 | 25 | 844 | 844.0 | — |
 
 ## Balance: column vs content box
 
@@ -31,7 +31,6 @@ used for a number. Stale records are listed at the end.
 | synthetic | phone | 2 | 358 | 358 | 0.0 | **unused** |
 | synthetic | phone | 3 | 358 | 358 | 0.0 | **unused** |
 | synthetic | phone | 4 | 358 | 358 | 0.0 | **unused** |
-| synthetic | phone | 5 | 358 | 358 | 0.0 | **unused** |
 | long-read | a4 | 1 | 657.6 | 657.64 | 0.0 | **unused** |
 | long-read | a4 | 2 | 657.6 | 657.64 | 0.0 | margin-column |
 | long-read | a4 | 3 | 657.6 | 657.64 | 0.0 | margin-column |
@@ -72,7 +71,6 @@ used for a number. Stale records are listed at the end.
 | image-heavy | a4 | 11 | 657.6 | 657.64 | 0.0 | **unused** |
 | image-heavy | a4 | 12 | 657.6 | 657.64 | 0.0 | **unused** |
 | image-heavy | a4 | 13 | 657.6 | 657.64 | 0.0 | **unused** |
-| image-heavy | a4 | 14 | 657.6 | 657.64 | 0.0 | **unused** |
 | image-heavy | phone | 1 | 358 | 358 | 0.0 | **unused** |
 | image-heavy | phone | 2 | 358 | 358 | 0.0 | margin-column |
 | image-heavy | phone | 3 | 358 | 358 | 0.0 | **unused** |
@@ -96,6 +94,7 @@ used for a number. Stale records are listed at the end.
 | image-heavy | phone | 21 | 358 | 358 | 0.0 | **unused** |
 | image-heavy | phone | 22 | 358 | 358 | 0.0 | **unused** |
 | image-heavy | phone | 23 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 24 | 358 | 358 | 0.0 | **unused** |
 
 Pages with an unused remainder: **0**.
 
@@ -117,13 +116,13 @@ loop step.
 | snapshot | shape | width | captured | refused | not captured |
 |---|---|---|---|---|---|
 | synthetic | a4 | 1440 | 0 | 0 | 5 |
-| synthetic | phone | 390 | 0 | 0 | 6 |
-| long-read | a4 | 1440 | 2 | 0 | 9 |
-| long-read | phone | 390 | 2 | 0 | 14 |
+| synthetic | phone | 390 | 0 | 0 | 5 |
+| long-read | a4 | 1440 | 0 | 2 | 9 |
+| long-read | phone | 390 | 0 | 2 | 14 |
 | sparse | a4 | 1440 | 0 | 0 | 1 |
 | sparse | phone | 390 | 0 | 0 | 1 |
-| image-heavy | a4 | 1440 | 2 | 0 | 13 |
-| image-heavy | phone | 390 | 2 | 0 | 22 |
+| image-heavy | a4 | 1440 | 0 | 2 | 12 |
+| image-heavy | phone | 390 | 0 | 2 | 23 |
 
 ## Stale or missing
 
