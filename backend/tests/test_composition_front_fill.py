@@ -307,7 +307,8 @@ def test_the_phone_front_prints_the_lead_paragraph_and_the_plate_follows_the_tai
     assert [row["block"] for row in second][:2] == [4, 0], (
         "the tail opens the page it continues on, and the plate follows it"
     )
-    assert "continued-interrupted" not in [f.code for f in reconcile(emission_ledger(contract), plan=plan)]
+    codes = [f.code for f in reconcile(emission_ledger(contract), plan=plan)]
+    assert "continued-interrupted" not in codes
 
 
 def test_a_phone_front_paragraph_that_cannot_continue_leaves_the_plate_the_break():

@@ -306,7 +306,10 @@ def test_a_mark_prints_where_it_printed_and_changes_nothing():
     body = [
         {"kind": "paragraph", "text": "A disclosure line, printed as a note on the front page."},
         {"kind": "paragraph", "text": "I."},
-        {"kind": "paragraph", "text": "A year ago, when the first controls arrived, the pattern held."},
+        {
+            "kind": "paragraph",
+            "text": "A year ago, when the first controls arrived, the pattern held.",
+        },
         {"kind": "paragraph", "text": "II."},
         {"kind": "paragraph", "text": "The second part of the piece, in the same words."},
     ]

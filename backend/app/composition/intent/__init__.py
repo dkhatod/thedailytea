@@ -59,8 +59,8 @@ from app.composition.intent.segments import (
     KIND_SPONSOR,
     Exclusion,
     Segment,
-    ShortBlock,
     Segmentation,
+    ShortBlock,
     segment,
 )
 
@@ -90,9 +90,9 @@ __all__ = [
     "Reason",
     "Repeat",
     "Segment",
-    "ShortBlock",
     "Segmentation",
     "Sentence",
+    "ShortBlock",
     "Unresolved",
     "asset_identity",
     "build_intent",

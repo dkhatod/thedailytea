@@ -17,11 +17,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-
-import pytest
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from app.composition.intent import (
     BlockRange,
@@ -652,7 +652,8 @@ def test_a_block_between_two_halves_of_one_paragraph_is_refused():
     record = next(f for f in contract.findings if f.code == "paragraph.continued")
     block, to_page = int(record.params["block"]), int(record.params["to_page"])
     assert [f.code for f in reconcile(ledger, plan=plan) if "continued" in f.code] == []
-    assert [f.code for f in reconcile(ledger, drawn=drawn_pieces(plan)) if "continued" in f.code] == []
+    drawn_codes = [f.code for f in reconcile(ledger, drawn=drawn_pieces(plan))]
+    assert not [code for code in drawn_codes if "continued" in code]
 
     intruder = {
         "kind": "image",
@@ -664,7 +665,7 @@ def test_a_block_between_two_halves_of_one_paragraph_is_refused():
 
     def put_between(rows):
         at = next(i for i, row in enumerate(rows) if part_index(row) == 2)
-        return rows[:at] + [dict(intruder)] + rows[at:]
+        return [*rows[:at], dict(intruder), *rows[at:]]
 
     # The plan says the picture prints between the halves: refused, with the three facts a
     # reader of the record needs — the block, both pages, and what interrupted them.
@@ -699,12 +700,14 @@ def test_a_block_between_two_halves_of_one_paragraph_is_refused():
 
 EXACT = (
     "The first sentence keeps\u00a0its no-break space.  Then a double space follows. "
-    "A quote reads \u201clike this\u201d and an <em>inline</em> span is drawn as its own characters. "
+    "A quote reads \u201clike this\u201d and an <em>inline</em> span is its own characters. "
 ) * 6
 
 
 def exact_material():
-    return material([paragraph("A short opening paragraph, long enough to be a line."), paragraph(EXACT)])
+    return material(
+        [paragraph("A short opening paragraph, long enough to be a line."), paragraph(EXACT)]
+    )
 
 
 def exact_plan():
@@ -721,7 +724,7 @@ def halves_of(drawn, block):
 def test_a_continued_paragraph_is_its_own_slices_of_the_source():
     contract, plan, block = exact_plan()
     ledger = emission_ledger(contract)
-    source = next(row.text for row in ledger.reading if row.block == block)
+    source = str(next(row.text for row in ledger.reading if row.block == block))
     drawn = drawn_pieces(plan)
     first, second = halves_of(drawn, block)
     offset = first["split_offset"]
@@ -751,7 +754,7 @@ def test_a_half_that_normalises_the_source_is_refused(normalise):
     contract, plan, block = exact_plan()
     ledger = emission_ledger(contract)
     drawn = drawn_pieces(plan)
-    first, second = halves_of(drawn, block)
+    _, second = halves_of(drawn, block)
     second["text"] = normalise(second["text"])
 
     codes = [f.code for f in reconcile(ledger, drawn=drawn)]

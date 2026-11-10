@@ -640,8 +640,9 @@ def test_a_mixed_page_names_both_cues_and_the_one_that_goes_on():
     contract = mixed_material(6)
     plan = surface_plan(contract)
     page = plan["pages"][1]
-    identities = [piece for piece in contract.pages[1].identity]
-    assert len(identities) > 1, "the fixture page prints the tail of one story and the start of another"
+    assert len(contract.pages[1].identity) > 1, (
+        "the fixture page prints the tail of one story and the start of another"
+    )
 
     assert page["jump_in"] == "continued from A1", "the story it finishes came from page 1"
     assert page["jump_out"] == "Continued on A3", "the story it starts goes on to page 3"
@@ -690,7 +691,8 @@ def test_the_out_cue_states_the_block_that_continues_and_the_check_reads_it():
         "the cue states the block that continues, and that block prints on the page it names"
     )
     mixed = pages[1]
-    assert mixed["cues"]["out"]["block"] == 8, "the second story's next block, on page 3"
+    out_cue = ((mixed.get("cues") or {}).get("out") or {})
+    assert out_cue.get("block") == 8, "the second story's next block, on page 3"
 
     # The destination is resolved from the block: a cue drawn with another block's number is
     # refused even though its wording and its page are right.
