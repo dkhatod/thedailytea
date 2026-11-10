@@ -1,6 +1,7 @@
 # ADR-0072 amendment 01: the vocabulary, decided from the slice
 
-- **Status:** proposed. Awaiting the owner.
+- **Status:** proposed, revised after review. Awaiting the owner.
+  Revision 2 narrows the decision: the inventory stands, the governing rule does not.
 - **Date:** January 2027 (S2, after S1j).
 - **Amends:** [ADR-0072](0072-composition-architecture-draft.md). **It does not replace it.**
   Choice **C — build alongside** stands. The milestone list F1–F6 stands. The dual-run rule, the
@@ -12,9 +13,15 @@
 - **Evidence:** [`docs/studies/s2-vocabulary.md`](../studies/s2-vocabulary.md). Every line below
   points at that document's row, and every row points at a test, a bound artifact, or a captured
   page. Nothing here is decided by reading intent.
-- **Artifacts:** the four frozen snapshots at `a4` and `phone`, surface `92b4fedc4036c3e3`,
+- **Artifacts:** **three real-material snapshots** (`long-read`, `image-heavy`, `sparse`) plus the
+  **synthetic fixture**, at `a4` and `phone`, surface `92b4fedc4036c3e3`,
   `harness-local/slice/out/*/{plan,contract,ledger}-*.json`, `out/manifest.json`, and the six
-  captured pages in `harness-local/slice/shots/s1e-long-read-*.png`.
+  captured pages in `harness-local/slice/shots/s1e-long-read-*.png` — **all six from `long-read`**.
+- **Evidence is historical, not a gate result.** Those numbers describe surface `92b4fedc` at the
+  recorded revision. The working tree has moved since (uncommitted surface changes), and
+  `harness-local/` is git-ignored, so a reader cannot reproduce them from a clone. The commands are
+  in `docs/studies/s2-vocabulary.md` § Method; treat every `[measured]` line as bound to that
+  revision or not at all.
 
 ## 1. The decision in five lines
 
@@ -23,11 +30,40 @@
 2. An element is kept only with a test, a measured occurrence or a rendered page. Where only one of
    the three exists, the keep carries the qualifier `test only` or `measured only`, in the study and
    here.
-3. **F2–F5 build only from the kept list.** A proposal is not built. A drop is not built either,
-   and its removal from live code is a separate task (§5).
+3. **Carry forward proved invariants; treat S1's vocabulary as provisional.** F2 may prototype
+   editorial treatments against representative material, but none becomes committed architecture
+   until it has a named reader purpose, a refusal case, and rendered evidence. A proposal is not
+   architecture. A drop is not built either, and its removal from live code is a separate task (§4).
 4. The four S1 seed items are `must` except item 2, and their order is **4 → 1 → 3 → 2** (§6).
 5. The archetypes, the banker and the sequence pass were exercised by nothing in S1. They remain
    proposals, and §4 below says what would prove each.
+
+### 1a. What "kept" is allowed to mean
+
+A code occurring eight times proves that it occurred. It does not prove the semantics are right or
+that a reader benefits. So each element carries one of four states, and only the fourth is
+architecture:
+
+| state | meaning | what it licenses |
+|---|---|---|
+| **Observed** | the code or field occurs in an artifact | nothing beyond "it runs" |
+| **Mechanically checked** | a named falsifier rejects an incorrect result | a rule may be *enforced* |
+| **Editorially validated** | a reader judged representative rendered cases, including a counterexample | a treatment may be *preferred* |
+| **Adopted invariant** | we intend to enforce it beyond this slice, with an enforcement point | architecture |
+
+The study's `[test]` / `[measured]` / `[rendered]` tags map to the first three. **Adopted invariants
+in this amendment are exactly these six**, each with a named enforcement point:
+
+1. the plan, the DOM and the capture are bound by hash, and a mismatch refuses (manifest);
+2. source order is asserted **across** a page break (ledger `_compare_source_order`);
+3. a page is named for its first **substantive** block (ledger `ledger.identity`);
+4. a move is recorded with a direction that may only be later (deferral records);
+5. nothing is printed twice and nothing silently disappears (ledger + accounting);
+6. a cue is the page's own statement, and it is suppressed only when *the story that continues* is
+   not on the next page.
+
+Everything else in §2 is kept **provisionally**: it exists, it is tested or measured, and a later
+slice may amend it without this ADR being wrong.
 
 ## 2. What S1 earned (kept, and the reason it exists)
 
@@ -83,14 +119,19 @@ Each amendment changes one thing, and the reason is the study's row.
 | `page.opening` | the study's sample contract still shows it; no emitter |
 | page-level `devices` and `structure` | a second copy of the plan-level verdict, read only by the surface's "why this page" drawer |
 
-**How they go (owner decision, 2026-11-10).** Not recorded-and-left: each live drop is removed in the
-next slice's **first pass**, one commit per code, each preceded by **a test that fails while the code
-is present** — the vocabulary register is not allowed to keep a name the engine does not use. Order:
-`pagination.short-column`, `pagination.image-shrunk`, `pagination.page-overflows`, `page.opening`, then
-page-level `devices`/`structure` (that last one needs the "why this page" drawer to read the plan's
-verdict instead of its own copy, so its test is a surface test, not an emitter test).
+**How they go.** One list, so §4 and §8 cannot disagree. Two kinds of drop need two kinds of check:
 
-A drop with a named test is a plan; a drop with a sentence is a rumour.
+| name | location | kind | action | consumer / acceptance check |
+|---|---|---|---|---|
+| `pagination.short-column` | `report.RECORDED_CODES` | stale declaration | delete the name | grep: 0 hits in `backend/`, `scripts/`, `docs/`; the register test still passes |
+| `pagination.image-shrunk` | study § Fallbacks (docs only) | stale documentation | delete the row, keep `pagination.picture-shrunk` | grep: 0 hits outside the study's history note |
+| `pagination.page-overflows` | study § Fallbacks (docs only) | stale documentation | same, keep `page.over-box` | grep, as above |
+| `page.opening` | study sample contract (docs only) | stale documentation | delete | grep, as above |
+| page-level `devices` / `structure` | `plan` page fields + surface drawer | **live emitter** | delete from the plan; the drawer reads the plan's own verdict | one surface test: the drawer shows the plan's device reason for a page that has one, and nothing for a page that has none |
+
+The three documentation drops are not behaviour; asking for "a test that fails while the code is
+present" is the wrong instrument. Their acceptance is a **grep that finds no live reference** plus
+the register test. Only the last row is live behaviour, and it keeps a test in both directions.
 
 ## 5. Proposals (17), and what they cost
 
@@ -105,11 +146,27 @@ A proposal **costs no work**: it is not built. It is kept as a name so a later s
 invent a second one, and it is promoted only by a page or a test that exercises it.
 
 **Not built in the next slice, by this decision:** the seven archetypes, the banker, and the
-sequence pass. S1 exercised none of them. What would prove each: an archetype is proved by a page
-whose role is refused with a reason when it cannot fill it (F2's first acceptance test); the banker
-by a snapshot where a page can only be filled by trading type size, plus a recorded refusal; the
-sequence by a ranked edition whose every rank carries `{kind, code, params}` and a reader-visible
-order operating on the order.
+sequence pass. S1 exercised none of them.
+
+A refusal test alone does not earn an archetype — a perfectly refusing template can be visually
+banal. An archetype is proved by all of:
+
+- a stated **reader purpose** (what it helps a reader understand or enjoy);
+- at least one page where it serves that purpose;
+- a materially different input where it **changes or refuses**, with the reason recorded;
+- desktop **and** phone judgement of the rendered page;
+- no loss of source fidelity;
+- a comparison against the simpler reading-page treatment, saying what the archetype added.
+
+The banker is not proved by trading type size — that optimises toward a filled page, while ADR-0072
+puts editorial justification first and protects legibility. A banker is proved by **editorial
+negotiation**: a page where it chooses to move an image, move a block, change the arrangement, or
+leave the space, with the choice recorded, and a reader able to see the result. A type-size trade is
+one option among those, never the target.
+
+The sequence pass is proved by a ranked edition — several stories actually printed — where every rank
+carries `{kind, code, params}` and a reader can judge whether the order helps. Ordering reasons alone
+are not enough.
 
 **One thing that is not vocabulary and is still missing:** the register. `BOUNDARY_CODES` and
 `EXCLUSION_CODES` say a code outside them is a test failure; nothing reads either tuple, and two
@@ -129,6 +186,10 @@ The one conflict is **1 before 3**: `paragraph.continued` is a recorded move. Do
 order it becomes a bespoke field beside `picture-deferred` — the class-7 duplication this
 amendment exists to prevent.
 
+**A rank needs an edition, not only a reason.** The order above is judged against a complete small
+edition in which several stories print — not the held-story slice we have. Until such an edition is
+captured, the order is a hypothesis with a rationale.
+
 ## 7. What would make this amendment wrong
 
 - A kept element stops firing on a new snapshot: it was material-specific, not general.
@@ -140,11 +201,32 @@ amendment exists to prevent.
 - The real reader draws a plan and disagrees with the intermediate surface: every `[rendered]` line
   here is a claim about `scripts/slice/surface`, not about the product.
 
-## 8. What this amendment does not do
+## 8. What this amendment does not do, and what S1 does not prove
 
-It does not delete code, change a constant, or schedule F2–F5. Three drops are live in the
-emitters (`page.unbalanced`'s author, the page-level `devices`/`structure` copies, `_remainder_use`)
-and their removal needs its own test and its own task. It does not reopen the paragraph rule
-(paragraphs are atomic by default and continue only as a recorded move) and it does not reopen the
-partial proof of item 1. It does not replace ADR-0072: the direction (build alongside), the
-milestones (F1–F6), and the owner's review gate are unchanged.
+It does not delete code, change a constant, or schedule F2–F5. The five drops are listed once, in
+§4, with their checks; there is no second list. It does not reopen the paragraph rule's *decision*
+(the owner has decided paragraphs may continue) — but see below, the *contract* is not yet approved.
+It does not reopen the partial proof of item 1. It does not replace ADR-0072: the direction (build
+alongside), the milestones (F1–F6), and the owner's review gate are unchanged.
+
+**What S1 proves, stated as a boundary:**
+
+> S1 proves bounded rendering and selected invariants for `long-read`, `image-heavy`, `sparse` and the
+> synthetic fixture, **on the intermediate surface** (`scripts/slice/surface`). It does not prove
+> edition-level curation, directory-day handling, the production reader, or visual quality across
+> four real days. It has not composed a complete multi-story edition; the other selected stories are
+> held.
+
+**Paragraph continuation is a decision without a contract.** The owner decided paragraphs may
+continue rather than stay atomic. That is intent. It is not yet a specification, and it does not
+become committed architecture until a small proposal answers, with evidence:
+
+- exact source offsets and reconstruction, including inline links and emphasis;
+- line boundaries at the **actual rendered width**, including reflow when the measure changes;
+- the minimum readable lines on each side, and heading adjacency;
+- how a continued paragraph is identified and accounted for in the ledger;
+- the fallback when a paragraph cannot split safely.
+
+And one design constraint: **do not require one abstraction to cover both a deferred picture and
+fragmented text** before their needs are seen side by side. They may share a record shape; they do
+not have to share a rule.
