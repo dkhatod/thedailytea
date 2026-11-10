@@ -203,7 +203,7 @@ rail/panel`) as the page vocabulary, and the "fill every cell" instinct. The stu
 
 Each milestone ships behind a flag, is proved on the four frozen snapshots
 (`docs/studies/frozen-inputs.md`), and is reviewed with the owner's five questions
-(`docs/handoffs/visual-review.md`) before the next one starts.
+(`harness-local/agent-workflow/handoffs/visual-review.md`, personal workflow, not tracked) before the next one starts.
 
 ## 6b. Superseded: the provisional reading
 

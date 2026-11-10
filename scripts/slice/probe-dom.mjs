@@ -110,6 +110,48 @@ const probe = await send("Runtime.evaluate", {
         note: text(page.querySelector('.note')),
         held: [...page.querySelectorAll('.held-list li')].map((li) => li.textContent.trim()),
         folio: text(page.querySelector('.folio')),
+        // Where each cue is drawn, and what it sits inside. A text-only reading proves the cue
+        // printed, not that it printed at the end of the page it belongs to: "continued from 5"
+        // in the foot reads as if it were the cue pointing away. The check reads these boxes
+        // (report.cue_findings), not the string.
+        cues: (() => {
+          const box = (node) => {
+            const rect = node?.getBoundingClientRect();
+            return rect ? { top: Math.round(rect.top * 10) / 10, bottom: Math.round(rect.bottom * 10) / 10 } : null;
+          };
+          const headRegion = page.querySelector('.page-head');
+          const folioRegion = page.querySelector('.folio');
+          const cue = (selector, region, name) => {
+            const node = page.querySelector(selector);
+            if (!node) return null;
+            const inside = region?.contains(node) ? name : 'other';
+            return { text: node.textContent.trim(), inside, box: box(node) };
+          };
+          return {
+            in: cue('.jump.in', headRegion, 'head'),
+            out: cue('.jump.out', folioRegion, 'folio'),
+            head: box(headRegion),
+            folio_box: box(folioRegion),
+            first_block: box(page.querySelector('.sheet [data-block]')),
+            last_block: box([...page.querySelectorAll('.sheet [data-block]')].pop()),
+            // The running head is one line of a fixed box; the title is the part that gives way.
+            // These widths say how much of it the reader gets, so "the title is readable" is a
+            // number and not a guess.
+            head_fit: (() => {
+              const headNode = headRegion;
+              const running = page.querySelector('.running');
+              if (!headNode || !running) return null;
+              return {
+                head_w: Math.round(headNode.clientWidth * 10) / 10,
+                head_h: Math.round(headNode.getBoundingClientRect().height * 10) / 10,
+                head_scroll_w: headNode.scrollWidth,
+                running_w: Math.round(running.clientWidth * 10) / 10,
+                running_scroll_w: running.scrollWidth,
+                running_text: running.textContent.trim(),
+              };
+            })(),
+          };
+        })(),
         paragraphs: ps.length,
         first: ps[0] ? ps[0].slice(0, 70) : null,
         last: ps.length ? ps[ps.length - 1].slice(0, 70) : null,

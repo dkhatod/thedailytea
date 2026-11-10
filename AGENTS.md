@@ -2,6 +2,9 @@
 
 A newspaper-style aggregator. Design considering scale: `docs/ARCHITECTURE.md`.
 
+- **The manager/subagent workflow is personal, not product.** Handoffs, the brief template,
+  the question channel and the claim audit live in `harness-local/agent-workflow/` and are not
+  tracked. Older notes that cite `docs/handoffs/…` refer to that directory.
 - **Frontend work** (`frontend/`): read `frontend/AGENTS.md` first.
 - **Backend work** (`backend/`): read `backend/AGENTS.md` first.
 - `harness` means `uv run harness/bin/harness.py`; use `<command> --help` for

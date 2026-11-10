@@ -1,6 +1,7 @@
 """The intent contract v0: what a page means, said in data (S1).
 
-Docs: `docs/handoffs/S1-slice.md`. ADR: `docs/adr/0072-…` §6, §6a. The milestones
+Docs: `harness-local/agent-workflow/handoffs/S1-slice.md` (personal workflow, not tracked).
+ADR: `docs/adr/0072-…` §6, §6a. The milestones
 after this one (F2 archetypes, F3 banker, F4 sequence) are a proposal; this package
 exists to test the smallest part of it on one real story.
 

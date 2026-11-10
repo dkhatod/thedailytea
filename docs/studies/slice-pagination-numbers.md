@@ -117,8 +117,8 @@ loop step.
 |---|---|---|---|---|---|
 | synthetic | a4 | 1440 | 0 | 0 | 5 |
 | synthetic | phone | 390 | 0 | 0 | 5 |
-| long-read | a4 | 1440 | 0 | 4 | 7 |
-| long-read | phone | 390 | 0 | 1 | 15 |
+| long-read | a4 | 1440 | 3 | 0 | 8 |
+| long-read | phone | 390 | 3 | 0 | 13 |
 | sparse | a4 | 1440 | 0 | 0 | 1 |
 | sparse | phone | 390 | 0 | 0 | 1 |
 | image-heavy | a4 | 1440 | 0 | 0 | 14 |

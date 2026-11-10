@@ -6,7 +6,8 @@ paragraph displayed 95 characters, a 477-character one displayed 72. This file h
 the defect still.
 
 The frozen originals are real article text and stay in git-ignored `harness-local/`
-(`docs/handoffs/evidence.md`); these are invented twins at the same lengths, each with
+(`harness-local/agent-workflow/handoffs/evidence.md`,
+not tracked); these are invented twins at the same lengths, each with
 the device that used to consume it, so any checkout can run the regression.
 """
 
