@@ -14,6 +14,7 @@
 		status = {},
 		error = null,
 		busy = false,
+		stale = false,
 		turn = 0,
 		asked = false
 	}: {
@@ -23,6 +24,7 @@
 		status?: Record<string, FieldStatus>;
 		error?: string | null;
 		busy?: boolean;
+		stale?: boolean;
 		turn?: number;
 		asked?: boolean;
 	} = $props();
@@ -30,11 +32,10 @@
 	const keys = $derived(Object.keys(fields));
 	const count = $derived(total || items.length);
 </script>
-
 <section class="proof" aria-labelledby="proof-heading" aria-live="polite" class:busy>
 	<header class="proof-head">
 		<p class="kicker" id="proof-heading">The proof</p>
-		{#if count}
+		{#if count && !stale}
 			<p class="tally">
 				<span>{count}</span>
 				{count === 1 ? 'story' : 'stories'} on this page
@@ -46,85 +47,99 @@
 		<p class="trouble" role="alert">{error}</p>
 	{/if}
 
-	{#if keys.length}
-		<ul class="verdicts" aria-label="What each field reads">
-			{#each keys as key (key)}
-				{@const found = status[key]}
-				{@const mark = !found || found.total === 0 ? 'unread' : found.matched === found.total ? 'whole' : found.matched === 0 ? 'none' : 'part'}
-				<li class="verdict {mark}">
-					<span class="verdict-name">{key.replace('_at', '')}</span>
-					<span class="verdict-figure">
-						{#if found && found.total}
-							{found.matched}<span class="of">/{found.total}</span>
-						{:else}
-							—
-						{/if}
-					</span>
-				</li>
-			{/each}
-		</ul>
-	{/if}
-
-	{#if items.length}
-		{#key turn}
-			<ol class="clippings">
-				{#each items as item, index (index)}
-					<li class="clipping" style={`--i:${index}`}>
-						{#if item.image}
-							<img
-								src={item.image}
-								alt=""
-								loading="lazy"
-								referrerpolicy="no-referrer"
-								onerror={(event) => ((event.currentTarget as HTMLImageElement).hidden = true)}
-							/>
-						{/if}
-						<div class="clipping-copy">
-							<h3>
-								{#if item.url}
-									<a href={item.url} target="_blank" rel="noreferrer">
-										{item.title || 'No title found'}
-									</a>
-								{:else}
-									{item.title || 'No title found'}
-								{/if}
-							</h3>
-							{#if item.author || item.published_at}
-								<p class="byline">
-									{[item.author, item.published_at].filter(Boolean).join(', ')}
-								</p>
+	{#if stale && !busy}
+		<div class="quiet">
+			<p>The address changed.</p>
+			<p>Read the page again to see what this address holds.</p>
+		</div>
+	{:else}
+		{#if keys.length}
+			<ul class="verdicts" aria-label="What each field reads">
+				{#each keys as key (key)}
+					{@const found = status[key]}
+					{@const mark = !found || found.total === 0
+						? 'unread'
+						: found.matched === found.total
+							? 'whole'
+							: found.matched === 0
+								? 'none'
+								: 'part'}
+					<li class="verdict {mark}">
+						<span class="verdict-name">{key.replace('_at', '')}</span>
+						<span class="verdict-figure">
+							{#if found && found.total}
+								{found.matched}<span class="of">/{found.total}</span>
+							{:else}
+								—
 							{/if}
-							<p class="excerpt">
-								{item.body_text ||
-									item.summary ||
-									'The title and link were found. The body selector reads nothing.'}
-							</p>
-							{#if item.url}
-								<p class="where">{hostOfUrl(item.url) || item.url}</p>
-							{/if}
-						</div>
+						</span>
 					</li>
 				{/each}
-			</ol>
-		{/key}
-		{#if count > items.length}
-			<p class="more">
-				Showing {items.length} of {count}. The recipe reads {count} at a time, up to its limit.
-			</p>
+			</ul>
 		{/if}
-	{:else if !error && asked && !busy}
-		<div class="quiet">
-			<p>No stories matched.</p>
-			<p>
-				The repeated item selector has to wrap one story. Pick a block under “What this page
-				offers”, or try a bigger one.
-			</p>
-		</div>
-	{:else if !asked}
-		<div class="quiet">
-			<p>Nothing read yet.</p>
-			<p>Add the page address and read it once. After that, every edit answers here.</p>
-		</div>
+
+		{#if items.length}
+			{#key turn}
+				<ol class="clippings">
+					{#each items as item, index (index)}
+						<li class="clipping" style={`--i:${index}`}>
+							{#if item.image}
+								<img
+									src={item.image}
+									alt=""
+									loading="lazy"
+									referrerpolicy="no-referrer"
+									onerror={(event) => ((event.currentTarget as HTMLImageElement).hidden = true)}
+								/>
+							{/if}
+							<div class="clipping-copy">
+								<h3>
+									{#if item.url}
+										<a href={item.url} target="_blank" rel="noreferrer">
+											{item.title || 'No title found'}
+										</a>
+									{:else}
+										{item.title || 'No title found'}
+									{/if}
+								</h3>
+								{#if item.author || item.published_at}
+									<p class="byline">
+										{[item.author, item.published_at].filter(Boolean).join(', ')}
+									</p>
+								{/if}
+								<p class="excerpt">
+									{item.body_text ||
+										item.summary ||
+										'The title and link were found. The body selector reads nothing.'}
+								</p>
+								{#if item.url}
+									<p class="where">{hostOfUrl(item.url) || item.url}</p>
+								{/if}
+							</div>
+						</li>
+					{/each}
+				</ol>
+			{/key}
+			{#if count > items.length}
+				<p class="more">
+					Showing {items.length} of {count}. The recipe reads {count} at a time, up to its
+					limit.
+				</p>
+			{/if}
+		{:else if !error && asked && !busy}
+			<div class="quiet">
+				<p>No stories matched.</p>
+				<p>
+					The repeated item selector has to wrap one story. Pick a block under “What this
+					page offers”, or try a bigger one.
+				</p>
+			</div>
+		{:else if !asked}
+			<div class="quiet">
+				<p>Nothing read yet.</p>
+				<p>Add the page address and read it once. After that, every edit answers here.</p>
+			</div>
+		{/if}
 	{/if}
 </section>
 

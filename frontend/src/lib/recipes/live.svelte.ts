@@ -57,6 +57,8 @@ export class RecipeDesk {
 	error = $state<string | null>(null);
 	/** A page too large to hold open still previews; it just cannot answer live. */
 	live = $state(true);
+	/** The address was edited, so the proof on screen belongs to another page. */
+	stale = $state(false);
 
 	token = $state<string | null>(null);
 	pageUrl = $state('');
@@ -72,6 +74,8 @@ export class RecipeDesk {
 
 	#timer: ReturnType<typeof setTimeout> | null = null;
 	#inflight = false;
+	/** An edit arrived while a probe was in flight; it has to run after it. */
+	#wanted = false;
 	#pendingOutline = true;
 	#sequence = 0;
 
@@ -115,6 +119,7 @@ export class RecipeDesk {
 			this.pageItemCount = 0;
 			this.fieldStatus = {};
 			this.#answeredItems = null;
+			this.stale = false;
 			this.status = 'ready';
 			if (!page.live) {
 				this.error = 'This page is too big to keep open, so it answers in one pass.';
@@ -136,6 +141,7 @@ export class RecipeDesk {
 			this.status = this.status === 'idle' ? 'idle' : this.status;
 			return;
 		}
+		this.#wanted = true;
 		this.#cancelTimer();
 		this.#timer = setTimeout(() => void this.#ask(false), PROBE_DELAY_MS);
 	}
@@ -147,7 +153,10 @@ export class RecipeDesk {
 	}
 
 	setPage(patch: { url?: string; items?: string; mode?: 'http' | 'render'; limit?: number }): void {
-		if (patch.url !== undefined) this.config.url = patch.url;
+		if (patch.url !== undefined) {
+			this.config.url = patch.url;
+			this.#noticeAddress();
+		}
 		if (patch.mode !== undefined) this.config.mode = patch.mode;
 		if (patch.limit !== undefined) this.config.limit = patch.limit;
 		if (patch.items !== undefined && patch.items !== this.config.items) {
@@ -199,11 +208,26 @@ export class RecipeDesk {
 		}
 	}
 
+	/** A different address is a different page, so the proof on screen is void. */
+	#noticeAddress(): void {
+		if (this.pageUrl && this.config.url.trim() !== this.pageUrl) {
+			this.stale = true;
+			this.#cancelTimer();
+			this.#wanted = false;
+		}
+	}
+
 	async #ask(force: boolean): Promise<void> {
 		if (this.token === null || this.#inflight) return;
+		if (this.pageUrl && this.config.url.trim() !== this.pageUrl) {
+			// Answering would describe a page the form no longer points at.
+			this.#noticeAddress();
+			return;
+		}
 		const outline = force || this.#pendingOutline || this.#answeredItems !== this.config.items;
 		const sequence = this.#sequence;
 		this.#inflight = true;
+		this.#wanted = false;
 		this.asking = true;
 		try {
 			const answer = await post<ProbedPage>('/api/recipes/probe', {
@@ -230,12 +254,18 @@ export class RecipeDesk {
 		} finally {
 			this.#inflight = false;
 			this.asking = false;
+			// An edit that arrived mid-probe is the newest intent, so it runs now.
+			if (this.#wanted && sequence === this.#sequence) {
+				this.#wanted = false;
+				void this.#ask(false);
+			}
 		}
 	}
 
 	#absorb(answer: ProbedPage): void {
 		this.error = null;
 		this.status = 'ready';
+		this.stale = false;
 		this.items = answer.items;
 		this.pageItemCount = answer.page_item_count;
 		this.fieldStatus = answer.field_status;

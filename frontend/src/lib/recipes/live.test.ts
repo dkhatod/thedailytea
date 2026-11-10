@@ -236,6 +236,49 @@ describe('the recipe desk', () => {
 		expect(calls.at(-1)?.body.outline).toBe(true);
 	});
 
+	it('runs an edit that arrived while a probe was in flight', async () => {
+		const calls = router({ inspect: [ok(PAGE)], probe: [ok(ANSWER)] });
+		const live = desk();
+		await live.read();
+
+		// Hold the first probe open so the next edit lands mid-flight.
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+			calls.push({ path, body: init?.body ? JSON.parse(String(init.body)) : {} });
+			if (path.includes('probe')) await held;
+			return { ok: true, status: 200, json: async () => ANSWER } as Response;
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		const first = live.now();
+		live.setField('title', { selector: 'h3' });
+		live.changed();
+		await vi.advanceTimersByTimeAsync(240);
+		release();
+		await first;
+		await vi.advanceTimersByTimeAsync(240);
+
+		const probes = calls.filter((call) => call.path.includes('probe'));
+		expect(probes.at(-1)?.body.recipe).toMatchObject({
+			fields: { title: { selector: 'h3' } }
+		});
+	});
+
+	it('stops answering when the address changes, and says why', async () => {
+		const calls = router({ inspect: [ok(PAGE)], probe: [ok(ANSWER)] });
+		const live = desk();
+		await live.read();
+		const before = calls.length;
+
+		live.setPage({ url: 'https://elsewhere.example/' });
+		live.changed();
+		await vi.advanceTimersByTimeAsync(240);
+
+		expect(live.stale).toBe(true);
+		expect(calls.length).toBe(before);
+	});
+
 	it('explains a wall in words a reader can act on', async () => {
 		router({
 			inspect: [{ status: 422, body: { code: 'preview_failed', detail: 'auth_required: http 403' } }],

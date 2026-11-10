@@ -104,6 +104,10 @@ def probe_page(
     if tab is None:
         raise RecipePageGone()
     checked = checked_recipe(recipe)
+    if checked.url != tab.url:
+        # The reader edited the address. The warm page is a different page now,
+        # so saying what this recipe reads on it would describe something else.
+        raise RecipePageGone()
     probe = dataclasses.replace(checked, url=tab.url, limit=min(checked.limit, PROBE_LIMIT))
     page = FetchedPage(html=tab.html, url=tab.url, status=tab.status)
     started = time.monotonic()

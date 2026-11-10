@@ -57,6 +57,18 @@ test('a saved recipe opens with its page already read, and answers a pick withou
 	expect(reads).toBe(1);
 });
 
+test('editing the address stops the proof instead of answering about another page', async ({
+	page
+}) => {
+	await page.goto('/recipes');
+	await expect(page.getByText('12 stories on this page')).toBeVisible();
+
+	await page.locator('input[name="url"]').fill('https://elsewhere.example/list');
+	// The picker asks the open page; with a new address there is nothing to ask.
+	await page.locator('input[name="items"]').fill('article');
+	await expect(page.getByText('The address changed.')).toBeVisible();
+});
+
 test('a selector that reads nothing says so instead of going blank', async ({ page }) => {
 	await page.goto('/recipes');
 	await expect(page.getByText('12 stories on this page')).toBeVisible();

@@ -123,13 +123,13 @@ async def test_a_missing_field_is_counted_rather_than_hidden(
     assert result["field_status"]["author"] == {"matched": 0, "total": 6}
 
 
-async def test_the_address_comes_from_the_open_page_not_from_the_recipe(
+async def test_a_probe_for_another_address_is_a_re_read_not_an_answer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     reader, page = await _opened(monkeypatch)
     elsewhere = {**RECIPE, "url": "https://somewhere-else.example/"}
-    result = probe_page(token=page["token"], recipe=elsewhere, user_id=reader)
-    assert result["page_url"] == "https://arstechnica.example/"
+    with pytest.raises(RecipePageGone):
+        probe_page(token=page["token"], recipe=elsewhere, user_id=reader)
 
 
 async def test_another_reader_gets_a_re_read_not_a_result(

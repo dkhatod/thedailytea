@@ -62,6 +62,7 @@
 			status={desk.fieldStatus}
 			error={trouble}
 			busy={desk.asking || desk.reading}
+			stale={desk.stale}
 			turn={desk.turn}
 			{asked}
 		/>
@@ -104,9 +105,10 @@
 		.workspace {
 			grid-template-columns: 1fr;
 		}
+		/* One column reads in source order: the address, then the form, then what
+		   came back. A phone has no room to answer beside the question. */
 		.proof-pane {
 			position: static;
-			grid-row: 1;
 		}
 	}
 </style>
