@@ -635,12 +635,27 @@ def find_inline_sponsor(
 #: A divider is short and wide **as the reader meets it**, not in source pixels. Calibrated on this
 #: corpus: every publisher divider here renders 172.1px tall at 657.6 wide (3.82:1), and the nearest
 #: picture that must keep printing (`image-heavy` block 28) renders 219.2px (3.0:1). 180px / 3.5:1
-#: sits between them, and a photograph at 1.5:1 is nowhere near it.
+#: sits between them, and a photograph at 1.5:1 is nowhere near it. The shape is the weaker of the
+#: two signals: it says a block *looks* like a rule, and four wide screenshots in this corpus look
+#: like one without being one, so a shape needs a repeat (Q25).
 DIVIDER_MAX_RENDERED_H = 180.0
 DIVIDER_MIN_RATIO = 3.5
 
-#: The words a source uses to say "this is a rule, not a picture", in `alt` or `role`.
-DIVIDER_WORDS: Final[tuple[str, ...]] = ("divider", "separator", "ornament", "rule")
+#: The words a source uses to say "this is a rule, not a picture": in `alt`, in `role`, or in the
+#: asset's own identity path. In this corpus the publisher names its dividers
+#: (`floating_linebreak_600px`), and a name is the publisher telling us what the asset is.
+DIVIDER_WORDS: Final[tuple[str, ...]] = ("linebreak", "divider", "separator", "ornament", "rule")
+
+#: The signals that decide on their own, wherever the block appears. `alt` and `role` are the
+#: occurrence's own words; `name` is the asset's identity path, which is the same asset every time.
+NAMED_DIVIDER_SIGNALS: Final[tuple[str, ...]] = ("alt", "role", "name")
+
+#: The signal that needs a repeat: the block measures like a rule and this identity already printed.
+SHAPE_SIGNAL: Final[str] = "shape"
+
+#: The record for a shape that fired on a repeat. The block passed the same window as a divider
+#: shape, and the identity it repeats already printed in this item.
+SHAPE_REPEAT_SIGNAL: Final[str] = "shape-repeat"
 
 
 @dataclass(frozen=True)
@@ -648,10 +663,11 @@ class DividerEvidence:
     """Which signal says this occurrence is a divider, and the numbers behind it.
 
     `signal` is the name of the fact that fired, never a guess: `alt` and `role` are the source's
-    own words, `shape` is the picture as the reader meets it. `height_px` and `ratio` are the
-    measurement, recorded whenever a shape reached the engine — whichever signal fired, so the
-    record carries the numbers instead of hiding them behind the wording. They are None only when
-    nothing was measured, and a missing measurement is evidence in neither direction.
+    own words about the block, `name` is the asset's identity path, `shape` is the picture as the
+    reader meets it. `height_px` and `ratio` are the measurement, recorded whenever a shape
+    reached the engine — whichever signal fired, so the record carries the numbers instead of
+    hiding them behind the wording. They are None only when nothing was measured, and a missing
+    measurement is evidence in neither direction.
     """
 
     signal: str
@@ -660,11 +676,14 @@ class DividerEvidence:
 
 
 def _divider_evidence(
-    block: Mapping[str, Any], shape: tuple[int, int] | None, column_w: float = 0.0
+    block: Mapping[str, Any],
+    identity: str,
+    shape: tuple[int, int] | None,
+    column_w: float = 0.0,
 ) -> DividerEvidence | None:
     """Positive evidence that *this* occurrence is a divider, or None. Never "no caption".
 
-    The words are checked first: they are the publisher saying what the asset is, which outranks a
+    The names are checked first: they are the publisher saying what the asset is, which outranks a
     measurement of its proportions. The numbers ride along either way.
     """
     ratio: float | None = None
@@ -680,11 +699,34 @@ def _divider_evidence(
         words = str(block.get(signal) or "").lower()
         if any(word in words for word in DIVIDER_WORDS):
             return DividerEvidence(signal, rendered_h, ratio)
+    if any(word in identity.lower() for word in DIVIDER_WORDS):
+        return DividerEvidence("name", rendered_h, ratio)
     if ratio is None or rendered_h is None:
         return None
     if ratio >= DIVIDER_MIN_RATIO and rendered_h <= DIVIDER_MAX_RENDERED_H:
-        return DividerEvidence("shape", rendered_h, ratio)
+        return DividerEvidence(SHAPE_SIGNAL, rendered_h, ratio)
     return None
+
+
+def _divider_exclusion(
+    index: int, identity: str, evidence: DividerEvidence, signal: str, first: int | None = None
+) -> Exclusion:
+    """The record for one deleted divider: what fired, and the numbers behind it."""
+    params: dict[str, Any] = {
+        "identity": identity,
+        "block": index,
+        "height_px": None if evidence.height_px is None else round(evidence.height_px, 1),
+        "ratio": None if evidence.ratio is None else round(evidence.ratio, 2),
+        "evidence": signal,
+    }
+    if first is not None:
+        params["first_printed_at_block"] = first
+    return Exclusion(
+        kind="separator",
+        start=index,
+        end=index + 1,
+        reason=Reason("exclusion", "separator.divider", params),
+    )
 
 
 def find_separators(
@@ -694,21 +736,24 @@ def find_separators(
     shapes: Mapping[int, tuple[int, int]] | None = None,
     column_w: float = 0.0,
 ) -> tuple[tuple[Exclusion, ...], tuple[Reason, ...]]:
-    """Images whose **own** occurrence proves itself a divider, and repeats kept anyway.
+    """Images that are dividers rather than pictures, and repeats kept anyway.
 
-    A divider is a divider whether it appears once or five times (Q24). Evidence decides per
-    occurrence, before any repeat bookkeeping, so a rule that appears once is deleted and its space
-    closes with no mark. Two signals, both positive and both about that occurrence:
+    Two signals, with different requirements (Q25):
 
-    1. an explicit divider signal in the source - `alt` or `role` names a divider, rule,
-       separator or ornament;
-    2. a divider shape **as the reader meets it** - rendered aspect ratio >= 3.5:1 and rendered
-       height <= 180px (`DIVIDER_MAX_RENDERED_H`, calibrated above). Not source pixels: a 600-wide
-       asset is upscaled to the column, and its cost to the page is the upscaled height.
+    1. **the source's name decides on its own.** The block's `alt`, its `role`, or the asset's
+       identity path names a linebreak, divider, separator, rule or ornament. That block is a
+       divider and is deleted wherever it appears, first occurrence included, as
+       `separator.divider` with `evidence` = `alt`, `role` or `name`;
+    2. **a shape needs a repeat.** A divider shape *as the reader meets it* — rendered aspect ratio
+       >= 3.5:1 and rendered height <= 180px (`DIVIDER_MAX_RENDERED_H`, calibrated above) — deletes
+       only when this identity **already printed** in this item, recorded `shape-repeat` with
+       `first_printed_at_block`. Not source pixels: a 600-wide asset is upscaled to the column, and
+       its cost to the page is the upscaled height. One wide screenshot with no name therefore
+       prints, and a repeat of one is deleted;
 
     Identity is **not** evidence of intent (stock-taking §4.1). A chart discussed twice, a map
     repeated beside its own paragraph, a photograph deliberately reused: all repeat an identity and
-    are content. So a repeat without divider evidence prints, recorded as `picture.repeat-kept` with
+    are content. So a repeat with no evidence at all prints, recorded as `picture.repeat-kept` with
     the block, the identity and the block whose picture printed first. Absence of a caption or
     credit is **not** evidence either: the frozen image blocks carry no such field.
 
@@ -725,40 +770,27 @@ def find_separators(
         ident = _identity_of(block)
         if ident is None or index in suppressed:
             continue
-        evidence = _divider_evidence(block, (shapes or {}).get(index), column_w)
-        if evidence is not None:
+        evidence = _divider_evidence(block, ident, (shapes or {}).get(index), column_w)
+        earlier = printed.get(ident)
+        if evidence is not None and evidence.signal in NAMED_DIVIDER_SIGNALS:
+            # The publisher said what this asset is. It is a divider wherever it appears, and it
+            # never becomes the first print a later copy of it repeats.
+            separators.append(_divider_exclusion(index, ident, evidence, evidence.signal))
+        elif evidence is not None and earlier is not None:
+            # Wide and short, and this identity already printed: the shape is a repeat's mark.
             separators.append(
-                Exclusion(
-                    kind="separator",
-                    start=index,
-                    end=index + 1,
-                    reason=Reason(
-                        "exclusion",
-                        "separator.divider",
-                        {
-                            "identity": ident,
-                            "block": index,
-                            "height_px": (
-                                None if evidence.height_px is None else round(evidence.height_px, 1)
-                            ),
-                            "ratio": None if evidence.ratio is None else round(evidence.ratio, 2),
-                            "evidence": evidence.signal,
-                        },
-                    ),
+                _divider_exclusion(index, ident, evidence, SHAPE_REPEAT_SIGNAL, earlier)
+            )
+        elif earlier is None:
+            printed[ident] = index
+        else:
+            kept.append(
+                Reason(
+                    "repeat",
+                    "picture.repeat-kept",
+                    {"identity": ident, "block": index, "first_printed_at_block": earlier},
                 )
             )
-            continue
-        earlier = printed.get(ident)
-        if earlier is None:
-            printed[ident] = index
-            continue
-        kept.append(
-            Reason(
-                "repeat",
-                "picture.repeat-kept",
-                {"identity": ident, "block": index, "first_printed_at_block": earlier},
-            )
-        )
     return tuple(separators), tuple(kept)
 
 

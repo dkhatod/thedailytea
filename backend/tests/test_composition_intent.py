@@ -431,12 +431,13 @@ def test_a_paragraph_replaced_by_a_sentence_is_a_finding():
 
 
 def test_a_repeated_url_prints_unless_evidence_calls_it_a_divider():
-    """A repeat prints by default, and a divider is deleted wherever it appears (Q24).
+    """A repeat prints by default, and evidence makes a block a divider (Q24, Q25).
 
     Two occurrences of one URL used to be two pictures, then one. Identity alone is not evidence
     of the publisher's intent, so a repeat with no evidence prints and `picture.repeat-kept` says
-    why. A stated thin strip is evidence on **that occurrence**, so a strip that prints twice is
-    deleted twice — and the ledger, the record and the drawn page agree on what printed.
+    why. A stated 12:1 strip carries a divider *shape*, and a shape needs a repeat (Q25), so the
+    first copy prints and the second is deleted as `shape-repeat` — and the ledger, the record and
+    the drawn page agree on what printed.
     """
     source = with_pictures()
     source["items"][0]["body"][12] = image("https://example.invalid/one.png")  # the repeat
@@ -458,13 +459,17 @@ def test_a_repeated_url_prints_unless_evidence_calls_it_a_divider():
         "the pictures drawn are the pictures the ledger expects, in order"
     )
 
-    # The exception: a stated 12:1 strip is a rule at each of its occurrences, so both are deleted.
+    # The exception: a stated 12:1 strip is a rule's shape, and the shape needs a repeat, so the
+    # first copy prints and the second is deleted.
     divider = build_intent(source, image_shapes={3: (1200, 100), 12: (1200, 100)})
     ledger = emission_ledger(divider)
-    assert [row.block for row in ledger.pictures] == [9], "the unrepeated picture is the only print"
+    assert [row.block for row in ledger.pictures] == [3, 9], (
+        "the unrepeated picture, and the strip's first print"
+    )
     rows = [row for row in divider.exclusions if row.reason.code == "separator.divider"]
-    assert [row.blocks for row in rows] == [(3,), (12,)]
-    assert [row.reason.params["evidence"] for row in rows] == ["shape", "shape"]
+    assert [row.blocks for row in rows] == [(12,)]
+    assert [row.reason.params["evidence"] for row in rows] == ["shape-repeat"]
+    assert rows[0].reason.params["first_printed_at_block"] == 3
     drawn = [
         block.get("occurrence")
         for page in surface_plan(divider)["pages"]
