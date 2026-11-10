@@ -40,7 +40,9 @@ from app.composition.intent.gate import (  # noqa: E402
     REFUSED,
     capture_status,
     refused,
+    relative_src,
     render_gate,
+    summary_line,
 )
 from app.composition.intent.report import furniture_findings, surface_revision  # noqa: E402
 from app.composition.intent.terms import asset_identity  # noqa: E402
@@ -204,7 +206,11 @@ def fit_rows(snapshot: str, shape: str, width: int, page_h: float) -> dict[str, 
         "pages": len(heights),
         "pages_that_fit": len(heights) - len(over) if status == "current" else None,
         "max_height": max(heights) if heights and status == "current" else None,
-        "over": over if status == "current" else [],
+        # The pages that do not fit are kept for an over-box record: that list *is* the
+        # failure, and a summary that counted it while the record withheld it said
+        # "0 over-box" beside two refused records. Every other non-current record publishes
+        # no number at all.
+        "over": over if status in ("current", "over-box") else [],
         "front_pictures": front_pictures if status == "current" else [],
         "front_paragraph": front_paragraph if status == "current" else None,
         "chrome": [finding.params for finding in furniture],
@@ -214,13 +220,20 @@ def fit_rows(snapshot: str, shape: str, width: int, page_h: float) -> dict[str, 
 
 
 def capture_records(
-    snapshot: str, width: int, *, plan_sha256: str | None, surface_sha256: str, pages: int
+    snapshot: str,
+    width: int,
+    *,
+    plan_sha256: str | None,
+    surface_sha256: str,
+    pages: int,
+    box_px: float | None,
 ) -> list[dict[str, Any]]:
     """Every page the capture saw: shown, refused, or never asked for.
 
-    A page is evidence only when its sidecar matches the plan and surface the gate sees now.
-    A page nobody captured is `not-captured` — a capture is a request for judgement, so an
-    uncaptured page is not a failure and must not fail the gate.
+    A page is evidence only when its sidecar matches the plan and surface the gate sees now,
+    the image beside it, and the page its file name names. A page nobody captured is
+    `not-captured` — a capture is a request for judgement, so an uncaptured page is not a
+    failure and must not fail the gate.
     """
     pattern = f"s1*-{snapshot}-{width}"
     rows: dict[int, dict[str, Any]] = {}
@@ -231,18 +244,29 @@ def capture_records(
             continue
         sidecar_path = image.with_suffix(".png.json")
         sidecar = json.loads(sidecar_path.read_text()) if sidecar_path.exists() else None
+        data = image.read_bytes()
         status, details = capture_status(
             sidecar,
+            page=number,
+            image={
+                "path": str(image.relative_to(ROOT)),
+                "sha256": sha256(data),
+                "bytes": len(data),
+            },
             plan_sha256=plan_sha256 or "",
             surface_sha256=surface_sha256,
             pages=pages,
+            box_px=box_px,
         )
         rows[number] = {
             "page": number,
             "status": status,
             "details": details,
             "image": str(image.relative_to(ROOT)),
-            "image_bytes": image.stat().st_size,
+            # Where the gate page, one directory away, must ask for it. Storing the
+            # repo-relative path here is how every image on the gate resolved to nowhere.
+            "src": relative_src(str(image.relative_to(ROOT)), gate_dir=OUT, root=ROOT),
+            "image_bytes": len(data),
             "sidecar": str(sidecar_path.relative_to(ROOT)) if sidecar else None,
             "role": (sidecar or {}).get("role"),
             "rendered_px": (sidecar or {}).get("rendered_px"),
@@ -278,6 +302,7 @@ def build() -> dict[str, Any]:
                 plan_sha256=record["plan_sha256"],
                 surface_sha256=record["surface_sha256"],
                 pages=record["pages"],
+                box_px=page_h,
             )
             record["captured"] = sum(
                 1 for row in record["captures"] if row["status"] == CURRENT
@@ -431,15 +456,10 @@ def main() -> int:
             )
     else:
         (OUT / "gate.html").write_text(render_gate(manifest))
-    stale = len(manifest["stale"])
-    over = [row for row in manifest["records"] if row["over"]]
+    over = [row for row in manifest["records"] if row["status"] == "over-box"]
     chrome = [row for row in manifest["records"] if row["chrome"]]
     bad = refused([row for record in manifest["records"] for row in record["captures"]])
-    count = len(manifest["records"])
-    print(
-        f"manifest: {count} records, {stale} not current, "
-        f"{len(over)} over-box; wrote {DOC.relative_to(ROOT)}"
-    )
+    print(f"{summary_line(manifest['records'])}; wrote {DOC.relative_to(ROOT)}")
     for row in chrome:
         for finding in row["chrome"]:
             short = finding.get("code") == "page.furniture-mismatch"

@@ -135,6 +135,12 @@ for (const [index, page] of report.pages.entries()) {
   const sidecar = {
     image: file,
     image_bytes: png.length,
+    // The image's own hash: a sidecar is a claim about a file, and a claim nobody compares
+    // with the file is not a witness. A replaced PNG no longer matches its sidecar.
+    image_sha256: createHash("sha256").update(png).digest("hex"),
+    // The path as given on the command line (repo-relative when run from the repo), so the
+    // gate can tell that a sidecar sits beside the image it describes.
+    path: file,
     capture_w: Number(w),
     capture_h: Number(h),
     mobile: mobile === "1",

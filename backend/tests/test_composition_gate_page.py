@@ -13,7 +13,13 @@ reported no stale records. These tests pin the three things that fix makes check
 
 from __future__ import annotations
 
+import html
 import re
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urljoin
+from urllib.request import urlopen
 
 from app.composition.intent.gate import (
     CURRENT,
@@ -21,16 +27,45 @@ from app.composition.intent.gate import (
     REFUSED,
     capture_status,
     refused,
+    relative_src,
     render_gate,
+    summary,
+    summary_line,
 )
 
 PLAN = "a" * 64
 SURFACE = "b" * 64
+IMAGE = {
+    "path": "harness-local/slice/shots/s1-long-read-1440-p1.png",
+    "sha256": "e" * 64,
+    "bytes": 1000,
+}
+#: A 1x1 PNG. The server answers by file extension; the bytes only have to be a real image.
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
+    "890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082"
+)
+
+
+def state_of(row, **overrides):
+    """`capture_status` with the binding this capture must prove, filled in."""
+    arguments = {
+        "page": 1,
+        "image": IMAGE,
+        "plan_sha256": PLAN,
+        "surface_sha256": SURFACE,
+        "pages": 11,
+        "box_px": 1122.52,
+    }
+    arguments.update(overrides)
+    return capture_status(row, **arguments)
 
 
 def sidecar(**overrides):
     row = {
-        "image": "harness-local/slice/shots/s1-long-read-1440-p1.png",
+        "image": IMAGE["path"],
+        "path": IMAGE["path"],
+        "image_sha256": IMAGE["sha256"],
         "image_bytes": 1000,
         "capture_w": 1440,
         "capture_h": 900,
@@ -67,49 +102,38 @@ def record(**overrides):
 
 
 def test_a_capture_under_the_current_plan_and_surface_is_current():
-    status, details = capture_status(sidecar(), plan_sha256=PLAN, surface_sha256=SURFACE, pages=11)
+    status, details = state_of(sidecar())
     assert (status, details) == (CURRENT, {})
 
 
 def test_a_changed_plan_invalidates_every_record_that_used_it():
-    status, details = capture_status(
-        sidecar(), plan_sha256="c" * 64, surface_sha256=SURFACE, pages=11
-    )
+    status, details = state_of(sidecar(), plan_sha256="c" * 64)
     assert status == "stale-plan"
     assert details["why"] == "taken under another plan"
     assert details["plan_sha256"] == "c" * 16
 
 
 def test_a_changed_surface_invalidates_the_record_too():
-    status, _details = capture_status(
-        sidecar(), plan_sha256=PLAN, surface_sha256="d" * 64, pages=11
-    )
+    status, _details = state_of(sidecar(), surface_sha256="d" * 64)
     assert status == "stale-surface"
 
 
 def test_a_page_count_mismatch_is_stale():
     """The plan has 13 pages and the capture saw 10: the capture is of another edition."""
-    status, details = capture_status(
-        sidecar(pages=10), plan_sha256=PLAN, surface_sha256=SURFACE, pages=13
-    )
+    status, details = state_of(sidecar(pages=10), pages=13)
     assert status == "stale-pages"
     assert details["sidecar_pages"] == 10
     assert details["plan_pages"] == 13
 
 
 def test_a_screenshot_without_a_sidecar_is_unbound():
-    status, details = capture_status(None, plan_sha256=PLAN, surface_sha256=SURFACE, pages=11)
+    status, details = state_of(None)
     assert status == "unbound"
     assert "no sidecar" in details["why"]
 
 
 def test_a_sidecar_without_hashes_is_unbound():
-    status, details = capture_status(
-        sidecar(plan_sha256=None, surface_sha256=None),
-        plan_sha256=PLAN,
-        surface_sha256=SURFACE,
-        pages=11,
-    )
+    status, details = state_of(sidecar(plan_sha256=None, surface_sha256=None))
     assert status == "unbound"
     assert "no plan or surface hash" in details["why"]
 
@@ -122,7 +146,13 @@ def test_unbound_and_stale_are_refused_but_not_captured_is_not():
         record(page=4, status="stale-plan"),
     ]
     assert [row["page"] for row in refused(rows)] == [3, 4]
-    assert set(REFUSED) == {"unbound", "stale-plan", "stale-surface", "stale-pages"}
+    assert set(REFUSED) == {
+        "unbound",
+        "stale-plan",
+        "stale-surface",
+        "stale-pages",
+        "stale-sidecar",
+    }
 
 
 # 2. The generated page says what the records say -------------------------------
@@ -183,3 +213,115 @@ def test_a_page_nobody_captured_is_counted_and_not_an_error():
     assert "2 not captured" in page
     assert "STALE" not in page
     assert "Every record below is bound" in page
+
+
+# 2. Every image on the page resolves where the image actually is ---------------
+
+
+def test_every_image_on_the_gate_resolves_from_the_gate_pages_own_directory(tmp_path):
+    """The page is written into `out/`; the shots live beside `out/`, not under it.
+
+    The record stores the image repo-relative, and an `<img src=…>` with that value asked the
+    browser for `out/harness-local/slice/shots/p1.png`. Asserting the tag exists proved
+    nothing; this requests every `src` from the gate page's real URL.
+    """
+    root = tmp_path / "repo"
+    gate_dir = root / "harness-local" / "slice" / "out"
+    image = root / IMAGE["path"]
+    gate_dir.mkdir(parents=True)
+    image.parent.mkdir(parents=True)
+    image.write_bytes(PNG)
+    rows = [
+        record(
+            page=1,
+            image=IMAGE["path"],
+            src=relative_src(IMAGE["path"], gate_dir=gate_dir, root=root),
+        )
+    ]
+    (gate_dir / "gate.html").write_text(render_gate(manifest_with(rows)))
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *args):  # a test server has nothing to log
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(root)))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        page_url = f"http://127.0.0.1:{server.server_address[1]}"
+        page_url += "/harness-local/slice/out/gate.html"
+        with urlopen(page_url) as response:  # noqa: S310 - a loopback test server
+            body = response.read().decode()
+        sources = re.findall(r'<img src="([^"]+)"', body)
+        assert sources, "the page shows the capture it was given"
+        for source in sources:
+            with urlopen(urljoin(page_url, html.unescape(source))) as response:  # noqa: S310
+                assert response.status == 200
+                assert response.headers["Content-Type"] == "image/png"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_the_repo_relative_path_is_not_the_pages_url(tmp_path):
+    """The one rule, stated: the page's URL is computed from the page's own directory."""
+    root = tmp_path / "repo"
+    gate_dir = root / "harness-local" / "slice" / "out"
+    assert (
+        relative_src(IMAGE["path"], gate_dir=gate_dir, root=root)
+        == "../shots/s1-long-read-1440-p1.png"
+    )
+
+
+# 3. A sidecar vouches for the image and the page it sits beside --------------------
+
+
+def test_a_sidecar_bound_to_another_page_is_refused():
+    """Swap two sidecars between pages: both now describe the other page's file."""
+    status_one, details = state_of(sidecar(page=2), page=1)
+    assert status_one == "stale-sidecar"
+    assert details["sidecar_page"] == 2
+    assert details["page"] == 1
+
+
+def test_a_replaced_image_with_its_old_sidecar_is_refused():
+    replaced = {**IMAGE, "sha256": "f" * 64}
+    status_one, details = state_of(sidecar(), image=replaced)
+    assert status_one == "stale-sidecar"
+    assert details["sidecar_sha256"] == "e" * 16
+    assert details["image_sha256"] == "f" * 16
+
+
+def test_a_sidecar_that_records_no_height_is_refused():
+    for missing in ("rendered_px", "box_height_px"):
+        status_one, details = state_of(sidecar(**{missing: None}))
+        assert status_one == "stale-sidecar", missing
+        assert details["why"], missing
+
+
+def test_a_sidecar_measured_against_another_box_is_refused():
+    status_one, details = state_of(sidecar(box_height_px=844.0))
+    assert status_one == "stale-sidecar"
+    assert details["why"] == "measured against another page box"
+    # Two pixels is the box's own rounding, and not a page that does not fit.
+    assert state_of(sidecar(box_height_px=1124.0))[0] == CURRENT
+
+
+# 4. The summary line counts the records' states -------------------------------
+
+
+def test_the_summary_line_counts_the_records_it_is_given():
+    """An over-box record withholds its `over` list; the line must still count the state."""
+    rows = [
+        {"snapshot": "a", "status": CURRENT, "over": []},
+        {"snapshot": "b", "status": "over-box", "over": []},
+        {"snapshot": "c", "status": "over-box", "over": []},
+        {"snapshot": "d", "status": "stale-plan", "over": []},
+        {"snapshot": "e", "status": "not-captured", "over": []},
+    ]
+    line = summary_line(rows)
+    assert line == "manifest: 5 records, 4 not current, 2 over-box"
+    counts = summary(rows)
+    assert counts["over-box"] == sum(1 for row in rows if row["status"] == "over-box")
+    assert counts["not-current"] == sum(1 for row in rows if row["status"] != CURRENT)
+    assert counts["records"] == len(rows)

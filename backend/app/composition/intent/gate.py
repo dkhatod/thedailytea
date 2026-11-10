@@ -10,8 +10,10 @@ Every number on the generated page comes from a record here:
   image's path and pixel size, the plan and surface hashes it was taken under, the page, the
   rendered height, the page box, the page count, and when it was taken;
 * a **state** is computed at gate time by re-hashing the current plan and surface and
-  comparing. `current` is evidence. `stale-plan`, `stale-surface` and `stale-pages` are not.
-  `unbound` is a capture with no sidecar: it cannot say what it is a picture of.
+  comparing. `current` is evidence. `stale-plan`, `stale-surface`, `stale-pages` and
+  `stale-sidecar` are not. `unbound` is a capture with no sidecar: it cannot say what it is a
+  picture of. A sidecar is also bound to the image beside it and to the page its file name
+  names: a claim about a file is compared with the file, not trusted.
   `not-captured` is a page nobody asked to see — it is not a failure, because a capture is a
   request for judgement, not a loop step.
 
@@ -22,29 +24,49 @@ being produced, and the caller exits non-zero naming the record.
 from __future__ import annotations
 
 import html
+import os
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any, Final
+
+from app.composition.intent.report import PAGE_BOX_TOLERANCE_PX
 
 #: The states a capture can be in. Only the first two may appear on a gate page that is shown.
 CURRENT: Final[str] = "current"
 NOT_CAPTURED: Final[str] = "not-captured"
 #: Anything else means the record cannot be used as evidence.
 REFUSED: Final[frozenset[str]] = frozenset(
-    {"unbound", "stale-plan", "stale-surface", "stale-pages"}
+    {"unbound", "stale-plan", "stale-surface", "stale-pages", "stale-sidecar"}
 )
+
+
+def relative_src(image: str, *, gate_dir: Path, root: Path) -> str:
+    """The URL a gate page uses for an image: computed from the gate page's own directory.
+
+    The record stores the image repo-relative, and the gate page is written into
+    `…/slice/out/`. A page at `…/out/gate.html` that writes `harness-local/slice/shots/p1.png`
+    asks the browser for `…/out/harness-local/slice/shots/p1.png`, which is nowhere. One rule,
+    used by the writer of the record and checked by the test that requests every `src`.
+    """
+    return os.path.relpath(root / image, gate_dir).replace(os.sep, "/")
 
 
 def capture_status(
     sidecar: Mapping[str, Any] | None,
     *,
+    page: int,
+    image: Mapping[str, Any],
     plan_sha256: str,
     surface_sha256: str,
     pages: int,
+    box_px: float | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """What this capture is evidence of, given the plan and surface the gate sees now.
 
     The order is deliberate: an unbound capture says nothing at all, so it is checked before
-    the hashes. A capture taken under another plan is stale however new its pixels are.
+    the hashes. A capture taken under another plan is stale however new its pixels are. Then
+    the sidecar is bound to *this* image and *this* page: a sidecar is a claim about a file,
+    and a claim that is never compared with the file it sits beside is not a witness.
     """
     if sidecar is None:
         return "unbound", {"why": "no sidecar beside the image: it cannot say what it shows"}
@@ -68,12 +90,72 @@ def capture_status(
             "sidecar_pages": int(sidecar.get("pages") or 0),
             "plan_pages": int(pages),
         }
+    if int(sidecar.get("page") or 0) != int(page):
+        return "stale-sidecar", {
+            "why": "the sidecar names another page than its file name",
+            "sidecar_page": sidecar.get("page"),
+            "page": int(page),
+        }
+    recorded_path = str(sidecar.get("path") or sidecar.get("image") or "")
+    if recorded_path and recorded_path != str(image.get("path") or ""):
+        return "stale-sidecar", {
+            "why": "the sidecar names another image",
+            "sidecar_path": recorded_path,
+            "image_path": image.get("path"),
+        }
+    if not sidecar.get("image_sha256"):
+        return "stale-sidecar", {"why": "the sidecar does not carry the image's sha256"}
+    if str(sidecar["image_sha256"]) != str(image.get("sha256") or ""):
+        return "stale-sidecar", {
+            "why": "the image beside it is not the image it describes",
+            "sidecar_sha256": str(sidecar["image_sha256"])[:16],
+            "image_sha256": str(image.get("sha256") or "")[:16],
+        }
+    if sidecar.get("rendered_px") is None:
+        return "stale-sidecar", {"why": "the sidecar records no rendered height"}
+    if sidecar.get("box_height_px") is None:
+        return "stale-sidecar", {"why": "the sidecar records no page box"}
+    if (
+        box_px is not None
+        and abs(float(sidecar["box_height_px"]) - float(box_px)) > PAGE_BOX_TOLERANCE_PX
+    ):
+        return "stale-sidecar", {
+            "why": "measured against another page box",
+            "sidecar_box_px": sidecar["box_height_px"],
+            "box_px": round(float(box_px), 2),
+        }
     return CURRENT, {}
 
 
 def refused(records: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     """The records that may not be shown: stale, unbound, or disagreeing about the page count."""
     return [row for row in records if row.get("status") in REFUSED]
+
+
+def summary(records: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """The counts the manifest reports, derived from the records' own states.
+
+    The summary used to count a record field (`over`) that an over-box record withholds, so
+    the line read "0 over-box" beside two refused records. One author for one number: the
+    state is what the record is, and the line counts states.
+    """
+    counts = {"records": len(records), "not-current": 0, "over-box": 0}
+    for record in records:
+        status = str(record.get("status") or "unknown")
+        if status != CURRENT:
+            counts["not-current"] += 1
+        if status == "over-box":
+            counts["over-box"] += 1
+    return counts
+
+
+def summary_line(records: Sequence[Mapping[str, Any]]) -> str:
+    """The one line the manifest prints about itself, from the same counts."""
+    counts = summary(records)
+    return (
+        f"manifest: {counts['records']} records, {counts['not-current']} not current, "
+        f"{counts['over-box']} over-box"
+    )
 
 
 def _caption(record: Mapping[str, Any]) -> str:
@@ -105,7 +187,7 @@ def render_gate(manifest: Mapping[str, Any]) -> str:
             figures.append(
                 '<figure><img src="{src}" alt="{alt}" loading="lazy">'
                 "<figcaption>{caption}</figcaption></figure>".format(
-                    src=html.escape(str(row.get("image") or "")),
+                    src=html.escape(str(row.get("src") or "")),
                     alt=caption,
                     caption=caption,
                 )
