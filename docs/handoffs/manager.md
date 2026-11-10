@@ -26,6 +26,27 @@ be invented**, and no ambition may cost a reader a line.
 An agent that finds itself deciding taste has drifted. It should produce **candidates** and
 ask, not choose.
 
+## The delegation contract
+
+Agents read `AGENTS.md` before they read your brief, and `AGENTS.md` says "then `harness task
+new`". That sentence is for the session that opens the work, not for the agent it delegates to.
+Agents have asked, in writing, whether they should file a task; the answer must never be theirs
+to guess. State it in the definition and in the brief.
+
+| thing | who | note |
+|---|---|---|
+| `harness task new`, `task update`, `task done` | **manager** | one task per unit of work; the agent never moves it |
+| `harness recall`, `harness capture`, `harness use` | **manager** | the ledger is the manager's memory of failures and lessons |
+| findings outside the brief | **agent reports, manager records** | a named finding, not a new task, not a second commit |
+| commit and push | **whoever the brief names** | silence in the brief means the manager commits |
+| screenshots and the visual verdict | **manager** | the agent proves with tests and measurements; it does not judge the look |
+| pull request | **manager** | the agent never opens one |
+| ambiguity, two plausible designs, an unprovable claim | **agent asks** | `ask_user_question`, at most three, each with a recommendation; the manager answers and records it |
+
+A brief that asks an agent to run the gate should say it in one line, and should say what to do
+when the gate fails. The default is: the agent runs `make verify-fast`, reports the failure, and
+stops. It does not "work around" the gate.
+
 ## How I brief an agent
 
 One file from `docs/handoffs/`, nothing else. The file carries the context, the outcome, the

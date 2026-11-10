@@ -36,6 +36,29 @@ A specific request with one reasonable approach needs one sentence per field.
 That is enough; routine work stays light. Writing uses ASD-STE100: short
 sentences, active voice, consistent terms.
 
+### Delegation: the task file belongs to the session that opened the work
+
+The session that opens the work owns the task file. It runs `harness task new`,
+`recall`, `capture`, `use`, and `task update`, and it decides what "done" means.
+
+A delegated agent does not run `harness task`, `harness recall`, `harness
+capture`, or `harness use`. It works in the tree, runs the checks its brief
+names, and reports. The session that briefed it records the result.
+
+An agent that finds a second defect outside its brief names it in the report. It
+does not open a task, and it does not fix it in the same commit. If the brief
+and this file disagree about the process, the brief wins.
+
+A delegated agent also does not open a pull request, commit, or push unless the
+brief says so, and does not take screenshots or issue a visual verdict unless
+the brief asks for one.
+
+A delegated agent **asks** instead of guessing. It has `ask_user_question` and
+should use it when the brief is ambiguous, when two designs are plausible, or
+when a claim cannot be proved with what it has. It asks at most three focused
+questions, each with a recommendation. The session that briefed it answers and
+records the answer.
+
 ### Aligning, when the ask is vague
 
 Restate the ask and the assumptions, compare the options and their tradeoffs,
@@ -99,7 +122,8 @@ When a file and this list disagree, the file wins.
    them before Plan. Routine work says in one sentence why it is routine. Do not
    start work until the Definition is answered and, for a vague request, the
    owner has confirmed it (see "Work with the owner"). Then `harness task new`;
-   it needs git `user.name`.
+   it needs git `user.name`. Only the session that opened the work runs it —
+   see "Delegation" above.
 2. Before non-trivial work: `harness recall --domain <d> --for <task-id>`.
    A diff that touches a seam fails `make verify-fast` without a recall record.
 3. While working: `harness capture --type <failure|lesson|success>` for every

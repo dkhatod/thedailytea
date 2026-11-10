@@ -25,6 +25,14 @@ Two files describe the process rather than a task:
 - [`visual-review.md`](visual-review.md) — the packet a subagent must produce for any visual
   change, the five questions the owner answers, and how the verdict becomes data.
 
+## What a delegated agent does not do
+
+The session that opens the work owns the task file. A delegated agent does **not** run
+`harness task`, `harness recall`, `harness capture`, or `harness use`, does not open a pull
+request, and does not commit unless the brief says so. It does not take screenshots or issue a
+visual verdict unless the brief asks. It names a finding outside its scope in the report; the
+manager files it. `AGENTS.md` carries the same rule under "Delegation".
+
 T0 and T1 are independent and may run in parallel. T2 needs both. Nothing below T4 may
 start before T4 lands.
 
