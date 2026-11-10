@@ -82,7 +82,7 @@ Neither is a regression in this revision; both block calling the fidelity claim 
    Adopted policy (owner, after review, Q25): **a name decides, and a shape needs a repeat.** If the
    block's `alt`, its `role`, or the asset's identity path contains `linebreak`, `divider`,
    `separator`, `rule` or `ornament`, that block is a divider and is deleted wherever it appears,
-   first occurrence included, with `evidence` = `alt`, `role` or `name`; the four real dividers in
+   first occurrence included, with `evidence` = `alt`, `role` or `name`; the five real dividers in
    this corpus are named (`…/2024/05/floating_linebreak_600px-1.png`), so they go. A block that is
    only *shaped* like one — rendered ratio ≥ 3.5:1 **and** rendered height ≤ 180px, the height the
    page draws (`column_w * h / w`), never the source height — is deleted only when the same identity
