@@ -105,6 +105,50 @@ What this does **not** establish: that production cannot invite. It establishes 
 *pointer* cannot name the lead as the design is currently shaped, which is a narrower and
 more fixable claim than "no cover kind".
 
+## 5c. Status of the production evidence after review (do not over-read §5b)
+
+The probe's review found four over-claims, now corrected in
+`docs/studies/production-probe.md`:
+
+- **the changed page was never rendered.** The captures are an *existing* edition; the
+  before/after table compares two `ComposeService.plan(..., fullest=True)` previews. It proves
+  what the planner does, not what a reader would see;
+- **`fullest=True` is diagnostic.** It treats the subject section specially, leaves other
+  sections at normal eligibility, and permits ceiling loss; a normal compose never passes it.
+  Zero pointer rows therefore says what happened *in that diagnostic*, not that a later-section
+  pointer is generally useless;
+- **"fill" was reach, not coverage.** `bottom_row / rows_per_page` is the lowest occupied row.
+  It is a lower bound, not a measure of empty columns or gaps;
+- **"the lead prints in full" was a placement count.** Completeness needs the lead's frozen
+  source ranges compared against printed ranges on every continuation page; that was not run.
+
+What survives as established: production prints the edition's date; a contents block is legal,
+reserves rows and can print zero rows when its only permitted target has nothing; stored
+schema-3 layouts carry `feed.types` that the save validator refuses although the composer
+ignores it; and a past day cannot be replayed because the seen set has no as-of clock and the
+bundle has no candidate pool (a replay gap, not a composition defect).
+
+## 5d. The experiment T5 must be, reframed
+
+T5 is **not** "change the pointer so page 1 prints a row". It is a controlled comparison with
+a rule fixed before the run:
+
+1. **Resolve the target semantics first.** ADR-0045's prose allows targets *at or after* the
+   block's own section; the validator only accepts later sections. Settle which is intended,
+   then test.
+2. **A control where the later section has eligible stories.** The zero-row result came from a
+   target with nothing to print; without a populated control the pointer's usefulness is
+   untested.
+3. **Matched renders, in the real reader.** Same eligible material, one variable, both widths,
+   before and after, labelled A.
+4. **Two shapes of edition**: a one-story day where no index is required, and a multi-story day
+   where orientation might earn space.
+5. **Pointer semantics tests** before adopting: target already visible on the same page; a
+   later story in the same section; omitted or cut target; ordering, duplicates, page letters,
+   continuation; reservation and refresh stability.
+6. **A successful pointer is evidence about one capability** — not proof that production can
+   deliver the experience; a failed pointer is not proof that it cannot.
+
 ## 6. Provisional reading (not a decision)
 
 If the production test in §5.2 reaches a page that invites, **A** wins and the stance engine

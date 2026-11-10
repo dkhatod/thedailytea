@@ -9,6 +9,17 @@ real reader. It is not the Spread workbench, and no artifact here is A′.
 adds a study; it edits no other document and restates no fact that another file
 owns — every claim points at its owner by path and line. A human merges it.
 
+**What was rendered, and what was only planned** (read this before the tables):
+
+| artifact | what it is | drawn by |
+|---|---|---|
+| `A-production/` | an **existing** six-page edition on a throwaway account, captured before any change | the real reader |
+| the two preview plans in §4.2 | `ComposeService.plan(..., fullest=True, subject="front")` — a **diagnostic** preview, not an ordinary compose | nothing; they were never rendered |
+
+So the captures prove what an existing production edition looks like; the plans prove what
+the planner does. **No changed page was rendered through the reader in this probe**, and the
+"before/after" table therefore compares two plans, not two pages.
+
 **Verdict, one line:** **A-partial**. A settings-only change moves page 1 (fill
 92.3% → 100% on eligible material, one more page charged) and prints **no**
 invitation, because the composer's one page-1 content gesture may not name the
@@ -111,19 +122,28 @@ Two facts fixed the shape of the change:
 `profile_item_seen` table with no clock filter. A past day is therefore behind
 its own seen set, and production selection cannot be pointed at the frozen
 `material.json` — that bundle holds *selected* material, not a candidate pool.
-This is why the earlier experiments used the workbench, and it stays the reason
-a production A′ of a past day needs artifact B's full bundle.
+That is a **replay capability gap**, not a defect in current-day composition: a faithful
+replay needs a frozen historical state (candidate pool, item versions, settings, seen set),
+and a clock filter alone would not reconstruct it. It stays the reason a production A′ of a
+past day needs artifact B's full bundle.
 
 ### 4.2 What page 1 does when the material is eligible
 
-Same profile, same clock, with the window and the seen set off and every cap
-kept (`fullest`, `TASK-DK0123` — the production question "what does this section
+Same profile, same clock, with the window and the seen set off and every cap kept — this is
+`fullest=True`, a **diagnostic preview** that treats the subject section specially and permits
+ceiling loss. A normal compose never passes `fullest`. The numbers below describe that
+diagnostic, not an ordinary production run. (`fullest`, `TASK-DK0123` — the production question "what does this section
 print when it is full"):
 
-| | pages | A1 units | A1 bottom row | A1 fill | contents rows printed |
+| | pages | A1 units | A1 lowest occupied row | A1 reach | contents rows printed |
+
 |---|---|---|---|---|---|
 | stored layout | 11 | 5 (`lead` r7+29, 4 × `rail`) | 36 / 39 | **92.3%** | — |
-| + contents block on `front` | 12 | 5 (`lead` r7+32, 4 × `rail`) | 39 / 39 | **100.0%** | **0** |
+| + contents block on `front` | 12 | 5 (`lead` r7+32, 4 × `rail`) | 39 / 39 | **100% of rows** | **0** |
+
+**"Reach" is not coverage.** `bottom_row / rows_per_page` measures the lowest occupied row;
+it does not measure how much of the sheet is filled. A placement can reach the last row while
+leaving columns empty. Use it as a lower-bound diagnostic, never as a visual quality measure.
 
 The block is legal, passes the save path's own gate (`validate_layout`, the call
 `set_layout` makes), reserves its rows, and **prints nothing**: its only
@@ -139,7 +159,7 @@ are read off both runs: the real edition, and the eligible-material run above.
 | 1 · prints the date | **pass** | **pass** | `MONDAY, NOVEMBER 9, 2026`, from the nameplate the reader draws. It printed before the change. |
 | 2 · prints what leads and what is held | **fail** | **fail** | Zero pointer rows printed in either run. Nothing on page 1 says what else the edition holds. |
 | 3 · at least 60% full | **pass** (74.4% real · 92.3% eligible) | **pass** (100%) | The page was already over the floor; the change used the last three rows. |
-| 4 · the lead prints in full | **pass** (part 1 of 6 on the real edition) | **pass** (every story still placed, 12 pages) | No story lost a placement in either run. |
+| 4 · the lead has continuation placements | **yes** (part 1 of 6 on the real edition) | **yes** (every story still placed, 12 pages) | Placement counts only. A completeness claim needs the lead's frozen source ranges compared against the printed ranges on every continuation page; that comparison was not run. |
 
 One clause of four fails, and it is the clause the finding is about. The change
 bought the paper a page and three rows of lead, and bought page 1 no invitation.
@@ -234,7 +254,7 @@ At 390 the same sheet, because the reader draws the same frozen page and moves
 the camera (measured: the phone PNG is 780x1688 for a 390x844 frame, and page 1's
 text length is 1215 characters at both widths).
 
-**Fill:** 74.4%. **The lead prints in full:** yes — part 1 of 6, and the story
+**Reach:** 74.4% of rows. **The lead continues:** part 1 of 6 was placed, and the story
 continues on A2–A6.
 
 Capture: `harness-local/probe/t3p/A-production/` — 6 pages × 2 widths,
