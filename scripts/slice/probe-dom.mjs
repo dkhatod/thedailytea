@@ -196,7 +196,7 @@ const probe = await send("Runtime.evaluate", {
             // against the page instead of against the plan that asked for it.
             part: node.dataset.part === undefined ? null : Number(node.dataset.part),
             // Where the renderer cut the source, in **UTF-16 code units**: the unit of a
-            // JavaScript string index, which is what `matchAll` and `slice` count. The unit is in
+            // JavaScript string index, which is what matchAll and slice count. The unit is in
             // the name because the ledger converts it once to characters; a bare number read as a
             // character index refused every faithful split that contained an emoji.
             split_offset_utf16:
