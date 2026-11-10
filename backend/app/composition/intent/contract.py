@@ -694,6 +694,21 @@ def collapses_into_next(pieces: Sequence[Segment], position: int) -> bool:
     return piece.end - piece.start == 1 and following.start == piece.end
 
 
+def redundant_opener(pieces: Sequence[Segment], position: int) -> bool:
+    """Is this piece a lead-in the next piece names? Then it prints no opener of its own."""
+    return collapses_into_next(pieces, position)
+
+
+def segment_index(found: Segmentation, piece: Segment) -> int:
+    """Where this piece sits in the whole material, not just on one page.
+
+    Redundancy is a property of the source: a section mark at 34 and the story title at 35 are
+    a pair whether or not a page break falls between them. Reading it off the page's own list
+    made the pair depend on where the paginator cut, which is a second author for it.
+    """
+    return next(index for index, row in enumerate(found.segments) if row.start == piece.start)
+
+
 def build_intent(
     material: Mapping[str, Any],
     *,
@@ -859,8 +874,8 @@ def build_intent(
         for page in pages
         if len(page.identity) > 1
     ]
-    # Two openers in a row say one thing twice. A section mark that a story title follows at
-    # once prints no opener of its own; the title is the opener.
+    # Two openers in a row say one thing twice: a section mark that the next piece follows at
+    # once prints no opener of its own, and the collapse is recorded.
     repeated_opener = [
         Finding(
             "opener.repeated",
@@ -868,12 +883,12 @@ def build_intent(
                 "page": page.number,
                 "block": piece.start,
                 "title": own_title(piece),
-                "kept": own_title(page.identity[position + 1]),
+                "kept": own_title(found.segments[segment_index(found, piece) + 1]),
             },
         )
         for page in pages
-        for position, piece in enumerate(page.identity)
-        if collapses_into_next(page.identity, position)
+        for piece in page.identity[1:]
+        if redundant_opener(found.segments, segment_index(found, piece))
     ]
     # The front page's deck against its own rows: a sentence the page already prints as a note
     # is not printed twice. The note keeps its place in the reading flow; the deck, which is a

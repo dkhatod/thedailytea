@@ -18,8 +18,9 @@ from app.composition.intent.contract import (
     Page,
     Sentence,
     build_intent,
-    collapses_into_next,
     prints_the_deck,
+    redundant_opener,
+    segment_index,
 )
 from app.composition.intent.geometry import box as page_box
 from app.composition.intent.pagination import is_stub
@@ -208,7 +209,6 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # not handed to them under that story's title, and the page head is not rewritten to the
     # title of a story the reader has not reached. A section mark that a story title follows at
     # once prints no opener of its own: two openers in a row say one thing twice.
-    pieces = page.identity
     for row in body_rows:
         owner = contract.segmentation.owner(row["block"])
         if (
@@ -216,11 +216,23 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
             and owner.start != page.segment.start
             and owner.start == row["block"]
         ):
-            position = next(
-                (index for index, piece in enumerate(pieces) if piece.start == owner.start), None
-            )
-            if position is None or not collapses_into_next(pieces, position):
-                row["section_opener"] = own_title(owner)
+            # A lead-in that the next piece names at once prints no opener of its own
+            # (`contract.redundant_opener`; the contract records the collapse). The pair is a
+            # property of the source, so the whole segmentation decides it, not this page.
+            if redundant_opener(
+                contract.segmentation.segments, segment_index(contract.segmentation, owner)
+            ):
+                continue
+            name = own_title(owner)
+            # The device is the plan's decision, stated in the row: when the piece's own first
+            # block already prints its name, that row **is** the opener (drawn as one, still a
+            # source block for the ledger); otherwise the name prints before the row. Naming it
+            # twice is the defect this avoids.
+            named = prints_the_deck(name, row["kind"], row.get("text"))
+            row["section_opener"] = {
+                "title": name,
+                "prints": "as-title" if named else "before",
+            }
 
     # A deck the page already prints as a note is not printed twice. The note keeps its place
     # in the reading flow; the deck gives way, and the contract records the collapse

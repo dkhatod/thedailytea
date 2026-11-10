@@ -189,15 +189,16 @@ const probe = await send("Runtime.evaluate", {
         // head, the deck, the byline and the jump are the source's own words, so their height
         // is a measurement, not a constant.
         chrome_px: (() => {
-          const cost = (sel) => {
-            const node = page.querySelector(sel);
-            if (!node) return 0;
+          // Every furniture element the page prints, not the first of each kind: a page that
+          // prints both cues is two lines taller than one that prints one, and a reserve
+          // compared against only the first cue under-measures the page by exactly that line.
+          const cost = (node) => {
             const cs = getComputedStyle(node);
             return node.getBoundingClientRect().height
               + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
           };
-          return Math.round(('.kicker h2.head .deck .byline .jump'
-            .split(' ').reduce((sum, sel) => sum + cost(sel), 0)) * 10) / 10;
+          return Math.round([...page.querySelectorAll('.kicker, h2.head, .deck, .byline, .jump')]
+            .reduce((sum, node) => sum + cost(node), 0) * 10) / 10;
         })(),
         bodyFontPx: page.querySelector('.body p') ? parseFloat(getComputedStyle(page.querySelector('.body p')).fontSize) : null,
         measure,

@@ -57,7 +57,12 @@ body {
 .page-mode .page { min-height: var(--page-h, 1123px); display: flex; flex-direction: column; }
 
 .page-head { display: flex; gap: .8rem; align-items: baseline; border-bottom: 1px solid var(--ink); padding-bottom: .35rem; min-width: 0; }
-.page-head .section { font-family: var(--sans); font-size: .7rem; letter-spacing: .18em; text-transform: uppercase; }
+/* One line, always. `synthetic`'s masthead is "The Harbour Gazette": with the section label free
+   to wrap, the phone head measured 44.2px instead of 29.4px and every phone page printed 14.8px
+taller than its box (858.8 against 844 on 4 of 5 pages), because the box carries one line. The
+   label and the role stay on one line and the running title ellipsizes, as it already did. */
+.page-head .section { font-family: var(--sans); font-size: .7rem; letter-spacing: .18em; text-transform: uppercase; white-space: nowrap; }
+.page-head .role { white-space: nowrap; }
 /* A running head is one line. It used to wrap: three lines on a phone made the head 75px
    instead of 29px, and every phone page rendered 23px taller than its box. The full title
    prints as the story head, where the reader reads it. */

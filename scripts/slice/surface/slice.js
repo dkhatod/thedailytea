@@ -83,18 +83,31 @@ function noteView(row) {
   return el("p", { class: "note-line", "data-block": row.block, "data-kind": row.kind },
     row.text ?? "");
 }
-function openerView(text) {
+function openerView(opener, row) {
   // A page can hold the tail of one story and the start of the next. The page head names the
   // story the reader is already in; this marks where another piece begins, in the source's
-  // own words. It carries no data-block: it is page furniture the plan decided, not a source
-  // block, and the ledger must not count it as one.
-  return el("p", { class: "opener", "data-opener": "" }, text);
+  // own words.
+  //
+  // Two forms, and the plan says which (`prints`): when the piece's first block already prints
+  // its name, that row *is* the opener — drawn as one, and still a source block, so it keeps
+  // its data-block and the ledger still accounts for it. Otherwise the name prints before the
+  // row and carries no data-block: page furniture, not a source block. Either way the name is
+  // printed once.
+  if (opener.prints === "as-title") {
+    return el("p", { class: "opener", "data-opener": "", "data-block": row.block, "data-kind": row.kind },
+      row.text ?? opener.title ?? "");
+  }
+  return el("p", { class: "opener", "data-opener": "" }, opener.title ?? "");
 }
 
-function story(region) {
+function story(region, page) {
   const item = region.blocks ?? {};
   const wrap = el("div", { class: `region ${region.role}` });
   wrap.style.setProperty("--span", region.span);
+  // The page's own cues are drawn inside the story's flow, not above and below the sheet: the
+  // sheet is the box the paginator fills, so a cue outside it is height nobody reserved. The
+  // plan states each cue once, on the page; this draws that field where the reader meets it.
+  if (page?.jump_in) wrap.append(el("p", { class: "jump in" }, page.jump_in));
   // Orientation: the story's running title leads, the section is subordinate. A repeated
   // word ("READING") tells the reader nothing they can use at the top of a page.
   // Material that is not the lead's text says what it is, in the kicker: closing matter is
@@ -126,10 +139,14 @@ function story(region) {
         if (dropCapBlock !== null && row.block === dropCapBlock) node.classList.add("start");
         // The material that starts here is named where it starts, not by the page head: the
         // reader is in the story the head names, and this is a different one.
-        return row.section_opener ? [openerView(row.section_opener), node] : [node];
+        if (!row.section_opener) return [node];
+        if (row.section_opener.prints === "as-title") return [openerView(row.section_opener, row)];
+        return [openerView(row.section_opener, row), node];
       })),
   );
-
+  // Where the story goes next, after the last block of the page: the cue is the page's, and it
+  // prints at the foot of the reading flow where a reader looks for it.
+  if (page?.jump_out) wrap.append(el("p", { class: "jump out" }, page.jump_out));
 
   return wrap;
 }
@@ -188,7 +205,6 @@ function pageView(page, total) {
   // and this draws those fields. Reading a region field nothing wrote is how no page ever
   // printed a continuation mark, while the plan said every page had one.
   section.append(head);
-  if (page.jump_in) section.append(el("p", { class: "jump in" }, page.jump_in));
 
   const drawer = why(page, total);
   section.append(drawer);
@@ -220,11 +236,10 @@ function pageView(page, total) {
     }
   } else {
     for (const region of page.regions ?? []) {
-      sheet.append(region.role === "stat" ? statView(region) : story(region));
+      sheet.append(region.role === "stat" ? statView(region) : story(region, page));
     }
   }
   section.append(sheet);
-  if (page.jump_out) section.append(el("p", { class: "jump out" }, page.jump_out));
   section.append(el("div", { class: "folio" },
     el("span", {}, page.section || ""),
     el("span", { class: "mld" }, "the daily tea"),

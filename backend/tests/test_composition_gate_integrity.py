@@ -223,10 +223,13 @@ def test_a_mixed_page_names_both_pieces_of_material_and_opens_the_second():
     plan = surface_plan(contract)
     body = plan["pages"][0]["regions"][0]["blocks"]["body"]
     openers = [
-        (row["block"], row.get("section_opener")) for row in body if row.get("section_opener")
+        (row["block"], row["section_opener"])
+        for row in body
+        if row.get("section_opener")
     ]
-    assert openers == [(6, "1 — The second section")], (
-        "the reader is told where the new material begins, in the source's own words"
+    assert openers == [(6, {"title": "1 — The second section", "prints": "as-title"})], (
+        "the reader is told where the new material begins, in the source's own words, once: "
+        "the block that prints the section's name is drawn as the opener"
     )
     assert [(row["start"], row["end"], row["title"]) for row in plan["pages"][0]["identity"]] == [
         (0, 6, "A story"),
@@ -304,15 +307,32 @@ def test_the_measured_long_read_page_six_is_named_for_its_first_block():
     assert page.segment.start != section.start, "the page is not named for what starts later on it"
     plan = next(p for p in surface_plan(contract)["pages"] if p["number"] == page.number)
     assert plan["running_title"] == contract.segmentation.owner(first).title
-    openers = [
-        (row["block"], row.get("section_opener"))
+    # The mark at 34 is a lead-in: it prints as itself, with no opener of its own, and the page
+    # that prints the story title at 35 is the page that opens the story.
+    assert not [
+        row
         for region in plan["regions"]
         for row in region["blocks"]["body"]
         if row.get("section_opener")
+    ], "the section mark does not carry an opener"
+    opening = next(
+        p
+        for p in surface_plan(contract)["pages"]
+        if p.get("regions")
+        and any(
+            row["block"] == 35 for region in p["regions"] for row in region["blocks"]["body"]
+        )
+    )
+    openers = [
+        (row["block"], row["section_opener"])
+        for region in opening["regions"]
+        for row in region["blocks"]["body"]
+        if row.get("section_opener")
     ]
-    assert openers == [(35, "The OpenAI Saudi spy caper")], (
+    assert [(row[0], row[1]["title"]) for row in openers] == [(35, "The OpenAI Saudi spy caper")], (
         "one opener, naming the story where it starts: the section mark at 34 collapses into it"
     )
+    collapsed = next(f for f in contract.findings if f.code == "opener.repeated")
     collapsed = next(f for f in contract.findings if f.code == "opener.repeated")
     assert collapsed.params["block"] == 34
     assert collapsed.params["title"] == "Following"

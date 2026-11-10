@@ -43,6 +43,13 @@ MIN_PAGE_SHARE: Final[float] = 0.22
 
 # A page must give the reader somewhere to start: the front page carries at least this
 # many lines of body text, and the last page of the edition is not left with one line.
+#: A picture on the front page leaves room for the rows that follow it. Block heights are
+#: rounded to 0.1px and a browser rounds a line up, so a reserve that is exactly the following
+#: rows' height can still fail to place them: `long-read`'s phone front reserved 327.8px for a
+#: plate and a paragraph that needed 327.8px, and the paragraph went to page 2 by 0.0000001px.
+#: The slack is the rounding, stated once, and it is smaller than one line of type.
+FRONT_START_SLACK_PX: Final[float] = 6.0
+
 MIN_FRONT_LINES: Final[int] = 8
 
 #: A "start" is readable body, not any line at all. A disclosure, a credit, or a numeral is
@@ -394,7 +401,7 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                     # The reader's start: the rows the picture must leave room for, and never
                     # less than the front page's target of eight lines.
                     reserved = max(
-                        front_start_cost(remaining[1:], box),
+                        front_start_cost(remaining[1:], box) + FRONT_START_SLACK_PX,
                         MIN_FRONT_LINES * box.line_px + 4 * box.para_gap,
                     )
                     if 0 < reserved <= room:

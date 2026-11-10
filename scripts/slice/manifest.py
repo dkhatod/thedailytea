@@ -457,7 +457,14 @@ def main() -> int:
     else:
         (OUT / "gate.html").write_text(render_gate(manifest))
     over = [row for row in manifest["records"] if row["status"] == "over-box"]
-    chrome = [row for row in manifest["records"] if row["chrome"]]
+    # Only a reserve that is *short* fails: the page then prints taller than its box. A reserve
+    # that is longer than one snapshot's words is the cost of one authored number, and the
+    # message below says "safe" while the exit code used to refuse it anyway.
+    chrome = [
+        row
+        for row in manifest["records"]
+        if any(finding.get("code") == "page.furniture-mismatch" for finding in row["chrome"])
+    ]
     bad = refused([row for record in manifest["records"] for row in record["captures"]])
     print(f"{summary_line(manifest['records'])}; wrote {DOC.relative_to(ROOT)}")
     for row in chrome:
@@ -485,7 +492,7 @@ def main() -> int:
     # Fail closed. A page that does not fit, a reserve the render disagrees with, a record not
     # bound to the current plan, or a capture that cannot say what it shows: no gate page, and
     # a non-zero exit that names the mismatch.
-    return 1 if (stale or over or chrome or bad) else 0
+    return 1 if (manifest["stale"] or over or chrome or bad) else 0
 
 
 if __name__ == "__main__":
