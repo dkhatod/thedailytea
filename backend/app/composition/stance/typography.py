@@ -21,6 +21,7 @@ steps or the grid is refused with `{kind, code, params}`, never reviewed by eye.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
@@ -94,8 +95,19 @@ STEP_USE: Final[Mapping[str, str]] = {
 }
 
 # The closed set of refusal codes this module raises.
+# `bad_size` is not "too small" (`below_floor` says that of a real size): it is
+# "not a size" — zero, negative, or not finite. Checked before the leading is
+# derived, because `derive_leading` divides by it (production-t5d, F1).
 SCALE_CODES: Final[frozenset[str]] = frozenset(
-    {"missing_step", "unknown_step", "below_floor", "out_of_order", "off_grid", "bad_measure"}
+    {
+        "missing_step",
+        "unknown_step",
+        "below_floor",
+        "out_of_order",
+        "off_grid",
+        "bad_measure",
+        "bad_size",
+    }
 )
 
 _TEXT_KINDS: Final = "type_scale"
@@ -206,19 +218,38 @@ def derive_leading(px: float, step: str, *, baseline_px: float = BASELINE_PX) ->
     return round(rows * baseline_px / px, 6)
 
 
+def _size(px: object, step: str) -> float:
+    """A step's size, or the refusal that says why it is not one.
+
+    Checked before any leading is derived: `derive_leading` divides by the size,
+    so zero used to arrive as a `ZeroDivisionError` and nan as a `ValueError`,
+    and a stance of `caption_px = nan` was accepted with a nan line box. The
+    check is here rather than in the file reader so every caller of
+    `build_scale` gets it, and a build error is a reason, not a traceback.
+    """
+    if isinstance(px, bool) or not isinstance(px, int | float) or not math.isfinite(px):
+        raise ScaleError(code="bad_size", params={"step": step, "px": str(px)})
+    if px <= 0:
+        raise ScaleError(code="bad_size", params={"step": step, "px": px})
+    return float(px)
+
+
 def build_scale(sizes: Mapping[str, float], *, baseline_px: float = BASELINE_PX) -> Scale:
     """Assemble a scale from sizes alone.
 
     Unknown and missing names are kept, not dropped: `validate_scale` refuses
-    them, and a refusal can only name what it can see.
+    them, and a refusal can only name what it can see. Every size is checked
+    first, so no step's leading can be derived from a number that is not one.
     """
     order = {name: index for index, name in enumerate(STEP_NAMES)}
     known = sorted(sizes, key=lambda name: (order.get(name, len(order)), name))
+    # Every size before any leading: a bad step cannot leave half a scale built.
+    px = {name: _size(sizes[name], name) for name in known}
     steps = tuple(
         Step(
             name=name,
-            px=float(sizes[name]),
-            leading=derive_leading(float(sizes[name]), name, baseline_px=baseline_px)
+            px=px[name],
+            leading=derive_leading(px[name], name, baseline_px=baseline_px)
             if name in TARGET_LEADING
             else 1.0,
             use=STEP_USE.get(name, ""),
@@ -312,8 +343,9 @@ def measure_errors(measure: Measure) -> tuple[ScaleError, ...]:
             )
         )
 
-    if measure.justify_floor_in < 0.5:
-        # Under ~12mm no justification survives: the word spaces gape.
+    if not math.isfinite(measure.justify_floor_in) or measure.justify_floor_in < 0.5:
+        # Under ~12mm no justification survives: the word spaces gape. A floor
+        # that is not a number is not a floor either (nan passes `< 0.5`).
         bad("justify_floor_in", measure.justify_floor_in)
     if not measure.columns or (
         list(measure.columns) != sorted(set(measure.columns))

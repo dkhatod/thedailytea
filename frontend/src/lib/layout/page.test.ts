@@ -203,6 +203,31 @@ describe('the pages the composer froze', () => {
 		expect(pages[1].lead).toBeUndefined();
 	});
 
+	it('keeps the extent on the lead when two stories share a block', () => {
+		// A block is a place on the page, not a story: a second story can print
+		// in the same block on a later page. The extent is the lead's own pages,
+		// so it cannot run into a neighbour's (production-t5d, second defect).
+		const pages = placedPages(
+			paper(
+				[
+					placed({ page: 'A1', row: 9 }, { title: 'The lead', itemVersionId: 'v-lead' }),
+					placed(
+						{ page: 'A3', row: 0, part: 1 },
+						{ title: 'A different story', position: 1, itemVersionId: 'v-other' }
+					)
+				],
+				{
+					layout: {
+						schema: 1,
+						name: 'The Daily',
+						sections: [{ key: 'front', title: 'Front Page', span: 12, style: 'lead' }]
+					}
+				}
+			)
+		);
+		expect(pages[0].lead).toEqual({ from: 'A1', to: 'A1' });
+	});
+
 	it('names the last page a lead runs to', () => {
 		// A lead continues as the same block (ADR-0019), so the extent comes from
 		// the placements and not from a line count. This is the fact page 1

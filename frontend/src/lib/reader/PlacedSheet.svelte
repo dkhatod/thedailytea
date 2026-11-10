@@ -18,7 +18,9 @@
 
 	/**
 	 * One frozen page, drawn where the composer put it (docs/reader-rebuild-design.md (Layout and opening),
-	 * §10). Every number comes from the edition; this component measures nothing.
+	 * §10). Every number comes from the edition; this component measures one thing,
+	 * and only one: whether its own index row holds the lead token it was asked to
+	 * draw (`leadFits`).
 	 */
 	import type { Snippet } from 'svelte';
 	import type { Edition, EditionItem, Placement } from '../layout/types';
@@ -185,6 +187,29 @@
 	const inStack = $derived(
 		new Set(stacks.flatMap((stack) => stack.entries.map((one) => `${one.item.sectionKey}:${one.item.position}`)))
 	);
+
+	/**
+	 * Whether the index line still shows the lead token.
+	 *
+	 * The row is one row the composer charged (`INSIDE_ROWS`). The token is the
+	 * only part of the line the composer did not know about, so it is the part
+	 * that yields: when the section list plus the token wraps to a second line,
+	 * the token is dropped and the line prints exactly what it printed before
+	 * T5c. Clipping the row instead would hide a section entry the reader
+	 * navigates by (production-t5d, fourth defect).
+	 *
+	 * Measured after the line is drawn, because only the browser knows how wide
+	 * these names are in this face. The reader draws without JavaScript too, so
+	 * the token is rendered first and withdrawn only when it does not fit.
+	 */
+	let insideLine = $state<HTMLParagraphElement | null>(null);
+	let leadFits = $state(true);
+
+	$effect(() => {
+		const line = insideLine;
+		if (!line) return;
+		leadFits = line.scrollHeight <= line.clientHeight;
+	});
 </script>
 
 <article
@@ -243,15 +268,18 @@
 			     letter is derived from the placement rows, so this line cannot
 			     disagree with the page it names (ADR-0047). -->
 			<p
+				bind:this={insideLine}
+				data-inside-line={page.key}
 				class="inside-line font-label flex flex-wrap items-baseline gap-x-3 gap-y-0 overflow-hidden border-y border-(--rule) py-0.5 tracking-[0.14em] uppercase"
 				style="grid-row: {page.mastheadRows + 1} / span {page.insideRows}; grid-column: 1 / -1; font-size: {microPx}px;"
 			>
 				<span class="tracking-[0.28em] font-bold">Inside</span>
-				{#if page.lead}
+				{#if page.lead && leadFits}
 					<!-- What leads, and how far it runs, in the same row and voice as the
 					     index. Not the headline: that is the display type under this line,
-					     and a title long enough to name it wraps the row (production-t5c). -->
-					<span class="text-(--muted)">
+					     and a title long enough to name it wraps the row (production-t5c).
+					     Withdrawn when the row would wrap, so no section entry is lost. -->
+					<span class="text-(--muted)" data-lead-token>
 						<span class="tracking-[0.28em] font-bold text-(--ink)">Lead</span>
 						<span class="font-bold text-(--ink)">
 							{page.lead.from}{page.lead.to === page.lead.from ? '' : `–${page.lead.to}`}
@@ -259,8 +287,8 @@
 					</span>
 				{/if}
 				{#each page.inside as entry, index (entry.letter + entry.title)}
-					<span class="text-(--muted)">
-						{index > 0 || page.lead ? '· ' : ''}{entry.title}
+					<span class="text-(--muted)" data-inside-entry>
+						{index > 0 || (page.lead && leadFits) ? '· ' : ''}{entry.title}
 						<span class="font-bold text-(--ink)">{entry.letter}</span>
 					</span>
 				{/each}

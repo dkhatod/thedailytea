@@ -106,6 +106,18 @@ def test_a_scale_missing_a_step_is_refused() -> None:
     assert refused.value.params["step"] == "caption"
 
 
+@pytest.mark.parametrize("px", [0.0, -4.0, float("nan"), float("inf")], ids=str)
+def test_a_size_that_is_not_a_size_is_refused_before_leading(px: float) -> None:
+    """Zero used to be a ZeroDivisionError and nan a ValueError, from
+    `derive_leading` dividing by a size nobody had checked (production-t5d F1)."""
+    sizes = {name: DEFAULT_SCALE.size(name) for name in STEP_NAMES} | {"caption": px}
+    with pytest.raises(ScaleError) as refused:
+        build_scale(sizes)
+    assert refused.value.code == "bad_size"
+    assert refused.value.params["step"] == "caption"
+    assert refused.value.kind == "type_scale"
+
+
 # --- The stance files ------------------------------------------------------
 
 
@@ -225,6 +237,37 @@ def test_a_bad_gesture_budget_is_refused() -> None:
     error = refused(GOOD.replace("gestures_up_to_6_pages = 2", "gestures_up_to_6_pages = 5"))
     assert error.code == "bad_value"
     assert error.params["key"] == "air"
+
+
+@pytest.mark.parametrize(
+    "value", ["2.9", "0.5", "nan", "inf"], ids=["fractional", "half", "nan", "inf"]
+)
+def test_a_gesture_budget_that_is_not_a_whole_number_is_refused(value: str) -> None:
+    """`2.9` was accepted and silently cut to 2: a budget the file did not ask for."""
+    error = refused(GOOD.replace("gestures_up_to_6_pages = 2", f"gestures_up_to_6_pages = {value}"))
+    assert error.code == "bad_value"
+    assert error.params["key"] == "air.gestures_up_to_6_pages"
+
+
+@pytest.mark.parametrize("value", ["nan", "inf"], ids=["nan", "inf"])
+def test_a_measure_floor_that_is_not_a_number_is_refused(value: str) -> None:
+    """`nan < 0.5` is False, so a nan floor passed every range test it met."""
+    error = refused(GOOD.replace("justify_floor_in = 2.4", f"justify_floor_in = {value}"))
+    assert error.code == "bad_measure"
+    assert error.params["field"] == "justify_floor_in"
+
+
+@pytest.mark.parametrize(
+    "value", ["0.0", "-4.0", "nan", "inf"], ids=["zero", "negative", "nan", "inf"]
+)
+def test_a_step_size_that_is_not_a_size_is_refused_with_its_code(value: str) -> None:
+    error = refused(GOOD.replace("caption_px = 10.5", f"caption_px = {value}"))
+    assert error.code == "bad_size"
+    assert error.params["section"] == "type"
+    assert error.params["step"] == "caption"
+    # A finite zero or negative is shown as the number; nan and inf as text, so
+    # the refusal stays a JSON body a build log can print.
+    assert "px" in error.params
 
 
 def test_unreadable_toml_is_a_code_not_a_traceback() -> None:

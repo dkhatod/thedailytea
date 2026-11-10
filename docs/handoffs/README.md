@@ -75,6 +75,19 @@ treat it as the exception, not the default, and never leave a window you opened.
 Always record the viewport in the artifact (`innerWidth`, `innerHeight`, `devicePixelRatio`)
 so a capture cannot claim a width it did not have.
 
+## Test-driven by default (inline this too)
+
+The repo ships `.agents/skills/test-driven-development`, and a subagent can load it (the agent
+frontmatter whitelists it). The brief must still say the law out loud:
+
+> **No production code without a failing test first.** Write the test, **watch it fail**, write the
+> smallest change that passes, then refactor. If you did not watch it fail, you do not know it
+> tests the right thing. Report the failing output and the passing output, in that order.
+
+This is not ceremony. Four defects in this codebase — an accepted `nan`, a silent truncation, a
+lead extent that crossed into another story, and a pointer that could point backwards — were all
+validated data or plausible-looking code that no test would have let through.
+
 ## The standing rules (also printed inside each handoff)
 
 1. **Read `AGENTS.md` first**, then the files the task names. `AGENTS.md` owns the

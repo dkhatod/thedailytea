@@ -17,6 +17,7 @@ Three rules the format keeps:
 
 from __future__ import annotations
 
+import math
 import re
 import tomllib
 from collections.abc import Mapping, Sequence
@@ -235,6 +236,22 @@ def _number(table: Mapping[str, object], key: str, where: str) -> float:
     return float(value)
 
 
+def _count(table: Mapping[str, object], key: str, where: str) -> int:
+    """A whole number of gestures, not a float that happens to be near one.
+
+    `gestures_up_to_6_pages = 2.9` used to be accepted and silently cut to 2,
+    which is a budget the stance did not ask for (production-t5d, F1). A
+    non-finite value is refused for the same reason: `int(nan)` is a crash.
+    """
+    value = _number(table, key, where)
+    if not math.isfinite(value) or value != int(value):
+        raise StanceError(
+            code="bad_value",
+            params={"key": _join(where, key), "value": table.get(key), "want": "a whole number"},
+        )
+    return int(value)
+
+
 def _scale(table: Mapping[str, object]) -> Scale:
     sizes = {name: _number(table, f"{name}_px", "type") for name in STEP_NAMES}
     try:
@@ -299,8 +316,8 @@ def _devices(table: Mapping[str, object]) -> frozenset[str]:
 
 def _air(table: Mapping[str, object]) -> GestureBudget:
     budget = GestureBudget(
-        short=int(_number(table, "gestures_up_to_6_pages", "air")),
-        long=int(_number(table, "gestures_up_to_16", "air")),
+        short=_count(table, "gestures_up_to_6_pages", "air"),
+        long=_count(table, "gestures_up_to_16", "air"),
     )
     if not 1 <= budget.short <= budget.long <= 4:
         raise StanceError(

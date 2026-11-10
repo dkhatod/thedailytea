@@ -129,9 +129,12 @@ export interface InsideEntry {
 /**
  * The story the paper leads with, as the pages it prints on.
  *
- * A lead is one block continued across pages (ADR-0019), and the composer
- * stores the same `blockKey` on every part, so the extent is read from the
- * placements rather than counted. `from === to` for a lead that ends where it
+ * A lead is one story continued across pages (ADR-0019), and the composer
+ * numbers parts per `(item_version_id, block_key)`, so the extent is read from
+ * the placements rather than counted. A block can hold more than one story
+ * (a shared page), so the block key alone would let a second story stretch the
+ * extent onto its own pages; the story's own version is what keeps it one story
+ * (production-t5d, second defect). `from === to` for a lead that ends where it
  * starts.
  */
 export interface LeadEntry {
@@ -302,9 +305,13 @@ export function leadExtent(
   const blockKey = item.placement?.blockKey;
   if (!blockKey) return undefined;
   const sectionKey = item.placement?.sectionKey ?? item.sectionKey;
+  const versionId = item.itemVersionId;
   const pages = edition.items.flatMap((one) => {
     const placement = one.placement;
     if (!placement || placement.blockKey !== blockKey) return [];
+    // One block, one story: the same test the composer numbers parts with. An
+    // edition that predates item versions keeps the block key alone.
+    if (versionId !== undefined && one.itemVersionId !== versionId) return [];
     if ((placement.sectionKey ?? one.sectionKey) !== sectionKey) return [];
     return [placement.page];
   });

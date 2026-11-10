@@ -30,6 +30,11 @@ Answer in writing:
 [The task, in numbered steps, with the exact commands and paths that already exist so the
 child does not rebuild them.]
 
+## Method: test-driven
+No production code without a failing test first. Write it, watch it fail, make the smallest change
+that passes, refactor. Report the failing output then the passing output. Use
+`.agents/skills/test-driven-development` if you can load it; the rules above hold either way.
+
 ## Rules
 - Reuse what exists. Do not build a new harness; if you must, keep it under ~40 lines and
   say why.
