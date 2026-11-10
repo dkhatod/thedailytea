@@ -10,6 +10,7 @@ where the next edition's composer reads it.
 from __future__ import annotations
 
 import copy
+import json
 
 import httpx
 import pytest
@@ -108,6 +109,40 @@ async def test_put_refuses_an_invalid_layout_and_names_the_field(
     assert body["code"] == "invalid_layout"
     assert body["errors"] == [{"field": "sections[0].pages", "code": "out_of_range"}]
     assert (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"] == before
+
+
+async def test_a_paper_saved_before_schema_3_re_saves_and_the_retired_key_is_dropped(
+    api: httpx.AsyncClient, database: Database, users: list[str]
+) -> None:
+    """`feed.types` is ignored by the composer and refused by the gate, so every
+    stored paper was unsaveable for a reason nobody could act on (T6). The key is
+    dropped on the way in **and** in the store, not tolerated beside the rules."""
+    paper = await _paper(api, users)
+    old = _authored()
+    old["sections"][0]["feed"] = {"types": ["article"], "tags": ["news"]}
+    async with database.session_factory() as s:
+        await s.execute(
+            text("UPDATE profiles SET layout = CAST(:layout AS jsonb) WHERE id = :p"),
+            {"layout": json.dumps(old), "p": paper},
+        )
+        await s.commit()
+
+    # The paper as it is read back — a stored layout, key and all.
+    read_back = (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]
+    assert read_back["sections"][0]["feed"]["types"] == ["article"]
+
+    r = await api.put(f"/v1/profiles/{paper}/layout", json={"layout": read_back})
+
+    assert r.status_code == 200, r.text
+    saved = r.json()["layout"]
+    assert saved["sections"][0]["feed"] == {"tags": ["news"]}
+    # Nothing else moved: the save wrote the paper the reader authored.
+    assert saved["sections"][1:] == read_back["sections"][1:]
+    async with database.session_factory() as s:
+        stored = (
+            await s.execute(text("SELECT layout FROM profiles WHERE id = :p"), {"p": paper})
+        ).scalar_one()
+    assert stored == saved
 
 
 async def test_put_refuses_an_unknown_layout_key(api: httpx.AsyncClient, users: list[str]) -> None:

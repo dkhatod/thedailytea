@@ -14,7 +14,7 @@ import copy
 import pytest
 
 from app.core.papers import DEFAULT_LAYOUT, layout_preset
-from app.services.layouts import InvalidLayoutError, validate_layout
+from app.services.layouts import InvalidLayoutError, validate_layout, without_legacy_feed_keys
 
 
 def _layout(**section: object) -> dict:
@@ -85,6 +85,26 @@ def test_an_unknown_key_is_refused_wherever_it_sits(where: str, field: str) -> N
     target["colour"] = "red"
 
     assert _errors(layout) == [{"field": field, "code": "unknown_key"}]
+
+
+def test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_is() -> None:
+    """A paper saved before ADR-0046 carries `feed.types`, which the composer
+    ignores (`composition/feed.py`). The gate still refuses an unknown key, so the
+    boundary drops this one key instead of widening the vocabulary (T6)."""
+    layout = copy.deepcopy(DEFAULT_LAYOUT)
+    layout["sections"][0]["feed"] = {"tags": ["news"], "types": ["article"]}
+
+    assert _errors(layout) == [{"field": "sections[0].feed.types", "code": "unknown_key"}]
+
+    clean = without_legacy_feed_keys(layout)
+    validate_layout(clean)
+    assert clean["sections"][0]["feed"] == {"tags": ["news"]}
+    # The caller's draft is untouched: a copy, not an edit in place.
+    assert layout["sections"][0]["feed"] == {"tags": ["news"], "types": ["article"]}
+
+    # The one key is dropped; a key nobody reads is still a fault.
+    clean["sections"][0]["feed"]["colour"] = "red"
+    assert _errors(clean) == [{"field": "sections[0].feed.colour", "code": "unknown_key"}]
 
 
 @pytest.mark.parametrize("pages", [0, -1, 25])

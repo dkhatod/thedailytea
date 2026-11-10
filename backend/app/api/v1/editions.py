@@ -50,7 +50,7 @@ from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
 from app.services.job_lifecycle import active_state_literals
 from app.services.jobs import enqueue_compose, recent_failed_paper_jobs
-from app.services.layouts import validate_layout
+from app.services.layouts import validate_layout, without_legacy_feed_keys
 
 # The questions a preview answers (ADR-0047). `today` is the paper as the next
 # edition will print it; `fullest` is each section with the window and the seen
@@ -268,6 +268,11 @@ async def post_edition_preview(
     section = body.get("section") if isinstance(body, dict) else None
     if mode != "today" and not isinstance(section, str):
         raise PreviewSectionError()
+    # A draft echoing a stored layout still carries a retired `feed.types`, which
+    # the composer ignores. Drop it before the gate, or a reader is told their own
+    # paper cannot be drawn for a key nobody reads (services/layouts.py).
+    if isinstance(draft, Mapping):
+        draft = without_legacy_feed_keys(draft)
     validate_layout(draft)
     started = perf_counter()
     composed = await ComposeService(session).plan(

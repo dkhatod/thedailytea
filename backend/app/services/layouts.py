@@ -87,6 +87,15 @@ BLOCK_KEYS = frozenset(
         "tags",
     }
 )
+# `feed.types` was schema 2's facet for article/video/audio. The composer reads
+# none of it — a source carries tags and a tag routes an item, so a stored key is
+# ignored (`composition.feed`) — but the validator refuses a key it does not know,
+# so a paper saved before that change could not be re-saved at all. A caller's
+# layout is therefore normalised before it is validated, and the normalised copy
+# is the one stored: the drop is a migration, not a tolerance, so the key cannot
+# survive the save that accepted it.
+LEGACY_FEED_KEYS = frozenset({"types"})
+
 FEED_KEYS = frozenset({"aliases", "tags", "groups"})
 BLOCK_SELECTION_KEYS = frozenset({"aliases", "tags", "groups", "media"})
 TYPE_KEYS = frozenset(
@@ -148,13 +157,39 @@ async def set_layout(
     """Store a validated layout. The next edition reads it; printed ones do not.
 
     The 404 comes before validation: whether a paper exists is not a fact a
-    validation message may leak.
+    validation message may leak. A layout saved before schema 3 is normalised
+    first, so a paper the reader already owns can be saved again.
     """
     profiles = ProfileRepository(session, user_id=user_id)
     await profiles.get(profile_id)
-    validate_layout(layout)
-    stored = await profiles.update_layout(profile_id, layout=dict(layout))
+    clean = without_legacy_feed_keys(layout)
+    validate_layout(clean)
+    stored = await profiles.update_layout(profile_id, layout=clean)
     return stored.layout
+
+
+def without_legacy_feed_keys(layout: Mapping[str, Any]) -> dict[str, Any]:
+    """`layout` without the `feed` keys schema 3 no longer reads.
+
+    A copy, so the caller's draft is untouched. Everything else is returned as
+    it was, including a section or `feed` of the wrong type: those are the
+    validator's to report.
+    """
+    clean = dict(layout)
+    sections = clean.get("sections")
+    if not isinstance(sections, Sequence) or isinstance(sections, (str, bytes)):
+        return clean
+    kept: list[Any] = []
+    for section in sections:
+        if not isinstance(section, Mapping):
+            kept.append(section)
+            continue
+        copy = dict(section)
+        feed = copy.get("feed")
+        if isinstance(feed, Mapping):
+            copy["feed"] = {k: v for k, v in feed.items() if k not in LEGACY_FEED_KEYS}
+        kept.append(copy)
+    return {**clean, "sections": kept}
 
 
 # --- The validator ---------------------------------------------------------
