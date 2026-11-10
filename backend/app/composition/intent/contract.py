@@ -23,7 +23,14 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
 
 from app.composition.intent.geometry import PageBox, box
-from app.composition.intent.pagination import Item, estimate_height, paginate, split_at_boundaries
+from app.composition.intent.pagination import (
+    Item,
+    PageFit,
+    earn_pages,
+    estimate_height,
+    paginate,
+    split_at_boundaries,
+)
 from app.composition.intent.segments import Exclusion, Segment, Segmentation, segment
 from app.composition.intent.terms import Finding, Reason
 
@@ -533,6 +540,19 @@ def page_items(
     return items
 
 
+def _page_segment(found: Segmentation, blocks: Sequence[int]) -> Segment:
+    """The identity a page carries: the newest segment that starts on it, else the first block's.
+
+    A page can hold the tail of one section and the start of the next. The reader needs the
+    destination, so the new section's title is the page's title even though most of the page
+    belongs to the previous section.
+    """
+    starting = [row for row in found.segments if row.start in blocks and row.start != blocks[0]]
+    if starting:
+        return max(starting, key=lambda row: row.start)
+    return found.owner(blocks[0])
+
+
 def build_intent(
     material: Mapping[str, Any],
     *,
@@ -583,12 +603,45 @@ def build_intent(
     }
     heights_by_block = {item.block: item.height for item in page_items(body, page_box, heights)}
     fit = paginate(printable, page_box)
-    fitted = split_at_boundaries(
+    fitted_pages = split_at_boundaries(
         fit.pages,
         owner=owner,
         heights=heights_by_block,
         box=page_box,
     )
+    # A boundary does not buy a sheet: fold or hold what cannot fill one.
+    earned = earn_pages(PageFit(tuple(fitted_pages), fit.findings), owner=owner, box=page_box)
+    fitted = earned.pages
+    page_findings = earned.findings
+    # Held pages: the blocks are out of the paper, so they are exclusions with a reason. The
+    # accounting stays whole (source = printed + excluded), which is what the ledger checks.
+    held_blocks = sorted(
+        {
+            block
+            for finding in page_findings
+            if finding.code == "segment.held"
+            for block in finding.params.get("blocks", ())
+        }
+    )
+    if held_blocks:
+        exclusions = exclusions + tuple(
+            Exclusion(
+                kind=str(getattr(found.owner(block), "kind", "other")),
+                start=block,
+                end=block + 1,
+                reason=Reason(
+                    "exclusion",
+                    "segment.held",
+                    {
+                        "block": block,
+                        "why": "furniture thinner than a page, with no page of its kind to join",
+                    },
+                ),
+                evidence=Reason("boundary", "boundary.held", {"block": block}),
+            )
+            for block in held_blocks
+        )
+        excluded = excluded | set(held_blocks)
 
     pages: list[Page] = []
     for page in fitted:
@@ -608,7 +661,7 @@ def build_intent(
                 used_px=page.used_px,
                 overflow_px=page.overflow_px,
                 shrunk=page.shrunk,
-                segment=found.owner(page.blocks[0]),
+                segment=_page_segment(found, page.blocks),
             )
         )
     shown = [page.ranges[0] for page in pages]
@@ -721,6 +774,23 @@ def build_intent(
                 )
             )
 
+    unbalanced = [
+        Finding(
+            "page.unbalanced",
+            {
+                "page": page.number,
+                "column_px": round(page_box.text_w, 1),
+                "content_px": round(page_box.content_w, 1),
+                "remainder_px": round(page_box.content_w - page_box.text_w, 1),
+                "why": (
+                    "the body does not fill the content box and nothing is designed "
+                    "for the rest"
+                ),
+            },
+        )
+        for page in pages
+        if page_box.content_w - page_box.text_w > 1 and page.role != "close"
+    ]
     return Contract(
         lead=Lead(
             item=str(envelope["id"]),
@@ -745,7 +815,7 @@ def build_intent(
         heights={
             index: item.height for index, item in enumerate(page_items(body, page_box, heights))
         },
-        findings=(*fit.findings, *closing),
+        findings=(*page_findings, *closing, *unbalanced),
         segmentation=found,
         exclusions=exclusions,
         accounting=found.accounting(

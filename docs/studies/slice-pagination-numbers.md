@@ -1,84 +1,123 @@
 # S1 pagination numbers (generated)
 
-Written by `scripts/slice/pagination_numbers.py` from the recorded DOM measurements.
-Do not edit by hand; regenerate after a rebuild. Every number is the renderer's own.
+Written by `scripts/slice/manifest.py` from the recorded artifacts. Do not edit by hand.
+Surface revision: `65b8af7308110dd5`.
 
-| snapshot | shape | width | pages | fit | max height | page box | over |
-|---|---|---|---|---|---|---|---|
-| synthetic | a4 | 1440 | 5 | 4 | 1328.2 | 1122.52 | 1: +205.7 |
-| synthetic | phone | 390 | 6 | 0 | 1109.3 | 844.0 | 1: +265.3, 2: +23.1, 3: +23.1, 4: +23.1, 5: +23.1, 6: +23.1 |
-| long-read | a4 | 1440 | 13 | 10 | 1241 | 1122.52 | 2: +45.1, 3: +118.5, 10: +10.1 |
-| long-read | phone | 390 | 21 | 0 | 933 | 844.0 | 1: +23.1, 2: +23.1, 3: +23.1, 4: +23.1, 5: +23.1, 6: +89.0, 7: +23.1, 8: +23.1, 9: +23.1, 10: +23.1, 11: +23.1, 12: +23.1, 13: +23.1, 14: +23.1, 15: +23.1, 16: +23.1, 17: +23.1, 18: +23.1, 19: +23.1, 20: +23.1, 21: +23.1 |
-| sparse | a4 | 1440 | 1 | 1 | 1122.5 | 1122.52 | — |
-| sparse | phone | 390 | 1 | 0 | 867.1 | 844.0 | 1: +23.1 |
-| image-heavy | a4 | 1440 | 16 | 15 | 1191.1 | 1122.52 | 2: +68.6 |
-| image-heavy | phone | 390 | 28 | 0 | 1090.1 | 844.0 | 1: +45.9, 2: +246.1, 3: +45.9, 4: +45.9, 5: +45.9, 6: +45.9, 7: +45.9, 8: +45.9, 9: +45.9, 10: +45.9, 11: +45.9, 12: +45.9, 13: +45.9, 14: +45.9, 15: +45.9, 16: +45.9, 17: +45.9, 18: +45.9, 19: +45.9, 20: +45.9, 21: +45.9, 22: +45.9, 23: +45.9, 24: +45.9, 25: +45.9, 26: +45.9, 27: +45.9, 28: +45.9 |
+A DOM snapshot whose plan hash or surface hash does not match is **stale** and is not
+used for a number. Stale records are listed at the end.
 
-Regenerated from `harness-local/slice/out/*/dom-*.json` (page element heights).
+## Fit
 
+| snapshot | shape | width | status | pages | fit | max height | box | over (page: px) |
+|---|---|---|---|---|---|---|---|---|
+| synthetic | a4 | 1440 | current | 5 | 4 | 1342.3 | 1122.52 | 1: +219.8 |
+| synthetic | phone | 390 | current | 6 | 1 | 1109.3 | 844.0 | 1: +265.3, 2: +23.1, 3: +23.1, 4: +23.1, 5: +23.1 |
+| long-read | a4 | 1440 | current | 12 | 9 | 1296.1 | 1122.52 | 1: +45.5, 2: +59.1, 3: +173.6 |
+| long-read | phone | 390 | current | 19 | 4 | 933 | 844.0 | 1: +23.1, 2: +23.1, 3: +23.1, 4: +23.1, 5: +23.1, 6: +89.0, 7: +23.1, 8: +23.1, 9: +23.1, 10: +23.1, 11: +23.1, 12: +23.1, 13: +23.1, 14: +23.1, 15: +23.1 |
+| sparse | a4 | 1440 | current | 1 | 1 | 1122.5 | 1122.52 | — |
+| sparse | phone | 390 | current | 1 | 0 | 867.1 | 844.0 | 1: +23.1 |
+| image-heavy | a4 | 1440 | current | 15 | 13 | 1265.7 | 1122.52 | 1: +143.2, 2: +99.5 |
+| image-heavy | phone | 390 | current | 30 | 13 | 1090.1 | 844.0 | 1: +45.9, 2: +246.1, 3: +45.9, 4: +45.9, 5: +45.9, 6: +45.9, 7: +45.9, 8: +45.9, 9: +45.9, 10: +45.9, 11: +45.9, 12: +45.9, 13: +45.9, 14: +45.9, 15: +45.9, 16: +45.9, 17: +45.9 |
 
-## Overflow causes (diagnosed, not assumed)
+## Balance: column vs content box
 
-| snapshot | shape | page | over px | cause | devices on the page |
-|---|---|---|---|---|---|
-| synthetic | a4 | 1 | +205.7 | device-furniture | stat, pull_quote |
-| synthetic | phone | 1 | +265.3 | device-furniture | stat, pull_quote |
-| synthetic | phone | 2 | +23.1 | margin-error | — |
-| synthetic | phone | 3 | +23.1 | margin-error | — |
-| synthetic | phone | 4 | +23.1 | margin-error | — |
-| synthetic | phone | 5 | +23.1 | margin-error | — |
-| synthetic | phone | 6 | +23.1 | unknown | — |
-| long-read | a4 | 2 | +45.1 | device-furniture | pull_quote |
-| long-read | a4 | 3 | +118.5 | device-furniture | stat |
-| long-read | a4 | 10 | +10.1 | margin-error | — |
-| long-read | phone | 1 | +23.1 | margin-error | — |
-| long-read | phone | 2 | +23.1 | margin-error | — |
-| long-read | phone | 3 | +23.1 | device-furniture | pull_quote |
-| long-read | phone | 4 | +23.1 | margin-error | — |
-| long-read | phone | 5 | +23.1 | margin-error | — |
-| long-read | phone | 6 | +89.0 | device-furniture | stat |
-| long-read | phone | 7 | +23.1 | margin-error | — |
-| long-read | phone | 8 | +23.1 | margin-error | — |
-| long-read | phone | 9 | +23.1 | margin-error | — |
-| long-read | phone | 10 | +23.1 | margin-error | — |
-| long-read | phone | 11 | +23.1 | margin-error | — |
-| long-read | phone | 12 | +23.1 | margin-error | — |
-| long-read | phone | 13 | +23.1 | margin-error | — |
-| long-read | phone | 14 | +23.1 | margin-error | — |
-| long-read | phone | 15 | +23.1 | margin-error | — |
-| long-read | phone | 16 | +23.1 | margin-error | — |
-| long-read | phone | 17 | +23.1 | margin-error | — |
-| long-read | phone | 18 | +23.1 | margin-error | — |
-| long-read | phone | 19 | +23.1 | margin-error | — |
-| long-read | phone | 20 | +23.1 | margin-error | — |
-| long-read | phone | 21 | +23.1 | unknown | — |
-| sparse | phone | 1 | +23.1 | device-furniture | pull_quote |
-| image-heavy | a4 | 2 | +68.6 | device-furniture | stat, pull_quote |
-| image-heavy | phone | 1 | +45.9 | margin-error | — |
-| image-heavy | phone | 2 | +246.1 | device-furniture | stat, pull_quote |
-| image-heavy | phone | 3 | +45.9 | margin-error | — |
-| image-heavy | phone | 4 | +45.9 | margin-error | — |
-| image-heavy | phone | 5 | +45.9 | margin-error | — |
-| image-heavy | phone | 6 | +45.9 | margin-error | — |
-| image-heavy | phone | 7 | +45.9 | margin-error | — |
-| image-heavy | phone | 8 | +45.9 | margin-error | — |
-| image-heavy | phone | 9 | +45.9 | margin-error | — |
-| image-heavy | phone | 10 | +45.9 | margin-error | — |
-| image-heavy | phone | 11 | +45.9 | margin-error | — |
-| image-heavy | phone | 12 | +45.9 | margin-error | — |
-| image-heavy | phone | 13 | +45.9 | margin-error | — |
-| image-heavy | phone | 14 | +45.9 | margin-error | — |
-| image-heavy | phone | 15 | +45.9 | margin-error | — |
-| image-heavy | phone | 16 | +45.9 | margin-error | — |
-| image-heavy | phone | 17 | +45.9 | margin-error | — |
-| image-heavy | phone | 18 | +45.9 | margin-error | — |
-| image-heavy | phone | 19 | +45.9 | margin-error | — |
-| image-heavy | phone | 20 | +45.9 | margin-error | — |
-| image-heavy | phone | 21 | +45.9 | margin-error | — |
-| image-heavy | phone | 22 | +45.9 | margin-error | — |
-| image-heavy | phone | 23 | +45.9 | margin-error | — |
-| image-heavy | phone | 24 | +45.9 | margin-error | — |
-| image-heavy | phone | 25 | +45.9 | margin-error | — |
-| image-heavy | phone | 26 | +45.9 | margin-error | — |
-| image-heavy | phone | 27 | +45.9 | margin-error | — |
-| image-heavy | phone | 28 | +45.9 | unknown | — |
+| snapshot | shape | page | column px | content px | remainder px | used by |
+|---|---|---|---|---|---|---|
+| synthetic | a4 | 1 | 657.6 | 657.64 | 0.0 | margin-column |
+| synthetic | a4 | 2 | 657.6 | 657.64 | 0.0 | **unused** |
+| synthetic | a4 | 3 | 657.6 | 657.64 | 0.0 | **unused** |
+| synthetic | a4 | 4 | 657.6 | 657.64 | 0.0 | **unused** |
+| synthetic | phone | 1 | 358 | 358 | 0.0 | margin-column |
+| synthetic | phone | 2 | 358 | 358 | 0.0 | **unused** |
+| synthetic | phone | 3 | 358 | 358 | 0.0 | **unused** |
+| synthetic | phone | 4 | 358 | 358 | 0.0 | **unused** |
+| synthetic | phone | 5 | 358 | 358 | 0.0 | **unused** |
+| long-read | a4 | 1 | 657.6 | 657.64 | 0.0 | **unused** |
+| long-read | a4 | 2 | 657.6 | 657.64 | 0.0 | margin-column |
+| long-read | a4 | 3 | 657.6 | 657.64 | 0.0 | margin-column |
+| long-read | a4 | 4 | 657.6 | 657.64 | 0.0 | **unused** |
+| long-read | a4 | 5 | 657.6 | 657.64 | 0.0 | **unused** |
+| long-read | a4 | 6 | 657.6 | 657.64 | 0.0 | **unused** |
+| long-read | a4 | 7 | 657.6 | 657.64 | 0.0 | **unused** |
+| long-read | a4 | 8 | 657.6 | 657.64 | 0.0 | **unused** |
+| long-read | a4 | 9 | 657.6 | 657.64 | 0.0 | **unused** |
+| long-read | a4 | 10 | 657.6 | 657.64 | 0.0 | **unused** |
+| long-read | a4 | 11 | 657.6 | 657.64 | 0.0 | **unused** |
+| long-read | phone | 1 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 2 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 3 | 358 | 358 | 0.0 | margin-column |
+| long-read | phone | 4 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 5 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 6 | 358 | 358 | 0.0 | margin-column |
+| long-read | phone | 7 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 8 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 9 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 10 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 11 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 12 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 13 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 14 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 15 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 16 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 17 | 358 | 358 | 0.0 | **unused** |
+| long-read | phone | 18 | 358 | 358 | 0.0 | **unused** |
+| sparse | a4 | 1 | 657.6 | 657.64 | 0.0 | margin-column |
+| sparse | phone | 1 | 358 | 358 | 0.0 | margin-column |
+| image-heavy | a4 | 1 | 657.6 | 657.64 | 0.0 | margin-column |
+| image-heavy | a4 | 2 | 657.6 | 657.64 | 0.0 | margin-column |
+| image-heavy | a4 | 3 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | a4 | 4 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | a4 | 5 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | a4 | 6 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | a4 | 7 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | a4 | 8 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | a4 | 9 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | a4 | 10 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | a4 | 11 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | a4 | 12 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | a4 | 13 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | a4 | 14 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | phone | 1 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 2 | 358 | 358 | 0.0 | margin-column |
+| image-heavy | phone | 3 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 4 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 5 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 6 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 7 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 8 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 9 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 10 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 11 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 12 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 13 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 14 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 15 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 16 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 17 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 18 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 19 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 20 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 21 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 22 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 23 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 24 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 25 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 26 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 27 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 28 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 29 | 358 | 358 | 0.0 | **unused** |
+
+Pages with an unused remainder: **0**.
+
+## Phone front photograph
+
+| snapshot | desktop front pictures | phone front pictures | phone visible |
+|---|---|---|---|
+| synthetic | 2 | 2 | 2 |
+| long-read | 2 | 2 | 2 |
+| sparse | 0 | 0 | 0 |
+| image-heavy | 2 | 2 | 2 |
+
+## Stale or missing
+
+None: every record is bound to the current plan and surface.

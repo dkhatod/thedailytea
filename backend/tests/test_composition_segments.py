@@ -186,7 +186,10 @@ def test_no_page_prints_material_under_a_title_that_is_not_its_own():
                 assert title == OTHER_TITLE, "another story prints under its own title"
             if title in (lead_title, OTHER_TITLE):
                 assert (title == lead_title) == (segment["kind"] in (KIND_LEDE, KIND_SECTION))
-    assert {KIND_LEDE, KIND_OTHER, KIND_CLOSING} <= seen
+    # Folding thin pages can give one page two pieces of material; the identity it carries is
+    # the newest piece that starts on it, so not every kind needs a page of its own.
+    assert KIND_CLOSING in seen
+    assert seen <= {KIND_LEDE, KIND_SECTION, KIND_OTHER, KIND_CLOSING}
 
 
 def test_a_page_never_straddles_a_story_boundary():

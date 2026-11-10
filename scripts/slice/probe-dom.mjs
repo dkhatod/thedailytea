@@ -101,7 +101,15 @@ const probe = await send("Runtime.evaluate", {
         paragraphs: ps.length,
         first: ps[0] ? ps[0].slice(0, 70) : null,
         last: ps.length ? ps[ps.length - 1].slice(0, 70) : null,
-        pictures: [...page.querySelectorAll('img')].map((img) => ({ w: img.naturalWidth, h: img.naturalHeight, ok: img.naturalWidth > 0, src: img.src.slice(-40) })),
+        pictures: [...page.querySelectorAll('img')].map((img) => ({
+          w: img.naturalWidth,
+          h: img.naturalHeight,
+          ok: img.naturalWidth > 0,
+          // The full source, not a suffix: identity is host + path, and a truncated URL cannot
+          // be matched to the source block it came from.
+          src: img.currentSrc || img.src,
+          alt: img.alt ?? '',
+        })),
         blocks: [...page.querySelectorAll('[data-block]')].map((node) => {
           const rect = node.getBoundingClientRect();
           const lists = [...node.querySelectorAll('li')].map((li) => li.textContent.trim());

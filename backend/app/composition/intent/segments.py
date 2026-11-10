@@ -585,7 +585,12 @@ def find_repeats(
             ok_shape, why_shape, shape_evidence = _divider_shape(
                 shapes.get(index), page_h, content_w
             )
-            divider = between and ok_shape
+            if not ok_shape:
+                # A repeat that is not furniture-shaped is content both times: two ordinary
+                # pictures that happen to be the same asset both print. Only a strip is a
+                # candidate at all.
+                continue
+            divider = between
             reason = Reason(
                 "exclusion",
                 "excluded.divider" if divider else "excluded.duplicate-figure",

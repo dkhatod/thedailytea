@@ -10,7 +10,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 
 @dataclass(frozen=True)
@@ -36,14 +36,37 @@ class Finding:
         return {"code": self.code, "params": dict(self.params)}
 
 
-# One normalisation rule for image identity, shared by the ledger and the segmenter: the
-# same asset behind a resize wrapper is one asset. Percent-decode, drop query and fragment,
-# keep the last path segment, lower-case it, strip resize tokens.
+# One normalisation rule for image identity, shared by the ledger and the segmenter.
+#
+# Identity is host + path, normalised: lower-case, percent-decoded, query and fragment dropped,
+# resize tokens stripped from the tail of the path. A bare filename is **not** an identity:
+# `a.example/images/cover.jpg` and `b.example/other/cover.jpg` are two different pictures that
+# happen to share a name, and collapsing them by name deleted real content.
+#
+# The one trusted transformation is an explicit wrapper whose URL carries the real asset: the
+# Substack CDN fetch path embeds the source URL after its resize tokens. That wrapper collapses
+# to the asset it wraps, because the wrapper *is* a statement about which asset it serves.
+SUBSTACK_FETCH = re.compile(r"substackcdn\.com/image/fetch/(.+)$", re.IGNORECASE)
+
 RESIZE_TOKEN = re.compile(r"(?:^|[-_/])(?:w_\d+|h_\d+|c_[a-z]+|\d{2,5}x\d{2,5})(?=[-_/.]|$)")
 
 
+def _normalise_path(path: str) -> str:
+    lowered = path.lower()
+    stripped = RESIZE_TOKEN.sub("-", lowered)
+    return re.sub(r"-{2,}", "-", stripped).strip("-/")
+
+
 def asset_identity(url: str) -> str:
+    """Host + normalised path: the picture, not its filename."""
     decoded = unquote(url).split("?", 1)[0].split("#", 1)[0]
-    segment = decoded.rstrip("/").rsplit("/", 1)[-1].lower()
-    stripped = RESIZE_TOKEN.sub("-", segment)
-    return re.sub(r"-{2,}", "-", stripped).strip("-")
+    wrapped = SUBSTACK_FETCH.search(decoded)
+    if wrapped:
+        embedded = wrapped.group(1)
+        inner = re.search(r"https?://.+$", embedded)
+        if inner:
+            return asset_identity(inner.group(0))
+    parts = urlsplit(decoded)
+    host = parts.netloc.lower()
+    path = _normalise_path(parts.path)
+    return f"{host}/{path}" if host else path

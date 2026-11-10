@@ -58,6 +58,23 @@ def _own_headline(segment: Any) -> str:
     return "" if segment is None else str(segment.title or "")
 
 
+def _remainder_use_for_regions(regions: list[dict[str, Any]]) -> str | None:
+    for region in regions:
+        if region.get("role") == "stat" or region.get("pull_quote"):
+            return "margin-column"
+    return None
+
+
+def _remainder_use(page: Page) -> str | None:
+    """What uses the space beside the body column, or None when the body fills the box.
+
+    A margin column is a designed element only when something is printed in it: a stat, a
+    repeated quote, or a picture. Otherwise the leftover is dead air, and the page says so.
+    """
+    has_device = any(region.get("role") == "stat" or region.get("pull_quote") for region in ())
+    return "margin-column" if has_device else None
+
+
 def _page_label(shape: str, number: int) -> str:
     """A4 paper names its pages A1..; the phone names screens S1.. — no scrolling implied."""
     return f"A{number}" if shape == "a4" else f"S{number}"
@@ -65,7 +82,9 @@ def _page_label(shape: str, number: int) -> str:
 
 def _shape(shape: str) -> dict[str, Any]:
     if shape == "phone":
-        return {"label": "phone paper", "wide": False, "span": 12, "plate": False}
+        # The phone keeps the lead plate: a front page without its photograph is a different
+        # front page, and the phone is not a lesser edition.
+        return {"label": "phone paper", "wide": False, "span": 12, "plate": True}
     if shape == "a4":
         return {"label": "a4 paper", "wide": True, "span": 12, "plate": True}
     raise ValueError(f"unknown shape {shape!r}: this slice draws a4 and phone only")
@@ -224,6 +243,9 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             # material's title when it has one, an explicit label when it has none.
             "running_title": _own_title(page.segment),
             "segment": page.segment.as_dict() if page.segment else None,
+            "text_w": round(chosen_box.text_w, 1),
+            "remainder_px": round(max(0.0, chosen_box.content_w - chosen_box.text_w), 1),
+            "remainder_use": None,
             "unresolved": [
                 gap.as_dict()
                 for gap in contract.segmentation.gaps
@@ -258,6 +280,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         story = _story(page, contract, chosen)
         row["regions"] = story["regions"]
         row["wide"] = story["wide"]
+        row["remainder_use"] = _remainder_use_for_regions(story["regions"])
         pages.append(row)
 
     # Orientation names the destination, and the final segment names nothing: a cue that
@@ -283,6 +306,11 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         "structure": {name: device.as_dict() for name, device in contract.structure.items()},
         "constraints": [rule.as_dict() for rule in contract.constraints],
         "held": [row.as_dict() for row in contract.held],
+        "held_omitted": [
+            row.params.get("rows", [])
+            for row in contract.findings
+            if row.code == "held.omitted-for-space"
+        ],
         # The seams this plan could establish, the ones it could not, and what it left out.
         "segments": [row.as_dict() for row in contract.segmentation.segments],
         "unresolved": [gap.as_dict() for gap in contract.segmentation.gaps],

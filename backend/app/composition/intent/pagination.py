@@ -37,6 +37,11 @@ IMAGE_MAX_SHARE: Final[float] = 0.55
 # better one: the page must be at least this full before a short last block is pushed.
 WIDOW_FILL_SHARE: Final[float] = 0.6
 
+#: A page must earn its sheet: a segment that cannot fill this share of the content box is
+#: folded into the page before it, grouped with its kind, held, or omitted. A sheet that holds
+#: one line is not a page, it is a gap in the paper.
+MIN_PAGE_SHARE: Final[float] = 0.22
+
 # A page must give the reader somewhere to start: the front page carries at least this
 # many lines of body text, and the last page of the edition is not left with one line.
 MIN_FRONT_LINES: Final[int] = 8
@@ -140,6 +145,131 @@ def _is_stub(item: Item, text: str | None) -> tuple[bool, str]:
 
 def _text_lines(blocks: Sequence[int], items: Mapping[int, Item], box: PageBox) -> int:
     return sum(_lines_of(items[block], box) for block in blocks if items[block].kind != "image")
+
+
+def _owner_kind(owner: Mapping[int, Any], block: int) -> str:
+    """The kind of the story a block belongs to. `owner` may carry a record or a tuple."""
+    row = owner.get(block)
+    if row is None:
+        return ""
+    if isinstance(row, tuple):
+        return str(row[1]) if len(row) > 1 else ""
+    return str(getattr(row, "kind", ""))
+
+
+def earn_pages(
+    fit: PageFit,
+    *,
+    owner: Mapping[int, Any],
+    box: PageBox,
+    kinds_that_may_be_held: frozenset[str] = frozenset({"closing", "sponsor", "other"}),
+) -> PageFit:
+    """A boundary does not automatically earn a sheet.
+
+    Each page whose content is thinner than `MIN_PAGE_SHARE` of its capacity is folded into the
+    page before it when it fits and belongs to the same piece of material (`page.folded`). If it
+    cannot fold and its material is furniture by kind, the page is dropped and its blocks are
+    held (`segment.held`), which the caller records as an exclusion. A thin page that is story
+    content keeps its sheet and says it is thin (`page.thin`). No page is ever silently dropped.
+    """
+    findings: list[Finding] = list(fit.findings)
+    pages: list[Fitted] = list(fit.pages)
+    if not pages:
+        return fit
+    rebuilt: list[Fitted] = [pages[0]]
+    for page in pages[1:]:
+        capacity = box.capacity(page.number)
+        share = page.used_px / capacity if capacity else 1.0
+        if share >= MIN_PAGE_SHARE:
+            rebuilt.append(page)
+            continue
+        previous = rebuilt[-1]
+        merged = previous.blocks + page.blocks
+        merged_height = previous.used_px + page.used_px
+        kinds = {_owner_kind(owner, block) for block in page.blocks}
+        previous_kind = _owner_kind(owner, previous.blocks[0])
+        # A fold may not make one page straddle two pieces of material: that is worse than a
+        # thin page. Same kind only (furniture may join its own kind, never the story).
+        foldable = kinds == {previous_kind} or (
+            kinds <= kinds_that_may_be_held and previous_kind in kinds
+        )
+        if not foldable:
+            # It cannot fold without straddling two pieces of material. It keeps its sheet and
+            # says it is thin: a page is never silently dropped, so the accounting stays whole.
+            findings.append(
+                Finding(
+                    "page.thin",
+                    {
+                        "page": page.number,
+                        "blocks": list(page.blocks),
+                        "kinds": sorted(kinds),
+                        "px": round(page.used_px, 1),
+                        "share": round(share, 3),
+                        "why": "thinner than the minimum share and not foldable without straddling",
+                    },
+                )
+            )
+            rebuilt.append(page)
+            continue
+        if merged_height <= box.capacity(previous.number):
+            rebuilt[-1] = Fitted(
+                number=previous.number,
+                blocks=merged,
+                used_px=merged_height,
+                overflow_px=0.0,
+                reason=Reason(
+                    "break",
+                    "break.folded",
+                    {
+                        "folded_page": page.number,
+                        "blocks": len(page.blocks),
+                        "used_px": round(page.used_px, 1),
+                    },
+                ),
+                shrunk=previous.shrunk + page.shrunk,
+            )
+            findings.append(
+                Finding(
+                    "page.folded",
+                    {
+                        "page": page.number,
+                        "into": previous.number,
+                        "blocks": list(page.blocks),
+                        "px": round(page.used_px, 1),
+                        "share": round(share, 3),
+                    },
+                )
+            )
+            continue
+        if kinds <= kinds_that_may_be_held:
+            findings.append(
+                Finding(
+                    "segment.held",
+                    {
+                        "page": page.number,
+                        "blocks": list(page.blocks),
+                        "kinds": sorted(kinds),
+                        "px": round(page.used_px, 1),
+                        "share": round(share, 3),
+                        "why": "furniture thinner than a page, and it does not fit elsewhere",
+                    },
+                )
+            )
+            continue
+        rebuilt.append(page)
+    # Renumber after folding or holding.
+    numbered = [
+        Fitted(
+            number=index + 1,
+            blocks=page.blocks,
+            used_px=page.used_px,
+            overflow_px=page.overflow_px,
+            reason=page.reason,
+            shrunk=page.shrunk,
+        )
+        for index, page in enumerate(rebuilt)
+    ]
+    return PageFit(tuple(numbered), tuple(findings))
 
 
 def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES) -> PageFit:

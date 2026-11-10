@@ -108,9 +108,8 @@ def test_a_square_repeat_is_a_duplicate_figure_not_a_boundary():
     contract = build_intent(source, image_shapes={2: SQUARE, 5: SQUARE})
 
     assert dividers(contract) == [], "a logo that appears twice is not a seam"
-    rows = excluded(contract)
-    assert [row.reason.code for row in rows] == ["excluded.duplicate-figure"]
-    assert rows[0].reason.params["why"] == "shape"
+    # A content-shaped repeat is content both times: no exclusion, and no seam.
+    assert excluded(contract) == []
 
     plan = surface_plan(contract)
     printed = [
@@ -119,7 +118,7 @@ def test_a_square_repeat_is_a_duplicate_figure_not_a_boundary():
         for region in page.get("regions", ())
         for block in region.get("blocks", {}).get("body", ())
     ]
-    assert printed.count(2) == 1 and printed.count(5) == 0, "the first prints, the repeat does not"
+    assert printed.count(2) == 1 and printed.count(5) == 1, "both content-shaped copies print"
     assert reconcile(emission_ledger(contract), plan=plan) == []
 
 

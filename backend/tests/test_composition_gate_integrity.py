@@ -1,0 +1,246 @@
+"""Gate integrity: identity, earned pages, section identity, phone plate, balance."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from app.composition.intent import build_intent, surface_plan
+from app.composition.intent.geometry import A4, PHONE
+from app.composition.intent.pagination import Fitted, PageFit, earn_pages
+from app.composition.intent.terms import Reason, asset_identity
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def paragraph(text):
+    return {"kind": "paragraph", "text": text}
+
+
+def picture(url):
+    return {"kind": "image", "url": url}
+
+
+def material(body, *, plate=None):
+    return {
+        "schema": 1,
+        "name": "gate",
+        "blurb": "",
+        "sections": [],
+        "items": [
+            {
+                "id": "item-00",
+                "title": "A story",
+                "source": "The Harbour Gazette",
+                "byline": "A.",
+                "deck": "",
+                "kind": "article",
+                "url": "https://example.invalid/story",
+                "body": body,
+                "image": {"url": plate} if plate else None,
+            }
+        ],
+    }
+
+
+BODY = [
+    paragraph(f"Paragraph {n} of the piece, long enough to be a sentence of the story.")
+    for n in range(18)
+]
+
+
+# 1. Identity is host + path, and only a trusted wrapper collapses -------------
+
+
+def test_two_hosts_with_the_same_filename_are_two_pictures():
+    a = "https://a.example/images/cover.jpg"
+    b = "https://b.example/other/cover.jpg"
+    assert asset_identity(a) != asset_identity(b)
+
+
+def test_the_substack_fetch_wrapper_collapses_to_the_asset_it_carries():
+    wrapped = (
+        "https://substackcdn.com/image/fetch/$s_!Xfmi!,w_1456,c_limit/https%3A%2F%2F"
+        "substack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F969c1e39.png"
+    )
+    direct = "https://substack-post-media.s3.amazonaws.com/public/images/969c1e39.png"
+    assert asset_identity(wrapped) == asset_identity(direct)
+
+
+def test_two_same_named_pictures_both_print():
+    body = [
+        paragraph("The first run of the story, long enough to be a paragraph on the page."),
+        picture("https://a.example/images/cover.jpg"),
+        paragraph("The middle run of the story, with a picture above it and one below it too."),
+        picture("https://b.example/other/cover.jpg"),
+        paragraph("The last run of the story, closing the piece with a line of its own."),
+        *BODY,
+    ]
+    contract = build_intent(material(body), image_shapes={1: (1200, 800), 3: (1200, 800)})
+    assert contract.segmentation.excluded() == ()
+    plan = surface_plan(contract)
+    printed = [
+        block["block"]
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        for block in region["blocks"].get("body", ())
+    ]
+    assert 1 in printed and 3 in printed
+
+
+def test_an_intentional_repeat_of_content_shaped_pictures_both_print():
+    body = [
+        paragraph("A paragraph before the pair of pictures that the writer chose to repeat."),
+        picture("https://a.example/images/cover.jpg"),
+        paragraph("A caption or line that sits between the two copies of the same photograph."),
+        picture("https://a.example/images/cover.jpg"),
+        *BODY,
+    ]
+    contract = build_intent(material(body), image_shapes={1: (1200, 800), 3: (1200, 800)})
+    assert contract.segmentation.excluded() == (), "two ordinary pictures are content both times"
+
+
+def test_a_genuine_divider_is_still_excluded():
+    body = [
+        paragraph("The first run of the story, long enough to be a paragraph on the page."),
+        paragraph("It ends here and the story pauses before the next piece of the story."),
+        picture("https://cdn.example/images/rule.png"),
+        paragraph("The second run of text opens after the divider and carries on for a while."),
+        picture("https://cdn.example/images/rule.png"),
+        *BODY,
+    ]
+    contract = build_intent(material(body), image_shapes={2: (1200, 100), 4: (1200, 100)})
+    rows = contract.segmentation.excluded()
+    assert [row.reason.code for row in rows] == ["excluded.divider"]
+    assert rows[0].start == 4
+
+
+# 2. A segment earns its sheet ------------------------------------------------
+
+
+def thin_pages() -> PageFit:
+    """A full page, then a page that holds one line: the shape the gate found."""
+    return PageFit(
+        (
+            Fitted(1, (0, 1, 2), A4.capacity(1) - 60, 0.0, Reason("break", "break.capacity", {})),
+            Fitted(2, (3,), 30.0, 0.0, Reason("break", "break.widow", {})),
+        ),
+        (),
+    )
+
+
+def test_a_one_line_page_folds_into_the_previous_page():
+    owner = {block: type("Row", (), {"kind": "lede", "title": None})() for block in range(4)}
+    earned = earn_pages(thin_pages(), owner=owner, box=A4)
+
+    assert [page.blocks for page in earned.pages] == [(0, 1, 2, 3)], "the line joins the page above"
+    folded = next(f for f in earned.findings if f.code == "page.folded")
+    assert folded.params["page"] == 2 and folded.params["px"] == 30.0
+
+
+def test_a_thin_furniture_page_is_recorded_not_silently_dropped():
+    from app.composition.intent.geometry import PageBox
+
+    tight = PageBox(
+        format="tight",
+        page_w=A4.page_w,
+        page_h=A4.page_h,
+        margin_x=A4.margin_x,
+        margin_top=A4.margin_top,
+        margin_bottom=A4.margin_bottom,
+        header_h=A4.header_h,
+        text_w=A4.text_w,
+        font_px=A4.font_px,
+        line_h=A4.line_h,
+        para_gap=A4.para_gap,
+        furniture_front=A4.furniture_front,
+        furniture_reading=A4.furniture_reading,
+        folio_h=A4.folio_h,
+    )
+    pages = PageFit(
+        (
+            Fitted(1, (0,), tight.capacity(1) - 5, 0.0, Reason("break", "break.capacity", {})),
+            Fitted(2, (1,), 30.0, 0.0, Reason("break", "break.widow", {})),
+        ),
+        (),
+    )
+    owner = {
+        0: type("Row", (), {"kind": "lede", "title": None})(),
+        1: type("Row", (), {"kind": "closing", "title": None})(),
+    }
+    earned = earn_pages(pages, owner=owner, box=tight)
+    # It cannot fold (closing matter may not join a story page) and it is not dropped: the
+    # page keeps its sheet and records that it is thin.
+    assert [page.blocks for page in earned.pages] == [(0,), (1,)]
+    thin = next(f for f in earned.findings if f.code == "page.thin")
+    assert thin.params["blocks"] == [1] and thin.params["kinds"] == ["closing"]
+    assert thin.params["why"]
+
+
+# 3. The new section's identity starts on the page where it starts -----------
+
+
+def test_the_page_where_a_section_starts_carries_the_new_title():
+    body = [
+        *BODY[:6],
+        paragraph("1 — The second section"),
+        *[
+            paragraph(f"Section two paragraph {n}, long enough to be a sentence of the piece.")
+            for n in range(10)
+        ],
+    ]
+    contract = build_intent(material(body))
+    section_start = 6
+    page = next(
+        page
+        for page in contract.pages
+        if any(span.start <= section_start < span.end for span in page.ranges)
+    )
+    segment = page.segment
+    assert segment is not None
+    assert (segment.title or "").endswith("The second section"), (
+        "the page where the section begins carries the new identity, "
+        "even with the tail of the last one"
+    )
+
+
+# 4. The phone front carries the lead photograph ------------------------------
+
+
+def test_the_phone_front_prints_the_lead_plate():
+    contract = build_intent(
+        material(BODY, plate="https://cdn.example/images/hero.png"), shape="phone"
+    )
+    plan = surface_plan(contract, shape="phone")
+    front = next(page for page in plan["pages"] if page.get("number") == 1)
+    image = front["regions"][0]["blocks"].get("image")
+    assert image and image["url"] == "https://cdn.example/images/hero.png"
+    assert PHONE.furniture_front >= 300, "the plate's height is reserved on the phone too"
+
+
+def test_the_desktop_and_phone_fronts_carry_the_same_picture():
+    for shape in ("a4", "phone"):
+        contract = build_intent(
+            material(BODY, plate="https://cdn.example/images/hero.png"), shape=shape
+        )
+        plan = surface_plan(contract, shape=shape)
+        front = next(page for page in plan["pages"] if page.get("number") == 1)
+        assert front["regions"][0]["blocks"]["image"] is not None, shape
+
+
+# 5. A page either fills its content box or uses the reminder -----------------
+
+
+def test_a_body_page_fills_its_content_box():
+    for shape, box in (("a4", A4), ("phone", PHONE)):
+        contract = build_intent(material(BODY), shape=shape)
+        plan = surface_plan(contract, shape=shape)
+        for page in plan["pages"]:
+            if not page.get("regions"):
+                continue
+            body = page["regions"][0]["blocks"]["body"]
+            if not body:
+                continue
+            assert page["text_w"] >= box.content_w - 1 or page.get("remainder_use"), (
+                f"{shape} page {page['number']}: {box.content_w - page['text_w']}px unused"
+            )
+            assert page["remainder_px"] <= 1 or page.get("remainder_use")

@@ -113,7 +113,10 @@ A4: Final[PageBox] = PageBox(
     margin_top=16 * MM,
     margin_bottom=20 * MM,
     header_h=32,
-    text_w=544,  # 34rem: the measure, narrower than the content box on purpose
+    # The body fills the content box. A 544px column inside 657.6px left 113px of dead air on
+    # every page, which the owner saw as an unbalanced sheet. At 18px this is about 73
+    # characters, inside the reading floor; the column is the box.
+    text_w=210 * MM - 2 * 18 * MM,
     font_px=18,
     line_h=1.5,
     para_gap=14,

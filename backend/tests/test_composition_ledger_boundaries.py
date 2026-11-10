@@ -210,8 +210,9 @@ def test_a_resized_copy_of_one_asset_counts_as_one_identity():
     sized = asset_identity("https://storage.example/images/Plaid-Mock--1100x100---21-.png")
     plain_sized = asset_identity("https://storage.example/images/Plaid-Mock---21-.png")
 
-    assert asset == plain == "969c1e39.png"
-    assert sized == plain_sized == "plaid-mock-21-.png"
+    assert asset == plain == "cdn.example/a/969c1e39.png"
+    assert sized == plain_sized == "storage.example/images/plaid-mock-21-.png"
+    assert asset_identity("https://a.example/x/cover.jpg") != asset_identity("https://b.example/y/cover.jpg")
     assert asset_identity("https://example.invalid/a.png") != asset_identity(
         "https://example.invalid/b.png"
     )

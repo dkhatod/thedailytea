@@ -512,6 +512,8 @@ def _compare_drawn_repeats(ledger: Ledger, drawn: Mapping[str, Any]) -> list[Fin
 def _compare_omissions(ledger: Ledger, plan: Mapping[str, Any]) -> list[Finding]:
     findings: list[Finding] = []
     named = [row.get("title") for page in plan.get("pages") or () for row in page.get("list") or ()]
+    for rows in plan.get("held_omitted") or ():
+        named.extend(rows)
     for omission in ledger.omissions:
         if omission.title not in named:
             findings.append(Finding("ledger.omission-unstated", {"item": omission.item}))
