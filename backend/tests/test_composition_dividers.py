@@ -168,6 +168,13 @@ def test_a_square_repeat_prints_because_nothing_proves_it_decorative():
     assert {2, 5} <= set(printed), "both occurrences print, because both are content"
 
 
+def test_a_hairline_strip_is_suppressed_however_small():
+    hairline = build_intent(
+        material(two_runs(ONE)), image_shapes={2: (600, 48), 5: (600, 48)}
+    )
+    assert [row.blocks for row in separators(hairline)] == [(5,)]
+
+
 def test_no_shape_measurement_means_no_suppression():
     """No shape means the engine cannot tell a rule from a chart, so the safe answer is to print."""
     contract = build_intent(material(two_runs(ONE)))
@@ -175,13 +182,27 @@ def test_no_shape_measurement_means_no_suppression():
     assert [row.params["block"] for row in contract.segmentation.repeats_kept] == [5]
 
 
-def test_a_wide_thin_repeat_is_suppressed_and_a_tall_one_is_not():
-    """Positive shape evidence: a 12:1 strip is a rule; a 3:1 banner is a picture."""
-    strip = build_intent(material(two_runs(ONE)), image_shapes={2: WIDE, 5: WIDE})
-    assert [row.blocks for row in separators(strip)] == [(5,)]
-    banner = build_intent(material(two_runs(ONE)), image_shapes={2: (900, 300), 5: (900, 300)})
-    assert separators(banner) == [], "a banner is not a rule, however often it repeats"
-    assert [row.params["block"] for row in banner.segmentation.repeats_kept] == [5]
+def test_a_publisher_divider_is_suppressed_and_a_graphic_is_not():
+    """Calibrated on the corpus as the reader meets it (stock-taking §4.1).
+
+    `long-read`'s divider prints 172.1px tall at 657.6 wide (3.82:1) and must be suppressed;
+    `image-heavy` block 28 prints 219.2px (3.0:1) and must keep printing. The window sits between.
+    """
+    divider = build_intent(
+        material(two_runs(ONE)), image_shapes={2: (600, 157), 5: (600, 157)}
+    )
+    assert [row.blocks for row in separators(divider)] == [(5,)], "the publisher's rule"
+
+    graphic = build_intent(
+        material(two_runs(ONE)), image_shapes={2: (900, 300), 5: (900, 300)}
+    )
+    assert separators(graphic) == [], "219.2px at 3:1 is a picture, however often it repeats"
+    assert [row.params["block"] for row in graphic.segmentation.repeats_kept] == [5]
+
+    photo = build_intent(
+        material(two_runs(ONE)), image_shapes={2: (1200, 800), 5: (1200, 800)}
+    )
+    assert separators(photo) == [], "a 1.5:1 photograph is never a rule"
 
 
 def test_an_explicit_divider_alt_is_evidence_without_any_shape():

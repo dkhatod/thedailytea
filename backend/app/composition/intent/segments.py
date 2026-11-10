@@ -631,7 +631,17 @@ def find_inline_sponsor(
     return tuple(rows)
 
 
-def _divider_evidence(block: Mapping[str, Any], shape: tuple[int, int] | None) -> bool:
+#: A divider is short and wide **as the reader meets it**, not in source pixels. Calibrated on this
+#: corpus: every publisher divider here renders 172.1px tall at 657.6 wide (3.82:1), and the nearest
+#: picture that must keep printing (`image-heavy` block 28) renders 219.2px (3.0:1). 180px / 3.5:1
+#: sits between them, and a photograph at 1.5:1 is nowhere near it.
+DIVIDER_MAX_RENDERED_H = 180.0
+DIVIDER_MIN_RATIO = 3.5
+
+
+def _divider_evidence(
+    block: Mapping[str, Any], shape: tuple[int, int] | None, column_w: float = 0.0
+) -> bool:
     """Positive evidence that a repeated occurrence is a divider, not a picture."""
     words = f"{block.get('alt') or ''} {block.get('role') or ''}".lower()
     if any(word in words for word in ("divider", "separator", "ornament", "rule")):
@@ -639,7 +649,11 @@ def _divider_evidence(block: Mapping[str, Any], shape: tuple[int, int] | None) -
     if shape is None:
         return False
     width, height = shape
-    return bool(height > 0 and height <= 100 and (width / height) >= 4)
+    if width <= 0 or height <= 0:
+        return False
+    ratio = width / height
+    rendered_h = min(height, column_w * height / width) if column_w else float(height)
+    return ratio >= DIVIDER_MIN_RATIO and rendered_h <= DIVIDER_MAX_RENDERED_H
 
 
 def find_separators(
@@ -647,6 +661,7 @@ def find_separators(
     *,
     suppressed: Container[int] = (),
     shapes: Mapping[int, tuple[int, int]] | None = None,
+    column_w: float = 0.0,
 ) -> tuple[tuple[Exclusion, ...], tuple[Reason, ...]]:
     """Later same-identity repeats that carry positive evidence of being a divider.
 
@@ -686,7 +701,7 @@ def find_separators(
         if earlier is None:
             printed[ident] = index
             continue
-        if not _divider_evidence(block, (shapes or {}).get(index)):
+        if not _divider_evidence(block, (shapes or {}).get(index), column_w):
             kept.append(
                 Reason(
                     "repeat",
@@ -889,7 +904,7 @@ def segment(
         for index in range(row.start, row.end)
     }
     separators, repeats_kept = find_separators(
-        body, suppressed=suppressed, shapes=image_shapes
+        body, suppressed=suppressed, shapes=image_shapes, column_w=content_w
     )
     return Segmentation(segments, tuple(gaps), separators + sponsor_rows, repeats_kept)
 

@@ -84,6 +84,15 @@ Neither is a regression in this revision; both block calling the fidelity claim 
      occurrence and a structured reason;
    - keep confirmed decorative-divider handling **narrow and testable** (an explicit divider signal, or
      a thin wide strip that repeats) rather than a general claim about bare repeats;
+
+   **Calibrated, not guessed.** The window is measured *as the reader meets it*: a divider is
+   suppressed when its rendered aspect ratio is ≥ 3.5:1 **and** its rendered height ≤ 180px. In this
+   corpus every publisher divider renders 172.1px tall at 657.6 wide (3.82:1), and the nearest picture
+   that must keep printing — `image-heavy` block 28 — renders 219.2px (3.0:1). A 1.5:1 photograph is
+   nowhere near the window. Result on the eight records: **every repeat that qualifies is suppressed,
+   `repeats_kept` is empty on all four snapshots**, and a divider's *first* occurrence still prints,
+   because first-print is the owner's rule. The stack on `image-heavy` A4 p7 therefore remains: block 27
+   is the first print of that asset, not a repeat.
    - fix the `%23` collision **before** using identity as evidence at all.
 
    Counterexamples the tests must carry: a repeated chart with no caption, the known decorative
