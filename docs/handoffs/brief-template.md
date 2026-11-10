@@ -38,6 +38,9 @@ the delta only — not the whole task again.
 
 ## Three rules for the report (required)
 
+These are `.agents/skills/evidence-discipline`: trace the output, try to disprove the claim, bound
+the report. Written out here because a child may not load the skill:
+
 1. **Prove output, not declarations.** If your check reads the plan, it proves the plan. Reconcile
    emitted output against the frozen source.
 2. **State the evidence boundary** in this shape, once per substantive claim:

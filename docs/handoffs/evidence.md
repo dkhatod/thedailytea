@@ -1,5 +1,9 @@
 # Claims, evidence and falsification
 
+> **The skill is canonical:** [`.agents/skills/evidence-discipline/SKILL.md`](../../.agents/skills/evidence-discipline/SKILL.md).
+> This file is the composition-specific elaboration of it. If the two disagree, the skill wins
+> and this file gets fixed.
+
 Three standing rules. They exist because a reviewer had to catch, repeatedly, that a report
 claimed more than its check proved. Instructions alone did not stop it; these rules are meant
 to make the wrong conclusion awkward to write.

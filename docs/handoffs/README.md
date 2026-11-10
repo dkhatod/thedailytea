@@ -93,7 +93,8 @@ validated data or plausible-looking code that no test would have let through.
 
 ## The three rules that stop a wrong conclusion
 
-Read [`evidence.md`](evidence.md) with every task. In one line each:
+The canonical skill is [`.agents/skills/evidence-discipline/SKILL.md`](../../.agents/skills/evidence-discipline/SKILL.md);
+[`evidence.md`](evidence.md) elaborates it for composition. In one line each:
 
 1. **Prove output, not declarations.** Reconcile what the renderer emitted against the frozen
    source; an oracle that trusts the plan's own ranges proves nothing.
