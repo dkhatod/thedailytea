@@ -86,6 +86,8 @@ class FakeWeb:
 
 # Child tables first: the user-scoped foreign keys are RESTRICT.
 OWNED_TABLES = (
+    "connection_states",
+    "connections",
     "jobs",
     "profile_item_seen",
     "edition_cuts",
