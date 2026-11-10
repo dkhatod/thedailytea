@@ -182,11 +182,11 @@ flow, and none lets one sign-in serve several sources.
     must also open the app as `http://127.0.0.1:5173` and sign in there, or the
     callback arrives signed out. `docs/connect-spotify.md` says how.
 
-11. **Settings names** (proposed, to be settled in the first PR):
-    `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` (a secret), and
-    `PUBLIC_BASE_URL`, from which the redirect address is built. They are
-    documented in `docs/auth-and-api.md` (instance config) in the PR that adds
-    them, not before.
+11. **Settings:** `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` (a secret), and
+    `PUBLIC_BASE_URL` (an origin, with no path), from which the redirect address
+    is built as `<PUBLIC_BASE_URL>/connect/spotify/callback`. All three must be
+    set for Connect to be offered. Built in the first PR; documented in
+    `docs/auth-and-api.md` (instance config) and `docs/connect-spotify.md`.
 
 ## Consequences
 
@@ -241,12 +241,12 @@ flow, and none lets one sign-in serve several sources.
 
 1. Spotify's **current** redirect-address rules, development-mode account cap,
    and any developer-terms limits (all marked "to confirm" above).
-2. Whether `PUBLIC_BASE_URL` already exists under another name in
-   `backend/app/config.py`.
-3. Where the connection routes live (`/v1/connections/…`, new
-   `backend/app/api/v1/connections.py`) and whether a `connections` seam entry
-   is needed in `docs/extension-seams.md` (this change may be a **spec**-tier
-   doc trigger; check `harness/harness.toml`).
+2. ~~Whether `PUBLIC_BASE_URL` already exists under another name.~~ Settled: it
+   did not exist; the first PR adds it.
+3. ~~Where the connection routes live, and whether this is a **spec**-tier doc
+   trigger.~~ Settled: `backend/app/api/v1/connections.py`. Per
+   `harness/harness.toml` the migration, repository and API paths are **gated**
+   (an ADR and review, which this is), not **spec**; no seam entry is added.
 4. How many artists a real account follows, to size the cap in item 6.
 5. How this fits with the YouTube plugin's per-source key (ADR-0046), if the
    team later wants one sign-in model for every plugin.

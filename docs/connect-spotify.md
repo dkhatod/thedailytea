@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Planned. Nothing in this file is implemented yet.** The design is ADR-0111 (proposed). The setting names below are proposals. This guide is written first so the first PR has something to check itself against. |
+| **Status** | **Partly built.** Done: the connected-accounts foundation (the tables, the sign-in and callback API, encrypted tokens, refresh) and the three settings below. **Not built yet:** the `spotify` plugin and the Connect Spotify button on the page, so there is nothing to click yet. The design is ADR-0111 (proposed). |
 | **Audience** | Whoever runs an instance (the operator), and developers working on the feature. |
 | **Source of truth for** | Registering the Spotify app, the settings it needs, running it locally, and fixing the usual sign-in problems. |
 
@@ -67,7 +67,7 @@ decision and can take time or be refused.
 `.env` is gitignored. **Never commit real credentials.**
 
 ```bash
-# Proposed names; the first PR settles them (ADR-0111, decision 11).
+# Optional. With all three set, Connect Spotify is offered; unset, it is not.
 SPOTIFY_CLIENT_ID=<the client ID from the dashboard>
 SPOTIFY_CLIENT_SECRET=<the client secret from the dashboard>
 # The address users reach the app on. The redirect URI is this plus
