@@ -342,7 +342,7 @@ def with_pictures(blocks=20):
     ]
     body[3] = image("https://example.invalid/one.png")
     body[9] = image("https://example.invalid/two.png")
-    body[12] = image("https://example.invalid/one.png")  # the same URL, a second occurrence
+    body[12] = image("https://example.invalid/three.png")  # a third picture, a third identity
     return material(item("item-00", title="Pictures", blocks=body))
 
 
@@ -430,24 +430,32 @@ def test_a_paragraph_replaced_by_a_sentence_is_a_finding():
     )
 
 
-def test_two_occurrences_of_one_url_are_two_pictures_both_accounted():
+def test_a_repeated_url_is_one_picture_and_one_recorded_separator():
+    """A picture printed twice inside one article prints once, and the drop is a record.
+
+    Two occurrences of one URL used to be two pictures. They are one picture now (Q22), so the
+    accounting is the evidence: one occurrence prints, the other is an exclusion naming the block
+    it repeats, and what the renderer draws is exactly the occurrences the ledger expects.
+    """
     source = with_pictures()
+    source["items"][0]["body"][12] = image("https://example.invalid/one.png")  # the repeat
     contract = build_intent(source)
     ledger = emission_ledger(contract)
-
     one = [row for row in ledger.pictures if row.url == "https://example.invalid/one.png"]
-    assert len(one) == 2
-    assert {row.occurrence for row in one} == {0, 2}
-
-    plan = surface_plan(contract)
+    assert [row.block for row in one] == [3], "one print, numbered by its place in the item"
+    repeat = next(row for row in contract.exclusions if row.reason.code == "separator.repeat")
+    assert repeat.blocks == (12,)
+    assert repeat.reason.params["first_printed_at_block"] == 3
     drawn = [
         block.get("occurrence")
-        for page in plan["pages"]
+        for page in surface_plan(contract)["pages"]
         for region in page.get("regions", ())
         for block in region.get("blocks", {}).get("body", ())
         if block["kind"] == "image"
     ]
-    assert drawn == [0, 1, 2], "each occurrence is drawn once, in order"
+    assert drawn == [row.occurrence for row in ledger.pictures], (
+        "the pictures drawn are the pictures the ledger expects, in order"
+    )
 
 
 def test_a_held_item_is_a_justified_omission_with_a_reason():

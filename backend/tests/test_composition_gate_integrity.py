@@ -91,7 +91,14 @@ def test_two_same_named_pictures_both_print():
     assert 1 in printed and 3 in printed
 
 
-def test_an_intentional_repeat_of_content_shaped_pictures_both_print():
+def test_a_separator_is_recorded_not_silently_dropped():
+    """The gate's integrity question: does the material that does not print say so?
+
+    A writer who repeats a photograph is content, and the old rule printed both copies. The owner's
+    decision is that the second copy is a divider inside one article, so the page prints it once —
+    and the only thing that keeps that honest is the record: the block, the identity and the block
+    whose picture printed first.
+    """
     body = [
         paragraph("A paragraph before the pair of pictures that the writer chose to repeat."),
         picture("https://a.example/images/cover.jpg"),
@@ -100,10 +107,14 @@ def test_an_intentional_repeat_of_content_shaped_pictures_both_print():
         *BODY,
     ]
     contract = build_intent(material(body), image_shapes={1: (1200, 800), 3: (1200, 800)})
-    assert contract.segmentation.excluded() == (), "two ordinary pictures are content both times"
+    rows = contract.segmentation.excluded()
+    assert [row.reason.code for row in rows] == ["separator.repeat"]
+    assert rows[0].blocks == (3,)
+    assert rows[0].reason.params["first_printed_at_block"] == 1
+    assert rows[0].reason.params["identity"] == "a.example/images/cover.jpg"
 
 
-def test_a_genuine_divider_is_still_excluded():
+def test_a_separator_still_prints_its_first_copy_and_claims_no_boundary():
     body = [
         paragraph("The first run of the story, long enough to be a paragraph on the page."),
         paragraph("It ends here and the story pauses before the next piece of the story."),
@@ -114,8 +125,12 @@ def test_a_genuine_divider_is_still_excluded():
     ]
     contract = build_intent(material(body), image_shapes={2: (1200, 100), 4: (1200, 100)})
     rows = contract.segmentation.excluded()
-    assert [row.reason.code for row in rows] == ["excluded.divider"]
+    assert [row.reason.code for row in rows] == ["separator.repeat"]
     assert rows[0].start == 4
+    assert rows[0].evidence is None, (
+        "a separator claims no boundary: the space closes up and the break is the opener's"
+    )
+    assert "separator.repeat" in {row.reason.code for row in contract.exclusions}
 
 
 # 2. A segment earns its sheet ------------------------------------------------

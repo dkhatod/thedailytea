@@ -18,7 +18,7 @@ is printed once, never twice.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
@@ -41,7 +41,7 @@ from app.composition.intent.segments import (
     segment,
     short_blocks,
 )
-from app.composition.intent.terms import Finding, Reason
+from app.composition.intent.terms import Finding, Reason, asset_identity
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     pass
@@ -630,11 +630,25 @@ def _quote(
     return Device(used=False, reason=Reason("device", "quote.no-verbatim-sentence", {}))
 
 
-def _plate(envelope: Mapping[str, Any], shown: Sequence[str]) -> Device:
-    """The lead's own picture, unless the body already prints that same picture."""
+def _plate(
+    envelope: Mapping[str, Any],
+    shown: Sequence[str],
+    separators: Collection[str] = (),
+) -> Device:
+    """The lead's own picture, unless the body already prints it or it is not a picture at all.
+
+    A separator is refused by identity **first**, because it can never be the plate however the
+    body prints it (Q23): a publisher's paragraph separator is not content, and a front page whose
+    lead picture is a one-line divider has lost its photograph, not gained one.
+    """
     url = (envelope.get("image") or {}).get("url")
     if not url:
         return Device(used=False, reason=Reason("device", "plate.no-image", {}))
+    if asset_identity(str(url)) in separators:
+        return Device(
+            used=False,
+            reason=Reason("device", "plate.separator", {"url": str(url)}),
+        )
     if url in shown:
         return Device(
             used=False,
@@ -814,10 +828,15 @@ def build_intent(
         image_shapes=shapes_for_item,
         page_h=page_box.page_h,
         content_w=page_box.content_w,
-        plate_url=str((envelope.get("image") or {}).get("url") or "") or None,
     )
     exclusions = found.excluded()
     excluded = {index for row in exclusions for index in row.blocks}
+    # A separator is not a picture, so it may not be the plate (Q23).
+    separator_identities = frozenset(
+        str(row.reason.params["identity"])
+        for row in found.separators
+        if row.reason.params.get("identity")
+    )
     printable = [
         item
         for item in page_items(body, page_box, heights, shapes_for_item)
@@ -1008,12 +1027,14 @@ def build_intent(
     devices: dict[str, Device] = {
         "figure": _as_placed(figure, placed, "figure"),
         "pull_quote": _as_placed(quote, placed, "pull_quote"),
-        # The plate is the lead's own picture. A body occurrence that the segmenter excluded as
-        # a divider is furniture, so it does not stop the plate from printing; a body occurrence
-        # that prints would print the same asset twice, and that is what withholds it.
+        # The plate is the lead's own picture. A body occurrence the segmenter excluded as a
+        # separator is not content, so it does not stop the plate from printing; a body occurrence
+        # that prints would print the same asset twice, and that is what withholds it. An asset
+        # that *is* a separator can never be the plate, however it prints.
         "plate": _plate(
             envelope,
-            [
+            separators=separator_identities,
+            shown=[
                 url
                 for index, url in enumerate(
                     str(block["url"]) if block.get("kind") == "image" and block.get("url") else None

@@ -67,6 +67,7 @@ def test_a_banner_before_the_first_paragraph_is_an_excluded_sponsor():
     assert reasons[0].params["why"] == "head-banner"
 
     seams = [row.evidence for row in contract.segmentation.excluded()]
+    assert seams[0] is not None
     assert seams[0].code == "boundary.sponsor"
 
     plan = surface_plan(contract)

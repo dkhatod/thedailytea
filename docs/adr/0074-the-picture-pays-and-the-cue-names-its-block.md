@@ -53,6 +53,18 @@ motivated it.
    `sentence`, `fragment` or `uncertain`, with source element evidence winning over text shape; the
    rows ride the Contract (`short_blocks`) and the plan. Nothing prints differently.
 
+6. **A repeated image inside one article is a separator, not a picture** (owner's Q23). A publisher
+   drops one image into a long piece to break it up, and the same asset comes back as the article
+   goes on; the reader meets a divider, not a second photograph. So it is *not* a duplicate picture
+   that a rule excludes — it was never content. `segments.find_separators` decides on
+   `terms.asset_identity` alone (no shape test, no adjacency test, no photo-set exemption) against
+   the images that have **printed**, records `separator.repeat` with `block`, `identity` and
+   `first_printed_at_block`, prints the first occurrence, and claims no boundary: the space
+   collapses. A separator never reaches the picture floor, is never counted in picture accounting
+   (`accounting()` counts it as no source block, so `printed + excluded = source` still holds), and
+   can never be the plate (`plate.separator`). The rule this replaces — furniture-shaped, between
+   two text runs, never in a photo set — printed the same divider at `image-heavy` blocks 31 and 55
+   and flipped its answer between passes, because its shape test was measured from a render.
 The plan draws the paginator's placement order (`Page.blocks`), not a source-order sweep of the
 page's ranges: a set of runs cannot say whether the picture or the tail comes first.
 
@@ -87,6 +99,10 @@ page's ranges: a set of runs cannot say whether the picture or the tail comes fi
   characters of that string: it shows that characters survive the cut, not that styled markup does.
   `test_the_surface_draws_text_as_text_so_a_split_has_no_inline_elements_to_cut` is what keeps the
   distinction honest.
+- **A separator that appears once.** Detection is identity-based, so a divider image the publisher
+  used only once stays a picture: it is laid out, counted, and may be chosen as the plate. Telling it
+  apart needs a classification test beyond identity, and the owner is deciding whether to add one.
+  Until then a single fake image is named in a pass report rather than guessed at.
 
 ## Test
 
@@ -96,7 +112,9 @@ that puts a block between the halves is refused on both artifacts; flattening an
 whitespace or dropping the literal characters `<em>`/`</em>` is refused; a mixed page that continues
 prints both cues and names the continuing block, one that ends prints none; `I.`, `Go.` and
 `Following` classify differently; an emoji before the cut, after it and on it reconciles, and an
-offset that falls inside a surrogate pair is refused by name.
+offset that falls inside a surrogate pair is refused by name; a repeated image inside one article is
+recorded as `separator.repeat`, prints its first copy, closes the space, adds nothing to the picture
+accounting, and cannot become the plate.
 
 Not proved: the renderer's own cut is proved by `probe-dom` on the next measured round, not by a
 unit test; no frozen snapshot carries an NBSP or a double space, so item 3's fidelity rests on the

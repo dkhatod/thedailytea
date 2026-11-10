@@ -37,7 +37,7 @@ Two vocabularies, two owners, on purpose:
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
 
@@ -182,35 +182,22 @@ BOUNDARY_CODES: Final[tuple[str, ...]] = (
     "boundary.closing-link-line",
     "boundary.sponsor-end",
     "boundary.unresolved",
-    "boundary.divider",
 )
 
-#: Exclusion codes this module can emit. A divider is furniture, not content; a duplicate
-#: figure is a repeat that fails the shape or position test, so it is not a seam either.
+#: Exclusion codes this module can emit. A repeated image inside one article is not a picture at
+#: all: it is the publisher's paragraph separator, and it claims no boundary (owner, Q23).
 EXCLUSION_CODES: Final[tuple[str, ...]] = (
     "exclude.sponsor-copy",
-    "excluded.divider",
-    "excluded.duplicate-figure",
+    "separator.repeat",
 )
 
-#: The divider rule's constants, stated once.
-DIVIDER_MIN_OCCURRENCES: Final[int] = 2
-DIVIDER_MIN_ASPECT: Final[float] = 6.0
-DIVIDER_MAX_HEIGHT_SHARE: Final[float] = 0.04
-
 #: A sponsor unit at the head of an item is a pair in the wild: a label ("Presented by …")
-#: and/or a banner image, before the lede. The label words come from `feedparse`; the banner
-#: is a strip, so the shape test is the same one dividers use.
+#: and/or a banner image, before the lede. The label words come from `feedparse`; a banner is a
+#: strip, and that is a measurement of the advertiser's artwork, not of the story.
 SPONSOR_TEXT: Final[re.Pattern[str]] = re.compile(
     r"(?ix)(sponsor|presented\s+by|brought\s+to\s+you\s+by|advertis|paid\s+(?:post|partner|content)|promo\s+code|partner\s+content|chargebee)"
 )
 SPONSOR_BANNER_MIN_ASPECT: Final[float] = 6.0
-
-#: A payload that is mostly pictures is a photo set or an illustrated post. Repeated pictures
-#: there are the content, and a divider rule would delete the author's material. Above this
-#: share of standalone pictures the rule does not fire at all.
-GALLERY_IMAGE_SHARE: Final[float] = 0.34
-GALLERY_MIN_IMAGES: Final[int] = 5
 
 #: Material that is not the writer's text and does not print in this slice. Paid
 #: placement is the one exclusion the owner default allows; everything else prints,
@@ -306,16 +293,23 @@ class Gap:
 
 @dataclass(frozen=True)
 class Exclusion:
-    """A segment this slice does not print, with the reasons in order."""
+    """A segment this slice does not print, with the reasons in order.
+
+    `evidence` is the boundary the exclusion belongs to, when there is one: a sponsor banner heads
+    an item, a paid run interrupts a piece. A separator claims no boundary — the space it leaves
+    closes up — so its evidence is None rather than a boundary code for a seam nobody claimed.
+    """
 
     kind: str
     start: int
     end: int
     reason: Reason
-    evidence: Reason
+    evidence: Reason | None = None
 
     @property
     def evidence_codes(self) -> tuple[str, ...]:
+        if self.evidence is None:
+            return (self.reason.code,)
         return (self.evidence.code, self.reason.code)
 
     @property
@@ -330,7 +324,7 @@ class Exclusion:
             "blocks": self.end - self.start,
             "codes": list(self.evidence_codes),
             "reason": self.reason.as_dict(),
-            "evidence": self.evidence.as_dict(),
+            "evidence": self.evidence.as_dict() if self.evidence is not None else None,
         }
 
 
@@ -340,7 +334,15 @@ class Segmentation:
 
     segments: tuple[Segment, ...]
     gaps: tuple[Gap, ...] = field(default_factory=tuple)
-    repeats: tuple[Exclusion, ...] = field(default_factory=tuple)
+    #: The exclusions found before the segments were assembled: the sponsor unit's rows and the
+    #: publisher's separators. `excluded()` merges them with the excluded segment kinds, and
+    #: `separators` reads back the ones that are separators, which are not material at all.
+    exclusions: tuple[Exclusion, ...] = field(default_factory=tuple)
+
+    @property
+    def separators(self) -> tuple[Exclusion, ...]:
+        """The repeated images that are separators, not pictures (Q23)."""
+        return tuple(row for row in self.exclusions if row.reason.code == "separator.repeat")
 
     def title_at(self, block: int) -> str | None:
         return self.owner(block).title
@@ -355,19 +357,18 @@ class Segmentation:
         """Every exclusion, one row per block, strongest claim first.
 
         A block can meet two rules at once — a banner at the head of the item that also repeats
-        later is both a sponsor unit and a duplicate figure. One exclusion, with the strongest
-        evidence, is the honest record; two rows for one block double-count it.
+        later is both a sponsor unit and the publisher's separator. One exclusion, with the
+        strongest evidence, is the honest record; two rows for one block double-count it.
         """
         # Strongest claim first. A specific unit's evidence (an inline sponsor banner) outranks
         # the general run rule, which would otherwise claim the same block as "sponsor copy".
         priority = {
             "excluded.sponsor": 0,
             "exclude.sponsor-copy": 1,
-            "excluded.divider": 2,
-            "excluded.duplicate-figure": 3,
-            "segment.held": 4,
+            "separator.repeat": 2,
+            "segment.held": 3,
         }
-        covered = {index for row in self.repeats for index in row.blocks}
+        covered = {index for row in self.exclusions for index in row.blocks}
         rows = (
             tuple(
                 Exclusion(
@@ -388,7 +389,7 @@ class Segmentation:
                 for row in self.segments
                 if row.kind in EXCLUDED_KINDS and not set(range(row.start, row.end)) <= covered
             )
-            + self.repeats
+            + self.exclusions
         )
         kept: list[Exclusion] = []
         claimed: set[int] = set()
@@ -405,16 +406,24 @@ class Segmentation:
         return tuple(sorted(kept, key=lambda row: row.start))
 
     def accounting(self, printed: Iterable[int]) -> dict[str, dict[str, int]]:
-        """Per kind: source, printed, excluded. Printed + excluded = source, by check."""
+        """Per kind: source, printed, excluded. Printed + excluded = source, by check.
+
+        A separator is on **neither** side of that comparison (Q23): it is not content, so it is not
+        a source block, it is not printed, and it is not an exclusion that a reader lost. Counting
+        it as a dropped picture would turn removing one into "a picture went missing", which is how
+        a correct change gets reverted by a test.
+        """
         drawn = set(printed)
+        separators = {index for row in self.separators for index in row.blocks}
         rows: dict[str, dict[str, int]] = {
             kind: {"source": 0, "printed": 0, "excluded": 0} for kind in KINDS
         }
         for row in self.segments:
-            count = row.end - row.start
-            rows[row.kind]["source"] += count
+            rows[row.kind]["source"] += sum(1 for index in row.blocks if index not in separators)
             if row.kind in EXCLUDED_KINDS:
-                rows[row.kind]["excluded"] += count
+                rows[row.kind]["excluded"] += sum(
+                    1 for index in row.blocks if index not in separators
+                )
             else:
                 rows[row.kind]["printed"] += sum(1 for index in row.blocks if index in drawn)
         return rows
@@ -526,52 +535,23 @@ def replacement_block(row: Exclusion, start: int, end: int) -> Exclusion:
     return Exclusion(kind=row.kind, start=start, end=end, reason=row.reason, evidence=row.evidence)
 
 
+def _picture_url(block: Mapping[str, Any]) -> str | None:
+    """The url of a block that draws a picture, or None. `contract._pictures` asks the same."""
+    if block.get("kind") != "image":
+        return None
+    url = block.get("url")
+    return str(url) if url else None
+
+
+def _identity_of(block: Mapping[str, Any]) -> str | None:
+    """The identity of the picture a block draws, or None: the one question a repeat asks."""
+    url = _picture_url(block)
+    return asset_identity(url) if url is not None else None
+
+
 def _standalone_image(block: Mapping[str, Any]) -> bool:
-    """An image block with no text in it: the only kind that can be furniture."""
-    return (
-        block.get("kind") == "image"
-        and bool(block.get("url"))
-        and not str(block.get("text") or "").strip()
-    )
-
-
-def _in_text_run(body: Sequence[Mapping[str, Any]], index: int) -> bool:
-    """True when a text block sits on both sides: a divider lives between runs, not at an edge."""
-    before = any(
-        _text(_block_at(body, other)).strip()
-        for other in range(index - 1, -1, -1)
-        if _block_at(body, other).get("kind") in ("paragraph", "heading")
-    )
-    after = any(
-        _text(_block_at(body, other)).strip()
-        for other in range(index + 1, len(body))
-        if _block_at(body, other).get("kind") in ("paragraph", "heading")
-    )
-    return before and after
-
-
-def _divider_shape(
-    shape: tuple[int, int] | None, page_h: float, content_w: float
-) -> tuple[bool, str, dict[str, Any]]:
-    """The shape test: a wide rule, or something that renders as a hairline on the page."""
-    if shape is None:
-        return False, "shape-unmeasured", {}
-    width, height = shape
-    if width <= 0 or height <= 0:
-        return False, "shape-invalid", {"shape": list(shape)}
-    aspect = width / height
-    rendered = content_w * height / width
-    share = rendered / page_h if page_h else 1.0
-    evidence = {
-        "aspect": round(aspect, 2),
-        "rendered_px": round(rendered, 1),
-        "height_share": round(share, 4),
-        "content_w": round(content_w, 1),
-        "page_h": round(page_h, 1),
-    }
-    if aspect >= DIVIDER_MIN_ASPECT or share <= DIVIDER_MAX_HEIGHT_SHARE:
-        return True, "divider-shape", evidence
-    return False, "shape", evidence
+    """An image block with no text in it: the only kind that can be a sponsor banner."""
+    return _picture_url(block) is not None and not str(block.get("text") or "").strip()
 
 
 def _sponsor_label(block: Mapping[str, Any]) -> str | None:
@@ -647,120 +627,69 @@ def find_inline_sponsor(
     return tuple(rows)
 
 
-def find_repeats(
+def find_separators(
     body: Sequence[Mapping[str, Any]],
     *,
-    image_shapes: Mapping[int, tuple[int, int]] | None = None,
-    page_h: float = 0.0,
-    content_w: float = 0.0,
-    plate_url: str | None = None,
-) -> tuple[tuple[Exclusion, ...], tuple[_Mark, ...]]:
-    """Repeated picture identities: the first prints, the repeats are excluded, and only a
-    qualifying repeat is allowed to claim a seam.
+    suppressed: Container[int] = (),
+) -> tuple[Exclusion, ...]:
+    """A repeated image inside an article is the publisher's paragraph separator, not a photograph.
 
-    The rule, in one place, with each condition stated as evidence:
+    It is not content, and its absence loses nothing (owner, Q23 in `harness-local/answers.md`).
+    A publisher drops one image into a long piece to break it up, and the same asset comes back as
+    the article goes on; the reader meets a divider, not a second photograph. So a separator is
+    excluded like a rule, and the article it separated closes up.
 
-    1. same `asset_identity` (percent-decode, drop query, last path segment, resize tokens);
-    2. two or more standalone occurrences;
-    3. each excluded occurrence sits between two runs of text;
-    4. the shape supports furniture: aspect >= 6:1, or a rendered height under 4% of the page.
+    The rule, and this is all of it:
 
-    All four: `excluded.divider` + `boundary.divider`. Anything less: `excluded.duplicate-figure`
-    and **no boundary** — a logo that appears twice is not a seam.
+    1. **Identity decides, on its own.** `terms.asset_identity` — host plus normalised path — is
+       the whole question. No shape test, no adjacency test, no photo-set exemption: the rule this
+       replaces asked for a furniture-shaped strip between two runs of text, so `image-heavy`
+       printed the same divider at blocks 31 and 55 and the answer flipped between passes because
+       the shape was measured from a render.
+    2. **The first occurrence prints.** It is the only one that might be the publisher's one
+       deliberate mark, and it is what keeps a chain from collapsing to nothing: `printed` holds
+       what has **printed**, so a copy whose earlier occurrence was itself dropped (sponsor copy, a
+       banner) still prints.
+    3. **The space collapses and no mark is claimed.** No gap, no rule, no boundary: the break the
+       reader sees is the opener's or the cue's, and a mark here would be a second author for it.
+
+    **It is not a picture.** It never reaches the picture floor, the plate (`contract._plate`
+    refuses a separator identity) or the picture accounting — `accounting()` counts a separator as
+    no source block at all, so `printed + excluded = source` still holds and a separator that goes
+    is not a picture that went missing.
+
+    **Scope is one item, and across items nothing happens.** The same photograph in two different
+    stories both prints: printing one picture twice in one paper is a curation question for the
+    edition, not a separator, and `segment()` runs once per item for exactly that reason. Do not
+    extend this walk past one item to "finish the job".
     """
-    shapes = image_shapes or {}
-
-    # Scope guard: on a feed (Substack and friends) a repeated rule is furniture; on a photo
-    # set the same repetition is the article. Deduce nothing where repeated pictures are the
-    # content.
-    standalone = [index for index in range(len(body)) if _standalone_image(_block_at(body, index))]
-    if (
-        len(standalone) >= GALLERY_MIN_IMAGES
-        and len(standalone) / max(1, len(body)) >= GALLERY_IMAGE_SHARE
-    ):
-        return (), ()
-
-    groups: dict[str, list[int]] = {}
-    for index in range(len(body)):
-        block = _block_at(body, index)
-        if _standalone_image(block):
-            groups.setdefault(asset_identity(str(block["url"])), []).append(index)
-
-    exclusions: list[Exclusion] = []
-    marks: list[_Mark] = []
-    for identity, blocks in groups.items():
-        if len(blocks) < DIVIDER_MIN_OCCURRENCES:
+    printed: dict[str, int] = {}
+    separators: list[Exclusion] = []
+    for index, block in enumerate(body):
+        ident = _identity_of(block)
+        if ident is None or index in suppressed:
             continue
-        # Usually the first occurrence is content and the repeats are furniture. When the lead's
-        # own plate carries the identity, the plate *is* the first occurrence: every body copy
-        # of it is furniture, and the plate prints once.
-        first_is_content = asset_identity(plate_url or "") != identity
-        for occurrence, index in enumerate(blocks):
-            if occurrence == 0 and first_is_content:
-                continue
-            between = _in_text_run(body, index)
-            measured = index in shapes
-            if not measured:
-                # No shape evidence: when in doubt, print the picture and claim no boundary.
-                continue
-            ok_shape, why_shape, shape_evidence = _divider_shape(
-                shapes.get(index), page_h, content_w
+        earlier = printed.get(ident)
+        if earlier is None:
+            printed[ident] = index
+            continue
+        separators.append(
+            Exclusion(
+                kind="separator",
+                start=index,
+                end=index + 1,
+                reason=Reason(
+                    "exclusion",
+                    "separator.repeat",
+                    {
+                        "identity": ident,
+                        "block": index,
+                        "first_printed_at_block": earlier,
+                    },
+                ),
             )
-            if not ok_shape:
-                # A repeat that is not furniture-shaped is content both times: two ordinary
-                # pictures that happen to be the same asset both print. Only a strip is a
-                # candidate at all.
-                continue
-            divider = between
-            reason = Reason(
-                "exclusion",
-                "excluded.divider" if divider else "excluded.duplicate-figure",
-                {
-                    "identity": identity,
-                    "block": index,
-                    "occurrence": occurrence,
-                    "count": len(blocks),
-                    "occurrences": list(blocks),
-                    "between_text_runs": between,
-                    "why": why_shape if not divider else "divider-furniture",
-                    "shape": shape_evidence,
-                },
-            )
-            evidence = Reason(
-                "boundary",
-                "boundary.divider" if divider else "boundary.duplicate-figure",
-                {"block": index, "occurrence": occurrence, "identity": identity},
-            )
-            exclusions.append(
-                Exclusion(
-                    kind="divider" if divider else "duplicate-figure",
-                    start=index,
-                    end=index + 1,
-                    reason=reason,
-                    evidence=evidence,
-                )
-            )
-            if divider:
-                marks.append(
-                    _Mark(
-                        KIND_SECTION,
-                        index,
-                        None,
-                        None,
-                        Reason(
-                            "boundary",
-                            "boundary.divider",
-                            {
-                                "block": index,
-                                "occurrence": occurrence,
-                                "identity": identity,
-                                "count": len(blocks),
-                                **shape_evidence,
-                            },
-                        ),
-                    )
-                )
-    return tuple(exclusions), tuple(marks)
+        )
+    return tuple(separators)
 
 
 def segment(
@@ -771,7 +700,6 @@ def segment(
     image_shapes: Mapping[int, tuple[int, int]] | None = None,
     page_h: float = 0.0,
     content_w: float = 0.0,
-    plate_url: str | None = None,
 ) -> Segmentation:
     """Partition one item's body into the pieces of material it actually carries.
 
@@ -781,25 +709,21 @@ def segment(
     it from style.
     """
     by_title = {_normalise(title): (item_id, title) for item_id, title in other_titles if title}
-    repeat_exclusions, repeat_marks = find_repeats(
-        body,
-        image_shapes=image_shapes,
-        page_h=page_h,
-        content_w=content_w,
-        plate_url=plate_url,
-    )
     sponsor_rows = find_inline_sponsor(
         body, image_shapes=image_shapes, page_h=page_h, content_w=content_w
     )
-    marks: list[_Mark] = list(repeat_marks)
-    if sponsor_rows:
+    marks: list[_Mark] = []
+    # A sponsor unit's row always carries the boundary it heads; the check is here because an
+    # exclusion may now claim no boundary at all, and a mark cannot be built without one.
+    head = sponsor_rows[0] if sponsor_rows else None
+    if head is not None and head.evidence is not None:
         marks.append(
             _Mark(
                 KIND_SPONSOR,
-                sponsor_rows[0].start,
+                head.start,
                 sponsor_rows[-1].end,
                 None,
-                sponsor_rows[0].evidence,
+                head.evidence,
             )
         )
     gaps: list[Gap] = []
@@ -931,11 +855,19 @@ def segment(
             )
         index += 1
 
-    return Segmentation(
-        _assemble(body, marks, item_title),
-        tuple(gaps),
-        repeat_exclusions + sponsor_rows,
-    )
+    segments = _assemble(body, marks, item_title)
+    # A separator is decided against what **prints**, so the blocks another rule already dropped
+    # are known first: the sponsor unit's rows, and the paid runs the walk above found (`_assemble`
+    # gives them kind `sponsor`). An image inside them never printed, so it neither makes a
+    # separator nor becomes one.
+    suppressed = {index for row in sponsor_rows for index in range(row.start, row.end)} | {
+        index
+        for row in segments
+        if row.kind in EXCLUDED_KINDS
+        for index in range(row.start, row.end)
+    }
+    separators = find_separators(body, suppressed=suppressed)
+    return Segmentation(segments, tuple(gaps), separators + sponsor_rows)
 
 
 def _closing_run(

@@ -69,13 +69,19 @@ def test_the_fixture_repeats_emphasis_without_replacing_paragraphs():
     )
 
 
-def test_the_fixture_proves_occurrence_identity_for_one_image_url():
+def test_the_fixture_prints_each_picture_once_and_records_the_separator():
+    """The tracked fixture carries the picture rule as a real edition does: two pictures print
+    and the third body copy of the first one is a repeat, recorded rather than dropped."""
     material = fixture()
-    ledger = emission_ledger(build_intent(material))
+    contract = build_intent(material)
+    ledger = emission_ledger(contract)
 
     occurrences = [row.occurrence for row in ledger.pictures]
-    assert occurrences == [0, 1, 2]
-    assert len({row.url for row in ledger.pictures}) == 1, "one URL, three occurrences"
+    assert occurrences == [0, 1], "each printed picture numbered by its place in the item"
+    assert len({row.url for row in ledger.pictures}) == 2, "two identities, two pictures"
+    rows = [row for row in contract.exclusions if row.reason.code == "separator.repeat"]
+    assert [row.blocks for row in rows] == [(21,)]
+    assert rows[0].reason.params["first_printed_at_block"] == 2
 
 
 def test_the_fixture_holds_an_item_and_says_so():
