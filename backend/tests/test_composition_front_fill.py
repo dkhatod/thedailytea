@@ -7,7 +7,7 @@ A front page keeps filling after its furniture, and the plate yields before the 
 
 from __future__ import annotations
 
-from app.composition.intent import build_intent
+from app.composition.intent import build_intent, emission_ledger, reconcile, surface_plan
 from app.composition.intent.geometry import A4, PHONE
 from app.composition.intent.pagination import Item, paginate
 
@@ -261,3 +261,64 @@ def test_the_phone_front_records_the_numbers_when_it_cannot_take_a_paragraph():
             or finding.params.get("stub") is not None
         )
         assert finding.params["target"] >= 8
+
+
+# 3b. The phone front's photograph/lead trade (Q20, item 2) -------------------------
+#
+# The owner's decision: text first, picture after the paragraph. The front prints the
+# disclosure, the marker and the whole lead paragraph; the photograph follows the completed
+# paragraph, and where a paragraph behind it is cut legally the plate follows *its tail* —
+# nothing prints between two halves of one sentence. Measured on the frozen snapshots: on the
+# phone the plate never fits beside the reader's start (`long-read` needs 348.0 + 140.0 = 488.0
+# in a 461.7px front, short by 26.3 — one line of type), so it always travels.
+
+def photographic_front(heights: dict[int, float]):
+    body = [
+        picture(),
+        paragraph(DISCLOSURE),
+        paragraph("I."),
+        paragraph(OPENING),
+        paragraph(OPENING),
+        paragraph(OPENING),
+    ]
+    return build_intent(
+        material(body), shape="phone", heights=heights, image_shapes={0: (2000, 1333)}
+    )
+
+
+def front_rows(plan, number: int) -> list[dict]:
+    page = plan["pages"][number - 1]
+    return [row for region in page.get("regions") or () for row in region["blocks"]["body"]]
+
+
+def test_the_phone_front_prints_the_lead_paragraph_and_the_plate_follows_the_tail():
+    contract = photographic_front({0: 238.6, 1: 45.9, 2: 27.8, 3: 255.0, 4: 344.8, 5: 120.0})
+    plan = surface_plan(contract, shape="phone")
+    front = front_rows(plan, 1)
+    assert [row["block"] for row in front] == [1, 2, 3, 4], (
+        "disclosure, marker, the whole lead paragraph, then the paragraph behind it"
+    )
+    assert front[2]["block"] == 3 and front[2].get("part") is None, (
+        "the lead paragraph prints whole — the photograph never takes its lines"
+    )
+    assert front[3]["part"] == {"index": 1, "of": 2, "split_after_lines": 5, "lines": 5}
+
+    second = front_rows(plan, 2)
+    assert [row["block"] for row in second][:2] == [4, 0], (
+        "the tail opens the page it continues on, and the plate follows it"
+    )
+    assert "continued-interrupted" not in [f.code for f in reconcile(emission_ledger(contract), plan=plan)]
+
+
+def test_a_phone_front_paragraph_that_cannot_continue_leaves_the_plate_the_break():
+    """The other branch of Q20: nothing is interrupted, so the plate takes the break."""
+    contract = photographic_front({0: 238.6, 1: 45.9, 2: 27.8, 3: 336.0, 4: 102.0})
+    plan = surface_plan(contract, shape="phone")
+    assert not [f for f in contract.findings if f.code == "paragraph.continued"], (
+        "a four-line paragraph is never split (owner's Q10)"
+    )
+    assert [row["block"] for row in front_rows(plan, 1)] == [1, 2, 3]
+    second = front_rows(plan, 2)
+    assert [row["block"] for row in second][:2] == [0, 4], (
+        "the plate leads the page, and the paragraph prints whole behind it"
+    )
