@@ -23,7 +23,7 @@ Each line is a claim with a falsifier that fails without the code.
 | a split is a slice of the source, and its offset states its unit | UTF-16 on the wire, converted once in `ledger.cut_in_characters`; 11 tests including emoji before/after/on the cut, a cut inside a surrogate pair refused by name, NBSP→space still refused |
 | a cue names a page that continues the same story, and the folio prints the label the cue quotes | `A2 / 11`, `S2 / 16`; destination resolved from the continuing block; p6 prints both cues |
 | no page is taller than its box | 8 records, all pages 1122.5 (A4) / 844.0 (phone), 0 over-box |
-| **a divider is deleted wherever it appears**; a repeat without evidence prints and counts on the printed side | `separator.divider` records each deleted occurrence (identity, block, rendered height, rendered ratio, and whether `alt`, `role` or `shape` fired); `picture.repeat-kept` records each preserved repeat; counterexamples in `test_composition_dividers.py` |
+| **a named divider is deleted wherever it appears; a shape alone must repeat**; a repeat without evidence prints and counts on the printed side | `separator.divider` records each deleted occurrence (identity, block, rendered height, rendered ratio, and the signal that fired: `name`, `alt`, `role` or `shape-repeat` with the block that printed first); `picture.repeat-kept` records each preserved repeat; counterexamples in `test_composition_dividers.py` — a wide screenshot that appears once prints |
 | there is one picture path, and one author for "which row prints" | the plate device is deleted; the row that draws carries the flag |
 
 **Counts:** 1617 backend+harness tests, 360 workbench, svelte-check 0/0; **22** `paragraph.continued`
@@ -75,52 +75,46 @@ Neither is a regression in this revision; both block calling the fidelity claim 
    source-picture accounting. A caption or credit would be positive evidence that an occurrence
    matters — but **absence of one is not evidence that it is decorative**, and the frozen image
    blocks carry `kind`, `url` and sometimes `alt`, with **no populated caption or credit field**, so
-   absence cannot be used as proof on these inputs. The owner has since decided the other half too
-   (Q24): a divider is deleted wherever it appears, including the first time.
+   absence cannot be used as proof on these inputs. The owner has since decided the other half too,
+   in two steps: Q24, that a divider is deleted wherever it appears, including the first time; and
+   Q25, that only a **name** decides alone while a **shape** must repeat.
 
-   Adopted policy (owner, after review, Q24):
+   Adopted policy (owner, after review, Q25): **a name decides, and a shape needs a repeat.** If the
+   block's `alt`, its `role`, or the asset's identity path contains `linebreak`, `divider`,
+   `separator`, `rule` or `ornament`, that block is a divider and is deleted wherever it appears,
+   first occurrence included, with `evidence` = `alt`, `role` or `name`; the four real dividers in
+   this corpus are named (`…/2024/05/floating_linebreak_600px-1.png`), so they go. A block that is
+   only *shaped* like one — rendered ratio ≥ 3.5:1 **and** rendered height ≤ 180px, the height the
+   page draws (`column_w * h / w`), never the source height — is deleted only when the same identity
+   already **printed** in this item, recorded `shape-repeat` with `first_printed_at_block`, because a
+   wide short block is equally a rule and a wide screenshot. A repeat with no evidence at all still
+   prints as `picture.repeat-kept`, since identity is not intent and absence of a caption proves
+   nothing. A deleted divider sits on **neither** side of `printed + excluded = source`, its space
+   collapses with no mark, and the scope is one item.
 
-   - **evidence decides per occurrence, before any repeat bookkeeping.** An image with divider
-     evidence is deleted wherever it appears — first occurrence or fifth. A divider is a divider
-     whether it appears once or five times, so `image-heavy` A4 p7 loses the 172.1px strip above its
-     219.2px graphic, and a rule that appeared once stops printing;
-   - **the evidence is positive, narrow and testable**: an explicit `alt`/`role` naming a divider,
-     rule, separator or ornament, or a divider shape *as the reader meets it* — rendered aspect
-     ratio ≥ 3.5:1 **and** rendered height ≤ 180px. In this corpus every publisher divider renders
-     172.1px tall at 657.6 wide (3.82:1), and the nearest picture that must keep printing —
-     `image-heavy` block 28 — renders 219.2px (3.0:1); a 1.5:1 photograph is nowhere near the
-     window. Rendered, not source pixels: a 600px-wide asset is upscaled to the 657.6px column;
-   - **a repeat without evidence still prints**, recorded as `picture.repeat-kept` (block, identity,
-     first printed at), because identity is not intent and absence of a caption proves nothing;
-   - the suppression is `separator.divider` with `identity`, `block`, `height_px`, `ratio` and the
-     signal that fired (`alt`, `role` or `shape`). A deleted divider sits on **neither** side of
-     `printed + excluded = source`, its space collapses with no mark, and the scope is one item.
+   **Measured** (fixed-point measured round, 2026-11-11, four snapshots): six dividers deleted by
+   **name** — `long-read` blocks 24 and 52, `image-heavy` blocks 27, 31 and 55, all
+   `floating_linebreak_600px-1.png` at 172.1px and 3.82:1 at the A4 column (93.7px at the phone) —
+   plus `synthetic` block 21 by `alt`, and `sparse` none; **no `shape-repeat` fired anywhere**, so
+   that path is proved by tests only. Six of the previous round's twelve deletions come back: the
+   four wide screenshots (`long-read` 55 and 57 at 158.3px/4.16:1 and 160.7px/4.09:1, `image-heavy`
+   57 and 59 at 141.5px/4.65:1 and 160.7px/4.09:1) and two wide mocks (`long-read` 63,
+   `image-heavy` 64, 59.8px at 10.99:1). Page counts, against `57c4da0`: `long-read` A4 10 → 11,
+   phone 16 → 16; `image-heavy` A4 14 → 14, phone 23 → 24; `sparse` 1 and `synthetic` 5 unchanged.
+   Accounting balances on all eight records, `repeats_kept` is empty everywhere, and no page is over
+   its box at either shape. Thin pages: `long-read` A4's closing page moved one page later and got
+   fuller (126.0px/0.157 → 185.8px/0.231); `image-heavy` A4 lost its thin closing page (109.0px);
+   `image-heavy` phone **gained** one (blocks 62–64, 161.2px, share 0.272) because the returned mock
+   at block 64 no longer fits on the page before it. Every returned picture prints with
+   `pagination.picture-below-floor`, which is the record the paper already had for a short picture.
+   The A4 DOM of `long-read` and `image-heavy` is bound to the plan; their phone DOM alternates
+   between two plans under measure → place → re-measure — the same at `c02cd45`, so it is a
+   pre-existing instability of the round, not of this rule, and their phone numbers are plan-level.
 
-   **Measured** (fixed-point measured round, 2026-11-11, four snapshots): dividers deleted
-   `long-read` 5 (blocks 24, 52, 55, 57, 63), `image-heavy` 6 (blocks 27, 31, 55, 57, 59, 64),
-   `synthetic` 1 (block 21, by `alt`), `sparse` 0 — the same list at both shapes. Eight of those
-   twelve were on a page before this rule (two of them deferred, without a declared box); the other
-   four were already suppressed as repeats. Page counts: `long-read` A4 11 → 10, phone 16 → 16;
-   `image-heavy` A4 16 → 14, phone 24 → 23; `synthetic` and `sparse` unchanged at 5 and 1. No page
-   became thin or unbalanced: the thin closing page both A4 snapshots already carried moved one page
-   earlier, unchanged on `image-heavy` (block 30, 58px, share 0.072) and fuller on `long-read`
-   (blocks 61–62, 58px/0.072 → 126px/0.157). Accounting balances on all eight records,
-   `repeats_kept` is empty everywhere, and no page is over its box on the A4 snapshots, whose DOM is
-   bound to the plan. The phone DOM of `long-read` and `image-heavy`
-   alternates between two plans under measure → place → re-measure — the same at `c02cd45`, so it is
-   a pre-existing instability of the round, not of this rule; their phone numbers are plan-level.
-
-   **What the window deletes besides rules.** Four of the eight newly deleted pictures are wide
-   *screenshots*, not dividers: `long-read` blocks 55 and 57, `image-heavy` blocks 57 and 59 (4.16:1
-   at 158.3px, 4.09:1 at 160.7px, 4.65:1 at 141.5px). They qualify by the shape test, and every one
-   of them was already `pagination.picture-below-floor` — shorter than the 184.1px floor at the full
-   column width, so the paper had already recorded them as unreadable at the measure. The rule does
-   what it says; if a wide screenshot must keep printing, the evidence needs a second signal, and
-   that is the owner's decision, not this rule's.
-   - fix the `%23` collision **before** using identity as evidence at all.
-
-   Counterexamples the tests must carry: a divider-shaped image that appears once, a repeat of a
-   divider, a repeat with no evidence (printed and recorded), a photograph twice, the `image-heavy`
+   Counterexamples the tests must carry: a named divider that appears once, the same twice (both by
+   `name`, never `shape-repeat`), a 4.17:1 screenshot once (prints, noted below the floor), the same
+   screenshot twice (the second is `shape-repeat`), a 3:1 graphic at 219.2px once and repeated (both
+   print), a repeat with no shape and no name (prints, `picture.repeat-kept`), the `image-heavy`
    pair, a repeated chart with no caption, and two distinct URLs whose encoded paths previously
    collided. `backend/tests/test_composition_dividers.py` carries all of them.
 
