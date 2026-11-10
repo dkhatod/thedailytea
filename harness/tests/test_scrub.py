@@ -71,3 +71,18 @@ def test_home_path_and_email_fail(git_repo: Path) -> None:
     assert r.returncode == 1
     assert "home path" in r.stdout
     assert "email" in r.stdout
+
+def test_a_binary_artifact_is_not_prose(git_repo: Path) -> None:
+    """A tracked screenshot can contain bytes that look like an address."""
+    if (git_repo / "notes" / "dirty.md").exists():
+        subprocess.run(
+            ["git", "rm", "-q", "-f", "notes/dirty.md"],
+            cwd=git_repo,
+            check=False,
+            capture_output=True,
+        )
+    shot = git_repo / "docs" / "shot.png"
+    shot.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00" + DIRTY_FILE.encode() + b"\x00")
+    subprocess.run(["git", "add", "docs/shot.png"], cwd=git_repo, check=True, capture_output=True)
+    r = _run(git_repo, "scrub")
+    assert r.returncode == 0, r.stdout + r.stderr

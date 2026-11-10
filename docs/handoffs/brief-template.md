@@ -4,7 +4,7 @@ Replace the bracketed parts. Everything here exists because a child starts cold 
 load the repo's skills.
 
 ```text
-You are implementing [TASK ID + NAME] in /Users/dkat/Documents/cs/thedailytea.
+You are implementing [TASK ID + NAME] in the repository root.
 
 Read first: AGENTS.md, [handoff path], [the two or three docs that handoff names].
 

@@ -1313,6 +1313,10 @@ def cmd_scrub(a) -> int:
         if not path.is_file():
             continue
         try:
+            with path.open("rb") as fh:
+                head = fh.read(8000)
+            if b"\x00" in head:
+                continue  # binary artifact (a screenshot, a fixture): bytes are not prose
             text = path.read_text(errors="replace")
         except OSError:
             continue

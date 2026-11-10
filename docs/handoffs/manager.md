@@ -54,6 +54,11 @@ proof required, the required opening of its Plan (be-ambitious answers plus the 
 and the report shape. My message adds only: the task id, the frozen input to use, and the
 branch or worktree.
 
+`agent-workflow.md` is inlined in every brief: it carries the loop, the commands, the output
+rule and the six-line report, so a brief never re-explains them and an agent never splits the
+gate into six runs. Name any extra skill the task needs; the profile carries only the two used
+every time, which keeps each launch from paying for the rest.
+
 Before I hand over, I check:
 
 - the task's gate has actually passed (no foundation before T4; no T4 before T0–T3);

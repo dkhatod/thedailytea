@@ -20,6 +20,8 @@ the proof required, and the shape of the report.
 
 Two files describe the process rather than a task:
 
+- [`agent-workflow.md`](agent-workflow.md) — **inline this in every brief.** The loop, the two
+  commands, the output discipline, the ask rule, and the six-line report.
 - [`manager.md`](manager.md) — who decides what, how work is briefed and reviewed, how
   disagreement is settled, and what the owner can always ask for.
 - [`visual-review.md`](visual-review.md) — the packet a subagent must produce for any visual

@@ -1,0 +1,63 @@
+# The workflow card
+
+One page. Every brief inlines this instead of re-explaining it. It exists because the logs
+say where the tokens go: 8,082 bash calls across 14 sessions, 1,056 separate `pytest` runs,
+4,824 commands prefixed with `uv`, and 427 `sips` conversions in agent loops. The loop below
+replaces that with two commands and one habit.
+
+## The loop
+
+1. **Read the code you will change, and its callers.** `rg <symbol>` before the first edit.
+2. **Write the failing test.** Run only it. Report the assertion, not the log.
+3. **Make the smallest change that passes.** Ponytail order: does this need to exist, does the
+   platform or stdlib do it, does an existing function here do it, then write it.
+4. **Run the narrow set once more.** Red, then green, on the same command.
+5. **Run the gate once, at the end.** Not after each item, not twice.
+
+## The commands
+
+| purpose | command |
+|---|---|
+| one test file, failing fast | `uv run pytest backend/tests/test_x.py -k name -x -q --tb=line` |
+| the whole gate | `make verify-fast` |
+| docs only | `make verify-docs` |
+| find a symbol | `rg -n "symbol" path/` |
+| type check without the suite | `uv run pyrefly check path/to/file.py` |
+
+Rules for the output: `-q --tb=line -x` always. Print the failing test name and the first
+assertion. Never paste a full suite log into a report; give counts and the one line that failed.
+Do not run a command twice to "confirm" — a second identical run proves nothing the first did not.
+
+## What you never do
+
+- Never capture screenshots, convert images, or judge the look. That is the manager's gate. If a
+  claim needs pixels, say which measurement would settle it and stop.
+- Never run `harness task`, `harness recall`, `harness capture`, or `harness use`. The session
+  that opened the work owns the task file and the ledger. Name a finding; do not file it. (Same
+  rule in `AGENTS.md` under "Delegation".)
+- Never hand-edit a generated artifact (a gate page, a manifest, a caption). Generate it, or
+  report that it cannot be generated.
+- Never commit, push, or open a pull request unless the brief says so.
+- Never widen scope. A second defect is a named finding in the report, not a second commit.
+
+## Ask
+
+`ask_user_question` is yours. Ask when the brief is ambiguous, when two designs are plausible,
+when a claim cannot be proved with what you have, or when the choice shows to a reader. At most
+three at once, each with the options you considered and your recommendation first, labelled
+"(Recommended)". Then wait. If no answer comes, take the most reversible option and say which.
+
+## The report
+
+Six lines, no prose padding:
+
+```
+Claim:        one sentence, in the reader's terms
+Evidence:     [measured|tested|viewed] the command, the numbers, the file and revision
+Not proved:   what the evidence does not cover
+Scope:        what you changed, one file per line, with its responsibility
+Findings:     defects you saw and did not fix, each named with its evidence
+Blockers:     anything that stops the work, or "none"
+```
+
+A "not proved" line is a good report. A false "proved" is not.
