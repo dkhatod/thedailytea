@@ -236,9 +236,9 @@ def _rest(rows: list[dict], budget: int) -> str:
         f'<span class="bm">{row["blocks"]} blocks · {_esc(row.get("code") or "")}</span></li>'
         for row in rows
     )
+    lead = f"the paper stops at {budget} pages · {len(rows)} stories not included in this edition"
     return (
-        f'<p class="pl-contents-lead">{_esc(f"the paper stops at {budget} pages · "
-                                            f"{len(rows)} stories not included in this edition")}</p>'
+        f'<p class="pl-contents-lead">{_esc(lead)}</p>'
         f'<div class="pl-briefs"><ol>{cells}</ol></div>'
     )
 

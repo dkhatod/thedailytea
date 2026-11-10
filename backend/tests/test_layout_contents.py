@@ -180,6 +180,93 @@ def test_a_pointer_whose_story_never_printed_is_not_drawn() -> None:
     assert _pointers(plan) == []
 
 
+def test_a_pointer_that_would_name_the_page_it_prints_on_is_not_drawn() -> None:
+    """A pointer names a page the reader has not turned to yet (ADR-0045 §2).
+
+    The block stands after the story, on the story's own page. The reader can
+    see it, so the row is a lie by redundancy: it is not drawn, and the block
+    writes no cut row.
+    """
+    story = _item("A local model beats a frontier lab", words=60)
+    plan = _solve(
+        Section(
+            key="front",
+            pages=1,
+            blocks=(
+                Block(key="lead", items=(_item("Lead", words=60),), style="lead"),
+                Block(key="main", items=(story,), look="story"),
+                Block(key="inside", items=(story,), look="contents"),
+            ),
+        )
+    )
+    assert _pointers(plan) == []
+    assert plan.cuts == ()
+
+
+def test_a_pointer_names_the_next_page_of_its_own_section() -> None:
+    """A section that spans two pages can point at its own second page."""
+    story = _item("A local model beats a frontier lab", words=400)
+    plan = _solve(
+        Section(
+            key="front",
+            pages=2,
+            blocks=(
+                Block(key="lead", items=(_item("Lead", words=60),), style="lead"),
+                Block(key="inside", items=(story,), look="contents"),
+                Block(key="main", items=(story,), look="story"),
+            ),
+        )
+    )
+    entry = next(one for one in plan.placements if one.block_key == "inside")
+    assert entry.page == "A1"
+    assert entry.display.get("pointer") == "A2"
+
+
+def test_the_pointers_name_pages_in_print_order() -> None:
+    """Two targets in authored order print B1 then C1, never a descending list."""
+    late = _item("Council approves the night bus", words=60)
+    back = _item("The harbour at low tide", words=60)
+    plan = _solve(
+        Section(
+            key="front",
+            pages=1,
+            blocks=(
+                Block(key="lead", items=(_item("Lead", words=60),), style="lead"),
+                Block(key="inside", items=(late, back), look="contents"),
+            ),
+        ),
+        Section(key="late", pages=1, blocks=(Block(key="main", items=(late,), look="story"),)),
+        Section(key="back", pages=1, blocks=(Block(key="main", items=(back,), look="story"),)),
+    )
+    letters = [letter for letter, _look in _pointers(plan)]
+    assert letters == ["B1", "C1"]
+
+
+def test_a_dropped_pointer_does_not_move_a_story() -> None:
+    """The same-page drop leaves every story's page, block and row alone.
+
+    This is the invariant `refresh` compares (`contents.story_rows`): a pointer
+    may never cost a story its place, and the rows it reserved stay spare.
+    """
+    story = _item("A local model beats a frontier lab", words=60)
+    lead = _item("Lead", words=60)
+
+    def rows(*blocks: Block) -> list[tuple[str, int]]:
+        plan = _solve(Section(key="front", pages=1, blocks=blocks))
+        return [(one.page, one.row) for one in plan.placements if one.block_key == "main"]
+
+    pointed = rows(
+        Block(key="lead", items=(lead,), style="lead"),
+        Block(key="main", items=(story,), look="story"),
+        Block(key="inside", items=(story,), look="contents"),
+    )
+    absent = rows(
+        Block(key="lead", items=(lead,), style="lead"),
+        Block(key="main", items=(story,), look="story"),
+    )
+    assert pointed == absent
+
+
 def test_a_contents_line_is_measured_as_a_headline_only() -> None:
     """Two headline lines at most, whatever the story's body is (contract §3.5)."""
     story = _item("x", words=400)

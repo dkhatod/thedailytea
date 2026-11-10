@@ -135,6 +135,12 @@ def _number_parts(
         target = first_full_page.get(placement.item_version_id)
         if target is None:
             continue
+        # A pointer names a page the reader has not turned to yet (ADR-0045
+        # §2). The reader can see its own page, so naming it is a lie by
+        # redundancy; the brief path above refuses the same case with the same
+        # equality test. The block keeps its reserved rows.
+        if target == placement.page:
+            continue
         contents.append(replace(placement, display={**placement.display, "pointer": target}))
     return tuple(contents)
 
