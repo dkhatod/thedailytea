@@ -112,6 +112,11 @@ PAGE_CSS = """
   border-top:1px solid #C9C4B4;padding:calc(var(--margin)*.16) 0}
 .pl-contents .n{color:#5A1F22;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
 .pl-contents .t{font-size:15px;line-height:1.25}
+.pl-contents .k{display:inline-block;margin-left:8px;padding:1px 5px;vertical-align:2px;
+  font:700 8.5px 'Helvetica Neue',Arial;letter-spacing:.12em;text-transform:uppercase;
+  color:#F6F3EC;background:#5A1F22}
+.pl-held{margin:12px var(--margin) 0;font:400 10px/1.45 'Helvetica Neue',Arial;
+  color:#6F6A56;max-width:62ch}
 .pl-contents .d{margin:3px 0 0;font-size:10px;line-height:1.35;color:#6F6A56;max-width:62ch}
 .pl-contents .m{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#6F6A56;
   white-space:nowrap;text-align:right}
@@ -139,10 +144,14 @@ PAGE_CSS = """
 """
 
 
-def _contents(rows: list[dict], start: int, total: int, *, decks: bool = True) -> str:
+def _contents(
+    rows: list[dict], start: int, total: int, *, decks: bool = True, held: list | None = None
+) -> str:
+    """The edition's shape, not a menu: what is inside, which story leads, what was held."""
     items = "".join(
         f'<li><span class="n">{start + offset:02d}</span>'
         f'<span><span class="t">{_esc(row["title"])}</span>'
+        + ('<span class="k">leads</span>' if row.get("lead") else "")
         + (
             f'<p class="d">{_esc(row["deck"])}</p>'
             if decks and str(row.get("deck") or "").strip()
@@ -158,7 +167,15 @@ def _contents(rows: list[dict], start: int, total: int, *, decks: bool = True) -
         else f"stories {start} to {start + len(rows) - 1} of {total}"
     )
     lead = f'<p class="pl-contents-lead">{_esc(label)}</p>'
-    return f'{lead}<div class="pl-contents"><ol>{items}</ol></div>'
+    holds = ""
+    if held:
+        names = ", ".join(_held_title(row) for row in held)
+        codes = ", ".join(sorted({str(row.get("code") or "") for row in held}))
+        holds = (
+            f'<p class="pl-held">held for the next edition · {len(held)} '
+            f'{"story" if len(held) == 1 else "stories"} · {names} · {_esc(codes)}</p>'
+        )
+    return f'{lead}<div class="pl-contents"><ol>{items}</ol></div>{holds}'
 
 
 def _reference(
@@ -312,6 +329,7 @@ def render_page(
                     # A phone sheet carries a number and a title; a deck line would be a
                     # word per line and would cost a second contents page.
                     decks=fmt.measure >= 420,
+                    held=spec.params.get("held") or [],
                 )
                 fired.append(spec.reason or {})
         return inner, fired, printed, pictures
@@ -353,7 +371,7 @@ def render(edition: Edition, items: dict[str, Item], fmt: Format) -> str:
             total = len(blocks_of(items[page.item_id]))
             page.note = _note(printed, total)
         elif page.page == "contents":
-            page.note = "contents · every story, with its page"
+            page.note = "contents · every story, with its page · the lead marked, the holds named"
         label = _title(items[page.item_id]) if page.item_id else page.page
         inner = (
             f'<div class="pl-run"><span>Spread</span><span>{_esc(page.page)}</span>'

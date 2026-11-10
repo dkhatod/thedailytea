@@ -437,7 +437,11 @@ def paginate(
 def _contents_pages(
     intent: Intent, items: dict[str, Item], pages: list[PagePlan], rows: int
 ) -> list[PagePlan]:
-    """A contents page lists every story. More stories means more contents pages."""
+    """A contents page lists every story. More stories means more contents pages.
+
+    The page also carries the edition's shape, because a list of titles is a menu: which
+    story leads, and which stories the paper held instead of printing.
+    """
     starts = {page.item_id: page.folio for page in reversed(pages) if page.item_id}
     entries = [
         {
@@ -446,8 +450,13 @@ def _contents_pages(
             "deck": _deck(items[item_id]),
             "blocks": len(blocks_of(items[item_id])),
             "pictures": len(_images(items[item_id])),
+            "lead": item_id == intent.opening,
         }
         for item_id in intent.order
+    ]
+    held = [
+        {"title": _title(items[item_id]), "code": code, "url": items[item_id].url}
+        for item_id, code in intent.pointered.items()
     ]
     if not entries:
         return []
@@ -470,6 +479,10 @@ def _contents_pages(
                             "stories": len(entries),
                             "blocks": sum(entry["blocks"] for entry in entries),
                             "pictures": sum(entry["pictures"] for entry in entries),
+                            "lead": starts.get(intent.opening, ""),
+                            # Only the last contents page names the holds, so the reader is
+                            # told once, after the whole list.
+                            "held": held if offset + len(chunk) >= len(entries) else [],
                         },
                         {
                             "kind": "page",
@@ -478,6 +491,8 @@ def _contents_pages(
                                 "from": offset + 1,
                                 "to": offset + len(chunk),
                                 "total": len(entries),
+                                "leads": intent.opening,
+                                "held": len(held),
                             },
                         },
                     )
