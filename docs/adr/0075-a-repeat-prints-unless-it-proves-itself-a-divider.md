@@ -1,6 +1,8 @@
 # ADR-0075: A repeat prints, unless that occurrence proves itself a divider
 
-- **Status:** proposed
+- **Status:** proposed; **amended 2026-11-11 by
+  [amendment 1](0075-amendment-01-a-divider-is-deleted-wherever-it-appears.md)** — a divider is
+  deleted wherever it appears, not only after a first print
 - **Date:** 2026-11-11
 - **Deciders:** owner (policy), agent (implementation)
 - **Related:** ADR-0074 item 6 (superseded in part by this ADR), `docs/studies/slice-state.md` §4.1
@@ -78,3 +80,4 @@ occurrence**. Concretely:
 shape means no suppression, a 12:1 strip is suppressed, a 900×300 banner is not, an explicit
 divider `alt` is evidence on its own, and a kept repeat is counted on the printed side.
 `test_composition_slice.py` proves the count reaches the build report and does not block.
+
