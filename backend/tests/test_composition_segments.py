@@ -274,3 +274,56 @@ def test_the_closing_vocabulary_matches_the_prototype_it_replaces():
     )
     unmatched = [phrase for phrase in chrome if not CLOSING_MARKER.search(phrase)]
     assert unmatched == [], f"the prototype knows phrases the closing rule does not: {unmatched}"
+
+
+# 6. A short source block, and what it is (owner's Q18, amended by Q21) --------------
+#
+# `long-read` block 3 is the text `I.` — a stray numeral between the disclosure and the drop-cap
+# opening. Q18's rule (`<12 chars` and no sentence-ending punctuation) names the class and keeps
+# printing it, but it does not catch `I.`, because `I.` ends in a period. Q21: one predicate in
+# the module that already says what kind of block this is, three verdicts plus "uncertain", and
+# source element evidence wins over text shape. Nothing prints differently, nothing is refused.
+
+def test_the_short_block_classifier_separates_a_mark_from_a_sentence_and_a_fragment():
+    from app.composition.intent.segments import short_block_kind
+
+    assert short_block_kind("paragraph", "I.") == "marker", "a roman numeral is a section mark"
+    assert short_block_kind("paragraph", "II.") == "marker", "and so is the next one"
+    assert short_block_kind("paragraph", "Go.") == "sentence", "a short sentence is a sentence"
+    assert short_block_kind("paragraph", "Following") == "fragment", "a bare word is a fragment"
+    assert short_block_kind("heading", "Go.") == "marker", (
+        "source element evidence wins over text shape: a heading is a mark"
+    )
+    assert short_block_kind("paragraph", "A whole sentence of ordinary length.") is None, (
+        "a block that is not short is not this question"
+    )
+    assert short_block_kind("list", "I.") == "uncertain", (
+        "the rules say nothing about a short list row, and saying so is the answer"
+    )
+
+
+def test_a_mark_prints_where_it_printed_and_changes_nothing():
+    body = [
+        {"kind": "paragraph", "text": "A disclosure line, printed as a note on the front page."},
+        {"kind": "paragraph", "text": "I."},
+        {"kind": "paragraph", "text": "A year ago, when the first controls arrived, the pattern held."},
+        {"kind": "paragraph", "text": "II."},
+        {"kind": "paragraph", "text": "The second part of the piece, in the same words."},
+    ]
+    payload = material()
+    payload["items"] = [item("item-00", "A piece with two marks", body)]
+    contract = build_intent(payload)
+    marks = [(row.block, row.kind, row.text, row.source_element) for row in contract.short_blocks]
+    assert marks == [(1, "marker", "I.", "paragraph"), (3, "marker", "II.", "paragraph")]
+    plan = surface_plan(contract)
+    drawn = [
+        (row["block"], row["kind"])
+        for region in plan["pages"][0]["regions"]
+        for row in region["blocks"]["body"]
+    ]
+    assert [block for block, _kind in drawn] == [0, 1, 2, 3, 4], (
+        "each mark keeps its text and its position: nothing is merged, dropped or reflowed"
+    )
+    assert not [f for f in contract.findings if "fragment" in f.code], (
+        "classification is not a refusal: a fragment is named on the record, never thrown"
+    )

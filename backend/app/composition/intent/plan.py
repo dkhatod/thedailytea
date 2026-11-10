@@ -554,6 +554,8 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         "structure": {name: device.as_dict() for name, device in contract.structure.items()},
         "constraints": [rule.as_dict() for rule in contract.constraints],
         "held": [row.as_dict() for row in contract.held],
+        # Every short source block and what the classifier made of it. Nothing draws differently.
+        "short_blocks": [row.as_dict() for row in contract.short_blocks],
         "held_omitted": [
             row.params.get("rows", [])
             for row in contract.findings

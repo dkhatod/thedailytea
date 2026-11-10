@@ -65,6 +65,94 @@ def is_substantive(block: Mapping[str, Any]) -> bool:
     """Does this block carry a reader's words? A picture, a rule or a credit does not."""
     return str(block.get("kind") or "") in SUBSTANTIVE_KINDS
 
+
+#: A short source block: at most this many characters. The owner's Q18 set the line at "fewer
+#: than 12", which is this number; Q21 kept it and split the verdict three ways.
+SHORT_BLOCK_MAX_CHARS: Final[int] = 12
+
+#: What ends a sentence. A short block that ends with one of these and is not a numeral is a
+#: sentence, however short: `Go.` is a sentence.
+SENTENCE_END: Final[str] = ".!?…"
+
+#: A numeral standing alone as a mark: `I.`, `II.`, `IV.`. The source writes a section break as
+#: a paragraph of its own, so text shape alone cannot tell it from a one-letter sentence; this is
+#: exactly the case Q18's rule missed, because `I.` ends in a period.
+MARK_NUMERAL: Final[re.Pattern[str]] = re.compile(r"^[IVXLCDM]{1,7}\.$")
+
+#: The verdicts. `uncertain` is a verdict, not a failure: a short block the rules cannot place is
+#: reported as such rather than guessed into one of the others.
+SHORT_BLOCK_KINDS: Final[tuple[str, ...]] = ("marker", "sentence", "fragment", "uncertain")
+
+
+@dataclass(frozen=True)
+class ShortBlock:
+    """One short source block, and what the classifier made of it. An observation, not a rule.
+
+    Nothing refuses on this row and nothing changes on the page: it exists so a count of `I.`-like
+    blocks is visible, and so a presentation decision can be taken later on evidence.
+    """
+
+    block: int
+    kind: str
+    text: str
+    source_element: str
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "block": self.block,
+            "kind": self.kind,
+            "text": self.text,
+            "source_element": self.source_element,
+        }
+
+
+def short_blocks(body: Sequence[Mapping[str, Any]]) -> tuple[ShortBlock, ...]:
+    """Every short block in a body, with its verdict and the source element it came from."""
+    found: list[ShortBlock] = []
+    for index, block in enumerate(body):
+        source_element = str(block.get("kind") or "unknown")
+        verdict = short_block_kind(source_element, block.get("text"))
+        if verdict is None:
+            continue
+        found.append(
+            ShortBlock(
+                block=index,
+                kind=verdict,
+                text=str(block.get("text") or "").strip(),
+                source_element=source_element,
+            )
+        )
+    return tuple(found)
+
+
+def short_block_kind(kind: str, text: str | None) -> str | None:
+    """What a short source block is: `marker`, `sentence`, `fragment`, `uncertain` — or None.
+
+    An **observation**, not a rule about what prints: `long-read` block 3 is the text `I.`, and a
+    reader meets a stray numeral between the disclosure and the drop-cap opening. Q18 decided to
+    keep printing it and name the class. Q21 amended the name: the old rule (`<12 chars` and no
+    sentence-ending punctuation) did not catch `I.`, because `I.` ends in a period.
+
+    **Source element evidence wins over text shape**: a heading is a marker whatever its
+    characters are. Nothing here changes what prints, and nothing is refused.
+    """
+    body = (text or "").strip()
+    if not body or len(body) >= SHORT_BLOCK_MAX_CHARS:
+        return None
+    if kind == "heading":
+        # Source element evidence wins over text shape: a short heading is a mark, whatever
+        # punctuation it carries, and a story title is never a fragment of one.
+        return "marker"
+    if kind != "paragraph":
+        # A short list row, quote or unknown kind: the rules say nothing about it, and saying so
+        # is the answer. `is_substantive` settles whether it counts as words; this does not.
+        return "uncertain"
+    if MARK_NUMERAL.fullmatch(body):
+        return "marker"
+    if body[-1] in SENTENCE_END:
+        return "sentence"
+    return "fragment"
+
 #: A piece of material that has no title of its own prints under a label, not the lead's
 #: title. A label names the material ("closing matter"), the way `ledger.REPEAT_LABEL` names
 #: a repeat; it never claims to be the source's words. One home, because the page head, the

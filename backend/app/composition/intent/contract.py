@@ -35,9 +35,11 @@ from app.composition.intent.segments import (
     Exclusion,
     Segment,
     Segmentation,
+    ShortBlock,
     is_substantive,
     own_title,
     segment,
+    short_blocks,
 )
 from app.composition.intent.terms import Finding, Reason
 
@@ -262,6 +264,9 @@ class Contract:
     segmentation: Segmentation = field(default_factory=lambda: Segmentation(()))
     exclusions: tuple[Exclusion, ...] = ()
     accounting: Mapping[str, Mapping[str, int]] = field(default_factory=dict)
+    #: Short blocks and what the classifier made of them (`segments.short_block_kind`). An
+    #: observation: nothing refuses on it and nothing changes on the page.
+    short_blocks: tuple[ShortBlock, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -271,6 +276,7 @@ class Contract:
             "devices": {name: device.as_dict() for name, device in self.devices.items()},
             "structure": {name: device.as_dict() for name, device in self.structure.items()},
             "held": [row.as_dict() for row in self.held],
+            "short_blocks": [row.as_dict() for row in self.short_blocks],
             "constraints": [rule.as_dict() for rule in self.constraints],
             "segments": self.segmentation.as_dict(),
             "exclusions": [row.as_dict() for row in self.exclusions],
@@ -1145,6 +1151,7 @@ def build_intent(
         findings=(*page_findings, *mixed, *repeated_opener, *repeated_deck, *closing, *unbalanced),
         segmentation=found,
         exclusions=exclusions,
+        short_blocks=short_blocks(body),
         accounting=found.accounting(
             index for page in pages for span in page.ranges for index in range(span.start, span.end)
         ),

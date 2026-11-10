@@ -1045,6 +1045,9 @@ def slice_report(
         "snapshot": snapshot,
         "plans_path": plans_path,
         "ledger": _counts(contract, ledger, plans["a4"], material),
+        # Named, not refused: a short block is source text and prints. The count is here so a
+        # presentation decision can be taken later on evidence (owner's Q18, amended by Q21).
+        "short_blocks": [row.as_dict() for row in contract.short_blocks],
         "pagination": pagination_report,
         "dom": dom,
         "findings": findings,
