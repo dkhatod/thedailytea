@@ -66,6 +66,46 @@ def front(contract):
     return next(page for page in contract.pages if page.number == 1)
 
 
+def decked(body: list[dict], deck: str) -> dict:
+    payload = material(body)
+    payload["items"][0]["deck"] = deck
+    return payload
+
+
+def test_a_deck_the_front_already_prints_as_a_note_prints_once():
+    """`image-heavy` printed one sentence twice on its front: as the deck and as note[0].
+
+    The sentence is a disclosure, so it is a credit line, not a subtitle. The note keeps its
+    place in the reading flow and the deck gives way, once, with the collapse recorded.
+    """
+    from app.composition.intent import surface_plan
+
+    payload = decked(story_body(), DISCLOSURE)
+    contract = build_intent(payload)
+    finding = next(f for f in contract.findings if f.code == "deck.repeated-in-note")
+    assert finding.params["page"] == 1
+    assert finding.params["block"] == 1, "the row that already prints it"
+    region = surface_plan(contract)["pages"][0]["regions"][0]
+    printed = [region["blocks"]["deck"]] + [
+        row.get("text") or "" for row in region["blocks"]["body"]
+    ]
+    assert sum(1 for text in printed if text.strip() == DISCLOSURE) == 1, (
+        "the sentence appears once in the front page's printed material"
+    )
+    assert region["blocks"]["deck"] == "", "the credit line prints as a note, not as a subtitle"
+    assert any(row.get("note") for row in region["blocks"]["body"] if row["block"] == 1)
+
+
+def test_a_deck_the_body_does_not_print_still_prints():
+    from app.composition.intent import surface_plan
+
+    payload = decked(story_body(), "A deck that says what the piece is about, in one line.")
+    contract = build_intent(payload)
+    assert not [f for f in contract.findings if f.code == "deck.repeated-in-note"]
+    region = surface_plan(contract)["pages"][0]["regions"][0]
+    assert region["blocks"]["deck"].startswith("A deck that says")
+
+
 def test_the_front_page_fills_its_content_box_when_material_remains():
     contract = build_intent(material(story_body()))
     page = front(contract)

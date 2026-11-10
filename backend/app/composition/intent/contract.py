@@ -288,6 +288,22 @@ def _paragraphs(body: Sequence[Mapping[str, Any]]) -> list[int]:
     ]
 
 
+#: A deck can be a sentence the body already prints. `image-heavy`'s deck is a promo run that
+#: also sits as the front page's first paragraph, so the same words printed twice on one page:
+#: once as the story's subtitle and once as a credit line. It is a credit line, not a deck; the
+#: note prints and the deck does not, which is the collapse `deck.repeated-in-note` records.
+DECK_KINDS: Final[tuple[str, ...]] = ("paragraph", "heading")
+
+
+def prints_the_deck(deck: str, kind: Any, text: Any) -> bool:
+    """Does this body row print the deck's sentence, word for word?"""
+    if str(kind or "") not in DECK_KINDS:
+        return False
+    wanted = " ".join(str(deck or "").split()).casefold()
+    printed = " ".join(str(text or "").split()).casefold()
+    return bool(wanted) and printed == wanted
+
+
 def _pictures(body: Sequence[Mapping[str, Any]]) -> list[str]:
     return [
         str(block["url"]) for block in body if block.get("kind") == "image" and block.get("url")
@@ -829,6 +845,38 @@ def build_intent(
         for page in pages
         if len(page.identity) > 1
     ]
+    # The front page's deck against its own rows: a sentence the page already prints as a note
+    # is not printed twice. The note keeps its place in the reading flow; the deck, which is a
+    # label the page would borrow for the story, is what gives way.
+    repeated_deck = [
+        Finding(
+            "deck.repeated-in-note",
+            {
+                "page": page.number,
+                "block": block,
+                "chars": len(str(envelope.get("deck") or "")),
+                "why": "the page already prints this sentence as a note; a credit is not a deck",
+            },
+        )
+        for page in pages
+        if page.role == "front"
+        for block in [
+            next(
+                (
+                    index
+                    for span in page.ranges
+                    for index in range(span.start, span.end)
+                    if prints_the_deck(
+                        str(envelope.get("deck") or ""),
+                        body[index].get("kind"),
+                        body[index].get("text"),
+                    )
+                ),
+                None,
+            )
+        ]
+        if block is not None
+    ]
     placed = frozenset(name for page in fitted for name, _px in page.repeats)
     devices: dict[str, Device] = {
         "figure": _as_placed(figure, placed, "figure"),
@@ -973,7 +1021,7 @@ def build_intent(
             index: item.height
             for index, item in enumerate(page_items(body, page_box, heights, shapes_for_item))
         },
-        findings=(*page_findings, *mixed, *closing, *unbalanced),
+        findings=(*page_findings, *mixed, *repeated_deck, *closing, *unbalanced),
         segmentation=found,
         exclusions=exclusions,
         accounting=found.accounting(

@@ -18,6 +18,7 @@ from app.composition.intent.contract import (
     Page,
     Sentence,
     build_intent,
+    prints_the_deck,
 )
 from app.composition.intent.geometry import box as page_box
 from app.composition.intent.pagination import is_stub
@@ -214,6 +215,14 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
         ):
             row["section_opener"] = own_title(owner)
 
+    # A deck the page already prints as a note is not printed twice. The note keeps its place
+    # in the reading flow; the deck gives way, and the contract records the collapse
+    # (`deck.repeated-in-note`). One rule for "these are the same sentence":
+    # `contract.prints_the_deck`.
+    deck = str(envelope.get("deck") or "")
+    if any(prints_the_deck(deck, row["kind"], row.get("text")) for row in body_rows):
+        deck = ""
+
     regions: list[dict[str, Any]] = [
         {
             "role": "lead" if page.role == "front" else "continuation",
@@ -222,7 +231,7 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
                 "title": _own_headline(page.segment),
                 "label": LABELS.get(str(page.segment.kind)) if page.segment else None,
                 "kind": str(page.segment.kind) if page.segment else None,
-                "deck": str(envelope.get("deck") or ""),
+                "deck": deck,
                 "byline": str(envelope.get("byline") or ""),
                 "source": str(envelope.get("source") or ""),
                 "body": body_rows,
