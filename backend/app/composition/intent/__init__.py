@@ -50,8 +50,24 @@ from app.composition.intent.ledger import (
 )
 from app.composition.intent.plan import surface_plan
 from app.composition.intent.report import slice_report, surface_revision
+from app.composition.intent.segments import (
+    KIND_CLOSING,
+    KIND_LEDE,
+    KIND_OTHER,
+    KIND_SECTION,
+    KIND_SPONSOR,
+    Exclusion,
+    Segment,
+    Segmentation,
+    segment,
+)
 
 __all__ = [
+    "KIND_CLOSING",
+    "KIND_LEDE",
+    "KIND_OTHER",
+    "KIND_SECTION",
+    "KIND_SPONSOR",
     "MIN_PAGE_BLOCKS",
     "REPEAT_LABEL",
     "BlockRange",
@@ -60,6 +76,7 @@ __all__ = [
     "ContractError",
     "Device",
     "Emission",
+    "Exclusion",
     "Figure",
     "Finding",
     "Held",
@@ -70,6 +87,8 @@ __all__ = [
     "Passage",
     "Reason",
     "Repeat",
+    "Segment",
+    "Segmentation",
     "Sentence",
     "Unresolved",
     "asset_identity",
@@ -78,6 +97,7 @@ __all__ = [
     "dom_check",
     "emission_ledger",
     "reconcile",
+    "segment",
     "slice_report",
     "surface_plan",
     "surface_revision",

@@ -24,9 +24,39 @@ from typing import Any
 from app.composition.intent.contract import Contract, build_intent, check_contract
 from app.composition.intent.ledger import Ledger, dom_check, emission_ledger, reconcile
 from app.composition.intent.plan import surface_plan
-from app.composition.intent.terms import Finding
+from app.composition.intent.terms import Finding, asset_identity
 
 SURFACE_FILES: tuple[str, ...] = ("index.html", "slice.css", "slice.js")
+
+
+def image_shapes_from_dom(
+    material: Mapping[str, Any], drawn: Mapping[str, Any]
+) -> dict[int, tuple[int, int]]:
+    """Natural picture sizes from a DOM snapshot, keyed by source block.
+
+    Keyed by asset identity, not position: a page that reorders pictures must not move a size
+    onto the wrong block. Only pictures the browser actually loaded (w, h > 0) count — an
+    unmeasured picture is no evidence, and the divider rule must deduce nothing from it.
+    """
+    sizes: dict[str, tuple[int, int]] = {}
+    for page in drawn.get("pages") or ():
+        for picture in page.get("pictures") or ():
+            width, height = picture.get("w"), picture.get("h")
+            src = picture.get("src") or ""
+            if width and height and src:
+                sizes.setdefault(src, (int(width), int(height)))
+    shapes: dict[int, tuple[int, int]] = {}
+    for envelope in material.get("items") or ():
+        for index, block in enumerate(envelope.get("body") or ()):
+            url = str(block.get("url") or "") if block.get("kind") == "image" else ""
+            if not url:
+                continue
+            identity = asset_identity(url)
+            for src, size in sizes.items():
+                if asset_identity(src) == identity:
+                    shapes[index] = size
+                    break
+    return shapes
 
 
 def diagnose_overflow(
@@ -173,6 +203,13 @@ def _counts(
         "pictures_drawn": [row.get("occurrence") for row in rows if row["kind"] == "image"],
         "repeats": [repeat.device for repeat in ledger.repeats],
         "omissions": [row.item for row in ledger.omissions],
+        "excluded_blocks": len(ledger.excluded),
+        "accounting": {kind: dict(row) for kind, row in contract.accounting.items()},
+        "boundaries": [
+            {"kind": row.kind, "start": row.start, "end": row.end, "code": row.evidence.code}
+            for row in contract.segmentation.segments
+        ],
+        "unresolved_boundaries": [gap.as_dict() for gap in contract.segmentation.gaps],
         "unsupported": [row.kind for row in ledger.unresolved],
         "figure": contract.devices["figure"].reason.as_dict(),
         "devices": {
@@ -192,6 +229,7 @@ def slice_report(
     surface_dir: Path,
     shapes: tuple[str, ...] = ("a4", "phone"),
     heights: Mapping[str, Mapping[int, float]] | None = None,
+    image_shapes: Mapping[int, tuple[int, int]] | None = None,
     reconcile_dom: bool = True,
     write: bool = True,
 ) -> dict[str, Any]:
@@ -202,7 +240,12 @@ def slice_report(
     """
     measured = heights or {}
     contracts = {
-        shape: build_intent(material, shape=shape, heights=measured.get(shape) or None)
+        shape: build_intent(
+            material,
+            shape=shape,
+            heights=measured.get(shape) or None,
+            image_shapes=image_shapes,
+        )
         for shape in shapes
     }
     contract = contracts["a4"]

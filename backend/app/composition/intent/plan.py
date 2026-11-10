@@ -28,6 +28,35 @@ RENDERER: Final[dict[str, Any]] = {
     "label": "intermediate renderer: harness-local/paper-surface, not the reader",
 }
 
+#: A kind of material that has no title of its own gets a label, not the lead's title.
+#: A label names the material ("closing matter"), the way `REPEAT_LABEL` names a repeat;
+#: it never claims to be the source's words.
+LABELS: Final[dict[str, str]] = {
+    "closing": "closing matter",
+    "other": "another item",
+    "sponsor": "sponsor copy",
+}
+
+
+def _own_title(segment: Any) -> str:
+    """The title a piece of material prints under: its own, or an explicit label.
+
+    The lead's title is never borrowed by another piece: that is how promo copy came to
+    look like part of the story it followed.
+    """
+    if segment is None:
+        return ""
+    return str(segment.title or LABELS.get(str(segment.kind), ""))
+
+
+def _own_headline(segment: Any) -> str:
+    """The story head for a page: only the material's own words, never a label.
+
+    A label is page furniture, not a headline: closing matter prints with its running
+    head naming what it is, and with no story title above it to borrow.
+    """
+    return "" if segment is None else str(segment.title or "")
+
 
 def _page_label(shape: str, number: int) -> str:
     """A4 paper names its pages A1..; the phone names screens S1.. — no scrolling implied."""
@@ -57,10 +86,16 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
         [i["id"] for i in contract.source["items"]].index(contract.lead.item)
     ]["body"]
     drawn: list[dict[str, Any]] = []
+    drawn_indices = _drawn_indices(page)
+    # An excluded picture never draws and never takes an occurrence number: the ledger
+    # counts the pictures that print, and a number spent on paid placement is a lie.
+    excluded = {index for row in contract.exclusions for index in range(row.start, row.end)}
     occurrence = 0
     for index, block in enumerate(body):
+        if index in excluded:
+            continue
         if block.get("kind") == "image" and block.get("url"):
-            if index in _drawn_indices(page):
+            if index in drawn_indices:
                 drawn.append(
                     {
                         "kind": "image",
@@ -71,7 +106,7 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
                     }
                 )
             occurrence += 1
-        elif index in _drawn_indices(page):
+        elif index in drawn_indices:
             kind = str(block.get("kind") or "")
             if kind in ("paragraph", "heading", "quote") and block.get("text"):
                 drawn.append({"kind": kind, "text": block["text"], "block": index})
@@ -129,7 +164,9 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
             "role": "lead" if page.role == "front" else "continuation",
             "span": shape["span"],
             "blocks": {
-                "title": str(envelope.get("title") or ""),
+                "title": _own_headline(page.segment),
+                "label": LABELS.get(str(page.segment.kind)) if page.segment else None,
+                "kind": str(page.segment.kind) if page.segment else None,
                 "deck": str(envelope.get("deck") or ""),
                 "byline": str(envelope.get("byline") or ""),
                 "source": str(envelope.get("source") or ""),
@@ -183,7 +220,15 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             "overflow_px": round(page.overflow_px, 1),
             "fits": page.fits,
             "shrunk": [list(row) for row in page.shrunk],
-            "running_title": str(envelope.get("title") or ""),
+            # A page prints under its own piece's title, never another story's: the
+            # material's title when it has one, an explicit label when it has none.
+            "running_title": _own_title(page.segment),
+            "segment": page.segment.as_dict() if page.segment else None,
+            "unresolved": [
+                gap.as_dict()
+                for gap in contract.segmentation.gaps
+                if any(span.start <= gap.at < span.end for span in page.ranges)
+            ],
         }
         if page.role == "close":
             content_pages = [p for p in contract.pages if p.role != "close"]
@@ -192,6 +237,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
                 "blocks": sum(span.end - span.start for p in content_pages for span in p.ranges),
                 "pictures": sum(len(p.pictures) for p in content_pages),
                 "held": len(contract.held),
+                "excluded": [excluded.as_dict() for excluded in contract.exclusions],
             }
             row["archive"] = [
                 {"label": "earlier editions", "detail": "kept, not reprinted here"},
@@ -237,6 +283,11 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         "structure": {name: device.as_dict() for name, device in contract.structure.items()},
         "constraints": [rule.as_dict() for rule in contract.constraints],
         "held": [row.as_dict() for row in contract.held],
+        # The seams this plan could establish, the ones it could not, and what it left out.
+        "segments": [row.as_dict() for row in contract.segmentation.segments],
+        "unresolved": [gap.as_dict() for gap in contract.segmentation.gaps],
+        "exclusions": [row.as_dict() for row in contract.exclusions],
+        "accounting": {kind: dict(row) for kind, row in contract.accounting.items()},
         "geometry": chosen_box.as_dict(),
         "pagination": {
             "method": "capacity + reading boundary",

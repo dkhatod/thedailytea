@@ -382,3 +382,81 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
 def heights_from(items: Mapping[int, float]) -> dict[int, float]:
     """A tiny adapter so a measurement file can be fed straight in."""
     return {int(block): float(height) for block, height in items.items()}
+
+
+def _groups(
+    blocks: Sequence[int], owner: Mapping[int, tuple[str, str, str | None]]
+) -> list[list[int]]:
+    """Consecutive runs of blocks that belong to the same story."""
+    groups: list[list[int]] = []
+    for block in blocks:
+        if groups and owner[block][0] == owner[groups[-1][0]][0]:
+            groups[-1].append(block)
+        else:
+            groups.append([block])
+    return groups
+
+
+def split_at_boundaries(
+    pages: Sequence[Fitted],
+    *,
+    owner: Mapping[int, tuple[str, str, str | None]],
+    heights: Mapping[int, float],
+    box: PageBox,
+) -> tuple[Fitted, ...]:
+    """A page holds one piece of material: a boundary inside a page starts a new page.
+
+    `owner` maps a block to the story it belongs to: `(story key, kind, title)`. A page whose
+    blocks belong to one owner keeps its own break reason. A page that straddles a
+    boundary is cut at the boundary: the second piece moves to a page of its own with
+    `break.segment-start` naming the material, so a page cannot print one story under
+    another story's head.
+
+    Cutting a page only ever shortens it, so a split cannot push a page over its box.
+    Numbers are reassigned in reading order, and each page's use and capacity follow
+    its new position (the front page has less room than a continuation).
+    """
+    limits = {block: max_px for page in pages for block, _factor, max_px in page.shrunk}
+
+    def height_of(block: int) -> float:
+        return limits.get(block, heights[block])
+
+    rows: list[tuple[tuple[int, ...], Reason, tuple[tuple[int, float, float], ...]]] = []
+    for page in pages:
+        groups = _groups(page.blocks, owner)
+        if len(groups) == 1:
+            rows.append((page.blocks, page.reason, page.shrunk))
+            continue
+        for position, group in enumerate(groups):
+            blocks = tuple(group)
+            kept = tuple(row for row in page.shrunk if row[0] in set(group))
+            if position == 0:
+                rows.append((blocks, page.reason, kept))
+                continue
+            _story, kind, title = owner[group[0]]
+            rows.append(
+                (
+                    blocks,
+                    Reason(
+                        "break",
+                        "break.segment-start",
+                        {"at": group[0], "kind": kind, "title": title},
+                    ),
+                    kept,
+                )
+            )
+
+    out: list[Fitted] = []
+    for number, (blocks, reason, shrunk) in enumerate(rows, start=1):
+        used = sum(height_of(block) for block in blocks)
+        out.append(
+            Fitted(
+                number=number,
+                blocks=blocks,
+                used_px=used,
+                overflow_px=max(0.0, used - box.capacity(number)),
+                reason=reason,
+                shrunk=shrunk,
+            )
+        )
+    return tuple(out)

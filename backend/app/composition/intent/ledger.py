@@ -29,14 +29,12 @@ separately by the DOM probe and labelled as its own claim.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
-from urllib.parse import unquote
 
 from app.composition.intent.contract import Contract, Figure, Sentence
-from app.composition.intent.terms import Finding, Reason
+from app.composition.intent.terms import Finding, Reason, asset_identity
 
 # Kinds with a defined rendering and accounting policy. Anything else is unresolved.
 PROSE_KINDS: Final[frozenset[str]] = frozenset({"paragraph", "heading", "quote"})
@@ -45,15 +43,11 @@ SUPPORTED_KINDS: Final[frozenset[str]] = PROSE_KINDS | {"image", "list"}
 # The one wording a repeat must carry. A repeat without its label is a substitute.
 REPEAT_LABEL: Final[str] = "repeated from the text"
 
+
 # One normalisation rule for asset identity: the same asset behind a resize prefix or a
 # size token counts as one identity. Decode percent-encoding, drop query and fragment,
 # keep the last path segment, lower-case it, and strip resize tokens
 # (`w_1456`, `h_900`, `c_limit`, `-1100x100-`). Anything else must match exactly.
-RESIZE_TOKEN: Final[re.Pattern[str]] = re.compile(
-    r"(?:^|[-_/])(?:w_\d+|h_\d+|c_[a-z]+|\d{2,5}x\d{2,5})(?=[-_/.]|$)"
-)
-
-
 @dataclass(frozen=True)
 class Emission:
     """One thing the renderer must draw, identified by where it came from."""
@@ -129,6 +123,7 @@ class Ledger:
     repeats: tuple[Repeat, ...]
     omissions: tuple[Omission, ...]
     unresolved: tuple[Unresolved, ...] = ()
+    excluded: tuple[Emission, ...] = ()
 
     @property
     def pictures(self) -> tuple[Emission, ...]:
@@ -143,15 +138,8 @@ class Ledger:
             "repeats": [row.as_dict() for row in self.repeats],
             "omissions": [row.as_dict() for row in self.omissions],
             "unresolved": [row.as_dict() for row in self.unresolved],
+            "excluded": [row.as_dict() for row in self.excluded],
         }
-
-
-def asset_identity(url: str) -> str:
-    """The asset behind a URL, ignoring the resize wrapper (one documented rule)."""
-    decoded = unquote(url).split("?", 1)[0].split("#", 1)[0]
-    segment = decoded.rstrip("/").rsplit("/", 1)[-1].lower()
-    stripped = RESIZE_TOKEN.sub("-", segment)
-    return re.sub(r"-{2,}", "-", stripped).strip("-")
 
 
 def _body(contract: Contract) -> Sequence[Mapping[str, Any]]:
@@ -219,7 +207,25 @@ def emission_ledger(contract: Contract) -> Ledger:
         repeats.append(Repeat(contract.lead.item, payload.range.start, name, text, value))
 
     omissions = tuple(Omission(row.item, row.title, row.reason) for row in contract.held)
-    return Ledger(contract.lead.item, tuple(reading), tuple(repeats), omissions, tuple(unresolved))
+    excluded = tuple(
+        Emission(
+            contract.lead.item,
+            index,
+            str(body[index].get("kind") or "unknown"),
+            text=str(body[index]["text"]) if body[index].get("text") else None,
+            url=str(body[index]["url"]) if body[index].get("url") else None,
+        )
+        for row in contract.exclusions
+        for index in range(row.start, row.end)
+    )
+    return Ledger(
+        contract.lead.item,
+        tuple(reading),
+        tuple(repeats),
+        omissions,
+        tuple(unresolved),
+        excluded,
+    )
 
 
 def _plan_rows(plan: Mapping[str, Any]) -> list[Mapping[str, Any]]:

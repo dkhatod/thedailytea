@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.composition.intent import slice_report  # noqa: E402
+from app.composition.intent.report import image_shapes_from_dom  # noqa: E402
 
 FIXTURES = ROOT / "scripts" / "slice" / "fixtures"
 FREEZE = ROOT / "harness-local" / "freeze"
@@ -75,6 +76,10 @@ def main(argv: list[str]) -> int:
     reports = []
     for snapshot in snapshots:
         material, origin = material_for(snapshot)
+        shapes = {}
+        dom_path = OUT / snapshot / "dom-1440.json"
+        if dom_path.exists():
+            shapes = image_shapes_from_dom(material, json.loads(dom_path.read_text()))
         report = slice_report(
             material,
             snapshot=snapshot,
@@ -82,6 +87,7 @@ def main(argv: list[str]) -> int:
             out_dir=OUT,
             surface_dir=SURFACE,
             heights=measured_heights(snapshot) if measured else None,
+            image_shapes=shapes,
             write=not check_only,
         )
         report["origin"] = origin

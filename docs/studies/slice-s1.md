@@ -629,3 +629,49 @@ sponsor, tips, interviews, gift copy) while the lead's running title stands over
 | image-heavy | 15 | 1 (page 15) |
 
 That is a content-boundary question, not a layout one, and it is the next pass.
+
+## S1g · repeated images: a boundary only with evidence
+
+A repeated divider image is a Substack convention, so it is a **candidate**, not a rule. The
+rule lives in one function, `segments.find_repeats()`, and needs all four conditions:
+
+1. the same `asset_identity()` (percent-decode, drop query, last path segment, resize tokens);
+2. two or more **standalone** occurrences (an image block with no text in it);
+3. each excluded occurrence sits **between two runs of text**;
+4. the **shape** supports furniture: aspect >= 6:1, or a rendered height under 4% of the page.
+
+All four: `boundary.divider` (with the occurrence index) and `excluded.divider`. Anything less:
+`excluded.duplicate-figure` and **no boundary** — a logo that appears twice is not a seam.
+Exclusions are recorded at print time; the payload is untouched (tested by comparing the source
+before and after). Two conservatism guards: no shape evidence means **no deduction** (both
+pictures print), and an item whose standalone pictures are a large share of its blocks
+(>= 5 images and >= 34% of blocks) is a photo set — the rule does not fire at all, because
+there the repeated picture is the content.
+
+### Counts on the frozen material (A4, shapes from the recorded DOM)
+
+| snapshot | boundaries: lede | section | sponsor | closing | **divider** | exclusions: sponsor-copy | **divider** | duplicate-figure |
+|---|---|---|---|---|---|---|---|---|
+| long-read | 1 | 3 | 1 | 1 | **0** | 1 | **0** | 5 |
+| image-heavy | 1 | 1 | 0 | 1 | **0** | 0 | **0** | 4 |
+| sparse | 1 | 0 | 0 | 0 | **0** | 0 | **0** | 0 |
+| synthetic (tracked) | 1 | 0 | 0 | 0 | **0** | 0 | **0** | 0 |
+
+**Divider is zero on all four snapshots, and that is the rule working.** The repeated assets in
+the frozen leads are `plaid-mock` (11:1, but only at the head and tail of the item, so position
+fails) and `floating_linebreak_600px` (3.8:1, 15% of page height, so shape fails). Both are
+recorded as `excluded.duplicate-figure` with the shape evidence attached, and no seam is
+claimed. The divider branch is proved by the tracked tests, not by the frozen material.
+
+### Claims
+
+```
+Claim:        A repeated image becomes a boundary only when identity, count, position and shape hold.
+Evidence:     [measured] 7 tests: wide repeat between text runs -> boundary.divider + excluded.divider;
+              square repeat -> duplicate-figure, no boundary; two distinct images -> no boundary,
+              both print; repeat on the lead plate -> plate prints, body copies excluded;
+              unmeasured shape -> nothing deduced; gallery -> nothing fired.
+Not proved:   the thresholds (6:1, 4%) against a real feed with known dividers: on this material
+              every repeated asset fails the shape or position test.
+Viewed:       not viewed in this pass.
+```

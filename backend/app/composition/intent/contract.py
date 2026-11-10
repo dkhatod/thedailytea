@@ -23,7 +23,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
 
 from app.composition.intent.geometry import PageBox, box
-from app.composition.intent.pagination import Item, estimate_height, paginate
+from app.composition.intent.pagination import Item, estimate_height, paginate, split_at_boundaries
+from app.composition.intent.segments import Exclusion, Segment, Segmentation, segment
 from app.composition.intent.terms import Finding, Reason
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -104,6 +105,8 @@ class Page:
     used_px: float = 0.0
     overflow_px: float = 0.0
     shrunk: tuple[tuple[int, float, float], ...] = ()
+    # Which piece of material the page prints: its own title, or the label of a kind.
+    segment: Segment | None = None
 
     @property
     def fits(self) -> bool:
@@ -123,6 +126,7 @@ class Page:
             "overflow_px": round(self.overflow_px, 1),
             "fits": self.fits,
             "shrunk": [list(row) for row in self.shrunk],
+            "segment": None if self.segment is None else self.segment.as_dict(),
         }
 
 
@@ -208,6 +212,9 @@ class Contract:
     box: Any = None
     heights: Mapping[int, float] = field(default_factory=dict)
     findings: tuple[Finding, ...] = ()
+    segmentation: Segmentation = field(default_factory=lambda: Segmentation(()))
+    exclusions: tuple[Exclusion, ...] = ()
+    accounting: Mapping[str, Mapping[str, int]] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -218,6 +225,9 @@ class Contract:
             "structure": {name: device.as_dict() for name, device in self.structure.items()},
             "held": [row.as_dict() for row in self.held],
             "constraints": [rule.as_dict() for rule in self.constraints],
+            "segments": self.segmentation.as_dict(),
+            "exclusions": [row.as_dict() for row in self.exclusions],
+            "accounting": {kind: dict(row) for kind, row in self.accounting.items()},
             "source": {
                 "name": self.source.get("name"),
                 "items": [i["id"] for i in self.source["items"]],
@@ -267,6 +277,33 @@ def _choose_lead(items: Sequence[Mapping[str, Any]]) -> int:
         if score > best_score:
             best, best_score = index, score
     return best
+
+
+def _story_key(row: Segment, *, lead_title: str) -> tuple[str, str, str | None]:
+    """Which story a block belongs to, for page breaking.
+
+    A section belongs to the story it sits in: a section mark gives a page its own title,
+    but it does not make the material a different story, so the text keeps flowing. A
+    second item and closing matter do: they get a page of their own, under their own name.
+    """
+    if row.kind in ("lede", "section"):
+        return (f"lead:{lead_title}", row.kind, row.title)
+    return (f"{row.kind}:{row.start}", row.kind, row.title)
+
+
+def _runs(blocks: Sequence[int]) -> tuple[BlockRange, ...]:
+    """The contiguous runs a page holds. An excluded block between them is not a range."""
+    if not blocks:
+        return ()
+    runs: list[BlockRange] = []
+    start = previous = blocks[0]
+    for block in blocks[1:]:
+        if block != previous + 1:
+            runs.append(BlockRange(start, previous + 1))
+            start = block
+        previous = block
+    runs.append(BlockRange(start, previous + 1))
+    return tuple(runs)
 
 
 def _pictures_in(body: Sequence[Mapping[str, Any]], span: BlockRange) -> tuple[str, ...]:
@@ -500,6 +537,7 @@ def build_intent(
     *,
     shape: str = "a4",
     heights: Mapping[int, float] | None = None,
+    image_shapes: Mapping[int, tuple[int, int]] | None = None,
 ) -> Contract:
     """Read the frozen material, then paginate it by capacity for one page format.
 
@@ -518,26 +556,58 @@ def build_intent(
         raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
 
     page_box = box(shape)
-    fit = paginate(page_items(body, page_box, heights), page_box)
+    # One payload is not one story: find the pieces first, then place what prints.
+    found = segment(
+        body,
+        item_title=str(envelope.get("title") or ""),
+        other_titles=[
+            (str(other["id"]), str(other.get("title") or ""))
+            for position, other in enumerate(items)
+            if position != lead_index
+        ],
+        image_shapes=image_shapes,
+        page_h=page_box.page_h,
+        content_w=page_box.content_w,
+        plate_url=str((envelope.get("image") or {}).get("url") or "") or None,
+    )
+    exclusions = found.excluded()
+    excluded = {index for row in exclusions for index in row.blocks}
+    printable = [item for item in page_items(body, page_box, heights) if item.block not in excluded]
+    if not printable:
+        raise ContractError("every block was excluded: there is nothing to print, which is no page")
+    owner = {
+        index: _story_key(row, lead_title=str(envelope.get("title") or ""))
+        for row in found.segments
+        for index in row.blocks
+    }
+    heights_by_block = {item.block: item.height for item in page_items(body, page_box, heights)}
+    fit = paginate(printable, page_box)
+    fitted = split_at_boundaries(
+        fit.pages,
+        owner=owner,
+        heights=heights_by_block,
+        box=page_box,
+    )
 
     pages: list[Page] = []
-    for fitted in fit.pages:
-        start, end = fitted.blocks[0], fitted.blocks[-1] + 1
-        span = BlockRange(start, end)
+    for page in fitted:
+        runs = _runs(page.blocks)
+        span = BlockRange(page.blocks[0], page.blocks[-1] + 1)
         pages.append(
             Page(
-                number=fitted.number,
-                role="front" if fitted.number == 1 else "reading",
-                reason=fitted.reason,
-                ranges=(span,),
-                passages=_paragraph_ranges(body, span),
-                pictures=_pictures_in(body, span),
+                number=page.number,
+                role="front" if page.number == 1 else "reading",
+                reason=page.reason,
+                ranges=runs,
+                passages=tuple(passage for run in runs for passage in _paragraph_ranges(body, run)),
+                pictures=tuple(url for run in runs for url in _pictures_in(body, run)),
                 jump_head=None
-                if fitted.number == 1
-                else f"continued from page {fitted.number - 1} · block {start}",
-                used_px=fitted.used_px,
-                overflow_px=fitted.overflow_px,
-                shrunk=fitted.shrunk,
+                if page.number == 1
+                else f"continued from page {page.number - 1} · block {span.start}",
+                used_px=page.used_px,
+                overflow_px=page.overflow_px,
+                shrunk=page.shrunk,
+                segment=found.owner(page.blocks[0]),
             )
         )
     shown = [page.ranges[0] for page in pages]
@@ -551,7 +621,20 @@ def build_intent(
     devices: dict[str, Device] = {
         "figure": figure,
         "pull_quote": quote,
-        "plate": _plate(envelope, _pictures(body)),
+        # The plate is the lead's own picture. A body occurrence that the segmenter excluded as
+        # a divider is furniture, so it does not stop the plate from printing; a body occurrence
+        # that prints would print the same asset twice, and that is what withholds it.
+        "plate": _plate(
+            envelope,
+            [
+                url
+                for index, url in enumerate(
+                    str(block["url"]) if block.get("kind") == "image" and block.get("url") else None
+                    for block in body
+                )
+                if url is not None and index not in excluded
+            ],
+        ),
     }
     single_page = len(pages) == 1
     # Where the break falls is a decision about the page, not a fragment printed on
@@ -662,6 +745,11 @@ def build_intent(
             index: item.height for index, item in enumerate(page_items(body, page_box, heights))
         },
         findings=(*fit.findings, *closing),
+        segmentation=found,
+        exclusions=exclusions,
+        accounting=found.accounting(
+            index for page in pages for span in page.ranges for index in range(span.start, span.end)
+        ),
     )
 
 
@@ -722,14 +810,25 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
     duplicates = sorted({index for index in printed if printed.count(index) > 1})
     if duplicates:
         findings.append(Finding("body.duplicated", {"blocks": duplicates}))
-    missing = sorted(set(range(len(body))) - set(printed))
+    # A block is printed or it is excluded with a reason. Anything else is a silent drop,
+    # and a silent drop is the failure this check exists to catch.
+    excluded = {index for row in contract.exclusions for index in range(row.start, row.end)}
+    both = sorted(set(printed) & excluded)
+    if both:
+        findings.append(Finding("body.excluded-and-printed", {"blocks": both}))
+    missing = sorted(set(range(len(body))) - set(printed) - excluded)
     if missing:
         findings.append(Finding("body.omitted", {"blocks": missing}))
-    if picture_count != len(source_pictures):
+    printed_pictures = sum(
+        1
+        for index, block in enumerate(body)
+        if block.get("kind") == "image" and block.get("url") and index not in excluded
+    )
+    if picture_count != printed_pictures:
         findings.append(
             Finding(
                 "range.picture-count",
-                {"printed": picture_count, "in_source": len(source_pictures)},
+                {"printed": picture_count, "in_source": printed_pictures},
             )
         )
     return findings

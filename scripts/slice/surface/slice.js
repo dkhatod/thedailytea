@@ -77,8 +77,13 @@ function story(region) {
   wrap.style.setProperty("--span", region.span);
   // Orientation: the story's running title leads, the section is subordinate. A repeated
   // word ("READING") tells the reader nothing they can use at the top of a page.
-  wrap.append(el("p", { class: "kicker" }, item.source || ""));
-  wrap.append(el("h2", { class: "head" }, item.title ?? ""));
+  // Material that is not the lead's text says what it is, in the kicker: closing matter is
+  // named as closing matter, and it prints with no story head above it to borrow.
+  wrap.append(
+    el("p", { class: "kicker", "data-material": item.kind ?? "" },
+      item.label ? `${item.label} · ${item.source || ""}` : (item.source || "")),
+  );
+  if (item.title) wrap.append(el("h2", { class: "head" }, item.title));
   if (!region.continued && item.deck) wrap.append(el("p", { class: "deck" }, item.deck));
   if (!region.continued && item.byline) wrap.append(el("p", { class: "byline" }, item.byline));
 
@@ -129,6 +134,15 @@ function why(page, total) {
       el("p", {},
         el("b", {}, verdict.used ? `${name}: used` : `${name}: withheld`), " ",
         el("code", {}, `${verdict.kind}:${verdict.code} ${JSON.stringify(verdict.params ?? {})}`)),
+    );
+  }
+  // A seam the rules could not establish is named on the page that carries it. An
+  // invented clean break would be the only thing worse than saying so.
+  for (const gap of page.unresolved ?? []) {
+    box.append(
+      el("p", { class: "unresolved", "data-unresolved": gap.reason.code },
+        el("b", {}, "unresolved boundary"), " ",
+        el("code", {}, `${gap.reason.code} at block ${gap.at}`)),
     );
   }
   box.append(el("p", {}, `${page.number} of ${total}`));
