@@ -21,6 +21,7 @@ from app.composition.intent.contract import (
 )
 from app.composition.intent.geometry import box as page_box
 from app.composition.intent.pagination import is_stub
+from app.composition.intent.segments import LABELS, own_title
 
 RENDERER: Final[dict[str, Any]] = {
     "name": "paper-surface",
@@ -28,27 +29,10 @@ RENDERER: Final[dict[str, Any]] = {
     "label": "intermediate renderer: harness-local/paper-surface, not the reader",
 }
 
-#: A kind of material that has no title of its own gets a label, not the lead's title.
-#: A label names the material ("closing matter"), the way `REPEAT_LABEL` names a repeat;
-#: it never claims to be the source's words.
-LABELS: Final[dict[str, str]] = {
-    "closing": "closing matter",
-    "other": "another item",
-    "sponsor": "sponsor copy",
-}
 
-
-def _own_title(segment: Any) -> str:
-    """The title a piece of material prints under: its own, or an explicit label.
-
-    The lead's title is never borrowed by another piece: that is how promo copy came to
-    look like part of the story it followed.
-    """
-    if segment is None:
-        return ""
-    return str(segment.title or LABELS.get(str(segment.kind), ""))
-
-
+#: A kind of material that has no title of its own prints under a label, not the lead's
+#: title. `segments.own_title` is the one home for that rule: the page head, the section
+#: opener and the ledger's identity check must name the same material the same way.
 def _own_headline(segment: Any) -> str:
     """The story head for a page: only the material's own words, never a label.
 
@@ -214,13 +198,21 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
         row["plate"] = row["block"] == plate_block
     # The drop cap belongs to the first *substantive* paragraph: a note is not a start.
     drop_cap_block = next(
-        (
-            row["block"]
-            for row in body_rows
-            if row["kind"] == "paragraph" and not row.get("note")
-        ),
+        (row["block"] for row in body_rows if row["kind"] == "paragraph" and not row.get("note")),
         None,
     )
+    # A page that prints two pieces of material names the second one where it starts. The
+    # reader is already in the story the page head names; the material that begins later is
+    # not handed to them under that story's title, and the page head is not rewritten to the
+    # title of a story the reader has not reached.
+    for row in body_rows:
+        owner = contract.segmentation.owner(row["block"])
+        if (
+            page.segment is not None
+            and owner.start != page.segment.start
+            and owner.start == row["block"]
+        ):
+            row["section_opener"] = own_title(owner)
 
     regions: list[dict[str, Any]] = [
         {
@@ -284,10 +276,14 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             "overflow_px": round(page.overflow_px, 1),
             "fits": page.fits,
             "shrunk": [list(row) for row in page.shrunk],
-            # A page prints under its own piece's title, never another story's: the
-            # material's title when it has one, an explicit label when it has none.
-            "running_title": _own_title(page.segment),
+            # A page prints under the name of the material it opens with, never under the
+            # name of a story that starts later on it: the material's own title when it has
+            # one, an explicit label when it has none.
+            "running_title": own_title(page.segment),
             "segment": page.segment.as_dict() if page.segment else None,
+            # Every piece the page prints, in reading order. More than one is a mixed page,
+            # and the second piece prints its own opener where it starts.
+            "identity": [piece.as_dict() for piece in page.identity],
             "text_w": round(chosen_box.text_w, 1),
             "remainder_px": round(max(0.0, chosen_box.content_w - chosen_box.text_w), 1),
             "remainder_use": None,

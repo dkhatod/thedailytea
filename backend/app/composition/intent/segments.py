@@ -53,6 +53,24 @@ KIND_OTHER: Final[str] = "other"
 #: Every kind a segment may have. A kind outside this set is a defect, not a category.
 KINDS: Final[tuple[str, ...]] = (KIND_LEDE, KIND_SECTION, KIND_SPONSOR, KIND_CLOSING, KIND_OTHER)
 
+#: A piece of material that has no title of its own prints under a label, not the lead's
+#: title. A label names the material ("closing matter"), the way `ledger.REPEAT_LABEL` names
+#: a repeat; it never claims to be the source's words. One home, because the page head, the
+#: section opener and the ledger's identity check must name the same material the same way.
+LABELS: Final[dict[str, str]] = {
+    KIND_CLOSING: "closing matter",
+    KIND_OTHER: "another item",
+    KIND_SPONSOR: "sponsor copy",
+}
+
+
+def own_title(segment: Segment | None) -> str:
+    """The name a piece of material prints under: its own title, or the label of its kind."""
+    if segment is None:
+        return ""
+    return str(segment.title or LABELS.get(str(segment.kind), ""))
+
+
 #: The rule codes this module emits. A code not declared here is a test failure, so a
 #: boundary cannot become prose by growing a string nobody reviewed.
 BOUNDARY_CODES: Final[tuple[str, ...]] = (

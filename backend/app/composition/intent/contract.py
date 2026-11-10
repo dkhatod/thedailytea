@@ -31,7 +31,7 @@ from app.composition.intent.pagination import (
     paginate,
     split_at_boundaries,
 )
-from app.composition.intent.segments import Exclusion, Segment, Segmentation, segment
+from app.composition.intent.segments import Exclusion, Segment, Segmentation, own_title, segment
 from app.composition.intent.terms import Finding, Reason
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -124,6 +124,10 @@ class Page:
     shrunk: tuple[tuple[int, float, float], ...] = ()
     # Which piece of material the page prints: its own title, or the label of a kind.
     segment: Segment | None = None
+    # Every piece of material the page prints, in reading order. One page can carry the tail
+    # of one story and the start of the next; the reader is told where the second begins
+    # instead of being handed it under the first story's name.
+    identity: tuple[Segment, ...] = ()
 
     @property
     def fits(self) -> bool:
@@ -147,6 +151,7 @@ class Page:
             "fits": self.fits,
             "shrunk": [list(row) for row in self.shrunk],
             "segment": None if self.segment is None else self.segment.as_dict(),
+            "identity": [row.as_dict() for row in self.identity],
         }
 
 
@@ -637,16 +642,26 @@ def page_items(
 
 
 def _page_segment(found: Segmentation, blocks: Sequence[int]) -> Segment:
-    """The identity a page carries: the newest segment that starts on it, else the first block's.
+    """The identity a page carries: the piece its **first body block** belongs to.
 
-    A page can hold the tail of one section and the start of the next. The reader needs the
-    destination, so the new section's title is the page's title even though most of the page
-    belongs to the previous section.
+    A page can hold the tail of one story and the start of the next. The page head names the
+    material the reader is already in, because that is what the page opens with; the material
+    that starts later is named where it starts (`Page.identity`, and a section opener on the
+    plan's row). Taking the newest segment that *starts* on the page did the opposite, and
+    `long-read` A4 page 6 came out called "The OpenAI Saudi spy caper" while its first three
+    body blocks were the previous story's tail.
     """
-    starting = [row for row in found.segments if row.start in blocks and row.start != blocks[0]]
-    if starting:
-        return max(starting, key=lambda row: row.start)
     return found.owner(blocks[0])
+
+
+def _page_identity(found: Segmentation, blocks: Sequence[int]) -> tuple[Segment, ...]:
+    """Every piece of material the page prints, in reading order, each once."""
+    pieces: list[Segment] = []
+    for block in blocks:
+        owner = found.owner(block)
+        if not pieces or pieces[-1].start != owner.start:
+            pieces.append(owner)
+    return tuple(pieces)
 
 
 def build_intent(
@@ -794,8 +809,26 @@ def build_intent(
                 overflow_px=page.overflow_px,
                 shrunk=page.shrunk,
                 segment=_page_segment(found, page.blocks),
+                identity=_page_identity(found, page.blocks),
             )
         )
+    # A page that prints two pieces of material says so, with the blocks each one owns. The
+    # reader meets the second one at its opener, not under the first one's name.
+    mixed = [
+        Finding(
+            "identity.mixed",
+            {
+                "page": page.number,
+                "first_block": page.ranges[0].start if page.ranges else None,
+                "titles": [
+                    {"title": own_title(row), "start": row.start, "end": row.end}
+                    for row in page.identity
+                ],
+            },
+        )
+        for page in pages
+        if len(page.identity) > 1
+    ]
     placed = frozenset(name for page in fitted for name, _px in page.repeats)
     devices: dict[str, Device] = {
         "figure": _as_placed(figure, placed, "figure"),
@@ -940,7 +973,7 @@ def build_intent(
             index: item.height
             for index, item in enumerate(page_items(body, page_box, heights, shapes_for_item))
         },
-        findings=(*page_findings, *closing, *unbalanced),
+        findings=(*page_findings, *mixed, *closing, *unbalanced),
         segmentation=found,
         exclusions=exclusions,
         accounting=found.accounting(

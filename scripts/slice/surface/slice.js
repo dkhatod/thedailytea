@@ -83,6 +83,13 @@ function noteView(row) {
   return el("p", { class: "note-line", "data-block": row.block, "data-kind": row.kind },
     row.text ?? "");
 }
+function openerView(text) {
+  // A page can hold the tail of one story and the start of the next. The page head names the
+  // story the reader is already in; this marks where another piece begins, in the source's
+  // own words. It carries no data-block: it is page furniture the plan decided, not a source
+  // block, and the ledger must not count it as one.
+  return el("p", { class: "opener", "data-opener": "" }, text);
+}
 
 function story(region) {
   const item = region.blocks ?? {};
@@ -114,10 +121,12 @@ function story(region) {
     el("div", { class: "body" },
       // Every row prints in source order, each once. The plate is one of these rows; a credit
       // line is one of these rows drawn small. Nothing is drawn twice and nothing is skipped.
-      (item.body ?? []).map((row) => {
+      (item.body ?? []).flatMap((row) => {
         const node = row.note ? noteView(row) : blockView(row);
         if (dropCapBlock !== null && row.block === dropCapBlock) node.classList.add("start");
-        return node;
+        // The material that starts here is named where it starts, not by the page head: the
+        // reader is in the story the head names, and this is a different one.
+        return row.section_opener ? [openerView(row.section_opener), node] : [node];
       })),
   );
   if (region.jump_out) wrap.append(el("p", { class: "jump" }, region.jump_out));

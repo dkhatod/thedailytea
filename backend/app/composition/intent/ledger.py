@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from app.composition.intent.contract import Contract, Figure, Sentence
+from app.composition.intent.segments import own_title
 from app.composition.intent.terms import Finding, Reason, asset_identity
 
 # Kinds with a defined rendering and accounting policy. Anything else is unresolved.
@@ -117,6 +118,22 @@ class Omission:
 
 
 @dataclass(frozen=True)
+class PageIdentity:
+    """What a page must print as its running title: the name of the piece it opens with.
+
+    The ledger carries it so the plan cannot name a page after material that is not its
+    first body block. A witness may not write the plan; it may refuse it.
+    """
+
+    number: int
+    first_block: int
+    title: str
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"number": self.number, "first_block": self.first_block, "title": self.title}
+
+
+@dataclass(frozen=True)
 class Ledger:
     item: str
     reading: tuple[Emission, ...]
@@ -124,6 +141,7 @@ class Ledger:
     omissions: tuple[Omission, ...]
     unresolved: tuple[Unresolved, ...] = ()
     excluded: tuple[Emission, ...] = ()
+    pages: tuple[PageIdentity, ...] = ()
 
     @property
     def pictures(self) -> tuple[Emission, ...]:
@@ -139,6 +157,7 @@ class Ledger:
             "omissions": [row.as_dict() for row in self.omissions],
             "unresolved": [row.as_dict() for row in self.unresolved],
             "excluded": [row.as_dict() for row in self.excluded],
+            "pages": [row.as_dict() for row in self.pages],
         }
 
 
@@ -228,6 +247,15 @@ def emission_ledger(contract: Contract) -> Ledger:
         omissions,
         tuple(unresolved),
         excluded,
+        tuple(
+            PageIdentity(
+                page.number,
+                page.ranges[0].start,
+                own_title(page.segment),
+            )
+            for page in contract.pages
+            if page.ranges
+        ),
     )
 
 
@@ -550,6 +578,45 @@ def _unsupported_findings(ledger: Ledger) -> list[Finding]:
     ]
 
 
+def _compare_identity(ledger: Ledger, plan: Mapping[str, Any]) -> list[Finding]:
+    """A page's running title must be the name of the piece its first body block belongs to.
+
+    `long-read` A4 page 6 printed "The OpenAI Saudi spy caper" over the previous story's
+    tail. Nothing refused it, because the ledger reconciled blocks and pictures and never the
+    one word a reader reads first. This is that refusal: the title is compared with the block
+    it sits above, and a page named for material that starts later is a finding.
+    """
+    findings: list[Finding] = []
+    wanted = {row.number: row for row in ledger.pages}
+    for page in plan.get("pages") or ():
+        blocks = [
+            row.get("block")
+            for region in page.get("regions") or ()
+            for row in region.get("blocks", {}).get("body") or ()
+            if row.get("block") is not None
+        ]
+        if not blocks:
+            continue
+        identity = wanted.get(int(page.get("number") or 0))
+        if identity is None:
+            continue
+        printed = str(page.get("running_title") or "")
+        if printed != identity.title:
+            findings.append(
+                Finding(
+                    "ledger.identity",
+                    {
+                        "page": identity.number,
+                        "running_title": printed,
+                        "expected_title": identity.title,
+                        "first_block": identity.first_block,
+                        "drawn_first_block": blocks[0],
+                    },
+                )
+            )
+    return findings
+
+
 def reconcile(
     ledger: Ledger,
     *,
@@ -567,6 +634,7 @@ def reconcile(
         findings.extend(_compare_pictures(ledger, rows, drawn=False))
         findings.extend(_compare_repeats(ledger, plan))
         findings.extend(_compare_omissions(ledger, plan))
+        findings.extend(_compare_identity(ledger, plan))
     if drawn is not None:
         rows = [row for page in drawn.get("pages") or () for row in page.get("blocks") or ()]
         findings.extend(_compare_reading(ledger, rows, drawn=True))
