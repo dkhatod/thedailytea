@@ -1,0 +1,137 @@
+"""The front page must fill: a paginator bug, not a budget problem.
+
+The repro was a front page with 388px used of an 885px box holding only the plate and two notes,
+while the story's first paragraph started on page 2. Nothing was over budget; the page stopped.
+A front page keeps filling after its furniture, and the plate yields before the text does.
+"""
+
+from __future__ import annotations
+
+from app.composition.intent import build_intent
+from app.composition.intent.geometry import A4, PHONE
+
+OPENING = (
+    "A year ago, when the first controls arrived following months of controversy, the pattern "
+    "was already visible to everyone who had watched the same argument in another industry."
+)
+DISCLOSURE = (
+    "This is a column about AI. My fiancé works at Anthropic. See my full ethics disclosure here."
+)
+
+
+def paragraph(text: str) -> dict:
+    return {"kind": "paragraph", "text": text}
+
+
+def picture(url: str = "https://cdn.example/images/hero.jpg") -> dict:
+    return {"kind": "image", "url": url}
+
+
+def material(body: list[dict]) -> dict:
+    return {
+        "schema": 1,
+        "name": "front-fill",
+        "blurb": "",
+        "sections": [],
+        "items": [
+            {
+                "id": "item-00",
+                "title": "A story",
+                "source": "The Harbour Gazette",
+                "byline": "A.",
+                "deck": "A deck that says what the piece is about, in one line.",
+                "kind": "article",
+                "url": "https://example.invalid/story",
+                "body": body,
+                "image": None,
+            }
+        ],
+    }
+
+
+def story_body() -> list[dict]:
+    return [
+        picture(),
+        paragraph(DISCLOSURE),
+        paragraph("I."),
+        paragraph(OPENING),
+        *[
+            paragraph(f"Paragraph {n} of the story, long enough to be a sentence of the piece.")
+            for n in range(14)
+        ],
+    ]
+
+
+def front(contract):
+    return next(page for page in contract.pages if page.number == 1)
+
+
+def test_the_front_page_fills_its_content_box_when_material_remains():
+    contract = build_intent(material(story_body()))
+    page = front(contract)
+
+    # The page is full to within one block, and that is ≥ 70% of the content box in practice.
+    # Both numbers are asserted so a regression to "stops at 44%" cannot pass either way.
+    # A front page is full when no further block fits, or when it reaches 70% of the content
+    # box. Both are asserted: the first catches "stopped with room", the second catches a page
+    # that is technically full but so short of its box that the reader gets a stub.
+    capacity = A4.capacity(1)
+    assert page.used_px >= capacity * 0.92 or page.used_px >= A4.content_h * 0.7, (
+        f"front page used {page.used_px:.0f}px of {capacity:.0f}px capacity "
+        f"({page.used_px / A4.content_h:.0%} of the content box)"
+    )
+    assert page.used_px >= A4.content_h * 0.6, (
+        f"front page used only {page.used_px:.0f}px of {A4.content_h:.0f}px"
+    )
+    paragraphs = [
+        block for span in page.ranges for block in range(span.start, span.end) if block >= 3
+    ]
+    assert paragraphs, "the front page carries the story's first substantive paragraph"
+    assert page.overflow_px == 0
+
+
+def test_front_short_is_not_raised_when_the_free_space_could_hold_the_next_paragraph():
+    contract = build_intent(material(story_body()))
+    assert not [f for f in contract.findings if f.code == "pagination.front-short"], (
+        "the page had room for the next paragraph, so it is not short"
+    )
+
+
+def test_the_plate_yields_before_the_text_does():
+    from app.composition.intent.geometry import A4 as box
+    from app.composition.intent.pagination import Item, paginate
+
+    capacity = box.capacity(1)
+    items = [
+        Item(
+            0, "image", 300.0
+        ),  # under the minimum-lines allowance, so only the yield can shrink it
+        Item(1, "paragraph", 330.0, lines=12),
+        Item(2, "paragraph", 40.0, lines=3),
+    ]
+    fit = paginate(items, box)
+
+    assert fit.pages[0].blocks == (0, 1, 2), "the text is placed, not pushed to page 2"
+    shrinks = [f for f in fit.findings if f.code == "pagination.image-shrunk"]
+    assert shrinks and shrinks[-1].params["for"] == "front-page-text"
+    assert shrinks[-1].params["block"] == 0
+    assert fit.pages[0].used_px <= capacity + 0.5
+
+
+def test_the_phone_front_records_the_numbers_when_it_cannot_take_a_paragraph():
+    body = [picture(), paragraph(DISCLOSURE), paragraph("I."), paragraph(OPENING)]
+    contract = build_intent(material(body), shape="phone")
+    page = front(contract)
+    carries_paragraph = any(
+        block >= 3 for span in page.ranges for block in range(span.start, span.end)
+    )
+    finding = next((f for f in contract.findings if f.code == "pagination.front-short"), None)
+    assert carries_paragraph or finding is not None, (
+        "the phone either takes the paragraph or says why it cannot"
+    )
+    if finding is not None:
+        assert (
+            finding.params["readable_lines"] < PHONE.line_px
+            or finding.params.get("stub") is not None
+        )
+        assert finding.params["target"] >= 8

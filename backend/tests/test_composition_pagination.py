@@ -186,17 +186,21 @@ def test_a_heading_is_not_left_at_the_foot_of_a_page():
     assert fit.pages[1].blocks[0] == 1
 
 
-def test_a_two_line_widow_is_pushed_to_the_next_page():
-    capacity = A4.capacity(1)
+def test_a_two_line_widow_is_pushed_to_the_next_continuation_page():
+    # The front page fills; the widow rule applies to continuation pages.
+    first = A4.capacity(1)
+    second = A4.capacity(2)
     items = [
-        Item(0, "paragraph", capacity - 90, lines=18),
-        Item(1, "paragraph", 40, lines=2),
-        Item(2, "paragraph", 150, lines=5),
+        Item(0, "paragraph", first - 10, lines=20),
+        Item(1, "paragraph", second - 40, lines=18),
+        Item(2, "paragraph", 40, lines=2),
+        Item(3, "paragraph", 150, lines=5),
     ]
     fit = paginate(items, A4)
     assert fit.pages[0].blocks == (0,)
-    assert fit.pages[0].reason.code == "break.widow"
-    assert fit.pages[1].blocks == (1, 2)
+    assert fit.pages[1].blocks == (1,)
+    assert fit.pages[1].reason.code == "break.widow"
+    assert fit.pages[2].blocks == (2, 3)
 
 
 # 4. Integration: the contract, the plan and the ledger ----------------------

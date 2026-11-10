@@ -57,7 +57,7 @@ def test_a_heading_followed_by_an_oversized_block_still_finishes():
 
 def test_pagination_refuses_rather_than_looping_when_it_cannot_advance():
     # A step budget is a guard, not a plan: if it trips, the caller hears about it.
-    items = [Item(index, "paragraph", 10, lines=1) for index in range(200)]
+    items = [Item(index, "paragraph", 10, lines=1) for index in range(400)]
     fit = paginate(items, A4, max_pages=3)
     assert len(fit.pages) <= 3
     assert any(f.code == "pagination.budget-exhausted" for f in fit.findings)

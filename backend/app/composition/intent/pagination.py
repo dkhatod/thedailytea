@@ -42,6 +42,11 @@ WIDOW_FILL_SHARE: Final[float] = 0.6
 #: one line is not a page, it is a gap in the paper.
 MIN_PAGE_SHARE: Final[float] = 0.22
 
+#: How far a front-page picture may be given up to make room for text: a picture may shrink to
+#: this share of its placed height, and never below this many pixels.
+PLATE_FLOOR_SHARE: Final[float] = 0.2
+PLATE_FLOOR_PX: Final[float] = 90.0
+
 # A page must give the reader somewhere to start: the front page carries at least this
 # many lines of body text, and the last page of the edition is not left with one line.
 MIN_FRONT_LINES: Final[int] = 8
@@ -304,6 +309,7 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
         page_number = len(pages) + 1
         capacity = box.capacity(page_number)
         blocks: list[int] = []
+        placed_images: list[list[float]] = []
         used = 0.0
         shrunk: list[tuple[int, float, float]] = []
         reason: Reason | None = None
@@ -342,6 +348,36 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                     )
 
             alone_too_tall = height > capacity
+            if height > room and page_number == 1 and item.kind != "image" and placed_images:
+                # The front page keeps filling. The picture yields first: shrink the largest
+                # placed picture by the shortfall, down to a floor, and try again. The text is
+                # never cut and the type is never reduced.
+                shortfall = height - room
+                for placed in sorted(placed_images, key=lambda row: -row[1]):
+                    floor = max(PLATE_FLOOR_PX, placed[2] * PLATE_FLOOR_SHARE)
+                    give = min(shortfall, placed[1] - floor)
+                    if give <= 0:
+                        continue
+                    placed[1] -= give
+                    used -= give
+                    room = capacity - used
+                    factor = placed[1] / placed[2] if placed[2] else 1.0
+                    shrunk.append((int(placed[0]), round(factor, 4), round(placed[1], 1)))
+                    findings.append(
+                        Finding(
+                            "pagination.image-shrunk",
+                            {
+                                "block": int(placed[0]),
+                                "max_px": round(placed[1], 1),
+                                "factor": round(factor, 4),
+                                "for": "front-page-text",
+                                "gave_up_px": round(give, 1),
+                            },
+                        )
+                    )
+                    shortfall -= give
+                    if shortfall <= 0:
+                        break
             if alone_too_tall:
                 if blocks:
                     reason = Reason(
@@ -418,15 +454,21 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                     break
 
             # A widow: a short paragraph as the last block of a page (not the last page).
+            # Only when the page has no room worth keeping: a page that could still hold three
+            # lines must take them rather than stop short and leave the box half empty.
+            room_for_three = capacity - used >= MIN_END_LINES * box.line_px
             if (
                 item.kind == "paragraph"
                 and _lines_of(item, box) < MIN_END_LINES
                 and blocks
                 and len(remaining) > 1
-                and used >= capacity * WIDOW_FILL_SHARE
-                # The front page's start comes before its tail: a short paragraph may end
-                # the front page only once the page has given the reader its eight lines.
-                and not (page_number == 1 and _text_lines(blocks, by_block, box) < MIN_FRONT_LINES)
+                and used >= capacity * 0.9
+                and not room_for_three
+                # The front page fills: its job is to give the reader a start, so a short
+                # paragraph that fits may end it. Continuation pages keep the widow rule.
+                and page_number != 1
+                # A short paragraph may end a continuation only once it has eight lines.
+                and _text_lines(blocks, by_block, box) >= MIN_FRONT_LINES
             ):
                 reason = Reason(
                     "break",
@@ -437,6 +479,8 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
 
             blocks.append(item.block)
             used += height
+            if item.kind == "image":
+                placed_images.append([float(item.block), height, height])
             remaining.pop(0)
 
         if not blocks and remaining:

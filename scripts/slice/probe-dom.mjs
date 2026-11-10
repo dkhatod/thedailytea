@@ -139,6 +139,11 @@ const probe = await send("Runtime.evaluate", {
         })),
         bodyFontPx: page.querySelector('.body p') ? parseFloat(getComputedStyle(page.querySelector('.body p')).fontSize) : null,
         measure,
+        plate_height_px: (() => {
+          const plate = page.querySelector('.plate img');
+          const box = plate?.getBoundingClientRect();
+          return box ? Math.round(box.height * 10) / 10 : null;
+        })(),
       };
     }),
   })`,

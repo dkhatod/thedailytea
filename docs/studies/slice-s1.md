@@ -829,3 +829,62 @@ Not proved:   the phone front still starts on the plate (first paragraph on page
               pagination.front-short.
 Viewed:       not viewed in this pass.
 ```
+
+## S1j · the front page was stopping at 44% (paginator bug, not a budget)
+
+The repro was unambiguous: page 1 used 388px of an 885px content box, held only the plate and two
+notes, and the story opened on page 2. Nothing overflowed; the page simply stopped, twice over:
+
+1. **The front reserved for furniture that was already counted.** `furniture_front` was 330px,
+   but the plate and the notes are *blocks* and are already in the page's measured use. Measured
+   on the rendered A4 front, chrome is page-head 29 + kicker 16 + head 118 + deck 51 + byline 17 =
+   **231px**. The constant is now 231 (phone 300) and the comment says where it came from.
+2. **The widow rule stopped a half-empty page.** It pushed a two-line paragraph off a page that
+   had 397px free, because "no room for three lines" was computed against a capacity that was
+   wrong by 100px. Fixed three ways: capacity is the measured box less chrome; the widow push
+   requires the page to be >= 90% of capacity *and* no room for three lines; and the **front page
+   is exempt from the widow rule** — its job is to fill and give the reader a start. A front page
+   that carries a substantive paragraph no longer raises `front-short`.
+
+Plus the plate yields, as the brief required: when a front-page text block does not fit, the
+largest placed picture is shrunk by the shortfall, down to 20% of its placed height and never
+below 90px (`pagination.image-shrunk`, `for: front-page-text`). The text is never cut and the type
+is never reduced. Plate heights on the frozen fronts after the change: long-read 416 -> 90px,
+image-heavy 370 -> 90px, synthetic 395 -> 218px (the yield plus the minimum-lines allowance).
+
+Measured on the rebuilt A4 plans:
+
+| snapshot | front used px | of 650px capacity | of 881px content box | paragraphs on page 1 | first paragraph the reader gets | plate px after | front-short |
+|---|---|---|---|---|---|---|---|
+| long-read | 577.0 | 88.8% | 65.5% | 2 | block 4 (401 chars) | 90 | no |
+| image-heavy | 617.0 | 94.9% | 70.0% | 3 | block 3 (477 chars) | 90 | no |
+| synthetic | 650.0 | 100.0% | 73.8% | 8 | block 0 (148 chars) | 218 | no |
+| sparse | 162.0 | 24.9% | 18.4% | 2 | block 0 (28 chars) | — | yes (nothing more to print) |
+
+long-read lands at 65.5% because the page is full to within one 135px paragraph and the plate is at
+its 90px floor; the page is not stopping early, it is out of blocks that fit. That is
+block-granularity, not the 44% stop.
+
+**The phone case is unchanged and recorded.** `long-read` and `image-heavy` phone fronts carry the
+plate and the notes and **no paragraph**; `front-short` is raised with the numbers (long-read:
+readable 0, lines 6, stub blocks 2 and 3; image-heavy: readable 0, lines 4, stub block 2).
+
+### Claims
+
+```
+Claim:        The front page keeps filling after its furniture; the plate yields before the text.
+Evidence:     [measured] long-read front 388 -> 577px used, image-heavy -> 617px, synthetic -> 650px
+              (capacity); every front now carries at least one substantive paragraph (401, 477,
+              148 chars); plate shrunk to the 90px floor where room was needed; 4 tests in
+              test_composition_front_fill.py including the yield path (for: front-page-text).
+Not proved:   a 70% content-box fill on every snapshot: long-read lands at 65.5% with the plate at
+              its floor and the next block 135px (block granularity, not an early stop).
+Viewed:       not viewed in this pass.
+```
+```
+Claim:        front-short is not raised when the free space could hold the next paragraph.
+Evidence:     [measured] long-read and image-heavy now raise no front-short on A4; their phone
+              equivalents still do, with readable_lines 0 and the stub blocks named.
+Not proved:   the threshold that would make the phone front take a paragraph.
+Viewed:       not viewed in this pass.
+```

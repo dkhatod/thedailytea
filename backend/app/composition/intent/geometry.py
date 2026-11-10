@@ -120,7 +120,10 @@ A4: Final[PageBox] = PageBox(
     font_px=18,
     line_h=1.5,
     para_gap=14,
-    furniture_front=330,
+    # Chrome only, measured on the rendered page at 1440: page-head 29 + kicker 16 + head 118 +
+    # deck 51 + byline 17 = 231. The plate and the notes are blocks and are counted in the page's
+    # measured use, so reserving for them here double-counts and left the front at 44% of its box.
+    furniture_front=231,
     furniture_reading=110,
     # Calibrated from the rendered page: the first paginated render was 32px over the box
     # on both formats, which is the folio plus its rule plus the running head's descenders.
@@ -143,7 +146,8 @@ PHONE: Final[PageBox] = PageBox(
     # The phone page's own head and folio are taller than the A4 equivalent, measured:
     # without this the page renders 23px over its box on every page, with or without
     # a device.
-    furniture_front=453,
+    # Phone chrome is taller (the head wraps further) but the same rule: chrome only.
+    furniture_front=300,
     furniture_reading=173,
     folio_h=61,
 )
