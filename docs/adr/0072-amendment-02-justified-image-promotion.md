@@ -33,8 +33,11 @@ story's opening**, when all of the following hold.
 1. **Same story, real content.** The block's owner is the story the destination page opens
    (`segmentation.owner`), and the block is neither an exclusion (`separator.divider`,
    `excluded.sponsor-copy`) nor a suppressed repeat (Q33). An advertisement never climbs.
-2. **One promotion per story per edition, and the destination is that story's own opening.** Not a
-   page before the story starts, not another story's page.
+2. **At most one promotion per story, and the destination is that story's own opening.** Not a page
+   before the story starts, not another story's page. This is an **upper bound, not a target**: a
+   multi-story edition may promote in several stories, because each story's opening can earn an image,
+   and the composer may promote **none**. An edition-wide gesture budget may prove useful; it should
+   follow evidence from complete editions, not be fixed here.
 3. **It prints once.** The promotion adds no occurrence and renumbers none: `emission_ledger` numbers
    pictures in a source walk, so the occurrence number stays the source's. `_compare_pictures` refuses
    `picture-duplicated`, `picture-extra` and `picture-missing`.

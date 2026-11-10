@@ -1,5 +1,9 @@
 # ADR-0075: A repeat prints, unless that occurrence proves itself a divider
 
+> **Historical proposal:** the repeat policy below has been replaced as a proposal by
+> [amendment 03](0075-amendment-03-image-repeats.md). That replacement is not yet accepted and
+> does not claim implementation. This document remains the record of the earlier reasoning.
+
 - **Status:** proposed; **amended 2026-11-11 by
   [amendment 1](0075-amendment-01-a-divider-is-deleted-wherever-it-appears.md)** — a divider is
   deleted wherever it appears, not only after a first print

@@ -1,5 +1,10 @@
 # ADR-0072 amendment 01: the vocabulary, decided from the slice
 
+> **Proposed changes, not yet accepted:** [amendment 02](0072-amendment-02-justified-image-promotion.md)
+> proposes a bounded exception for image promotion; [amendment 03](0072-amendment-03-non-consuming-devices.md)
+> proposes non-consuming quotes and pointers. Until they are accepted, the invariants below remain
+> the accepted record. Neither draft proves that its behavior is implemented.
+
 - **Status:** **accepted** (owner, 2026-11-10), revision 2. The inventory stands; the governing
   rule is revision 2's: carry forward proved invariants, treat the vocabulary as provisional.
 - **Date:** January 2027 (S2, after S1j).

@@ -40,12 +40,15 @@ test). A teaser or front-page invitation has no emitter in `intent/`; ADR-0065 d
    cited block prints (`ledger.repeat-not-in-source`), and it names that block and the item it came
    from. The cited block prints **in full** — a clipped printing is already
    `ledger.text-truncated`, so the device inherits a condition the ledger holds.
-4. **A device says what it is.** The plan's region carries `repeat: true` (`ledger.repeat-unlabelled`)
-   and the drawn element carries the label, compared with `REPEAT_LABEL`
-   (`ledger.drawn.repeat-unlabelled`, `ledger.drawn.repeat-mismatch`, `ledger.drawn.repeat-extra`).
-   **True on the intermediate surface, not yet in the product:** ADR-0065's negative consequence
-   still holds — the reader draws no marker, so a pull quote can read as a short story. See "what
-   this needs".
+4. **A reader must be able to tell a device from a separate story.** That is the requirement. **How it
+   is said is not fixed here.** Typography, quotation marks, attribution and a clear link can each
+   carry it, and different devices may say it differently; a literal label on every pull quote is
+   diagnostic machinery on a page that should feel editorial. The exact treatment is decided in the
+   rendered design experiment and its review, not in this amendment.
+   **What exists today:** the intermediate surface prints a label (`REPEAT_LABEL`, checked by
+   `ledger.drawn.repeat-unlabelled` / `-mismatch` / `-extra`); the product reader draws no marker, so
+   ADR-0065's negative consequence still holds. The clause's test is therefore *"can a reader tell
+   them apart"*, judged on a rendered page — not *"is the string present"*.
 5. **A device may not replace the passage it quotes.** If the cited position does not print, the
    device is refused: `ledger.repeat-not-in-source` with `why: "no-source-block"`
    (`_source_text` reads `ledger.reading`, which holds only printed blocks). A device standing in
@@ -63,8 +66,10 @@ test). A teaser or front-page invitation has no emitter in `intent/`; ADR-0065 d
      destination from the continuing block (`plan.jump_out`, `jump_out_block`) and refuses a drawn
      page without it (`page.jump-missing`) or with a different one (`page.jump-mismatch`). A pointer
      device reuses that shape: two codes, `page.pointer-missing` and `page.pointer-mismatch`, in the
-     existing family, read from the drawn page in `intent/report.py` — named, not designed. **No
-     emitter exists**, so ADR-0065 stays proposed.
+     existing family, read from the drawn page in `intent/report.py`. **Tentative examples, not
+     vocabulary:** no emitter exists, so neither code is registered, and neither is adopted. When a
+     real pointer is implemented, write the counterexamples first, decide which module owns the
+     validation, and name the codes from the actual failure and enforcement point.
 
 ## What this does not authorise
 
@@ -102,7 +107,8 @@ emitter.
 2. **A teaser has no emitter.** `intent/` has devices for emphasis, none for pointing: ADR-0065
    gives the semantics and stays proposed. The production contents and brief blocks (ADR-0045) exist
    and print nothing when their only permitted target has nothing (ADR-0072 §5b).
-3. `page.pointer-missing` and `page.pointer-mismatch` must be declared in `report.RECORDED_CODES`;
+3. if a pointer is implemented, its codes are named then from the failure and the enforcement point -
+   today `page.pointer-missing` / `-mismatch` are examples, and deliberately not in `RECORDED_CODES`;
    amendment 01 §5's register test (emitted ⊆ declared) is what keeps them declared.
 
 ## What would make this amendment wrong
