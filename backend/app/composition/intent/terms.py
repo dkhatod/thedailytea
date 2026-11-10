@@ -74,15 +74,21 @@ def page_number(value: Any) -> int:
 
 
 def asset_identity(url: str) -> str:
-    """Host + normalised path: the picture, not its filename."""
-    decoded = unquote(url).split("?", 1)[0].split("#", 1)[0]
-    wrapped = SUBSTACK_FETCH.search(decoded)
+    """Host + normalised path: the picture, not its filename.
+
+    Structure is parsed on the **raw** URL and only the path is percent-decoded. Decoding the whole
+    string first makes an encoded `#` in a path segment (`.../a%23b/one.png`) look like a fragment
+    marker, truncating two distinct pictures to one identity - and an identity that is not unique
+    cannot be evidence for a repeat (stock-taking §4.2).
+    """
+    raw = url.split("#", 1)[0].split("?", 1)[0]
+    wrapped = SUBSTACK_FETCH.search(raw)
     if wrapped:
-        embedded = wrapped.group(1)
+        embedded = unquote(wrapped.group(1))
         inner = re.search(r"https?://.+$", embedded)
         if inner:
             return asset_identity(inner.group(0))
-    parts = urlsplit(decoded)
+    parts = urlsplit(raw)
     host = parts.netloc.lower()
-    path = _normalise_path(parts.path)
+    path = _normalise_path(unquote(parts.path))
     return f"{host}/{path}" if host else path

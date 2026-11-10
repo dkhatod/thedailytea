@@ -70,6 +70,22 @@ def test_the_substack_fetch_wrapper_collapses_to_the_asset_it_carries():
     assert asset_identity(wrapped) == asset_identity(direct)
 
 
+def test_a_percent_encoded_hash_in_a_path_is_not_a_fragment_marker():
+    """`%23` in a path is a literal `#`, and decoding before splitting truncates the path there.
+
+    The old order decoded first and then cut at `#`, so `…/a%23b/one.png` and `…/a%23b/two.png`
+    both reduced to `cdn.example/a`: two pictures, one identity. Identity is what the repeat rule
+    reads, so an identity that is not unique cannot be evidence of anything (stock-taking §4.2).
+    """
+    one = "https://cdn.example/a%23b/one.png"
+    two = "https://cdn.example/a%23b/two.png"
+    assert asset_identity(one) != asset_identity(two)
+    assert asset_identity(one) == "cdn.example/a#b/one.png", "the path is decoded, whole"
+    assert asset_identity("https://cdn.example/a.png?w=800") == asset_identity(
+        "https://cdn.example/a.png?w=1200"
+    ), "a resize parameter is still the same picture"
+
+
 def test_two_same_named_pictures_both_print():
     body = [
         paragraph("The first run of the story, long enough to be a paragraph on the page."),
