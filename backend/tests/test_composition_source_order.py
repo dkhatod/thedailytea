@@ -231,7 +231,11 @@ def test_a_front_picture_that_waits_behind_the_readers_start_is_not_a_reorder():
     assert deferred and deferred[0].params["reserved_px"] > 0, (
         "the front said how much room the reader's start needed"
     )
-    assert [row["block"] for row in rows_of(plan["pages"][0])] == [1], "the start prints first"
+    # The start prints first; the paragraph behind it continues onto the next page (item 4) and
+    # the plate waits behind them both. A continuation is not a reorder: the same block printing
+    # twice in order is not material moving earlier.
+    assert [row["block"] for row in rows_of(plan["pages"][0])] == [1, 2], "the start prints first"
+    assert [f.params["block"] for f in contract.findings if f.code == "paragraph.continued"] == [2]
     assert [f for f in reconcile(ledger, plan=plan) if "order-across-pages" in f.code] == []
 
     # And it is still a move: the picture prints on the page the record names.

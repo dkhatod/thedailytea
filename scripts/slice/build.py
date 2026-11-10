@@ -73,12 +73,17 @@ def measured_from_dom(snapshot: str) -> dict[str, dict]:
         if not path.exists():
             continue
         drawn = json.loads(path.read_text())
-        rows = {
-            row["block"]: row.get("cost", row.get("height"))
-            for page in drawn.get("pages") or ()
-            for row in page.get("blocks") or ()
-            if row.get("height") is not None
-        }
+        # A block's cost is what every piece of it prints at. A paragraph the paginator continued
+        # prints in two pieces on two pages, and its whole cost is the sum of them (the first
+        # piece carries no closing gap, the last one does). Taking the last row instead would
+        # halve the block on the next pass and split it again — the witness writing the plan.
+        rows: dict[int, float] = {}
+        for page in drawn.get("pages") or ():
+            for row in page.get("blocks") or ():
+                if row.get("height") is None:
+                    continue
+                block = row["block"]
+                rows[block] = rows.get(block, 0.0) + float(row.get("cost", row.get("height")))
         if rows:
             heights[shape] = rows
         costs = page_costs_from_dom(drawn)

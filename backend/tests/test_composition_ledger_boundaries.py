@@ -490,3 +490,106 @@ def test_a_quantity_with_context_is_printed_with_its_clause():
     assert figure.reason.code == "figure.number-with-context"
     assert isinstance(figure.payload, Figure)
     assert "12.6 percent" in figure.payload.value
+
+
+# --- 6. A paragraph on two pages is one block, and only a record may say so ----
+#
+# Owner's item-4 rule: a paragraph appears on two pages **if and only if** a
+# `paragraph.continued` record names both, with at least two lines on each side. The ledger is
+# where "if and only if" is enforced: the pieces are joined into one block and compared with the
+# source word for word, and a two-page block with no record stays a count, an extra and a
+# duplicate.
+
+
+def continued_material():
+    long_text = " ".join(f"word{n}" for n in range(120))
+    return material(
+        [
+            paragraph(long_text),
+            paragraph(long_text.replace("word", "term")),
+            paragraph(long_text.replace("word", "item")),
+        ]
+    )
+
+
+def continued_plan():
+    """A plan in which the paginator continued a paragraph: heights force the break."""
+    from app.composition.intent.geometry import A4
+
+    heights = {0: 300.0, 1: 500.0, 2: 300.0}
+    contract = build_intent(continued_material(), heights=heights)
+    records = [row for row in contract.findings if row.code == "paragraph.continued"]
+    assert records, "the fixture must produce a continuation"
+    assert A4.capacity(1) > 0
+    return contract, surface_plan(contract)
+
+
+def drawn_pieces(plan):
+    """The drawn rows as the renderer would draw them: each piece carries its half of the text."""
+    pages = []
+    for page in plan["pages"]:
+        blocks = []
+        for region in page.get("regions") or ():
+            for row in region.get("blocks", {}).get("body") or ():
+                piece = dict(row)
+                part = row.get("part")
+                if part:
+                    words = str(row.get("text") or "").split()
+                    cut = len(words) // 2
+                    piece["text"] = (
+                        " ".join(words[:cut]) if part["index"] == 1 else " ".join(words[cut:])
+                    )
+                    piece["part"] = part["index"]
+                    piece["lines"] = 4
+                blocks.append(piece)
+        pages.append({"id": f"page-{page['number']}", "blocks": blocks})
+    return {"pages": pages}
+
+
+def test_a_recorded_continuation_reconciles_as_one_block():
+    contract, plan = continued_plan()
+    ledger = emission_ledger(contract)
+    pieces = [row for row in (r for page in plan["pages"] for r in _rows(page)) if row.get("part")]
+    assert len(pieces) == 2, "one block, two pieces, both in the plan"
+    assert pieces[0]["block"] == pieces[1]["block"]
+    assert pieces[0]["part"]["split_after_lines"] == pieces[1]["part"]["split_after_lines"]
+
+    assert [f.code for f in reconcile(ledger, plan=plan)] == [], (
+        "the plan states one text per block, on both pieces"
+    )
+    findings = [f.code for f in reconcile(ledger, drawn=drawn_pieces(plan))]
+    assert findings == [], f"the two halves join back into the source's one paragraph: {findings}"
+
+
+def _rows(page):
+    return [
+        row
+        for region in page.get("regions") or ()
+        for row in region.get("blocks", {}).get("body") or ()
+    ]
+
+
+def test_a_two_page_block_without_a_record_is_refused():
+    """The exemption is the record, not the shape of the page."""
+    contract, plan = continued_plan()
+    ledger = emission_ledger(contract)
+    drawn = drawn_pieces(plan)
+    for page in drawn["pages"]:
+        for row in page["blocks"]:
+            row.pop("part", None)
+    findings = [f.code for f in reconcile(ledger, drawn=drawn)]
+    assert "ledger.drawn.duplicated" in findings
+    assert "ledger.drawn.count" in findings
+
+
+def test_a_continued_block_is_not_a_duplicate_in_the_contract():
+    """`body.duplicated` allows a block twice only when the record names both pages."""
+    contract, _ = continued_plan()
+    codes = [finding.code for finding in check_contract(contract, continued_material())]
+    assert "body.duplicated" not in codes
+    stripped = replace(
+        contract,
+        findings=tuple(row for row in contract.findings if row.code != "paragraph.continued"),
+    )
+    refused = [finding.code for finding in check_contract(stripped, continued_material())]
+    assert "body.duplicated" in refused, "without the record, a block on two pages is a defect"

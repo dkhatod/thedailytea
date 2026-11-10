@@ -25,7 +25,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from app.composition.intent.geometry import MIN_END_LINES, PageBox
@@ -43,6 +43,17 @@ MIN_PAGE_SHARE: Final[float] = 0.22
 
 # A page must give the reader somewhere to start: the front page carries at least this
 # many lines of body text, and the last page of the edition is not left with one line.
+
+# A paragraph may be continued across a page break, but only as a **recorded** move: at a line
+# boundary, with at least this many lines on each side, and never in silence. A page that ends on
+# one line of a paragraph, or opens on one, is a widow and an orphan at once — which is the whole
+# reason the paragraph was atomic before the owner allowed a continuation. Two is the floor the
+# owner set; below it the paragraph moves whole instead.
+SPLIT_MIN_LINES: Final[int] = 2
+# A paragraph short enough to read as one object is never split, however much room is left: the
+# owner's call (2/2 of a four-line paragraph reads as a mistake, not a page break), and it is also
+# what keeps the record rare enough to mean something.
+SPLIT_MIN_PARAGRAPH_LINES: Final[int] = 5
 #: A picture on the front page leaves room for the rows that follow it. Block heights are
 #: rounded to 0.1px and a browser rounds a line up, so a reserve that is exactly the following
 #: rows' height can still fail to place them: `long-read`'s phone front reserved 327.8px for a
@@ -91,6 +102,10 @@ class Item:
     # a heading with nothing under it. It moves down with the material it introduces, and when
     # it cannot move any further the state is named (`page.orphan-opener`).
     keep_with_next: bool = False
+    # This item is the *second* half of a paragraph the paginator continued: the page it opens
+    # takes it without a first-line indent and without the widow rule, and both halves keep the
+    # same block id so the ledger can join them back into one block.
+    continued: bool = False
 
 
 def _picture_px(item: Item) -> float:
@@ -248,11 +263,18 @@ def earn_pages(
     if not pages:
         return fit
     rebuilt: list[Fitted] = [pages[0]]
+    # Which page each old number became. A fold removes a page and a held segment removes one, so
+    # a record written before the fold would otherwise name a page that no longer exists:
+    # `image-heavy` phone recorded a continuation 16 -> 17 that prints on 18 -> 19, and the plan
+    # could not find the paragraph on either page it named. One map, applied to every finding that
+    # names a page, so a record and the artifact speak the same numbers.
+    renumber: dict[int, int] = {pages[0].number: 1}
     for page in pages[1:]:
         capacity = box.capacity(page.number)
         share = page.used_px / capacity if capacity else 1.0
         if share >= MIN_PAGE_SHARE:
             rebuilt.append(page)
+            renumber[page.number] = len(rebuilt)
             continue
         previous = rebuilt[-1]
         merged = previous.blocks + page.blocks
@@ -281,8 +303,11 @@ def earn_pages(
                 )
             )
             rebuilt.append(page)
+            renumber[page.number] = len(rebuilt)
             continue
         if merged_height <= box.capacity(previous.number):
+            # The page folds into the one before it: its number becomes that page's.
+            renumber[page.number] = len(rebuilt)
             rebuilt[-1] = Fitted(
                 number=previous.number,
                 blocks=merged,
@@ -330,6 +355,7 @@ def earn_pages(
             )
             continue
         rebuilt.append(page)
+        renumber[page.number] = len(rebuilt)
     # Renumber after folding or holding.
     numbered = [
         Fitted(
@@ -344,7 +370,36 @@ def earn_pages(
         )
         for index, page in enumerate(rebuilt)
     ]
-    return PageFit(tuple(numbered), tuple(findings))
+    return PageFit(tuple(numbered), _renumbered(findings, renumber))
+
+
+#: The records whose `page` names a page that no longer exists: a fold or a hold removed it. Their
+#: `page` keeps the number it had — that is what it is a record of — and `into` says where the
+#: material went. Renaming `page` would make the record claim a page prints what it does not hold.
+REMOVED_PAGE_CODES: Final[frozenset[str]] = frozenset({"page.folded", "segment.held"})
+
+
+def _renumbered(findings: Sequence[Finding], renumber: Mapping[int, int]) -> tuple[Finding, ...]:
+    """Findings that name a page, renamed to the page the fold left it as.
+
+    A record's `page`, `from_page` and `to_page` are the numbers the artifact prints; anything
+    else is a record that cannot be resolved against the plan. `into` is renamed too, because it
+    names the page a folded page became.
+    """
+    rows: list[Finding] = []
+    for finding in findings:
+        params = dict(finding.params)
+        renamed = False
+        keys = ("from_page", "to_page", "into")
+        if finding.code not in REMOVED_PAGE_CODES:
+            keys = (*keys, "page")
+        for key in keys:
+            value = params.get(key)
+            if isinstance(value, int) and renumber.get(value, value) != value:
+                params[key] = renumber[value]
+                renamed = True
+        rows.append(Finding(finding.code, params) if renamed else finding)
+    return tuple(rows)
 
 
 def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES) -> PageFit:
@@ -574,6 +629,51 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                 break
 
             if height > room:
+                # A paragraph that does not fit may *continue* across the break: the lines that
+                # fit print here, the rest opens the next page, at a line boundary and at a word
+                # boundary inside it (the renderer cuts where this record says). The move is
+                # recorded, so the ledger can join the halves and the check can refuse a two-page
+                # block that no record names. It never moves material earlier (Q7), and a
+                # paragraph taller than a whole page is not sliced: it prints alone and is named
+                # (`pagination.block-overflows`).
+                if item.kind == "paragraph" and blocks and height <= capacity:
+                    lines = _lines_of(item, box)
+                    keep = int(room // box.line_px)
+                    if (
+                        lines >= SPLIT_MIN_PARAGRAPH_LINES
+                        and SPLIT_MIN_LINES <= keep <= lines - SPLIT_MIN_LINES
+                    ):
+                        blocks.append(item.block)
+                        used += keep * box.line_px
+                        remaining[0] = replace(
+                            item,
+                            height=item.height - keep * box.line_px,
+                            lines=lines - keep,
+                            continued=True,
+                        )
+                        findings.append(
+                            Finding(
+                                "paragraph.continued",
+                                {
+                                    "block": item.block,
+                                    "from_page": page_number,
+                                    "to_page": page_number + 1,
+                                    "lines_before": keep,
+                                    "lines_after": lines - keep,
+                                    # The one number the renderer cuts at: lines from the start of
+                                    # the paragraph. Both halves carry it, so each knows where the
+                                    # other stops without having drawn first.
+                                    "split_after_lines": keep,
+                                    "height_px": round(keep * box.line_px, 1),
+                                },
+                            )
+                        )
+                        reason = Reason(
+                            "break",
+                            "break.paragraph-continued",
+                            {"block": item.block, "lines_here": keep, "lines_next": lines - keep},
+                        )
+                        break
                 reason = Reason(
                     "break",
                     "break.capacity",
@@ -817,7 +917,8 @@ def split_at_boundaries(
     owner: Mapping[int, tuple[str, str, str | None]],
     heights: Mapping[int, float],
     box: PageBox,
-) -> tuple[Fitted, ...]:
+    findings: Sequence[Finding] = (),
+) -> PageFit:
     """A page holds one piece of material: a boundary inside a page starts a new page.
 
     `owner` maps a block to the story it belongs to: `(story key, kind, title)`. A page whose
@@ -828,7 +929,9 @@ def split_at_boundaries(
 
     Cutting a page only ever shortens it, so a split cannot push a page over its box.
     Numbers are reassigned in reading order, and each page's use and capacity follow
-    its new position (the front page has less room than a continuation).
+    its new position (the front page has less room than a continuation). A finding that names a
+    page is renamed with it: a record written before a split that named page 15 must name the
+    page 15 became, or it cannot be resolved against the plan.
     """
     limits = {block: height for page in pages for block, height, _width in page.pictures}
 
@@ -844,7 +947,11 @@ def split_at_boundaries(
         tuple[tuple[str, float], ...],
     ]
     rows: list[Row] = []
+    renumber: dict[int, int] = {}
     for page in pages:
+        # A page keeps its number if it is not split; if it is, the first piece keeps it and the
+        # rest move on, so a record about the page names the piece that begins on it.
+        renumber[page.number] = len(rows) + 1
         groups = _groups(page.blocks, owner)
         if len(groups) == 1:
             rows.append((page.blocks, page.reason, page.shrunk, page.pictures, page.repeats))
@@ -888,4 +995,4 @@ def split_at_boundaries(
                 repeats=repeats,
             )
         )
-    return tuple(out)
+    return PageFit(tuple(out), _renumbered(findings, renumber))

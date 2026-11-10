@@ -25,7 +25,6 @@ from typing import TYPE_CHECKING, Any, Final
 from app.composition.intent.geometry import PageBox, box
 from app.composition.intent.pagination import (
     Item,
-    PageFit,
     earn_pages,
     estimate_height,
     paginate,
@@ -298,6 +297,21 @@ def _paragraphs(body: Sequence[Mapping[str, Any]]) -> list[int]:
         for index, block in enumerate(body)
         if block.get("kind") == "paragraph" and block.get("text")
     ]
+
+
+def continued_blocks(contract: Contract) -> frozenset[int]:
+    """Blocks the paginator continued across a page break, with a record naming both pages.
+
+    A paragraph may print on two pages **only** when a `paragraph.continued` record names both:
+    the exemption is the record, not a tolerance. Every other second appearance stays
+    `body.duplicated`, which is what makes "a paragraph is one block" an assertion and not a
+    coincidence. The same rule is what the ledger applies to the drawn page.
+    """
+    return frozenset(
+        int(row.params["block"])
+        for row in contract.findings
+        if row.code == "paragraph.continued" and "block" in row.params
+    )
 
 
 #: A deck can be a sentence the body already prints. `image-heavy`'s deck is a promo run that
@@ -828,14 +842,17 @@ def build_intent(
     claimed = {figure.payload.range.start} if figure.used and figure.payload else set()
     quote = _with_height(_quote(body, spans, claimed), "pull_quote", page_box, device_heights)
     fit = paginate(_with_devices(printable, {"figure": figure, "pull_quote": quote}), page_box)
-    fitted_pages = split_at_boundaries(
+    # A boundary inside a page starts a new page, and the page numbers move with it: the findings
+    # are renamed here, so a record written before the split names the page the artifact prints.
+    split = split_at_boundaries(
         fit.pages,
         owner=owner,
         heights=heights_by_block,
         box=page_box,
+        findings=fit.findings,
     )
     # A boundary does not buy a sheet: fold or hold what cannot fill one.
-    earned = earn_pages(PageFit(tuple(fitted_pages), fit.findings), owner=owner, box=page_box)
+    earned = earn_pages(split, owner=owner, box=page_box)
     fitted = earned.pages
     page_findings = earned.findings
     # Held pages: the blocks are out of the paper, so they are exclusions with a reason. The
@@ -1176,7 +1193,13 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
                     Finding("range.picture-not-in-source", {"page": page.number, "url": url})
                 )
 
-    duplicates = sorted({index for index in printed if printed.count(index) > 1})
+    duplicates = sorted(
+        {
+            index
+            for index in printed
+            if printed.count(index) > 1 and index not in continued_blocks(contract)
+        }
+    )
     if duplicates:
         findings.append(Finding("body.duplicated", {"blocks": duplicates}))
     # A block is printed or it is excluded with a reason. Anything else is a silent drop,

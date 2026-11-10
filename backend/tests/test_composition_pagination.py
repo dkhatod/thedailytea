@@ -82,10 +82,10 @@ def test_the_box_numbers_are_the_a4_and_phone_numbers():
     assert round(A4.page_w) == 794 and round(A4.page_h) == 1123
     assert round(A4.content_w) == 658 and round(A4.content_h) == 881
     assert PHONE.content_w == 358
-    # 844 - 12 - 12 - 29.4 (the page head, one line) - 75.9 (the folio and its margin) = 714.7.
-    # The earlier 715 counted a 44px head and a 61px folio; the head actually rendered 75px
-    # when the running title wrapped to three lines, so every phone page was over its box.
-    assert round(PHONE.content_h) == 715
+    # 844 - 12 - 12 - 61.0 (the page head, two rows since the title stops truncating) - 75.9 (the
+    # folio and its margin) = 683.1. The earlier 715 counted a one-line 29.4px head; the title
+    # needs the second row (measured 2026-11-10), and the box carries it.
+    assert round(PHONE.content_h) == 683
     # The box adds up: page = margins + head + folio + content.
     for page_box in (A4, PHONE):
         assert (
@@ -289,3 +289,250 @@ def test_a_lead_in_mark_alone_at_the_top_of_a_page_is_named():
     orphan = next(f for f in fit.findings if f.code == "page.orphan-opener")
     assert orphan.params["block"] == 1
     assert orphan.params["next"] == 2
+
+
+# --- A paragraph may continue, but only as a recorded continuation -----------
+#
+# The owner's call (item 4, round 2): a paragraph that does not fit may be continued across the
+# page break instead of moving whole. Four rules make that safe, and each has a test here:
+#   * split at a line boundary, with at least two lines on each side;
+#   * never split a paragraph of four lines or fewer (2/2 reads as a mistake);
+#   * a one-line remainder is never allowed — the paragraph moves whole;
+#   * a paragraph taller than a whole page is not sliced: it prints alone and is named.
+
+
+def test_a_paragraph_that_does_not_fit_continues_with_a_record():
+    # Page 1 carries the larger furniture reserve, so the split happens against `capacity(1)`.
+    capacity = A4.capacity(1)
+    line = A4.line_px
+    # A page with exactly four lines left, and a ten-line paragraph behind it.
+    filler = capacity - 4 * line
+    items = [
+        Item(0, "paragraph", filler, lines=30),
+        Item(1, "paragraph", 10 * line + A4.para_gap, lines=10),
+    ]
+    fit = paginate(items, A4, max_pages=10)
+
+    assert [page.blocks for page in fit.pages] == [(0, 1), (1,)], (
+        "the block prints on both pages: the first four lines, then the rest"
+    )
+    record = [finding for finding in fit.findings if finding.code == "paragraph.continued"]
+    assert len(record) == 1, "one continuation, recorded once"
+    assert record[0].params == {
+        "block": 1,
+        "from_page": 1,
+        "to_page": 2,
+        "lines_before": 4,
+        "lines_after": 6,
+        "split_after_lines": 4,
+        "height_px": round(4 * line, 1),
+    }
+    assert fit.pages[0].reason.code == "break.paragraph-continued", (
+        "the page that left the paragraph says why it stopped"
+    )
+    assert fit.pages[0].used_px <= capacity
+
+
+def test_a_one_line_remainder_moves_the_paragraph_whole():
+    """The fixture the owner asked for: a paragraph one line too tall for the room left."""
+    capacity = A4.capacity(1)
+    line = A4.line_px
+    filler = capacity - 4 * line
+    items = [
+        Item(0, "paragraph", filler, lines=30),
+        # Five lines against four lines of room: keeping four would leave a single line over.
+        Item(1, "paragraph", 5 * line + A4.para_gap, lines=5),
+    ]
+    fit = paginate(items, A4, max_pages=10)
+
+    assert [page.blocks for page in fit.pages] == [(0,), (1,)], "it moves whole"
+    assert not [f for f in fit.findings if f.code == "paragraph.continued"]
+    # The page it left says why: the paragraph it could not hold, its height and the room it had.
+    reason = fit.pages[0].reason
+    assert reason.code == "break.capacity"
+    assert reason.params["next"] == 1
+    assert reason.params["needed_px"] == round(5 * line + A4.para_gap, 1)
+    assert reason.params["room_px"] == round(4 * line, 1)
+
+
+def test_a_short_paragraph_is_never_split():
+    """A four-line paragraph in one line of room moves whole: 2/2 reads as a mistake."""
+    capacity = A4.capacity(1)
+    line = A4.line_px
+    items = [
+        Item(0, "paragraph", capacity - line, lines=30),
+        Item(1, "paragraph", 4 * line + A4.para_gap, lines=4),
+    ]
+    fit = paginate(items, A4, max_pages=10)
+    assert [page.blocks for page in fit.pages] == [(0,), (1,)]
+    assert not [f for f in fit.findings if f.code == "paragraph.continued"]
+
+
+def test_a_paragraph_taller_than_a_page_is_named_not_sliced():
+    """A held limit: it prints alone on its own page and the record names the block."""
+    items = [
+        Item(0, "paragraph", 200, lines=7),
+        Item(1, "paragraph", A4.capacity(2) + 400, lines=60),
+        Item(2, "paragraph", 100, lines=3),
+    ]
+    fit = paginate(items, A4, max_pages=10)
+    assert [page.blocks for page in fit.pages] == [(0,), (1,), (2,)]
+    assert not [f for f in fit.findings if f.code == "paragraph.continued"], (
+        "a paragraph taller than a page is not sliced: the limit is named"
+    )
+    overflow = [f for f in fit.findings if f.code == "pagination.block-overflows"]
+    assert [f.params["block"] for f in overflow] == [1]
+
+
+# --- The drawn page is the witness for the split -----------------------------
+#
+# "At least two lines on each side" and "no indent, no cap on the second half" are facts about
+# the render, not about the plan that asked for them: the check reads the drawn pieces.
+
+
+def drawn_pages(rows_by_page):
+    return {
+        "pages": [
+            {"id": f"page-{number}", "blocks": rows}
+            for number, rows in sorted(rows_by_page.items())
+        ]
+    }
+
+
+def plan_pages(rows_by_page):
+    """The plan's side of the same pages: which piece the plan said prints where."""
+    return {
+        "pages": [
+            {
+                "number": number,
+                "regions": [
+                    {
+                        "blocks": {
+                            "body": [
+                                {
+                                    "block": row["block"],
+                                    "kind": "paragraph",
+                                    "part": {"index": row["part"], "of": 2},
+                                }
+                                for row in rows
+                            ]
+                        }
+                    }
+                ],
+            }
+            for number, rows in sorted(rows_by_page.items())
+        ]
+    }
+
+
+def piece(block, part, lines, *, indent=0.0, start=False):
+    return {
+        "block": block,
+        "kind": "paragraph",
+        "part": part,
+        "lines": lines,
+        "indent_px": indent,
+        "starts_paragraph": start,
+    }
+
+
+def test_a_recorded_continuation_with_two_lines_each_side_is_accepted():
+    from app.composition.intent.report import continuation_findings
+
+    rows = {1: [piece(1, 1, 4)], 2: [piece(1, 2, 3)]}
+    assert continuation_findings(plan_pages(rows), drawn_pages(rows)) == []
+
+
+def test_a_one_line_half_is_refused_on_either_side():
+    from app.composition.intent.report import continuation_findings
+
+    before_rows = {1: [piece(1, 1, 1)], 2: [piece(1, 2, 5)]}
+    before = continuation_findings(plan_pages(before_rows), drawn_pages(before_rows))
+    assert [f.code for f in before] == ["page.continuation-too-short"]
+    assert before[0].params["side"] == "before"
+    after_rows = {1: [piece(1, 1, 5)], 2: [piece(1, 2, 1)]}
+    after = continuation_findings(plan_pages(after_rows), drawn_pages(after_rows))
+    assert [f.code for f in after] == ["page.continuation-too-short"]
+    assert after[0].params["side"] == "after"
+
+
+def test_the_second_half_opens_flush_and_without_a_cap():
+    from app.composition.intent.report import continuation_findings
+
+    indented_rows = {1: [piece(1, 1, 4)], 2: [piece(1, 2, 4, indent=19.8)]}
+    indented = continuation_findings(plan_pages(indented_rows), drawn_pages(indented_rows))
+    assert [f.code for f in indented] == ["page.continuation-indented"]
+    capped_rows = {1: [piece(1, 1, 4)], 2: [piece(1, 2, 4, start=True)]}
+    capped = continuation_findings(plan_pages(capped_rows), drawn_pages(capped_rows))
+    assert [f.code for f in capped] == ["page.continuation-capped"]
+
+
+def test_a_continuation_with_a_page_between_its_halves_is_refused():
+    from app.composition.intent.report import continuation_findings
+
+    rows = {1: [piece(1, 1, 4)], 3: [piece(1, 2, 4)]}
+    findings = continuation_findings(plan_pages(rows), drawn_pages(rows))
+    assert [f.code for f in findings] == ["page.continuation-gap"]
+    assert findings[0].params["from_page"] == 1
+    assert findings[0].params["to_page"] == 3
+
+
+def test_a_record_that_names_a_page_is_renamed_with_it():
+    """Class 2: a record can name a page the artifact does not print.
+
+    `image-heavy` phone recorded a continuation 16 -> 17 that printed on 18 -> 19, because a page
+    boundary split two pages ahead of it and nothing renamed the record. The plan then looked for
+    the paragraph on pages it was not on, and the ledger reported a duplicate.
+    """
+    from app.composition.intent.pagination import _renumbered
+    from app.composition.intent.terms import Finding
+
+    findings = (
+        Finding("paragraph.continued", {"block": 4, "from_page": 16, "to_page": 17}),
+        Finding("pagination.picture-deferred", {"block": 9, "from_page": 3, "to_page": 4}),
+        Finding("page.thin", {"page": 5, "blocks": [7]}),
+    )
+    renamed = _renumbered(findings, {16: 18, 17: 19, 3: 3, 4: 5, 5: 7})
+    assert renamed[0].params == {"block": 4, "from_page": 18, "to_page": 19}
+    assert renamed[1].params == {"block": 9, "from_page": 3, "to_page": 5}
+    assert renamed[2].params["page"] == 7
+    assert renamed[0].code == "paragraph.continued", "the code says what happened, not where"
+
+
+def test_a_continuation_record_names_the_pages_the_paragraph_prints_on():
+    """The record and the plan agree: class 2, from the other side.
+
+    For every recorded continuation, the block prints on exactly the two pages the record names,
+    in order, and nowhere else. This is the assertion that catches a record left behind by a page
+    boundary split or a fold.
+    """
+    from app.composition.intent.pagination import SPLIT_MIN_LINES
+
+    long_text = " ".join(f"word{n}" for n in range(120))
+    fixture = material(
+        [
+            paragraph(long_text),
+            paragraph(long_text.replace("word", "term")),
+            paragraph(long_text.replace("word", "item")),
+            paragraph(long_text.replace("word", "token")),
+        ]
+    )
+    for shape in ("a4", "phone"):
+        contract = build_intent(fixture, shape=shape)
+        plan = surface_plan(contract, shape=shape)
+        printed: dict[int, list[int]] = {}
+        for page in plan["pages"]:
+            for region in page.get("regions") or ():
+                for row in region.get("blocks", {}).get("body") or ():
+                    printed.setdefault(row["block"], []).append(page["number"])
+        for finding in contract.findings:
+            if finding.code != "paragraph.continued":
+                continue
+            block = finding.params["block"]
+            pages = printed[block]
+            assert pages == [finding.params["from_page"], finding.params["to_page"]], (
+                f"{shape}: block {block} prints on {pages}, the record names "
+                f"{[finding.params['from_page'], finding.params['to_page']]}"
+            )
+            assert finding.params["lines_before"] >= SPLIT_MIN_LINES
+            assert finding.params["lines_after"] >= SPLIT_MIN_LINES

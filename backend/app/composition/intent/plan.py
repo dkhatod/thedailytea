@@ -141,6 +141,34 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
         if block is None or from_page is None:
             continue
         left_on[int(block)] = min(int(from_page), left_on.get(int(block), int(from_page)))
+    # A paragraph the paginator continued prints as two pieces of one block. The record is the
+    # one author of where the cut is (`pagination.paragraph.continued`): this reads it, rather
+    # than deciding again from the room each page happens to have.
+    continued_parts: dict[int, dict[int, dict[str, Any]]] = {}
+    for finding in contract.findings:
+        if finding.code != "paragraph.continued":
+            continue
+        params = finding.params
+        if "block" not in params:
+            continue
+        block = int(params["block"])
+        split = int(params.get("split_after_lines") or params.get("lines_before") or 0)
+        continued_parts.setdefault(block, {}).update(
+            {
+                int(params["from_page"]): {
+                    "index": 1,
+                    "of": 2,
+                    "split_after_lines": split,
+                    "lines": int(params.get("lines_before") or split),
+                },
+                int(params["to_page"]): {
+                    "index": 2,
+                    "of": 2,
+                    "split_after_lines": split,
+                    "lines": int(params.get("lines_after") or 0),
+                },
+            }
+        )
     # The plate is the front page's first printing picture. It is flagged on its own row,
     # not copied into a second field: one row, one drawing path, one declared box.
     plate_block: int | None = None
@@ -173,7 +201,16 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
         elif index in drawn_indices:
             kind = str(block.get("kind") or "")
             if kind in ("paragraph", "heading", "quote") and block.get("text"):
-                drawn.append({"kind": kind, "text": block["text"], "block": index})
+                drawn.append(
+                    {
+                        "kind": kind,
+                        "text": block["text"],
+                        "block": index,
+                        # One block in two pieces: the same text on both rows, and the row says
+                        # which half this page holds. The renderer cuts it; the ledger joins it.
+                        "part": continued_parts.get(index, {}).get(page.number),
+                    }
+                )
             elif kind == "list" and block.get("items"):
                 drawn.append(
                     {
@@ -226,9 +263,17 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     plate_block = auto_plate if shape["plate"] else None
     for row in body_rows:
         row["plate"] = row["block"] == plate_block
-    # The drop cap belongs to the first *substantive* paragraph: a note is not a start.
+    # The drop cap belongs to the first *substantive* paragraph: a note is not a start, and the
+    # second half of a continued paragraph is not a start either - the paragraph began on the
+    # page before, and a cap on its tail would say it began here.
     drop_cap_block = next(
-        (row["block"] for row in body_rows if row["kind"] == "paragraph" and not row.get("note")),
+        (
+            row["block"]
+            for row in body_rows
+            if row["kind"] == "paragraph"
+            and not row.get("note")
+            and (row.get("part") or {}).get("index") != 2
+        ),
         None,
     )
     # A page that prints two pieces of material names the second one where it starts. The

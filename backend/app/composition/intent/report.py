@@ -22,7 +22,13 @@ from pathlib import Path
 from typing import Any, Final
 
 from app.composition.intent.contract import Contract, build_intent, check_contract
-from app.composition.intent.ledger import Ledger, dom_check, emission_ledger, reconcile
+from app.composition.intent.ledger import (
+    Ledger,
+    dom_check,
+    emission_ledger,
+    part_index,
+    reconcile,
+)
 from app.composition.intent.plan import surface_plan
 from app.composition.intent.terms import Finding, asset_identity
 
@@ -369,6 +375,236 @@ def cue_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Find
                         },
                     )
                 )
+            if drawn_page.get("cues") is None:
+                # A drawn page that names a cue and no box is not evidence of where it printed.
+                # Saying so is the difference between "not checked" and "passes".
+                findings.append(
+                    Finding(
+                        "page.cue-unmeasured",
+                        {
+                            "page": number,
+                            "where": where,
+                            "cue": str(planned),
+                            "why": "the drawn page reports no cue box, so its position is not "
+                            "evidence that the cue prints at the head of the page",
+                        },
+                    )
+                )
+                continue
+            misplaced = _cue_misplaced(number, where, str(planned), drawn_page.get("cues") or {})
+            if misplaced is not None:
+                findings.append(misplaced)
+    return findings
+
+
+#: The invariant both placements of the incoming cue share, and the one the check reads: whatever
+#: line it takes, the cue sits **above the first body block** — the reader meets it before the text
+#: it continues. The head's own line is one way to satisfy that; the column line above the first
+#: block is the other. The check reads the box, never the branch.
+
+def _cue_misplaced(
+    number: int, where: str, cue: str, cues: Mapping[str, Any]
+) -> Finding | None:
+    """The drawn box of one cue against the end of the page it belongs to.
+
+    Two facts, both from the render. The incoming cue must be above the first body block (either
+    placement satisfies it, and a test that demanded one branch would fail the other for no
+    defect). The outgoing cue must be below the last body block, in the folio, where a reader
+    looks to find out where the story goes on.
+    """
+    if where == "in":
+        first = (cues.get("first_block") or {}).get("top")
+        drawn_cue = cues.get("in") or {}
+        cue_top = (drawn_cue.get("box") or {}).get("top")
+        if drawn_cue.get("inside") not in ("head", "column"):
+            return Finding(
+                "page.cue-misplaced",
+                {
+                    "page": number,
+                    "where": where,
+                    "cue": cue,
+                    "prints_in": drawn_cue.get("inside"),
+                    "why": "the incoming cue prints outside the head of the page and outside "
+                    "the column above the first block",
+                },
+            )
+        if first is None or cue_top is None:
+            return None
+        if float(cue_top) >= float(first):
+            return Finding(
+                "page.cue-misplaced",
+                {
+                    "page": number,
+                    "where": where,
+                    "cue": cue,
+                    "prints_in": drawn_cue.get("inside"),
+                    "cue_top": round(float(cue_top), 1),
+                    "first_block_top": round(float(first), 1),
+                    "why": "the incoming cue does not sit above the first body block: a reader "
+                    "meets the text before they meet the word about where it came from",
+                },
+            )
+        return None
+    drawn_cue = cues.get("out") or {}
+    last = (cues.get("last_block") or {}).get("bottom")
+    cue_bottom = (drawn_cue.get("box") or {}).get("bottom")
+    if drawn_cue.get("inside") != "folio":
+        return Finding(
+            "page.cue-misplaced",
+            {
+                "page": number,
+                "where": where,
+                "cue": cue,
+                "prints_in": drawn_cue.get("inside"),
+                "why": "the outgoing cue does not print in the folio, at the foot of the sheet",
+            },
+        )
+    if last is None or cue_bottom is None:
+        return None
+    if float(cue_bottom) <= float(last):
+        return Finding(
+            "page.cue-misplaced",
+            {
+                "page": number,
+                "where": where,
+                "cue": cue,
+                "cue_bottom": round(float(cue_bottom), 1),
+                "last_block_bottom": round(float(last), 1),
+                "why": "the outgoing cue does not sit below the last body block",
+            },
+        )
+    return None
+
+
+#: A continued paragraph must leave at least this many lines on each side of the page break. The
+#: paginator applies the same floor (`pagination.SPLIT_MIN_LINES`); this is the check on the page
+#: it actually drew, because a split can only be judged by the lines a reader sees.
+CONTINUED_MIN_LINES: Final[int] = 2
+
+
+def continuation_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
+    """A paragraph on two pages: was it recorded, and can each half be read on its own?
+
+    A paragraph is one block. It may print on two pages only as a **recorded** continuation
+    (`pagination.paragraph.continued`), only with at least two lines on each side, and only with
+    no drop cap and no first-line indent on the second half: it is the same paragraph continuing,
+    not a new one starting.
+
+    Three facts, three sources. The record is the paginator's, through the plan's piece rows. The
+    lines and the indent are read from the drawn page, because "two lines" is a fact about the
+    render. And the pages are compared, so a piece that prints where the plan did not put it — or
+    a plan piece that never printed — is named instead of passing.
+    """
+    findings: list[Finding] = []
+
+    def rows_of(page: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+        drawn_rows = [
+            row
+            for region in page.get("regions") or ()
+            for row in region.get("blocks", {}).get("body") or ()
+        ]
+        return drawn_rows + list(page.get("blocks") or ())
+
+    plan_pages = plan.get("pages") or ()
+
+    def number_of(index: int) -> int:
+        """The page's number as the plan states it; the drawn page's order is the plan's order."""
+        if index < len(plan_pages) and plan_pages[index].get("number"):
+            return int(plan_pages[index]["number"])
+        return index + 1
+
+    declared: dict[tuple[int, int], int] = {}
+    for index, page in enumerate(plan_pages):
+        for row in rows_of(page):
+            part = part_index(row)
+            if part is not None and row.get("block") is not None:
+                declared[(int(row["block"]), number_of(index))] = part
+
+    pieces: dict[int, dict[int, Mapping[str, Any]]] = {}
+    for index, page in enumerate(drawn.get("pages") or ()):
+        number = number_of(index)
+        for row in page.get("blocks") or ():
+            part = part_index(row)
+            if part is None or row.get("block") is None:
+                continue
+            block = int(row["block"])
+            if (block, number) not in declared:
+                findings.append(
+                    Finding(
+                        "page.continuation-unrecorded",
+                        {
+                            "block": block,
+                            "page": number,
+                            "piece": part,
+                            "why": "a piece of a paragraph printed on a page the plan did not "
+                            "put it on, and no record names it there",
+                        },
+                    )
+                )
+                continue
+            # A block printed twice on one page is the ledger's duplicate, not a continuation:
+            # joining two such rows here would hide it, so only the first is kept.
+            pieces.setdefault(block, {}).setdefault(number, row)
+    for (block, number), part in sorted(declared.items()):
+        if number not in pieces.get(block, {}):
+            findings.append(
+                Finding(
+                    "page.continuation-missing",
+                    {"block": block, "page": number, "piece": part},
+                )
+            )
+    for block, pages in sorted(pieces.items()):
+        numbers = sorted(pages)
+        if len(numbers) != 2:
+            continue
+        first_page, second_page = numbers
+        first, second = pages[first_page], pages[second_page]
+        if second_page - first_page != 1 or part_index(second) != 2:
+            findings.append(
+                Finding(
+                    "page.continuation-gap",
+                    {
+                        "block": block,
+                        "from_page": first_page,
+                        "to_page": second_page,
+                        "why": "a continued paragraph prints on the page it leaves and the next "
+                        "one, in order, with nothing between them",
+                    },
+                )
+            )
+            continue
+        for where, page_number, row in (
+            ("before", first_page, first),
+            ("after", second_page, second),
+        ):
+            lines = row.get("lines")
+            if lines is not None and int(lines) < CONTINUED_MIN_LINES:
+                findings.append(
+                    Finding(
+                        "page.continuation-too-short",
+                        {
+                            "block": block,
+                            "page": page_number,
+                            "side": where,
+                            "lines": int(lines),
+                            "floor": CONTINUED_MIN_LINES,
+                            "why": "a split that strands one line is a widow, not a page break",
+                        },
+                    )
+                )
+        # The second half continues the paragraph: it opens flush, and it carries no cap.
+        indent = second.get("indent_px")
+        if indent and float(indent) > 0.5:
+            findings.append(
+                Finding(
+                    "page.continuation-indented",
+                    {"block": block, "page": second_page, "indent_px": float(indent)},
+                )
+            )
+        if second.get("starts_paragraph"):
+            findings.append(
+                Finding("page.continuation-capped", {"block": block, "page": second_page})
+            )
     return findings
 
 
@@ -634,8 +870,13 @@ def slice_report(
                 # A page that ends mid-story prints where the story continues. The plan states
                 # the cue; only the drawn page can show that it was printed.
                 findings.extend(
+                    f"{path.stem}/{finding.code}" for finding in cue_findings(plans[shape], drawn)
+                )
+                # A paragraph on two pages: recorded, and readable on both. "Two lines each side"
+                # is read from the drawn page, because it is a fact about the render.
+                findings.extend(
                     f"{path.stem}/{finding.code}"
-                    for finding in cue_findings(plans[shape], drawn)
+                    for finding in continuation_findings(plans[shape], drawn)
                 )
             dom["visibility"][path.name] = drawn.get("visibility", {})
             # Measured page height against the defined page box. A page that does not fit is

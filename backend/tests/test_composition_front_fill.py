@@ -132,8 +132,17 @@ def test_a_front_picture_that_would_leave_no_paragraph_defers_to_the_next_page()
     assert deferred[0].params["block"] == 0
     assert (deferred[0].params["from_page"], deferred[0].params["to_page"]) == (1, 2)
     assert deferred[0].params["reserved_px"] > 0
-    assert fit.pages[0].blocks == (1,), "the text takes the front, alone"
+    # The start takes the front. The paragraph behind it does not fit beside the start, so it
+    # *continues* onto the next page under the owner's item-4 rule (five lines, three here and
+    # two there) instead of moving whole as it did before that rule existed.
+    assert fit.pages[0].blocks == (1, 2), "the start takes the front, and the next paragraph starts"
+    continued = [f for f in fit.findings if f.code == "paragraph.continued"]
+    assert [f.params["block"] for f in continued] == [2]
+    before, after = continued[0].params["lines_before"], continued[0].params["lines_after"]
+    assert before + after == 5, "the whole paragraph prints, in two pieces"
+    assert min(before, after) >= 2, "a split never strands one line on either side"
     assert 0 in fit.pages[1].blocks, "and the picture leads the page it moved to"
+    assert 2 in fit.pages[1].blocks, "with the rest of the paragraph behind it"
 
 
 def test_a_phone_front_whose_plate_takes_every_line_records_the_numbers():

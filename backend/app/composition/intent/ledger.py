@@ -288,13 +288,76 @@ def _deferred(rows: Sequence[Mapping[str, Any]]) -> frozenset[int]:
     )
 
 
+def part_index(row: Mapping[str, Any]) -> int | None:
+    """Which piece of a continued paragraph this row is, in either artifact's spelling.
+    The plan states the piece as a record (`{"index": 2, "of": 2, ...}`); the drawn page states
+    it as the number the renderer wrote (`data-part="2"`). One reader for both, so the join
+    cannot work on one artifact and silently not on the other.
+    """
+    part = row.get("part")
+    if isinstance(part, Mapping):
+        index = part.get("index")
+        return int(index) if index is not None else None
+    return int(part) if part is not None else None
+
+
+def _join_continued(rows: Sequence[Mapping[str, Any]], *, drawn: bool) -> list[Mapping[str, Any]]:
+    """Two rows that are one block: a paragraph the paginator continued.
+
+    The renderer marks each half with `part` and both rows carry the same block id, so the pair
+    reads as one block here — which is what lets the ledger compare a continued paragraph with
+    its source in one piece instead of reporting a count, an extra and a duplicate. A split the
+    plan does not name arrives as two unmarked rows and stays three findings: the exemption is
+    the record, not the shape of the page.
+
+    The two rows need not be adjacent: a picture deferred onto the page the paragraph continues
+    on prints *between* them, by the same recorded rule that lets it lead that page. So the join
+    pairs a second half with the first half of the same block wherever it came, and the block
+    keeps the first half's place in the reading order.
+
+    The two artifacts carry different things, so the join reads them differently. The plan states
+    one text per block — the source's own words — on both pieces, because the cut is a line the
+    page has room for, not a number of characters the planner may guess: its join keeps that one
+    text. The drawn page carries the two halves the renderer actually cut, and only their join can
+    be compared with the source word for word.
+    """
+    joined: list[Mapping[str, Any]] = []
+    heads: dict[Any, int] = {}
+    for row in rows:
+        index = part_index(row)
+        block = row.get("block")
+        if index == 1:
+            # The first half keeps the block's place in the reading order.
+            heads[block] = len(joined)
+            joined.append(dict(row))
+            continue
+        if index == 2 and block in heads:
+            at = heads.pop(block)
+            head = joined[at]
+            joined[at] = {
+                **head,
+                # The plan states one text for the block; the drawn page carries the two halves
+                # the renderer cut, and only their join can be compared with the source.
+                "text": (
+                    f"{head.get('text') or ''} {row.get('text') or ''}".strip()
+                    if drawn
+                    else head.get("text")
+                ),
+                "part": None,
+                "joined": drawn,
+            }
+            continue
+        joined.append(dict(row))
+    return joined
+
+
 def _compare_reading(
     ledger: Ledger, rows: Sequence[Mapping[str, Any]], *, drawn: bool
 ) -> list[Finding]:
     """Every block once, in order, with its full text: the ledger against what is drawn."""
     findings: list[Finding] = []
     scope = "ledger.drawn" if drawn else "ledger"
-    all_rows = _accountable(rows)
+    all_rows = _accountable(_join_continued(rows, drawn=drawn))
     deferred = _deferred(all_rows)
     # Removed from both sides, so the misalignment a deferral creates does not re-pair every
     # block after it. What moved is named by its own record; what did not must still line up.
@@ -336,14 +399,22 @@ def _compare_reading(
                 )
             continue
         text = row.get("text")
+        wanted_text = str(wanted.text)
+        if row.get("joined") and text:
+            # Two halves are joined by one space, so a source that broke its lines differently
+            # from this renderer's single space must not read as a wrong paragraph. Only the
+            # joined row is normalised: every other row is still compared character for
+            # character, which is what catches a truncated block.
+            text = " ".join(str(text).split())
+            wanted_text = " ".join(wanted_text.split())
         if not text:
             findings.append(
                 Finding(f"{scope}.text-missing", {"block": wanted.block, "position": position})
             )
-        elif text != wanted.text:
+        elif text != wanted_text:
             code = (
                 f"{scope}.text-truncated"
-                if str(wanted.text).startswith(str(text))
+                if wanted_text.startswith(str(text))
                 else f"{scope}.text-mismatch"
             )
             findings.append(
