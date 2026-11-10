@@ -1,9 +1,12 @@
 # Stock-taking: where the slice is
 
-Written 2026-11-10 at `c0fd388`, after the adjacency, separator, split-unit and plate-device passes.
-Evidence: eight bound records (`current`, 0 over-box), eight captures under
-`harness-local/slice/shots/s1i-*`, `docs/studies/slice-pagination-numbers.md`, and the tests named
-below. Surface hash and revision are in `harness-local/slice/out/manifest.json`.
+Written 2026-11-10 at `c0fd388`, revised after review. Evidence: eight bound records (`current`,
+0 over-box) and **ten captures** — three A4 and two phone pages each for `long-read` and `image-heavy`,
+under `harness-local/slice/shots/s1i-*` — plus `docs/studies/slice-pagination-numbers.md` and the tests
+named below. Surface hash and revision are in `harness-local/slice/out/manifest.json`.
+
+Two claims in the first version were wrong and are corrected here: the separator claim in §1, and the
+causal direction of the `%23` collision in §4.
 
 Scope note for grading: `docs/review-scope.md`.
 
@@ -20,11 +23,12 @@ Each line is a claim with a falsifier that fails without the code.
 | a split is a slice of the source, and its offset states its unit | UTF-16 on the wire, converted once in `ledger.cut_in_characters`; 11 tests including emoji before/after/on the cut, a cut inside a surrogate pair refused by name, NBSP→space still refused |
 | a cue names a page that continues the same story, and the folio prints the label the cue quotes | `A2 / 11`, `S2 / 16`; destination resolved from the continuing block; p6 prints both cues |
 | no page is taller than its box | 8 records, all pages 1122.5 (A4) / 844.0 (phone), 0 over-box |
-| a repeated picture inside one article is the publisher's separator, not content | `separator.repeat`; 4 blocks saved; the space collapses; accounting excludes separators from **both** sides so removal is not "a picture went missing" |
+| **a repeat prints** unless that occurrence carries divider evidence, and a kept repeat counts on the printed side | `picture.repeat-kept` records each kept occurrence (block, identity, first printed); `separator.repeat` suppresses only on a divider `alt`/`role` or a stated thin wide strip; counterexamples in `test_composition_dividers.py` |
 | there is one picture path, and one author for "which row prints" | the plate device is deleted; the row that draws carries the flag |
 
-**Counts:** 1612 backend+harness tests, 360 workbench, svelte-check 0/0; 23 paragraph
-continuations and 29 whole moves with reasons; 44 drawn halves reconcile across the 8 DOMs.
+**Counts:** 1612 backend+harness tests, 360 workbench, svelte-check 0/0; **22** `paragraph.continued`
+findings in the eight current contracts (44 drawn halves — the earlier "23" was a report figure, not a
+counted one); 29 whole moves with reasons.
 
 ## 2. What is visually promising
 
@@ -57,7 +61,7 @@ not polish.
 | **the phone front is text-only** | the photograph needs 24.0px more than the page has at its floor; the trade is honest but it is not the curated outcome |
 | **identity is still repeated once** | the phone transition prints the section title as a page heading and again after `Following`; A4 collapses the pair, the phone does not |
 | **typography is scaffolding** | one family, placeholder paper name, no designed scale for pull quotes, captions or furniture |
-| **a legal split can be two lines** | `image-heavy` phone p7 starts a page with a two-line part. Legal; whether it reads is undecided |
+| **a legal split can be two lines** | on `image-heavy` phone, p7 *ends* with a two-line part of a paragraph that begins there. Legal; whether a two-line part reads is undecided |
 
 Not claimed and not measured anywhere yet: production reader, directory day, accessibility,
 performance, resilience.
@@ -66,16 +70,45 @@ performance, resilience.
 
 Neither is a regression in this revision; both block calling the fidelity claim closed.
 
-1. **A repeated image is not necessarily a separator.** The rule is identity + already-printed. A
-   *chart* repeated inside one article (the same figure discussed twice) is excluded and removed from
-   source-picture accounting by that rule. Proposed minimal counterexample, to be tested before the
-   rule is called done: **a repeated picture that carries a caption or a credit is content and prints;
-   a bare repeated asset is a separator.** A caption is the publisher's own claim that the image is
-   content, so it is evidence rather than a shape heuristic. Owner decision required.
-2. **`%23` identity collision.** `terms.asset_identity` splits before percent-decoding, so
-   `…/a%23b/one.png` and `…/a%23b/two.png` both reduce to `cdn.example/a`. Combined with rule 1, a real
-   picture can be excluded as a repeat of another. No frozen material hits it; the tracked fixture does.
-   Fix is small and already on the list (#30).
+1. **A repeated image is not necessarily a separator.** The rule is identity + already-printed, and
+   identity is not evidence of intent: a chart discussed twice in one article would be excluded and
+   removed from source-picture accounting. A caption or credit would be positive evidence that an
+   occurrence matters — but **absence of one is not evidence that it is decorative**, and the frozen
+   image blocks carry `kind`, `url` and sometimes `alt`, with **no populated caption or credit field**,
+   so absence cannot be used as proof on these inputs.
+
+   Adopted policy (owner, after review):
+
+   - **preserve a repeated occurrence by default** when its role is uncertain;
+   - **suppress only on positive evidence** for that particular classification, recording the original
+     occurrence and a structured reason;
+   - keep confirmed decorative-divider handling **narrow and testable** (an explicit divider signal, or
+     a thin wide strip that repeats) rather than a general claim about bare repeats;
+   - fix the `%23` collision **before** using identity as evidence at all.
+
+   Counterexamples the tests must carry: a repeated chart with no caption, the known decorative
+   divider, and two distinct URLs whose encoded paths previously collided.
+
+   **Implemented.** A repeat now prints and is recorded as `picture.repeat-kept` (block, identity,
+   first printed at block); the record rides the contract, the plan and the build report with a
+   count per shape, and it does not block. Measured with `scripts/slice/build.py --check --measured`
+   on the four snapshots that have bound artifacts: kept repeats `long-read` 1 (block 52, first
+   printed at 24), `image-heavy` 2 (blocks 31 and 55), `synthetic` 0, `sparse` 0, the same at both
+   shapes; 0 over-box and no blocking finding, so the gate stayed green. No page count and no page
+   role moved; break *reasons* moved on `long-read` a4 p8 and `image-heavy` a4 p8 and p14, phone
+   p14, p15, p20, p21 and p22, which is the height the kept occurrences now take.
+
+   **What that measurement says about the shape bound.** Every divider this corpus actually carries
+   is one 600×157 asset (3.8:1), so it satisfies neither half of the shape test
+   (`height ≤ 100`, `width/height ≥ 4`) and it prints. The policy is not wrong about intent; the
+   bound is narrow: a real publisher's rule is wider than 3:1 but fatter than 100px. Widening it is
+   a decision for evidence, not a tweak to make the corpus pass again.
+
+2. **`%23` identity collision.** `terms.asset_identity` **percent-decodes first, then splits** at `?`
+   and `#` — so `…/a%23b/one.png` decodes to `…/a#b/one.png` and is truncated at the decoded `#`, giving
+   `cdn.example/a` for *both* `one.png` and `two.png`. Two distinct pictures, one identity, and under the
+   repeat rule one can be excluded as a repeat of the other. The fix is the reverse order: split on the
+   raw string first, decode the path after. No frozen material hits it; the tracked fixture does.
 
 Also carried: **the plate flag is a drawing-path flag, not a lead-image decision** — see §3.
 
@@ -87,14 +120,19 @@ be judged *as an edition*, so the north star becomes measurable.
 **Input.** One real snapshot (`long-read`) as the day's material, with its three to four items.
 Nothing new frozen; no new corpus.
 
-**Output.** A complete small edition, both formats:
+**Output.** A complete small edition, both formats. The page counts are **review budgets, not success
+conditions**: 8 A4 pages and 12 phone pages, with the lead holding the front plus roughly two pages.
+If this material needs a different number, the report says why. **No silent cutting of content, no type
+shrink, no forced photographic page** to hit a count.
 
-- A4: **8 pages** — lead (front + 2), second story (2), third story (2), one closing page carrying
-  the held list;
-- phone: **12 pages**, same order, reflowed;
-- one **contrasting page treatment** placed deliberately (a full-width photograph page for the second
-  story), so the edition has at least two page types and the choice is explainable;
-- one **invitation** on p2: a short second item's opening paragraph, so a reader has a reason to turn.
+- one **candidate** contrasting page treatment — a full-width photographic page for the second story.
+  It is a candidate, not a manufactured outcome: it must pass two questions, *is there an image that is
+  content and worth that space*, and *does it help this story more than the simpler reading page does*.
+  If not, the edition **withholds it with a reason**, and that refusal is a result.
+- one **invitation** on p2, defined honestly as one of two things, never both:
+  (a) the **real beginning** of the second story, which continues later, or
+  (b) a **labelled teaser** that names a destination the reader can actually reach.
+  The ledger and the reader must agree which it is.
 
 **Editorial decisions that must be stated, not just made** — this is the part that connects to the
 north star:
@@ -103,12 +141,17 @@ north star:
 2. why the second story is second, and why it gets the photographic treatment;
 3. what the edition deliberately leaves out, and why (the held list must name a reason).
 
-**Acceptance — four questions a reviewer can answer from captures:**
+**Acceptance — fidelity first, five checks, then editorial judgement as a separate verdict:**
 
-1. Can a reader say *what leads and why*?
-2. Can a reader say *what to read second*, without a caption telling them?
-3. Do the two page treatments differ for a reason that survives being stated aloud?
-4. Do the four proved invariants still hold on the edition (fit, order, identity, cue)?
+1. every selected story and **every picture occurrence** printed or explicitly accounted for;
+2. exact continuation reconstruction and no interrupted paragraph;
+3. truthful identity, cues, teaser destinations and held reasons;
+4. fit and readable type at both widths;
+5. a **rendered review of the whole edition sequence**, not a few selected pages.
+
+Then, separately and as opinion: can a reader see the lead, sense a change of pace, understand why the
+photograph is there, and find the next story? **Numbers describe; they do not judge.** Three
+different-looking pages can still have no editorial reason to differ.
 
 **Comparison against `directions-scale.html`**, on three axes only, each stated as a sentence and a
 number where possible: hierarchy (how many items declare a level), pace (how many distinct page
@@ -116,8 +159,13 @@ treatments over 8 pages), material (photographs at what share of page height). N
 nicer".
 
 **Deliberately out of scope.** No seven archetypes, no banker, no sequence engine, no multi-day
-curation, no new vocabulary beyond the two decisions above. If the experiment needs a new archetype to
-work, that is a finding, not a licence.
+curation, and **no committed vocabulary without evidence**: if one simple page treatment is needed to make
+the experiment visible, build the smallest reversible version and let the edition decide whether it
+deserves to become reusable. If the experiment needs an archetype to work, that is a finding, not a
+licence.
+
+**One day is not robustness.** After the first edition, try a **photographic day** and a **thin day**
+against the same rules before promoting any of its decisions into engine architecture.
 
 **Why this is the smallest useful step.** It forces the three things the slice cannot test alone —
 choice of lead, order, and page variety — while keeping every fidelity guarantee we have already paid

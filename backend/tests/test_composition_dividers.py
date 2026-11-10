@@ -1,20 +1,24 @@
-"""A repeated image inside one article is the publisher's paragraph separator, not a photograph.
+"""A repeated image inside one article prints, unless that occurrence carries divider evidence.
 
-The owner's correction (Q23 in `harness-local/answers.md`): a publisher drops an image into a long
-piece to break it up, and the same asset comes back as the article goes on. So the repeats are not
-duplicate photographs that a rule excludes — they were never content, and nothing is lost when they
-go. That changes more than the name:
+The owner's policy (stock-taking §4.1, `harness-local/answers.md` Q23 and the review after it): a
+publisher drops one image into a long piece to break it up, and the same asset comes back as the
+article goes on — but **identity is not evidence of intent**. A chart discussed twice, a map
+repeated beside its paragraph, a photograph deliberately reused: all repeat an identity and are
+content. So the rule is narrow and the default is to print:
 
-1. **identity alone decides** (`terms.asset_identity`): no shape test, no adjacency test, no
-   photo-set exemption. The rule this replaces asked for a furniture-shaped strip between two runs
-   of text, so `image-heavy` printed the same divider at 31 and 55 and the answer flipped because
-   the shape was measured from a render;
-2. the decision runs against what has **printed**, so a copy whose earlier occurrence was itself
+1. **a repeat prints** by default and is recorded as `picture.repeat-kept` with the block, the
+   identity and the block whose picture printed first. The count stays visible without a picture
+   disappearing;
+2. **suppression needs positive evidence** for that occurrence — an explicit `alt`/`role` naming a
+   divider, rule, separator or ornament, or a stated shape that is a thin wide strip
+   (`height ≤ 100` and `width/height ≥ 4`). A 900x300 banner is a picture, however often it repeats;
+3. **absence is not evidence**: the frozen image blocks carry no caption or credit field, so a bare
+   repeat proves nothing and prints;
+4. the decision runs against what has **printed**, so a copy whose earlier occurrence was itself
    dropped (paid copy, a banner) prints — a chain must not collapse an article to no separator;
-3. the space collapses and nothing is claimed: no gap, no rule, no boundary;
-4. it is **not a picture**: the accounting counts it as no source block at all, and it never reaches
-   the plate or the picture floor;
-5. within one article only. The same photograph in two stories both prints, and that is the
+5. a suppressed separator's space collapses, claims no seam, and is **not a picture**: nothing reads
+   it as a lost picture in the accounting;
+6. within one article only. The same photograph in two stories both prints, and that is the
    edition's curation question, not this walk's.
 """
 from __future__ import annotations
@@ -121,6 +125,27 @@ def test_a_separator_is_not_a_picture_in_the_accounting():
     assert reconcile(ledger, plan=surface_plan(contract)) == []
 
 
+def test_a_kept_repeat_is_a_picture_in_the_accounting():
+    """The other side of the previous test: a kept repeat is a source block, and a printed one.
+
+    Nothing may read "repeat" as "separator": the kept occurrence stays inside `printed + excluded
+    = source`, on the printed side, so a later change cannot report it as a picture that went
+    missing, nor leave it uncounted.
+    """
+    body = two_runs(ONE)
+    contract = build_intent(material(body), image_shapes={2: SQUARE, 5: SQUARE})
+    rows = contract.accounting
+    source = sum(row["source"] for row in rows.values())
+    printed = sum(row["printed"] for row in rows.values())
+    excluded = sum(row["excluded"] for row in rows.values())
+    assert source == len(body), "both occurrences are source blocks"
+    assert printed == len(body), "and both print, so neither sits on the excluded side"
+    assert excluded == 0
+    assert printed + excluded == source, "and the summary still adds up"
+    drawn = {row["block"] for row in drawn_blocks(surface_plan(contract))}
+    assert drawn == set(range(len(body))), "the repeat is a block on the page, like any other"
+
+
 def test_the_separator_claims_no_boundary_and_opens_no_page():
     contract = build_intent(material(two_runs(ONE)), image_shapes={2: WIDE, 5: WIDE})
     assert not [
@@ -133,14 +158,36 @@ def test_the_separator_claims_no_boundary_and_opens_no_page():
     assert reconcile(emission_ledger(contract), plan=surface_plan(contract)) == []
 
 
-def test_shape_decides_nothing_so_a_square_copy_is_a_separator_too():
-    """The old rule printed a repeat whose shape looked like content. Identity decides now."""
+def test_a_square_repeat_prints_because_nothing_proves_it_decorative():
+    """Identity alone is not evidence of intent (stock-taking §4.1): a repeat that does not
+    look like a rule keeps printing, and the repeat is recorded so the count stays visible."""
     contract = build_intent(material(two_runs(ONE)), image_shapes={2: SQUARE, 5: SQUARE})
-    assert [row.blocks for row in separators(contract)] == [(5,)]
+    assert separators(contract) == [], "no positive divider evidence, so no suppression"
+    assert [row.params["block"] for row in contract.segmentation.repeats_kept] == [5]
+    printed = [row["block"] for row in drawn_blocks(surface_plan(contract))]
+    assert {2, 5} <= set(printed), "both occurrences print, because both are content"
 
 
-def test_no_shape_measurement_is_needed_either():
+def test_no_shape_measurement_means_no_suppression():
+    """No shape means the engine cannot tell a rule from a chart, so the safe answer is to print."""
     contract = build_intent(material(two_runs(ONE)))
+    assert separators(contract) == []
+    assert [row.params["block"] for row in contract.segmentation.repeats_kept] == [5]
+
+
+def test_a_wide_thin_repeat_is_suppressed_and_a_tall_one_is_not():
+    """Positive shape evidence: a 12:1 strip is a rule; a 3:1 banner is a picture."""
+    strip = build_intent(material(two_runs(ONE)), image_shapes={2: WIDE, 5: WIDE})
+    assert [row.blocks for row in separators(strip)] == [(5,)]
+    banner = build_intent(material(two_runs(ONE)), image_shapes={2: (900, 300), 5: (900, 300)})
+    assert separators(banner) == [], "a banner is not a rule, however often it repeats"
+    assert [row.params["block"] for row in banner.segmentation.repeats_kept] == [5]
+
+
+def test_an_explicit_divider_alt_is_evidence_without_any_shape():
+    body = two_runs(ONE)
+    body[5] = {"kind": "image", "url": ONE, "alt": "A divider ornament between sections"}
+    contract = build_intent(material(body))
     assert [row.blocks for row in separators(contract)] == [(5,)]
 
 
@@ -154,17 +201,17 @@ def test_two_distinct_images_are_not_a_separator():
 
 
 def test_a_photo_set_is_not_a_scope_exception():
-    """Six pictures and one repeat: the old gallery guard let the repeat print. Identity decides."""
+    """Six pictures and one repeat, no shape evidence: identity does not suppress, so it prints."""
     body: list[dict] = [paragraph("A short note introducing the set of pictures that follows.")]
     for n in range(6):
         body.append(image(ONE if n in (1, 3) else f"https://example.invalid/shot-{n}.png"))
         body.append(paragraph(f"Caption {n} under the picture, one line of text in the set."))
     body.append(paragraph("The closing note thanks the people who lent the prints for the set."))
     contract = build_intent(material(body))
-    assert [row.blocks for row in separators(contract)] == [(7,)], "the second copy of one asset"
+    assert separators(contract) == [], "no shape, no divider evidence, so nothing is suppressed"
     printed = {row["block"] for row in drawn_blocks(surface_plan(contract))}
-    assert {1, 5, 9, 11} <= printed, "each distinct picture still prints"
-    assert 7 not in printed
+    assert {1, 5, 7, 9, 11} <= printed, "each occurrence prints, including the repeat"
+    assert [row.params["block"] for row in contract.segmentation.repeats_kept] == [7]
 
 
 def test_there_is_no_plate_device_and_the_front_draws_its_first_picture_row():

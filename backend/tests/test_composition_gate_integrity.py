@@ -107,13 +107,14 @@ def test_two_same_named_pictures_both_print():
     assert 1 in printed and 3 in printed
 
 
-def test_a_separator_is_recorded_not_silently_dropped():
-    """The gate's integrity question: does the material that does not print say so?
+def test_a_repeat_without_divider_evidence_prints_and_is_recorded():
+    """The gate's integrity question, under the adopted policy (stock-taking §4.1).
 
-    A writer who repeats a photograph is content, and the old rule printed both copies. The owner's
-    decision is that the second copy is a divider inside one article, so the page prints it once —
-    and the only thing that keeps that honest is the record: the block, the identity and the block
-    whose picture printed first.
+    Identity alone is not evidence of intent: the same photograph twice is content unless
+    something about *that occurrence* says it is a rule. So the second copy prints, and what
+    keeps the decision honest is the record — the block, the identity and the block whose picture
+    printed first — as `picture.repeat-kept`. It is an observation, not a refusal: no block is
+    withheld, so the gate has nothing to fail on.
     """
     body = [
         paragraph("A paragraph before the pair of pictures that the writer chose to repeat."),
@@ -123,11 +124,24 @@ def test_a_separator_is_recorded_not_silently_dropped():
         *BODY,
     ]
     contract = build_intent(material(body), image_shapes={1: (1200, 800), 3: (1200, 800)})
-    rows = contract.segmentation.excluded()
-    assert [row.reason.code for row in rows] == ["separator.repeat"]
-    assert rows[0].blocks == (3,)
-    assert rows[0].reason.params["first_printed_at_block"] == 1
-    assert rows[0].reason.params["identity"] == "a.example/images/cover.jpg"
+    assert contract.segmentation.excluded() == (), "a bare repeat is content, so nothing is dropped"
+    assert contract.repeats_kept == contract.segmentation.repeats_kept, (
+        "one author: the contract carries the segmentation's record, it does not restate it"
+    )
+    assert [row.code for row in contract.repeats_kept] == ["picture.repeat-kept"]
+    assert contract.repeats_kept[0].params == {
+        "identity": "a.example/images/cover.jpg",
+        "block": 3,
+        "first_printed_at_block": 1,
+    }
+    plan = surface_plan(contract)
+    printed = [
+        block["block"]
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        for block in region["blocks"].get("body", ())
+    ]
+    assert 1 in printed and 3 in printed, "both copies print: the repeat is a picture on the page"
 
 
 def test_a_separator_still_prints_its_first_copy_and_claims_no_boundary():

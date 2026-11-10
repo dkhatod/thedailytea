@@ -65,6 +65,9 @@ motivated it.
    can never be the plate (`plate.separator`). The rule this replaces — furniture-shaped, between
    two text runs, never in a photo set — printed the same divider at `image-heavy` blocks 31 and 55
    and flipped its answer between passes, because its shape test was measured from a render.
+   **Superseded in part by ADR-0075:** identity is no longer evidence on its own. A repeat prints,
+   and a later occurrence is suppressed only on positive evidence — a divider `alt`/`role`, or a
+   stated thin wide strip.
 The plan draws the paginator's placement order (`Page.blocks`), not a source-order sweep of the
 page's ranges: a set of runs cannot say whether the picture or the tail comes first.
 
@@ -112,9 +115,10 @@ that puts a block between the halves is refused on both artifacts; flattening an
 whitespace or dropping the literal characters `<em>`/`</em>` is refused; a mixed page that continues
 prints both cues and names the continuing block, one that ends prints none; `I.`, `Go.` and
 `Following` classify differently; an emoji before the cut, after it and on it reconciles, and an
-offset that falls inside a surrogate pair is refused by name; a repeated image inside one article is
+offset that falls inside a surrogate pair is refused by name; a divider-backed repeat is
 recorded as `separator.repeat`, prints its first copy, closes the space, adds nothing to the picture
-accounting, and cannot become the plate.
+accounting, and cannot become the plate; a repeat with no divider evidence prints and is recorded as
+`picture.repeat-kept` (ADR-0075).
 
 Not proved: the renderer's own cut is proved by `probe-dom` on the next measured round, not by a
 unit test; no frozen snapshot carries an NBSP or a double space, so item 3's fidelity rests on the

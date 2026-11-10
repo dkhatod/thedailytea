@@ -430,25 +430,44 @@ def test_a_paragraph_replaced_by_a_sentence_is_a_finding():
     )
 
 
-def test_a_repeated_url_is_one_picture_and_one_recorded_separator():
-    """A picture printed twice inside one article prints once, and the drop is a record.
+def test_a_repeated_url_prints_unless_evidence_calls_it_a_divider():
+    """A repeat prints by default, and a divider is the narrow exception (stock-taking §4.1).
 
-    Two occurrences of one URL used to be two pictures. They are one picture now (Q22), so the
-    accounting is the evidence: one occurrence prints, the other is an exclusion naming the block
-    it repeats, and what the renderer draws is exactly the occurrences the ledger expects.
+    Two occurrences of one URL used to be two pictures, then one. Identity alone is not evidence
+    of the publisher's intent, so the repeat prints and `picture.repeat-kept` says why; only a
+    stated thin strip turns the second occurrence into a divider, and then the ledger, the record
+    and the drawn page agree that one occurrence prints.
     """
     source = with_pictures()
     source["items"][0]["body"][12] = image("https://example.invalid/one.png")  # the repeat
-    contract = build_intent(source)
-    ledger = emission_ledger(contract)
+
+    kept = build_intent(source)
+    ledger = emission_ledger(kept)
     one = [row for row in ledger.pictures if row.url == "https://example.invalid/one.png"]
-    assert [row.block for row in one] == [3], "one print, numbered by its place in the item"
-    repeat = next(row for row in contract.exclusions if row.reason.code == "separator.repeat")
+    assert [row.block for row in one] == [3, 12], "both occurrences print, numbered in source order"
+    assert [row.params["block"] for row in kept.repeats_kept] == [12]
+    assert kept.segmentation.separators == (), "nothing was refused on identity alone"
+    drawn = [
+        block.get("occurrence")
+        for page in surface_plan(kept)["pages"]
+        for region in page.get("regions", ())
+        for block in region.get("blocks", {}).get("body", ())
+        if block["kind"] == "image"
+    ]
+    assert drawn == [row.occurrence for row in ledger.pictures], (
+        "the pictures drawn are the pictures the ledger expects, in order"
+    )
+
+    # The exception: a stated 12:1 strip is a rule, so the second occurrence is a separator.
+    divider = build_intent(source, image_shapes={3: (1200, 100), 12: (1200, 100)})
+    ledger = emission_ledger(divider)
+    assert [row.block for row in ledger.pictures] == [3, 9], "one print of the repeated picture"
+    repeat = next(row for row in divider.exclusions if row.reason.code == "separator.repeat")
     assert repeat.blocks == (12,)
     assert repeat.reason.params["first_printed_at_block"] == 3
     drawn = [
         block.get("occurrence")
-        for page in surface_plan(contract)["pages"]
+        for page in surface_plan(divider)["pages"]
         for region in page.get("regions", ())
         for block in region.get("blocks", {}).get("body", ())
         if block["kind"] == "image"

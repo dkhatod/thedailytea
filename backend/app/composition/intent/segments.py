@@ -153,6 +153,7 @@ def short_block_kind(kind: str, text: str | None) -> str | None:
         return "sentence"
     return "fragment"
 
+
 #: A piece of material that has no title of its own prints under a label, not the lead's
 #: title. A label names the material ("closing matter"), the way `ledger.REPEAT_LABEL` names
 #: a repeat; it never claims to be the source's words. One home, because the page head, the
@@ -184,8 +185,9 @@ BOUNDARY_CODES: Final[tuple[str, ...]] = (
     "boundary.unresolved",
 )
 
-#: Exclusion codes this module can emit. A repeated image inside one article is not a picture at
-#: all: it is the publisher's paragraph separator, and it claims no boundary (owner, Q23).
+#: Exclusion codes this module can emit. `separator.repeat` is the narrow case: a repeated image is
+#: a picture unless *its own occurrence* carries divider evidence, and a suppressed divider claims no
+#: boundary (ADR-0075). The opposite case is observed, not excluded: `picture.repeat-kept`.
 EXCLUSION_CODES: Final[tuple[str, ...]] = (
     "exclude.sponsor-copy",
     "separator.repeat",
@@ -338,6 +340,8 @@ class Segmentation:
     #: publisher's separators. `excluded()` merges them with the excluded segment kinds, and
     #: `separators` reads back the ones that are separators, which are not material at all.
     exclusions: tuple[Exclusion, ...] = field(default_factory=tuple)
+    #: Repeats that printed because nothing proved them decorative (`picture.repeat-kept`).
+    repeats_kept: tuple[Reason, ...] = field(default_factory=tuple)
 
     @property
     def separators(self) -> tuple[Exclusion, ...]:
@@ -627,44 +631,53 @@ def find_inline_sponsor(
     return tuple(rows)
 
 
+def _divider_evidence(block: Mapping[str, Any], shape: tuple[int, int] | None) -> bool:
+    """Positive evidence that a repeated occurrence is a divider, not a picture."""
+    words = f"{block.get('alt') or ''} {block.get('role') or ''}".lower()
+    if any(word in words for word in ("divider", "separator", "ornament", "rule")):
+        return True
+    if shape is None:
+        return False
+    width, height = shape
+    return bool(height > 0 and height <= 100 and (width / height) >= 4)
+
+
 def find_separators(
     body: Sequence[Mapping[str, Any]],
     *,
     suppressed: Container[int] = (),
-) -> tuple[Exclusion, ...]:
-    """A repeated image inside an article is the publisher's paragraph separator, not a photograph.
+    shapes: Mapping[int, tuple[int, int]] | None = None,
+) -> tuple[tuple[Exclusion, ...], tuple[Reason, ...]]:
+    """Later same-identity repeats that carry positive evidence of being a divider.
 
-    It is not content, and its absence loses nothing (owner, Q23 in `harness-local/answers.md`).
-    A publisher drops one image into a long piece to break it up, and the same asset comes back as
-    the article goes on; the reader meets a divider, not a second photograph. So a separator is
-    excluded like a rule, and the article it separated closes up.
+    Identity alone is not evidence of intent (stock-taking §4.1). A chart discussed twice, a map
+    repeated beside its own paragraph, a photograph deliberately reused: all repeat an identity and
+    are content. So a repeat is preserved **by default** and suppressed only with positive evidence
+    for that occurrence:
 
-    The rule, and this is all of it:
+    1. an explicit divider signal in the source - `alt` or `role` names a divider, rule,
+       separator or ornament;
+    2. a thin, wide strip that repeats - the source states a shape and that shape is a rule, not a
+       picture. Shape is positive evidence here, never the whole test: a strip that appears once
+       still prints.
 
-    1. **Identity decides, on its own.** `terms.asset_identity` — host plus normalised path — is
-       the whole question. No shape test, no adjacency test, no photo-set exemption: the rule this
-       replaces asked for a furniture-shaped strip between two runs of text, so `image-heavy`
-       printed the same divider at blocks 31 and 55 and the answer flipped between passes because
-       the shape was measured from a render.
-    2. **The first occurrence prints.** It is the only one that might be the publisher's one
-       deliberate mark, and it is what keeps a chain from collapsing to nothing: `printed` holds
-       what has **printed**, so a copy whose earlier occurrence was itself dropped (sponsor copy, a
-       banner) still prints.
-    3. **The space collapses and no mark is claimed.** No gap, no rule, no boundary: the break the
-       reader sees is the opener's or the cue's, and a mark here would be a second author for it.
+    Everything else prints, recorded as `picture.repeat-kept` so the count stays visible without
+    the picture disappearing. Absence of a caption or credit is **not** evidence: the frozen
+    image blocks carry no such field, so its absence proves nothing here.
 
-    **It is not a picture.** It never reaches the picture floor, the plate (`contract._plate`
-    refuses a separator identity) or the picture accounting — `accounting()` counts a separator as
-    no source block at all, so `printed + excluded = source` still holds and a separator that goes
-    is not a picture that went missing.
+    The first occurrence always prints, and `printed` holds what has printed, so a copy whose
+    earlier occurrence was dropped (sponsor copy, a banner) still prints and a chain cannot collapse
+    to nothing. A suppressed divider's space collapses with no mark.
 
-    **Scope is one item, and across items nothing happens.** The same photograph in two different
-    stories both prints: printing one picture twice in one paper is a curation question for the
-    edition, not a separator, and `segment()` runs once per item for exactly that reason. Do not
-    extend this walk past one item to "finish the job".
+    A suppressed divider is not a picture: it never reaches the picture floor, the lead row or the
+    picture accounting, so `printed + excluded = source` still holds.
+
+    Scope is one item. The same photograph in two stories both prints; that is a curation question
+    for the edition. Do not extend this walk past one item.
     """
     printed: dict[str, int] = {}
     separators: list[Exclusion] = []
+    kept: list[Reason] = []
     for index, block in enumerate(body):
         ident = _identity_of(block)
         if ident is None or index in suppressed:
@@ -672,6 +685,15 @@ def find_separators(
         earlier = printed.get(ident)
         if earlier is None:
             printed[ident] = index
+            continue
+        if not _divider_evidence(block, (shapes or {}).get(index)):
+            kept.append(
+                Reason(
+                    "repeat",
+                    "picture.repeat-kept",
+                    {"identity": ident, "block": index, "first_printed_at_block": earlier},
+                )
+            )
             continue
         separators.append(
             Exclusion(
@@ -689,7 +711,7 @@ def find_separators(
                 ),
             )
         )
-    return tuple(separators)
+    return tuple(separators), tuple(kept)
 
 
 def segment(
@@ -866,8 +888,10 @@ def segment(
         if row.kind in EXCLUDED_KINDS
         for index in range(row.start, row.end)
     }
-    separators = find_separators(body, suppressed=suppressed)
-    return Segmentation(segments, tuple(gaps), separators + sponsor_rows)
+    separators, repeats_kept = find_separators(
+        body, suppressed=suppressed, shapes=image_shapes
+    )
+    return Segmentation(segments, tuple(gaps), separators + sponsor_rows, repeats_kept)
 
 
 def _closing_run(

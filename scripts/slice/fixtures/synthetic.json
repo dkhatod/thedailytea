@@ -105,7 +105,8 @@
         },
         {
           "kind": "image",
-          "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='620' height='372'><rect width='640' height='384' fill='%23cfc3ad'/><text x='36' y='210' font-family='Georgia' font-size='40' fill='%23241f1a'>invented picture</text></svg>"
+          "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='620' height='372'><rect width='640' height='384' fill='%23cfc3ad'/><text x='36' y='210' font-family='Georgia' font-size='40' fill='%23241f1a'>invented picture</text></svg>",
+          "alt": "Divider rule between sections"
         }
       ],
       "image": {
