@@ -493,7 +493,10 @@ def test_a_record_that_names_a_page_is_renamed_with_it():
         Finding("page.thin", {"page": 5, "blocks": [7]}),
     )
     renamed = _renumbered(findings, {16: 18, 17: 19, 3: 3, 4: 5, 5: 7})
-    assert renamed[0].params == {"block": 4, "from_page": 18, "to_page": 19}
+    # A continuation's pair is resolved against the pages its block prints on, not shifted with a
+    # number: a boundary split can move one half without the other. So this record is left for
+    # `relocated`, and the other two are renamed here.
+    assert renamed[0].params == {"block": 4, "from_page": 16, "to_page": 17}
     assert renamed[1].params == {"block": 9, "from_page": 3, "to_page": 5}
     assert renamed[2].params["page"] == 7
     assert renamed[0].code == "paragraph.continued", "the code says what happened, not where"
@@ -536,3 +539,27 @@ def test_a_continuation_record_names_the_pages_the_paragraph_prints_on():
             )
             assert finding.params["lines_before"] >= SPLIT_MIN_LINES
             assert finding.params["lines_after"] >= SPLIT_MIN_LINES
+
+
+def test_a_continuation_pair_is_resolved_against_the_pages_its_block_prints_on():
+    """Class 2 from the other side: the record follows the block, not the page number.
+
+    `image-heavy` A4 straddled a story boundary on page 8; the paragraph's first half moved to 9
+    and the record still said 8 -> 11, so the plan could not find the paragraph on the page it
+    named and the ledger reported a duplicate.
+    """
+    from app.composition.intent.pagination import Fitted, relocated
+    from app.composition.intent.terms import Finding, Reason
+
+    pages = (
+        Fitted(1, (0, 1), 100.0, 0.0, Reason("break", "break.capacity", {})),
+        Fitted(2, (2,), 100.0, 0.0, Reason("break", "break.capacity", {})),
+        Fitted(3, (2, 3), 100.0, 0.0, Reason("break", "break.capacity", {})),
+    )
+    findings = (Finding("paragraph.continued", {"block": 2, "from_page": 1, "to_page": 2}),)
+    moved = relocated(findings, pages)
+    assert moved[0].params["from_page"] == 2
+    assert moved[0].params["to_page"] == 3
+    # A record whose block prints on one page only is left as written, for the check to refuse.
+    lonely = relocated((Finding("paragraph.continued", {"block": 0, "from": 1}),), pages)
+    assert lonely[0].params == {"block": 0, "from": 1}

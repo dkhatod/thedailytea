@@ -378,6 +378,44 @@ def earn_pages(
 #: material went. Renaming `page` would make the record claim a page prints what it does not hold.
 REMOVED_PAGE_CODES: Final[frozenset[str]] = frozenset({"page.folded", "segment.held"})
 
+#: The records whose two pages are the two pages their block prints on. They are resolved against
+#: the finished artifact (`relocated`), not shifted with a page: a boundary split can move one half
+#: of a paragraph without the other, and a shifted number then names a page the block is not on.
+RELOCATED_CODES: Final[frozenset[str]] = frozenset({"paragraph.continued"})
+
+
+def relocated(findings: Sequence[Finding], pages: Sequence[Fitted]) -> tuple[Finding, ...]:
+    """A continuation's two pages are the pages its block prints on.
+
+    The paginator writes the pair before a boundary split or a fold renumbers the pages, and a
+    split can separate the halves: `image-heavy` A4 straddled a story boundary on page 8, the
+    paragraph's first half moved to 9, and the record still said 8 -> 11. So the pair is resolved
+    against the finished pages at the end: the first page holding the block and the last one. Two,
+    by construction; a record that cannot be resolved is left as the paginator wrote it and the
+    check refuses it (`page.continuation-missing`).
+    """
+    where: dict[int, list[int]] = {}
+    for page in pages:
+        for block in page.blocks:
+            where.setdefault(block, []).append(page.number)
+    rows: list[Finding] = []
+    for finding in findings:
+        block = finding.params.get("block")
+        if finding.code not in RELOCATED_CODES or not isinstance(block, int):
+            rows.append(finding)
+            continue
+        printed = sorted(set(where.get(block, ())))
+        if len(printed) != 2:
+            rows.append(finding)
+            continue
+        rows.append(
+            Finding(
+                finding.code,
+                {**finding.params, "from_page": printed[0], "to_page": printed[1]},
+            )
+        )
+    return tuple(rows)
+
 
 def _renumbered(findings: Sequence[Finding], renumber: Mapping[int, int]) -> tuple[Finding, ...]:
     """Findings that name a page, renamed to the page the fold left it as.
@@ -393,6 +431,10 @@ def _renumbered(findings: Sequence[Finding], renumber: Mapping[int, int]) -> tup
         keys = ("from_page", "to_page", "into")
         if finding.code not in REMOVED_PAGE_CODES:
             keys = (*keys, "page")
+        if finding.code in RELOCATED_CODES:
+            # Its pages are resolved against the block's own appearances (`relocated`), not
+            # shifted with a page number: one home for a pair that must agree with the artifact.
+            keys = ("into",)
         for key in keys:
             value = params.get(key)
             if isinstance(value, int) and renumber.get(value, value) != value:
@@ -934,9 +976,23 @@ def split_at_boundaries(
     page 15 became, or it cannot be resolved against the plan.
     """
     limits = {block: height for page in pages for block, height, _width in page.pictures}
+    # A page that holds one piece of a continued paragraph holds that piece, not the whole block.
+    # Recomputing the page's use from the whole height made `long-read`'s phone page 3 claim 818.2
+    # of a 592.9 box while it printed 575.4: the numbers a reader never sees were wrong, and every
+    # page holding a piece was recorded as an overflow.
+    continuations = {
+        int(row.params["block"]): int(row.params.get("split_after_lines") or 0)
+        for row in findings
+        if row.code == "paragraph.continued" and "block" in row.params
+    }
+    seen: set[int] = set()
 
     def height_of(block: int) -> float:
-        return limits.get(block, heights[block])
+        whole = limits.get(block, heights[block])
+        if block not in continuations:
+            return whole
+        before = continuations[block] * box.line_px
+        return before if block not in seen else whole - before
 
     # blocks, why the page ends, the reductions, every placed picture, and every repeat.
     Row = tuple[
@@ -983,6 +1039,7 @@ def split_at_boundaries(
     for number, (blocks, reason, shrunk, pictures, repeats) in enumerate(rows, start=1):
         # What the page holds: its blocks, and the repeats it made room for.
         used = sum(height_of(block) for block in blocks) + sum(px for _name, px in repeats)
+        seen.update(blocks)
         out.append(
             Fitted(
                 number=number,

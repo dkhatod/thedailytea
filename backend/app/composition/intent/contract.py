@@ -28,6 +28,7 @@ from app.composition.intent.pagination import (
     earn_pages,
     estimate_height,
     paginate,
+    relocated,
     split_at_boundaries,
 )
 from app.composition.intent.segments import (
@@ -853,8 +854,12 @@ def build_intent(
     )
     # A boundary does not buy a sheet: fold or hold what cannot fill one.
     earned = earn_pages(split, owner=owner, box=page_box)
+    # A continuation's two pages are the pages its block prints on, resolved against the finished
+    # artifact: a boundary split can move one half without the other, and a shifted page number
+    # would then name a page the paragraph is not on.
+    relocated_findings = relocated(earned.findings, earned.pages)
     fitted = earned.pages
-    page_findings = earned.findings
+    page_findings = relocated_findings
     # Held pages: the blocks are out of the paper, so they are exclusions with a reason. The
     # accounting stays whole (source = printed + excluded), which is what the ledger checks.
     held_blocks = sorted(
