@@ -81,6 +81,30 @@ From `docs/e2-probe.md` (artifact A′ — the **Spread workbench prototype**) a
 5. **The picture ceiling in production terms**: is 6 of 20 a property of the production page
    model too, or only of the prototype's vocabulary?
 
+## 5b. Production evidence that now exists (T3p)
+
+The production probe (`docs/studies/production-probe.md`) answered §5.2, and three of its
+findings change this draft:
+
+1. **Production already prints the date.** `MONDAY, NOVEMBER 9, 2026` is drawn by the
+   reader's nameplate, before and after any change. "The paper cannot print the date" was a
+   property of the Spread workbench only. The invitation problem is therefore *not* an input
+   problem in production.
+2. **A contents block is legal and prints nothing.** Adding `{"key": "contents", "look":
+   "contents", "from": ["latest"]}` to the front section passes `validate_layout`, reserves its
+   rows, and yields **0 pointer rows**, because the pointer may only name a section printed
+   *after* it (`from: ["front", "latest"]` is refused as `bad_value`), and in that solve the
+   later section printed nothing. Page 1 grew from 92.3% to 100% full and gained no invitation.
+   Verdict: **A-partial** — the settings-only change moves the page, not the experience.
+3. **Two compatibility walls, both real and both small.** A stored schema-3 layout carries
+   `feed.types`, which the current save validator refuses (`unknown_key`) although the composer
+   ignores it; and `load_seen` reads the whole seen table with no clock filter, so a past day
+   is behind its own seen set and cannot be re-composed without artifact B's candidate pool.
+
+What this does **not** establish: that production cannot invite. It establishes that the
+*pointer* cannot name the lead as the design is currently shaped, which is a narrower and
+more fixable claim than "no cover kind".
+
 ## 6. Provisional reading (not a decision)
 
 If the production test in §5.2 reaches a page that invites, **A** wins and the stance engine
