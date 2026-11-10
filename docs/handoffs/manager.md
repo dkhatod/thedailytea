@@ -39,7 +39,7 @@ to guess. State it in the definition and in the brief.
 | `harness recall`, `harness capture`, `harness use` | **manager** | the ledger is the manager's memory of failures and lessons |
 | findings outside the brief | **agent reports, manager records** | a named finding, not a new task, not a second commit |
 | commit and push | **whoever the brief names** | silence in the brief means the manager commits |
-| screenshots and the visual verdict | **manager** | the agent proves with tests and measurements; it does not judge the look |
+| screenshots and the visual verdict | **manager or owner** | on request, for the pages under judgement; never every page at both widths |
 | pull request | **manager** | the agent never opens one |
 | ambiguity, two plausible designs, an unprovable claim | **agent asks** | `ask_user_question`, at most three, each with a recommendation; the manager answers and records it |
 

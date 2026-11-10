@@ -28,6 +28,23 @@ Rules for the output: `-q --tb=line -x` always. Print the failing test name and 
 assertion. Never paste a full suite log into a report; give counts and the one line that failed.
 Do not run a command twice to "confirm" — a second identical run proves nothing the first did not.
 
+## Captures are on request, not on every gate
+
+A capture run shoots **the pages under judgement**, not every page at both widths. The manager
+runs it, or the owner reviews the running page directly. An agent never runs it.
+
+```text
+node scripts/slice/shoot-pages.mjs <url> <width> <height> <prefix> <mobile> <pages>
+```
+
+`<pages>` is a list like `1,2,6`. The **measurement** still covers every page, because that is
+cheap and it is the witness. The **images** are the expensive part: a full sweep is six runs,
+about 97 PNGs and megabytes nothing reads. Reference the PNG from the gate page directly; do not
+convert each page to webp as part of the flow.
+
+A page that was never captured is **not captured**, which is not the same as **stale**. Only a
+capture whose plan, surface or page count no longer matches is stale.
+
 ## What you never do
 
 - Never capture screenshots, convert images, or judge the look. That is the manager's gate. If a
