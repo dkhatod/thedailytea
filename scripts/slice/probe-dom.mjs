@@ -6,14 +6,16 @@
 // can be reconciled against what the browser actually has, not against the plan.
 import fs from "node:fs";
 import { createHash } from "node:crypto";
+
+const CDP = process.env.CHROME_PORT || "9341"; // Chrome DevTools port; set CHROME_PORT to move it
 const [, , url, w = "1440", out = "/tmp/dom.json", mobile = "0"] = process.argv;
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 const origin = new URL(url).origin;
 const planDir = new URL(url).searchParams.get("plans") ?? ".";
 const width = Number(w);
 const shape = width < 760 ? "phone" : "a4";
-const { webSocketDebuggerUrl } = await (await fetch("http://127.0.0.1:9341/json/version")).json();
-const target = await (await fetch("http://127.0.0.1:9341/json/new?about:blank", { method: "PUT" })).json();
+const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${CDP}/json/version`)).json();
+const target = await (await fetch(`http://127.0.0.1:${CDP}/json/new?about:blank`, { method: "PUT" })).json();
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 let id = 0; const pending = new Map();
 ws.addEventListener("message", (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
@@ -221,4 +223,4 @@ report.visibility = {
 };
 fs.writeFileSync(out, JSON.stringify(report, null, 2) + "\n");
 console.log(JSON.stringify({ ok: true, out, pages: report.pages.length, width: report.innerWidth, scrollWidth: report.scrollWidth, shape, visibility: report.visibility }));
-await fetch(`http://127.0.0.1:9341/json/close/${target.id}`); ws.close(); process.exit(0);
+await fetch(`http://127.0.0.1:${CDP}/json/close/${target.id}`); ws.close(); process.exit(0);

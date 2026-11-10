@@ -10,6 +10,8 @@
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 
+const CDP = process.env.CHROME_PORT || "9341"; // Chrome DevTools port; set CHROME_PORT to move it
+
 const [, , url, w = "1440", h = "900", prefix = "/tmp/slice", mobile = "0", pages = "all"] =
   process.argv;
 const only = pages === "all" || pages === "" ? null : new Set(pages.split(",").map(Number));
@@ -25,9 +27,9 @@ for (const name of ["index.html", "slice.css", "slice.js"]) {
   surfaceDigest.update(name).update("\0").update(text);
 }
 const surfaceSha = surfaceDigest.digest("hex");
-const versionRes = await fetch("http://127.0.0.1:9341/json/version");
+const versionRes = await fetch(`http://127.0.0.1:${CDP}/json/version`);
 const { webSocketDebuggerUrl } = await versionRes.json();
-const targetRes = await fetch("http://127.0.0.1:9341/json/new?about:blank", { method: "PUT" });
+const targetRes = await fetch(`http://127.0.0.1:${CDP}/json/new?about:blank`, { method: "PUT" });
 const target = await targetRes.json();
 
 const ws = new WebSocket(target.webSocketDebuggerUrl);
@@ -157,6 +159,6 @@ console.log(JSON.stringify({
   url, width: Number(w), innerWidth: report.innerWidth, scrollWidth: report.scrollWidth,
   shape: report.shape, pages: report.pages.map((p) => `${p.role} ${p.height}px ${p.bodyFontPx ?? "-"}px/${p.charsPerLine ?? "-"}ch`),
 }));
-await fetch(`http://127.0.0.1:9341/json/close/${target.id}`);
+await fetch(`http://127.0.0.1:${CDP}/json/close/${target.id}`);
 ws.close();
 process.exit(0);
