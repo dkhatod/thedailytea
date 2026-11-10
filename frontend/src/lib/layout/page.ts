@@ -126,24 +126,6 @@ export interface InsideEntry {
   letter: string;
 }
 
-/**
- * The story the paper leads with, as the pages it prints on.
- *
- * A lead is one story continued across pages (ADR-0019), and the composer
- * numbers parts per `(item_version_id, block_key)`, so the extent is read from
- * the placements rather than counted. A block can hold more than one story
- * (a shared page), so the block key alone would let a second story stretch the
- * extent onto its own pages; the story's own version is what keeps it one story
- * (production-t5d, second defect). `from === to` for a lead that ends where it
- * starts.
- */
-export interface LeadEntry {
-  /** The page the lead opens on, e.g. "A1". */
-  from: string;
-  /** The last page it prints on, e.g. "A10". */
-  to: string;
-}
-
 export interface DrawnPage {
   /** The page as stored, e.g. "A1". */
   key: string;
@@ -162,13 +144,6 @@ export interface DrawnPage {
   insideRows?: number;
   /** The index line's entries, in reading order. Absent on a one-section paper. */
   inside?: InsideEntry[];
-  /**
-   * The story the paper leads with, as the pages it prints on. The composer
-   * already decided both (its `lead` block, continued across pages), so page 1
-   * can say what leads and how far it runs — a fact the first page cannot show
-   * any other way. Absent when the first page holds no lead.
-   */
-  lead?: LeadEntry;
   /** True when this page is the first page of its section. */
   sectionStart: boolean;
 }
@@ -288,36 +263,6 @@ export function blockStyle(
   const block = section?.blocks?.find((entry) => entry.key === blockKey);
   const style = block?.style;
   return style !== undefined && BLOCK_STYLES.has(style) ? style : null;
-}
-
-/**
- * The pages one block prints on, first and last in reading order.
- *
- * Every part of a continued story carries its block's key (ADR-0019), so this
- * reads the composer's own placements and counts nothing. Undefined when the
- * item has no placement or no block: a page that cannot name the extent says
- * nothing rather than guessing one.
- */
-export function leadExtent(
-  edition: Edition,
-  item: EditionItem,
-): LeadEntry | undefined {
-  const blockKey = item.placement?.blockKey;
-  if (!blockKey) return undefined;
-  const sectionKey = item.placement?.sectionKey ?? item.sectionKey;
-  const versionId = item.itemVersionId;
-  const pages = edition.items.flatMap((one) => {
-    const placement = one.placement;
-    if (!placement || placement.blockKey !== blockKey) return [];
-    // One block, one story: the same test the composer numbers parts with. An
-    // edition that predates item versions keeps the block key alone.
-    if (versionId !== undefined && one.itemVersionId !== versionId) return [];
-    if ((placement.sectionKey ?? one.sectionKey) !== sectionKey) return [];
-    return [placement.page];
-  });
-  if (pages.length === 0) return undefined;
-  pages.sort(pageOrder);
-  return { from: pages[0], to: pages[pages.length - 1] };
 }
 
 /** Rows the composer reserves above a panel's first tile for its header. */
@@ -474,14 +419,6 @@ export function placedPages(edition: Edition): DrawnPage[] {
     // charge a band there, and they keep the band they paid for.
     const banded = mastheadRows === 0 || !edition.geometry?.contract;
     const sectionBandRows = sectionStart && banded ? headRows - mastheadRows - insideRows : 0;
-    // What leads is a decision the composer already made: `roleOf` is the
-    // reader's copy of it. The index line names the lead by the pages it runs,
-    // not by its headline — the headline is the display type under this line,
-    // and the row is one reserved line of small type (a 50-character title
-    // already wrapped it past the row: docs/studies/production-t5c.md).
-    const opener =
-      index === 0 ? items.find((one) => roleOf(edition, one.item) === "lead") : undefined;
-    const lead = opener ? leadExtent(edition, opener.item) : undefined;
     return {
       key,
       sectionKey,
@@ -489,7 +426,6 @@ export function placedPages(edition: Edition): DrawnPage[] {
       mastheadRows,
       sectionBandRows,
       ...(insideRows > 0 ? { insideRows, inside } : {}),
-      ...(lead ? { lead } : {}),
       sectionStart,
     };
   });

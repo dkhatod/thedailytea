@@ -40,6 +40,22 @@ Before I hand over, I check:
 - the handoff does not ask for two responsibilities at once;
 - the agent can prove its own work without me (a command, a capture, a test).
 
+## Reuse the agent, do not restart it
+
+A subagent starts cold: it re-reads the repo, re-derives the context, and re-learns the files.
+For a **small follow-up** — a defect the review just named, a single failing case, a wording fix
+in code it wrote — continue the same agent with `MessageAgent` rather than spawning a new one.
+The rule of thumb:
+
+| situation | what to do |
+|---|---|
+| the same files, the same task, a correction or a second case | **`MessageAgent`** to the warm agent |
+| a new task that needs a different brief, or a different seam | a fresh `Agent` |
+| a reviewer's findings on code the agent wrote | `MessageAgent` with the findings, verbatim |
+| anything that needs independent eyes | a fresh read-only agent (`Explore`), never the author |
+
+Starting cold is only right when the brief is new. Paying a cold start to fix one line is waste.
+
 ## How I review an agent's output
 
 I review evidence first, art second, in this order:

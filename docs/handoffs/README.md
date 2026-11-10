@@ -13,7 +13,10 @@ the proof required, and the shape of the report.
 | [`T2-probe.md`](T2-probe.md) | `docs/e2-probe.md`: what the current system can and cannot express | T0, T1 |
 | [`T3-targeted-change.md`](T3-targeted-change.md) | the smallest change that removes the top limitation, or proof it cannot be | T2 |
 | [`T4-decision.md`](T4-decision.md) | ADR-0072: A, B, C or D | T0–T3 |
-| [`foundation.md`](foundation.md) | F1–F6, the engine modules | **T4 = B or C** |
+| **S0** | correctness pass on the foundations (tests first) | — |
+| [`S1-slice.md`](S1-slice.md) | one rendered, source-faithful lead + continuation, with a small intent contract | S0 |
+| **S2** | decide the vocabulary from what S1 proved | S1 |
+| [`foundation.md`](foundation.md) | **superseded** — the old F1–F6 list; kept only for its acceptance tests | — |
 
 Two files describe the process rather than a task:
 

@@ -98,6 +98,8 @@ STEP_USE: Final[Mapping[str, str]] = {
 # `bad_size` is not "too small" (`below_floor` says that of a real size): it is
 # "not a size" — zero, negative, or not finite. Checked before the leading is
 # derived, because `derive_leading` divides by it (production-t5d, F1).
+# `bad_baseline` is the same refusal for the grid itself: `baseline_px` is a
+# public argument and every derived leading divides by it (production-t5e).
 SCALE_CODES: Final[frozenset[str]] = frozenset(
     {
         "missing_step",
@@ -107,6 +109,7 @@ SCALE_CODES: Final[frozenset[str]] = frozenset(
         "off_grid",
         "bad_measure",
         "bad_size",
+        "bad_baseline",
     }
 )
 
@@ -234,13 +237,35 @@ def _size(px: object, step: str) -> float:
     return float(px)
 
 
+def _baseline(baseline_px: object) -> float:
+    """The baseline grid every leading snaps to, or the refusal that says why not.
+
+    Checked before any derivation: `derive_leading` divides by it, so zero used
+    to arrive as a `ZeroDivisionError`, nan built a scale whose rows were nan
+    (`nan < 0` is False, so it passed every range test), and a negative baseline
+    built a scale that failed only later, in `grid_rows`.
+    """
+    if (
+        isinstance(baseline_px, bool)
+        or not isinstance(baseline_px, int | float)
+        or not math.isfinite(baseline_px)
+        or baseline_px <= 0
+    ):
+        raise ScaleError(
+            code="bad_baseline", params={"baseline_px": str(baseline_px)}
+        )
+    return float(baseline_px)
+
+
 def build_scale(sizes: Mapping[str, float], *, baseline_px: float = BASELINE_PX) -> Scale:
     """Assemble a scale from sizes alone.
 
     Unknown and missing names are kept, not dropped: `validate_scale` refuses
-    them, and a refusal can only name what it can see. Every size is checked
-    first, so no step's leading can be derived from a number that is not one.
+    them, and a refusal can only name what it can see. The grid and every size
+    are checked first, so no step's leading can be derived from a number that is
+    not one.
     """
+    baseline = _baseline(baseline_px)
     order = {name: index for index, name in enumerate(STEP_NAMES)}
     known = sorted(sizes, key=lambda name: (order.get(name, len(order)), name))
     # Every size before any leading: a bad step cannot leave half a scale built.
@@ -249,14 +274,14 @@ def build_scale(sizes: Mapping[str, float], *, baseline_px: float = BASELINE_PX)
         Step(
             name=name,
             px=px[name],
-            leading=derive_leading(px[name], name, baseline_px=baseline_px)
+            leading=derive_leading(px[name], name, baseline_px=baseline)
             if name in TARGET_LEADING
             else 1.0,
             use=STEP_USE.get(name, ""),
         )
         for name in known
     )
-    return Scale(steps=steps, baseline_px=baseline_px)
+    return Scale(steps=steps, baseline_px=baseline)
 
 
 DEFAULT_SCALE: Final[Scale] = build_scale(STUDY_PX)

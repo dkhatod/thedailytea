@@ -1,4 +1,10 @@
-# Foundation tasks F1–F6 (gated)
+# SUPERSEDED — foundation tasks F1–F6
+
+> **Do not start from this file.** ADR-0072 accepted the overhaul, and the plan now goes
+> **S0 → S1 → S2** ([`S1-slice.md`](S1-slice.md)): one rendered, source-faithful slice first,
+> then decide the vocabulary from what it proved. This file is kept only for the acceptance
+> tests it lists, which S2 may re-use.
+
 
 **Do not start until ADR-0072 chooses B or C.** This file exists so the work is ready, not so
 it can begin. If you were handed this file and no decision ADR exists, stop and say so.

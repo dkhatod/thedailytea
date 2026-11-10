@@ -30,6 +30,12 @@ Answer in writing:
 [The task, in numbered steps, with the exact commands and paths that already exist so the
 child does not rebuild them.]
 
+## If you are being continued
+
+This may be a follow-up in a session you already own. If so: do not re-derive what you already
+established, take the reviewer's findings verbatim, fix them with a failing test each, and report
+the delta only — not the whole task again.
+
 ## Method: test-driven
 No production code without a failing test first. Write it, watch it fail, make the smallest change
 that passes, refactor. Report the failing output then the passing output. Use

@@ -118,6 +118,26 @@ def test_a_size_that_is_not_a_size_is_refused_before_leading(px: float) -> None:
     assert refused.value.kind == "type_scale"
 
 
+@pytest.mark.parametrize("baseline", [0.0, -4.0, float("nan"), float("inf")], ids=str)
+def test_a_baseline_that_is_not_a_length_is_refused_before_leading(baseline: float) -> None:
+    """`baseline_px` is a public argument and `derive_leading` divides by it.
+
+    Zero was a ZeroDivisionError, nan passed every range test and built a scale
+    whose rows were nan, and a negative baseline built a scale that only failed
+    later, in `grid_rows`. It is the same class of check as `bad_size`, so it
+    raises before any leading is derived (production-t5e).
+    """
+    sizes = {name: DEFAULT_SCALE.size(name) for name in STEP_NAMES}
+    with pytest.raises(ScaleError) as refused:
+        build_scale(sizes, baseline_px=baseline)
+    assert refused.value.code == "bad_baseline"
+    assert refused.value.kind == "type_scale"
+    # A finite baseline is shown as the number, nan and inf as text, so the
+    # refusal stays a JSON body a build log can print.
+    assert "baseline_px" in refused.value.params
+    assert "bad_baseline" in SCALE_CODES
+
+
 # --- The stance files ------------------------------------------------------
 
 
