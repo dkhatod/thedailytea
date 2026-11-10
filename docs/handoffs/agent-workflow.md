@@ -69,6 +69,10 @@ profile reads. Do not try it and do not treat the absence as a reason to guess. 
 3. check that file before each item. If the answer is missing, take the most reversible option, keep
    going, and say in the report which one you took and why.
 
+The manager is told when a question lands: a watcher on the TUI session steers a note into the
+conversation for every unanswered block, and `make questions` prints them. So write the question
+first and keep working — you do not need to wait for the reply to make progress on the rest.
+
 Ask when the brief is ambiguous, when two designs are plausible, when a claim cannot be proved with
 what you have, when the choice shows to a reader, or when the data says the brief is wrong. Silence
 is not a decision. Asking is a correct outcome.

@@ -70,6 +70,11 @@ workbench-serve:
 
 # --- Harness shortcuts ---
 .PHONY: harness-digest harness-promote
+# Open questions a delegated agent is waiting on. A subagent cannot reach the UI, so it
+# asks through harness-local/questions.md; this prints what is still unanswered.
+questions:
+	python3 scripts/questions.py
+
 harness-digest:
 	uv run harness/bin/harness.py digest --week $(ARGS)
 
