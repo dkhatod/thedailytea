@@ -16,6 +16,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+
+import pytest
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -526,7 +529,8 @@ def continued_plan():
 
 
 def drawn_pieces(plan) -> dict[str, list[dict[str, Any]]]:
-    """The drawn rows as the renderer would draw them: each piece carries its half of the text."""
+    """The drawn rows as the renderer would draw them: each piece is a *slice* of the source at
+    the character offset the cut fell on (`data-split-offset`), never a re-join of words."""
     pages = []
     for page in plan["pages"]:
         blocks = []
@@ -535,12 +539,12 @@ def drawn_pieces(plan) -> dict[str, list[dict[str, Any]]]:
                 piece = dict(row)
                 part = row.get("part")
                 if part:
-                    words = str(row.get("text") or "").split()
-                    cut = len(words) // 2
-                    piece["text"] = (
-                        " ".join(words[:cut]) if part["index"] == 1 else " ".join(words[cut:])
-                    )
+                    text = str(row.get("text") or "")
+                    starts = [match.start() for match in re.finditer(r"\S+", text)]
+                    cut = starts[len(starts) // 2] if len(starts) > 1 else len(text)
+                    piece["text"] = text[:cut] if part["index"] == 1 else text[cut:]
                     piece["part"] = part["index"]
+                    piece["split_offset"] = cut
                     piece["lines"] = 4
                 blocks.append(piece)
         pages.append({"id": f"page-{page['number']}", "blocks": blocks})
@@ -684,3 +688,82 @@ def test_a_block_between_two_halves_of_one_paragraph_is_refused():
     ]
     assert drawn_findings, "the drawn page cannot print a block between the halves"
     assert drawn_findings[0].params["interrupted_by"] == 99
+
+
+# 6c. A split is faithful to the source, character for character -------------------
+#
+# `slice.js` split with `text.split(/\s+/)` and re-joined with single spaces, and the ledger
+# normalised both sides before comparing — so an NBSP, a double space or a curly quote could
+# change on the way through and the check still reported a match. The renderer now cuts at a
+# source offset and each half is a slice; the ledger compares each half with its own slice.
+
+EXACT = (
+    "The first sentence keeps\u00a0its no-break space.  Then a double space follows. "
+    "A quote reads \u201clike this\u201d and an <em>inline</em> span is drawn as its own characters. "
+) * 6
+
+
+def exact_material():
+    return material([paragraph("A short opening paragraph, long enough to be a line."), paragraph(EXACT)])
+
+
+def exact_plan():
+    contract = build_intent(exact_material(), heights={0: 300.0, 1: 500.0})
+    record = next(f for f in contract.findings if f.code == "paragraph.continued")
+    return contract, surface_plan(contract), int(record.params["block"])
+
+
+def halves_of(drawn, block):
+    rows = [row for page in drawn["pages"] for row in page["blocks"] if row.get("block") == block]
+    return sorted(rows, key=lambda row: row["part"])
+
+
+def test_a_continued_paragraph_is_its_own_slices_of_the_source():
+    contract, plan, block = exact_plan()
+    ledger = emission_ledger(contract)
+    source = next(row.text for row in ledger.reading if row.block == block)
+    drawn = drawn_pieces(plan)
+    first, second = halves_of(drawn, block)
+    offset = first["split_offset"]
+
+    assert first["text"] == source[:offset]
+    assert second["text"] == source[offset:]
+    assert first["text"] + second["text"] == source, "the halves join back into the source exactly"
+    for character in ("\u00a0", "  ", "\u201clike this\u201d", "<em>inline</em>"):
+        assert character in first["text"] + second["text"], f"{character!r} survived the cut"
+    codes = [f.code for f in reconcile(ledger, drawn=drawn)]
+    assert not [code for code in codes if "split" in code or "text" in code], (
+        f"the ledger compares each half with its slice, without normalising whitespace: {codes}"
+    )
+
+
+@pytest.mark.parametrize(
+    "normalise",
+    [
+        lambda text: text.replace("\u00a0", " "),
+        lambda text: " ".join(text.split()),
+        lambda text: text.replace("<em>", "").replace("</em>", ""),
+    ],
+    ids=["nbsp-to-space", "collapsed-whitespace", "markup-dropped"],
+)
+def test_a_half_that_normalises_the_source_is_refused(normalise):
+    """Class 2: the claim and the artifact are compared, not both normalised."""
+    contract, plan, block = exact_plan()
+    ledger = emission_ledger(contract)
+    drawn = drawn_pieces(plan)
+    first, second = halves_of(drawn, block)
+    second["text"] = normalise(second["text"])
+
+    codes = [f.code for f in reconcile(ledger, drawn=drawn)]
+    assert "ledger.drawn.split-mismatch" in codes, codes
+    assert "ledger.drawn.text-mismatch" in codes, "the whole block no longer reads as the source"
+
+
+def test_a_half_that_does_not_say_where_it_was_cut_is_refused():
+    contract, plan, block = exact_plan()
+    ledger = emission_ledger(contract)
+    drawn = drawn_pieces(plan)
+    for row in halves_of(drawn, block):
+        row["split_offset"] = None
+    codes = [f.code for f in reconcile(ledger, drawn=drawn)]
+    assert "ledger.drawn.split-offset-unstated" in codes, codes

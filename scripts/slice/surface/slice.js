@@ -93,10 +93,16 @@ function pageCues() {
  * mid-word, never by clipping a box, so the second piece begins a line rather than a fragment of
  * one. Both pieces read the same split point and the same width, so the second knows where the
  * first stops without the first having drawn yet.
+ *
+ * The cut is a **source offset**, and each piece is a slice of the source text. Splitting into
+ * words and re-joining them with a space is what the ledger used to check against a normalised
+ * source, so an NBSP, a double space or a curly quote could change on the way through and the
+ * check would still report a match. A word boundary is a whitespace run the source already has,
+ * so the cut can only fall there; the characters on either side are the source's own.
  */
 function splitAtLines(template, text, lines) {
-  const words = text.split(/\s+/).filter(Boolean);
-  if (words.length <= 1 || !lines) return [text, ""];
+  const starts = [...text.matchAll(/\S+/g)].map((match) => match.index);
+  if (starts.length <= 1 || !lines) return [text, "", 0];
   const probe = document.createElement("p");
   probe.style.position = "absolute";
   probe.style.visibility = "hidden";
@@ -111,11 +117,11 @@ function splitAtLines(template, text, lines) {
   const lineHeight = parseFloat(getComputedStyle(template).lineHeight) || 0;
   const limit = lines * lineHeight;
   let low = 1;
-  let high = words.length - 1;
+  let high = starts.length - 1;
   let take = 1;
   while (low <= high) {
     const mid = (low + high) >> 1;
-    probe.textContent = words.slice(0, mid).join(" ");
+    probe.textContent = text.slice(0, starts[mid]);
     if (probe.getBoundingClientRect().height <= limit + 0.5) {
       take = mid;
       low = mid + 1;
@@ -124,7 +130,9 @@ function splitAtLines(template, text, lines) {
     }
   }
   probe.remove();
-  return [words.slice(0, take).join(" "), words.slice(take).join(" ")];
+  // `take` words stay on the first page; the cut is where the next word starts in the source.
+  const offset = starts[take] ?? text.length;
+  return [text.slice(0, offset), text.slice(offset), offset];
 }
 
 function lineCount(node) {
@@ -143,13 +151,17 @@ function placeContinued() {
     const first = piece[1];
     const second = piece[2];
     if (!first || !second) continue;
-    const [head, tail] = splitAtLines(
+    const [head, tail, offset] = splitAtLines(
       first,
       first.textContent ?? "",
       Number(first.dataset.splitAfter),
     );
     first.textContent = head;
     second.textContent = tail;
+    // Where the cut fell in the source, stated on both pieces: the ledger compares each half
+    // with its own slice instead of re-joining them with a space it invented.
+    first.dataset.splitOffset = String(offset);
+    second.dataset.splitOffset = String(offset);
     // How many lines each piece actually took: the check reads this, so "at least two lines on
     // each side" is a measurement of the page and not a restatement of the plan.
     first.dataset.lines = String(lineCount(first));

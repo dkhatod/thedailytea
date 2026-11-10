@@ -187,6 +187,11 @@ const probe = await send("Runtime.evaluate", {
             // check can assert "at least two lines each side" and "no indent on the second half"
             // against the page instead of against the plan that asked for it.
             part: node.dataset.part === undefined ? null : Number(node.dataset.part),
+            // Where the renderer cut the source, as a character offset. It states the cut so the
+            // ledger can compare each half with its own slice of the source rather than with a
+            // normalised re-join.
+            split_offset:
+              node.dataset.splitOffset === undefined ? null : Number(node.dataset.splitOffset),
             lines: lineHeight ? Math.round(rect.height / lineHeight) : null,
             indent_px: Math.round((parseFloat(getComputedStyle(node).textIndent) || 0) * 10) / 10,
             starts_paragraph: node.classList.contains('start'),
@@ -194,7 +199,12 @@ const probe = await send("Runtime.evaluate", {
             occurrence: node.dataset.occurrence === undefined ? null : Number(node.dataset.occurrence),
             src: node.dataset.kind === 'image' ? node.currentSrc || node.src : null,
             items: lists.length ? lists : null,
-            text: ['image', 'list'].includes(node.dataset.kind) ? null : node.textContent.trim(),
+            // A piece of a continued paragraph is compared with its slice of the source, so its
+            // own edges are evidence: trimming one would hide the whitespace or the NBSP the
+            // check exists to prove survived. Every other row is trimmed as before.
+            text: ['image', 'list'].includes(node.dataset.kind)
+              ? null
+              : (node.dataset.part === undefined ? node.textContent.trim() : node.textContent),
             // presence with a size: a separate, weaker claim than "the reader can read it"
             visible: rect.width > 0 && rect.height > 0 && node.getClientRects().length > 0,
             height: Math.round(rect.height * 10) / 10,

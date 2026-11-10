@@ -338,9 +338,11 @@ def _join_continued(rows: Sequence[Mapping[str, Any]], *, drawn: bool) -> list[M
             joined[at] = {
                 **head,
                 # The plan states one text for the block; the drawn page carries the two halves
-                # the renderer cut, and only their join can be compared with the source.
+                # the renderer cut. Joining them adds nothing: each piece is a slice of the
+                # source at the offset the renderer states, so the concatenation *is* the
+                # source. A space inserted here would hide the whitespace this check proves.
                 "text": (
-                    f"{head.get('text') or ''} {row.get('text') or ''}".strip()
+                    f"{head.get('text') or ''}{row.get('text') or ''}"
                     if drawn
                     else head.get("text")
                 ),
@@ -401,13 +403,6 @@ def _compare_reading(
             continue
         text = row.get("text")
         wanted_text = str(wanted.text)
-        if row.get("joined") and text:
-            # Two halves are joined by one space, so a source that broke its lines differently
-            # from this renderer's single space must not read as a wrong paragraph. Only the
-            # joined row is normalised: every other row is still compared character for
-            # character, which is what catches a truncated block.
-            text = " ".join(str(text).split())
-            wanted_text = " ".join(wanted_text.split())
         if not text:
             findings.append(
                 Finding(f"{scope}.text-missing", {"block": wanted.block, "position": position})
@@ -438,6 +433,63 @@ def _compare_reading(
     duplicates = sorted({block for block in seen if seen.count(block) > 1 and block is not None})
     if duplicates:
         findings.append(Finding(f"{scope}.duplicated", {"blocks": duplicates}))
+    return findings
+
+
+def _compare_split(drawn: Mapping[str, Any], ledger: Ledger) -> list[Finding]:
+    """Each half of a continued paragraph is its own slice of the source, unchanged.
+
+    The renderer cuts the paragraph at a line boundary and states the source offset it cut at,
+    so the two halves are `source[:offset]` and `source[offset:]`. Comparing that pair catches
+    what a normalised comparison cannot: an NBSP flattened to a space, a double space collapsed,
+    a curly quote straightened. Each half is compared **without normalising whitespace**, because
+    the whitespace is part of what the source said.
+    """
+    findings: list[Finding] = []
+    source_text = {row.block: str(row.text) for row in ledger.reading if row.kind in PROSE_KINDS}
+    halves: dict[int, dict[int, Mapping[str, Any]]] = {}
+    for _, row in _rows_by_page(drawn, page_key="id"):
+        index = part_index(row)
+        if index is None or row.get("block") is None:
+            continue
+        halves.setdefault(int(row["block"]), {})[index] = row
+    for block, pieces in halves.items():
+        wanted = source_text.get(block)
+        if wanted is None:
+            continue
+        for index, row in sorted(pieces.items()):
+            offset = row.get("split_offset")
+            if offset is None:
+                findings.append(
+                    Finding(
+                        "ledger.drawn.split-offset-unstated",
+                        {
+                            "block": block,
+                            "part": index,
+                            "why": "a half of a continued paragraph must state where it was cut, "
+                            "or nothing can tell a faithful split from a re-joined one",
+                        },
+                    )
+                )
+                continue
+            cut = int(offset)
+            wanted_slice = wanted[:cut] if index == 1 else wanted[cut:]
+            drawn_text = "" if row.get("text") is None else str(row.get("text"))
+            if drawn_text != wanted_slice:
+                findings.append(
+                    Finding(
+                        "ledger.drawn.split-mismatch",
+                        {
+                            "block": block,
+                            "part": index,
+                            "offset": cut,
+                            "source_chars": len(wanted_slice),
+                            "drawn_chars": len(drawn_text),
+                            "why": "a half must be the source's own characters on its side of "
+                            "the cut, compared without normalising whitespace",
+                        },
+                    )
+                )
     return findings
 
 
@@ -830,6 +882,7 @@ def reconcile(
         findings.extend(_compare_continuity(drawn, page_key="id", scope="ledger.drawn"))
         findings.extend(_compare_reading(ledger, rows, drawn=True))
         findings.extend(_compare_pictures(ledger, rows, drawn=True))
+        findings.extend(_compare_split(drawn, ledger))
         findings.extend(_compare_drawn_repeats(ledger, drawn))
     return findings
 
