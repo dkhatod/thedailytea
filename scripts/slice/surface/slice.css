@@ -56,18 +56,30 @@ body {
 .page .sheet { min-height: var(--content-h, 917px); }
 .page-mode .page { min-height: var(--page-h, 1123px); display: flex; flex-direction: column; }
 
-.page-head { display: flex; gap: .8rem; align-items: baseline; border-bottom: 1px solid var(--ink); padding-bottom: .35rem; min-width: 0; }
-/* One line, always. `synthetic`'s masthead is "The Harbour Gazette": with the section label free
-   to wrap, the phone head measured 44.2px instead of 29.4px and every phone page printed 14.8px
-taller than its box (858.8 against 844 on 4 of 5 pages), because the box carries one line. The
-   label and the role stay on one line and the running title ellipsizes, as it already did. */
+.page-head { display: flex; flex-wrap: wrap; gap: .8rem; align-items: baseline; border-bottom: 1px solid var(--ink); padding-bottom: .35rem; min-width: 0; }
+/* The paper's name and the page's role are one line, always. `synthetic`'s masthead is "The
+   Harbour Gazette": with the section label free to wrap, the phone head measured 44.2px instead
+   of 29.4px and every phone page printed 14.8px taller than its box (858.8 against 844 on 4 of
+   5 pages). Only the running title may take a second line, and the page box carries that line. */
 .page-head .section { font-family: var(--sans); font-size: .7rem; letter-spacing: .18em; text-transform: uppercase; white-space: nowrap; }
 .page-head .role { white-space: nowrap; }
-/* A running head is one line. It used to wrap: three lines on a phone made the head 75px
-   instead of 29px, and every phone page rendered 23px taller than its box. The full title
-   prints as the story head, where the reader reads it. */
-.page-head .running { font-family: var(--serif); font-size: .95rem; letter-spacing: 0; color: var(--ink); margin-left: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The running title is never cut mid-word. It sits at the right of the head's line where the
+   line holds it; on the phone it does not fit beside the paper's name and the role (measured
+   2026-11-10: it needs 190.0px and has 181.4), so it takes a line of its own and the head box
+   carries two lines. A title too long for one line wraps at a word boundary rather than
+   ellipsizing: the full title prints as the story head, and a cut title is a title the reader
+   cannot read. */
+.page-head .running { font-family: var(--serif); font-size: .95rem; letter-spacing: 0; color: var(--ink); margin-left: auto; min-width: 0; white-space: normal; overflow-wrap: break-word; }
 .page-head .role { margin-left: .6rem; font-family: var(--sans); font-size: .7rem; letter-spacing: .12em; color: var(--quiet); }
+/* The phone's running head is two rows, always: the paper's name with the page's role, then the
+   story's title across the full width of the page. Two rows are what the page box reserves
+   (`geometry.PHONE.header_h`, measured 29.4 -> 61.0 on 2026-11-10). The title takes the whole
+   row, so a 48-character title prints on one line instead of being cut, and the head does not
+   grow a third row to fit the role beside it. Order does the work; nothing is re-parented. */
+@media (max-width: 60rem) {
+  .page-head .role { order: 0; margin-left: auto; }
+  .page-head .running { order: 1; flex: 1 0 100%; margin-left: 0; }
+}
 .page-head .role button { border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; text-transform: uppercase; }
 
 .sheet { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); margin-top: var(--gap); }
@@ -106,6 +118,14 @@ h2.head { margin: .1rem 0 .4rem; font-size: clamp(1.6rem, 4.2vw, 2.5rem); line-h
   float: left; font-size: 3.3em; line-height: .82; padding: .06em .09em 0 0; font-weight: 700; color: var(--accent);
 }
 
+/* A paragraph continued across a page break: one paragraph in two pieces. The first piece ends
+   without the gap that closes a paragraph, because the sentence has not ended; the second opens
+   without the indent that starts one, because this is not a new paragraph. Neither carries a
+   rule, a hairline or a mark: the page's own cues say where the reader is, and the text simply
+   continues. (Owner's item-4 rules 5 and 6.) */
+.body p[data-part="1"] { margin-bottom: 0; }
+.body p[data-part="2"] { text-indent: 0; }
+
 /* The plate is the front page's first picture, flagged; it is not a second drawing path.
    Its box comes from the plan like every other picture's, and its margin is zero so the
    declared box is the whole vertical cost the paginator measured. */
@@ -119,12 +139,16 @@ h2.head { margin: .1rem 0 .4rem; font-size: clamp(1.6rem, 4.2vw, 2.5rem); line-h
 .stat .value { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1; letter-spacing: -.02em; }
 .stat .clause { font-family: var(--sans); font-size: .82rem; line-height: 1.45; color: #2d2721; margin: .4rem 0 0; max-width: 38ch; }
 
-/* A cue is furniture: it prints in the running head and the folio, inside boxes the page box
-   already carries (`header_h`, `folio_h`), so it costs the story no room. It never shrinks and
-   never wraps - a wrapped cue would grow the box it lives in and push the page over its paper,
-   which is the defect the one-line head was fixed for. */
+/* A cue is furniture: it prints at the head of the page and in the folio, inside boxes the page
+   box already carries (`header_h`, `folio_h`), or - when the head's line cannot hold it beside
+   the title - on its own line above the first body block, where the page's furniture reserve
+   pays for it (measured, never assumed). It never shrinks and never wraps: a wrapped cue would
+   grow the box it lives in and push the page over its paper. */
 .jump { font-family: var(--sans); font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); white-space: nowrap; flex: 0 0 auto; }
 .page-head .jump.in { margin-right: .8rem; }
+/* The cue on its own line, inside the text column, directly above the first body block: the last
+   thing the reader sees before the text they turned to. */
+.region .jump.in { display: block; margin: 0 0 .55rem; }
 /* One type step in the folio: the cue prints at the folio's own size and tracking, so a cued
    folio line is exactly as tall as an uncued one (measured: 25.8 -> 25.3px when the cue was
    .7rem/0.1em against the folio's .68rem/0.14em, 0.5px of page height per cued page). */

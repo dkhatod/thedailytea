@@ -164,11 +164,7 @@ class PageBox:
         floor = min(self.picture_floor_px, ceiling)
         # Naturally shorter than the floor at the full column width? No legal operation raises
         # it, so it prints whole; the caller records the numbers. Otherwise it fits.
-        code = (
-            "picture.short-at-full-width"
-            if ceiling < self.picture_floor_px
-            else "picture.fits"
-        )
+        code = "picture.short-at-full-width" if ceiling < self.picture_floor_px else "picture.fits"
         if room_px >= ceiling:
             return PictureBox(ceiling, code)
         if room_px >= floor:
@@ -223,17 +219,24 @@ A4: Final[PageBox] = PageBox(
     # the notes are blocks and are counted in the page's measured use, so reserving for them
     # here double-counts.
     #
-    # The orientation cues are **not** in this number: they print in the running head and the
-    # folio, inside `header_h` and `folio_h`, so they cost the story no height. Two dates, both
-    # real, because a reader's page is the witness and a constant must show where it came from:
+    # The orientation cues print **inside** the page's chrome where the chrome has room, and in
+    # the text column where it does not, so a cue costs the story no height only when it prints on
+    # the running head's line. Two dates, both real, because a reader's page is the witness and a
+    # constant must show where it came from:
     # 2026-11-10 (first value) measured with both cues printed at the top and foot of the story
     # flow - front 303.4, continuation 139.5, of which 88.0px was the two cues (44.0 each);
     # 2026-11-10 (second value) after the cues moved into the folio and the running head:
-    # continuation 139.5 -> 51.5, the same 51.5 the first measurement started from. A human
-    # changes this constant and records both numbers; the render compares itself with it and
-    # fails when the page prints **taller** than the box, which a short reserve means.
+    # continuation 139.5 -> 51.5, the same 51.5 the first measurement started from;
+    # 2026-11-10 (third value) after the incoming cue moved to the head of the page: it keeps the
+    # running head's line while that line holds the title in full beside it, which it does for a
+    # 25-character title (190.2 + 138.9 of 468.5) but not for `image-heavy`'s 48-character one
+    # (356 + 139 of 468.5). A cue in the column is a line of furniture: 16.8px of type at its own
+    # margin-free box plus its 8.8px bottom margin = 25.6, measured on the rendered page. So the
+    # reading reserve is 51.5 + 25.6 = 77.1 and the front is unchanged (page 1 has no cue to
+    # continue from). A human changes this constant and records both numbers; the render compares
+    # itself with it and fails when the page prints **taller** than the box.
     furniture_front=303.4,
-    furniture_reading=51.5,
+    furniture_reading=77.1,
     # Calibrated from the rendered page: the first paginated render was 32px over the box
     # on both formats, which is the folio plus its rule plus the running head's descenders.
     folio_h=73.5,
@@ -247,11 +250,14 @@ PHONE: Final[PageBox] = PageBox(
     margin_x=16,
     margin_top=12,
     margin_bottom=12,
-    # Measured on the rendered phone page, after the running head stopped wrapping: the head
-    # box is 29.4px (22.8 of type + 5.6 padding + the 1px rule — the same type sizes as A4,
-    # so the same height) and the folio costs 75.9px (25.6 margin + 25.3 box + the 1px rule),
-    # not 44 and 61. The 23.1px difference was the overflow on every phone page, every pass.
-    header_h=29.4,
+    # Measured on the rendered phone page. Before 2026-11-10 the running head was one line and
+    # 29.4px (22.8 of type + 5.6 padding + the 1px rule); the phone cannot hold the paper's name,
+    # the page's role and a 190.2px title on one line (154.4px were left for the title), so the
+    # title took the second row and the head measured **61.0px** on 2026-11-10 (16.8 of name,
+    # 12.8 of row gap, 22.8 of title, 5.6 padding, the 1px rule). Both numbers are real; the
+    # second is the one the page box reserves. The folio costs 75.9px (25.6 margin + 25.3 box +
+    # the 1px rule), not 44 and 61: the 23.1px difference was the overflow on every phone page.
+    header_h=61.0,
     text_w=358,
     font_px=17,
     line_h=1.5,
@@ -263,8 +269,13 @@ PHONE: Final[PageBox] = PageBox(
     # used to make every phone page over its box was the page head wrapping to three lines
     # (75px against the 44px the box assumed), not the text; that is fixed in the stylesheet, so
     # this reserve is the source's own words alone.
+    # 2026-11-10 (third value): the incoming cue prints on its own line inside the text column on
+    # the phone, because the head's line has 154.4px for a 190.2px title and 138.9px of cue. A
+    # cue in the column is 16.8px of type plus its 8.8px bottom margin = 25.6, measured on the
+    # rendered page; the reading reserve is 64.6 + 25.6 = 90.2 and the front is unchanged (page 1
+    # has no cue to continue from).
     furniture_front=221.4,
-    furniture_reading=64.6,
+    furniture_reading=90.2,
     folio_h=75.9,
 )
 

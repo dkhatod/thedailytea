@@ -22,9 +22,13 @@ from app.composition.intent.report import blocking, page_box_findings
 
 # The chrome measured on the rendered page: `.page-head` box (one line, on both formats),
 # the sheet's grid margin, the folio box and its margin, the page's bottom rule.
+#: The chrome around the content box, measured on the rendered page. The phone's running head is
+#: two rows since 2026-11-10 (the paper's name and the page's role, then the title across the full
+#: width) because one row could not hold a 190.2px title in the 154.4px it had left; measured at
+#: 61.0px, and the page box pays for it.
 RENDERED_CHROME = {
     "a4": {"head": 29.4, "gap": 24.0, "folio": 50.9, "border": 1.0},
-    "phone": {"head": 29.4, "gap": 24.0, "folio": 50.9, "border": 1.0},
+    "phone": {"head": 61.0, "gap": 24.0, "folio": 50.9, "border": 1.0},
 }
 
 

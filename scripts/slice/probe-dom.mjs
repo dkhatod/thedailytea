@@ -121,15 +121,15 @@ const probe = await send("Runtime.evaluate", {
           };
           const headRegion = page.querySelector('.page-head');
           const folioRegion = page.querySelector('.folio');
-          const cue = (selector, region, name) => {
+          const cue = (selector, homes) => {
             const node = page.querySelector(selector);
             if (!node) return null;
-            const inside = region?.contains(node) ? name : 'other';
-            return { text: node.textContent.trim(), inside, box: box(node) };
+            const [where] = Object.entries(homes).find(([, region]) => region?.contains(node)) ?? [];
+            return { text: node.textContent.trim(), inside: where ?? 'other', box: box(node) };
           };
           return {
-            in: cue('.jump.in', headRegion, 'head'),
-            out: cue('.jump.out', folioRegion, 'folio'),
+            in: cue('.jump.in', { head: headRegion, column: page.querySelector('.sheet') }),
+            out: cue('.jump.out', { folio: folioRegion }),
             head: box(headRegion),
             folio_box: box(folioRegion),
             first_block: box(page.querySelector('.sheet [data-block]')),
@@ -141,6 +141,8 @@ const probe = await send("Runtime.evaluate", {
               const headNode = headRegion;
               const running = page.querySelector('.running');
               if (!headNode || !running) return null;
+              const width = (node) => (node ? Math.round(node.getBoundingClientRect().width * 10) / 10 : null);
+              const number = (value) => (value === undefined || value === '' ? null : Number(value));
               return {
                 head_w: Math.round(headNode.clientWidth * 10) / 10,
                 head_h: Math.round(headNode.getBoundingClientRect().height * 10) / 10,
@@ -148,6 +150,15 @@ const probe = await send("Runtime.evaluate", {
                 running_w: Math.round(running.clientWidth * 10) / 10,
                 running_scroll_w: running.scrollWidth,
                 running_text: running.textContent.trim(),
+                section_w: width(headNode.querySelector('.section')),
+                role_w: width(headNode.querySelector('.role')),
+                // The widths that chose where the cue prints, as the renderer measured them: the
+                // room the head's line had for words, the title's natural width, the cue's. A
+                // choice nobody can re-check is a guess with a comment.
+                cue_home: headNode.dataset.cueHome ?? null,
+                cue_room: number(headNode.dataset.cueRoom),
+                title_w: number(headNode.dataset.titleW),
+                cue_w: number(headNode.dataset.cueW),
               };
             })(),
           };
@@ -167,9 +178,18 @@ const probe = await send("Runtime.evaluate", {
         blocks: [...page.querySelectorAll('[data-block]')].map((node) => {
           const rect = node.getBoundingClientRect();
           const lists = [...node.querySelectorAll('li')].map((li) => li.textContent.trim());
+          const lineHeight = parseFloat(getComputedStyle(node).lineHeight) || 0;
           return {
             block: Number(node.dataset.block),
             kind: node.dataset.kind,
+            // A paragraph the plan continues prints in two pieces. The piece index, the number of
+            // lines the piece actually drew, and the indent it opened with are read here, so the
+            // check can assert "at least two lines each side" and "no indent on the second half"
+            // against the page instead of against the plan that asked for it.
+            part: node.dataset.part === undefined ? null : Number(node.dataset.part),
+            lines: lineHeight ? Math.round(rect.height / lineHeight) : null,
+            indent_px: Math.round((parseFloat(getComputedStyle(node).textIndent) || 0) * 10) / 10,
+            starts_paragraph: node.classList.contains('start'),
             source_kind: node.dataset.sourceKind ?? null,
             occurrence: node.dataset.occurrence === undefined ? null : Number(node.dataset.occurrence),
             src: node.dataset.kind === 'image' ? node.currentSrc || node.src : null,

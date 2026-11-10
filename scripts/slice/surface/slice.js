@@ -30,6 +30,133 @@ const el = (tag, attrs = {}, ...kids) => {
 let LEDGER = null;
 const REPEAT_LABEL = "repeated from the text";
 
+/* Where the incoming cue prints.
+ *
+ * One question, asked once per page: does the head's own line still hold the running title in
+ * full **beside** the cue? `head` is the room that line has for words (after the paper's name,
+ * the role and the gaps), `title` and `cue` are their natural widths. Either answer is the head
+ * of the page; only the line differs. The renderer asks it and records the three numbers it
+ * answered with, so the choice is checkable instead of assumed.
+ */
+function cuePlacement(head, title, cue) {
+  return title + cue <= head ? "head" : "column";
+}
+
+function naturalWidth(node, container) {
+  const probe = node.cloneNode(true);
+  probe.style.position = "absolute";
+  probe.style.visibility = "hidden";
+  probe.style.pointerEvents = "none";
+  probe.style.margin = "0";
+  probe.style.whiteSpace = "nowrap";
+  probe.style.insetInlineStart = "-10000px";
+  container.append(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width;
+}
+
+function pageCues() {
+  for (const page of document.querySelectorAll(".page")) {
+    const head = page.querySelector(".page-head");
+    const cue = head?.querySelector(".jump.in");
+    if (!head || !cue) continue;
+    const title = head.querySelector(".running");
+    const share = head.querySelector(".section");
+    const role = head.querySelector(".role");
+    const gap = parseFloat(getComputedStyle(head).columnGap) || 0;
+    // Four parts and three gaps on the head's line: paper's name, cue, title, role.
+    const room = head.clientWidth
+      - (share?.getBoundingClientRect().width ?? 0)
+      - (role?.getBoundingClientRect().width ?? 0)
+      - 3 * gap;
+    const titleW = title ? naturalWidth(title, head) : 0;
+    const cueW = naturalWidth(cue, head);
+    const home = cuePlacement(room, titleW, cueW);
+    head.dataset.cueHome = home;
+    head.dataset.cueRoom = String(Math.round(room * 10) / 10);
+    head.dataset.titleW = String(Math.round(titleW * 10) / 10);
+    head.dataset.cueW = String(Math.round(cueW * 10) / 10);
+    if (home === "column") {
+      // The head has no room for it: the cue takes its own line directly above the first body
+      // block, inside the text column, where the reader still meets it before the text.
+      const body = page.querySelector(".sheet .region .body");
+      if (body) body.parentElement.insertBefore(cue, body);
+    }
+  }
+}
+
+/* One paragraph, two pages.
+ *
+ * The plan states the line the first piece ends on, and both pieces carry the whole text. This
+ * cuts the text at that line, at a **word boundary found by measuring the real column**: never
+ * mid-word, never by clipping a box, so the second piece begins a line rather than a fragment of
+ * one. Both pieces read the same split point and the same width, so the second knows where the
+ * first stops without the first having drawn yet.
+ */
+function splitAtLines(template, text, lines) {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length <= 1 || !lines) return [text, ""];
+  const probe = document.createElement("p");
+  probe.style.position = "absolute";
+  probe.style.visibility = "hidden";
+  probe.style.pointerEvents = "none";
+  probe.style.insetInlineStart = "-10000px";
+  probe.style.width = `${template.getBoundingClientRect().width}px`;
+  probe.style.margin = "0";
+  // The probe must break its lines exactly where the real paragraph does, so it takes the
+  // first-line indent of the piece it is measuring.
+  probe.style.textIndent = getComputedStyle(template).textIndent;
+  template.parentElement.append(probe);
+  const lineHeight = parseFloat(getComputedStyle(template).lineHeight) || 0;
+  const limit = lines * lineHeight;
+  let low = 1;
+  let high = words.length - 1;
+  let take = 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    probe.textContent = words.slice(0, mid).join(" ");
+    if (probe.getBoundingClientRect().height <= limit + 0.5) {
+      take = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  probe.remove();
+  return [words.slice(0, take).join(" "), words.slice(take).join(" ")];
+}
+
+function lineCount(node) {
+  const lineHeight = parseFloat(getComputedStyle(node).lineHeight) || 0;
+  return lineHeight ? Math.max(0, Math.round(node.getBoundingClientRect().height / lineHeight)) : 0;
+}
+
+function placeContinued() {
+  const pieces = new Map();
+  for (const node of document.querySelectorAll("[data-part]")) {
+    const block = node.dataset.block;
+    if (!pieces.has(block)) pieces.set(block, {});
+    pieces.get(block)[Number(node.dataset.part)] = node;
+  }
+  for (const [, piece] of pieces) {
+    const first = piece[1];
+    const second = piece[2];
+    if (!first || !second) continue;
+    const [head, tail] = splitAtLines(
+      first,
+      first.textContent ?? "",
+      Number(first.dataset.splitAfter),
+    );
+    first.textContent = head;
+    second.textContent = tail;
+    // How many lines each piece actually took: the check reads this, so "at least two lines on
+    // each side" is a measurement of the page and not a restatement of the plan.
+    first.dataset.lines = String(lineCount(first));
+    second.dataset.lines = String(lineCount(second));
+  }
+}
+
 // One function draws every picture: a body picture and the front page's plate are the same
 // element, so their height, width and fitting cannot diverge. The plan declares the box; the
 // renderer applies it and never crops. There is no height rule in the stylesheet, because a
@@ -75,7 +202,16 @@ function blockView(block) {
     }, `[unsupported source block: ${block.source_kind ?? "unknown"}]`);
   }
   if (block.kind === "image") return pictureView(block);
-  return el("p", { "data-block": block.block, "data-kind": "paragraph" }, block.text ?? "");
+  // A paragraph may print in two pieces across a page break. Both pieces carry the whole text
+  // and the line the first ends on; the piece says which half it is, so the ledger can join
+  // them back into one block and the second opens without the indent that starts a paragraph.
+  const attrs = { "data-block": block.block, "data-kind": "paragraph" };
+  if (block.part) {
+    attrs["data-part"] = block.part.index;
+    attrs["data-split-after"] = block.part.split_after_lines;
+    attrs["data-parts"] = block.part.of;
+  }
+  return el("p", attrs, block.text ?? "");
 }
 
 function noteView(row) {
@@ -104,11 +240,9 @@ function story(region, page) {
   const item = region.blocks ?? {};
   const wrap = el("div", { class: `region ${region.role}` });
   wrap.style.setProperty("--span", region.span);
-  // The page's own cues are furniture, not story: they print in the running head and the folio,
-  // where they cost the page no body height at all. Drawing them inside the story's flow spent
-  // 88px of every reading page (3.3 lines at 18/27px) on two lines that belong to the sheet's
-  // margins. The plan states each cue once, on the page; the head and the folio draw it.
-  // Orientation: the story's running title leads, the section is subordinate. A repeated
+  // The page's own cues are furniture, not story: the outgoing cue prints in the folio and the
+  // incoming one at the head of the page, where `pageCues` puts it. Orientation: the story's
+  // running title leads, the section is subordinate. A repeated
   // word ("READING") tells the reader nothing they can use at the top of a page.
   // Material that is not the lead's text says what it is, in the kicker: closing matter is
   // named as closing matter, and it prints with no story head above it to borrow.
@@ -132,20 +266,19 @@ function story(region, page) {
   }
 
   const dropCapBlock = region.drop_cap_block ?? null;
-  wrap.append(
-    el("div", { class: "body" },
-      // Every row prints in source order, each once. The plate is one of these rows; a credit
-      // line is one of these rows drawn small. Nothing is drawn twice and nothing is skipped.
-      (item.body ?? []).flatMap((row) => {
-        const node = row.note ? noteView(row) : blockView(row);
-        if (dropCapBlock !== null && row.block === dropCapBlock) node.classList.add("start");
-        // The material that starts here is named where it starts, not by the page head: the
-        // reader is in the story the head names, and this is a different one.
-        if (!row.section_opener) return [node];
-        if (row.section_opener.prints === "as-title") return [openerView(row.section_opener, row)];
-        return [openerView(row.section_opener, row), node];
-      })),
-  );
+  const body = el("div", { class: "body" },
+    // Every row prints in source order, each once. The plate is one of these rows; a credit
+    // line is one of these rows drawn small. Nothing is drawn twice and nothing is skipped.
+    (item.body ?? []).flatMap((row) => {
+      const node = row.note ? noteView(row) : blockView(row);
+      if (dropCapBlock !== null && row.block === dropCapBlock) node.classList.add("start");
+      // The material that starts here is named where it starts, not by the page head: the
+      // reader is in the story the head names, and this is a different one.
+      if (!row.section_opener) return [node];
+      if (row.section_opener.prints === "as-title") return [openerView(row.section_opener, row)];
+      return [openerView(row.section_opener, row), node];
+    }));
+  wrap.append(body);
   // Where the story goes next, after the last block of the page: the folio carries it, at the
   // foot of the sheet, where a reader looks for it. Nothing is appended to the flow.
 
@@ -195,16 +328,17 @@ function why(page, total) {
 function pageView(page, total) {
   const section = el("section", { class: "page", id: `page-${page.number}`, "data-role": page.role ?? "" });
   const head = el("div", { class: "page-head" });
+  // The head's line, in reading order: the paper's name, the page's role, the story's running
+  // title. The incoming cue joins that line when it fits beside the title in full; `pageCues`
+  // asks the question from measured widths and moves it when the answer is no.
+  const cue = page.jump_in ? el("span", { class: "jump in" }, page.jump_in) : null;
   head.append(el("span", { class: "section" }, page.section || "The Daily Tea"));
-  // A cue prints at the end of the page it points away from. The incoming cue names where the
-  // reader came from, so it prints at the head of the page, before the first block they read;
-  // the outgoing cue prints in the folio, below the last. Both are the plan's strings; only the
-  // position is the renderer's, and the check reads the drawn box, not the text.
-  if (page.jump_in) head.append(el("span", { class: "jump in" }, page.jump_in));
+  if (cue) head.append(cue);
   const role = el("span", { class: "role" });
   const running = page.running_title || page.role || "";
   const toggle = el("button", { type: "button", "aria-expanded": "false", title: "why this page" }, page.role ?? "");
-  head.append(el("span", { class: "running" }, running));
+  const titleNode = el("span", { class: "running" }, running);
+  head.append(titleNode);
   role.append(toggle);
   head.append(role);
   // A cue is the page's, not a region's: the plan states `jump_in` and `jump_out` on the page
@@ -304,6 +438,8 @@ function render(plan) {
   $("#sub").textContent = `${plan.pages.length} pages · ${plan.renderer?.kind ?? ""} renderer`;
   const main = $("#paper");
   main.replaceChildren(...plan.pages.map((page) => pageView(page, plan.pages.length)));
+  pageCues();
+  placeContinued();
   observe();
 }
 

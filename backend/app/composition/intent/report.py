@@ -402,9 +402,8 @@ def cue_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Find
 #: it continues. The head's own line is one way to satisfy that; the column line above the first
 #: block is the other. The check reads the box, never the branch.
 
-def _cue_misplaced(
-    number: int, where: str, cue: str, cues: Mapping[str, Any]
-) -> Finding | None:
+
+def _cue_misplaced(number: int, where: str, cue: str, cues: Mapping[str, Any]) -> Finding | None:
     """The drawn box of one cue against the end of the page it belongs to.
 
     Two facts, both from the render. The incoming cue must be above the first body block (either

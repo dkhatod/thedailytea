@@ -295,20 +295,42 @@ def test_only_the_page_states_a_cue_so_a_reader_actually_meets_it():
     assert any(page.get("jump_out") for page in content)
 
 
+def drawn_page(page, *, cue_in="head", cue_in_top=10.0):
+    """One page as the probe reports it: the cue's text, the region it prints in, and its box."""
+    return {
+        "id": f"page-{page['number']}",
+        "jump": page.get("jump_out"),
+        "jump_in": page.get("jump_in"),
+        "folio": f"{page['folio']['label']} / {page['folio']['of']}",
+        "cues": {
+            "in": {
+                "text": page.get("jump_in"),
+                "inside": cue_in,
+                "box": {"top": cue_in_top, "bottom": cue_in_top + 22.0},
+            }
+            if page.get("jump_in")
+            else None,
+            "out": {
+                "text": page.get("jump_out"),
+                "inside": "folio",
+                "box": {"top": 910.0, "bottom": 930.0},
+            }
+            if page.get("jump_out")
+            else None,
+            "head": {"top": 10.0, "bottom": 40.0},
+            "folio_box": {"top": 905.0, "bottom": 935.0},
+            "first_block": {"top": 60.0},
+            "last_block": {"bottom": 900.0},
+        },
+    }
+
+
 def test_a_page_that_ends_mid_story_prints_its_cue_and_the_snapshot_says_so():
     """The plan states the cue; only the drawn page can show that it printed."""
     from app.composition.intent.report import cue_findings
 
     plan = surface_plan(build_intent(shrunk_material()), shape="a4")
-    pages = [
-        {
-            "id": f"page-{page['number']}",
-            "jump": page.get("jump_out"),
-            "jump_in": page.get("jump_in"),
-            "folio": f"{page['folio']['label']} / {page['folio']['of']}",
-        }
-        for page in plan["pages"]
-    ]
+    pages = [drawn_page(page) for page in plan["pages"]]
     assert cue_findings(plan, {"pages": pages}) == [], "every cue the plan states is printed"
     # The defect, put back: the page planned a cue and the drawn page has none.
     blind = [dict(page, jump=None) for page in pages]
@@ -316,6 +338,60 @@ def test_a_page_that_ends_mid_story_prints_its_cue_and_the_snapshot_says_so():
     assert [finding.code for finding in refused] == ["page.jump-missing"] * len(refused)
     assert refused[0].params["page"] == 1
     assert refused[0].params["cue"].startswith("Continued on")
+
+
+def test_the_incoming_cue_prints_above_the_first_body_block():
+    """The invariant both placements share, read from the drawn box — never from the string.
+
+    The defect the owner saw: `long-read` A4 p6 printed "CONTINUED FROM A5" in the folio, beside
+    "CONTINUED ON A8", so the cue that names where the reader came from read as if it pointed
+    away. A test that greps the cue text passes while that is true.
+    """
+    from app.composition.intent.report import cue_findings
+
+    plan = surface_plan(build_intent(shrunk_material()), shape="a4")
+    cued = [page for page in plan["pages"] if page.get("jump_in")]
+    assert cued, "the fixture spans a page break"
+
+    # The measured defect, put back: the incoming cue is drawn at the foot, below the last block.
+    moved = [
+        drawn_page(page, cue_in="folio", cue_in_top=920.0)
+        if page.get("jump_in")
+        else drawn_page(page)
+        for page in plan["pages"]
+    ]
+    refused = cue_findings(plan, {"pages": moved})
+    assert [finding.code for finding in refused] == ["page.cue-misplaced"] * len(cued)
+    assert refused[0].params["where"] == "in"
+    assert refused[0].params["prints_in"] == "folio"
+
+    # And a cue inside the head band but drawn under the text is the same defect: the check reads
+    # the box as well as the region, because a cue can be in the right element and the wrong place.
+    under = [
+        drawn_page(page, cue_in="head", cue_in_top=500.0)
+        if page.get("jump_in")
+        else drawn_page(page)
+        for page in plan["pages"]
+    ]
+    refused = cue_findings(plan, {"pages": under})
+    assert [finding.code for finding in refused] == ["page.cue-misplaced"] * len(cued)
+    assert refused[0].params["cue_top"] == 500.0
+    assert refused[0].params["first_block_top"] == 60.0
+
+    # Either placement is accepted, because the invariant is "above the first block" and the phone
+    # satisfies it on its own line inside the column.
+    column = [
+        drawn_page(page, cue_in="column", cue_in_top=45.0)
+        if page.get("jump_in")
+        else drawn_page(page)
+        for page in plan["pages"]
+    ]
+    assert cue_findings(plan, {"pages": column}) == []
+
+    # A drawn page with no box is not evidence, and that is said rather than passed.
+    blind = [dict(drawn_page(page), cues=None) for page in plan["pages"]]
+    codes = [finding.code for finding in cue_findings(plan, {"pages": blind})]
+    assert "page.cue-unmeasured" in codes
 
 
 def test_a_cue_quotes_the_label_the_destination_page_prints():
@@ -363,15 +439,7 @@ def test_the_cue_check_resolves_its_label_on_the_destination_page():
     plan = surface_plan(build_intent(shrunk_material(), shape="phone"), shape="phone")
 
     def drawn(mutate=None):
-        rows = [
-            {
-                "id": f"page-{page['number']}",
-                "jump": page.get("jump_out"),
-                "jump_in": page.get("jump_in"),
-                "folio": f"{page['folio']['label']} / {page['folio']['of']}",
-            }
-            for page in plan["pages"]
-        ]
+        rows = [drawn_page(page, cue_in="column", cue_in_top=45.0) for page in plan["pages"]]
         if mutate:
             mutate(rows)
         return {"pages": rows}
