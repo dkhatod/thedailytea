@@ -69,7 +69,9 @@ def story(n=24):
 def plan_with(page_h: float, pages: int = 1) -> dict:
     return {
         "geometry": {"page_h": page_h},
-        "pages": [{"number": number + 1, "regions": [{"blocks": {"body": []}}]} for number in range(pages)],
+        "pages": [
+            {"number": number + 1, "regions": [{"blocks": {"body": []}}]} for number in range(pages)
+        ],
     }
 
 
@@ -194,7 +196,9 @@ def test_a_furniture_reserve_within_four_pixels_passes():
     from app.composition.intent.report import furniture_findings
 
     plan = {"geometry": {"furniture_front": 303.4, "furniture_reading": 51.5}}
-    drawn = {"pages": [{"role": "front", "chrome_px": 306.0}, {"role": "reading", "chrome_px": 50.0}]}
+    drawn = {
+        "pages": [{"role": "front", "chrome_px": 306.0}, {"role": "reading", "chrome_px": 50.0}]
+    }
     assert furniture_findings(plan, drawn) == []
 
 
@@ -210,3 +214,15 @@ def test_the_plan_does_not_read_the_furniture_it_is_checked_against():
     assert "furniture" not in build_intent.__code__.co_varnames
     contract = build_intent(material(story()), shape="a4")
     assert contract.box.furniture_front == A4.furniture_front
+
+
+def test_a_reserve_longer_than_one_snapshot_prints_is_recorded_not_fatal():
+    """One authored number covers the tallest front; a shorter front prints less, not more."""
+    from app.composition.intent.report import blocking, furniture_findings
+
+    plan = {"geometry": {"furniture_front": 303.4, "furniture_reading": 51.5}}
+    drawn = {"pages": [{"role": "front", "chrome_px": 244.6}]}
+    findings = furniture_findings(plan, drawn)
+    assert [finding.code for finding in findings] == ["page.furniture-reserve-long"]
+    assert findings[0].params["delta_px"] == pytest.approx(-58.8, abs=0.1)
+    assert blocking([finding.code for finding in findings]) == [], "safe, so it does not block"

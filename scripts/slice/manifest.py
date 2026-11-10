@@ -34,6 +34,14 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
+from app.composition.intent.gate import (  # noqa: E402
+    CURRENT,
+    NOT_CAPTURED,
+    REFUSED,
+    capture_status,
+    refused,
+    render_gate,
+)
 from app.composition.intent.report import furniture_findings, surface_revision  # noqa: E402
 from app.composition.intent.terms import asset_identity  # noqa: E402
 
@@ -125,7 +133,12 @@ def fit_rows(snapshot: str, shape: str, width: int, page_h: float) -> dict[str, 
         status = "over-box"
     # The authored furniture reserve against what the page prints. Not fed back into the plan:
     # the render checks the number, and a human changes it.
-    chrome = furniture_findings(plan, drawn) if plan and drawn and status != "no-snapshot" else []
+    furniture = (
+        furniture_findings(plan, drawn) if plan and drawn and status != "no-snapshot" else []
+    )
+    # Only a reserve that is *short* fails: the page then prints taller than its box. A reserve
+    # that is longer than one snapshot's words is the cost of one authored number.
+    chrome = [row for row in furniture if row.code == "page.furniture-mismatch"]
     if status == "current" and chrome:
         status = "chrome-mismatch"
     # Front pictures are counted from the **plan**, which by construction contains no excluded
@@ -194,24 +207,51 @@ def fit_rows(snapshot: str, shape: str, width: int, page_h: float) -> dict[str, 
         "over": over if status == "current" else [],
         "front_pictures": front_pictures if status == "current" else [],
         "front_paragraph": front_paragraph if status == "current" else None,
-        "chrome": [finding.params for finding in chrome],
+        "chrome": [finding.params for finding in furniture],
         "balance": page_balance(plan, drawn or {}) if plan and status == "current" else [],
         "findings": [],
     }
 
 
-def capture_records(snapshot: str, width: int) -> dict[str, Any] | None:
-    """A gate capture, if one exists, with the measure file beside it."""
+def capture_records(
+    snapshot: str, width: int, *, plan_sha256: str | None, surface_sha256: str, pages: int
+) -> list[dict[str, Any]]:
+    """Every page the capture saw: shown, refused, or never asked for.
+
+    A page is evidence only when its sidecar matches the plan and surface the gate sees now.
+    A page nobody captured is `not-captured` — a capture is a request for judgement, so an
+    uncaptured page is not a failure and must not fail the gate.
+    """
     pattern = f"s1*-{snapshot}-{width}"
-    measure = next(iter(sorted(SHOTS.glob(f"{pattern}-measure.json"))), None)
-    pages = sorted(SHOTS.glob(f"{pattern}-p*.png"))
-    if measure is None and not pages:
-        return None
-    return {
-        "measure": file_record(measure) if measure else None,
-        "pages": [file_record(page) for page in pages[:3]],
-        "pages_total": len(pages),
-    }
+    rows: dict[int, dict[str, Any]] = {}
+    for image in sorted(SHOTS.glob(f"{pattern}-p*.png")):
+        try:
+            number = int(image.stem.rsplit("-p", 1)[1])
+        except (IndexError, ValueError):  # pragma: no cover - a stray file is not a capture
+            continue
+        sidecar_path = image.with_suffix(".png.json")
+        sidecar = json.loads(sidecar_path.read_text()) if sidecar_path.exists() else None
+        status, details = capture_status(
+            sidecar,
+            plan_sha256=plan_sha256 or "",
+            surface_sha256=surface_sha256,
+            pages=pages,
+        )
+        rows[number] = {
+            "page": number,
+            "status": status,
+            "details": details,
+            "image": str(image.relative_to(ROOT)),
+            "image_bytes": image.stat().st_size,
+            "sidecar": str(sidecar_path.relative_to(ROOT)) if sidecar else None,
+            "role": (sidecar or {}).get("role"),
+            "rendered_px": (sidecar or {}).get("rendered_px"),
+            "box_height_px": (sidecar or {}).get("box_height_px"),
+            "taken_at": (sidecar or {}).get("taken_at"),
+        }
+    for number in range(1, pages + 1):
+        rows.setdefault(number, {"page": number, "status": NOT_CAPTURED, "details": {}})
+    return [rows[number] for number in sorted(rows)]
 
 
 def findings_for(snapshot: str) -> list[dict[str, Any]]:
@@ -232,7 +272,16 @@ def build() -> dict[str, Any]:
     for snapshot in SNAPSHOTS:
         for width, (shape, page_h) in WIDTHS.items():
             record = fit_rows(snapshot, shape, width, page_h)
-            record["capture"] = capture_records(snapshot, width)
+            record["captures"] = capture_records(
+                snapshot,
+                width,
+                plan_sha256=record["plan_sha256"],
+                surface_sha256=record["surface_sha256"],
+                pages=record["pages"],
+            )
+            record["captured"] = sum(
+                1 for row in record["captures"] if row["status"] == CURRENT
+            )
             record["findings"] = findings_for(snapshot) if shape == "a4" else []
             records.append(record)
     return {
@@ -326,6 +375,27 @@ def render_doc(manifest: dict[str, Any]) -> str:
             f"block {first.get('block')}: {first.get('chars')} chars |"
         )
 
+    lines += [
+        "",
+        "## Captures: shown, refused, not asked for",
+        "",
+        "A capture is evidence only when its sidecar names the plan and surface below it. A",
+        "page nobody captured is `not-captured`: a capture is a request for judgement, not a",
+        "loop step.",
+        "",
+        "| snapshot | shape | width | captured | refused | not captured |",
+        "|---|---|---|---|---|---|",
+    ]
+    for row in manifest["records"]:
+        captures = row.get("captures") or ()
+        shown = sum(1 for c in captures if c["status"] == "current")
+        refused_here = sum(1 for c in captures if c["status"] in REFUSED)
+        pending = sum(1 for c in captures if c["status"] == "not-captured")
+        lines.append(
+            f"| {row['snapshot']} | {row['shape']} | {row['width']} | "
+            f"{shown} | {refused_here} | {pending} |"
+        )
+
     lines += ["", "## Stale or missing", ""]
     if not manifest["stale"]:
         lines.append("None: every record is bound to the current plan and surface.")
@@ -340,9 +410,23 @@ def main() -> int:
     manifest = build()
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     DOC.write_text(render_doc(manifest))
+    # The gate page is written from the records, or not at all. A hand-authored page beside a
+    # measurement is how a caption came to say 1123px next to a capture that measured 1502px.
+    bad = refused([row for record in manifest["records"] for row in record["captures"]])
+    if bad:
+        (OUT / "gate.html").unlink(missing_ok=True)
+        for row in bad:
+            print(
+                f"  capture refused: page {row['page']} is {row['status']} "
+                f"({row['details'].get('why', 'no reason recorded')})",
+                file=sys.stderr,
+            )
+    else:
+        (OUT / "gate.html").write_text(render_gate(manifest))
     stale = len(manifest["stale"])
     over = [row for row in manifest["records"] if row["over"]]
     chrome = [row for row in manifest["records"] if row["chrome"]]
+    bad = refused([row for record in manifest["records"] for row in record["captures"]])
     count = len(manifest["records"])
     print(
         f"manifest: {count} records, {stale} not current, "
@@ -350,10 +434,12 @@ def main() -> int:
     )
     for row in chrome:
         for finding in row["chrome"]:
+            short = finding.get("code") == "page.furniture-mismatch"
+            head = "furniture short" if short else "furniture reserve long (safe)"
             print(
-                f"  furniture-mismatch: {row['snapshot']} {row['shape']} {finding['role']} "
+                f"  {head}: {row['snapshot']} {row['shape']} {finding['role']} "
                 f"declares {finding['declared_px']}px, prints {finding['measured_px']}px "
-                f"({finding['delta_px']:+}px) — {finding['why']}",
+                f"({finding['delta_px']:+}px)",
                 file=sys.stderr,
             )
     for row in over:
@@ -366,7 +452,12 @@ def main() -> int:
         )
     # Fail closed: a page that does not fit its box, or a record that is not bound to the
     # current plan and surface, is not a number to publish.
-    return 1 if (stale or over or chrome) else 0
+    if bad:
+        print(f"gate: {len(bad)} capture(s) refused; no gate page written", file=sys.stderr)
+    # Fail closed. A page that does not fit, a reserve the render disagrees with, a record not
+    # bound to the current plan, or a capture that cannot say what it shows: no gate page, and
+    # a non-zero exit that names the mismatch.
+    return 1 if (stale or over or chrome or bad) else 0
 
 
 if __name__ == "__main__":

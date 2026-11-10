@@ -134,19 +134,33 @@ def furniture_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> lis
         delta = round(float(value) - float(want), 1)
         if abs(delta) <= FURNITURE_TOLERANCE_PX:
             continue
+        if delta <= 0:
+            # The reserve is longer than this snapshot's words. That is the design cost of one
+            # authored number covering the tallest front, not a defect: the page prints less
+            # than it could, never more than it may.
+            findings.append(
+                Finding(
+                    "page.furniture-reserve-long",
+                    {
+                        "code": "page.furniture-reserve-long",
+                        "role": role,
+                        "declared_px": round(float(want), 1),
+                        "measured_px": round(float(value), 1),
+                        "delta_px": delta,
+                    },
+                )
+            )
+            continue
         findings.append(
             Finding(
                 "page.furniture-mismatch",
                 {
+                    "code": "page.furniture-mismatch",
                     "role": role,
                     "declared_px": round(float(want), 1),
                     "measured_px": round(float(value), 1),
                     "delta_px": delta,
-                    "why": (
-                        "the reserve is short: this page prints taller than its box"
-                        if delta > 0
-                        else "the reserve is long: this page prints less than it could"
-                    ),
+                    "why": "the reserve is short: this page prints taller than its box",
                 },
             )
         )
@@ -227,6 +241,7 @@ RECORDED_CODES: Final[frozenset[str]] = frozenset(
         "pagination.picture-shrunk",
         "pagination.picture-below-floor",
         "device.withheld-for-space",
+        "page.furniture-reserve-long",
         "pagination.front-short",
         "pagination.short-page",
         "pagination.short-column",

@@ -1,11 +1,30 @@
-// S1: capture each slice page at the width the reader will meet it, and measure
-// the type at that width. A sheet that scaled to a phone can be correct and
-// unreadable, so this reports the rendered font-size and the measure, not the plan.
+// S1: capture the pages under judgement, and measure every page at that width.
 //
-// node harness-local/slice/shoot-pages.mjs <url> <width> <height> <prefix> [mobile]
+//   node scripts/slice/shoot-pages.mjs <url> <width> <height> <prefix> [mobile] [pages]
+//
+// `pages` is a comma list ("1,2,6"). Absent or `all` captures every page. The measurement is
+// cheap and it is the witness, so it always covers every page; only the image is expensive and
+// on request. A captured page writes a sidecar beside its PNG, naming the image's size, the
+// plan and surface hashes it was taken under, the page, the rendered height, the page box, the
+// page count and the time. Without it the image cannot say what it is a picture of.
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 
-const [, , url, w = "1440", h = "900", prefix = "/tmp/slice", mobile = "0"] = process.argv;
+const [, , url, w = "1440", h = "900", prefix = "/tmp/slice", mobile = "0", pages = "all"] =
+  process.argv;
+const only = pages === "all" || pages === "" ? null : new Set(pages.split(",").map(Number));
+const shape = Number(w) < 760 ? "phone" : "a4";
+const origin = new URL(url).origin;
+const planDir = new URL(url).searchParams.get("plans") ?? ".";
+const planText = await (await fetch(`${origin}${planDir}/plan-${shape}.json`, { cache: "no-store" })).text();
+const plan = JSON.parse(planText);
+const planSha = createHash("sha256").update(planText).digest("hex");
+const surfaceDigest = createHash("sha256");
+for (const name of ["index.html", "slice.css", "slice.js"]) {
+  const text = await (await fetch(`${origin}/scripts/slice/surface/${name}`, { cache: "no-store" })).text();
+  surfaceDigest.update(name).update("\0").update(text);
+}
+const surfaceSha = surfaceDigest.digest("hex");
 const versionRes = await fetch("http://127.0.0.1:9341/json/version");
 const { webSocketDebuggerUrl } = await versionRes.json();
 const targetRes = await fetch("http://127.0.0.1:9341/json/new?about:blank", { method: "PUT" });
@@ -32,6 +51,9 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 await send("Page.enable");
 await send("Runtime.enable");
+// Draw the surface whose hash the sidecar will name, not a cached copy of an older one.
+await send("Network.enable");
+await send("Network.setCacheDisabled", { cacheDisabled: true });
 await send("Emulation.setDeviceMetricsOverride", {
   width: Number(w), height: Number(h), deviceScaleFactor: 2, mobile: mobile === "1",
 });
@@ -91,14 +113,44 @@ const probe = await send("Runtime.evaluate", {
 
 const report = JSON.parse(probe.result.result.value);
 for (const [index, page] of report.pages.entries()) {
+  // The measurement covers every page: it is the witness, and it is cheap.
+  page.box_height_px = page.height;
+  page.box_px = plan.geometry?.page_h ?? null;
+  if (only && !only.has(index + 1)) {
+    page.status = "not-captured";
+    continue;
+  }
   const shot = await send("Page.captureScreenshot", {
     format: "png",
     captureBeyondViewport: true,
     clip: { x: 0, y: page.top, width: Number(w), height: Math.min(page.height, 6000), scale: 1 },
   });
   const file = `${prefix}-p${index + 1}.png`;
-  fs.writeFileSync(file, Buffer.from(shot.result.data, "base64"));
+  const png = Buffer.from(shot.result.data, "base64");
+  fs.writeFileSync(file, png);
+  // The sidecar: what this image is a picture of. A capture without one is unbound, and an
+  // unbound capture is not evidence.
+  const sidecar = {
+    image: file,
+    image_bytes: png.length,
+    capture_w: Number(w),
+    capture_h: Number(h),
+    mobile: mobile === "1",
+    page: index + 1,
+    role: page.role,
+    rendered_px: page.height,
+    scroll_px: page.scroll,
+    box_height_px: plan.geometry?.page_h ?? null,
+    plan_path: `${planDir}/plan-${shape}.json`,
+    plan_sha256: planSha,
+    surface_sha256: surfaceSha,
+    pages: report.pages.length,
+    taken_at: new Date().toISOString(),
+  };
+  fs.writeFileSync(`${file}.json`, JSON.stringify(sidecar, null, 2) + "\n");
+  page.status = "captured";
   page.file = file;
+  page.sidecar = `${file}.json`;
 }
 fs.writeFileSync(`${prefix}-measure.json`, JSON.stringify(report, null, 2) + "\n");
 console.log(JSON.stringify({
