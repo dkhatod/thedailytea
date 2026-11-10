@@ -302,6 +302,19 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     return {"regions": regions, "wide": shape["wide"]}
 
 
+def _same_piece(left: Page | None, right: Page | None) -> bool:
+    """Do these two pages print under the same running head?
+
+    The head names the piece the page opens with (`Page.segment`), so two pages carry one story
+    when their heads name one piece. A page whose last block belongs to a piece that starts on
+    it is still the *earlier* piece's page; the new piece is announced by its own opener, which
+    is the signal a reader needs.
+    """
+    if left is None or right is None or left.segment is None or right.segment is None:
+        return False
+    return left.segment.start == right.segment.start
+
+
 def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     """The plan the intermediate surface draws. Deterministic for a given shape."""
     chosen = _shape(shape)
@@ -380,20 +393,28 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         row["remainder_use"] = _remainder_use_for_regions(story["regions"])
         pages.append(row)
 
-    # Orientation names the destination, and the final segment names nothing: a cue that
-    # points nowhere (or implies scrolling) is worse than no cue. The **page** is the one
-    # author of both cues: the plan states them here, and the surface draws the page's field.
-    # The region used to carry a `jump` of its own, which nothing read, while the renderer
-    # read a `region.jump_out` that nothing wrote, so no page ever printed a continuation mark.
-    content = [page for page in pages if page.get("role") in ("front", "reading")]
-    for position, page in enumerate(content):
+    # Orientation names the destination, and the destination is a *continuation of the named
+    # story*: a cue that points at a page carrying a different story is worse than no cue, and
+    # the last page of a piece prints none (Q9). So the cue is the piece's, not the position's.
+    # `long-read` A4 page 6 ended the first story and page 7 opened another; "Continued on 7"
+    # told the reader both things wrong, and p7's "continued from 6" greeted them at a new story.
+    content = [
+        (row, page)
+        for row, page in zip(pages, contract.pages, strict=True)
+        if page.role in ("front", "reading")
+    ]
+    for position, (page, source_page) in enumerate(content):
+        before = content[position - 1][1] if position else None
+        after = content[position + 1][1] if position + 1 < len(content) else None
+        same_before = _same_piece(before, source_page)
+        same_after = _same_piece(source_page, after)
         page["jump_in"] = (
-            None if position == 0 else f"continued from {_page_label(shape, page['number'] - 1)}"
+            None
+            if not same_before
+            else f"continued from {_page_label(shape, page['number'] - 1)}"
         )
         page["jump_out"] = (
-            None
-            if position == len(content) - 1
-            else f"Continued on {_page_label(shape, page['number'] + 1)}"
+            None if not same_after else f"Continued on {_page_label(shape, page['number'] + 1)}"
         )
 
     return {

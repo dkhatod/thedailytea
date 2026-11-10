@@ -20,6 +20,10 @@ def picture(url):
     return {"kind": "image", "url": url}
 
 
+def heading(text):
+    return {"kind": "heading", "text": text}
+
+
 def material(body, *, plate=None):
     return {
         "schema": 1,
@@ -273,56 +277,115 @@ def test_the_ledger_refuses_a_running_title_that_is_not_the_first_blocks():
     assert refusals[0].params["first_block"] == 0
 
 
-def test_the_measured_long_read_page_six_is_named_for_its_first_block():
-    """The real case, when this workspace has the frozen snapshot (it is git-ignored).
+def test_a_page_that_opens_with_a_divider_is_named_for_the_text_after_it():
+    """`long-read` A4 p7 opened on the cube divider, so it was called by the story that ends there.
 
-    Measured on the committed plan before the fix: page 6 of `long-read` A4 opened on blocks
-    21, 22, 23 (the lead's tail) and printed `running_title` "The OpenAI Saudi spy caper",
-    whose segment starts at block 35.
+    A divider is not a story. The identity comes from the first **substantive** block - text or a
+    heading - so the page that opens the new story is named for it, and the story title prints
+    once, as the page head, instead of twice under an already-correct running head.
     """
-    frozen = ROOT / "harness-local" / "freeze" / "long-read" / "material.json"
-    if not frozen.exists():
-        return
-    import json
-
-    material = json.loads(frozen.read_text())
-    drawn = ROOT / "harness-local" / "slice" / "out" / "long-read" / "dom-1440.json"
-    heights = None
-    if drawn.exists():
-        rows = {
-            row["block"]: row.get("cost", row.get("height"))
-            for page in json.loads(drawn.read_text()).get("pages") or ()
-            for row in page.get("blocks") or ()
-            if row.get("height") is not None
-        }
-        heights = rows or None
-    contract = build_intent(material, heights=heights)
-    section = next(row for row in contract.segmentation.segments if row.start == 34)
-    page = next(p for p in contract.pages if any(span.start <= 34 < span.end for span in p.ranges))
-    first = page.ranges[0].start
-    assert first < 34, "the page that prints the section mark opens inside the lead"
-    assert (
-        page.segment is not None and page.segment.start == contract.segmentation.owner(first).start
+    body = [
+        paragraph("A front page, exactly full, so the next page starts where it is told to."),
+        picture("https://cdn.example/images/cube-divider.png"),
+        heading("Following"),
+        heading("The OpenAI Saudi spy caper"),
+        *BODY,
+    ]
+    contract = build_intent(
+        material(body),
+        heights={0: A4.capacity(1)},
+        image_shapes={1: (600, 157)},
     )
-    assert page.segment.start != section.start, "the page is not named for what starts later on it"
-    plan = next(p for p in surface_plan(contract)["pages"] if p["number"] == page.number)
-    assert plan["running_title"] == contract.segmentation.owner(first).title
-    # The mark at 34 is a lead-in: it carries no opener of its own, and the story title at 35 is
-    # the one opener. Whether the page break falls between them or after them, both hold.
-    opener_rows = [
-        (row["block"], row["section_opener"]["title"])
+    page = next(p for p in contract.pages if p.ranges and p.ranges[0].start == 1)
+    assert page.identity_block != 1, "the divider does not name the page"
+    assert page.identity_block == 3, (
+        "the chain's own words do: the mark at 2 collapses into the story title at 3"
+    )
+    assert page.segment is not None and page.segment.start == 3
+    plan = next(
+        row for row in surface_plan(contract)["pages"] if row["number"] == page.number
+    )
+    assert plan["running_title"] == "The OpenAI Saudi spy caper"
+    assert [row["block"] for row in plan["regions"][0]["blocks"]["body"]][:2] == [1, 2], (
+        "the divider stays in source order, and the mark with it"
+    )
+    assert not [
+        row
         for region in plan["regions"]
         for row in region["blocks"]["body"]
         if row.get("section_opener")
+    ], "the head already names the story: the title does not print a second time"
+
+
+def divider_body():
+    """A front page that ends the first story, then a divider, a mark and the next story."""
+    return [
+        paragraph("A front page, exactly full, so the next page starts where it is told to."),
+        picture("https://cdn.example/images/cube-divider.png"),
+        heading("Following"),
+        heading("The OpenAI Saudi spy caper"),
+        *BODY,
     ]
-    assert 34 not in [row[0] for row in opener_rows], "the section mark does not carry an opener"
-    assert opener_rows == [(35, "The OpenAI Saudi spy caper")], (
-        "one opener, naming the story where it starts: the section mark at 34 collapses into it"
+
+
+def test_a_continuation_cue_names_a_page_that_continues_the_named_story():
+    """Q9: a cue promises that *the story the head names* continues on the page it names.
+
+    `long-read` A4 printed "Continued on 7" at the foot of a page that had just ended a story,
+    and "continued from 6" at the head of the page that opened the next one. Both were true of
+    the newsletter and false of the story. The check reads the destination page's first
+    substantive block, not the string.
+    """
+    contract = build_intent(
+        material(divider_body()), heights={0: A4.capacity(1)}, image_shapes={1: (600, 157)}
     )
-    collapsed = next(f for f in contract.findings if f.code == "opener.repeated")
-    assert collapsed.params["block"] == 34
-    assert collapsed.params["title"] == "Following"
-    assert collapsed.params["kept"] == "The OpenAI Saudi spy caper"
+    plan = surface_plan(contract)
+    source = contract.source["items"][0]["body"]
+    pages = {row["number"]: row for row in plan["pages"] if row.get("regions")}
+    owner = contract.segmentation.owner
+
+    def first_substantive(page_row):
+        return next(
+            row["block"]
+            for row in page_row["regions"][0]["blocks"]["body"]
+            if source[row["block"]].get("kind") in ("paragraph", "heading", "list")
+        )
+
+    first, second = pages[1], pages[2]
+    assert first["jump_out"] is None, "the page ends the story: nothing continues from it"
+    assert second["jump_in"] is None, "the page opens a story: the reader is not mid-old-one"
+    assert second["running_title"] == "The OpenAI Saudi spy caper"
+
+    cued = 0
+    for number, row in pages.items():
+        cue = row.get("jump_out")
+        if cue is None:
+            continue
+        cued += 1
+        head = row["segment"]["start"]
+        destination = pages[number + 1]
+        assert destination["segment"]["start"] == head, (
+            f"page {number} says '{cue}' and page {number + 1} prints another story"
+        )
+        assert owner(first_substantive(destination)).start == head, (
+            "the destination page's first substantive block belongs to the named story"
+        )
+    assert cued >= 1, "the fixture has a story that spans a page break"
+
+
+def test_no_page_is_named_for_a_picture():
+    """The class, on every shape and every page of a mixed edition."""
+    body = mixed_body()
+    for shape in ("a4", "phone"):
+        contract = build_intent(material(body), shape=shape)
+        source = contract.source["items"][0]["body"]
+        for page in contract.pages:
+            if page.identity_block is None:
+                continue
+            kind = source[page.identity_block].get("kind")
+            assert kind in ("paragraph", "heading", "list"), (
+                f"{shape} page {page.number} is named for a {kind}"
+            )
 
 
 # 4. The phone front carries the lead photograph ------------------------------

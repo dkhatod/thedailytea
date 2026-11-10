@@ -53,6 +53,18 @@ KIND_OTHER: Final[str] = "other"
 #: Every kind a segment may have. A kind outside this set is a defect, not a category.
 KINDS: Final[tuple[str, ...]] = (KIND_LEDE, KIND_SECTION, KIND_SPONSOR, KIND_CLOSING, KIND_OTHER)
 
+#: The block kinds that carry a reader's words. A page is named for the piece its first
+#: **substantive** block belongs to: a divider, a rule, a plate or a credit at the top of a page
+#: does not name it. `long-read` A4 page 7 was called "The states come for OpenAI" because its
+#: first block was the cube divider that ends that story, and the story that opens on that page
+#: then printed its own title a second time under an already-correct running head.
+SUBSTANTIVE_KINDS: Final[frozenset[str]] = frozenset({"paragraph", "heading", "quote", "list"})
+
+
+def is_substantive(block: Mapping[str, Any]) -> bool:
+    """Does this block carry a reader's words? A picture, a rule or a credit does not."""
+    return str(block.get("kind") or "") in SUBSTANTIVE_KINDS
+
 #: A piece of material that has no title of its own prints under a label, not the lead's
 #: title. A label names the material ("closing matter"), the way `ledger.REPEAT_LABEL` names
 #: a repeat; it never claims to be the source's words. One home, because the page head, the

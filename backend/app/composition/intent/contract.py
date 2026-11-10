@@ -31,7 +31,14 @@ from app.composition.intent.pagination import (
     paginate,
     split_at_boundaries,
 )
-from app.composition.intent.segments import Exclusion, Segment, Segmentation, own_title, segment
+from app.composition.intent.segments import (
+    Exclusion,
+    Segment,
+    Segmentation,
+    is_substantive,
+    own_title,
+    segment,
+)
 from app.composition.intent.terms import Finding, Reason
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -124,6 +131,10 @@ class Page:
     shrunk: tuple[tuple[int, float, float], ...] = ()
     # Which piece of material the page prints: its own title, or the label of a kind.
     segment: Segment | None = None
+    # The block the page is named for: its first substantive one, in the contract's own words.
+    # One author for the fact, because the ledger compares the running title with it and the
+    # reader reads the title. `None` on a page that prints no body block (the back page).
+    identity_block: int | None = None
     # Every piece of material the page prints, in reading order. One page can carry the tail
     # of one story and the start of the next; the reader is told where the second begins
     # instead of being handed it under the first story's name.
@@ -151,6 +162,7 @@ class Page:
             "fits": self.fits,
             "shrunk": [list(row) for row in self.shrunk],
             "segment": None if self.segment is None else self.segment.as_dict(),
+            "identity_block": self.identity_block,
             "identity": [row.as_dict() for row in self.identity],
         }
 
@@ -657,17 +669,37 @@ def page_items(
     return items
 
 
-def _page_segment(found: Segmentation, blocks: Sequence[int]) -> Segment:
-    """The identity a page carries: the piece its **first body block** belongs to.
+def _identity_block(
+    found: Segmentation, blocks: Sequence[int], body: Sequence[Mapping[str, Any]]
+) -> int:
+    """The block a page is named for: its first **substantive** one, and not a lead-in mark.
 
-    A page can hold the tail of one story and the start of the next. The page head names the
-    material the reader is already in, because that is what the page opens with; the material
-    that starts later is named where it starts (`Page.identity`, and a section opener on the
-    plan's row). Taking the newest segment that *starts* on the page did the opposite, and
-    `long-read` A4 page 6 came out called "The OpenAI Saudi spy caper" while its first three
-    body blocks were the previous story's tail.
+    A page can open with a divider, a rule, a plate or a credit. None of them is a story, and
+    naming the page after one is how `long-read` A4 page 7 came to be called "The states come
+    for OpenAI": its first block was the cube divider that ends that story. A one-block section
+    mark that the next piece names at once ("Following") is not an identity either, for the
+    same reason it prints no opener of its own (`redundant_opener`).
     """
-    return found.owner(blocks[0])
+    for block in blocks:
+        if block >= len(body) or not is_substantive(body[block]):
+            continue
+        piece = found.owner(block)
+        if collapses_into_next(found.segments, segment_index(found, piece)):
+            continue
+        return block
+    return blocks[0]
+
+
+def _page_segment(found: Segmentation, block: int) -> Segment:
+    """The identity a page carries: the piece the block `_identity_block` named belongs to.
+
+    The page head names the material the reader is already in, because that is what the page
+    opens with; the material that starts later is named where it starts (`Page.identity`, and a
+    section opener on the plan's row). Taking the newest segment that *starts* on the page did
+    the opposite, and `long-read` A4 page 6 came out called "The OpenAI Saudi spy caper" while
+    its first three body blocks were the previous story's tail.
+    """
+    return found.owner(block)
 
 
 def _page_identity(found: Segmentation, blocks: Sequence[int]) -> tuple[Segment, ...]:
@@ -849,6 +881,7 @@ def build_intent(
     for page in fitted:
         runs = _runs(page.blocks)
         span = BlockRange(page.blocks[0], page.blocks[-1] + 1)
+        identity_block = _identity_block(found, page.blocks, body)
         pages.append(
             Page(
                 number=page.number,
@@ -866,7 +899,8 @@ def build_intent(
                 used_px=page.used_px,
                 overflow_px=page.overflow_px,
                 shrunk=page.shrunk,
-                segment=_page_segment(found, page.blocks),
+                segment=_page_segment(found, identity_block),
+                identity_block=identity_block,
                 identity=_page_identity(found, page.blocks),
             )
         )
@@ -877,7 +911,7 @@ def build_intent(
             "identity.mixed",
             {
                 "page": page.number,
-                "first_block": page.ranges[0].start if page.ranges else None,
+                "first_block": page.identity_block,
                 "titles": [
                     {"title": own_title(row), "start": row.start, "end": row.end}
                     for row in page.identity

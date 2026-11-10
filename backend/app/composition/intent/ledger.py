@@ -250,7 +250,7 @@ def emission_ledger(contract: Contract) -> Ledger:
         tuple(
             PageIdentity(
                 page.number,
-                page.ranges[0].start,
+                page.identity_block if page.identity_block is not None else page.ranges[0].start,
                 own_title(page.segment),
             )
             for page in contract.pages
