@@ -418,6 +418,7 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                         Finding(
                             "pagination.picture-deferred",
                             {
+                                "kind": item.kind,
                                 "block": item.block,
                                 "from_page": page_number,
                                 "to_page": page_number + 1,

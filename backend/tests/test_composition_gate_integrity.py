@@ -456,6 +456,12 @@ def test_the_phone_prints_the_lead_picture_or_names_where_it_went():
         assert refused and refused[0].params["to_page"] == page_number, (
             "a picture that is not on the front page says which page took it"
         )
+    # Q7: every recorded move says what moved, from where, to where and why - the plate too.
+    if refused:
+        for row in refused:
+            assert {"kind", "block", "from_page", "to_page", "why"} <= set(row.params), row.params
+    else:
+        assert page_number == 1, "a picture printed off the front page is a recorded move"
 
 
 def test_the_desktop_and_phone_fronts_carry_the_same_picture():
