@@ -395,17 +395,22 @@ def test_there_is_no_plate_device_and_the_front_draws_its_first_picture_row():
     assert len(plate_rows) == 1, "exactly one row is flagged, and it is the row that draws"
 
 
-def test_a_repeat_whose_first_print_was_dropped_is_a_first_print():
-    """The chain rule: a copy inside a paid run never printed, so the next one is the first copy.
+def test_a_repeat_whose_first_copy_was_dropped_is_a_first_print():
+    """The chain rule: a copy deleted as a divider never printed, so the next one is the first copy.
 
-    It prints, and no repeat is recorded — there is no earlier print to name.
+    It prints, and no repeat is recorded — there is no earlier print to name. The evidence is on the
+    occurrence, not on the asset: one copy carries `alt: "divider rule"` and the other carries
+    nothing, so the same identity is a rule once and a picture once.
+
+    Q26 changed this test's first case. A copy inside a *paid run* used to be the example of "a
+    first print that never happened"; it is now the advertiser's artwork, so a later occurrence of
+    its identity is excluded as `excluded.sponsor-repeat` rather than printing
+    (`test_composition_sponsor_repeat.py`).
     """
     body = [
         paragraph("The opening run of the story, long enough to be a paragraph on the page."),
-        paragraph("A MESSAGE FROM OUR SPONSOR"),
-        paragraph("The paid copy mentions infrastructure, scale and a discount code besides."),
-        image(PICTURE),
-        {"kind": "heading", "text": "What happens next"},
+        paragraph("A first picture the source calls a rule between two sections of the piece."),
+        image(PICTURE, alt="divider rule"),
         paragraph("The story resumes with its own words and carries on for a little while."),
         paragraph("It keeps going, so the copy below sits between two runs of text again."),
         image(PICTURE),
@@ -415,13 +420,13 @@ def test_a_repeat_whose_first_print_was_dropped_is_a_first_print():
             for n in range(12)
         ],
     ]
-    contract = build_intent(material(body), image_shapes={3: SQUARE, 7: SQUARE})
-    assert separators(contract) == [], "no divider evidence, so neither copy is suppressed"
+    contract = build_intent(material(body), image_shapes={2: SQUARE, 5: SQUARE})
+    assert [row.blocks for row in separators(contract)] == [(2,)], "the named copy is a divider"
     assert contract.segmentation.repeats_kept == (), (
         "the first copy never printed, so there is no first print for the second to repeat"
     )
     printed = [row["block"] for row in drawn_blocks(surface_plan(contract))]
-    assert 7 in printed and 3 not in printed
+    assert 5 in printed and 2 not in printed
 
 
 def story_item(url: str) -> list[dict]:
