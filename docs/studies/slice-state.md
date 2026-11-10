@@ -99,12 +99,14 @@ Neither is a regression in this revision; both block calling the fidelity claim 
    **Measured** (fixed-point measured round, 2026-11-11, four snapshots): dividers deleted
    `long-read` 5 (blocks 24, 52, 55, 57, 63), `image-heavy` 6 (blocks 27, 31, 55, 57, 59, 64),
    `synthetic` 1 (block 21, by `alt`), `sparse` 0 — the same list at both shapes. Eight of those
-   twelve were *printing* before this rule. Page counts: `long-read` A4 11 → 10, phone 16 → 16;
+   twelve were on a page before this rule (two of them deferred, without a declared box); the other
+   four were already suppressed as repeats. Page counts: `long-read` A4 11 → 10, phone 16 → 16;
    `image-heavy` A4 16 → 14, phone 24 → 23; `synthetic` and `sparse` unchanged at 5 and 1. No page
-   became thin or unbalanced: the thin closing page that both A4 snapshots already carried moved one
-   page earlier and got fuller (`long-read` 58px/0.072 → 126px/0.157). Accounting balances on all
-   eight records, `repeats_kept` is empty everywhere, and no page is over its box on the A4
-   snapshots, whose DOM is bound to the plan. The phone DOM of `long-read` and `image-heavy`
+   became thin or unbalanced: the thin closing page both A4 snapshots already carried moved one page
+   earlier, unchanged on `image-heavy` (block 30, 58px, share 0.072) and fuller on `long-read`
+   (blocks 61–62, 58px/0.072 → 126px/0.157). Accounting balances on all eight records,
+   `repeats_kept` is empty everywhere, and no page is over its box on the A4 snapshots, whose DOM is
+   bound to the plan. The phone DOM of `long-read` and `image-heavy`
    alternates between two plans under measure → place → re-measure — the same at `c02cd45`, so it is
    a pre-existing instability of the round, not of this rule; their phone numbers are plan-level.
 
