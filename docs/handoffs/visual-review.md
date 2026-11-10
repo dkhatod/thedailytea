@@ -64,6 +64,32 @@ For every visual change, in `harness-local/review/<task>/`:
 
 A packet without captures or without the stress line is returned, not reviewed.
 
+## The eight standing tests (a page-level rubric)
+
+Used for every visual pass, and quoted in the handoff so the reviewer and the implementer judge the
+same things. Each is a pass/fail on the sheet, not on the code.
+
+1. **Every sheet earns its place.** A page carries text, a picture that earns it, or a device with
+   a reason. A page whose only content is an announcement, a divider, or a held list on its own
+   sheet is a fail.
+2. **The opening gives a start.** Headline, deck and 8–12 lines of the lead's body when the
+   material permits; a target, with a recorded exception when it cannot.
+3. **A continuation is a page.** Continued title or named destination, real body, a break a reader
+   would accept. A page that is 40% text and 60% air fails.
+4. **Nothing invented, nothing falsely promised.** Quotes verbatim and labelled; a figure with the
+   clause that gives it meaning (`42 states`, not `42`); no "held for the next edition"; no link
+   without a destination.
+5. **The break survives reading.** No paragraph split after a line, no stranded heading, no widow.
+6. **The phone stands on its own.** A column that reads, pages that end with content, no screen
+   that is mostly air under two lines.
+7. **The page tells the truth about what it is.** If it carries a second story, sponsor material or
+   closing matter, the running title says so — or the page does not exist.
+8. **You can say why this material is on this page.** One sentence per page, chosen at random. If
+   the answer is "because the next blocks had to go somewhere", the page is placed, not composed.
+
+Tests 7 and 8 are the editorial ones. They are the difference between a paper that is true and a
+paper that is authored, and they cannot be automated by counting.
+
 ## The five questions the owner answers
 
 The owner reads the packet in the real reader if possible, then answers — briefly, in their
