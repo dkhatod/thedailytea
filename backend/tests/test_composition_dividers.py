@@ -167,26 +167,23 @@ def test_a_photo_set_is_not_a_scope_exception():
     assert 7 not in printed
 
 
-def test_the_plate_is_a_flag_on_a_row_and_never_a_separator():
-    """Two questions, two answers: a separator cannot be the plate, and a picture the plate names
-    is drawn by its own row — the plan flags the front's first picture row, it does not draw a
-    second one from the device."""
-    as_separator = build_intent(
-        material(two_runs(ONE), plate=ONE), image_shapes={2: WIDE, 5: WIDE}
-    )
-    assert as_separator.devices["plate"].reason.code == "plate.separator", (
-        "the lead's declared image is a separator asset: the front gets no photograph from it"
-    )
-    rows = separators(as_separator)
-    assert [row.blocks for row in rows] == [(5,)], "and the first copy still prints"
-    printed = [row["block"] for row in drawn_blocks(surface_plan(as_separator))]
-    assert 2 in printed and 5 not in printed
+def test_there_is_no_plate_device_and_the_front_draws_its_first_picture_row():
+    """One author for "which picture leads": the row that prints.
 
-    as_picture = build_intent(
-        material(two_runs(ONE), plate="https://example.invalid/lead.png"),
-        image_shapes={2: WIDE, 5: WIDE},
+    The device was deleted because it named the item's metadata image — on a sponsor-carrying
+    article the advertiser's strip — while the front drew the first body picture row. Two
+    statements about the same thing, and the one nobody drew was the one that could print an
+    advertisement.
+    """
+    contract = build_intent(material(two_runs(ONE), plate=ONE), image_shapes={2: WIDE, 5: WIDE})
+    assert "plate" not in contract.devices, "the device is gone, not renamed"
+    plan = surface_plan(contract)
+    picture_rows = [row for row in drawn_blocks(plan) if row.get("kind") == "image"]
+    plate_rows = [row for row in picture_rows if row.get("plate")]
+    assert [row["block"] for row in plate_rows] == [picture_rows[0]["block"]], (
+        "the front's first picture row is flagged as the plate, and it is the row that draws"
     )
-    assert as_picture.devices["plate"].used is True, "a real photograph is still the plate"
+    assert len(plate_rows) == 1, "exactly one row is flagged, and it is the row that draws"
 
 
 def test_a_repeat_whose_first_print_was_dropped_still_prints():

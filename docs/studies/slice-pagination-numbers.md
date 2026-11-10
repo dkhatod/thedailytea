@@ -117,12 +117,12 @@ loop step.
 |---|---|---|---|---|---|
 | synthetic | a4 | 1440 | 0 | 0 | 5 |
 | synthetic | phone | 390 | 0 | 0 | 5 |
-| long-read | a4 | 1440 | 0 | 2 | 9 |
-| long-read | phone | 390 | 0 | 2 | 14 |
+| long-read | a4 | 1440 | 3 | 0 | 8 |
+| long-read | phone | 390 | 2 | 0 | 14 |
 | sparse | a4 | 1440 | 0 | 0 | 1 |
 | sparse | phone | 390 | 0 | 0 | 1 |
-| image-heavy | a4 | 1440 | 0 | 2 | 12 |
-| image-heavy | phone | 390 | 0 | 2 | 23 |
+| image-heavy | a4 | 1440 | 3 | 0 | 11 |
+| image-heavy | phone | 390 | 2 | 0 | 23 |
 
 ## Stale or missing
 
