@@ -257,6 +257,7 @@ RECORDED_CODES: Final[frozenset[str]] = frozenset(
         "page.orphan-opener",
         "segment.held",
         "close.spent",
+        "picture.repeat-kept",
     }
 )
 
@@ -874,6 +875,15 @@ def slice_report(
     # second author for a decision the plan already made.
     ledgers = {shape: emission_ledger(contracts[shape]) for shape in shapes}
     findings = [finding.code for finding in check_contract(contract, material)]
+    # A repeated picture that printed because nothing proved it decorative is a recorded
+    # decision, not a way the page failed: `picture.repeat-kept` is in `RECORDED_CODES`, so the
+    # gate stays green with the record present. A reader seeing the same photograph twice is
+    # something to be able to count, not something to refuse.
+    findings.extend(
+        f"{shape}/{row.code}"
+        for shape, built in contracts.items()
+        for row in built.repeats_kept
+    )
     plan_text = {}
     for shape, plan in plans.items():
         text = json.dumps(plan, indent=2) + "\n"
@@ -1048,6 +1058,16 @@ def slice_report(
         # Named, not refused: a short block is source text and prints. The count is here so a
         # presentation decision can be taken later on evidence (owner's Q18, amended by Q21).
         "short_blocks": [row.as_dict() for row in contract.short_blocks],
+        # The other half of the exclusion record: a repeated picture whose role nothing proved
+        # decorative prints, and the count says how often the policy let it print. One row per
+        # occurrence, per shape, so the number belongs to the artifact it was measured on.
+        "repeats_kept": {
+            shape: {
+                "count": len(built.repeats_kept),
+                "rows": [row.as_dict() for row in built.repeats_kept],
+            }
+            for shape, built in contracts.items()
+        },
         "pagination": pagination_report,
         "dom": dom,
         "findings": findings,
