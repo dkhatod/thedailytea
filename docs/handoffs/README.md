@@ -85,9 +85,11 @@ so a capture cannot claim a width it did not have.
 3. **Visual work also uses the blank-page method**: references and numbered beats with a
    turn, never adjectives. Do not assume a subagent loads skills — inline the method in the
    brief (see the protocol above).
-4. **Ask before you build** when the goal lacks an approach or two designs are plausible:
-   up to three questions, each with a recommendation, then wait. Do not ask what the docs
-   answer.
+4. **Ask the supervisor before you build** when the goal lacks an approach, two designs are
+   plausible, or a fact is missing: `ask_user_question`, up to three questions in one call,
+   each with a recommendation, then wait. Do not ask what the docs answer — but do not guess
+   either. A subagent that stops to ask is working correctly; one that silently guesses is
+   the failure mode this rule exists to prevent.
 5. **One responsibility per module.** Read the callers before extending a symbol (`rg`).
    Never write a rule twice. Narrow typed interfaces. No speculative abstraction. A module
    near 700 lines is a design smell — split it in the Plan first.
@@ -96,8 +98,9 @@ so a capture cannot claim a width it did not have.
 7. **Never invent content**: no caption, deck, statistic, quote or reason that the source
    does not carry. Every decision is `{kind, code, params}`.
 8. **Gate once per revision**: `make verify-fast`; add `make verify-full` when the change
-   touches frontend, e2e, OpenAPI or Docker. Reuse the recorded result if the code has not
-   changed since.
+   touches frontend, e2e, OpenAPI or Docker. Report the command and its result in your handover.
+   **The manager does not re-run a gate the agent already ran on the same revision** — a
+   re-run is for a changed tree, not for reassurance.
 9. **Capture what you learn**: `harness capture --type failure|lesson|success`.
 10. **Visual work stops for review.** A subagent may say "ready for visual review"; it may
     not say "this looks good". The packet format is in

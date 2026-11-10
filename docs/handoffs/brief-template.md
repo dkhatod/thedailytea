@@ -33,8 +33,12 @@ child does not rebuild them.]
 ## Rules
 - Reuse what exists. Do not build a new harness; if you must, keep it under ~40 lines and
   say why.
-- Ask before guessing: up to three questions, each with a recommendation, only for genuine
-  forks. Do not ask what the repo answers.
+- **Ask the supervisor, do not guess.** You have `ask_user_question`: use it for any genuine
+  fork, missing credential, or fact the repo cannot answer — up to three questions in one
+  call, each with a recommendation. Stopping to ask is a success; guessing is not. Do not ask
+  what the repo answers; read the code first.
+- **Run the gate once.** When you have run `make verify-fast` (or the task's named checks),
+  report the command and its result; the supervisor will not re-run it on the same revision.
 - A refusal or a missing artifact is a result: record it with its code/reason.
 - Prove with an outside judge: a test, a measurement, a capture with its viewport, a run.
 - Time box: [N] minutes. If not done, stop and report what is blocking.
