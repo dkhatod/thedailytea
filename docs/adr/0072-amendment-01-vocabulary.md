@@ -83,6 +83,15 @@ Each amendment changes one thing, and the reason is the study's row.
 | `page.opening` | the study's sample contract still shows it; no emitter |
 | page-level `devices` and `structure` | a second copy of the plan-level verdict, read only by the surface's "why this page" drawer |
 
+**How they go (owner decision, 2026-11-10).** Not recorded-and-left: each live drop is removed in the
+next slice's **first pass**, one commit per code, each preceded by **a test that fails while the code
+is present** — the vocabulary register is not allowed to keep a name the engine does not use. Order:
+`pagination.short-column`, `pagination.image-shrunk`, `pagination.page-overflows`, `page.opening`, then
+page-level `devices`/`structure` (that last one needs the "why this page" drawer to read the plan's
+verdict instead of its own copy, so its test is a surface test, not an emitter test).
+
+A drop with a named test is a plan; a drop with a sentence is a rumour.
+
 ## 5. Proposals (17), and what they cost
 
 **In the contract, proved by nothing (9):** `segment.other`, `boundary.sponsor-end`,
