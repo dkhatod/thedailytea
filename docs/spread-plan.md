@@ -31,7 +31,7 @@ They are fixed, and each has a regression test:
 | the hash covered pages and ranges but not the moves or the format, so a display scale could change the page without the hash moving | the hash is computed over a **versioned payload** (`COMPOSITION_SCHEMA`) that includes the format's full geometry and every move with its parameters |
 | the intent could name a colour field on a story with no block the field can print | the candidate is chosen from **fieldable material**, and `placed` records whether composition actually drew the gesture |
 | the gallery's phone ranges drifted one page from the artifact | the table is **generated from the artifacts** (`plan_gallery.py`) and refuses a folio the edition does not have |
-| a report with the right row count but the wrong folios was accepted, and `unmeasured` read as clean | the guard matches **exact folios, unique**, and status is one of `clean` / `unresolved` / `unmeasured`; the artifact also carries a digest of the rendered file |
+| a report with the right row count but the wrong folios was accepted, and `unmeasured` read as clean | the guard matches **exact folios, unique**, and status is one of `clean` / `lossy` / `unresolved` / `unmeasured`; the artifact also carries a digest of the rendered file |
 | the colour field truncated a 911-character block, then the ledger certified the whole block as printed | the field prints a **whole block or nothing**; the paginator moves the page break to a block that fits the field in full |
 | `printed_order` was calculated but not enforced, and the render pass sorted the evidence | `Ledger.complete` requires order; `printed` keeps **emission order** |
 | two source pictures sharing a URL were counted as two printed occurrences | pictures are tracked by **occurrence index**, and a repeated identity (the same asset behind a resize prefix) is recognised via `image_identity()`; a repeated picture prints once and the ledger reports the rest |
@@ -124,9 +124,11 @@ change moves the hash, because each of them changes the page. Two resolves of th
 same material hash equal; a changed block, a moved page break or a different format changes
 the hash. That makes an edition *identifiable*, which is the precondition for reproducing it.
 
-The artifact also carries `status` (`clean`, `unresolved`, `unmeasured`) and a
+The artifact also carries `status` (`clean`, `lossy`, `unresolved`, `unmeasured`) and a
 `measured_digest` — the sha256 of the rendered file that was measured. `unmeasured` is its own
-state: an empty report is never read as a clean fit.
+state: an empty report is never read as a clean fit. `lossy` means the edition is
+complete by its own rules but the material contained something it did not print — an
+omitted picture, for instance — and the omission is named in the ledger with its reason.
 
 It is still not a self-contained edition. Missing for production:
 
