@@ -436,14 +436,35 @@ def _compare_reading(
     return findings
 
 
+def cut_in_characters(text: str, offset: int) -> int | None:
+    """The character index the renderer's `offset` names, or None if it names no position.
+
+    The renderer cuts a paragraph at a word boundary found with a JavaScript string index, so the
+    offset it states counts **UTF-16 code units**: `"\U0001F600".length` is 2 there and
+    `len("\U0001F600")` is 1 here. One conversion, in this one place, where the number changes
+    language. An offset that falls inside a surrogate pair names no character in the source, so it
+    is refused rather than rounded to a neighbour the renderer never cut at.
+    """
+    if offset < 0:
+        return None
+    encoded = text.encode("utf-16-le")
+    if 2 * offset > len(encoded):
+        return None
+    try:
+        return len(encoded[: 2 * offset].decode("utf-16-le"))
+    except UnicodeDecodeError:
+        return None
+
+
 def _compare_split(drawn: Mapping[str, Any], ledger: Ledger) -> list[Finding]:
     """Each half of a continued paragraph is its own slice of the source, unchanged.
 
-    The renderer cuts the paragraph at a line boundary and states the source offset it cut at,
-    so the two halves are `source[:offset]` and `source[offset:]`. Comparing that pair catches
-    what a normalised comparison cannot: an NBSP flattened to a space, a double space collapsed,
-    a curly quote straightened. Each half is compared **without normalising whitespace**, because
-    the whitespace is part of what the source said.
+    The renderer cuts at a line boundary and states the source offset it cut at in UTF-16 code
+    units, so the two halves are `source[:cut]` and `source[cut:]` at the character index that
+    offset names. Comparing that pair catches what a normalised comparison cannot: an NBSP
+    flattened to a space, a double space collapsed, a curly quote straightened. Each half is
+    compared **without normalising whitespace**, because the whitespace is part of what the source
+    said.
     """
     findings: list[Finding] = []
     source_text = {row.block: str(row.text) for row in ledger.reading if row.kind in PROSE_KINDS}
@@ -457,8 +478,9 @@ def _compare_split(drawn: Mapping[str, Any], ledger: Ledger) -> list[Finding]:
         wanted = source_text.get(block)
         if wanted is None:
             continue
+        named = False
         for index, row in sorted(pieces.items()):
-            offset = row.get("split_offset")
+            offset = row.get("split_offset_utf16")
             if offset is None:
                 findings.append(
                     Finding(
@@ -472,7 +494,25 @@ def _compare_split(drawn: Mapping[str, Any], ledger: Ledger) -> list[Finding]:
                     )
                 )
                 continue
-            cut = int(offset)
+            cut = cut_in_characters(wanted, int(offset))
+            if cut is None:
+                # One fact, one finding: both halves state the same offset.
+                if named:
+                    continue
+                named = True
+                findings.append(
+                    Finding(
+                        "ledger.drawn.split-unit-boundary",
+                        {
+                            "block": block,
+                            "offset_utf16": int(offset),
+                            "source_units": len(wanted.encode("utf-16-le")) // 2,
+                            "why": "the stated offset falls inside a surrogate pair: it names no "
+                            "character, so it is not a place the source was cut",
+                        },
+                    )
+                )
+                continue
             wanted_slice = wanted[:cut] if index == 1 else wanted[cut:]
             drawn_text = "" if row.get("text") is None else str(row.get("text"))
             if drawn_text != wanted_slice:
@@ -482,7 +522,8 @@ def _compare_split(drawn: Mapping[str, Any], ledger: Ledger) -> list[Finding]:
                         {
                             "block": block,
                             "part": index,
-                            "offset": cut,
+                            "offset_utf16": int(offset),
+                            "cut_chars": cut,
                             "source_chars": len(wanted_slice),
                             "drawn_chars": len(drawn_text),
                             "why": "a half must be the source's own characters on its side of "

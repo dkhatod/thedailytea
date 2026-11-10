@@ -34,7 +34,12 @@ from app.composition.intent import (
     reconcile,
     surface_plan,
 )
-from app.composition.intent.ledger import REPEAT_LABEL, asset_identity, part_index
+from app.composition.intent.ledger import (
+    REPEAT_LABEL,
+    asset_identity,
+    cut_in_characters,
+    part_index,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -528,9 +533,19 @@ def continued_plan():
     return contract, surface_plan(contract)
 
 
+def utf16_units(text: str) -> int:
+    """How many UTF-16 code units a string occupies: the unit of a JavaScript string index.
+
+    `"\U0001F600".length` is 2 in the renderer and `len("\U0001F600")` is 1 in Python, so a cut
+    stated in this unit is not a Python index. The conversion lives in the ledger, once.
+    """
+    return len(text.encode("utf-16-le")) // 2
+
+
 def drawn_pieces(plan) -> dict[str, list[dict[str, Any]]]:
     """The drawn rows as the renderer would draw them: each piece is a *slice* of the source at
-    the character offset the cut fell on (`data-split-offset`), never a re-join of words."""
+    the word boundary the cut fell on, and the cut is stated in UTF-16 code units
+    (`data-split-offset-utf16`), never as a re-join of words."""
     pages = []
     for page in plan["pages"]:
         blocks = []
@@ -544,7 +559,7 @@ def drawn_pieces(plan) -> dict[str, list[dict[str, Any]]]:
                     cut = starts[len(starts) // 2] if len(starts) > 1 else len(text)
                     piece["text"] = text[:cut] if part["index"] == 1 else text[cut:]
                     piece["part"] = part["index"]
-                    piece["split_offset"] = cut
+                    piece["split_offset_utf16"] = utf16_units(text[:cut])
                     piece["lines"] = 4
                 blocks.append(piece)
         pages.append({"id": f"page-{page['number']}", "blocks": blocks})
@@ -696,7 +711,12 @@ def test_a_block_between_two_halves_of_one_paragraph_is_refused():
 # `slice.js` split with `text.split(/\s+/)` and re-joined with single spaces, and the ledger
 # normalised both sides before comparing — so an NBSP, a double space or a curly quote could
 # change on the way through and the check still reported a match. The renderer now cuts at a
-# source offset and each half is a slice; the ledger compares each half with its own slice.
+# word boundary and each half is a slice; the ledger compares each half with its own slice.
+#
+# What `<em>` here is: the source carries the six literal characters `<`, `e`, `m`, `>`. The
+# surface draws a block's text as a text node (`textContent`, asserted below), so there are no
+# inline elements for a split to cut through, and these tests prove characters survive the cut —
+# they prove nothing about styled markup, because the renderer has none.
 
 EXACT = (
     "The first sentence keeps\u00a0its no-break space.  Then a double space follows. "
@@ -727,7 +747,8 @@ def test_a_continued_paragraph_is_its_own_slices_of_the_source():
     source = str(next(row.text for row in ledger.reading if row.block == block))
     drawn = drawn_pieces(plan)
     first, second = halves_of(drawn, block)
-    offset = first["split_offset"]
+    offset = cut_in_characters(source, first["split_offset_utf16"])
+    assert offset is not None
 
     assert first["text"] == source[:offset]
     assert second["text"] == source[offset:]
@@ -747,7 +768,7 @@ def test_a_continued_paragraph_is_its_own_slices_of_the_source():
         lambda text: " ".join(text.split()),
         lambda text: text.replace("<em>", "").replace("</em>", ""),
     ],
-    ids=["nbsp-to-space", "collapsed-whitespace", "markup-dropped"],
+    ids=["nbsp-to-space", "collapsed-whitespace", "inline-tag-characters-dropped"],
 )
 def test_a_half_that_normalises_the_source_is_refused(normalise):
     """Class 2: the claim and the artifact are compared, not both normalised."""
@@ -762,11 +783,23 @@ def test_a_half_that_normalises_the_source_is_refused(normalise):
     assert "ledger.drawn.text-mismatch" in codes, "the whole block no longer reads as the source"
 
 
+def test_the_surface_draws_text_as_text_so_a_split_has_no_inline_elements_to_cut():
+    """The reason the `<em>` above is characters: the renderer parses no markup.
+
+    If the surface ever learned `innerHTML`, a split could fall inside an element and the
+    character tests above would stop describing what the renderer does. One line, so the claim in
+    the comment above cannot quietly become false.
+    """
+    script = (ROOT / "scripts" / "slice" / "surface" / "slice.js").read_text()
+    for parser in ("innerHTML", "insertAdjacentHTML", "outerHTML", "createContextualFragment"):
+        assert parser not in script, f"the surface parses markup with {parser}: a split can cut it"
+
+
 def test_a_half_that_does_not_say_where_it_was_cut_is_refused():
     contract, plan, block = exact_plan()
     ledger = emission_ledger(contract)
     drawn = drawn_pieces(plan)
     for row in halves_of(drawn, block):
-        row["split_offset"] = None
+        row["split_offset_utf16"] = None
     codes = [f.code for f in reconcile(ledger, drawn=drawn)]
     assert "ledger.drawn.split-offset-unstated" in codes, codes

@@ -99,6 +99,13 @@ function pageCues() {
  * source, so an NBSP, a double space or a curly quote could change on the way through and the
  * check would still report a match. A word boundary is a whitespace run the source already has,
  * so the cut can only fall there; the characters on either side are the source's own.
+ *
+ * The offset is **UTF-16 code units**, the unit of a JavaScript string index and of everything
+ * this function does (`matchAll`, `slice`, `textContent`). It is stated under that name
+ * (`data-split-offset-utf16`) because the unit is the whole of the fact: the ledger slices a
+ * Python string, which counts characters, and an emoji is two code units there and one character
+ * here. A bare `split_offset` read as a character index refused every faithful split that
+ * contained one.
  */
 function splitAtLines(template, text, lines) {
   const starts = [...text.matchAll(/\S+/g)].map((match) => match.index);
@@ -159,9 +166,10 @@ function placeContinued() {
     first.textContent = head;
     second.textContent = tail;
     // Where the cut fell in the source, stated on both pieces: the ledger compares each half
-    // with its own slice instead of re-joining them with a space it invented.
-    first.dataset.splitOffset = String(offset);
-    second.dataset.splitOffset = String(offset);
+    // with its own slice instead of re-joining them with a space it invented. The field says
+    // which unit it counts, because the ledger's slice counts characters, not these.
+    first.dataset.splitOffsetUtf16 = String(offset);
+    second.dataset.splitOffsetUtf16 = String(offset);
     // How many lines each piece actually took: the check reads this, so "at least two lines on
     // each side" is a measurement of the page and not a restatement of the plan.
     first.dataset.lines = String(lineCount(first));

@@ -195,11 +195,14 @@ const probe = await send("Runtime.evaluate", {
             // check can assert "at least two lines each side" and "no indent on the second half"
             // against the page instead of against the plan that asked for it.
             part: node.dataset.part === undefined ? null : Number(node.dataset.part),
-            // Where the renderer cut the source, as a character offset. It states the cut so the
-            // ledger can compare each half with its own slice of the source rather than with a
-            // normalised re-join.
-            split_offset:
-              node.dataset.splitOffset === undefined ? null : Number(node.dataset.splitOffset),
+            // Where the renderer cut the source, in **UTF-16 code units**: the unit of a
+            // JavaScript string index, which is what `matchAll` and `slice` count. The unit is in
+            // the name because the ledger converts it once to characters; a bare number read as a
+            // character index refused every faithful split that contained an emoji.
+            split_offset_utf16:
+              node.dataset.splitOffsetUtf16 === undefined
+                ? null
+                : Number(node.dataset.splitOffsetUtf16),
             lines: lineHeight ? Math.round(rect.height / lineHeight) : null,
             indent_px: Math.round((parseFloat(getComputedStyle(node).textIndent) || 0) * 10) / 10,
             starts_paragraph: node.classList.contains('start'),
