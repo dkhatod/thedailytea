@@ -96,6 +96,10 @@ def drawn_document(ledger, plan):
                         "occurrence": block.get("occurrence"),
                         "url": block.get("url"),
                         "src": block.get("url"),
+                        # The probe writes `deferred_from` on a picture that prints on a later
+                        # page than its source position; the ledger steps around exactly that,
+                        # and nothing else, when it compares reading order.
+                        "deferred_from": block.get("deferred_from_page"),
                     }
                     for block in plan_rows(plan)
                 ],

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from app.composition.intent import build_intent
 from app.composition.intent.geometry import A4, PHONE
+from app.composition.intent.pagination import Item, paginate
 
 OPENING = (
     "A year ago, when the first controls arrived following months of controversy, the pattern "
@@ -104,6 +105,64 @@ def test_a_deck_the_body_does_not_print_still_prints():
     assert not [f for f in contract.findings if f.code == "deck.repeated-in-note"]
     region = surface_plan(contract)["pages"][0]["regions"][0]
     assert region["blocks"]["deck"].startswith("A deck that says")
+
+
+def test_a_front_picture_that_would_leave_no_paragraph_defers_to_the_next_page():
+    """The plate follows the picture rule: it defers rather than take the reader's start.
+
+    A sentence the front cannot hold becomes a finding (`pagination.front-short`) — but only
+    when deferring the picture would not help. Here the text alone fits the front, so the
+    picture gives up the page and says which page took it.
+    """
+    capacity = PHONE.capacity(1)
+    fit = paginate(
+        [
+            Item(0, "image", 300.0, picture_px=300.0),
+            # The start alone needs 400 of the 493px front: the plate's floor cannot join it.
+            Item(1, "paragraph", 400.0, lines=16, text=OPENING),
+            Item(2, "paragraph", 120.0, lines=5, text=OPENING),
+        ],
+        PHONE,
+    )
+    # Both fit separately on this front, and not together: that is the deferral's condition.
+    assert capacity > 400
+    assert capacity < 400 + PHONE.picture_floor_px
+    deferred = [f for f in fit.findings if f.code == "pagination.picture-deferred"]
+    assert deferred, "the picture cannot print at its floor beside the start, so it moves"
+    assert deferred[0].params["block"] == 0
+    assert (deferred[0].params["from_page"], deferred[0].params["to_page"]) == (1, 2)
+    assert deferred[0].params["reserved_px"] > 0
+    assert fit.pages[0].blocks == (1,), "the text takes the front, alone"
+    assert 0 in fit.pages[1].blocks, "and the picture leads the page it moved to"
+
+
+def test_a_phone_front_whose_plate_takes_every_line_records_the_numbers():
+    """The cheapest fix first: the plate shrinks to leave the reader a paragraph.
+
+    Measured on `long-read`'s phone front before the fix: 311 of 493.3px used, body =
+    [image 237.3, note 45.9, note 27.8], and the story's first paragraph (242.8px) began on
+    page 2 — 0 readable lines. The plate's reserve was eight lines, and the notes spent it.
+    """
+    fit = paginate(
+        [
+            Item(0, "image", 237.3, picture_px=238.6),
+            Item(1, "paragraph", 45.9, lines=2, text=DISCLOSURE),
+            Item(2, "paragraph", 27.8, lines=1, text="I."),
+            Item(3, "paragraph", 235.0, lines=9, text=OPENING),
+            Item(4, "paragraph", 120.0, lines=5, text=OPENING),
+        ],
+        PHONE,
+    )
+    front = fit.pages[0]
+    assert front.blocks == (0, 1, 2, 3), "the front holds the plate, its notes and the start"
+    assert front.used_px <= PHONE.capacity(1) + 0.5
+    assert front.pictures and front.pictures[0][1] >= PHONE.picture_floor_px - 0.5
+    assert 3 in [block for block in front.blocks if block > 2], (
+        "the reader gets a paragraph, not only a credit line"
+    )
+    assert not [f for f in fit.findings if f.code == "pagination.picture-deferred"], (
+        "nothing had to move: the plate yields instead"
+    )
 
 
 def test_the_front_page_fills_its_content_box_when_material_remains():

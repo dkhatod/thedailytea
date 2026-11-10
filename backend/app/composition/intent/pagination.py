@@ -182,6 +182,31 @@ def _text_lines(blocks: Sequence[int], items: Mapping[int, Item], box: PageBox) 
     return sum(_lines_of(items[block], box) for block in blocks if items[block].kind != "image")
 
 
+def front_start_cost(rest: Sequence[Item], box: PageBox) -> float:
+    """What a front picture must leave behind it: the notes, and the first real paragraph.
+
+    The front page owes the reader a start. The old reserve was a fixed eight lines, and any
+    row that followed the plate could spend it: on `long-read`'s phone front the plate took
+    237px, two stubs took the reserved room, and the story's first paragraph was pushed to
+    page 2, so the front held 0 readable lines on 311 of 493px. The room a picture must leave
+    is the room the rows *after it* actually need, up to and including the first block that
+    gives the reader a start.
+
+    A run of notes with nothing substantive behind it reserves only the notes: the picture is
+    then the page's content, and `pagination.front-short` names the missing start with numbers.
+    """
+    cost = 0.0
+    for row in rest:
+        if row.kind in ("image", "device"):
+            break
+        cost += row.height
+        # A block whose text was not recorded cannot be *shown* to be a stub, so it is not
+        # assumed to be one: the reserve errs towards the reader's start.
+        if row.text is None or not _is_stub(row, row.text)[0]:
+            return cost
+    return cost
+
+
 def _owner_kind(owner: Mapping[int, Any], block: int) -> str:
     """The kind of the story a block belongs to. `owner` may carry a record or a tuple."""
     row = owner.get(block)
@@ -359,18 +384,46 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
 
             if item.kind == "image":
                 # The one home for the rule: geometry.PageBox.picture_box. The front page owes
-                # the reader a start, so a front-page picture reserves those lines first and
-                # shrinks to what is left; if even its floor does not fit, it defers and the
-                # text takes the room.
+                # the reader a start, so a front-page picture leaves room for the rows that
+                # follow it and for the paragraph that starts the story. If it cannot print at
+                # or above its floor beside that paragraph, it defers and the text takes the
+                # room; the record names both pages.
                 room_for_picture = room
                 reserved = 0.0
-                if page_number == 1 and any(row.kind != "image" for row in remaining[1:]):
-                    reserved = MIN_FRONT_LINES * box.line_px + 4 * box.para_gap
-                    room_for_picture = room - reserved
-                    if room >= box.picture_floor_px:
-                        # The floor is available on this page, so the picture takes it and the
-                        # shortfall against the reader's start is reported, not hidden.
-                        room_for_picture = max(room_for_picture, box.picture_floor_px)
+                if page_number == 1 and remaining[1:]:
+                    # The reader's start: the rows the picture must leave room for, and never
+                    # less than the front page's target of eight lines.
+                    reserved = max(
+                        front_start_cost(remaining[1:], box),
+                        MIN_FRONT_LINES * box.line_px + 4 * box.para_gap,
+                    )
+                    if 0 < reserved <= room:
+                        room_for_picture = room - reserved
+                floor = min(box.picture_floor_px, min(_picture_px(item), box.picture_max_px))
+                if reserved and room_for_picture < floor:
+                    deferred.append(item)
+                    remaining.pop(0)
+                    findings.append(
+                        Finding(
+                            "pagination.picture-deferred",
+                            {
+                                "block": item.block,
+                                "from_page": page_number,
+                                "to_page": page_number + 1,
+                                "needed_px": round(_picture_px(item), 1),
+                                # The room the picture was offered, the room the reader's start
+                                # needed, and the free room the page had: three numbers, so the
+                                # decision can be checked without re-deriving it.
+                                "room_px": round(max(0.0, room_for_picture), 1),
+                                "free_px": round(max(0.0, room), 1),
+                                "reserved_px": round(reserved, 1),
+                                "floor_px": round(box.picture_floor_px, 1),
+                                "why": "the front cannot hold the picture and a paragraph that "
+                                "gives the reader a start",
+                            },
+                        )
+                    )
+                    continue
                 placed = box.picture_box(_picture_px(item), room_for_picture)
                 if placed.defers and blocks:
                     deferred.append(item)
