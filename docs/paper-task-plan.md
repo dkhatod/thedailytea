@@ -313,6 +313,7 @@ discover what the engine actually needs:
 | **S0** | correctness pass: F1 numeric validation, the lead-extent bug, the backwards pointer, the index-row clip | tests reproduce each defect and fail before the fix; gate green |
 | **S1** | one end-to-end slice: a source-faithful lead + continuation, a small intent contract, a plan, a rendered result in the real reader | reads as a page at 15px; nothing invented, nothing lost, nothing clipped; reviewed against the reference and stressed on a sparse and an image-heavy day |
 | **S2** | decided: 139 elements, 102 kept, 15 amended, 5 dropped, 17 proposals; six adopted invariants | [ADR-0072 amendment 01](adr/0072-amendment-01-vocabulary.md) **accepted** 2026-11-10 |
+| *review scope* | what this milestone claims, and what a reviewer should not grade yet | [`docs/review-scope.md`](review-scope.md) |
 | **S3** | first pass: remove the five live drops with the right check each, and the vocabulary register test | a grep/surface test per drop, register test green |
 | **S4** | seed order 4 → 1 → 3 → 2: account twice, then move-and-say-so, then break by capacity, then number-as-data | each item's falsifier on a complete small edition |
 | **F2–F5** | build only what S2 kept | each proved on the four frozen snapshots |
