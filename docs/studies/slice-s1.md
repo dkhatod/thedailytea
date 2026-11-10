@@ -888,3 +888,56 @@ Evidence:     [measured] long-read and image-heavy now raise no front-short on A
 Not proved:   the threshold that would make the phone front take a paragraph.
 Viewed:       not viewed in this pass.
 ```
+
+## S1f — the measured after-table (this pass: items 1–6 and defects A–D)
+
+One measured round on the committed code: `build.py` → `probe-dom.mjs` at 1440 and 390 →
+`build.py --measured` → `probe-dom.mjs` again → `manifest.py`. Surface revision named in
+`docs/studies/slice-pagination-numbers.md` (generated). Every number below is read from
+`harness-local/slice/out/<snapshot>/` at that revision, not typed from memory.
+
+| # | claim | before this pass | after | evidence |
+|---|---|---|---|---|
+| 1 | no page is taller than its box | inherited gate did not compare render to box | 8 records `current`, every page 1122.5px (A4) or 844.0px (phone), `over` empty | `manifest.json` / `slice-pagination-numbers.md`, generated |
+| 2 | the gate page is generated from its captures | hand-authored page beside measured files | `gate.html` written from the manifest (2880 B); 0 captures taken, so 0 panels | `manifest.py`, exit 0 |
+| 3 | a stale record withholds the gate page, not only the exit code | refused captures still drew a page | refused capture or stale record → no `gate.html` at all | `test_composition_gate_page.py` (unit); **not re-exercised with a real stale capture this round** |
+| 4 | a page is named for the material its first body block belongs to | `long-read` A4 p6 title "The OpenAI Saudi spy caper" over blocks 21–24 (that segment starts at 35) | p6 head "The states come for OpenAI", first block 20; `identity.mixed` on pages 6, 7, 9 naming both pieces with their ranges; the story title prints as an opener at block 35 on page 7; the one-block mark at 34 collapses into it (`opener.repeated`) | `contract-a4.json`, `plan-a4.json`; `ledger.identity` refuses a mis-named page (test) |
+| 5 | a disclosure prints once on the front | `image-heavy` printed one sentence as `deck` and as `note[0]` | the sentence prints once, as the note; `deck.repeated-in-note {page 1, block 2, chars 92}`; `sparse` likewise (`block 0, 28 chars`) | `plan-a4.json`, front deck empty; test counts the sentence in the front's printed material |
+| 6 | the phone front carries the lead | `long-read` phone p1: 311.0 of 493.3px, `readable_lines 0`; `image-heavy` p1: 247.5px, `readable_lines 0` | `long-read` p1: 476.0px used, plate at 159.5px **on the front**, the lead paragraph on page 1, no `front-short`; `image-heavy` p1: 455.9px used, `readable_lines 5`, plate **deferred** 1→2 (`room_px 136.3` < floor 140, `reserved_px 345.7`), `front-short` recorded with its numbers | `contract-phone.json`, `plan-phone.json`; tests in `test_composition_front_fill.py` |
+| A | `synthetic` prints over its box — a class, not a limit | A4 1150.0 / 1230.1 / 1149.1 against 1122.52; phone 858.8 / 891.4 / 865.9 / 858.8 against 844.0 (4 of 5 pages) | all pages 1122.5 / 844.0; the class is `span.section` wrapping: `.page-head` 44.2px on `synthetic` against 29.4px on `long-read`, +14.8px, and the box carries one line. The head is one line for every masthead | live re-probe; per-element boxes from CDP; `synthetic` stays in the supported set |
+| B | the manifest summary equals the records' states | `8 records, 2 not current, 0 over-box` beside two refused over-box records | `8 records, 0 not current, 0 over-box`; the line is built from the states (`gate.summary_line`) | `manifest.py` output; `test_the_summary_line_counts_the_records_it_is_given` |
+| C | a page that ends mid-story prints its continuation cue | 0 `.jump` elements in every snapshot; the plan stated a cue on every page | cues printed on 10 (`long-read`), 14 (`image-heavy`), 3 (`synthetic`) pages at 1440; the probe reads `.jump.out`, `cue_findings` refuses a plan whose cue did not print | `dom-1440.json` `jump` field; `page.jump-missing` (test) |
+| D | the manifest fails on a *short* reserve, not on a generous one | exit 1 with 8 current records and 0 over-box, because `page.furniture-reserve-long` (the safe direction) was in the failure set | exit 0; only `page.furniture-mismatch` fails | `manifest.py`; the eight "reserve long (safe)" lines are reported, not refused |
+
+Two costs the owner should see, both deliberate:
+
+- **A page holds less text.** Paying for the two continuation cues raised the authored continuation
+  reserve (A4 51.5 → 139.5, phone 64.6 → 152.5). Page counts: `long-read` 11 → 12 (A4) and 16 → 19
+  (phone); `image-heavy` 16 (A4, unchanged) and 26 → 30 (phone); `synthetic` 4 → 5 (A4) and 5 → 6
+  (phone). A14-page A4 paper is not a defect by itself, but it is fewer words per page than the
+  previous revision and the owner should see the number before it stands.
+- **The phone front is short against its own 8-line target.** `long-read` now reaches it (no
+  `front-short`); `image-heavy` gets 5 readable lines and says so; `sparse` gets 6 (its item is two
+  paragraphs). `front-short` is recorded, not hidden, and never blocks.
+
+## Not proved (after this pass)
+
+1. **Visibility and reading order.** Blocks are visible with a non-zero box; nothing measures
+   clipping, fold position, or the order a person perceives. `zero_size` is 0 on all eight runs,
+   which is a weaker claim than "readable".
+2. **The look.** No screenshot was taken in this pass (the brief forbids it), so no page has been
+   seen. Every statement about appearance above is a measurement of geometry, not a judgement.
+3. **Captures.** `manifest.json` records 0 captures; `gate.html` has no panels. The gate's image
+   resolution and sidecar binding are proved by unit tests and a served-from-disk test, not by a
+   real capture in this revision.
+4. **Stale-record behaviour end to end.** `capture_status` and the no-page-written path are unit
+   tested; no stale capture existed in this round to exercise the refusal through `manifest.py`.
+5. **Offline image load.** Unchanged from S1: pictures load from the network in the probe.
+6. **The real reader.** Still no seam for a stance page; the intermediate surface draws this, and
+   the two-column A4 measure (65–77ch) is still wider than the 45–75ch floor recommends.
+7. **`synthetic` as a class proof.** It proves the wrapping-head class is now caught and fixed; it
+   does not prove that every future material fits, and the manifest reports a reserve-long notice
+   for it rather than a pass on the nose.
+8. **The 8-line front target on A4.** `long-read` and `image-heavy` A4 fronts report
+   `readable_lines` 6 and 4 (target 8) with the plate at its natural height. Whether the plate or
+   the start should win on A4 is the phone's question, unanswered for paper.

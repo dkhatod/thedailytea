@@ -18,6 +18,7 @@ import re
 import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 from urllib.parse import urljoin
 from urllib.request import urlopen
 
@@ -241,7 +242,7 @@ def test_every_image_on_the_gate_resolves_from_the_gate_pages_own_directory(tmp_
     (gate_dir / "gate.html").write_text(render_gate(manifest_with(rows)))
 
     class Quiet(SimpleHTTPRequestHandler):
-        def log_message(self, *args):  # a test server has nothing to log
+        def log_message(self, format: str, *args: Any) -> None:  # a test server logs nothing
             return
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(root)))

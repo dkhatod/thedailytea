@@ -1,5 +1,9 @@
 # Replacing the composer: a migration plan (revised)
 
+> **Superseded: [ADR-0072](adr/0072-composition-architecture-draft.md) decided to build
+> alongside, and [ADR-0073](adr/0073-the-printed-page-is-the-witness.md) makes the printed page
+> the witness.** Kept as the record of the replacement that was considered.
+>
 > **Status:** proposal, January 2027, **revised after an outside review**. Companion to
 > [ADR-0071](adr/0071-a-composition-stance-proposal.md) and
 > [`docs/paper-stance-build.md`](paper-stance-build.md).

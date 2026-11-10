@@ -1,5 +1,9 @@
 # Composer engine: from the pool to the printed page
 
+> **Superseded: [ADR-0073](adr/0073-the-printed-page-is-the-witness.md) — the printed page is
+> the witness; and [ADR-0072](adr/0072-composition-architecture-draft.md) for the path (build
+> alongside, not replace).** Kept as the record of the legacy authoring model.
+>
 > Design document. Source of truth for: the authoring model, the layout solve,
 > jumps and continuation pages, typography and measurement, schema-3 layouts, and
 > the composer's new reason codes. Holdovers and filler (§6, §10) are **not

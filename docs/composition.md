@@ -1,5 +1,10 @@
 # Composition and provenance
 
+> **Superseded for the page model: [ADR-0073](adr/0073-the-printed-page-is-the-witness.md) —
+> the printed page is the witness.** The pipeline in §1–§2 and the ranker interface are still
+> the shipping path; the pagination and reason-code vocabulary in §4–§6 describes the legacy
+> page model.
+>
 > Source of truth for: composer pipeline, ranker interface, pagination, reason
 > codes, decision-model seam.
 

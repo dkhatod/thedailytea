@@ -307,32 +307,18 @@ def test_the_measured_long_read_page_six_is_named_for_its_first_block():
     assert page.segment.start != section.start, "the page is not named for what starts later on it"
     plan = next(p for p in surface_plan(contract)["pages"] if p["number"] == page.number)
     assert plan["running_title"] == contract.segmentation.owner(first).title
-    # The mark at 34 is a lead-in: it prints as itself, with no opener of its own, and the page
-    # that prints the story title at 35 is the page that opens the story.
-    assert not [
-        row
+    # The mark at 34 is a lead-in: it carries no opener of its own, and the story title at 35 is
+    # the one opener. Whether the page break falls between them or after them, both hold.
+    opener_rows = [
+        (row["block"], row["section_opener"]["title"])
         for region in plan["regions"]
         for row in region["blocks"]["body"]
         if row.get("section_opener")
-    ], "the section mark does not carry an opener"
-    opening = next(
-        p
-        for p in surface_plan(contract)["pages"]
-        if p.get("regions")
-        and any(
-            row["block"] == 35 for region in p["regions"] for row in region["blocks"]["body"]
-        )
-    )
-    openers = [
-        (row["block"], row["section_opener"])
-        for region in opening["regions"]
-        for row in region["blocks"]["body"]
-        if row.get("section_opener")
     ]
-    assert [(row[0], row[1]["title"]) for row in openers] == [(35, "The OpenAI Saudi spy caper")], (
+    assert 34 not in [row[0] for row in opener_rows], "the section mark does not carry an opener"
+    assert opener_rows == [(35, "The OpenAI Saudi spy caper")], (
         "one opener, naming the story where it starts: the section mark at 34 collapses into it"
     )
-    collapsed = next(f for f in contract.findings if f.code == "opener.repeated")
     collapsed = next(f for f in contract.findings if f.code == "opener.repeated")
     assert collapsed.params["block"] == 34
     assert collapsed.params["title"] == "Following"
