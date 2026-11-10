@@ -152,9 +152,19 @@ a rule fixed before the run:
 6. **A successful pointer is evidence about one capability** — not proof that production can
    deliver the experience; a failed pointer is not proof that it cannot.
 
-## 6. The decision
+## 6. The decision, and what it does not decide
 
-**Option C.** A new composition path is built beside the existing composer:
+**Decided (owner, January 2027):** pursue a *new composition experience*; stop investing in the
+legacy composer; do not resume incremental experiments on it. That is the overhaul.
+
+**Still to validate — nothing below is settled by the decision above:** the exact composition
+model, the renderer boundary, the page vocabulary, the editorial-intent mechanism, the stance
+abstraction, and the migration path. They are proposals until an end-to-end slice renders a
+real edition and survives review. An agent may challenge any of them with evidence, and should.
+
+## 6a. The proposed architecture (a proposal, not a template)
+
+**Option C, as proposed.** A new composition path beside the existing composer:
 
 - **What it is:** a stance engine — stance data, a ten-step typographic scale, named page
   archetypes, the banker, a sequence pass — producing a versioned page plan that the reader

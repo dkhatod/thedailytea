@@ -304,9 +304,19 @@ acceptance tests are in `docs/paper-stance-build.md` §"What to build":
 | F5 | renderer surfaces | drawn pages match the plan; no clip at either viewport |
 | F6 | shadow gate | hard invariants equal; editorial differences reported |
 
-**T4 has landed: ADR-0072 chose C (build alongside).** F1–F6 are unblocked and run in
-order; each ships behind a flag, is proved on the four frozen snapshots, and gets the owner's
-five questions before the next starts.
+**T4 has landed: ADR-0072 chose the overhaul.** That decision settles the *direction*, not the
+vocabulary. The ladder now starts with one narrow, rendered vertical slice and uses it to
+discover what the engine actually needs:
+
+| # | step | exit criterion |
+|---|---|---|
+| **S0** | correctness pass: F1 numeric validation, the lead-extent bug, the backwards pointer, the index-row clip | tests reproduce each defect and fail before the fix; gate green |
+| **S1** | one end-to-end slice: a source-faithful lead + continuation, a small intent contract, a plan, a rendered result in the real reader | reads as a page at 15px; nothing invented, nothing lost, nothing clipped; reviewed against the reference and stressed on a sparse and an image-heavy day |
+| **S2** | decide the vocabulary from the slice: which archetypes, devices, banker moves and intent signals earned their place | an ADR amendment naming what is kept and what is dropped |
+| **F2–F5** | build only what S2 kept | each proved on the four frozen snapshots |
+
+**Do not start the seven-archetype framework first.** A fixed vocabulary built before one
+trustworthy edition exists is the failure mode this ladder now avoids.
 
 ## Carried from the old task list
 
