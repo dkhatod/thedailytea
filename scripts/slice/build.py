@@ -49,8 +49,29 @@ def material_for(snapshot: str) -> tuple[dict, str]:
     return json.loads(fixture.read_text()), f"scripts/slice/fixtures/{snapshot}.json"
 
 
+def measured_heights(snapshot: str) -> dict[str, dict[int, float]]:
+    """Block heights from the previous pass's DOM snapshots: the re-measure half of the loop."""
+    heights: dict[str, dict[int, float]] = {}
+    for shape, width in (("a4", 1440), ("phone", 390)):
+        path = OUT / snapshot / f"dom-{width}.json"
+        if not path.exists():
+            continue
+        drawn = json.loads(path.read_text())
+        rows = {
+            row["block"]: row["height"]
+            for page in drawn.get("pages") or ()
+            for row in page.get("blocks") or ()
+            if row.get("height") is not None
+        }
+        if rows:
+            heights[shape] = rows
+    return heights
+
+
 def main(argv: list[str]) -> int:
-    snapshots = argv or ["synthetic"]
+    measured = "--measured" in argv
+    check_only = "--check" in argv
+    snapshots = [row for row in argv if not row.startswith("--")] or ["synthetic"]
     reports = []
     for snapshot in snapshots:
         material, origin = material_for(snapshot)
@@ -60,6 +81,8 @@ def main(argv: list[str]) -> int:
             origin="",
             out_dir=OUT,
             surface_dir=SURFACE,
+            heights=measured_heights(snapshot) if measured else None,
+            write=not check_only,
         )
         report["origin"] = origin
         reports.append(report)

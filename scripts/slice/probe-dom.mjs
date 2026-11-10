@@ -53,8 +53,11 @@ const probe = await send("Runtime.evaluate", {
     pages: [...document.querySelectorAll('.page')].map((page) => {
       const text = (el) => el ? el.textContent.trim() : null;
       const ps = [...page.querySelectorAll('.body p')].map((p) => p.textContent.trim());
+      const pageRect = page.getBoundingClientRect();
       return {
         id: page.id, role: page.dataset.role,
+        height: Math.round(pageRect.height * 10) / 10,
+        width: Math.round(pageRect.width * 10) / 10,
         section: text(page.querySelector('.page-head .section')),
         kicker: text(page.querySelector('.kicker')),
         head: text(page.querySelector('h2.head')),
@@ -83,6 +86,7 @@ const probe = await send("Runtime.evaluate", {
             text: ['image', 'list'].includes(node.dataset.kind) ? null : node.textContent.trim(),
             // presence with a size: a separate, weaker claim than "the reader can read it"
             visible: rect.width > 0 && rect.height > 0 && node.getClientRects().length > 0,
+            height: Math.round(rect.height * 10) / 10,
           };
         }),
         repeats: [...page.querySelectorAll('[data-repeat]')].map((node) => ({

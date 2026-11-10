@@ -42,14 +42,19 @@ body {
 .progress { height: 2px; background: var(--rule); }
 .progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s linear; }
 
+/* The page is the plan's page box: geometry.py is the one home for these numbers.
+   A page is as tall as its content box, not as tall as its text happens to be. */
 .page {
-  max-width: 92rem;
+  box-sizing: border-box;
+  width: min(100%, var(--page-w, 794px));
+  min-height: var(--page-h, 1123px);
   margin: 0 auto;
-  padding: clamp(1.1rem, 3vw, 2.6rem) clamp(.9rem, 3vw, 2.4rem) clamp(1.6rem, 4vw, 3rem);
+  padding: var(--margin-top, 60px) var(--margin-x, 68px) var(--margin-bottom, 76px);
   background: var(--sheet);
   border-bottom: 1px solid var(--rule);
 }
-.page-mode .page { min-height: calc(100vh - 3.2rem); display: flex; flex-direction: column; }
+.page .sheet { min-height: var(--content-h, 917px); }
+.page-mode .page { min-height: var(--page-h, 1123px); display: flex; flex-direction: column; }
 
 .page-head { display: flex; gap: .8rem; align-items: baseline; border-bottom: 1px solid var(--ink); padding-bottom: .35rem; }
 .page-head .section { font-family: var(--sans); font-size: .7rem; letter-spacing: .18em; text-transform: uppercase; }
@@ -67,17 +72,21 @@ h2.head { margin: .1rem 0 .4rem; font-size: clamp(1.6rem, 4.2vw, 2.5rem); line-h
 .deck { margin: .55rem 0 0; font-size: clamp(1rem, 1.2vw, 1.14rem); line-height: 1.4; color: #2d2721; max-width: var(--measure); }
 .byline { font-family: var(--sans); font-size: .72rem; letter-spacing: .06em; color: var(--quiet); margin: .5rem 0 1rem; }
 
-.body { max-width: var(--measure); font-size: clamp(1.02rem, .55vw + .92rem, 1.16rem); line-height: 1.55; }
+.body {
+  max-width: var(--text-w, 544px);
+  font-size: var(--body-font, 18px);
+  line-height: var(--line-h, 1.5);
+}
 .body p { margin: 0 0 .78em; hyphens: auto; }
 .body p + p { text-indent: 1.1em; }
 .body h3 { font-size: clamp(1.05rem, 1.3vw, 1.25rem); margin: 1.5em 0 .4em; line-height: 1.2; }
 .body figure { margin: 1.2em 0; }
 .body img { max-width: 100%; height: auto; display: block; }
-@media (min-width: 52rem) {
-  .body { columns: 2; column-gap: calc(var(--gap) * 1.5); max-width: none; }
-  .region.lead .body > p:first-of-type::first-letter {
-    float: left; font-size: 3.3em; line-height: .82; padding: .06em .09em 0 0; font-weight: 700; color: var(--accent);
-  }
+/* One column, always: a column count that changes with the viewport would change every
+   measured block height, and the pagination measured at one width would be wrong at the
+   other. The page format, not the window, decides the measure. */
+.region.lead .body > p:first-of-type::first-letter {
+  float: left; font-size: 3.3em; line-height: .82; padding: .06em .09em 0 0; font-weight: 700; color: var(--accent);
 }
 
 .plate { margin: 0 0 1rem; }
@@ -115,5 +124,5 @@ h2.head { margin: .1rem 0 .4rem; font-size: clamp(1.6rem, 4.2vw, 2.5rem); line-h
 
 .folio { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.6rem; padding-top: .5rem; border-top: 1px solid var(--rule); font-family: var(--sans); font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; color: var(--quiet); }
 
-.ledger { max-width: 92rem; margin: 0 auto; padding: 1rem clamp(.9rem, 3vw, 2.4rem) 2rem; background: var(--sheet); border-top: 1px solid var(--rule); font-family: var(--sans); font-size: .8rem; }
+.ledger { max-width: calc(var(--page-w, 794px) - 2 * var(--margin-x, 68px)); margin: 0 auto; padding: 1rem clamp(.9rem, 3vw, 2.4rem) 2rem; background: var(--sheet); border-top: 1px solid var(--rule); font-family: var(--sans); font-size: .8rem; }
 .ledger ul { margin: .3rem 0; padding-left: 1.1rem; }

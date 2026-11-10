@@ -35,13 +35,8 @@ from dataclasses import dataclass
 from typing import Any, Final
 from urllib.parse import unquote
 
-from app.composition.intent.contract import (
-    Contract,
-    Figure,
-    Finding,
-    Reason,
-    Sentence,
-)
+from app.composition.intent.contract import Contract, Figure, Sentence
+from app.composition.intent.terms import Finding, Reason
 
 # Kinds with a defined rendering and accounting policy. Anything else is unresolved.
 PROSE_KINDS: Final[frozenset[str]] = frozenset({"paragraph", "heading", "quote"})

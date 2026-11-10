@@ -12,7 +12,15 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-from app.composition.intent.contract import BlockRange, Contract, Device, Page, Sentence
+from app.composition.intent.contract import (
+    BlockRange,
+    Contract,
+    Device,
+    Page,
+    Sentence,
+    build_intent,
+)
+from app.composition.intent.geometry import box as page_box
 
 RENDERER: Final[dict[str, Any]] = {
     "name": "paper-surface",
@@ -138,6 +146,11 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
 def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     """The plan the intermediate surface draws. Deterministic for a given shape."""
     chosen = _shape(shape)
+    chosen_box = page_box(shape)
+    if contract.box is not None and contract.box.format != shape:
+        # Heights belong to a format. A different page format gets its own estimate-driven
+        # pagination; the caller re-measures it (measure → place → re-measure).
+        contract = build_intent(contract.source, shape=shape)
     envelope = next(i for i in contract.source["items"] if i["id"] == contract.lead.item)
 
     pages: list[dict[str, Any]] = []
@@ -156,6 +169,10 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             "ranges": [r.as_dict() for r in page.ranges],
             "passages": [p.as_dict() for p in page.passages],
             "pictures": list(page.pictures),
+            "used_px": round(page.used_px, 1),
+            "overflow_px": round(page.overflow_px, 1),
+            "fits": page.fits,
+            "shrunk": [list(row) for row in page.shrunk],
         }
         if page.role == "close":
             row["note"] = page.note
@@ -186,5 +203,25 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         "structure": {name: device.as_dict() for name, device in contract.structure.items()},
         "constraints": [rule.as_dict() for rule in contract.constraints],
         "held": [row.as_dict() for row in contract.held],
+        "geometry": chosen_box.as_dict(),
+        "pagination": {
+            "method": "capacity + reading boundary",
+            "content_h": round(chosen_box.content_h, 1),
+            "pages": [
+                {
+                    "number": page["number"],
+                    "blocks": [
+                        row.get("block")
+                        for region in page.get("regions", ())
+                        for row in region.get("blocks", {}).get("body", [])
+                    ],
+                    "used_px": page.get("used_px"),
+                    "overflow_px": page.get("overflow_px"),
+                    "fits": page.get("fits"),
+                }
+                for page in pages
+                if page.get("regions")
+            ],
+        },
         "pages": pages,
     }

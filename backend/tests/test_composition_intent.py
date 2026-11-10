@@ -381,10 +381,16 @@ def test_a_removed_header_picture_is_a_finding_even_though_the_text_is_intact():
     contract = build_intent(source)
     ledger = emission_ledger(contract)
     plan = surface_plan(contract)
-    first = plan["pages"][0]["regions"][0]
-    assert first["blocks"]["body"][3]["kind"] == "image"
-    first["blocks"]["body"] = [
-        block for block in first["blocks"]["body"] if block.get("occurrence") != 0
+    # Pictures move between pages as capacity changes, so find the page that holds the
+    # first occurrence rather than assuming which page it lands on.
+    regions = [region for page in plan["pages"] for region in page.get("regions", ())]
+    holder = next(
+        region
+        for region in regions
+        if any(block.get("occurrence") == 0 for block in region["blocks"]["body"])
+    )
+    holder["blocks"]["body"] = [
+        block for block in holder["blocks"]["body"] if block.get("occurrence") != 0
     ]
 
     codes = [finding.code for finding in reconcile(ledger, plan=plan)]
@@ -522,6 +528,8 @@ def test_the_ledger_reconciles_what_the_renderer_draws():
                         {
                             "device": repeat.device,
                             "text": repeat.text,
+                            "value": repeat.value,
+                            "clause": repeat.text if repeat.device == "figure" else None,
                             "label": "repeated from the text",
                         }
                         for repeat in ledger.repeats
@@ -535,6 +543,9 @@ def test_the_ledger_reconciles_what_the_renderer_draws():
     drawn = as_drawn(plan)
     assert reconcile(ledger, drawn=drawn) == []
 
-    drawn["pages"][0]["blocks"][1]["text"] = "A sentence the renderer invented."
+    first_text = next(
+        row for row in drawn["pages"][0]["blocks"] if row["kind"] in ("paragraph", "heading")
+    )
+    first_text["text"] = "A sentence the renderer invented."
     codes = [finding.code for finding in reconcile(ledger, drawn=drawn)]
     assert "ledger.drawn.text-mismatch" in codes

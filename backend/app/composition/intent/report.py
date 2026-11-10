@@ -95,33 +95,52 @@ def slice_report(
     out_dir: Path,
     surface_dir: Path,
     shapes: tuple[str, ...] = ("a4", "phone"),
+    heights: Mapping[str, Mapping[int, float]] | None = None,
     reconcile_dom: bool = True,
+    write: bool = True,
 ) -> dict[str, Any]:
-    """Write the artifacts and return what is measured, unchecked, and unproven."""
-    contract = build_intent(material)
+    """Write the artifacts and return what is measured, unchecked, and unproven.
+
+    `heights` is per shape (`{"a4": {block: px}, "phone": {...}}`): the measured pass.
+    Without it, the paginator's deterministic estimate stands and the report says so.
+    """
+    measured = heights or {}
+    contracts = {
+        shape: build_intent(material, shape=shape, heights=measured.get(shape) or None)
+        for shape in shapes
+    }
+    contract = contracts["a4"]
     ledger = emission_ledger(contract)
     target = out_dir / snapshot
-    target.mkdir(parents=True, exist_ok=True)
+    if write:
+        target.mkdir(parents=True, exist_ok=True)
 
-    plans = {shape: surface_plan(contract, shape=shape) for shape in shapes}
+    plans = {shape: surface_plan(contracts[shape], shape=shape) for shape in shapes}
     findings = [finding.code for finding in check_contract(contract, material)]
     plan_text = {}
     for shape, plan in plans.items():
         text = json.dumps(plan, indent=2) + "\n"
         plan_text[shape] = text
-        (target / f"plan-{shape}.json").write_text(text)
+        if write:
+            (target / f"plan-{shape}.json").write_text(text)
         findings.extend(f"{shape}/{finding.code}" for finding in reconcile(ledger, plan=plan))
 
-    (target / "contract.json").write_text(json.dumps(contract.as_dict(), indent=2) + "\n")
-    (target / "ledger.json").write_text(json.dumps(ledger.as_dict(), indent=2) + "\n")
+    if write:
+        (target / "contract.json").write_text(json.dumps(contract.as_dict(), indent=2) + "\n")
+        for shape, built in contracts.items():
+            (target / f"contract-{shape}.json").write_text(
+                json.dumps(built.as_dict(), indent=2) + "\n"
+            )
+        (target / "ledger.json").write_text(json.dumps(ledger.as_dict(), indent=2) + "\n")
     plans_path = f"{origin}/harness-local/slice/out/{snapshot}"
-    (target / "index.html").write_text(
-        PAGE.format(
-            snapshot=snapshot,
-            plans=f"/harness-local/slice/out/{snapshot}",
-            surface=f"/scripts/slice/surface/index.html?plans=/harness-local/slice/out/{snapshot}",
+    if write:
+        (target / "index.html").write_text(
+            PAGE.format(
+                snapshot=snapshot,
+                plans=f"/harness-local/slice/out/{snapshot}",
+                surface=f"/scripts/slice/surface/index.html?plans=/harness-local/slice/out/{snapshot}",
+            )
         )
-    )
 
     surface_sha = surface_revision(surface_dir)
     dom: dict[str, Any] = {"status": "not checked", "note": "", "files": {}, "visibility": {}}
@@ -152,6 +171,38 @@ def slice_report(
                 checked += 1
                 findings.extend(f"{path.stem}/{finding.code}" for finding in dom_findings)
             dom["visibility"][path.name] = drawn.get("visibility", {})
+            # Measured page height against the defined page box. A page that does not fit is
+            # recorded here, with the cause this slice can name: page furniture (a repeat or a
+            # stat landing on the page) was not reserved when the page was filled.
+            page_box = contracts[shape].box
+            if page_box is not None:
+                measured_pages = []
+                for index, entry in enumerate(drawn.get("pages") or ()):
+                    height = entry.get("height") if entry.get("height") is not None else None
+                    role = entry.get("role")
+                    page_boxes = [
+                        page for page in contracts[shape].pages if page.number == index + 1
+                    ]
+                    used = page_boxes[0].used_px if page_boxes else None
+                    measured_pages.append(
+                        {"number": index + 1, "role": role, "height_px": height, "used_px": used}
+                    )
+                    if height is not None and height > page_box.page_h + 2:
+                        findings.append(f"{path.stem}/pagination.page-overflows")
+                        dom.setdefault("overflows", []).append(
+                            {
+                                "page": index + 1,
+                                "role": role,
+                                "height_px": height,
+                                "page_h": round(page_box.page_h, 1),
+                                "over_px": round(height - page_box.page_h, 1),
+                                "cause": (
+                                    "page furniture (a repeat or a stat on this page) "
+                                    "was not reserved when the page was filled"
+                                ),
+                            }
+                        )
+                dom.setdefault("measured_pages", {})[path.name] = measured_pages
         stale = [name for name, row in dom["files"].items() if row["status"] != "current"]
         if checked:
             dom["status"] = "current" if not stale else "partly checked"
@@ -165,10 +216,35 @@ def slice_report(
         if stale:
             dom["note"] += f" Stale or unbound: {', '.join(stale)}."
 
+    pagination_report = {
+        shape: {
+            "measured": bool(measured.get(shape)),
+            "content_h": round(contracts[shape].box.content_h, 1) if contracts[shape].box else None,
+            "pages": [
+                {
+                    "number": page.number,
+                    "blocks": [row.start for row in page.ranges][:1]
+                    + ([] if not page.ranges else [page.ranges[0].end - 1]),
+                    "used_px": round(page.used_px, 1),
+                    "overflow_px": round(page.overflow_px, 1),
+                    "fits": page.fits,
+                    "break": page.reason.code,
+                    "params": dict(page.reason.params),
+                    "shrunk": [list(row) for row in page.shrunk],
+                }
+                for page in contracts[shape].pages
+                if page.role != "close"
+            ],
+            "findings": [finding.code for finding in contracts[shape].findings],
+        }
+        for shape in shapes
+    }
+
     return {
         "snapshot": snapshot,
         "plans_path": plans_path,
         "ledger": _counts(contract, ledger, plans["a4"], material),
+        "pagination": pagination_report,
         "dom": dom,
         "findings": findings,
         "proves": [

@@ -20,7 +20,14 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
+
+from app.composition.intent.geometry import PageBox, box
+from app.composition.intent.pagination import Item, estimate_height, paginate
+from app.composition.intent.terms import Finding, Reason
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    pass
 
 # A page needs enough text to hold a measure. Below this, the honest outcome is one
 # page and a stated refusal; two thin pages are a layout with a hole in it.
@@ -60,18 +67,6 @@ class BlockRange:
 
 
 @dataclass(frozen=True)
-class Reason:
-    """Why a decision was made. Structured, never prose: `{kind, code, params}`."""
-
-    kind: str
-    code: str
-    params: Mapping[str, Any] = field(default_factory=dict)
-
-    def as_dict(self) -> dict[str, Any]:
-        return {"kind": self.kind, "code": self.code, "params": dict(self.params)}
-
-
-@dataclass(frozen=True)
 class Lead:
     """The item that opens the paper, and where that choice came from."""
 
@@ -106,6 +101,13 @@ class Page:
     pictures: tuple[str, ...] = ()
     jump_head: str | None = None
     note: str | None = None
+    used_px: float = 0.0
+    overflow_px: float = 0.0
+    shrunk: tuple[tuple[int, float], ...] = ()
+
+    @property
+    def fits(self) -> bool:
+        return self.overflow_px <= 0.5
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -117,6 +119,10 @@ class Page:
             "pictures": list(self.pictures),
             "jump_head": self.jump_head,
             "note": self.note,
+            "used_px": round(self.used_px, 1),
+            "overflow_px": round(self.overflow_px, 1),
+            "fits": self.fits,
+            "shrunk": [list(row) for row in self.shrunk],
         }
 
 
@@ -191,14 +197,6 @@ class Constraint:
 
 
 @dataclass(frozen=True)
-class Finding:
-    """One way the rendered contract broke its own constraints."""
-
-    code: str
-    params: Mapping[str, Any] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
 class Contract:
     lead: Lead
     pages: tuple[Page, ...]
@@ -207,6 +205,9 @@ class Contract:
     held: tuple[Held, ...]
     constraints: tuple[Constraint, ...]
     source: Mapping[str, Any]
+    box: Any = None
+    heights: Mapping[int, float] = field(default_factory=dict)
+    findings: tuple[Finding, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -221,6 +222,8 @@ class Contract:
                 "name": self.source.get("name"),
                 "items": [i["id"] for i in self.source["items"]],
             },
+            "geometry": self.box.as_dict() if self.box is not None else None,
+            "findings": [finding.as_dict() for finding in self.findings],
         }
 
 
@@ -264,17 +267,6 @@ def _choose_lead(items: Sequence[Mapping[str, Any]]) -> int:
         if score > best_score:
             best, best_score = index, score
     return best
-
-
-def _split(body: Sequence[Mapping[str, Any]]) -> int | None:
-    """Where the opening page stops, or None when there is no honest continuation."""
-    paragraphs = _paragraphs(body)
-    if len(body) < 2 * MIN_PAGE_BLOCKS:
-        return None
-    for index in paragraphs:
-        if index >= MIN_PAGE_BLOCKS and len(body) - index >= MIN_PAGE_BLOCKS:
-            return index
-    return None
 
 
 def _pictures_in(body: Sequence[Mapping[str, Any]], span: BlockRange) -> tuple[str, ...]:
@@ -452,8 +444,42 @@ def _plate(envelope: Mapping[str, Any], shown: Sequence[str]) -> Device:
     )
 
 
-def build_intent(material: Mapping[str, Any]) -> Contract:
-    """Read the frozen material and decide one lead, one break, and the devices."""
+def page_items(
+    body: Sequence[Mapping[str, Any]], box: PageBox, heights: Mapping[int, float] | None
+) -> list[Item]:
+    """One paginator item per source block: measured height when available, else estimated."""
+    measured = heights or {}
+    items: list[Item] = []
+    for index, block in enumerate(body):
+        kind = str(block.get("kind") or "")
+        rows = len(block.get("items") or ()) if kind == "list" else 0
+        text = str(block.get("text") or "")
+        height = float(measured.get(index, estimate_height(kind, text, box, rows=rows)))
+        items.append(
+            Item(
+                block=index,
+                kind=kind,
+                height=height,
+                lines=max(1, round(height / box.line_px)) if kind != "image" else 0,
+                measured=index in measured,
+                rows=rows,
+            )
+        )
+    return items
+
+
+def build_intent(
+    material: Mapping[str, Any],
+    *,
+    shape: str = "a4",
+    heights: Mapping[int, float] | None = None,
+) -> Contract:
+    """Read the frozen material, then paginate it by capacity for one page format.
+
+    `heights` carries measured block heights (the probe's numbers). Without it the
+    paginator's deterministic estimate is used, and the caller re-measures afterwards:
+    measure → place → re-measure.
+    """
     items = list(material.get("items") or ())
     if not items:
         raise ContractError("no items in the material: nothing to compose")
@@ -464,40 +490,30 @@ def build_intent(material: Mapping[str, Any]) -> Contract:
     if not _paragraphs(body):
         raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
 
-    split = _split(body)
-    opening = BlockRange(0, split if split is not None else len(body))
-    shown = [opening] if split is None else [opening, BlockRange(split, len(body))]
+    page_box = box(shape)
+    fit = paginate(page_items(body, page_box, heights), page_box)
 
-    pages: list[Page] = [
-        Page(
-            number=1,
-            role="front",
-            reason=Reason(
-                "page",
-                "page.opening",
-                {"item": envelope["id"], "blocks": opening.end - opening.start, "lead": lead_index},
-            ),
-            ranges=(opening,),
-            passages=_paragraph_ranges(body, opening),
-            pictures=_pictures_in(body, opening),
-        )
-    ]
-    if split is not None:
+    pages: list[Page] = []
+    for fitted in fit.pages:
+        start, end = fitted.blocks[0], fitted.blocks[-1] + 1
+        span = BlockRange(start, end)
         pages.append(
             Page(
-                number=2,
-                role="reading",
-                reason=Reason(
-                    "page",
-                    "page.continuation",
-                    {"item": envelope["id"], "from_block": split, "blocks": len(body) - split},
-                ),
-                ranges=(BlockRange(split, len(body)),),
-                passages=_paragraph_ranges(body, BlockRange(split, len(body))),
-                pictures=_pictures_in(body, BlockRange(split, len(body))),
-                jump_head=f"continued from page 1 · block {split}",
+                number=fitted.number,
+                role="front" if fitted.number == 1 else "reading",
+                reason=fitted.reason,
+                ranges=(span,),
+                passages=_paragraph_ranges(body, span),
+                pictures=_pictures_in(body, span),
+                jump_head=None
+                if fitted.number == 1
+                else f"continued from page {fitted.number - 1} · block {start}",
+                used_px=fitted.used_px,
+                overflow_px=fitted.overflow_px,
+                shrunk=fitted.shrunk,
             )
         )
+    shown = [page.ranges[0] for page in pages]
 
     figure = _figure(body, shown)
     # Nothing is "claimed": a device repeats a sentence, the paragraph prints in full.
@@ -510,17 +526,22 @@ def build_intent(material: Mapping[str, Any]) -> Contract:
         "pull_quote": quote,
         "plate": _plate(envelope, _pictures(body)),
     }
+    single_page = len(pages) == 1
     # Where the break falls is a decision about the page, not a fragment printed on
     # it; it gets the same structured reason but it has nothing of its own to print.
     structure: dict[str, Device] = {
         "continuation": Device(
-            used=split is not None,
+            used=not single_page,
             reason=Reason(
                 "structure",
-                "continuation.split-at-paragraph"
-                if split is not None
+                "continuation.capacity-break"
+                if not single_page
                 else "continuation.not-enough-substance",
-                {"blocks": len(body), "minimum": MIN_PAGE_BLOCKS},
+                {
+                    "blocks": len(body),
+                    "pages": len(pages),
+                    "content_h": round(page_box.content_h, 1),
+                },
             ),
         )
     }
@@ -539,16 +560,18 @@ def build_intent(material: Mapping[str, Any]) -> Contract:
         if index != lead_index
     )
 
-    if held or split is None:
+    if held or single_page:
         pages.append(
             Page(
                 number=len(pages) + 1,
                 role="close",
                 reason=Reason(
-                    "page", "page.close", {"held": len(held), "continued": split is not None}
+                    "page",
+                    "page.close",
+                    {"held": len(held), "continued": not single_page},
                 ),
                 note=None
-                if split is not None
+                if not single_page
                 else "This edition has one short item. Nothing follows it.",
             )
         )
@@ -573,6 +596,11 @@ def build_intent(material: Mapping[str, Any]) -> Contract:
         held=held,
         constraints=CONSTRAINTS,
         source=material,
+        box=page_box,
+        heights={
+            index: item.height for index, item in enumerate(page_items(body, page_box, heights))
+        },
+        findings=fit.findings,
     )
 
 

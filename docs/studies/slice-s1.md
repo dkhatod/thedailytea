@@ -418,3 +418,125 @@ Four questions this slice could not answer, each a way to fail the same page:
 
 The archetypes, the banker and the sequence pass stay unproven by this slice. Nothing here says
 they are wrong; it says they are still proposals.
+
+## S1c · measured pagination
+
+S1 broke pages by block count, so a "continuation" could be 3,814px tall. S1c defines the
+page first, then measures against it. This section is the S1c record; the sections above
+still describe S1b's ledger, unchanged.
+
+### The page box, in one home
+
+`backend/app/composition/intent/geometry.py` holds the only numbers. The plan carries them
+(`plan["geometry"]`), the surface sets them as CSS variables, and the paginator fills
+against the same box. Nothing in the CSS decides a page width.
+
+| | A4 | phone |
+|---|---|---|
+| page | 793.70 × 1122.52 px (210 × 297 mm at 96dpi) | 390 × 844 px viewport |
+| margins (x / top / bottom) | 68.03 / 60.47 / 75.59 | 16 / 12 / 12 |
+| running head | 32 | 44 |
+| folio + rule (calibrated) | 69 | 57 |
+| **content box** | **657.64 × 885.0** | **358 × 719** |
+| text column (the measure) | 544 (≈54 ch at 18px) | 358 |
+| type | 18px / 1.5 | 17px / 1.5 |
+| furniture reserved (front / continuation) | 330 / 110 | 430 / 150 |
+| **capacity** | 555 front, 775 continuation | 289 front, 569 continuation |
+
+**What the reader does today, and what this assumes.** The reader draws the legacy
+composer's fixed 390×844 phone sheet and scales it; it does not paginate for the phone. This
+slice does **not** scale: the surface reflows, takes a separate phone plan, and paginates
+against the phone box. So "page 1 fits" is a claim about a reflowed page at that format's own
+size — and A4 and phone therefore break in different places from the same source.
+
+**Acceptance numbers.** A page passes when its measured height ≤ `page_h` (1122.5 / 844) and
+its planned `used_px` ≤ `capacity`. A continuation passes when it also records a boundary
+reason (`break.capacity`, `break.widow`, `break.stranded-heading`, `break.single-block`,
+`break.source-exhausted`).
+
+### Breaks by capacity and reading boundary
+
+`backend/app/composition/intent/pagination.py`. Paragraphs are atomic; a heading is never
+left at the foot of a page; a page near full does not end on a ≤2-line paragraph
+(`break.widow`); a picture taller than the space allowed is **shrunk** and the shrink is
+recorded; a text block taller than a page goes **alone** with `pagination.block-overflows`.
+The loop is measure → place → re-measure: `build.py` (estimates) → `probe-dom.mjs` →
+`build.py --measured` (measured heights) → `probe-dom.mjs` → `build.py --measured --check`
+(reconciles without writing, so the snapshot stays bound).
+
+### Pages, against the box (measured pass)
+
+| snapshot | format | pages | max measured height | box | pages over | recorded overflows |
+|---|---|---|---|---|---|---|
+| long-read | A4 | 13 | 1154 | 1122.5 | 4 of 13 | max 117.5px |
+| long-read | phone | 19 | 988 | 844 | 3 of 19 | max 144px |
+| image-heavy | A4 | 16 | 1285 | 1122.5 | 3 of 16 | max 162.6px |
+| image-heavy | phone | 28 | 885 | 844 | 1 of 28 | 40.9px |
+| sparse | both | 1 + close | 1123 / 844 | fits | 0 | — |
+| synthetic | A4 | 4 | 1304 | 1122.5 | 1 of 4 | 181.1px |
+
+The 3,814px continuation is gone: the longest page is 1,285px against a 1,122.5px box, and
+every overflow is recorded with a page number, a measured height and a named cause.
+
+**Why those pages still overflow, stated plainly.** The paginator reserves furniture by
+*page position*, not by *what lands on the page*: a pull quote or a stat can land on a
+continuation, and the front page's reservation (330px) was calibrated before the synthetic
+fixture's stat and quote were measured. The fix is a measured furniture reservation per page —
+an S1d item, not a typography change.
+
+### Fallbacks exercised
+
+| case | behaviour | recorded |
+|---|---|---|
+| text block taller than the page | placed alone on its page | `pagination.block-overflows` (block, height, content_h) |
+| picture taller than the allowed share | shrunk to 55% of capacity, aspect kept, never clipped | `pagination.image-shrunk` (block, max_px, factor) |
+| page that renders over the box | kept, not clipped | `pagination.page-overflows` (page, height, over_px, cause) |
+| heading at the foot | moved to the next page with what it introduces | `break.stranded-heading` |
+| ≤2-line paragraph at the foot of a full page | pushed forward | `break.widow` |
+
+### What S1c claims
+
+```
+Claim:        Pages are broken by capacity against a defined page box, and the measure stops
+              at a readable boundary.
+Evidence:     [measured] geometry.py in one home, carried in the plan and applied by the
+              renderer (test); 13/19/16/28/4/1 pages across the snapshots; every page's break
+              carries a reason and the numbers (room_px / needed_px); the 3,814px continuation
+              is gone; sparse still fits on one page.
+Not proved:   that every page fits — 4 of 13 (A4 long-read), 3 of 19 (phone), 3 of 16
+              (image-heavy A4), 1 of 28 (phone) and 1 of 4 (synthetic A4) still render over the
+              box, each recorded with a measured height and the cause (page furniture).
+Viewed:       nothing. I cannot open images in this session.
+```
+```
+Claim:        The page box is defined, and the renderer uses the same numbers as the measure.
+Evidence:     [measured] plan.geometry == geometry.A4.as_dict() / PHONE.as_dict(); the CSS
+              declares no page width of its own; CSS variables come from plan.geometry.
+Not proved:   the real reader draws none of this — it is the intermediate surface.
+Viewed:       n/a.
+```
+```
+Claim:        Nothing is silently clipped when it cannot fit.
+Evidence:     [measured] a block taller than a page is placed alone with
+              pagination.block-overflows; a picture is shrunk with pagination.image-shrunk; a
+              page over the box is recorded with pagination.page-overflows; the ledger stays at
+              zero findings on all four snapshots (52/52, 55/55, 2/2, 19/19 blocks; 12/12,
+              10/10, 3/3 pictures).
+Not proved:   that a reader finds the falls acceptable.
+Viewed:       not visually judged.
+```
+```
+Claim:        The four S1b counterexamples still fail if reintroduced.
+Evidence:     [measured] spot-check: replacing the quote text with an invented sentence on the
+              paginated plan still yields ledger.repeat-not-in-source; the boundary tests
+              (list/embed, swapped image URL, stale snapshot) remain green.
+Not proved:   nothing new; this is a regression check.
+Viewed:       n/a.
+```
+
+### Intermediate surface, labelled
+
+This is the **intermediate surface** (`scripts/slice/surface`, renderer `paper-surface`-style
+HTML/CSS/JS, not the reader). The plan says so (`renderer.kind = "intermediate"`), the page
+header says so, and this document says so. Until the reader draws a stance page, nothing here
+is a claim about the product's reader.

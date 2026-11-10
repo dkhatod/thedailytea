@@ -187,7 +187,28 @@ function ledgerView() {
     el("p", { class: "why-code" }, "reconciled by backend/app/composition/intent/ledger.py"));
 }
 
+/* The page box comes from the plan (backend/app/composition/intent/geometry.py), so the
+ * planner's content box and the browser's are the same numbers. Nothing here decides a
+ * width: the CSS reads these variables. */
+function applyGeometry(geometry) {
+  if (!geometry) return;
+  const root = document.documentElement.style;
+  root.setProperty("--page-w", `${geometry.page_w}px`);
+  root.setProperty("--page-h", `${geometry.page_h}px`);
+  root.setProperty("--margin-x", `${geometry.margin_x}px`);
+  root.setProperty("--margin-top", `${geometry.margin_top}px`);
+  root.setProperty("--margin-bottom", `${geometry.margin_bottom}px`);
+  root.setProperty("--header-h", `${geometry.header_h}px`);
+  root.setProperty("--content-w", `${geometry.content_w}px`);
+  root.setProperty("--content-h", `${geometry.content_h}px`);
+  root.setProperty("--text-w", `${geometry.text_w}px`);
+  root.setProperty("--body-font", `${geometry.font_px}px`);
+  root.setProperty("--line-h", `${geometry.line_h}`);
+  document.body.dataset.format = geometry.format;
+}
+
 function render(plan) {
+  applyGeometry(plan.geometry);
   $("#masthead").textContent = plan.title || "The Daily Tea";
   $("#shape").dataset.shape = String(plan.label ?? "").includes("phone") ? "phone" : "a4";
   $("#shape").textContent = plan.label ?? "";
