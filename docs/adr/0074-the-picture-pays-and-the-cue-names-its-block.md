@@ -1,0 +1,95 @@
+# ADR-0074: the picture pays, and a cue names the block it sends you to
+
+- **Status:** proposed — needs the owner's acceptance with the code it describes.
+- **Date:** 2027-01 (S2, after the S1 review's second pass).
+- **Deciders:** the owner (acceptance; Q20 and Q21 in `harness-local/answers.md`), the slice pass
+  that found the pair.
+- **Related:** ADR-0073 (the printed page is the witness), ADR-0070 (a body prints only when it is
+  whole), ADR-0072 amendment 01 (vocabulary). Code: `backend/app/composition/intent/`
+  (`pagination`, `plan`, `ledger`, `report`, `segments`), `scripts/slice/surface/slice.js`,
+  `scripts/slice/probe-dom.mjs`.
+
+## Context
+
+Two approved rules met at one page break and each passed its own test.
+
+`long-read`'s phone front ends mid-paragraph (block 5) and page 2 opened with the deferred lead
+photograph, then printed the rest of block 5: a sentence with a photograph inside it.
+`image-heavy`'s phone front did the same with block 4. The ledger exempted the state in prose —
+the two halves "need not be adjacent because a deferred picture may print between them" — because
+the front page's reserve lets the page keep filling after the picture defers, so the same break
+could defer the picture *and* continue a paragraph. The measured DOM carried both defects.
+
+Three smaller ones came from the same review: the split was re-joined with single spaces and the
+ledger normalised both sides before comparing; the out-cue asked whether the page's *own* piece
+continued, so a page that ends one story and starts another printed no cue at all; and the
+fragment rule (`<12 chars`, no sentence-ending punctuation) could not catch `I.`, the text that
+motivated it.
+
+## Decision
+
+1. **Nothing prints between two halves of one continued paragraph.** Where the next page opens on
+   a paragraph's tail, the tail prints first and a waiting picture follows it. The picture pays: it
+   can travel one page further, and it can print below a paragraph tail, which is cheaper than a
+   photograph inside a sentence.
+2. **The ledger refuses the state instead of exempting it.** `_compare_continuity` reads the drawn
+   order of the plan and of the snapshot and reports `ledger.continued-interrupted` /
+   `ledger.drawn.continued-interrupted` with the block, both pages and the interrupting block.
+   `_join_continued` keeps pairing the halves (that is how one block is counted once) and no longer
+   calls the separation legal.
+3. **A split is a slice of the source.** The renderer cuts at a source offset and each half is
+   `source[:offset]` / `source[offset:]`; the offset is stated on both pieces
+   (`data-split-offset`, `split_offset`). The ledger compares each half with its own slice without
+   normalising whitespace (`ledger.drawn.split-mismatch`,
+   `ledger.drawn.split-offset-unstated`).
+4. **An out-cue belongs to the material that continues** (owner's Q19). The destination is resolved
+   from the block that continues on the next page (`jump_out_block`), the drawing states it
+   (`data-jump-block`), and the check compares the drawn block with the plan's and with the blocks
+   the destination prints (`page.cue-target-mismatch`, `-missing`, `-unstated`).
+5. **A short block is classified, never refused.** One predicate in `segments.py` returns `marker`,
+   `sentence`, `fragment` or `uncertain`, with source element evidence winning over text shape; the
+   rows ride the Contract (`short_blocks`) and the plan. Nothing prints differently.
+
+The plan draws the paginator's placement order (`Page.blocks`), not a source-order sweep of the
+page's ranges: a set of runs cannot say whether the picture or the tail comes first.
+
+## Consequences
+
+### Positive
+
+- The reader never meets half a sentence across a photograph, and the ledger can say so.
+- A split that changes an NBSP, a double space or a curly quote is a named finding rather than a
+  normalised match.
+- A mixed page tells the reader both where they came from and that what they are reading goes on,
+  and the cue's target is a block a check can compare.
+- `I.` and `II.` are named as marks with the count visible, without inventing structure.
+
+### Negative / costs
+
+- A deferred picture can travel two pages, and can print below a paragraph tail. Both are recorded
+  by `pagination.picture-deferred`, with the numbers that decided it.
+- Two new fields travel through the artifacts (`jump_out_block`, `short_blocks`), so a stale plan
+  or a stale snapshot is more clearly stale: the DOM round must be re-probed after this change.
+- The drawn page's text for a *piece* of a continued paragraph is now compared untrimmed, so the
+  probe records it untrimmed. Any other consumer of `text` sees the same trimmed value as before.
+
+## Not decided here
+
+- **Presentation of a mark.** `I.` prints as a stray numeral between the disclosure and the drop cap.
+  Classification is not a typographic decision; the count is the evidence a later decision needs.
+- Whether a *page with no material* (a picture alone) should print an out-cue. It prints none
+  today, because `identity` is empty and the rule reads material.
+- Inline markup. The surface draws a block's text as text, so there are no inline elements to split
+  across a line — only characters.
+
+## Test
+
+`make verify-fast`, plus the focused tests named in each commit. Falsification: the front-fill
+counterexample asserted the old order (picture first) and now asserts the tail first; a mutation
+that puts a block between the halves is refused on both artifacts; flattening an NBSP, collapsing
+whitespace or dropping markup is refused; a mixed page that continues prints both cues and names
+the continuing block, one that ends prints none; `I.`, `Go.` and `Following` classify differently.
+
+Not proved: the renderer's own cut is proved by `probe-dom` on the next measured round, not by a
+unit test; no frozen snapshot carries an NBSP or a double space, so item 3's fidelity rests on the
+test; and the six pages the review captures still need their pixels.
