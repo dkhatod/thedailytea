@@ -75,6 +75,16 @@ workbench-serve:
 questions:
 	python3 scripts/questions.py
 
+# Task claims against evidence: does every claim name a probe that exists, and does the file say
+# what is not proved? Reports a legacy task in progress; fails a task at READY_FOR_REVIEW or DONE.
+audit-tasks:
+	uv run python scripts/audit_tasks.py
+
+# The same audit, failing on a task at READY_FOR_REVIEW or DONE. Legacy tasks are the backlog this
+# prints; only new work is held to it.
+audit-tasks-strict:
+	uv run python scripts/audit_tasks.py --strict
+
 harness-digest:
 	uv run harness/bin/harness.py digest --week $(ARGS)
 

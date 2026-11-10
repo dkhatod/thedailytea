@@ -25,7 +25,8 @@ def blocks(path: Path) -> list[str]:
     if not path.exists():
         return []
     text = path.read_text(encoding="utf-8")
-    return [chunk.strip() for chunk in re.split(r"\n(?=##\s)", text) if chunk.strip().startswith("##")]
+    chunks = re.split(r"\n(?=##\s)", text)
+    return [chunk.strip() for chunk in chunks if chunk.strip().startswith("##")]
 
 
 def ident(block: str) -> str | None:

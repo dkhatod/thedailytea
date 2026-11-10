@@ -66,8 +66,16 @@ final claim can be verified against it.>
 - <PR URL, migration files, ADR links>
 
 ## Claims
-<!-- Structured, verifiable assertions. Fill in at terminal status.
-     Kinds: command_ran | file_exists | gate_passed | criterion_met -->
+<!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
+     if it says "nothing beyond this row" - a claim without its negative is the defect this
+     column exists to stop. `make audit-tasks` checks this file and every other.
+     Legacy files still use the structured `- kind:` list below; both shapes are accepted. -->
+
+| claim | probe | result | not proved |
+|---|---|---|---|
+| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+
+<!-- Legacy shape, still accepted:
 - kind: command_ran
   command: make verify-fast
   result: pass
@@ -76,6 +84,9 @@ final claim can be verified against it.>
 - kind: criterion_met
   criterion: <text from Goal>
   evidence: <link or command output>
+- kind: criterion_not_met
+  criterion: <text from Goal>
+-->
 
 ## Blockers
 - none

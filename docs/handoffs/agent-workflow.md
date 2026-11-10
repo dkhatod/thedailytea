@@ -78,6 +78,17 @@ what you have, when the choice shows to a reader, or when the data says the brie
 is not a decision. Asking is a correct outcome.
 
 
+## Name the failure class before you test
+
+`.agents/skills/evidence-discipline/SKILL.md` carries nine classes of defect we have actually hit:
+two authors, unbound claim, plan-not-output, witness-writes-intent, early stop, boundary
+off-by-one, duplication, stale record, silent omission. Each entry says what fails and the shape of
+a test that would fail for it.
+
+A brief names the classes at risk ("classes at risk: 2, 6"). Your Plan names the test shape you
+chose, and the test must fail for the **class**, not just the instance. A test that passes while
+the class is still possible is the defect wearing a green tick.
+
 ## The report
 
 Six lines, no prose padding:
