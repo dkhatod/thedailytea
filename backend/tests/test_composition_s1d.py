@@ -610,7 +610,9 @@ def mixed_material(second_story_paragraphs: int):
             for n in range(second_story_paragraphs)
         ],
     ]
-    heights = {0: A4.capacity(1) - 120.0, 1: 60.0, 2: 60.0, 3: 40.0, 4: 40.0}
+    # Block 2 is the publisher's divider: divider-shaped, so it is deleted wherever it appears
+    # (Q24) and it takes no height on any page. The heights below are the material that prints.
+    heights = {0: A4.capacity(1) - 120.0, 1: 60.0, 3: 40.0, 4: 40.0}
     for block in range(5, 5 + second_story_paragraphs):
         heights[block] = 150.0
     material = {
@@ -646,7 +648,7 @@ def test_a_mixed_page_names_both_cues_and_the_one_that_goes_on():
 
     assert page["jump_in"] == "continued from A1", "the story it finishes came from page 1"
     assert page["jump_out"] == "Continued on A3", "the story it starts goes on to page 3"
-    assert page["jump_out_block"] == 8, (
+    assert page["jump_out_block"] == 9, (
         "the destination is resolved from the block on page 3 that continues the second story"
     )
 
@@ -692,7 +694,7 @@ def test_the_out_cue_states_the_block_that_continues_and_the_check_reads_it():
     )
     mixed = pages[1]
     out_cue = ((mixed.get("cues") or {}).get("out") or {})
-    assert out_cue.get("block") == 8, "the second story's next block, on page 3"
+    assert out_cue.get("block") == 9, "the second story's next block, on page 3"
 
     # The destination is resolved from the block: a cue drawn with another block's number is
     # refused even though its wording and its page are right.
@@ -700,11 +702,11 @@ def test_the_out_cue_states_the_block_that_continues_and_the_check_reads_it():
     wrong[1]["cues"]["out"]["block"] = 5
     codes = [finding.code for finding in cue_findings(plan, {"pages": wrong})]
     assert codes == ["page.cue-target-mismatch"], codes
-    assert cue_findings(plan, {"pages": wrong})[0].params["planned_block"] == 8
+    assert cue_findings(plan, {"pages": wrong})[0].params["planned_block"] == 9
 
     # A block that does not print on the page the cue names: the promise is false.
     missing = json.loads(json.dumps(pages))
-    missing[2]["blocks"] = [row for row in missing[2]["blocks"] if row["block"] != 8]
+    missing[2]["blocks"] = [row for row in missing[2]["blocks"] if row["block"] != 9]
     codes = [finding.code for finding in cue_findings(plan, {"pages": missing})]
     assert codes == ["page.cue-target-missing"], codes
 

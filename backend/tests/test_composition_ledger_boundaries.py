@@ -263,7 +263,7 @@ def test_a_repeat_prints_and_a_swap_is_still_caught():
     assert "ledger.picture-url-mismatch" in codes
     assert any(finding.params.get("occurrence") == 1 for finding in reconcile(ledger, plan=plan))
 
-    # The exception: a divider `alt` is evidence, so the copy is a separator and one prints.
+    # The exception: a divider `alt` is evidence about *that occurrence*, so it is deleted.
     body[9] = {
         "kind": "image",
         "url": "https://example.invalid/one.png",
@@ -272,8 +272,12 @@ def test_a_repeat_prints_and_a_swap_is_still_caught():
     contract = build_intent(material(body))
     ledger = emission_ledger(contract)
     assert [row.occurrence for row in ledger.pictures] == [0], "one identity, one print"
-    repeat = next(row for row in contract.exclusions if row.reason.code == "separator.repeat")
-    assert (repeat.blocks, repeat.reason.params["first_printed_at_block"]) == ((9,), 3)
+    divider = next(row for row in contract.exclusions if row.reason.code == "separator.divider")
+    assert divider.blocks == (9,)
+    assert divider.reason.params["evidence"] == "alt"
+    assert divider.reason.params["height_px"] is None, (
+        "no shape reached the engine, and the record says so rather than inventing one"
+    )
     plan = surface_plan(contract)
     assert reconcile(ledger, plan=plan) == []
 

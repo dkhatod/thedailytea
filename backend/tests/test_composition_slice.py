@@ -71,14 +71,15 @@ def test_the_fixture_repeats_emphasis_without_replacing_paragraphs():
     )
 
 
-def test_the_fixture_prints_each_picture_once_and_records_the_separator():
+def test_the_fixture_prints_each_picture_once_and_records_the_divider():
     """The tracked fixture carries the picture rule as a real edition does: two pictures print
-    and the third body copy of the first one is a divider, recorded rather than dropped.
+    and the third body copy of the first one is a divider, deleted with its own record.
 
     The fixture states the divider's own evidence (`alt`: "Divider rule between sections"), the
-    way a publisher's separator artwork carries one, because identity alone no longer suppresses
+    way a publisher's separator artwork carries one, because identity alone never suppresses
     anything (stock-taking §4.1). No shape reaches the fixture in a clean checkout, so an `alt` is
-    the evidence a test can rely on without a render.
+    the evidence a test can rely on without a render. The evidence is about that occurrence, so
+    the copy is deleted whether or not an earlier copy printed (Q24).
     """
     material = fixture()
     contract = build_intent(material)
@@ -90,9 +91,16 @@ def test_the_fixture_prints_each_picture_once_and_records_the_separator():
     assert len({asset_identity(str(row.url)) for row in ledger.pictures}) == 2, (
         "the fixture's URLs carry `%23`; the two printed pictures must still be two identities"
     )
-    rows = [row for row in contract.exclusions if row.reason.code == "separator.repeat"]
+    rows = [row for row in contract.exclusions if row.reason.code == "separator.divider"]
     assert [row.blocks for row in rows] == [(21,)]
-    assert rows[0].reason.params["first_printed_at_block"] == 2
+    body = material["items"][0]["body"]
+    assert rows[0].reason.params == {
+        "identity": asset_identity(str(body[2]["url"])),
+        "block": 21,
+        "height_px": None,
+        "ratio": None,
+        "evidence": "alt",
+    }, "the copy carries the same asset identity as the picture it repeats, and the source's words"
     assert contract.repeats_kept == (), (
         "nothing printed on identity alone: the fixture's repeats carry their own evidence"
     )

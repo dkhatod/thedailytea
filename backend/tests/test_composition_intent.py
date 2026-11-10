@@ -431,12 +431,12 @@ def test_a_paragraph_replaced_by_a_sentence_is_a_finding():
 
 
 def test_a_repeated_url_prints_unless_evidence_calls_it_a_divider():
-    """A repeat prints by default, and a divider is the narrow exception (stock-taking §4.1).
+    """A repeat prints by default, and a divider is deleted wherever it appears (Q24).
 
     Two occurrences of one URL used to be two pictures, then one. Identity alone is not evidence
-    of the publisher's intent, so the repeat prints and `picture.repeat-kept` says why; only a
-    stated thin strip turns the second occurrence into a divider, and then the ledger, the record
-    and the drawn page agree that one occurrence prints.
+    of the publisher's intent, so a repeat with no evidence prints and `picture.repeat-kept` says
+    why. A stated thin strip is evidence on **that occurrence**, so a strip that prints twice is
+    deleted twice — and the ledger, the record and the drawn page agree on what printed.
     """
     source = with_pictures()
     source["items"][0]["body"][12] = image("https://example.invalid/one.png")  # the repeat
@@ -458,13 +458,13 @@ def test_a_repeated_url_prints_unless_evidence_calls_it_a_divider():
         "the pictures drawn are the pictures the ledger expects, in order"
     )
 
-    # The exception: a stated 12:1 strip is a rule, so the second occurrence is a separator.
+    # The exception: a stated 12:1 strip is a rule at each of its occurrences, so both are deleted.
     divider = build_intent(source, image_shapes={3: (1200, 100), 12: (1200, 100)})
     ledger = emission_ledger(divider)
-    assert [row.block for row in ledger.pictures] == [3, 9], "one print of the repeated picture"
-    repeat = next(row for row in divider.exclusions if row.reason.code == "separator.repeat")
-    assert repeat.blocks == (12,)
-    assert repeat.reason.params["first_printed_at_block"] == 3
+    assert [row.block for row in ledger.pictures] == [9], "the unrepeated picture is the only print"
+    rows = [row for row in divider.exclusions if row.reason.code == "separator.divider"]
+    assert [row.blocks for row in rows] == [(3,), (12,)]
+    assert [row.reason.params["evidence"] for row in rows] == ["shape", "shape"]
     drawn = [
         block.get("occurrence")
         for page in surface_plan(divider)["pages"]

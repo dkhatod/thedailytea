@@ -144,7 +144,7 @@ def test_a_repeat_without_divider_evidence_prints_and_is_recorded():
     assert 1 in printed and 3 in printed, "both copies print: the repeat is a picture on the page"
 
 
-def test_a_separator_still_prints_its_first_copy_and_claims_no_boundary():
+def test_a_divider_is_deleted_even_as_a_first_copy_and_claims_no_boundary():
     body = [
         paragraph("The first run of the story, long enough to be a paragraph on the page."),
         paragraph("It ends here and the story pauses before the next piece of the story."),
@@ -155,12 +155,15 @@ def test_a_separator_still_prints_its_first_copy_and_claims_no_boundary():
     ]
     contract = build_intent(material(body), image_shapes={2: (1200, 100), 4: (1200, 100)})
     rows = contract.segmentation.excluded()
-    assert [row.reason.code for row in rows] == ["separator.repeat"]
-    assert rows[0].start == 4
-    assert rows[0].evidence is None, (
-        "a separator claims no boundary: the space closes up and the break is the opener's"
+    assert [row.reason.code for row in rows] == ["separator.divider", "separator.divider"]
+    assert [row.start for row in rows] == [2, 4], "the first copy is a divider too (Q24)"
+    assert all(row.evidence is None for row in rows), (
+        "a divider claims no boundary: the space closes up and the break is the opener's"
     )
-    assert "separator.repeat" in {row.reason.code for row in contract.exclusions}
+    assert "separator.divider" in {row.reason.code for row in contract.exclusions}
+    assert "separator.repeat" not in {row.reason.code for row in contract.exclusions}, (
+        "the old code is gone, not aliased"
+    )
 
 
 # 2. A segment earns its sheet ------------------------------------------------
@@ -322,12 +325,13 @@ def test_the_ledger_refuses_a_running_title_that_is_not_the_first_blocks():
     assert refusals[0].params["first_block"] == 0
 
 
-def test_a_page_that_opens_with_a_divider_is_named_for_the_text_after_it():
+def test_a_page_that_opens_after_a_divider_is_named_for_the_text_after_it():
     """`long-read` A4 p7 opened on the cube divider, so it was called by the story that ends there.
 
-    A divider is not a story. The identity comes from the first **substantive** block - text or a
-    heading - so the page that opens the new story is named for it, and the story title prints
-    once, as the page head, instead of twice under an already-correct running head.
+    A divider is not a story. It is deleted (Q24), and the identity comes from the first
+    **substantive** block - text or a heading - so the page that opens the new story is named for
+    it, and the story title prints once, as the page head, instead of twice under an already-correct
+    running head.
     """
     body = [
         paragraph("A front page, exactly full, so the next page starts where it is told to."),
@@ -341,7 +345,7 @@ def test_a_page_that_opens_with_a_divider_is_named_for_the_text_after_it():
         heights={0: A4.capacity(1)},
         image_shapes={1: (600, 157)},
     )
-    page = next(p for p in contract.pages if p.ranges and p.ranges[0].start == 1)
+    page = next(p for p in contract.pages if p.ranges and p.ranges[0].start == 2)
     assert page.identity_block != 1, "the divider does not name the page"
     assert page.identity_block == 3, (
         "the chain's own words do: the mark at 2 collapses into the story title at 3"
@@ -351,9 +355,12 @@ def test_a_page_that_opens_with_a_divider_is_named_for_the_text_after_it():
         row for row in surface_plan(contract)["pages"] if row["number"] == page.number
     )
     assert plan["running_title"] == "The OpenAI Saudi spy caper"
-    assert [row["block"] for row in plan["regions"][0]["blocks"]["body"]][:2] == [1, 2], (
-        "the divider stays in source order, and the mark with it"
+    assert [row["block"] for row in plan["regions"][0]["blocks"]["body"]][:2] == [2, 3], (
+        "the divider is deleted, so the page opens on the mark that follows it"
     )
+    assert 1 not in [
+        row["block"] for region in plan["regions"] for row in region["blocks"]["body"]
+    ], "the cube divider prints nowhere: it is a divider (Q24)"
     assert not [
         row
         for region in plan["regions"]

@@ -4,12 +4,14 @@ Classes at risk: 3 (plan not output) and 6 (boundary off-by-one).
 
 The defect, measured on `long-read` A4 page 6 before this file existed: the page drew the
 first story's tail (blocks 20-23), then the one-word mark "Following" (34) and the next story's
-title (35), and left block 24 - the cube divider that precedes 34 and 35 in the ledger - to
-page 7. A reader met the new story's title above the divider that ends the old one, and
-`reconcile` was silent, because `_compare_reading` steps around a deferred block by design.
+title (35), and left block 24 - a wide picture that precedes 34 and 35 in the ledger - to
+page 7. A reader met the new story's title above the picture that was meant to end the old one,
+and `reconcile` was silent, because `_compare_reading` steps around a deferred block by design.
 
-The fixture carries the same four numbers and the same kinds: a paragraph, a divider narrower
-than the picture floor at the column width, a one-block section mark, a story title.
+The fixture carries the same four numbers and the same kinds: a paragraph, a picture wider than
+the room the page has left, a one-block section mark, a story title. The picture is a photograph
+here, not the cube divider it was: a divider is now deleted wherever it appears (Q24), so it
+never reaches the paginator and can no longer be the block that defers.
 """
 
 from __future__ import annotations
@@ -55,24 +57,25 @@ def material(body, *, plate=None):
     }
 
 
-DIVIDER = "https://cdn.example/images/cube-divider.png"
-# 600 x 157 at the A4 column: 172.1px, below the 184.1px floor at the full column width, so it
-# prints whole rather than shrunk and it defers rather than printing as a slit.
-DIVIDER_SHAPE = (600, 157)
+PICTURE = "https://cdn.example/images/wide-photo.png"
+# 1200 x 800 at the A4 column: 438.4px, more than the 150px the page has left, so it defers to
+# the next page rather than printing as a slit (and it is 1.5:1, so it is a picture, never a
+# divider: Q24 deletes those wherever they appear).
+PICTURE_SHAPE = (1200, 800)
 
 
-def divider_px(box=A4):
-    return box.content_w * DIVIDER_SHAPE[1] / DIVIDER_SHAPE[0]
+def picture_px(box=A4):
+    return box.content_w * PICTURE_SHAPE[1] / PICTURE_SHAPE[0]
 
 
 # 1. The paginator: a deferral moves the break, not the material --------------------
 
 
-def test_a_deferred_divider_takes_the_page_break_with_it():
+def test_a_deferred_picture_takes_the_page_break_with_it():
     """The p6/p7 fixture: 23, 24, 34, 35 in that order, drawn in that order.
 
-    The divider does not fit in the room page 2 has left. The page ends there: the mark and
-    the title that follow it in the source go to page 3, behind the divider.
+    The picture does not fit in the room page 2 has left. The page ends there: the mark and
+    the title that follow it in the source go to page 3, behind the picture.
     """
     capacity = A4.capacity(2)
     items = [
@@ -82,14 +85,14 @@ def test_a_deferred_divider_takes_the_page_break_with_it():
         Item(
             24,
             "image",
-            divider_px(),
-            picture_px=divider_px(),
-            aspect=DIVIDER_SHAPE[0] / DIVIDER_SHAPE[1],
+            picture_px(),
+            picture_px=picture_px(),
+            aspect=PICTURE_SHAPE[0] / PICTURE_SHAPE[1],
         ),
         Item(34, "heading", 40.0, lines=1, text="Following", keep_with_next=True),
         Item(35, "heading", 40.0, lines=1, text="The OpenAI Saudi spy caper"),
     ]
-    assert capacity - (capacity - 340.0) - 190.0 < divider_px(), "the divider really does not fit"
+    assert capacity - (capacity - 340.0) - 190.0 < picture_px(), "the picture really does not fit"
     fit = paginate(items, A4)
 
     drawn = [block for page in fit.pages for block in page.blocks]
@@ -97,7 +100,7 @@ def test_a_deferred_divider_takes_the_page_break_with_it():
         "no block is drawn before a block that precedes it in the source"
     )
     assert fit.pages[1].blocks == (20, 23), "the page ends at the gap, not after the mark"
-    assert fit.pages[2].blocks == (24, 34, 35), "the divider leads the page it moved to"
+    assert fit.pages[2].blocks == (24, 34, 35), "the picture leads the page it moved to"
     deferred = next(f for f in fit.findings if f.code == "pagination.picture-deferred")
     assert deferred.params["block"] == 24
     assert (deferred.params["from_page"], deferred.params["to_page"]) == (2, 3)
@@ -111,7 +114,13 @@ def test_the_room_a_deferred_picture_did_not_use_is_not_spent_behind_it():
         Item(0, "paragraph", A4.capacity(1), lines=24, text="A front page, exactly full."),
         Item(20, "paragraph", capacity - 340.0, lines=15, text="The first story's tail begins."),
         Item(23, "paragraph", 190.0, lines=7, text="The last paragraph of the first story."),
-        Item(24, "image", divider_px(), picture_px=divider_px(), aspect=600 / 157),
+        Item(
+            24,
+            "image",
+            picture_px(),
+            picture_px=picture_px(),
+            aspect=PICTURE_SHAPE[0] / PICTURE_SHAPE[1],
+        ),
         Item(34, "paragraph", 60.0, lines=2, text="A short paragraph, which would have fit."),
     ]
     fit = paginate(items, A4)
@@ -124,13 +133,13 @@ def test_the_room_a_deferred_picture_did_not_use_is_not_spent_behind_it():
 
 
 def deferring_body():
-    """Two paragraphs that leave the page less than 172px, then a 172px divider: it defers."""
+    """Two paragraphs that leave the page 150px, then a 438px picture: it defers."""
     return [
         paragraph("A front page, exactly full."),
         paragraph("The first story's tail begins here."),
         paragraph("The last paragraph of the first story."),
-        picture(DIVIDER),
-        paragraph("What happened: the next story starts here, after the divider."),
+        picture(PICTURE),
+        paragraph("What happened: the next story starts here, after the picture."),
         paragraph("And it continues for a second paragraph, long enough to be a sentence."),
     ]
 
@@ -138,9 +147,9 @@ def deferring_body():
 HEIGHTS = {0: A4.capacity(1), 1: A4.capacity(2) - 340.0, 2: 190.0, 4: 60.0, 5: 60.0}
 
 
-def contract_with_a_deferred_divider():
+def contract_with_a_deferred_picture():
     contract = build_intent(
-        material(deferring_body()), heights=HEIGHTS, image_shapes={3: DIVIDER_SHAPE}
+        material(deferring_body()), heights=HEIGHTS, image_shapes={3: PICTURE_SHAPE}
     )
     return contract, emission_ledger(contract), surface_plan(contract)
 
@@ -151,19 +160,19 @@ def rows_of(page):
     ]
 
 
-def test_the_plan_draws_the_divider_before_the_paragraph_that_follows_it():
-    _, _, plan = contract_with_a_deferred_divider()
+def test_the_plan_draws_the_picture_before_the_paragraph_that_follows_it():
+    _, _, plan = contract_with_a_deferred_picture()
     assert [[row["block"] for row in rows_of(page)] for page in plan["pages"]] == [
         [0],
         [1, 2],
         [3, 4, 5],
         [],
-    ], "the divider opens the page after the one it could not fit on"
+    ], "the picture opens the page after the one it could not fit on"
 
 
 def test_the_ledger_names_a_page_whose_picture_is_drawn_behind_the_next_paragraph():
-    """Put the measured defect back on purpose: 34 and 35 on page 6, the divider on page 7."""
-    _, ledger, plan = contract_with_a_deferred_divider()
+    """Put the measured defect back on purpose: 34 and 35 on page 6, the picture on page 7."""
+    _, ledger, plan = contract_with_a_deferred_picture()
     clean = [f for f in reconcile(ledger, plan=plan) if "order-across-pages" in f.code]
     assert clean == [], "the paginator's own order is not a finding"
 
@@ -184,7 +193,7 @@ def test_the_ledger_names_a_page_whose_picture_is_drawn_behind_the_next_paragrap
 
 def test_the_ledger_names_the_same_jump_in_the_drawn_document():
     """Class 3: the check reads the printed rows, not the plan that asked for them."""
-    _, ledger, plan = contract_with_a_deferred_divider()
+    _, ledger, plan = contract_with_a_deferred_picture()
     drawn = {
         "pages": [
             {"id": f"page-{page['number']}", "blocks": rows_of(page)} for page in plan["pages"]
@@ -203,7 +212,7 @@ def test_the_ledger_names_the_same_jump_in_the_drawn_document():
 def test_a_missing_page_number_is_an_error_not_an_empty_check():
     """Class 3's sibling: the wrong key must fail loudly. `page_balance` read `number` on a
     document the probe writes as `id` and measured nothing on all 84 rows."""
-    _, ledger, plan = contract_with_a_deferred_divider()
+    _, ledger, plan = contract_with_a_deferred_picture()
     drawn = {"pages": [{"number": 1, "blocks": rows_of(plan["pages"][0])}]}
     with pytest.raises(KeyError):
         reconcile(ledger, drawn=drawn)
@@ -215,12 +224,12 @@ def test_a_missing_page_number_is_an_error_not_an_empty_check():
 def test_a_front_picture_that_waits_behind_the_readers_start_is_not_a_reorder():
     """`image-heavy` phone p1: the plate defers 1 → 2 and the start stays. It is recorded."""
     body = [
-        picture(DIVIDER),
+        picture(PICTURE),
         paragraph("This is a column about AI, and it starts here on the front page."),
         paragraph("The second paragraph of the start, long enough to be a sentence of it."),
     ]
     contract = build_intent(
-        material(body, plate=DIVIDER),
+        material(body, plate=PICTURE),
         shape="phone",
         heights={1: 400.0, 2: 300.0},
         image_shapes={0: (2000, 1333)},
@@ -252,7 +261,7 @@ def test_a_front_picture_that_waits_behind_the_readers_start_is_not_a_reorder():
 @pytest.mark.parametrize("pair", [(0, 1), (1, 2)])
 def test_a_jump_is_named_at_the_first_and_the_last_page_pair(pair):
     """Class 6: the pair is compared wherever the break falls, not only in the middle."""
-    _, ledger, plan = contract_with_a_deferred_divider()
+    _, ledger, plan = contract_with_a_deferred_picture()
     pages = plan["pages"]
     first, second = pages[pair[0]], pages[pair[1]]
     rows = (rows_of(first), rows_of(second))
