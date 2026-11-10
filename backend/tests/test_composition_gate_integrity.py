@@ -373,6 +373,43 @@ def test_a_continuation_cue_names_a_page_that_continues_the_named_story():
     assert cued >= 1, "the fixture has a story that spans a page break"
 
 
+def test_a_piece_that_already_printed_its_opener_prints_no_second_head():
+    """Class 1: the display head and the continuation cue read the same fact.
+
+    `long-read` A4 printed "The OpenAI Saudi spy caper" as the display head on page 7, under a
+    running head that already said it, because the page asked "does the previous page's *head*
+    name this piece" instead of "did an earlier page print this piece". The piece had opened at
+    the foot of page 6, whose head named the story before it.
+    """
+    for shape in ("a4", "phone"):
+        for body in (mixed_body(), divider_body()):
+            contract = build_intent(material(body), shape=shape)
+            plan = surface_plan(contract, shape=shape)
+            source = contract.source["items"][0]["body"]
+            content = [page for page in plan["pages"] if page.get("regions")]
+            for index, page in enumerate(content):
+                piece = page["segment"]["start"]
+                earlier = [
+                    block
+                    for before in content[:index]
+                    for span in before["ranges"]
+                    for block in range(span["start"], span["end"])
+                    if block >= piece and source[block].get("kind") in ("paragraph", "heading")
+                ]
+                head = page["regions"][0]["blocks"].get("title") or ""
+                if head:
+                    assert not earlier, (
+                        f"{shape} page {page['number']} prints the display head of a piece "
+                        "whose words already printed earlier"
+                    )
+                if page["role"] == "front":
+                    continue
+                assert bool(page.get("jump_in")) == bool(earlier), (
+                    f"{shape} page {page['number']}: a page in the middle of a piece says where "
+                    "it came from, and a page that begins one does not"
+                )
+
+
 def test_no_page_is_named_for_a_picture():
     """The class, on every shape and every page of a mixed edition."""
     body = mixed_body()

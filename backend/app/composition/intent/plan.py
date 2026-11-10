@@ -10,6 +10,7 @@ Two shapes, one plan: the width decides the measure, not the page's contents.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from app.composition.intent.contract import (
@@ -24,7 +25,7 @@ from app.composition.intent.contract import (
 )
 from app.composition.intent.geometry import box as page_box
 from app.composition.intent.pagination import is_stub
-from app.composition.intent.segments import LABELS, own_title
+from app.composition.intent.segments import LABELS, Segment, is_substantive, own_title
 
 RENDERER: Final[dict[str, Any]] = {
     "name": "paper-surface",
@@ -98,6 +99,13 @@ def _page_boxes(page: Page) -> dict[int, tuple[float, float]]:
     return {block: (height, width) for block, height, width in page.picture_boxes}
 
 
+def _source_body(contract: Contract) -> list[dict[str, Any]]:
+    """The lead item's body: the blocks the pages are cut from, in source order."""
+    return contract.source["items"][
+        [i["id"] for i in contract.source["items"]].index(contract.lead.item)
+    ]["body"]
+
+
 def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
     """Every block this page draws, whole, in source order.
 
@@ -105,9 +113,7 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
     display text *on top of* the reading flow, and the ledger checks that both them
     and the paragraph they came from are accounted for.
     """
-    body = contract.source["items"][
-        [i["id"] for i in contract.source["items"]].index(contract.lead.item)
-    ]["body"]
+    body = _source_body(contract)
     drawn: list[dict[str, Any]] = []
     drawn_indices = _drawn_indices(page)
     # An excluded picture never draws and never takes an occurrence number: the ledger
@@ -257,18 +263,15 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
         deck = ""
 
     # The page head already names the story the reader is in. Printing the display head again on
-    # a page that continues it is the same words twice — and it is how a later section's opener
+    # a page that continues it is the same words twice - and it is how a later section's opener
     # came to look like a second title. The head prints once, where the piece begins.
-    # "Continues" means an earlier page already printed some of this piece — not "this page's
-    # first block is the piece's first block", which is false when that first block was excluded
-    # or a deferred plate moved it. Comparing with the previous page's piece gets both right.
-    previous = next((row for row in contract.pages if row.number == page.number - 1), None)
-    starts_piece = (
-        page.segment is None
-        or previous is None
-        or previous.segment is None
-        or previous.segment.start != page.segment.start
-    )
+    # "Begins here" means **no earlier page printed any of this piece**. Asking instead whether
+    # the previous page's *head* names another piece was false in exactly the case that matters:
+    # a piece that opened at the foot of the previous page (its title printed there as an opener)
+    # while that page's head named the story before it. `long-read` A4 then printed "The OpenAI
+    # Saudi spy caper" as the display head on page 7 under a running head that already said it.
+    before, _ = _piece_around(contract, page, _source_body(contract))
+    starts_piece = page.segment is None or not before
     regions: list[dict[str, Any]] = [
         {
             "role": "lead" if page.role == "front" else "continuation",
@@ -302,17 +305,41 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     return {"regions": regions, "wide": shape["wide"]}
 
 
-def _same_piece(left: Page | None, right: Page | None) -> bool:
-    """Do these two pages print under the same running head?
+def _prints_piece(page: Page, piece: Segment | None, body: Sequence[Mapping[str, Any]]) -> bool:
+    """Does this page print the piece's own words?
 
-    The head names the piece the page opens with (`Page.segment`), so two pages carry one story
-    when their heads name one piece. A page whose last block belongs to a piece that starts on
-    it is still the *earlier* piece's page; the new piece is announced by its own opener, which
-    is the signal a reader needs.
+    A divider, a rule or the plate that closes a story is not the story: a page that printed
+    nothing of a piece but its closing divider has finished it, and a cue from that page would
+    promise a continuation the reader will not find.
     """
-    if left is None or right is None or left.segment is None or right.segment is None:
+    if piece is None:
         return False
-    return left.segment.start == right.segment.start
+    return any(
+        is_substantive(body[index])
+        for span in page.ranges
+        for index in range(max(span.start, piece.start), min(span.end, piece.end))
+    )
+
+
+def _piece_around(
+    contract: Contract, page: Page, body: Sequence[Mapping[str, Any]]
+) -> tuple[bool, bool]:
+    """(an earlier page printed the piece its head names, a later page prints it).
+
+    One fact, three users. The display head prints only where the piece begins - no earlier page
+    printed any of it. The two cues say where that piece came from and where it goes. Asking
+    "does the previous page's *head* name this piece" instead was false for a piece that opened
+    at the foot of a page whose head named the story before it: `long-read` A4 printed "The
+    OpenAI Saudi spy caper" as a display head under a running head that already said it, and
+    then dropped the reader into its middle with no "continued from".
+    """
+    before = any(
+        _prints_piece(row, page.segment, body) for row in contract.pages if row.number < page.number
+    )
+    after = any(
+        _prints_piece(row, page.segment, body) for row in contract.pages if row.number > page.number
+    )
+    return before, after
 
 
 def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
@@ -403,15 +430,10 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         for row, page in zip(pages, contract.pages, strict=True)
         if page.role in ("front", "reading")
     ]
-    for position, (page, source_page) in enumerate(content):
-        before = content[position - 1][1] if position else None
-        after = content[position + 1][1] if position + 1 < len(content) else None
-        same_before = _same_piece(before, source_page)
-        same_after = _same_piece(source_page, after)
+    for page, source_page in content:
+        same_before, same_after = _piece_around(contract, source_page, _source_body(contract))
         page["jump_in"] = (
-            None
-            if not same_before
-            else f"continued from {_page_label(shape, page['number'] - 1)}"
+            None if not same_before else f"continued from {_page_label(shape, page['number'] - 1)}"
         )
         page["jump_out"] = (
             None if not same_after else f"Continued on {_page_label(shape, page['number'] + 1)}"
