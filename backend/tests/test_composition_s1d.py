@@ -301,7 +301,12 @@ def test_a_page_that_ends_mid_story_prints_its_cue_and_the_snapshot_says_so():
 
     plan = surface_plan(build_intent(shrunk_material()), shape="a4")
     pages = [
-        {"id": f"page-{page['number']}", "jump": page.get("jump_out")}
+        {
+            "id": f"page-{page['number']}",
+            "jump": page.get("jump_out"),
+            "jump_in": page.get("jump_in"),
+            "folio": f"{page['folio']['label']} / {page['folio']['of']}",
+        }
         for page in plan["pages"]
     ]
     assert cue_findings(plan, {"pages": pages}) == [], "every cue the plan states is printed"
@@ -311,6 +316,99 @@ def test_a_page_that_ends_mid_story_prints_its_cue_and_the_snapshot_says_so():
     assert [finding.code for finding in refused] == ["page.jump-missing"] * len(refused)
     assert refused[0].params["page"] == 1
     assert refused[0].params["cue"].startswith("Continued on")
+
+
+def test_a_cue_quotes_the_label_the_destination_page_prints():
+    """One function spells a page's number, and the folio and the cue both read it.
+
+    The phone folio printed "1 / 16" while the cue said "continued on S2", so the destination
+    the reader was sent to carried no "S2" anywhere on it. This reads both sides back from the
+    plan at both widths, front and continuation: it fails if either side is spelled in a second
+    place, and it fails on a bare number where the folio prints a signature.
+    """
+    for shape, prefix in (("a4", "A"), ("phone", "S")):
+        plan = surface_plan(build_intent(shrunk_material(), shape=shape), shape=shape)
+        pages = {row["number"]: row for row in plan["pages"]}
+        cued_out = cued_in = 0
+        for number, row in pages.items():
+            assert row["folio"] == {
+                "label": f"{prefix}{number}",
+                "of": str(len(plan["pages"])),
+            }, f"{shape} page {number} prints its own label, with its signature"
+            if row.get("jump_out"):
+                cued_out += 1
+                assert row["jump_out"].endswith(pages[number + 1]["folio"]["label"]), (
+                    f"{shape} page {number}: '{row['jump_out']}' names a label the destination "
+                    f"prints as '{pages[number + 1]['folio']['label']}'"
+                )
+            if row.get("jump_in"):
+                cued_in += 1
+                assert row["jump_in"].endswith(pages[number - 1]["folio"]["label"]), (
+                    f"{shape} page {number}: '{row['jump_in']}' names a label the page it came "
+                    f"from prints as '{pages[number - 1]['folio']['label']}'"
+                )
+        assert cued_out and cued_in, f"{shape}: the fixture spans a page break both ways"
+        assert pages[1].get("jump_out"), "the front page quotes the page it continues on"
+
+
+def test_the_cue_check_resolves_its_label_on_the_destination_page():
+    """The defect this fixes: a cue names a page by a label that page does not print.
+
+    Both directions are refused, and so is a bare number where the folio prints a signature —
+    the phone's folio prints S3, so "continued on 3" sends the reader looking for a label that
+    is not on the page they arrive at either.
+    """
+    from app.composition.intent.report import cue_findings
+
+    plan = surface_plan(build_intent(shrunk_material(), shape="phone"), shape="phone")
+
+    def drawn(mutate=None):
+        rows = [
+            {
+                "id": f"page-{page['number']}",
+                "jump": page.get("jump_out"),
+                "jump_in": page.get("jump_in"),
+                "folio": f"{page['folio']['label']} / {page['folio']['of']}",
+            }
+            for page in plan["pages"]
+        ]
+        if mutate:
+            mutate(rows)
+        return {"pages": rows}
+
+    assert cue_findings(plan, drawn()) == [], "S3 in the cue, S3 in the destination folio"
+
+    def folio_without_signature(rows):
+        # The measured defect: the folio printed "3 / 12" while the cue said "S3".
+        for row in rows:
+            label, _, rest = row["folio"].partition(" / ")
+            row["folio"] = f"{label.lstrip('S')} / {rest}"
+
+    refused = [f.code for f in cue_findings(plan, drawn(folio_without_signature))]
+    assert refused.count("page.cue-destination-mismatch") >= 2, (
+        "both directions are refused: the outgoing cue and the incoming one"
+    )
+
+    def cue_without_signature(rows):
+        for row in rows:
+            for key in ("jump", "jump_in"):
+                if row.get(key):
+                    head, _, label = row[key].rpartition(" ")
+                    row[key] = f"{head} {label.lstrip('S')}"
+
+    refused = [f.code for f in cue_findings(plan, drawn(cue_without_signature))]
+    assert "page.cue-destination-mismatch" in refused, (
+        "a bare number is not the label the folio prints"
+    )
+
+    def no_folio(rows):
+        for row in rows:
+            row["folio"] = None
+
+    refused = [f.code for f in cue_findings(plan, drawn(no_folio))]
+    assert "page.cue-destination-unmeasured" in refused, (
+        "without a drawn folio the label cannot be resolved, and that is said, not passed"
+    )
 
 
 # 4d. A phone page is not left mostly empty ----------------------------------

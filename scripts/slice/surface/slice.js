@@ -196,6 +196,11 @@ function pageView(page, total) {
   const section = el("section", { class: "page", id: `page-${page.number}`, "data-role": page.role ?? "" });
   const head = el("div", { class: "page-head" });
   head.append(el("span", { class: "section" }, page.section || "The Daily Tea"));
+  // A cue prints at the end of the page it points away from. The incoming cue names where the
+  // reader came from, so it prints at the head of the page, before the first block they read;
+  // the outgoing cue prints in the folio, below the last. Both are the plan's strings; only the
+  // position is the renderer's, and the check reads the drawn box, not the text.
+  if (page.jump_in) head.append(el("span", { class: "jump in" }, page.jump_in));
   const role = el("span", { class: "role" });
   const running = page.running_title || page.role || "";
   const toggle = el("button", { type: "button", "aria-expanded": "false", title: "why this page" }, page.role ?? "");
@@ -244,8 +249,11 @@ function pageView(page, total) {
   // The out-cue prints in the folio: the last line of the sheet is where a reader looks for
   // "where does this go on", and the folio already names the page. The paper's own label
   // ellipsizes before the cue does, so the destination is never the part that is cut.
-  const folio = el("div", { class: "folio" }, el("span", {}, `${page.number} / ${total}`));
-  if (page.jump_in) folio.append(el("span", { class: "jump in" }, page.jump_in));
+  // The page's number is the plan's (`plan.py:_page_label`): the folio prints it and every cue
+  // quotes it, so the two cannot be spelled differently. A missing label prints nothing rather
+  // than guessing a second spelling here.
+  const folio = el("div", { class: "folio" },
+    el("span", { class: "folio-page" }, `${page.folio?.label ?? ""} / ${page.folio?.of ?? ""}`));
   if (page.jump_out) folio.append(el("span", { class: "jump out" }, page.jump_out));
   folio.append(el("span", { class: "mld" }, "the daily tea"));
   section.append(folio);

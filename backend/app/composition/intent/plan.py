@@ -64,7 +64,14 @@ def _remainder_use(page: Page) -> str | None:
 
 
 def _page_label(shape: str, number: int) -> str:
-    """A4 paper names its pages A1..; the phone names screens S1.. — no scrolling implied."""
+    """A4 paper names its pages A1..; the phone names screens S1.. — no scrolling implied.
+
+    The one home for the spelling of a page's number. The folio prints it and every cue quotes
+    it, so a cue never names a page by a label the reader cannot find on that page: the phone
+    folio printed "1 / 16" while the cue said "continued on S2", and the destination the reader
+    was sent to carried no "S2" anywhere. Both sides read this function, and
+    `report.cue_findings` refuses a drawn cue whose label is not the destination's folio label.
+    """
     return f"A{number}" if shape == "a4" else f"S{number}"
 
 
@@ -357,6 +364,9 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         row: dict[str, Any] = {
             "number": page.number,
             "role": page.role,
+            # The page's own name, printed in its folio. The plan states it so the surface
+            # cannot spell it a second way, and a cue quotes the same function's answer.
+            "folio": {"label": _page_label(shape, page.number), "of": str(len(contract.pages))},
             "section": str(
                 envelope.get("source") or contract.source.get("name") or "The Daily Tea"
             ),

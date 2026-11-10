@@ -265,31 +265,110 @@ def blocking(findings: Sequence[str]) -> list[str]:
 PAGE_BOX_TOLERANCE_PX: Final[float] = 2.0
 
 
+def _cue_label(cue: str) -> str:
+    """The page label a cue names: the last word of "Continued on A7" / "continued from A5".
+    Parsed from the drawn text, not from the plan, because the check compares what the reader
+    meets on this page with what the destination page prints on its own folio.
+    """
+    return cue.strip().rsplit(" ", 1)[-1] if cue.strip() else ""
+
+
+def _folio_label(printed: Any) -> str | None:
+    """The label a folio prints: "A7 / 12" and "S7 / 16" name their page as A7 and S7.
+    The first word is the label; the part after the slash is the edition's length.
+    """
+    text = str(printed or "").strip()
+    if not text:
+        return None
+    return text.split("/", 1)[0].strip().split(" ", 1)[0] or None
+
+
 def cue_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
-    """A page that ends mid-story prints its continuation cue — and it is the planned one.
+    """A cue prints, it prints the planned words, and it names the page it points at.
 
     The plan stated `jump_out` on the page while the renderer read `region.jump_out`, which
     nothing wrote: 0 `.jump` elements in every snapshot, and a reader who met a page break with
     no word about where the story went. The plan cannot prove its own page, so the check runs
     on the drawn document: the cue the plan states must be the cue the page prints.
+
+    The third fact is the one a string cannot show: a cue that names a page by a label that page
+    does not print sends the reader to look for something that is not there. The phone folio
+    printed "1 / 16" while the cue said "continued on S2". So the cue's label is resolved
+    against the **destination page's drawn folio** — the incoming cue against the page it came
+    from, the outgoing cue against the page it goes to — and a bare number where the folio
+    prints a signature is the same defect.
     """
     findings: list[Finding] = []
     pages = drawn.get("pages") or ()
     for index, page in enumerate(plan.get("pages") or ()):
-        cue = page.get("jump_out")
-        if not cue or index >= len(pages):
+        if index >= len(pages):
             continue
-        printed = pages[index].get("jump")
+        drawn_page = pages[index]
         number = page.get("number") or index + 1
-        if not printed:
-            findings.append(Finding("page.jump-missing", {"page": number, "cue": str(cue)}))
-        elif str(printed) != str(cue):
-            findings.append(
-                Finding(
-                    "page.jump-mismatch",
-                    {"page": number, "planned": str(cue), "drawn": str(printed)},
+        for where, planned, printed in (
+            ("in", page.get("jump_in"), drawn_page.get("jump_in")),
+            ("out", page.get("jump_out"), drawn_page.get("jump")),
+        ):
+            if not planned:
+                continue
+            if not printed:
+                findings.append(
+                    Finding(
+                        "page.jump-missing" if where == "out" else "page.jump-in-missing",
+                        {"page": number, "cue": str(planned), "where": where},
+                    )
                 )
-            )
+                continue
+            if str(printed) != str(planned):
+                findings.append(
+                    Finding(
+                        "page.jump-mismatch",
+                        {"page": number, "planned": str(planned), "drawn": str(printed)},
+                    )
+                )
+            # The destination is the page the cue sends the reader to: forwards for the outgoing
+            # cue, backwards for the incoming one. Its folio is the label the reader will meet.
+            destination = index + 1 if where == "out" else index - 1
+            if not 0 <= destination < len(pages):
+                findings.append(
+                    Finding(
+                        "page.cue-destination-missing",
+                        {"page": number, "where": where, "cue": str(planned)},
+                    )
+                )
+                continue
+            destination_folio = pages[destination].get("folio")
+            label = _folio_label(destination_folio)
+            if label is None:
+                findings.append(
+                    Finding(
+                        "page.cue-destination-unmeasured",
+                        {
+                            "page": number,
+                            "where": where,
+                            "cue": str(planned),
+                            "destination": destination + 1,
+                            "why": "the destination page prints no folio, so the cue's label "
+                            "cannot be resolved against it",
+                        },
+                    )
+                )
+                continue
+            if _cue_label(str(printed)) != label:
+                findings.append(
+                    Finding(
+                        "page.cue-destination-mismatch",
+                        {
+                            "page": number,
+                            "where": where,
+                            "cue": str(printed),
+                            "label": _cue_label(str(printed)),
+                            "destination": destination + 1,
+                            "destination_folio": str(destination_folio),
+                            "why": "the cue names a page by a label that page does not print",
+                        },
+                    )
+                )
     return findings
 
 
