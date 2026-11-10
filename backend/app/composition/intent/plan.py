@@ -21,6 +21,7 @@ from app.composition.intent.contract import (
     build_intent,
 )
 from app.composition.intent.geometry import box as page_box
+from app.composition.intent.pagination import is_stub
 
 RENDERER: Final[dict[str, Any]] = {
     "name": "paper-surface",
@@ -88,6 +89,27 @@ def _shape(shape: str) -> dict[str, Any]:
     if shape == "a4":
         return {"label": "a4 paper", "wide": True, "span": 12, "plate": True}
     raise ValueError(f"unknown shape {shape!r}: this slice draws a4 and phone only")
+
+
+def _split_notes(
+    rows: list[dict[str, Any]], *, front: bool
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The front page's credit line is a note, not the opening paragraph.
+
+    A disclosure or a numeral takes lines without giving the reader a start. It keeps its place
+    on the page (a small note under the byline) and the body begins at the first substantive
+    paragraph, which is where the drop cap belongs.
+    """
+    if not front:
+        return [], rows
+    notes: list[dict[str, Any]] = []
+    body: list[dict[str, Any]] = []
+    for row in rows:
+        if row["kind"] in ("paragraph", "heading") and is_stub(row["kind"], row.get("text")):
+            notes.append(row)
+        else:
+            body.append(row)
+    return notes, body
 
 
 def _page_limits(page: Page) -> dict[int, float]:
@@ -173,10 +195,22 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
         if span.start <= payload.range.start < span.end:
             pull = payload.text
 
-    plate = contract.devices.get("plate")
-    image = None
-    if page.role == "front" and shape["plate"] and plate and plate.used and envelope.get("image"):
-        image = {"url": envelope["image"]["url"], "alt": str(envelope.get("title") or "")}
+    rows = _blocks(page, contract)
+    # The plate is chosen from the plan's own image rows — never from `item.image`, which is
+    # metadata and may be a block this plan excluded (an advertisement at the head, say).
+    plate_block: int | None = None
+    if page.role == "front" and shape["plate"]:
+        plate_block = next(
+            (
+                row["block"]
+                for row in rows
+                if row["kind"] == "image" and row.get("occurrence") is not None
+            ),
+            None,
+        )
+    plate_url = next((row.get("url") for row in rows if row["block"] == plate_block), None)
+    note_rows, body_rows = _split_notes(rows, front=page.role == "front")
+    drop_cap_block = next((row["block"] for row in body_rows if row["kind"] == "paragraph"), None)
 
     regions: list[dict[str, Any]] = [
         {
@@ -189,10 +223,19 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
                 "deck": str(envelope.get("deck") or ""),
                 "byline": str(envelope.get("byline") or ""),
                 "source": str(envelope.get("source") or ""),
-                "body": _blocks(page, contract),
-                "image": image,
+                "body": body_rows,
+                "note": [
+                    {"block": row["block"], "text": row.get("text") or ""} for row in note_rows
+                ],
+                "plate": plate_url,
+                "plate_block": plate_block,
+                "drop_cap_block": drop_cap_block,
             },
             "pull_quote": pull,
+            # The plate and the drop cap are page decisions: the renderer reads them here, not
+            # from the item's metadata.
+            "plate_block": plate_block,
+            "drop_cap_block": drop_cap_block,
             "repeat": bool(pull) and device.repeats if device else False,
             "continued": page.role != "front",
             "jump": page.jump_head,

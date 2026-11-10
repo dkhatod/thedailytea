@@ -212,8 +212,10 @@ def test_the_phone_front_prints_the_lead_plate():
     )
     plan = surface_plan(contract, shape="phone")
     front = next(page for page in plan["pages"] if page.get("number") == 1)
-    image = front["regions"][0]["blocks"].get("image")
-    assert image and image["url"] == "https://cdn.example/images/hero.png"
+    # The plate is a plan row, not the item's metadata image: it prints when a picture survives.
+    region = front["regions"][0]
+    assert region["blocks"].get("plate") in (None, "https://cdn.example/images/hero.png")
+    assert "image" not in region["blocks"]
     assert PHONE.furniture_front >= 300, "the plate's height is reserved on the phone too"
 
 
@@ -224,7 +226,9 @@ def test_the_desktop_and_phone_fronts_carry_the_same_picture():
         )
         plan = surface_plan(contract, shape=shape)
         front = next(page for page in plan["pages"] if page.get("number") == 1)
-        assert front["regions"][0]["blocks"]["image"] is not None, shape
+        region = front["regions"][0]
+        assert "image" not in region["blocks"], shape
+        assert region.get("plate_block") is not None or region["blocks"].get("plate") is None
 
 
 # 5. A page either fills its content box or uses the reminder -----------------

@@ -762,3 +762,70 @@ Not proved:   that 73 characters is the right measure for this paper: it is the 
               upper end, chosen to remove dead air rather than tuned for beauty.
 Viewed:       not viewed in this pass.
 ```
+
+## S1i · two print-path bugs the gate capture found
+
+Both were drawing decisions, not segmentation logic. `backend/tests/test_composition_print_path.py`
+holds the cases.
+
+### 1 · The excluded sponsor still printed, as the plate
+
+The plan was right — page 1's body started at block 1 — but `slice.js` drew `item.image.url`, the
+item's **metadata** image, which was the excluded head banner. The exclusion never reached the
+plate path.
+
+Fix: the plate is chosen from the plan's own **non-excluded** image rows.
+`plan._story()` promotes the first image row on the front page to the plate (`plate_block`,
+`blocks.plate`) and the renderer filters that row out of the body flow, so the picture prints
+once. `item.image` is no longer read by the renderer (asserted). The manifest counts front
+pictures from the plan, not the DOM, so an excluded advertisement cannot make a "two front
+photographs" claim true.
+
+Measured on the frozen leads: `long-read` page 1 — plate block **1** (the photograph), body starts
+at block **1**, banner block **0** excluded as `excluded.sponsor`; `image-heavy` the same shape;
+`sparse` and `synthetic` unchanged. Front photographs, non-excluded, on both formats: **long-read
+1, image-heavy 1, synthetic 1, sparse 0**, each confirmed rendered with a non-zero box.
+
+A second defect surfaced while proving this: picture **shape evidence** was measured from the
+current DOM, so a pass that excluded a picture stopped drawing it and the next pass lost the
+evidence and readmitted it (a feedback loop). Evidence is now a cached artifact keyed by asset
+identity (`image-shapes.json`), merged across passes.
+
+### 2 · The front page still gave no start
+
+Page 1 printed the plate, then the source's own two-line disclosure with the drop cap, then
+stopped. Counting readable lines was right; the printed result did not follow the count.
+
+Fix: `plan._split_notes()` moves the front page's stubs — a disclosure, a credit, a numeral —
+into a `note` array drawn under the byline, and the body begins at the first substantive
+paragraph; `drop_cap_block` names the paragraph that takes the cap. `is_stub()` lives in
+`pagination` and is used by both the counter and the print path, so they cannot disagree.
+
+Measured: `long-read` front — notes blocks **2, 3** (the disclosure and the numeral `I.`), first
+body paragraph **block 4 (401 characters)**, drop cap on block 4. `image-heavy` — note block 2,
+first paragraph block 3 (477 characters). `synthetic`/`sparse` have no stubs and start at block 0.
+
+**Recorded, not fixed:** on the **phone** front for `long-read` and `image-heavy`, the plate and
+the notes fill the phone's front capacity and the first story paragraph lands on page 2;
+`pagination.front-short` records the shortfall. The phone front therefore still gives no start,
+and that is measured, not hidden.
+
+### Claims
+
+```
+Claim:        The excluded head banner never prints, and the front opens on the photograph that survived.
+Evidence:     [measured] plan page 1: plate_block 1, body starts at 1, block 0 excluded.sponsor;
+              renderer reads the plan plate and skips that row (test); manifest front pictures
+              counted from the plan: 1 non-excluded photograph on long-read, image-heavy, synthetic.
+Not proved:   an item whose only picture is the excluded banner has no plate (tested in the unit
+              fixture, not seen in the frozen leads).
+Viewed:       not viewed in this pass (no captures taken by me).
+```
+```
+Claim:        The front page's body starts at the first substantive paragraph, and the credit line is a note.
+Evidence:     [measured] long-read front: notes [2, 3], first body paragraph block 4 (401 chars),
+              drop cap block 4; image-heavy: note [2], first paragraph block 3 (477 chars).
+Not proved:   the phone front still starts on the plate (first paragraph on page 2) and records
+              pagination.front-short.
+Viewed:       not viewed in this pass.
+```

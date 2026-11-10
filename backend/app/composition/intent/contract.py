@@ -558,7 +558,9 @@ def build_intent(
     *,
     shape: str = "a4",
     heights: Mapping[int, float] | None = None,
-    image_shapes: Mapping[int, tuple[int, int]] | None = None,
+    image_shapes: Mapping[str, Mapping[int, tuple[int, int]]]
+    | Mapping[int, tuple[int, int]]
+    | None = None,
 ) -> Contract:
     """Read the frozen material, then paginate it by capacity for one page format.
 
@@ -578,6 +580,13 @@ def build_intent(
 
     page_box = box(shape)
     # One payload is not one story: find the pieces first, then place what prints.
+    # Shapes may arrive per item (from a DOM measurement) or flat (from a test). Normalise once.
+    shapes_for_item: Mapping[int, tuple[int, int]] = {}
+    if image_shapes:
+        if all(isinstance(key, str) for key in image_shapes):
+            shapes_for_item = dict(image_shapes.get(str(envelope["id"]), {}))  # type: ignore[arg-type]
+        else:
+            shapes_for_item = dict(image_shapes)  # type: ignore[arg-type]
     found = segment(
         body,
         item_title=str(envelope.get("title") or ""),
@@ -586,7 +595,7 @@ def build_intent(
             for position, other in enumerate(items)
             if position != lead_index
         ],
-        image_shapes=image_shapes,
+        image_shapes=shapes_for_item,
         page_h=page_box.page_h,
         content_w=page_box.content_w,
         plate_url=str((envelope.get("image") or {}).get("url") or "") or None,
@@ -783,8 +792,7 @@ def build_intent(
                 "content_px": round(page_box.content_w, 1),
                 "remainder_px": round(page_box.content_w - page_box.text_w, 1),
                 "why": (
-                    "the body does not fill the content box and nothing is designed "
-                    "for the rest"
+                    "the body does not fill the content box and nothing is designed for the rest"
                 ),
             },
         )

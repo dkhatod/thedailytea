@@ -32,7 +32,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.composition.intent import slice_report  # noqa: E402
-from app.composition.intent.report import image_shapes_from_dom  # noqa: E402
+from app.composition.intent.report import (  # noqa: E402
+    image_shapes_from_evidence,
+    shape_evidence_from_dom,
+)
 
 FIXTURES = ROOT / "scripts" / "slice" / "fixtures"
 FREEZE = ROOT / "harness-local" / "freeze"
@@ -76,10 +79,21 @@ def main(argv: list[str]) -> int:
     reports = []
     for snapshot in snapshots:
         material, origin = material_for(snapshot)
-        shapes = {}
-        dom_path = OUT / snapshot / "dom-1440.json"
-        if dom_path.exists():
-            shapes = image_shapes_from_dom(material, json.loads(dom_path.read_text()))
+        # Picture-shape evidence is a cached artifact, not a per-pass guess: a pass that excludes
+        # a picture stops drawing it, and measuring only what is drawn would lose the evidence
+        # that justified the exclusion and readmit it on the next pass.
+        evidence: dict[str, list[int]] = {}
+        store = OUT / snapshot / "image-shapes.json"
+        if store.exists():
+            evidence.update(json.loads(store.read_text()))
+        for width in (1440, 390):
+            dom_path = OUT / snapshot / f"dom-{width}.json"
+            if dom_path.exists():
+                evidence.update(shape_evidence_from_dom(json.loads(dom_path.read_text())))
+        if evidence:
+            OUT.joinpath(snapshot).mkdir(parents=True, exist_ok=True)
+            store.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n")
+        shapes = image_shapes_from_evidence(material, evidence)
         report = slice_report(
             material,
             snapshot=snapshot,

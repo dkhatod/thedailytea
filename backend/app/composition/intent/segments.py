@@ -240,11 +240,14 @@ class Segmentation:
         later is both a sponsor unit and a duplicate figure. One exclusion, with the strongest
         evidence, is the honest record; two rows for one block double-count it.
         """
+        # Strongest claim first. A specific unit's evidence (an inline sponsor banner) outranks
+        # the general run rule, which would otherwise claim the same block as "sponsor copy".
         priority = {
-            "exclude.sponsor-copy": 0,
-            "excluded.sponsor": 1,
+            "excluded.sponsor": 0,
+            "exclude.sponsor-copy": 1,
             "excluded.divider": 2,
             "excluded.duplicate-figure": 3,
+            "segment.held": 4,
         }
         covered = {index for row in self.repeats for index in row.blocks}
         rows = (

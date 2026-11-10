@@ -86,7 +86,9 @@ h2.head { margin: .1rem 0 .4rem; font-size: clamp(1.6rem, 4.2vw, 2.5rem); line-h
 /* One column, always: a column count that changes with the viewport would change every
    measured block height, and the pagination measured at one width would be wrong at the
    other. The page format, not the window, decides the measure. */
-.region.lead .body > p:first-of-type::first-letter {
+.note-inline { max-width: var(--text-w, 657px); margin: .2rem 0 1rem; font-family: var(--sans); font-size: .78rem; line-height: 1.45; color: var(--quiet); }
+.note-inline p { margin: 0 0 .2em; }
+.region.lead .body > p.start::first-letter {
   float: left; font-size: 3.3em; line-height: .82; padding: .06em .09em 0 0; font-weight: 700; color: var(--accent);
 }
 

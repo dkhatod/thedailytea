@@ -129,6 +129,14 @@ def _lines_of(item: Item, box: PageBox) -> int:
     return item.lines or max(1, round(item.height / box.line_px))
 
 
+def is_stub(kind: str, text: str | None) -> bool:
+    """A disclosure, a credit, or a numeral: lines without a start. One home for the rule."""
+    body = (text or "").strip()
+    if kind not in ("paragraph", "heading") or len(body) > STUB_MAX_CHARS:
+        return False
+    return bool(STUB_PATTERN.search(body)) or len(body.split()) <= 3
+
+
 def _is_stub(item: Item, text: str | None) -> tuple[bool, str]:
     """Is this block a stub that should not count as the reader's start?"""
     body = (text or "").strip()

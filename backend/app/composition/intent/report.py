@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -29,9 +29,42 @@ from app.composition.intent.terms import Finding, asset_identity
 SURFACE_FILES: tuple[str, ...] = ("index.html", "slice.css", "slice.js")
 
 
+def shape_evidence_from_dom(drawn: Mapping[str, Any]) -> dict[str, list[int]]:
+    """Picture sizes by asset identity, as the browser measured them.
+
+    Keyed by identity, not by position or block: evidence must survive a page being redrawn
+    without that picture. A pass that excludes a picture stops drawing it, and a per-pass
+    measurement would then lose the very evidence that justified the exclusion.
+    """
+    evidence: dict[str, list[int]] = {}
+    for page in drawn.get("pages") or ():
+        for picture in page.get("pictures") or ():
+            width, height = picture.get("w"), picture.get("h")
+            src = picture.get("src") or ""
+            if width and height and src:
+                evidence.setdefault(asset_identity(src), [int(width), int(height)])
+    return evidence
+
+
+def image_shapes_from_evidence(
+    material: Mapping[str, Any], evidence: Mapping[str, Sequence[int]]
+) -> dict[str, dict[int, tuple[int, int]]]:
+    """Map the evidence onto this material's items and blocks."""
+    shapes: dict[str, dict[int, tuple[int, int]]] = {}
+    for envelope in material.get("items") or ():
+        item_id = str(envelope.get("id") or "")
+        for index, block in enumerate(envelope.get("body") or ()):
+            if block.get("kind") != "image" or not block.get("url"):
+                continue
+            size = evidence.get(asset_identity(str(block["url"])))
+            if size and len(size) == 2:
+                shapes.setdefault(item_id, {})[index] = (int(size[0]), int(size[1]))
+    return shapes
+
+
 def image_shapes_from_dom(
     material: Mapping[str, Any], drawn: Mapping[str, Any]
-) -> dict[int, tuple[int, int]]:
+) -> dict[str, dict[int, tuple[int, int]]]:
     """Natural picture sizes from a DOM snapshot, keyed by source block.
 
     Keyed by asset identity, not position: a page that reorders pictures must not move a size
@@ -45,18 +78,7 @@ def image_shapes_from_dom(
             src = picture.get("src") or ""
             if width and height and src:
                 sizes.setdefault(src, (int(width), int(height)))
-    shapes: dict[int, tuple[int, int]] = {}
-    for envelope in material.get("items") or ():
-        for index, block in enumerate(envelope.get("body") or ()):
-            url = str(block.get("url") or "") if block.get("kind") == "image" else ""
-            if not url:
-                continue
-            identity = asset_identity(url)
-            for src, size in sizes.items():
-                if asset_identity(src) == identity:
-                    shapes[index] = size
-                    break
-    return shapes
+    return image_shapes_from_evidence(material, shape_evidence_from_dom(drawn))
 
 
 def diagnose_overflow(
@@ -229,7 +251,9 @@ def slice_report(
     surface_dir: Path,
     shapes: tuple[str, ...] = ("a4", "phone"),
     heights: Mapping[str, Mapping[int, float]] | None = None,
-    image_shapes: Mapping[int, tuple[int, int]] | None = None,
+    image_shapes: Mapping[str, Mapping[int, tuple[int, int]]]
+    | Mapping[int, tuple[int, int]]
+    | None = None,
     reconcile_dom: bool = True,
     write: bool = True,
 ) -> dict[str, Any]:

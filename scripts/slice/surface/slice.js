@@ -73,6 +73,7 @@ function blockView(block) {
 
 function story(region) {
   const item = region.blocks ?? {};
+  const plateBlock = region.plate_block ?? null;
   const wrap = el("div", { class: `region ${region.role}` });
   wrap.style.setProperty("--span", region.span);
   // Orientation: the story's running title leads, the section is subordinate. A repeated
@@ -87,11 +88,22 @@ function story(region) {
   if (!region.continued && item.deck) wrap.append(el("p", { class: "deck" }, item.deck));
   if (!region.continued && item.byline) wrap.append(el("p", { class: "byline" }, item.byline));
 
-  if (item.image?.url) {
+  // The plate comes from the plan's own non-excluded picture row. The item's metadata image is
+  // never read here: it can be a block the plan excluded (an advertisement at the head).
+  if (item.plate) {
     wrap.append(
-      el("figure", { class: "plate" },
-        el("img", { src: item.image.url, alt: item.title ?? "", loading: "eager" }),
+      el("figure", { class: "plate", "data-plate-block": plateBlock ?? "" },
+        el("img", { src: item.plate, alt: item.title ?? "", loading: "eager" }),
         el("figcaption", { class: "caption" }, item.source ?? "")),
+    );
+  }
+
+  // The source's credit line is a note, not the opening paragraph: it keeps its place under the
+  // byline and the body begins at the first substantive paragraph.
+  if ((item.note ?? []).length) {
+    wrap.append(
+      el("div", { class: "note-inline" },
+        ...item.note.map((row) => el("p", { "data-note-block": row.block }, row.text))),
     );
   }
 
@@ -104,7 +116,19 @@ function story(region) {
     );
   }
 
-  wrap.append(el("div", { class: "body" }, (item.body ?? []).map(blockView)));
+  const dropCapBlock = region.drop_cap_block ?? null;
+  wrap.append(
+    el("div", { class: "body" },
+      (item.body ?? [])
+        // The row that is drawn as the plate (a body image promoted to the plate) is not drawn
+        // twice; every other row prints in source order.
+        .filter((row) => row.block !== plateBlock)
+        .map((row) => {
+          const node = blockView(row);
+          if (dropCapBlock !== null && row.block === dropCapBlock) node.classList.add("start");
+          return node;
+        })),
+  );
   if (region.jump_out) wrap.append(el("p", { class: "jump" }, region.jump_out));
   return wrap;
 }

@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.composition.intent.report import surface_revision  # noqa: E402
+from app.composition.intent.terms import asset_identity  # noqa: E402
 
 OUT = ROOT / "harness-local" / "slice" / "out"
 SHOTS = ROOT / "harness-local" / "slice" / "shots"
@@ -113,34 +114,56 @@ def fit_rows(snapshot: str, shape: str, width: int, page_h: float) -> dict[str, 
         for index, height in enumerate(heights)
         if height > page_h + 2
     ]
-    front_pictures = []
-    if drawn:
-        # The probe's page objects carry a role and an id, not a number: the first page is the
-        # front page. Counting the plate itself too, because the plate is an `img` outside the
-        # body block list.
-        pages = drawn.get("pages") or ()
-        first = pages[0] if pages else {}
-        plate = 1 if first.get("pictures") else 0
-        front_pictures = [
-            {
-                "block": row.get("block"),
-                "occurrence": row.get("occurrence"),
-                "visible": row.get("visible"),
-                "height_px": row.get("height"),
-            }
-            for row in first.get("blocks") or ()
-            if row.get("kind") == "image"
-        ]
-        if plate:
+    # Front pictures are counted from the **plan**, which by construction contains no excluded
+    # block: a "two front photographs" claim must not be satisfiable by an advertisement that
+    # the segmentation removed. The DOM is used only to confirm each planned picture rendered
+    # with a non-zero box.
+    front_paragraph = None
+    front_pictures: list[dict[str, Any]] = []
+    if plan:
+        first = next((page for page in plan.get("pages") or () if page.get("number") == 1), {})
+        region = (first.get("regions") or [{}])[0]
+        blocks = region.get("blocks") or {}
+        drawn_first = (drawn or {}).get("pages") or []
+        drawn_blocks = (drawn_first[0].get("blocks") if drawn_first else []) or []
+        if blocks.get("plate"):
             front_pictures.append(
-                {
-                    "block": None,
-                    "occurrence": None,
-                    "visible": all(pic.get("ok") for pic in first.get("pictures") or ()),
-                    "height_px": next((pic.get("h") for pic in first.get("pictures") or ()), None),
-                    "plate": True,
-                }
+                {"block": region.get("plate_block"), "role": "plate", "src": blocks.get("plate")}
             )
+        plate_block_value = region.get("plate_block")
+        for row in blocks.get("body") or ():
+            if row.get("kind") == "image" and row.get("block") != plate_block_value:
+                front_pictures.append(
+                    {"block": row.get("block"), "role": "body", "src": row.get("url")}
+                )
+        # Confirm each planned picture rendered: a body picture by its block row, the plate by
+        # the page's picture list (the plate is drawn as a figure, not as a block row).
+        drawn_pictures = (drawn_first[0].get("pictures") if drawn_first else []) or []
+        drawn_identities = {
+            asset_identity(str(pic.get("src") or "")): pic for pic in drawn_pictures
+        }
+        for picture in front_pictures:
+            if picture["role"] == "plate":
+                seen = drawn_identities.get(asset_identity(str(picture["src"])))
+                picture["visible"] = bool(seen and seen.get("ok"))
+                picture["height_px"] = seen.get("h") if seen else None
+                continue
+            rows = [
+                row
+                for row in drawn_blocks
+                if row.get("kind") == "image" and row.get("block") == picture["block"]
+            ]
+            picture["visible"] = bool(rows) and all(row.get("visible") for row in rows)
+            picture["height_px"] = rows[0].get("height") if rows else None
+        paragraph = next(
+            (row for row in blocks.get("body") or () if row.get("kind") == "paragraph"), None
+        )
+        if paragraph:
+            front_paragraph = {
+                "block": paragraph.get("block"),
+                "chars": len(paragraph.get("text") or ""),
+                "text": (paragraph.get("text") or "")[:80],
+            }
     return {
         "snapshot": snapshot,
         "shape": shape,
@@ -157,6 +180,7 @@ def fit_rows(snapshot: str, shape: str, width: int, page_h: float) -> dict[str, 
         "max_height": max(heights) if heights and status == "current" else None,
         "over": over if status == "current" else [],
         "front_pictures": front_pictures if status == "current" else [],
+        "front_paragraph": front_paragraph if status == "current" else None,
         "balance": page_balance(plan, drawn or {}) if plan and status == "current" else [],
         "findings": [],
     }
@@ -253,8 +277,11 @@ def render_doc(manifest: dict[str, Any]) -> str:
         "",
         "## Phone front photograph",
         "",
-        "| snapshot | desktop front pictures | phone front pictures | phone visible |",
-        "|---|---|---|---|",
+        (
+            "| snapshot | desktop front pictures | phone front pictures | phone visible | "
+            "first paragraph the reader gets |"
+        ),
+        "|---|---|---|---|---|",
     ]
     for snapshot in SNAPSHOTS:
         desktop = next(
@@ -278,9 +305,11 @@ def render_doc(manifest: dict[str, Any]) -> str:
             for row in phone.get("front_pictures", [])
             if row.get("visible") and row.get("height_px")
         ]
+        first = phone.get("front_paragraph") or desktop.get("front_paragraph") or {}
         lines.append(
             f"| {snapshot} | {len(desktop.get('front_pictures', []))} | "
-            f"{len(phone.get('front_pictures', []))} | {len(visible)} |"
+            f"{len(phone.get('front_pictures', []))} | {len(visible)} | "
+            f"block {first.get('block')}: {first.get('chars')} chars |"
         )
 
     lines += ["", "## Stale or missing", ""]
