@@ -38,6 +38,11 @@ then by date:
 Every one of the 688 editions has status `ready`; none has status `published`, so the
 reader route, not the status column, is what made this an artifact A render.
 
+**Read the proof narrowly.** The six checks are capture checks — completeness, viewport,
+image dimensions, page-box containment, non-blank frames, unique frames. They do **not**
+establish source-text fidelity, picture completeness, or that the reading experience works.
+This is a *verified capture of the paper*, not a verified paper.
+
 ## What rendered
 
 Edition 1 of the paper "My paper": 29 items over 24 pages, composed 2026-11-04T02:21:04Z by

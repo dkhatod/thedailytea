@@ -8,6 +8,16 @@
 > **Read with:** `docs/baseline-provenance.md`, `docs/handoffs/T2-probe.md`,
 > `docs/studies/frozen-inputs.md`.
 
+## What this evidence is about (read before quoting it)
+
+**Every composition in this document is the Spread workbench prototype**
+(`scripts/composition_workbench/plan_*.py`), not the shipped production composer, and every
+capture is artifact A′ — selected material, no selection or ranking. Where the prose below
+says "the composer" it means *this* workbench path. Findings about its page vocabulary
+(the one plate, the two-picture strip, the absence of a cover kind) are **hypotheses about
+production**, not measurements of it. The production comparison is still owed; see
+`docs/adr/0072-…` for what would settle it.
+
 ## Manager's acceptance note
 
 Accepted. What I verified myself:
@@ -24,6 +34,16 @@ One correction recorded for the next reader: the draft numbers 74 A′ pages acr
 days; that count is the pages produced by the four runs, not pages a reader would see in one
 edition. Use it as a denominator for "how often the paper fails to invite", never as an
 edition's length.
+
+## A finding found while reviewing the probe's captures
+
+On the `directory` snapshot the edition prints **two consecutive `opening` pages** (folios 2
+and 3), each with `display + plate + columns`; `intent.opening` names the second one. So the
+reader meets one display page, then another that competes with it, and a contents badge that
+marks "leads" could point at the second. That is not a labelling bug only: the recipe applies
+the opening treatment per story instead of per edition. It is recorded here as evidence for
+the architecture decision, and the badge now marks the story the reader meets first so it
+cannot lie.
 
 ## The finding, in one paragraph
 

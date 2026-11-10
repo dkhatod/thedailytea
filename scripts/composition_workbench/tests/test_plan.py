@@ -899,3 +899,23 @@ def test_the_page_budget_and_the_long_rule_report_different_codes() -> None:
              if s["kind"] == "pointer"}
     assert codes["long"] == "too-long-for-paper"
     assert edition.ledger.complete
+
+
+def test_the_contents_badge_marks_the_story_the_reader_meets_first() -> None:
+    """A badge that says "leads" on a later page tells the reader something false.
+
+    The recipe can set `intent.opening` to a story that prints after another one, so the
+    marker follows the printed order, not the intent field.
+    """
+    from composition_workbench.plan_recipe import Recipe
+
+    items = [item("a", blocks=3), item("b", blocks=3), item("c", blocks=3)]
+    store = {entry.id: entry for entry in items}
+    intent, _reasons = Recipe().build(items, "test")
+    intent.opening = "b"  # deliberately not the first item
+    edition = resolve(intent, store, FORMATS["a4"], caps_for(FORMATS["a4"]))
+    contents = next(page for page in edition.pages if page.page == "contents")
+    rows = contents.moves[0].params["rows"]
+    assert [row["lead"] for row in rows].count(True) == 1
+    marked = next(row for row in rows if row["lead"])
+    assert marked["title"] == rows[0]["title"]

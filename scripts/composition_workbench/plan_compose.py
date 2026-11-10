@@ -450,7 +450,11 @@ def _contents_pages(
             "deck": _deck(items[item_id]),
             "blocks": len(blocks_of(items[item_id])),
             "pictures": len(_images(items[item_id])),
-            "lead": item_id == intent.opening,
+            # The badge must be true. It marks the story the reader meets first, which is
+            # the edition's first item — not `intent.opening`, which this recipe can set to
+            # a story that prints on a later page (see the two-opening finding in
+            # docs/e2-probe.md). Marking any other row tells the reader something false.
+            "lead": item_id == intent.order[0],
         }
         for item_id in intent.order
     ]

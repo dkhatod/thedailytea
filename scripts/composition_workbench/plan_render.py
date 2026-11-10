@@ -177,7 +177,7 @@ def _contents(
         names = ", ".join(_held_title(row) for row in held)
         codes = ", ".join(sorted({str(row.get("code") or "") for row in held}))
         holds = (
-            f'<p class="pl-held">held for the next edition · {len(held)} '
+            f'<p class="pl-held">not included in this edition · {len(held)} '
             f'{"story" if len(held) == 1 else "stories"} · {names} · {_esc(codes)}</p>'
         )
     return f'{lead}<div class="pl-contents"><ol>{items}</ol></div>{holds}'
@@ -238,7 +238,7 @@ def _rest(rows: list[dict], budget: int) -> str:
     )
     return (
         f'<p class="pl-contents-lead">{_esc(f"the paper stops at {budget} pages · "
-                                            f"{len(rows)} stories held for the next edition")}</p>'
+                                            f"{len(rows)} stories not included in this edition")}</p>'
         f'<div class="pl-briefs"><ol>{cells}</ol></div>'
     )
 
