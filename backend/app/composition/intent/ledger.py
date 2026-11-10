@@ -578,6 +578,70 @@ def _unsupported_findings(ledger: Ledger) -> list[Finding]:
     ]
 
 
+def _rows_by_page(
+    document: Mapping[str, Any], *, page_key: str
+) -> list[tuple[int, Mapping[str, Any]]]:
+    """Every drawn body row with the page it is drawn on, in drawn order.
+
+    The plan numbers its pages `number`; the probe numbers them `id`. The key is passed in by
+    the caller that already knows which artifact it holds, and its absence is an error rather
+    than an empty list: reading the wrong key silently is how `manifest.page_balance` measured
+    nothing on all 84 rows.
+    """
+    rows: list[tuple[int, Mapping[str, Any]]] = []
+    for page in document.get("pages") or ():
+        if page_key not in page:
+            raise KeyError(f"page {page!r} has no {page_key!r}: its blocks cannot be placed")
+        number = int(page[page_key])
+        for region in page.get("regions") or ():
+            rows.extend((number, row) for row in region.get("blocks", {}).get("body") or ())
+        rows.extend((number, row) for row in page.get("blocks") or ())
+    return rows
+
+
+def _compare_source_order(
+    document: Mapping[str, Any], *, page_key: str, scope: str
+) -> list[Finding]:
+    """Source order across a page break: a heading may not print above the divider it follows.
+
+    `long-read` A4 printed block 35, the next story's title, on page 6, while block 24, the
+    cube divider that precedes it in the ledger, waited on page 7. The paginator deferred the
+    picture to the next page and kept filling the page it left, so a reader met the new story's
+    title before the divider that ends the old one. Nothing reported it: `_compare_reading`
+    steps around deferred blocks by design, so the pair was never compared at all.
+
+    A recorded move may push material **later**; it may never pull material earlier. The front
+    page's reader's start is the one place a picture waits behind later blocks by design
+    (`reserved_px` in the deferral record), so a block that prints behind a picture deferred
+    from page 1 is not a reorder. Everything else is, and it names both blocks and both pages.
+    """
+    findings: list[Finding] = []
+    highest: tuple[int, int] | None = None
+    for page, row in _rows_by_page(document, page_key=page_key):
+        if row.get("kind") == "unsupported" or row.get("block") is None:
+            continue
+        block = int(row["block"])
+        if highest is not None and block < highest[0]:
+            waited = row.get("deferred_from_page") or row.get("deferred_from")
+            if not (waited and int(waited) == 1):
+                findings.append(
+                    Finding(
+                        f"{scope}.order-across-pages",
+                        {
+                            "block": block,
+                            "page": page,
+                            "before_block": highest[0],
+                            "before_page": highest[1],
+                            "why": "a block printed after a later-numbered block, which is "
+                            "material pulled earlier than its source position",
+                        },
+                    )
+                )
+        if highest is None or block > highest[0]:
+            highest = (block, page)
+    return findings
+
+
 def _compare_identity(ledger: Ledger, plan: Mapping[str, Any]) -> list[Finding]:
     """A page's running title must be the name of the piece its first body block belongs to.
 
@@ -635,8 +699,10 @@ def reconcile(
         findings.extend(_compare_repeats(ledger, plan))
         findings.extend(_compare_omissions(ledger, plan))
         findings.extend(_compare_identity(ledger, plan))
+        findings.extend(_compare_source_order(plan, page_key="number", scope="ledger"))
     if drawn is not None:
         rows = [row for page in drawn.get("pages") or () for row in page.get("blocks") or ()]
+        findings.extend(_compare_source_order(drawn, page_key="id", scope="ledger.drawn"))
         findings.extend(_compare_reading(ledger, rows, drawn=True))
         findings.extend(_compare_pictures(ledger, rows, drawn=True))
         findings.extend(_compare_drawn_repeats(ledger, drawn))

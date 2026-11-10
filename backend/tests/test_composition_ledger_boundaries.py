@@ -81,10 +81,14 @@ def plan_rows(plan):
 
 
 def drawn_document(ledger, plan):
-    """A DOM snapshot as the probe writes it, with the repeats the ledger expects."""
+    """A DOM snapshot as the probe writes it, with the repeats the ledger expects.
+
+    One page holding every row: `id` is the probe's own page key, and the ledger reads it.
+    """
     return {
         "pages": [
             {
+                "id": 1,
                 "role": plan["pages"][0].get("role"),
                 "blocks": [
                     {

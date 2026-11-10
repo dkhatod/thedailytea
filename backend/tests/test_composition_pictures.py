@@ -105,7 +105,7 @@ def test_a_picture_never_prints_below_its_floor():
     assert fit.pages[1].blocks == (1,)
 
 
-def test_a_picture_that_does_not_fit_defers_and_the_text_takes_the_room():
+def test_a_picture_that_does_not_fit_defers_and_the_page_ends_at_the_gap():
     # Page one is exactly full, so the deferral happens on page two with no front-page
     # reservation in play: the picture is offered the real 100px of room.
     fit = paginate(
@@ -125,8 +125,14 @@ def test_a_picture_that_does_not_fit_defers_and_the_text_takes_the_room():
     assert deferred[0].params["to_page"] == 3
     assert deferred[0].params["needed_px"] == pytest.approx(400.0)
     assert deferred[0].params["room_px"] == pytest.approx(100.0)
-    assert fit.pages[1].blocks == (1, 3), "the text that follows fills the room the picture left"
-    assert fit.pages[2].blocks[0] == 2, "it prints on the page the record names, before its text"
+    assert fit.pages[1].blocks == (1,), "the page ends at the picture, not after it"
+    assert fit.pages[1].reason.code == "break.picture-deferred", (
+        "the text that follows the picture may not fill the room it left: `long-read` p6 "
+        "drew the next story's title above the divider that precedes it"
+    )
+    assert fit.pages[2].blocks == (2, 3, 4), (
+        "it prints on the page the record names, before the text that follows it"
+    )
 
 
 def test_a_picture_shrinks_to_the_room_but_never_below_the_floor():

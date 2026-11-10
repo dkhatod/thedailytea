@@ -402,7 +402,9 @@ def test_a_continuation_page_does_not_print_the_story_title_again():
     plan = surface_plan(build_intent(material(BODY)))
     front = plan["pages"][0]
     assert front["regions"][0]["blocks"]["title"] == "A story", "the front introduces the story"
-    reading = [page for page in plan["pages"] if page.get("role") == "reading" and page.get("regions")]
+    reading = [
+        page for page in plan["pages"] if page.get("role") == "reading" and page.get("regions")
+    ]
     assert reading
     for page in reading:
         blocks = page["regions"][0]["blocks"]

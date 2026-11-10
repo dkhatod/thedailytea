@@ -115,6 +115,19 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
     excluded = {index for row in contract.exclusions for index in range(row.start, row.end)}
     boxes = _page_boxes(page)
     deferred = set(page.deferred_blocks)
+    # The page each deferred picture left the source order on: the first record for that
+    # block, not `page.number - 1`. A picture may defer twice (`with_pictures`: the front's
+    # plate leaves page 1, page 2 has no room for it either, it prints on page 3), and the
+    # reader's start that justified the first hop is the fact the ledger's order check reads.
+    # One author for the move: the pagination record, not a number derived from where it landed.
+    left_on: dict[int, int] = {}
+    for finding in contract.findings:
+        if finding.code != "pagination.picture-deferred":
+            continue
+        block, from_page = finding.params.get("block"), finding.params.get("from_page")
+        if block is None or from_page is None:
+            continue
+        left_on[int(block)] = min(int(from_page), left_on.get(int(block), int(from_page)))
     # The plate is the front page's first printing picture. It is flagged on its own row,
     # not copied into a second field: one row, one drawing path, one declared box.
     plate_block: int | None = None
@@ -138,8 +151,9 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
                         "width_px": None if width is None else round(width, 1),
                         # The lead picture is a flag on the row, not a second drawing path.
                         "plate": index == plate_block,
-                        # It did not fit where it arrived; it prints here instead.
-                        "deferred_from_page": page.number - 1 if index in deferred else None,
+                        # It did not fit where it arrived; it prints here instead, having
+                        # left the source order on the page the record names.
+                        "deferred_from_page": left_on.get(index) if index in deferred else None,
                     }
                 )
             occurrence += 1

@@ -443,6 +443,7 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                         Finding(
                             "pagination.picture-deferred",
                             {
+                                "kind": item.kind,
                                 "block": item.block,
                                 "from_page": page_number,
                                 "to_page": page_number + 1,
@@ -454,10 +455,30 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                                 "free_px": round(max(0.0, room), 1),
                                 "reserved_px": round(reserved, 1),
                                 "floor_px": round(box.picture_floor_px, 1),
+                                "why": "the picture does not print at or above its floor in the "
+                                "room this page has left, so it prints whole on the next page",
                             },
                         )
                     )
-                    continue
+                    if reserved:
+                        # The front page withheld room for the reader's start; the text keeps
+                        # it and the plate waits. This is the recorded move that lets a picture
+                        # print behind blocks that follow it.
+                        continue
+                    # Any other page ends at the gap: the picture leads the next page, and
+                    # nothing that follows it in the source may print behind it (`long-read`
+                    # A4 printed block 35, the next story's title, above block 24, the divider
+                    # that comes first). The room left on this page is not spent.
+                    reason = Reason(
+                        "break",
+                        "break.picture-deferred",
+                        {
+                            "block": item.block,
+                            "needed_px": round(_picture_px(item), 1),
+                            "room_px": round(max(0.0, room_for_picture), 1),
+                        },
+                    )
+                    break
                 if placed.defers:
                     # An empty page cannot be given less room by moving the picture on: it
                     # would loop. Place it at the ceiling and say the page is overspent.
