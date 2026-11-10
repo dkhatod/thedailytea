@@ -13,7 +13,14 @@
  * settings card uses to lock it. A plugin that declares no read-only field
  * falls back to a plain slug over the whole input.
  */
-import { anilistUserFromInput, cityFromInput, cityName, citySlug } from '../paper/sources';
+import {
+	anilistUserFromInput,
+	cityFromInput,
+	cityName,
+	citySlug,
+	youtubeFromInput,
+	youtubeName
+} from '../paper/sources';
 import { identityField, type JsonSchema } from './schemaForm';
 
 export interface SetupInput {
@@ -84,6 +91,24 @@ const INPUTS: Record<string, Omit<SetupInput, 'field'>> = {
 			unsupported_source:
 				'That AniList profile could not be read. Check that it is public on AniList, then try again.',
 			source_not_found: 'There is no AniList user with that name. Check the spelling.'
+		}
+	},
+	youtube: {
+		label: 'YouTube channel, playlist or video',
+		placeholder: 'https://www.youtube.com/@name — or a playlist or video link',
+		help:
+			'Paste a link to the channel or playlist. A video link follows the channel that posted it. ' +
+			'An API key is optional: once the source is added, put it in its Settings for video length, comments, tags and more.',
+		parse: (value) => {
+			const parsed = youtubeFromInput(value);
+			return 'error' in parsed ? { error: parsed.error } : { value: parsed.url };
+		},
+		name: (value) => youtubeName(value),
+		messages: {
+			unsupported_source:
+				'YouTube did not answer for that link. Check it, or try again in a while: YouTube’s public feed is sometimes down for hours.',
+			source_not_found: 'YouTube says that channel, playlist or video does not exist or is private.',
+			source_unreachable: 'YouTube did not answer. Try again in a while.'
 		}
 	}
 };

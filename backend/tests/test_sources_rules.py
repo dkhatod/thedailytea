@@ -112,6 +112,13 @@ def test_identity_config_keeps_only_the_username_for_anilist() -> None:
     )
 
 
+def test_identity_config_keeps_only_the_address_for_youtube() -> None:
+    """A YouTube source is its channel or playlist address; the video count and
+    the API key are settings and a secret, never identity (ADR-0046)."""
+    config = {"url": "https://www.youtube.com/@mkbhd", "limit": 50}
+    assert identity_config("youtube", config) == {"url": "https://www.youtube.com/@mkbhd"}
+
+
 def test_identity_config_refuses_a_plugin_with_no_rule() -> None:
     import pytest
 

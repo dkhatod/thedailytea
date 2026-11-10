@@ -76,6 +76,13 @@ Plugins import the SDK, never each other, so code two plugins need lives here
   items; each part is a setting. Adult titles
   are never printed; a private profile fails as `auth_required`
   (docs/adr/0045).
+- `youtube` — one YouTube channel or playlist (a video link follows its
+  channel), one `video` item per video with everything YouTube says about it
+  under `payload.video`. The public feed needs no setup; an optional
+  `api_key` (a write-only secret) reads the YouTube Data API for length,
+  comments, tags, category, live status, captions and channel stats. A feed
+  404 is `unreachable` (YouTube's feed has on-and-off outages); a refused key
+  is `auth_required`; a spent quota falls back to the feed (docs/adr/0046).
 
 ## 3. Items
 
@@ -165,7 +172,12 @@ removes the source and the request is refused with a typed reason — the same
 guarantee as adding a feed. A **configured plugin's first fetch may hold
 nothing**: an events listing on a quiet day is a normal answer, so an empty
 result keeps the source (a feed that holds no print-ready article is still
-refused).
+refused). Nor is **a site that did not answer** a wrong link: a configured
+plugin source whose first fetch fails as `unreachable`, `timeout` or
+`rate_limited` is kept, unchecked and marked failing, and fetched again later
+(ADR-0046: YouTube's feed has outages of hours, and its API key can only be
+set on a source that exists). Feeds and Substacks stay strict: there an
+unreachable host is most often a mistyped one.
 
 Read-only identity fields (an all_events city slug) can only be set there: the
 settings card shows them read-only, so creating the source is the only place
@@ -174,6 +186,8 @@ they can be set. The setup card takes the identity from the schema's first
 `all_events` is the first configured plugin: one source per city, rendered
 through `ctx.render` (ADR-0036). `anilist` is the second: one source per
 AniList username, stored lowercase (AniList names are case-insensitive).
+`youtube` is the third: one source per channel or playlist address, in one
+canonical form the setup card writes from any YouTube link.
 
 The catalog the client builds that form from is `GET /v1/plugins`: every loaded
 plugin with its name, version, config schema and `timeout_s`.

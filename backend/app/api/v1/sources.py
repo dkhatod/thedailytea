@@ -213,6 +213,7 @@ async def _followed(
     *,
     verify: bool,
     allow_empty: bool = False,
+    keep_when_down: bool = False,
 ) -> AddSourceResponse:
     """Commit a follow, check it with a first fetch when asked, and answer.
 
@@ -223,6 +224,9 @@ async def _followed(
     `allow_empty` is for a configured plugin source: its first fetch may
     legitimately hold nothing (an events listing on a quiet day), so "no items"
     is not a refusal. A feed that holds no print-ready article still is.
+
+    `keep_when_down` is for the same sources: a first fetch the site did not
+    answer keeps the source, unchecked, to be tried again (ADR-0046).
     """
     await session.commit()
     checked = False
@@ -232,6 +236,7 @@ async def _followed(
             user_id=user.id,
             source_id=result.source_id,
             allow_empty=allow_empty,
+            keep_when_down=keep_when_down,
         )
     return AddSourceResponse(
         source_id=result.source_id,
@@ -294,7 +299,9 @@ day in a city), so an empty result is not a refusal.
         alias=body.alias,
         name=body.name,
     )
-    return await _followed(session, user, result, verify=body.verify, allow_empty=True)
+    return await _followed(
+        session, user, result, verify=body.verify, allow_empty=True, keep_when_down=True
+    )
 
 
 @router.get("/sources/{source_id}/settings", response_model=SourceSettingsOut)

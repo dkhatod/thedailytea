@@ -35,7 +35,8 @@ export interface SourceGroup {
  */
 export const PLUGIN_GROUPS: Record<string, { key: string; label: string }> = {
 	all_events: { key: 'events', label: 'Local events' },
-	anilist: { key: 'anime', label: 'Anime & manga' }
+	anilist: { key: 'anime', label: 'Anime & manga' },
+	youtube: { key: 'video', label: 'Video' }
 };
 
 /** The container a source belongs to. Substack is a tag; the rest is its plugin. */
@@ -54,7 +55,7 @@ export function groupOf(source: Source): { key: string; label: string } {
  * containers, any other plugin, then plain feeds. An empty container is left out.
  */
 export function groupSources(sources: Source[]): SourceGroup[] {
-	const order = ['substack', 'events', 'anime'];
+	const order = ['substack', 'events', 'anime', 'video'];
 	const groups = new Map<string, SourceGroup>();
 	for (const source of sources) {
 		const { key, label } = groupOf(source);
@@ -136,6 +137,7 @@ export function looksLikeFeedAddress(pathAndQuery: string): boolean {
 export type Detected =
 	| { kind: 'allevents'; city: string }
 	| { kind: 'anilist'; username: string }
+	| { kind: 'youtube'; url: string }
 	| { kind: SourceKind }
 	| { error: string };
 
@@ -144,7 +146,8 @@ export type Detected =
  * fetches (ADR-0009), so a link is never opened here. A handle or a
  * `*.substack.com` address is a Substack. An `allevents.in/<city>` link is an
  * AllEvents source, and the city is read from the path. An
- * `anilist.co/user/<name>` link is an AniList source. Any other link is
+ * `anilist.co/user/<name>` link is an AniList source. A YouTube channel,
+ * playlist or video link is a YouTube source (ADR-0046). Any other link is
  * taken as a feed and shows a failing status if it is not one. A platform
  * with no plugin is named.
  */
@@ -170,6 +173,12 @@ export function detectSource(typed: string): Detected {
 		return 'error' in anilist
 			? { error: anilist.error }
 			: { kind: 'anilist', username: anilist.username };
+	}
+	// Before the unsupported list, which still names YouTube for the feed and
+	// Substack adds: a YouTube link goes to the YouTube plugin.
+	const youtube = parseYoutubeLink(value);
+	if (youtube !== null) {
+		return 'error' in youtube ? { error: youtube.error } : { kind: 'youtube', url: youtube.url };
 	}
 	if (
 		onList(host, UNSUPPORTED_HOSTS) &&
@@ -279,6 +288,95 @@ function cityOfPath(path: string): { city: string } | { error: string } {
 	return { city };
 }
 
+const YOUTUBE_HOST = /^(?:(?:www|m|music)\.)?youtube\.com$/i;
+const YOUTU_BE = /^(?:www\.)?youtu\.be$/i;
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const CHANNEL_ID = /^UC[A-Za-z0-9_-]{22}$/;
+const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
+const YOUTUBE_NAME = /^[^/?#\s]{1,100}$/;
+const SITE = 'https://www.youtube.com';
+const YOUTUBE_HELP = 'Paste a YouTube channel, playlist or video link, like https://www.youtube.com/@name.';
+
+/**
+ * One YouTube parse for every caller: any link a reader might paste, as the
+ * one canonical address the `youtube` plugin stores (its schema's pattern).
+ * `null` when the value is not a YouTube address at all; a typed reason when
+ * it is one but names nothing to follow.
+ *
+ * - channels: `/@handle` (lowercased: handles are case-insensitive),
+ *   `/channel/UC…`, `/c/name`, `/user/name`, and the channel's `videos.xml`;
+ * - playlists: `/playlist?list=…` and the playlist's `videos.xml`;
+ * - a video (`/watch?v=`, `youtu.be/`, `/shorts/`, `/live/`, `/embed/`):
+ *   kept as the video's address; the plugin follows the channel that posted it.
+ */
+export function parseYoutubeLink(value: string): { url: string } | { error: string } | null {
+	const trimmed = value.trim().replace(/^\/\//, 'https://');
+	const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+	let url: URL;
+	try {
+		url = new URL(withScheme);
+	} catch {
+		return null;
+	}
+	const host = url.hostname;
+	if (YOUTU_BE.test(host)) {
+		const id = url.pathname.split('/').filter(Boolean)[0] ?? '';
+		return VIDEO_ID.test(id) ? { url: `${SITE}/watch?v=${id}` } : { error: YOUTUBE_HELP };
+	}
+	if (!YOUTUBE_HOST.test(host)) return null;
+	const segments = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+	const [first = '', second = ''] = segments;
+	const params = url.searchParams;
+	if (first.startsWith('@') && YOUTUBE_NAME.test(first.slice(1))) {
+		return { url: `${SITE}/${first.toLowerCase()}` };
+	}
+	if (first === 'channel' && CHANNEL_ID.test(second)) return { url: `${SITE}/channel/${second}` };
+	if ((first === 'c' || first === 'user') && YOUTUBE_NAME.test(second)) {
+		return { url: `${SITE}/${first}/${second}` };
+	}
+	if (first === 'playlist' && PLAYLIST_ID.test(params.get('list') ?? '')) {
+		return { url: `${SITE}/playlist?list=${params.get('list')}` };
+	}
+	if (first === 'watch' && VIDEO_ID.test(params.get('v') ?? '')) {
+		return { url: `${SITE}/watch?v=${params.get('v')}` };
+	}
+	if (['shorts', 'live', 'embed'].includes(first) && VIDEO_ID.test(second)) {
+		return { url: `${SITE}/watch?v=${second}` };
+	}
+	if (first === 'feeds' && second === 'videos.xml') {
+		const channel = params.get('channel_id') ?? '';
+		const playlist = params.get('playlist_id') ?? '';
+		const user = params.get('user') ?? '';
+		if (CHANNEL_ID.test(channel)) return { url: `${SITE}/channel/${channel}` };
+		if (PLAYLIST_ID.test(playlist)) return { url: `${SITE}/playlist?list=${playlist}` };
+		if (YOUTUBE_NAME.test(user)) return { url: `${SITE}/user/${user}` };
+	}
+	return { error: YOUTUBE_HELP };
+}
+
+/**
+ * The YouTube setup card's input: any link `parseYoutubeLink` reads, or a bare
+ * `@handle`. A link to another site is refused, never turned into a channel.
+ */
+export function youtubeFromInput(value: string): { url: string } | { error: string } {
+	const trimmed = value.trim();
+	if (!trimmed) return { error: 'Paste a YouTube channel, playlist or video link.' };
+	if (/^@[^/?#\s]{1,100}$/.test(trimmed)) return { url: `${SITE}/${trimmed.toLowerCase()}` };
+	const parsed = parseYoutubeLink(trimmed);
+	if (parsed !== null) return parsed;
+	return { error: 'That link is not a YouTube channel, playlist or video.' };
+}
+
+/** A new YouTube source's name, from its address: `@mkbhd`, a name, or a kind. */
+export function youtubeName(url: string): string {
+	const path = url.replace(SITE, '');
+	if (path.startsWith('/@')) return path.slice(1);
+	const named = /^\/(?:c|user)\/(.+)$/.exec(path);
+	if (named) return named[1];
+	if (path.startsWith('/playlist')) return 'YouTube playlist';
+	return 'YouTube channel';
+}
+
 /** An AniList username as the plugin stores it (`config.schema.json`). */
 const ANILIST_NAME = /^[a-z0-9_-]{1,20}$/;
 const ANILIST_HOST = /^(?:www\.)?anilist\.co$/i;
@@ -361,6 +459,23 @@ const PLUGIN_ERRORS: Record<string, Record<string, { text: string; retries: bool
 			retries: false
 		},
 		not_found: { text: 'There is no AniList user with that name.', retries: false }
+	},
+	// The API key is the only thing a YouTube source can have refused (ADR-0046).
+	youtube: {
+		// The public feed has outages of hours (ADR-0046); the source is kept
+		// and retried, and a key in Settings reads the API instead.
+		unreachable: {
+			text: 'YouTube’s public feed is down right now. An API key in Settings avoids it.',
+			retries: true
+		},
+		auth_required: {
+			text: 'Google refused the YouTube API key. Replace it in Settings, or clear it to use the public feed.',
+			retries: false
+		},
+		not_found: {
+			text: 'YouTube says this channel, playlist or video is missing or private.',
+			retries: false
+		}
 	}
 };
 

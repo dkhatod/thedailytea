@@ -75,6 +75,36 @@ describe('the AllEvents setup card, from its own schema', () => {
 		expect(html).not.toContain('name="field.token"');
 	});
 
+	it('offers no secret, even when the plugin declares one', () => {
+		// The YouTube schema has an `api_key` secret. Creation drops secrets
+		// (`configFromForm`), so a key typed on this card was silently lost;
+		// the card must not ask for one (it is set in Settings afterwards).
+		const youtube = JSON.parse(
+			readFileSync(
+				new URL('../../../../plugins/youtube/config.schema.json', import.meta.url),
+				'utf8'
+			)
+		) as Record<string, unknown>;
+		const html = render(SourceSetupCard, {
+			props: {
+				plugin: {
+					id: 'youtube',
+					name: 'YouTube',
+					version: '1.0.0',
+					config_schema: youtube as unknown as PluginOut['config_schema'],
+					timeout_s: 60
+				},
+				link: '',
+				result: null,
+				action: '?/setupSource',
+				closeHref: '/sources'
+			}
+		}).body;
+		expect(html).toContain('name="field.limit"');
+		expect(html).not.toContain('api_key');
+		expect(html).not.toContain('YouTube Data API key');
+	});
+
 	it('posts the identity through one control the server can parse', () => {
 		// The action parses `identity` from the plugin's registered input, so the
 		// value the user pastes is all the client contributes.
