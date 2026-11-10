@@ -76,6 +76,16 @@ reading in one sentence and proceed. If new facts change the plan, realign. In
 a non-interactive run, record the options and choose the most reversible one.
 No implicit state machines.
 
+## Where a document lives
+
+`docs/` is the product's documentation and it ships to everyone: architecture, ADRs, API, data model,
+tests, the studies that record what the engine does. Write there when the document is true for anyone who
+reads the repo.
+
+Planning, PR notes, handoffs, briefs, and anything about how I run the agents are **not** product
+documentation. They live in `harness-local/agent-workflow/`, which is untracked. If a planning note seems
+to matter to everyone, promote the fact into `docs/` in the product's voice — do not move the note.
+
 ## Configurability and transparency
 Expose a choice as a setting only when it changes a perceivable outcome, has a
 good default, and can be explained in one sentence. Keep other choices internal
@@ -106,6 +116,12 @@ Quality is part of acceptance. These are structural rules, not taste:
 4. **Do not write it twice.** Search for the concept before you implement it.
    Reuse or widen the existing function. Two copies of one rule is a defect even
    while both pass tests, because the next change will fix only one of them.
+   **Debloating is part of a refactor, not a later pass.** When you move or split
+   code, collapse the duplicates the move exposes: extract one helper, give it the
+   narrowest signature that serves every caller, and point them all at it. A helper
+   that exists once and is used three times is the desired shape; three near-copies
+   that agree today is the defect. Tests unchanged is the proof that the collapse
+   was a move and not a rewrite.
 5. **Keep interfaces narrow and typed.** Reuse existing code and platform
    features. No speculative abstraction, no global mutable state, no new
    dependency without a reason the owner agreed to.
