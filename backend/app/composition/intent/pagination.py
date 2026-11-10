@@ -182,26 +182,22 @@ def _lines_of(item: Item, box: PageBox) -> int:
     return item.lines or max(1, round(item.height / box.line_px))
 
 
-def is_stub(kind: str, text: str | None) -> bool:
-    """A disclosure, a credit, or a numeral: lines without a start. One home for the rule."""
+def stub_kind(kind: str, text: str | None) -> str:
+    """Which stub this block is — "disclosure", "label" — or "" when it gives a reader a start.
+    One home for the rule: `is_stub` asks this, the front page's reserve asks this, and the
+    record that names a stolen start writes the answer.
+    """
     body = (text or "").strip()
     if kind not in ("paragraph", "heading") or len(body) > STUB_MAX_CHARS:
-        return False
-    return bool(STUB_PATTERN.search(body)) or len(body.split()) <= 3
-
-
-def _is_stub(item: Item, text: str | None) -> tuple[bool, str]:
-    """Is this block a stub that should not count as the reader's start?"""
-    body = (text or "").strip()
-    if item.kind not in ("paragraph", "heading"):
-        return False, ""
-    if len(body) > STUB_MAX_CHARS:
-        return False, ""
+        return ""
     if STUB_PATTERN.search(body):
-        return True, "disclosure"
-    if len(body.split()) <= 3:
-        return True, "label"
-    return False, ""
+        return "disclosure"
+    return "label" if len(body.split()) <= 3 else ""
+
+
+def is_stub(kind: str, text: str | None) -> bool:
+    """A disclosure, a credit, or a numeral: lines without a start."""
+    return bool(stub_kind(kind, text))
 
 
 def _text_lines(blocks: Sequence[int], items: Mapping[int, Item], box: PageBox) -> int:
@@ -228,7 +224,7 @@ def front_start_cost(rest: Sequence[Item], box: PageBox) -> float:
         cost += row.height
         # A block whose text was not recorded cannot be *shown* to be a stub, so it is not
         # assumed to be one: the reserve errs towards the reader's start.
-        if row.text is None or not _is_stub(row, row.text)[0]:
+        if row.text is None or not stub_kind(row.kind, row.text):
             return cost
     return cost
 
@@ -243,6 +239,13 @@ def _owner_kind(owner: Mapping[int, Any], block: int) -> str:
     return str(getattr(row, "kind", ""))
 
 
+def _thin(page: Fitted, kinds: set[str], share: float, why: str) -> Finding:
+    """A thin page that cannot fold keeps its sheet, and its record carries its own numbers."""
+    counted = {"blocks": list(page.blocks), "kinds": sorted(kinds), "px": round(page.used_px, 1)}
+    stated = {"page": page.number, "share": round(share, 3), "why": why}
+    return Finding("page.thin", {**counted, **stated})
+
+
 def earn_pages(
     fit: PageFit,
     *,
@@ -253,65 +256,62 @@ def earn_pages(
     """A boundary does not automatically earn a sheet.
 
     Each page whose content is thinner than `MIN_PAGE_SHARE` of its capacity is folded into the
-    page before it when it fits and belongs to the same piece of material (`page.folded`). If it
-    cannot fold and its material is furniture by kind, the page is dropped and its blocks are
-    held (`segment.held`), which the caller records as an exclusion. A thin page that is story
-    content keeps its sheet and says it is thin (`page.thin`). No page is ever silently dropped.
+    page before it when it fits (`page.folded`). The edition's **last** page folds whatever piece
+    it belongs to: the paper is ending, so no break a reader is using moves. A page mid-story
+    keeps its sheet. A thin page that cannot fold keeps its sheet too and says so with its
+    numbers (`page.thin`); furniture with no page of its own kind to join is held
+    (`segment.held`), which the caller records as an exclusion. A page that prints nothing is not
+    a page (`page.empty`). No page is ever silently dropped.
     """
     findings: list[Finding] = list(fit.findings)
-    pages: list[Fitted] = list(fit.pages)
+    # A page with no block prints nothing: a folio with no paper under it (Q29). It goes, and it
+    # says so, because the folio counts what printed.
+    findings.extend(
+        Finding("page.empty", {"page": page.number, "why": "no block, so it prints nothing"})
+        for page in fit.pages
+        if not page.blocks
+    )
+    pages: list[Fitted] = [page for page in fit.pages if page.blocks]
     if not pages:
-        return fit
+        return PageFit((), tuple(findings))
     rebuilt: list[Fitted] = [pages[0]]
-    # Which page each old number became. A fold removes a page and a held segment removes one, so
-    # a record written before the fold would otherwise name a page that no longer exists:
-    # `image-heavy` phone recorded a continuation 16 -> 17 that prints on 18 -> 19, and the plan
-    # could not find the paragraph on either page it named. One map, applied to every finding that
-    # names a page, so a record and the artifact speak the same numbers.
-    renumber: dict[int, int] = {pages[0].number: 1}
-    for page in pages[1:]:
+    for index, page in enumerate(pages[1:], start=2):
         capacity = box.capacity(page.number)
         share = page.used_px / capacity if capacity else 1.0
         if share >= MIN_PAGE_SHARE:
             rebuilt.append(page)
-            renumber[page.number] = len(rebuilt)
             continue
         previous = rebuilt[-1]
-        merged = previous.blocks + page.blocks
-        merged_height = previous.used_px + page.used_px
         kinds = {_owner_kind(owner, block) for block in page.blocks}
-        previous_kind = _owner_kind(owner, previous.blocks[0])
+        kind = _owner_kind(owner, previous.blocks[0])
         # A fold may not make one page straddle two pieces of material: that is worse than a
-        # thin page. Same kind only (furniture may join its own kind, never the story).
-        foldable = kinds == {previous_kind} or (
-            kinds <= kinds_that_may_be_held and previous_kind in kinds
-        )
-        if not foldable:
-            # It cannot fold without straddling two pieces of material. It keeps its sheet and
-            # says it is thin: a page is never silently dropped, so the accounting stays whole.
+        # thin page. Same kind only (furniture may join its own kind, never the story) — except
+        # on the last page, where nothing follows it and no break a reader is using can move.
+        same_piece = kinds == {kind} or (kinds <= kinds_that_may_be_held and kind in kinds)
+        last = index == len(pages)
+        if not same_piece and not last:
+            # It cannot fold without straddling two pieces: the sheet stays, and it says why.
+            findings.append(_thin(page, kinds, share, "not foldable without straddling"))
+            rebuilt.append(page)
+            continue
+        if previous.used_px + page.used_px <= box.capacity(previous.number):
+            # The page folds into the one before it: its number becomes that page's.
             findings.append(
                 Finding(
-                    "page.thin",
+                    "page.folded",
                     {
                         "page": page.number,
+                        "into": previous.number,
                         "blocks": list(page.blocks),
-                        "kinds": sorted(kinds),
                         "px": round(page.used_px, 1),
                         "share": round(share, 3),
-                        "why": "thinner than the minimum share and not foldable without straddling",
                     },
                 )
             )
-            rebuilt.append(page)
-            renumber[page.number] = len(rebuilt)
-            continue
-        if merged_height <= box.capacity(previous.number):
-            # The page folds into the one before it: its number becomes that page's.
-            renumber[page.number] = len(rebuilt)
-            rebuilt[-1] = Fitted(
-                number=previous.number,
-                blocks=merged,
-                used_px=merged_height,
+            rebuilt[-1] = replace(
+                previous,
+                blocks=previous.blocks + page.blocks,
+                used_px=previous.used_px + page.used_px,
                 overflow_px=0.0,
                 reason=Reason(
                     "break",
@@ -326,20 +326,8 @@ def earn_pages(
                 pictures=previous.pictures + page.pictures,
                 repeats=previous.repeats + page.repeats,
             )
-            findings.append(
-                Finding(
-                    "page.folded",
-                    {
-                        "page": page.number,
-                        "into": previous.number,
-                        "blocks": list(page.blocks),
-                        "px": round(page.used_px, 1),
-                        "share": round(share, 3),
-                    },
-                )
-            )
             continue
-        if kinds <= kinds_that_may_be_held:
+        if same_piece and kinds <= kinds_that_may_be_held:
             findings.append(
                 Finding(
                     "segment.held",
@@ -354,8 +342,14 @@ def earn_pages(
                 )
             )
             continue
+        # It would fold and the page before it has no room: the sheet stays and says so.
+        findings.append(_thin(page, kinds, share, "it does not fit into the page before it"))
         rebuilt.append(page)
-        renumber[page.number] = len(rebuilt)
+    # A page's new number is its place in the rebuilt set; a removed page keeps the number its
+    # record names. One map, applied to every finding that names a page, so a record and the
+    # artifact speak the same numbers: `image-heavy` phone once recorded a continuation 16 -> 17
+    # that printed on 18 -> 19, and the plan could not find the paragraph on either page.
+    renumber: dict[int, int] = {page.number: index + 1 for index, page in enumerate(rebuilt)}
     # Renumber after folding or holding.
     numbered = [
         Fitted(
@@ -376,7 +370,7 @@ def earn_pages(
 #: The records whose `page` names a page that no longer exists: a fold or a hold removed it. Their
 #: `page` keeps the number it had — that is what it is a record of — and `into` says where the
 #: material went. Renaming `page` would make the record claim a page prints what it does not hold.
-REMOVED_PAGE_CODES: Final[frozenset[str]] = frozenset({"page.folded", "segment.held"})
+REMOVED_PAGE_CODES: Final[frozenset[str]] = frozenset({"page.folded", "page.empty", "segment.held"})
 
 #: The records whose two pages are the two pages their block prints on. They are resolved against
 #: the finished artifact (`relocated`), not shifted with a page: a boundary split can move one half
@@ -867,16 +861,16 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
             {
                 "block": block,
                 "chars": len(str(by_block[block].text or "")),
-                "why": _is_stub(by_block[block], by_block[block].text)[1],
+                "why": stub_kind(by_block[block].kind, by_block[block].text),
             }
             for block in pages[0].blocks
-            if _is_stub(by_block[block], by_block[block].text)[0]
+            if stub_kind(by_block[block].kind, by_block[block].text)
         ]
         readable = sum(
             _lines_of(by_block[block], box)
             for block in pages[0].blocks
             if by_block[block].kind != "image"
-            and not _is_stub(by_block[block], by_block[block].text)[0]
+            and not stub_kind(by_block[block].kind, by_block[block].text)
         )
         if readable < MIN_FRONT_LINES and (stubs or front_lines < MIN_FRONT_LINES):
             findings.append(
