@@ -413,12 +413,20 @@ def main() -> int:
     # The gate page is written from the records, or not at all. A hand-authored page beside a
     # measurement is how a caption came to say 1123px next to a capture that measured 1502px.
     bad = refused([row for record in manifest["records"] for row in record["captures"]])
-    if bad:
+    refused_records = [row for row in manifest["stale"] if row["status"] != "not-captured"]
+    if bad or refused_records:
+        # No gate page at all: a page that shows a record it cannot vouch for is worse than no
+        # page, because a reader believes a caption.
         (OUT / "gate.html").unlink(missing_ok=True)
         for row in bad:
             print(
                 f"  capture refused: page {row['page']} is {row['status']} "
                 f"({row['details'].get('why', 'no reason recorded')})",
+                file=sys.stderr,
+            )
+        for row in refused_records:
+            print(
+                f"  record refused: {row['snapshot']} {row['shape']} is {row['status']}",
                 file=sys.stderr,
             )
     else:
