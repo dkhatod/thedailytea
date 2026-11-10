@@ -18,6 +18,7 @@ import hashlib
 import json
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from app.composition.intent import (
     BlockRange,
@@ -524,7 +525,7 @@ def continued_plan():
     return contract, surface_plan(contract)
 
 
-def drawn_pieces(plan):
+def drawn_pieces(plan) -> dict[str, list[dict[str, Any]]]:
     """The drawn rows as the renderer would draw them: each piece carries its half of the text."""
     pages = []
     for page in plan["pages"]:
@@ -576,7 +577,7 @@ def test_a_two_page_block_without_a_record_is_refused():
     drawn = drawn_pieces(plan)
     for page in drawn["pages"]:
         for row in page["blocks"]:
-            row.pop("part", None)
+            row["part"] = None
     findings = [f.code for f in reconcile(ledger, drawn=drawn)]
     assert "ledger.drawn.duplicated" in findings
     assert "ledger.drawn.count" in findings
