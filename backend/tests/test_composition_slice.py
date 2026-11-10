@@ -36,12 +36,12 @@ def test_the_fixture_is_tracked_and_invented():
 
 def test_the_fixture_slice_reconciles_on_both_shapes():
     material = fixture()
-    contract = build_intent(material)
-    ledger = emission_ledger(contract)
-
-    assert check_contract(contract, material) == []
     for shape in ("a4", "phone"):
-        findings = reconcile(ledger, plan=surface_plan(contract, shape=shape))
+        # The ledger is per shape: a display repeat prints only where the page made room for
+        # it, so the format decides whether the repeat is used at all.
+        contract = build_intent(material, shape=shape)
+        assert check_contract(contract, material) == []
+        findings = reconcile(emission_ledger(contract), plan=surface_plan(contract, shape=shape))
         assert findings == [], f"{shape}: {[finding.code for finding in findings]}"
 
 

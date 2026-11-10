@@ -26,6 +26,7 @@ content boxes, therefore different breaks, and the same source.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Final
 
@@ -122,6 +123,25 @@ class PageBox:
         furniture = self.furniture_front if page_number == 1 else self.furniture_reading
         return max(1.0, self.content_h - furniture)
 
+    def display_px(self, kind: str, chars: int) -> float:
+        """What a display repeat costs the page it prints on, before anything is measured.
+
+        A repeat is not furniture: it is a block, and the paginator places it. This is the
+        bootstrap estimate for the first pass, from the repeat's own type step (a pull quote
+        prints at 1.3rem with `line-height: 1.3`, so its line is about the body line; a
+        number-with-clause prints a 3.2rem figure over a 0.82rem clause). The measured height
+        replaces it on the next pass (`device_heights`), because a browser's line breaking is
+        not an estimate. The rendered page is the check on both.
+        """
+        if kind == "pull_quote":
+            per_line = max(1.0, self.content_w / (self.font_px * 1.3 * 0.5))
+            lines = max(1, math.ceil(chars / per_line))
+            return 2 * self.para_gap + lines * self.line_px + self.line_px * 0.6 + self.para_gap
+        if kind == "figure":
+            clause = max(1, math.ceil(chars / self.chars_per_line))
+            return 2 * self.para_gap + 2 * self.font_px + clause * self.font_px * 1.45
+        raise ValueError(f"no display rule for {kind!r}")
+
     @property
     def picture_floor_px(self) -> float:
         """The smallest height a picture may be reduced to and still be a picture."""
@@ -198,17 +218,21 @@ A4: Final[PageBox] = PageBox(
     font_px=18,
     line_h=1.5,
     para_gap=14,
-    # Chrome only, measured on the rendered page at 1440: page-head 29 + kicker 16 + head 118 +
-    # deck 51 + byline 17 = 231. The plate and the notes are blocks and are counted in the page's
-    # measured use, so reserving for them here double-counts and left the front at 44% of its box.
-    furniture_front=231,
-    furniture_reading=110,
+    # Chrome only: what the page prints around its blocks, which the source's own words decide
+    # (kicker + head + deck + byline on a front; kicker + head on a continuation). The plate and
+    # the notes are blocks and are counted in the page's measured use, so reserving for them here
+    # double-counts. Measured on the rendered pages at 1440 on 2026-11-10: front 303.4 (image-
+    # heavy, whose head takes three lines and whose deck prints), continuation 51.5. This is an
+    # authored number, not a fed-back one: `report.furniture_findings` compares the render with
+    # it and fails when they disagree, and a human changes the constant and records the date.
+    furniture_front=303.4,
+    furniture_reading=51.5,
     # Calibrated from the rendered page: the first paginated render was 32px over the box
     # on both formats, which is the folio plus its rule plus the running head's descenders.
     folio_h=73.5,
 )
 
-# The phone is a viewport, not paper: 390 x 844 CSS px, 16px sides, 44px running head.
+# The phone is a viewport, not paper: 390 x 844 CSS px, 16px sides, 52px running head.
 PHONE: Final[PageBox] = PageBox(
     format="phone",
     page_w=390,
@@ -216,18 +240,22 @@ PHONE: Final[PageBox] = PageBox(
     margin_x=16,
     margin_top=12,
     margin_bottom=12,
-    header_h=44,
+    # Measured on the rendered phone page, after the running head stopped wrapping: the head
+    # box is 29.4px (22.8 of type + 5.6 padding + the 1px rule — the same type sizes as A4,
+    # so the same height) and the folio costs 75.9px (25.6 margin + 25.3 box + the 1px rule),
+    # not 44 and 61. The 23.1px difference was the overflow on every phone page, every pass.
+    header_h=29.4,
     text_w=358,
     font_px=17,
     line_h=1.5,
     para_gap=13,
-    # The phone page's own head and folio are taller than the A4 equivalent, measured:
-    # without this the page renders 23px over its box on every page, with or without
-    # a device.
-    # Phone chrome is taller (the head wraps further) but the same rule: chrome only.
-    furniture_front=300,
-    furniture_reading=173,
-    folio_h=61,
+    # Chrome only, measured on the rendered phone pages at 390 on 2026-11-10: front 221.4,
+    # continuation 64.6. The 23.1px that used to make every phone page over its box was the
+    # page head wrapping to three lines (75px against the 44px the box assumed), not the text;
+    # that is fixed in the stylesheet, so this reserve is the source's words alone.
+    furniture_front=221.4,
+    furniture_reading=64.6,
+    folio_h=75.9,
 )
 
 BOXES: Final[dict[str, PageBox]] = {"a4": A4, "phone": PHONE}

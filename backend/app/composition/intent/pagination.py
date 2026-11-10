@@ -77,6 +77,9 @@ class Item:
     # shape is known: the box then comes from the last measured height, and says so.
     picture_px: float | None = None
     aspect: float | None = None
+    # A display repeat ("pull_quote", "figure") is a block the page must hold, not furniture.
+    # It carries the source block it repeats and costs its own height.
+    device: str | None = None
 
 
 def _picture_px(item: Item) -> float:
@@ -100,6 +103,11 @@ class Fitted:
     reason: Reason
     shrunk: tuple[tuple[int, float, float], ...] = ()
     pictures: tuple[tuple[int, float, float], ...] = ()
+    # The display repeats this page carries, with the height each costs it. They are not in
+    # `blocks`: a repeat has no source occurrence of its own, and the ledger counts blocks
+    # once. The height travels with the name so a page re-measured after a split still knows
+    # what it spends on the repeat.
+    repeats: tuple[tuple[str, float], ...] = ()
 
     @property
     def fits(self) -> bool:
@@ -117,6 +125,7 @@ class Fitted:
             "pictures": [
                 [block, round(height, 1), round(width, 1)] for block, height, width in self.pictures
             ],
+            "repeats": [[name, round(height, 1)] for name, height in self.repeats],
         }
 
 
@@ -254,6 +263,7 @@ def earn_pages(
                 ),
                 shrunk=previous.shrunk + page.shrunk,
                 pictures=previous.pictures + page.pictures,
+                repeats=previous.repeats + page.repeats,
             )
             findings.append(
                 Finding(
@@ -294,6 +304,7 @@ def earn_pages(
             reason=page.reason,
             shrunk=page.shrunk,
             pictures=page.pictures,
+            repeats=page.repeats,
         )
         for index, page in enumerate(rebuilt)
     ]
@@ -330,6 +341,7 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
         capacity = box.capacity(page_number)
         blocks: list[int] = []
         pictures: list[tuple[int, float, float]] = []
+        repeats: list[tuple[str, float]] = []
         used = 0.0
         shrunk: list[tuple[int, float, float]] = []
         reason: Reason | None = None
@@ -419,6 +431,31 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                             },
                         )
                     )
+
+            if item.kind == "device":
+                # A repeat prints with its block or not at all: it may never open a page (a
+                # sentence repeated from the previous sheet) and it may never push the page
+                # over its box. Withheld is a recorded outcome; overflowing is not.
+                if height > room or not blocks:
+                    findings.append(
+                        Finding(
+                            "device.withheld-for-space",
+                            {
+                                "device": item.device,
+                                "page": page_number,
+                                "block": item.block,
+                                "needed_px": round(height, 1),
+                                "room_px": round(max(0.0, room), 1),
+                                "why": "the repeat does not fit beside its own block",
+                            },
+                        )
+                    )
+                    remaining.pop(0)
+                    continue
+                repeats.append((item.device or "device", height))
+                used += height
+                remaining.pop(0)
+                continue
 
             alone_too_tall = height > capacity
             if alone_too_tall:
@@ -565,6 +602,7 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                 reason=reason,
                 shrunk=tuple(shrunk),
                 pictures=tuple(pictures),
+                repeats=tuple(repeats),
             )
         )
 
@@ -693,18 +731,19 @@ def split_at_boundaries(
     def height_of(block: int) -> float:
         return limits.get(block, heights[block])
 
-    # blocks, why the page ends, the reductions, and every placed picture's height.
+    # blocks, why the page ends, the reductions, every placed picture, and every repeat.
     Row = tuple[
         tuple[int, ...],
         Reason,
         tuple[tuple[int, float, float], ...],
         tuple[tuple[int, float, float], ...],
+        tuple[tuple[str, float], ...],
     ]
     rows: list[Row] = []
     for page in pages:
         groups = _groups(page.blocks, owner)
         if len(groups) == 1:
-            rows.append((page.blocks, page.reason, page.shrunk, page.pictures))
+            rows.append((page.blocks, page.reason, page.shrunk, page.pictures, page.repeats))
             continue
         for position, group in enumerate(groups):
             kept_blocks = set(group)
@@ -712,7 +751,7 @@ def split_at_boundaries(
             kept = tuple(row for row in page.shrunk if row[0] in kept_blocks)
             pictures = tuple(row for row in page.pictures if row[0] in kept_blocks)
             if position == 0:
-                rows.append((blocks, page.reason, kept, pictures))
+                rows.append((blocks, page.reason, kept, pictures, page.repeats))
                 continue
             _story, kind, title = owner[group[0]]
             rows.append(
@@ -725,12 +764,14 @@ def split_at_boundaries(
                     ),
                     kept,
                     pictures,
+                    page.repeats,
                 )
             )
 
     out: list[Fitted] = []
-    for number, (blocks, reason, shrunk, pictures) in enumerate(rows, start=1):
-        used = sum(height_of(block) for block in blocks)
+    for number, (blocks, reason, shrunk, pictures, repeats) in enumerate(rows, start=1):
+        # What the page holds: its blocks, and the repeats it made room for.
+        used = sum(height_of(block) for block in blocks) + sum(px for _name, px in repeats)
         out.append(
             Fitted(
                 number=number,
@@ -740,6 +781,7 @@ def split_at_boundaries(
                 reason=reason,
                 shrunk=shrunk,
                 pictures=pictures,
+                repeats=repeats,
             )
         )
     return tuple(out)

@@ -81,7 +81,11 @@ def test_the_renderer_reads_the_geometry_and_declares_no_width_of_its_own():
 def test_the_box_numbers_are_the_a4_and_phone_numbers():
     assert round(A4.page_w) == 794 and round(A4.page_h) == 1123
     assert round(A4.content_w) == 658 and round(A4.content_h) == 881
-    assert PHONE.content_w == 358 and round(PHONE.content_h) == 715
+    assert PHONE.content_w == 358
+    # 844 - 12 - 12 - 29.4 (the page head, one line) - 75.9 (the folio and its margin) = 714.7.
+    # The earlier 715 counted a 44px head and a 61px folio; the head actually rendered 75px
+    # when the running title wrapped to three lines, so every phone page was over its box.
+    assert round(PHONE.content_h) == 715
     # The box adds up: page = margins + head + folio + content.
     for page_box in (A4, PHONE):
         assert (

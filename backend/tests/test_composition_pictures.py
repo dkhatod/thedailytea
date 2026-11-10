@@ -131,9 +131,9 @@ def test_a_picture_that_does_not_fit_defers_and_the_text_takes_the_room():
 
 def test_a_picture_shrinks_to_the_room_but_never_below_the_floor():
     fit = paginate(
-        [Item(0, "paragraph", 400.0, lines=12), Item(1, "image", 400.0, picture_px=400.0)], A4
+        [Item(0, "paragraph", 300.0, lines=9), Item(1, "image", 400.0, picture_px=400.0)], A4
     )
-    room = A4.capacity(1) - 400.0
+    room = A4.capacity(1) - 300.0
     assert room >= A4.picture_floor_px
     assert fit.pages[0].blocks == (0, 1)
     assert fit.pages[0].pictures[0][0] == 1

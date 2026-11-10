@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
 from app.composition.intent.geometry import PageBox, box
@@ -112,6 +112,11 @@ class Page:
     picture_boxes: tuple[tuple[int, float, float], ...] = ()
     # Pictures that did not fit at or above their floor where they arrived, and print here.
     deferred_blocks: tuple[int, ...] = ()
+    # The display repeats this page carries ("pull_quote", "figure"), with what each costs it.
+    # A repeat costs the page its height, so the page that prints it is the page that made
+    # room for it. Not `devices`: the plan's `devices` is the verdict for every device, used
+    # or withheld, and one name for two facts is how a claim starts disagreeing with itself.
+    repeats: tuple[tuple[str, float], ...] = ()
     jump_head: str | None = None
     note: str | None = None
     used_px: float = 0.0
@@ -134,6 +139,7 @@ class Page:
             "pictures": list(self.pictures),
             "picture_boxes": [list(row) for row in self.picture_boxes],
             "deferred_blocks": list(self.deferred_blocks),
+            "repeats": [[name, round(height, 1)] for name, height in self.repeats],
             "jump_head": self.jump_head,
             "note": self.note,
             "used_px": round(self.used_px, 1),
@@ -181,6 +187,9 @@ class Device:
     reason: Reason
     payload: Sentence | Figure | None = None
     repeats: bool = False
+    # What it costs the page it prints on: measured on the rendered page when the previous
+    # pass could see one, estimated from its own type step when it could not.
+    height_px: float = 0.0
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -188,6 +197,7 @@ class Device:
             "repeats": self.repeats,
             "reason": self.reason.as_dict(),
             "payload": None if self.payload is None else self.payload.as_dict(),
+            "height_px": round(self.height_px, 1),
         }
 
 
@@ -424,6 +434,61 @@ def _justify(sentence: str, match: re.Match[str]) -> tuple[bool, str]:
     return True, "quantity-with-clause"
 
 
+def _with_height(
+    device: Device, name: str, box: PageBox, measured: Mapping[str, float] | None
+) -> Device:
+    """Give a repeat the height it costs, from the render when a render has been seen."""
+    if not device.used or device.payload is None:
+        return device
+    chars = len(str(getattr(device.payload, "text", "") or ""))
+    height = (measured or {}).get(name)
+    return replace(
+        device,
+        height_px=float(height) if height is not None else box.display_px(name, chars),
+    )
+
+
+def _as_placed(device: Device, placed: frozenset[str], name: str) -> Device:
+    """A repeat that no page made room for did not print: its verdict says so.
+
+    The paginator records where each repeat landed (`Fitted.repeats`), so "does it print" has
+    one answer. A device left `used` while the plan draws nothing is how the ledger came to
+    report a repeat the reader never saw.
+    """
+    if not device.used or name in placed:
+        return device
+    return replace(
+        device,
+        used=False,
+        reason=Reason(
+            "device",
+            "device.withheld-for-space",
+            {
+                "device": name,
+                "block": device.payload.range.start if device.payload else None,
+                "height_px": round(device.height_px, 1),
+            },
+        ),
+    )
+
+
+def _with_devices(items: Sequence[Item], devices: Mapping[str, Device]) -> list[Item]:
+    """The reading flow with each repeat placed immediately after the block it repeats."""
+    by_block = {
+        device.payload.range.start: name
+        for name, device in devices.items()
+        if device.used and device.payload is not None
+    }
+    stream: list[Item] = []
+    for item in items:
+        stream.append(item)
+        name = by_block.get(item.block)
+        if name is not None:
+            device = devices[name]
+            stream.append(Item(item.block, "device", device.height_px, device=name))
+    return stream
+
+
 def _figure(body: Sequence[Mapping[str, Any]], ranges: Sequence[BlockRange]) -> Device:
     """The first number the shown blocks state, if its context justifies it.
 
@@ -542,6 +607,11 @@ def page_items(
         kind = str(block.get("kind") or "")
         rows = len(block.get("items") or ()) if kind == "list" else 0
         text = str(block.get("text") or "")
+        # A measured height is what the block costs the page: its box and the margins that
+        # separate it from its neighbours, which the probe reads from the style sheet. The
+        # estimate adds `para_gap` for the same reason. Both are what the page spends, so the
+        # paginator compares like with like.
+        gap = 0.0 if kind == "image" else box.para_gap
         height = float(measured.get(index, estimate_height(kind, text, box, rows=rows)))
         picture_px = None
         aspect = None
@@ -555,7 +625,7 @@ def page_items(
                 block=index,
                 kind=kind,
                 height=height,
-                lines=max(1, round(height / box.line_px)) if kind != "image" else 0,
+                lines=max(1, round((height - gap) / box.line_px)) if kind != "image" else 0,
                 measured=index in measured,
                 rows=rows,
                 text=text or None,
@@ -587,6 +657,7 @@ def build_intent(
     image_shapes: Mapping[str, Mapping[int, tuple[int, int]]]
     | Mapping[int, tuple[int, int]]
     | None = None,
+    device_heights: Mapping[str, float] | None = None,
 ) -> Contract:
     """Read the frozen material, then paginate it by capacity for one page format.
 
@@ -643,7 +714,15 @@ def build_intent(
     heights_by_block = {
         item.block: item.height for item in page_items(body, page_box, heights, shapes_for_item)
     }
-    fit = paginate(printable, page_box)
+    # A display repeat is chosen from the blocks that print, before any page is cut: its
+    # choice must not depend on where a page break falls. Then it is placed as a block, so the
+    # page that carries it pays for it. Choosing it afterwards (`shown`, the pages' ranges) is
+    # how a 125px pull quote came to print on a page that had no room for one.
+    spans = [BlockRange(item.block, item.block + 1) for item in printable]
+    figure = _with_height(_figure(body, spans), "figure", page_box, device_heights)
+    claimed = {figure.payload.range.start} if figure.used and figure.payload else set()
+    quote = _with_height(_quote(body, spans, claimed), "pull_quote", page_box, device_heights)
+    fit = paginate(_with_devices(printable, {"figure": figure, "pull_quote": quote}), page_box)
     fitted_pages = split_at_boundaries(
         fit.pages,
         owner=owner,
@@ -707,6 +786,7 @@ def build_intent(
                 pictures=tuple(url for run in runs for url in _pictures_in(body, run)),
                 picture_boxes=page.pictures,
                 deferred_blocks=tuple(block for block in page.blocks if block in deferred),
+                repeats=page.repeats,
                 jump_head=None
                 if page.number == 1
                 else f"continued from page {page.number - 1} · block {span.start}",
@@ -716,17 +796,10 @@ def build_intent(
                 segment=_page_segment(found, page.blocks),
             )
         )
-    shown = [page.ranges[0] for page in pages]
-
-    figure = _figure(body, shown)
-    # Nothing is "claimed": a device repeats a sentence, the paragraph prints in full.
-    # Only one device per block, so a page does not repeat itself twice in one place.
-    taken = {figure.payload.range.start} if figure.used and figure.payload else set()
-    quote = _quote(body, shown, taken)
-
+    placed = frozenset(name for page in fitted for name, _px in page.repeats)
     devices: dict[str, Device] = {
-        "figure": figure,
-        "pull_quote": quote,
+        "figure": _as_placed(figure, placed, "figure"),
+        "pull_quote": _as_placed(quote, placed, "pull_quote"),
         # The plate is the lead's own picture. A body occurrence that the segmenter excluded as
         # a divider is furniture, so it does not stop the plate from printing; a body occurrence
         # that prints would print the same asset twice, and that is what withholds it.

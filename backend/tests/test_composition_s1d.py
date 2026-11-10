@@ -133,7 +133,9 @@ def test_an_overflow_with_a_device_on_the_page_names_the_device():
 def test_an_overflow_without_a_device_is_not_blamed_on_one():
     plan_page = {
         "number": 7,
-        "used_px": 820.0,
+        # The plan itself over-filled the page: no device to blame, and the planned use is not
+        # within capacity, so the box arithmetic is not the story either.
+        "used_px": 900.0,
         "regions": [
             {
                 "role": "continuation",

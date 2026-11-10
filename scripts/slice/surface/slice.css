@@ -56,9 +56,12 @@ body {
 .page .sheet { min-height: var(--content-h, 917px); }
 .page-mode .page { min-height: var(--page-h, 1123px); display: flex; flex-direction: column; }
 
-.page-head { display: flex; gap: .8rem; align-items: baseline; border-bottom: 1px solid var(--ink); padding-bottom: .35rem; }
+.page-head { display: flex; gap: .8rem; align-items: baseline; border-bottom: 1px solid var(--ink); padding-bottom: .35rem; min-width: 0; }
 .page-head .section { font-family: var(--sans); font-size: .7rem; letter-spacing: .18em; text-transform: uppercase; }
-.page-head .running { font-family: var(--serif); font-size: .95rem; letter-spacing: 0; color: var(--ink); margin-left: auto; }
+/* A running head is one line. It used to wrap: three lines on a phone made the head 75px
+   instead of 29px, and every phone page rendered 23px taller than its box. The full title
+   prints as the story head, where the reader reads it. */
+.page-head .running { font-family: var(--serif); font-size: .95rem; letter-spacing: 0; color: var(--ink); margin-left: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .page-head .role { margin-left: .6rem; font-family: var(--sans); font-size: .7rem; letter-spacing: .12em; color: var(--quiet); }
 .page-head .role button { border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; text-transform: uppercase; }
 

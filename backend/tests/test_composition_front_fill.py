@@ -90,11 +90,19 @@ def test_the_front_page_fills_its_content_box_when_material_remains():
     assert page.overflow_px == 0
 
 
-def test_front_short_is_not_raised_when_the_free_space_could_hold_the_next_paragraph():
+def test_the_front_page_stops_only_when_the_next_paragraph_does_not_fit():
     contract = build_intent(material(story_body()))
-    assert not [f for f in contract.findings if f.code == "pagination.front-short"], (
-        "the page had room for the next paragraph, so it is not short"
-    )
+    front_page = contract.pages[0]
+    span = front_page.ranges[0]
+    next_block = span.end
+    block = material(story_body())["items"][0]["body"]
+    if next_block < len(block):
+        from app.composition.intent.pagination import estimate_height
+
+        needed = estimate_height("paragraph", block[next_block].get("text"), contract.box)
+        assert front_page.used_px + needed > contract.box.capacity(1), (
+            "the front page left room it could have filled"
+        )
 
 
 def test_the_picture_yields_before_the_text_does():

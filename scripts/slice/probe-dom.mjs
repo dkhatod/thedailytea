@@ -91,6 +91,9 @@ const probe = await send("Runtime.evaluate", {
         id: page.id, role: page.dataset.role,
         height: Math.round(pageRect.height * 10) / 10,
         width: Math.round(pageRect.width * 10) / 10,
+        // The page element's own scroll height: an independent second reading of how much
+        // the page holds, which catches a clipped overflow the bounding box would hide.
+        scroll_height: page.scrollHeight,
         section: text(page.querySelector('.page-head .section')),
         kicker: text(page.querySelector('.kicker')),
         head: text(page.querySelector('h2.head')),
@@ -128,6 +131,14 @@ const probe = await send("Runtime.evaluate", {
             // presence with a size: a separate, weaker claim than "the reader can read it"
             visible: rect.width > 0 && rect.height > 0 && node.getClientRects().length > 0,
             height: Math.round(rect.height * 10) / 10,
+            // What the block costs the page: its box plus the margins that separate it from
+            // its neighbours. The style sheet decides those, so the page must not guess them
+            // with a constant; the box alone undercounts a heading by 35px.
+            cost: Math.round((
+              rect.height
+              + (parseFloat(getComputedStyle(node).marginTop) || 0)
+              + (parseFloat(getComputedStyle(node).marginBottom) || 0)
+            ) * 10) / 10,
             // The drawn box of a picture, compared with the box the plan declared.
             width: Math.round(rect.width * 10) / 10,
             // A picture that did not fit where the plan put it, and prints on this page instead.
@@ -145,6 +156,44 @@ const probe = await send("Runtime.evaluate", {
           clause: node.querySelector('[data-repeat-clause]')?.textContent?.trim() ?? null,
           label: node.querySelector('[data-repeat-label]')?.textContent?.trim() ?? '',
         })),
+        // What each display repeat costs this page: its box, its margins, and the grid row
+        // gap it opens. Not the page height it adds — the page has a min-height, so removing
+        // a repeat from a page that is already over its box reports only the overage.
+        repeat_cost: (() => {
+          const cost = {};
+          const nodes = [
+            ['pull_quote', page.querySelector('blockquote.pull')],
+            ['figure', page.querySelector('.region.stat')],
+          ];
+          for (const [name, node] of nodes) {
+            if (!node) continue;
+            const cs = getComputedStyle(node);
+            const parent = node.parentElement;
+            const gap = parent ? parseFloat(getComputedStyle(parent).rowGap) || 0 : 0;
+            cost[name] = Math.round((
+              node.getBoundingClientRect().height
+              + (parseFloat(cs.marginTop) || 0)
+              + (parseFloat(cs.marginBottom) || 0)
+              + gap
+            ) * 10) / 10;
+          }
+          return cost;
+        })(),
+        // The text-dependent furniture: what the page prints above and below its blocks. The
+        // page head and the folio are fixed chrome and live in the page box; the kicker, the
+        // head, the deck, the byline and the jump are the source's own words, so their height
+        // is a measurement, not a constant.
+        chrome_px: (() => {
+          const cost = (sel) => {
+            const node = page.querySelector(sel);
+            if (!node) return 0;
+            const cs = getComputedStyle(node);
+            return node.getBoundingClientRect().height
+              + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+          };
+          return Math.round(('.kicker h2.head .deck .byline .jump'
+            .split(' ').reduce((sum, sel) => sum + cost(sel), 0)) * 10) / 10;
+        })(),
         bodyFontPx: page.querySelector('.body p') ? parseFloat(getComputedStyle(page.querySelector('.body p')).fontSize) : null,
         measure,
         plate_height_px: (() => {
@@ -157,6 +206,11 @@ const probe = await send("Runtime.evaluate", {
   })`,
 });
 const report = JSON.parse(probe.result.result.value);
+// The page box the plan states, recorded on every page: the snapshot then says what it was
+// measured against, and the manifest can name both numbers when a page does not fit.
+const planDoc = JSON.parse(planText);
+const boxPx = planDoc?.geometry?.page_h ?? null;
+for (const page of report.pages) page.box_height_px = boxPx;
 report.plan_sha256 = sha(planText);
 report.surface_sha256 = surfaceDigest.digest("hex");
 report.plan_path = `${planDir}/plan-${shape}.json`;

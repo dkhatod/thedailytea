@@ -81,6 +81,78 @@ def image_shapes_from_dom(
     return image_shapes_from_evidence(material, shape_evidence_from_dom(drawn))
 
 
+def page_costs_from_dom(drawn: Mapping[str, Any]) -> dict[str, Any]:
+    """What the rendered pages say the page's own words cost, per role and per repeat.
+
+    Two numbers come from one walk, because both are furniture the plan must reserve:
+
+    * `repeats` — what a display repeat costs the page it prints on (its box, its margins and
+      the row it opens), keyed by device name and maximised across pages;
+    * `furniture` — the kicker, head, deck, byline and jump: the source's own words above and
+      below the blocks. Maximised per role, because a reserve that is too big only leaves a
+      page less full, while one that is too small prints a page taller than its box.
+    """
+    repeats: dict[str, float] = {}
+    furniture: dict[str, float] = {}
+    for page in drawn.get("pages") or ():
+        for name, cost in (page.get("repeat_cost") or {}).items():
+            if isinstance(cost, (int, float)) and cost > 0:
+                repeats[str(name)] = max(repeats.get(str(name), 0.0), float(cost))
+        role = "front" if page.get("role") == "front" else "reading"
+        chrome = page.get("chrome_px")
+        if isinstance(chrome, (int, float)) and chrome > 0:
+            furniture[role] = max(furniture.get(role, 0.0), float(chrome))
+    return {"repeats": repeats, "furniture": furniture}
+
+
+#: The authored reserve and the measured chrome may differ by this much and still be the same
+#: number: a rounding of the page's own boxes. More than this means the reserve is wrong, and a
+#: reserve that is wrong in the short direction prints a page taller than its box.
+FURNITURE_TOLERANCE_PX: Final[float] = 4.0
+
+
+def furniture_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
+    """The page's furniture reserve against what the page actually prints.
+
+    The reserve is authored (`geometry.furniture_front`/`furniture_reading`) and it is part of
+    the page box, so it is *not* fed from a render: a witness may not write the plan, or the
+    next render is judged against a plan derived from itself. The render checks it instead. A
+    mismatch names the role, both numbers and the delta, and it is the reader's problem when
+    the reserve is short: the page prints taller than its paper.
+    """
+    geometry = plan.get("geometry") or {}
+    declared = {
+        "front": geometry.get("furniture_front"),
+        "reading": geometry.get("furniture_reading"),
+    }
+    measured = page_costs_from_dom(drawn)["furniture"]
+    findings: list[Finding] = []
+    for role, value in measured.items():
+        want = declared.get(role)
+        if want is None:
+            continue
+        delta = round(float(value) - float(want), 1)
+        if abs(delta) <= FURNITURE_TOLERANCE_PX:
+            continue
+        findings.append(
+            Finding(
+                "page.furniture-mismatch",
+                {
+                    "role": role,
+                    "declared_px": round(float(want), 1),
+                    "measured_px": round(float(value), 1),
+                    "delta_px": delta,
+                    "why": (
+                        "the reserve is short: this page prints taller than its box"
+                        if delta > 0
+                        else "the reserve is long: this page prints less than it could"
+                    ),
+                },
+            )
+        )
+    return findings
+
+
 def diagnose_overflow(
     plan_page: Mapping[str, Any], drawn_page: Mapping[str, Any], page_box: Any
 ) -> tuple[str, dict[str, Any]]:
@@ -154,6 +226,7 @@ RECORDED_CODES: Final[frozenset[str]] = frozenset(
         "pagination.picture-deferred",
         "pagination.picture-shrunk",
         "pagination.picture-below-floor",
+        "device.withheld-for-space",
         "pagination.front-short",
         "pagination.short-page",
         "pagination.short-column",
@@ -169,6 +242,44 @@ RECORDED_CODES: Final[frozenset[str]] = frozenset(
 def blocking(findings: Sequence[str]) -> list[str]:
     """The findings that mean the artifact is wrong. `dom-1440/ledger.count` blocks."""
     return [code for code in findings if code.rsplit("/", 1)[-1] not in RECORDED_CODES]
+
+
+#: A rendered page may be this much taller than its box and still be the box: sub-pixel
+#: rounding of the page's own chrome. Anything more is a page that does not fit the paper.
+PAGE_BOX_TOLERANCE_PX: Final[float] = 2.0
+
+
+def page_box_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
+    """Every rendered page taller than the page box the plan states.
+
+    This is the check that would have caught 1502 against 1123 on the first day. The plan
+    declares a page box; the browser reports the height it drew; the difference is the
+    verdict, and it names the page and both numbers. The plan cannot prove its own height —
+    only the render can.
+    """
+    box_px = float((plan.get("geometry") or {}).get("page_h") or 0.0)
+    findings: list[Finding] = []
+    for index, page in enumerate(drawn.get("pages") or ()):
+        height = page.get("height")
+        if height is None or not box_px:
+            continue
+        over = float(height) - box_px
+        if over <= PAGE_BOX_TOLERANCE_PX:
+            continue
+        findings.append(
+            Finding(
+                "page.over-box",
+                {
+                    "page": page.get("number") or index + 1,
+                    "role": page.get("role"),
+                    "rendered_px": round(float(height), 1),
+                    "box_px": round(box_px, 1),
+                    "over_px": round(over, 1),
+                    "scroll_px": page.get("scroll_height"),
+                },
+            )
+        )
+    return findings
 
 
 #: A drawn box may differ from its declared box by this much and still be the same box:
@@ -304,6 +415,7 @@ def slice_report(
     image_shapes: Mapping[str, Mapping[int, tuple[int, int]]]
     | Mapping[int, tuple[int, int]]
     | None = None,
+    device_heights: Mapping[str, Mapping[str, float]] | None = None,
     reconcile_dom: bool = True,
     write: bool = True,
 ) -> dict[str, Any]:
@@ -319,6 +431,7 @@ def slice_report(
             shape=shape,
             heights=measured.get(shape) or None,
             image_shapes=image_shapes,
+            device_heights=(device_heights or {}).get(shape) or None,
         )
         for shape in shapes
     }
@@ -329,6 +442,10 @@ def slice_report(
         target.mkdir(parents=True, exist_ok=True)
 
     plans = {shape: surface_plan(contracts[shape], shape=shape) for shape in shapes}
+    # One ledger per shape: a display repeat prints only where the page made room for it, so
+    # the format decides whether a repeat is used at all. One ledger for two plans was a
+    # second author for a decision the plan already made.
+    ledgers = {shape: emission_ledger(contracts[shape]) for shape in shapes}
     findings = [finding.code for finding in check_contract(contract, material)]
     plan_text = {}
     for shape, plan in plans.items():
@@ -336,7 +453,9 @@ def slice_report(
         plan_text[shape] = text
         if write:
             (target / f"plan-{shape}.json").write_text(text)
-        findings.extend(f"{shape}/{finding.code}" for finding in reconcile(ledger, plan=plan))
+        findings.extend(
+            f"{shape}/{finding.code}" for finding in reconcile(ledgers[shape], plan=plan)
+        )
 
     if write:
         (target / "contract.json").write_text(json.dumps(contract.as_dict(), indent=2) + "\n")
@@ -374,7 +493,7 @@ def slice_report(
             drawn = json.loads(path.read_text())
             shape = "phone" if "390" in path.name else "a4"
             status, dom_findings = dom_check(
-                ledger,
+                ledgers[shape],
                 drawn,
                 plan_sha256=sha256(plan_text[shape].encode()),
                 surface_sha256=surface_sha,
@@ -403,25 +522,50 @@ def slice_report(
                         page for page in contracts[shape].pages if page.number == index + 1
                     ]
                     used = page_boxes[0].used_px if page_boxes else None
+                    repeats = [name for name, _px in page_boxes[0].repeats] if page_boxes else []
                     measured_pages.append(
-                        {"number": index + 1, "role": role, "height_px": height, "used_px": used}
+                        {
+                            "number": index + 1,
+                            "role": role,
+                            "height_px": height,
+                            "scroll_px": entry.get("scroll_height"),
+                            "box_px": round(page_box.page_h, 1),
+                            "used_px": used,
+                            "repeats": repeats,
+                        }
                     )
-                    if height is not None and height > page_box.page_h + 2:
-                        findings.append(f"{path.stem}/pagination.page-overflows")
-                        dom.setdefault("overflows", []).append(
-                            {
-                                "page": index + 1,
-                                "role": role,
-                                "height_px": height,
-                                "page_h": round(page_box.page_h, 1),
-                                "over_px": round(height - page_box.page_h, 1),
-                                "cause": (
-                                    "page furniture (a repeat or a stat on this page) "
-                                    "was not reserved when the page was filled"
-                                ),
-                            }
-                        )
                 dom.setdefault("measured_pages", {})[path.name] = measured_pages
+                # The page against its box. Only a bound snapshot is evidence, so this runs
+                # where the ledger runs.
+                over = page_box_findings(plans[shape], drawn)
+                findings.extend(f"{path.stem}/{finding.code}" for finding in over)
+                if over:
+                    dom.setdefault("overflows", []).extend(
+                        {
+                            "page": finding.params["page"],
+                            "role": finding.params["role"],
+                            "height_px": finding.params["rendered_px"],
+                            "page_h": finding.params["box_px"],
+                            "over_px": finding.params["over_px"],
+                            "used_px": next(
+                                (
+                                    row["used_px"]
+                                    for row in measured_pages
+                                    if row["number"] == finding.params["page"]
+                                ),
+                                None,
+                            ),
+                            "repeats": next(
+                                (
+                                    row["repeats"]
+                                    for row in measured_pages
+                                    if row["number"] == finding.params["page"]
+                                ),
+                                [],
+                            ),
+                        }
+                        for finding in over
+                    )
         stale = [name for name, row in dom["files"].items() if row["status"] != "current"]
         if checked:
             dom["status"] = "current" if not stale else "partly checked"

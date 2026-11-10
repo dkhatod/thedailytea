@@ -206,17 +206,36 @@ def test_the_page_where_a_section_starts_carries_the_new_title():
 # 4. The phone front carries the lead photograph ------------------------------
 
 
-def test_the_phone_front_prints_the_lead_plate():
+def test_the_phone_prints_the_lead_picture_or_names_where_it_went():
+    url = "https://cdn.example/images/hero.png"
+    body = [picture(url), *BODY]
     contract = build_intent(
-        material(BODY, plate="https://cdn.example/images/hero.png"), shape="phone"
+        material(body, plate=url), shape="phone", image_shapes={0: (1600, 1000)}
     )
     plan = surface_plan(contract, shape="phone")
-    front = next(page for page in plan["pages"] if page.get("number") == 1)
-    # The plate is a plan row, not the item's metadata image: it prints when a picture survives.
-    region = front["regions"][0]
-    assert region["blocks"].get("plate") in (None, "https://cdn.example/images/hero.png")
-    assert "image" not in region["blocks"]
-    assert PHONE.furniture_front >= 300, "the plate's height is reserved on the phone too"
+    # The picture prints exactly once, as a row with a declared box at or above the floor. The
+    # plate is not furniture: the page's measured use pays for it. On the phone the front may
+    # be too full to hold it, and then it defers — never silently, never cropped.
+    rows = [
+        (page["number"], row)
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        for row in region["blocks"]["body"]
+        if row["kind"] == "image"
+    ]
+    assert len(rows) == 1, "one source picture, one printed row"
+    page_number, row = rows[0]
+    assert row["height_px"] <= PHONE.picture_max_px + 0.5
+    assert row["height_px"] >= PHONE.picture_floor_px - 0.5
+    refused = [
+        finding
+        for finding in contract.findings
+        if finding.code == "pagination.picture-deferred"
+    ]
+    if page_number != 1:
+        assert refused and refused[0].params["to_page"] == page_number, (
+            "a picture that is not on the front page says which page took it"
+        )
 
 
 def test_the_desktop_and_phone_fronts_carry_the_same_picture():

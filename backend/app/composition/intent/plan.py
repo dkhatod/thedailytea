@@ -13,7 +13,6 @@ from __future__ import annotations
 from typing import Any, Final
 
 from app.composition.intent.contract import (
-    BlockRange,
     Contract,
     Device,
     Page,
@@ -197,13 +196,14 @@ def _figure_region(device: Device, span: int) -> dict[str, Any]:
 
 def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, Any]:
     envelope = next(i for i in contract.source["items"] if i["id"] == contract.lead.item)
+    # A repeat prints on the page that made room for it: the paginator placed it, so the page
+    # says so. Reading the page's ranges to guess was a second author for the same decision.
     device = contract.devices.get("pull_quote")
+    repeats_px = dict(page.repeats)
     pull = None
     payload = device.payload if device else None
-    if isinstance(payload, Sentence):
-        span = page.ranges[0] if page.ranges else BlockRange(0, 0)
-        if span.start <= payload.range.start < span.end:
-            pull = payload.text
+    if "pull_quote" in repeats_px and isinstance(payload, Sentence):
+        pull = payload.text
 
     # Every row this page draws, whole, in source order. The plate is one of them, flagged;
     # there is no second list of notes and no second copy of the picture.
@@ -249,10 +249,8 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     ]
 
     figure = contract.devices.get("figure")
-    if figure and figure.used:
-        owner = page.ranges[0] if page.ranges else BlockRange(0, 0)
-        if figure.payload and owner.start <= figure.payload.range.start < owner.end:
-            regions.append(_figure_region(figure, shape["span"]))
+    if figure and figure.used and "figure" in repeats_px:
+        regions.append(_figure_region(figure, shape["span"]))
     return {"regions": regions, "wide": shape["wide"]}
 
 

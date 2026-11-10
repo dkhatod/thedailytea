@@ -34,7 +34,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.composition.intent.report import surface_revision  # noqa: E402
+from app.composition.intent.report import furniture_findings, surface_revision  # noqa: E402
 from app.composition.intent.terms import asset_identity  # noqa: E402
 
 OUT = ROOT / "harness-local" / "slice" / "out"
@@ -109,11 +109,25 @@ def fit_rows(snapshot: str, shape: str, width: int, page_h: float) -> dict[str, 
         for page in (drawn or {}).get("pages") or ()
         if page.get("height") is not None
     ]
+    # The page against its box: what the browser drew, not what the plan intended.
     over = [
-        {"page": index + 1, "over_px": round(height - page_h, 1)}
+        {
+            "page": index + 1,
+            "rendered_px": round(height, 1),
+            "box_px": round(page_h, 1),
+            "over_px": round(height - page_h, 1),
+        }
         for index, height in enumerate(heights)
         if height > page_h + 2
     ]
+    if status == "current" and over:
+        # A page taller than its box is not a number to report: it is a failed record.
+        status = "over-box"
+    # The authored furniture reserve against what the page prints. Not fed back into the plan:
+    # the render checks the number, and a human changes it.
+    chrome = furniture_findings(plan, drawn) if plan and drawn and status != "no-snapshot" else []
+    if status == "current" and chrome:
+        status = "chrome-mismatch"
     # Front pictures are counted from the **plan**, which by construction contains no excluded
     # block: a "two front photographs" claim must not be satisfiable by an advertisement that
     # the segmentation removed. The DOM is used only to confirm each planned picture rendered
@@ -126,16 +140,17 @@ def fit_rows(snapshot: str, shape: str, width: int, page_h: float) -> dict[str, 
         blocks = region.get("blocks") or {}
         drawn_first = (drawn or {}).get("pages") or []
         drawn_blocks = (drawn_first[0].get("blocks") if drawn_first else []) or []
-        if blocks.get("plate"):
-            front_pictures.append(
-                {"block": region.get("plate_block"), "role": "plate", "src": blocks.get("plate")}
-            )
-        plate_block_value = region.get("plate_block")
         for row in blocks.get("body") or ():
-            if row.get("kind") == "image" and row.get("block") != plate_block_value:
-                front_pictures.append(
-                    {"block": row.get("block"), "role": "body", "src": row.get("url")}
-                )
+            if row.get("kind") != "image":
+                continue
+            front_pictures.append(
+                {
+                    "block": row.get("block"),
+                    "role": "plate" if row.get("plate") else "body",
+                    "src": row.get("url"),
+                    "height_px_planned": row.get("height_px"),
+                }
+            )
         # Confirm each planned picture rendered: a body picture by its block row, the plate by
         # the page's picture list (the plate is drawn as a figure, not as a block row).
         drawn_pictures = (drawn_first[0].get("pictures") if drawn_first else []) or []
@@ -143,18 +158,16 @@ def fit_rows(snapshot: str, shape: str, width: int, page_h: float) -> dict[str, 
             asset_identity(str(pic.get("src") or "")): pic for pic in drawn_pictures
         }
         for picture in front_pictures:
-            if picture["role"] == "plate":
-                seen = drawn_identities.get(asset_identity(str(picture["src"])))
-                picture["visible"] = bool(seen and seen.get("ok"))
-                picture["height_px"] = seen.get("h") if seen else None
-                continue
             rows = [
                 row
                 for row in drawn_blocks
                 if row.get("kind") == "image" and row.get("block") == picture["block"]
             ]
             picture["visible"] = bool(rows) and all(row.get("visible") for row in rows)
+            # The height the browser drew, against the box the plan declared.
             picture["height_px"] = rows[0].get("height") if rows else None
+            seen = drawn_identities.get(asset_identity(str(picture["src"])))
+            picture["natural"] = [seen.get("w"), seen.get("h")] if seen else None
         paragraph = next(
             (row for row in blocks.get("body") or () if row.get("kind") == "paragraph"), None
         )
@@ -181,6 +194,7 @@ def fit_rows(snapshot: str, shape: str, width: int, page_h: float) -> dict[str, 
         "over": over if status == "current" else [],
         "front_pictures": front_pictures if status == "current" else [],
         "front_paragraph": front_paragraph if status == "current" else None,
+        "chrome": [finding.params for finding in chrome],
         "balance": page_balance(plan, drawn or {}) if plan and status == "current" else [],
         "findings": [],
     }
@@ -327,9 +341,32 @@ def main() -> int:
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     DOC.write_text(render_doc(manifest))
     stale = len(manifest["stale"])
+    over = [row for row in manifest["records"] if row["over"]]
+    chrome = [row for row in manifest["records"] if row["chrome"]]
     count = len(manifest["records"])
-    print(f"manifest: {count} records, {stale} stale; wrote {DOC.relative_to(ROOT)}")
-    return 0
+    print(
+        f"manifest: {count} records, {stale} not current, "
+        f"{len(over)} over-box; wrote {DOC.relative_to(ROOT)}"
+    )
+    for row in chrome:
+        for finding in row["chrome"]:
+            print(
+                f"  furniture-mismatch: {row['snapshot']} {row['shape']} {finding['role']} "
+                f"declares {finding['declared_px']}px, prints {finding['measured_px']}px "
+                f"({finding['delta_px']:+}px) — {finding['why']}",
+                file=sys.stderr,
+            )
+    for row in over:
+        worst = max(row["over"], key=lambda item: item["over_px"])
+        print(
+            f"  over-box: {row['snapshot']} {row['shape']} page {worst['page']} "
+            f"{worst['rendered_px']}px against a {worst['box_px']}px box "
+            f"(+{worst['over_px']}px)",
+            file=sys.stderr,
+        )
+    # Fail closed: a page that does not fit its box, or a record that is not bound to the
+    # current plan and surface, is not a number to publish.
+    return 1 if (stale or over or chrome) else 0
 
 
 if __name__ == "__main__":

@@ -35,6 +35,7 @@ from app.composition.intent import slice_report  # noqa: E402
 from app.composition.intent.report import (  # noqa: E402
     blocking,
     image_shapes_from_evidence,
+    page_costs_from_dom,
     shape_evidence_from_dom,
 )
 
@@ -54,27 +55,42 @@ def material_for(snapshot: str) -> tuple[dict, str]:
     return json.loads(fixture.read_text()), f"scripts/slice/fixtures/{snapshot}.json"
 
 
-def measured_heights(snapshot: str) -> dict[str, dict[int, float]]:
-    """Block heights from the previous pass's DOM snapshots: the re-measure half of the loop."""
+def measured_from_dom(snapshot: str) -> dict[str, dict]:
+    """What the previous pass's DOM snapshots measured, per shape: the re-measure half.
+
+    Three numbers come from one walk: each source block's height, what each display repeat
+    costs the page it prints on, and what the page's own words (kicker, head, deck, byline,
+    jump) cost. Only the first two feed the plan, on the same `--measured` channel block
+    heights already use. The third is a *reserve*, and a reserve is part of the page box: it
+    stays authored, and `manifest.py` fails when the render disagrees with it. A witness may
+    not write the plan, or the next render is judged against itself.
+    """
     heights: dict[str, dict[int, float]] = {}
+    devices: dict[str, dict[str, float]] = {}
+    furniture: dict[str, dict[str, float]] = {}
     for shape, width in (("a4", 1440), ("phone", 390)):
         path = OUT / snapshot / f"dom-{width}.json"
         if not path.exists():
             continue
         drawn = json.loads(path.read_text())
         rows = {
-            row["block"]: row["height"]
+            row["block"]: row.get("cost", row.get("height"))
             for page in drawn.get("pages") or ()
             for row in page.get("blocks") or ()
             if row.get("height") is not None
         }
         if rows:
             heights[shape] = rows
-    return heights
+        costs = page_costs_from_dom(drawn)
+        if costs["repeats"]:
+            devices[shape] = costs["repeats"]
+        if costs["furniture"]:
+            furniture[shape] = costs["furniture"]
+    return {"heights": heights, "devices": devices, "furniture": furniture}
 
 
 def main(argv: list[str]) -> int:
-    measured = "--measured" in argv
+    use_measured = "--measured" in argv
     check_only = "--check" in argv
     snapshots = [row for row in argv if not row.startswith("--")] or ["synthetic"]
     reports = []
@@ -95,14 +111,16 @@ def main(argv: list[str]) -> int:
             OUT.joinpath(snapshot).mkdir(parents=True, exist_ok=True)
             store.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n")
         shapes = image_shapes_from_evidence(material, evidence)
+        measured = measured_from_dom(snapshot)
         report = slice_report(
             material,
             snapshot=snapshot,
             origin="",
             out_dir=OUT,
             surface_dir=SURFACE,
-            heights=measured_heights(snapshot) if measured else None,
+            heights=measured["heights"] if use_measured else None,
             image_shapes=shapes,
+            device_heights=measured["devices"] if use_measured else None,
             write=not check_only,
         )
         report["origin"] = origin
