@@ -18,6 +18,7 @@ from app.composition.intent.contract import (
     Page,
     Sentence,
     build_intent,
+    collapses_into_next,
     prints_the_deck,
 )
 from app.composition.intent.geometry import box as page_box
@@ -205,7 +206,9 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # A page that prints two pieces of material names the second one where it starts. The
     # reader is already in the story the page head names; the material that begins later is
     # not handed to them under that story's title, and the page head is not rewritten to the
-    # title of a story the reader has not reached.
+    # title of a story the reader has not reached. A section mark that a story title follows at
+    # once prints no opener of its own: two openers in a row say one thing twice.
+    pieces = page.identity
     for row in body_rows:
         owner = contract.segmentation.owner(row["block"])
         if (
@@ -213,7 +216,11 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
             and owner.start != page.segment.start
             and owner.start == row["block"]
         ):
-            row["section_opener"] = own_title(owner)
+            position = next(
+                (index for index, piece in enumerate(pieces) if piece.start == owner.start), None
+            )
+            if position is None or not collapses_into_next(pieces, position):
+                row["section_opener"] = own_title(owner)
 
     # A deck the page already prints as a note is not printed twice. The note keeps its place
     # in the reading flow; the deck gives way, and the contract records the collapse

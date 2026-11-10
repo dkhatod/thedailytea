@@ -310,9 +310,13 @@ def test_the_measured_long_read_page_six_is_named_for_its_first_block():
         for row in region["blocks"]["body"]
         if row.get("section_opener")
     ]
-    assert openers and openers[0][0] == 34, (
-        "and the material that starts on the page is named where it starts"
+    assert openers == [(35, "The OpenAI Saudi spy caper")], (
+        "one opener, naming the story where it starts: the section mark at 34 collapses into it"
     )
+    collapsed = next(f for f in contract.findings if f.code == "opener.repeated")
+    assert collapsed.params["block"] == 34
+    assert collapsed.params["title"] == "Following"
+    assert collapsed.params["kept"] == "The OpenAI Saudi spy caper"
 
 
 # 4. The phone front carries the lead photograph ------------------------------

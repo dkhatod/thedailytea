@@ -680,6 +680,20 @@ def _page_identity(found: Segmentation, blocks: Sequence[int]) -> tuple[Segment,
     return tuple(pieces)
 
 
+def collapses_into_next(pieces: Sequence[Segment], position: int) -> bool:
+    """Is this piece a section mark, with another piece starting immediately after it?
+
+    `long-read` prints a one-block section mark (block 34, "Following") and then the story
+    title (block 35). Two openers stacked is the same defect as one sentence printed twice: an
+    idea with two authors. The pair collapses into the later title, and the collapse is recorded
+    (`opener.repeated`).
+    """
+    if position + 1 >= len(pieces):
+        return False
+    piece, following = pieces[position], pieces[position + 1]
+    return piece.end - piece.start == 1 and following.start == piece.end
+
+
 def build_intent(
     material: Mapping[str, Any],
     *,
@@ -844,6 +858,22 @@ def build_intent(
         )
         for page in pages
         if len(page.identity) > 1
+    ]
+    # Two openers in a row say one thing twice. A section mark that a story title follows at
+    # once prints no opener of its own; the title is the opener.
+    repeated_opener = [
+        Finding(
+            "opener.repeated",
+            {
+                "page": page.number,
+                "block": piece.start,
+                "title": own_title(piece),
+                "kept": own_title(page.identity[position + 1]),
+            },
+        )
+        for page in pages
+        for position, piece in enumerate(page.identity)
+        if collapses_into_next(page.identity, position)
     ]
     # The front page's deck against its own rows: a sentence the page already prints as a note
     # is not printed twice. The note keeps its place in the reading flow; the deck, which is a
@@ -1021,7 +1051,7 @@ def build_intent(
             index: item.height
             for index, item in enumerate(page_items(body, page_box, heights, shapes_for_item))
         },
-        findings=(*page_findings, *mixed, *repeated_deck, *closing, *unbalanced),
+        findings=(*page_findings, *mixed, *repeated_opener, *repeated_deck, *closing, *unbalanced),
         segmentation=found,
         exclusions=exclusions,
         accounting=found.accounting(
