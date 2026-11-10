@@ -13,12 +13,16 @@ never needs the git-ignored frozen snapshots:
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from app.composition.intent import (
     ContractError,
     Figure,
+    Sentence,
     build_intent,
     check_contract,
+    emission_ledger,
+    reconcile,
     surface_plan,
 )
 
@@ -222,3 +226,303 @@ def test_a_source_that_is_not_the_frozen_shape_is_refused():
         assert "no items" in str(error)
     else:  # pragma: no cover
         raise AssertionError("an empty edition must be refused, not silently composed")
+
+
+# 6. Emphasis repeats text; it never replaces a paragraph --------------------
+#
+# The first S1 slice marked a block "claimed" by a device and then drew only the
+# device's sentence, so 174 to 460 characters of each source paragraph vanished
+# from the reading flow. A device may repeat a sentence; it may not stand in for
+# the paragraph it came from.
+
+
+def paragraph_of_several_sentences(block, opening):
+    return [
+        paragraph("A plain opener for the piece, with no figure in it at all."),
+        paragraph(
+            "The council counted 41 people in the room. That count is the one the report "
+            "repeats on every page."
+        ),
+        paragraph(
+            "We drove out to the wetlands at dawn, and the stillness there is the thing I "
+            "keep coming back to on the long walk home."
+        ),
+        *[paragraph(f"Filler {n}: more text to hold the measure on this page.") for n in range(9)],
+    ]
+
+
+def drawn_blocks(plan):
+    """Every body block the plan asks a renderer to draw, in page order."""
+    return [
+        block
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        for block in region.get("blocks", {}).get("body", ())
+    ]
+
+
+def test_a_multi_sentence_paragraph_prints_in_full_and_the_quote_repeats_it():
+    source = material(
+        item("item-00", title="With a quote", blocks=paragraph_of_several_sentences(None, None))
+    )
+    contract = build_intent(source)
+    plan = surface_plan(contract)
+    body = source["items"][0]["body"]
+
+    quote = contract.devices["pull_quote"]
+    assert quote.used and quote.repeats, "a pull quote repeats text; it does not replace it"
+    assert isinstance(quote.payload, Sentence)
+
+    drawn = {block["block"]: block for block in drawn_blocks(plan) if block["kind"] == "paragraph"}
+    quoted_from = quote.payload.range.start
+    assert drawn[quoted_from]["text"] == body[quoted_from]["text"], (
+        "the quoted paragraph must still print in full, in the reading flow"
+    )
+
+    story = next(
+        region
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        if region.get("pull_quote")
+    )
+    assert story["repeat"] is True, "the quote must be labelled as a repeat, not a substitute"
+    assert quote.payload.text in body[quoted_from]["text"]
+
+
+def test_a_figure_repeats_its_clause_and_the_paragraph_still_prints_in_full():
+    source = material(
+        item("item-00", title="With a figure", blocks=paragraph_of_several_sentences(None, None))
+    )
+    contract = build_intent(source)
+    plan = surface_plan(contract)
+    body = source["items"][0]["body"]
+
+    figure = contract.devices["figure"]
+    assert figure.used and figure.repeats
+    assert isinstance(figure.payload, Figure)
+    drawn = {block["block"]: block for block in drawn_blocks(plan) if block["kind"] == "paragraph"}
+    figure_block = figure.payload.range.start
+    assert drawn[figure_block]["text"] == body[figure_block]["text"]
+
+    stat = next(
+        region
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        if region["role"] == "stat"
+    )
+    assert stat["repeat"] is True
+    assert figure.payload.clause in body[figure_block]["text"]
+
+
+def test_no_drawn_paragraph_is_a_fragment_of_its_source_block():
+    source = material(
+        item("item-00", title="Full text", blocks=paragraph_of_several_sentences(None, None))
+    )
+    contract = build_intent(source)
+    body = source["items"][0]["body"]
+    for block in drawn_blocks(surface_plan(contract)):
+        if block["kind"] != "paragraph":
+            continue
+        assert block["text"] == body[block["block"]]["text"], (
+            "every drawn paragraph is the whole block"
+        )
+
+
+# 7. The emission ledger: what was rendered, not what was declared -------------
+
+
+def image(url):
+    return {"kind": "image", "url": url}
+
+
+def with_pictures(blocks=20):
+    body = [
+        paragraph(f"Paragraph {n} of the piece, long enough to be a sentence.")
+        for n in range(blocks)
+    ]
+    body[3] = image("https://example.invalid/one.png")
+    body[9] = image("https://example.invalid/two.png")
+    body[12] = image("https://example.invalid/one.png")  # the same URL, a second occurrence
+    return material(item("item-00", title="Pictures", blocks=body))
+
+
+def test_the_ledger_lists_every_source_block_once_in_reading_order():
+    source = with_pictures()
+    ledger = emission_ledger(build_intent(source))
+
+    assert [row.block for row in ledger.reading] == list(range(len(source["items"][0]["body"])))
+    assert [row.occurrence for row in ledger.pictures] == [0, 1, 2]
+    assert reconcile(ledger, plan=surface_plan(build_intent(source))) == []
+
+
+def test_a_removed_picture_is_a_finding():
+    source = with_pictures()
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+    plan = surface_plan(contract)
+
+    # The renderer drops the first picture and keeps every word.
+    first = next(
+        region
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        if any(block["kind"] == "image" for block in region["blocks"]["body"])
+    )
+    first["blocks"]["body"] = [
+        block for block in first["blocks"]["body"] if block["kind"] != "image"
+    ]
+
+    codes = [finding.code for finding in reconcile(ledger, plan=plan)]
+    assert "ledger.picture-missing" in codes
+
+
+def test_a_removed_header_picture_is_a_finding_even_though_the_text_is_intact():
+    source = with_pictures()
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+    plan = surface_plan(contract)
+    first = plan["pages"][0]["regions"][0]
+    assert first["blocks"]["body"][3]["kind"] == "image"
+    first["blocks"]["body"] = [
+        block for block in first["blocks"]["body"] if block.get("occurrence") != 0
+    ]
+
+    codes = [finding.code for finding in reconcile(ledger, plan=plan)]
+    assert "ledger.picture-missing" in codes
+    assert any(finding.params.get("occurrence") == 0 for finding in reconcile(ledger, plan=plan))
+
+
+def test_an_emptied_paragraph_is_a_finding():
+    source = with_pictures()
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+    plan = surface_plan(contract)
+    drawn_blocks(plan)[0]["text"] = ""
+
+    codes = [finding.code for finding in reconcile(ledger, plan=plan)]
+    assert "ledger.text-missing" in codes
+
+
+def test_a_paragraph_replaced_by_a_sentence_is_a_finding():
+    # This was the reviewer's finding on the first slice: a device printed one
+    # sentence of a 555-character paragraph and the rest of the paragraph vanished.
+    source = material(
+        item("item-00", title="Two sentences", blocks=paragraph_of_several_sentences(None, None))
+    )
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+    plan = surface_plan(contract)
+    two_sentence = next(block for block in drawn_blocks(plan) if block["text"].count(". ") == 1)
+    two_sentence["text"] = two_sentence["text"].split(". ")[0] + "."
+
+    findings = reconcile(ledger, plan=plan)
+    codes = [finding.code for finding in findings]
+    assert "ledger.text-truncated" in codes
+    assert any(
+        finding.params.get("source_chars", 0) > finding.params.get("drawn_chars", 0)
+        for finding in findings
+    )
+
+
+def test_two_occurrences_of_one_url_are_two_pictures_both_accounted():
+    source = with_pictures()
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+
+    one = [row for row in ledger.pictures if row.url == "https://example.invalid/one.png"]
+    assert len(one) == 2
+    assert {row.occurrence for row in one} == {0, 2}
+
+    plan = surface_plan(contract)
+    drawn = [
+        block.get("occurrence")
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        for block in region.get("blocks", {}).get("body", ())
+        if block["kind"] == "image"
+    ]
+    assert drawn == [0, 1, 2], "each occurrence is drawn once, in order"
+
+
+def test_a_held_item_is_a_justified_omission_with_a_reason():
+    source = material(
+        with_pictures()["items"][0],
+        item("item-01", title="Second", blocks=[paragraph("A short second item.")]),
+    )
+    ledger = emission_ledger(build_intent(source))
+    assert [row.item for row in ledger.omissions] == ["item-01"]
+    assert ledger.omissions[0].reason.code == "held.not-in-this-slice"
+    assert ledger.omissions[0].reason.params
+
+
+def test_a_plan_that_declares_coverage_and_emits_nothing_is_a_finding():
+    # The closest realistic way the checker could be fooled: keep every declared
+    # range (so a range-based checker passes) and emit no blocks at all.
+    source = with_pictures()
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+    plan = surface_plan(contract)
+
+    declared = [dict(page["ranges"]) for page in plan["pages"] if page.get("ranges")]
+    for page in plan["pages"]:
+        for region in page.get("regions", ()):
+            if "blocks" in region:
+                region["blocks"]["body"] = []
+
+    findings = reconcile(ledger, plan=plan)
+    codes = [finding.code for finding in findings]
+    assert declared, "the plan still declares its ranges: coverage alone proves nothing"
+    assert "ledger.count" in codes
+    assert "ledger.picture-missing" in codes
+    assert not any(code.startswith("range.") for code in codes), (
+        "the ledger, not the ranges, decides"
+    )
+
+
+def test_a_held_item_without_a_destination_prints_no_link():
+    source = material(long_item(), item("item-01", title="Second", blocks=[paragraph("x")]))
+    plan = surface_plan(build_intent(source))
+    held = [row for page in plan["pages"] for row in page.get("list") or ()]
+
+    assert held, "the held item must be stated, not dropped"
+    assert all(row["url"] is None for row in held), "a held item has no destination to link to"
+    surface = (
+        Path(__file__).resolve().parents[2] / "scripts" / "slice" / "surface" / "slice.js"
+    ).read_text()
+    assert '|| "#"' not in surface and 'href="#"' not in surface
+    assert "not included in this slice" in surface
+
+
+def test_the_ledger_reconciles_what_the_renderer_draws():
+    source = with_pictures()
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+    plan = surface_plan(contract)
+
+    def as_drawn(document):
+        return {
+            "pages": [
+                {
+                    "role": page.get("role"),
+                    "blocks": [
+                        {
+                            "block": block["block"],
+                            "kind": block["kind"],
+                            "text": block.get("text"),
+                            "occurrence": block.get("occurrence"),
+                        }
+                        for region in page.get("regions", ())
+                        for block in region.get("blocks", {}).get("body", ())
+                    ],
+                }
+                for page in document["pages"]
+                if page.get("regions")
+            ]
+        }
+
+    drawn = as_drawn(plan)
+    assert reconcile(ledger, drawn=drawn) == []
+
+    drawn["pages"][0]["blocks"][1]["text"] = "A sentence the renderer invented."
+    codes = [finding.code for finding in reconcile(ledger, drawn=drawn)]
+    assert "ledger.drawn.text-mismatch" in codes

@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "name": "synthetic-slice-fixture",
+  "blurb": "Invented material for reproducing the S1 slice. No article text here comes from any source.",
+  "sections": [
+    {
+      "key": "section-0",
+      "name": "The harbour",
+      "items": []
+    }
+  ],
+  "items": [
+    {
+      "id": "item-00",
+      "title": "The clock that is wrong on purpose",
+      "source": "The Harbour Gazette",
+      "byline": "A. Correspondent",
+      "deck": "Two clocks, one right, and a town that stopped minding",
+      "kind": "article",
+      "url": "https://example.invalid/fixture/clock",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The town keeps two clocks and only one of them is right. The harbour clock lost 128 minutes in the storm, and nobody has agreed on the number since."
+        },
+        {
+          "kind": "paragraph",
+          "text": "We walked the length of the seawall before dawn, and the water was so still that the gulls sounded like they were arguing in another room."
+        },
+        {
+          "kind": "image",
+          "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='384'><rect width='640' height='384' fill='%23cfc3ad'/><text x='36' y='210' font-family='Georgia' font-size='40' fill='%23241f1a'>invented plate</text></svg>"
+        },
+        {
+          "kind": "paragraph",
+          "text": "The keeper of the clock is a retired ferryman who has had the key since the year the pier was rebuilt."
+        },
+        {
+          "kind": "paragraph",
+          "text": "He says the mechanism is sound and the dial is honest, which is more than he will say for the council."
+        },
+        {
+          "kind": "paragraph",
+          "text": "A queue forms on Sundays, mostly visitors, and the keeper tells each of them a different version of the story."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Nobody has asked him to stop, because the alternatives are a digital sign and a vending machine."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The harbour office keeps its own record, in pencil, of every hour the clock has been wrong."
+        },
+        {
+          "kind": "paragraph",
+          "text": "That record fills four notebooks. The first is water-damaged and the last is mostly blank."
+        },
+        {
+          "kind": "image",
+          "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='384'><rect width='640' height='384' fill='%23cfc3ad'/><text x='36' y='210' font-family='Georgia' font-size='40' fill='%23241f1a'>invented plate</text></svg>"
+        },
+        {
+          "kind": "paragraph",
+          "text": "In March the council proposed replacing the dial with a screen that would show the tide as well as the time."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The proposal was withdrawn after the second public meeting, which the keeper did not attend."
+        },
+        {
+          "kind": "paragraph",
+          "text": "He was on the ferry that morning, taking a broken spring to the mainland to be repaired."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The spring came back two weeks later, in a box, with a note that said only that it could not be done."
+        },
+        {
+          "kind": "paragraph",
+          "text": "So the clock is still wrong, and the town has decided to call that a feature of the harbour."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Visitors photograph the dial at the moment their own watches disagree with it."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The keeper has stopped correcting them. He stands at the door of the workshop with his hands behind his back."
+        },
+        {
+          "kind": "paragraph",
+          "text": "When the tide is high the workshop floor takes water, and the tools are hung above the line of the last flood."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The line is marked in red paint, and it has risen twice in the keeper's time."
+        },
+        {
+          "kind": "paragraph",
+          "text": "He keeps a spare key on a nail by the door, in case the council sends someone with authority."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Nobody has come."
+        },
+        {
+          "kind": "image",
+          "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='384'><rect width='640' height='384' fill='%23cfc3ad'/><text x='36' y='210' font-family='Georgia' font-size='40' fill='%23241f1a'>invented plate</text></svg>"
+        }
+      ],
+      "image": {
+        "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='384'><rect width='640' height='384' fill='%23cfc3ad'/><text x='36' y='210' font-family='Georgia' font-size='40' fill='%23241f1a'>invented plate</text></svg>"
+      }
+    },
+    {
+      "id": "item-01",
+      "title": "Notes from the north road",
+      "source": "The Harbour Gazette",
+      "byline": "B. Correspondent",
+      "deck": "",
+      "kind": "article",
+      "url": "https://example.invalid/fixture/north-road",
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The north road is open again after the repairs, though the sign at the junction still says otherwise."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The bus timetable has not changed since the closure, which surprises the driver more than it surprises us."
+        },
+        {
+          "kind": "paragraph",
+          "text": "We took the road at noon and arrived early, which the timetable does not allow for."
+        }
+      ],
+      "image": null
+    }
+  ]
+}

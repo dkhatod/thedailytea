@@ -29,36 +29,39 @@ def _shape(shape: str) -> dict[str, Any]:
     raise ValueError(f"unknown shape {shape!r}: this slice draws a4 and phone only")
 
 
-def _claimed(devices: dict[str, Device]) -> dict[int, str]:
-    """Which blocks a device prints, so the body does not print them again."""
-    claimed: dict[int, str] = {}
-    for name in ("figure", "pull_quote"):
-        device = devices.get(name)
-        if device and device.used and device.payload is not None:
-            claimed[device.payload.range.start] = name
-    return claimed
+def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
+    """Every block this page draws, whole, in source order.
 
-
-def _blocks(page: Page, contract: Contract, claimed: dict[int, str]) -> list[dict[str, Any]]:
-    """The blocks this page draws, minus the blocks a device prints instead."""
+    Nothing is skipped because a device repeats it: a pull quote and a figure are
+    display text *on top of* the reading flow, and the ledger checks that both them
+    and the paragraph they came from are accounted for.
+    """
     body = contract.source["items"][
         [i["id"] for i in contract.source["items"]].index(contract.lead.item)
     ]["body"]
     drawn: list[dict[str, Any]] = []
-    starts = dict(claimed)
-    for span in page.ranges:
-        for index in range(span.start, span.end):
-            if index in starts:
-                continue
-            block = body[index]
-            kind = block.get("kind")
-            if kind == "paragraph" and block.get("text"):
-                drawn.append({"kind": "paragraph", "text": block["text"], "block": index})
-            elif kind == "image" and block.get("url"):
-                drawn.append({"kind": "image", "url": block["url"], "block": index})
-            elif kind == "heading" and block.get("text"):
-                drawn.append({"kind": "heading", "text": block["text"], "block": index})
+    occurrence = 0
+    for index, block in enumerate(body):
+        if block.get("kind") == "image" and block.get("url"):
+            if index in _drawn_indices(page):
+                drawn.append(
+                    {
+                        "kind": "image",
+                        "url": block["url"],
+                        "block": index,
+                        "occurrence": occurrence,
+                    }
+                )
+            occurrence += 1
+        elif index in _drawn_indices(page):
+            kind = str(block.get("kind") or "")
+            if kind in ("paragraph", "heading") and block.get("text"):
+                drawn.append({"kind": kind, "text": block["text"], "block": index})
     return drawn
+
+
+def _drawn_indices(page: Page) -> frozenset[int]:
+    return frozenset(index for span in page.ranges for index in range(span.start, span.end))
 
 
 def _figure_region(device: Device, span: int) -> dict[str, Any]:
@@ -66,6 +69,7 @@ def _figure_region(device: Device, span: int) -> dict[str, Any]:
     return {
         "role": "stat",
         "span": span,
+        "repeat": device.repeats,
         "value": getattr(payload, "value", ""),
         "clause": getattr(payload, "clause", ""),
         "range": payload.range.as_dict() if payload else None,
@@ -73,9 +77,7 @@ def _figure_region(device: Device, span: int) -> dict[str, Any]:
     }
 
 
-def _story(
-    page: Page, contract: Contract, shape: dict[str, Any], claimed: dict[int, str]
-) -> dict[str, Any]:
+def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, Any]:
     envelope = next(i for i in contract.source["items"] if i["id"] == contract.lead.item)
     device = contract.devices.get("pull_quote")
     pull = None
@@ -99,10 +101,11 @@ def _story(
                 "deck": str(envelope.get("deck") or ""),
                 "byline": str(envelope.get("byline") or ""),
                 "source": str(envelope.get("source") or ""),
-                "body": _blocks(page, contract, claimed),
+                "body": _blocks(page, contract),
                 "image": image,
             },
             "pull_quote": pull,
+            "repeat": bool(pull) and device.repeats if device else False,
             "continued": page.role != "front",
             "jump": page.jump_head,
             "range": page.ranges[0].as_dict() if page.ranges else None,
@@ -121,7 +124,6 @@ def _story(
 def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     """The plan the intermediate surface draws. Deterministic for a given shape."""
     chosen = _shape(shape)
-    claimed = _claimed(dict(contract.devices))
     envelope = next(i for i in contract.source["items"] if i["id"] == contract.lead.item)
 
     pages: list[dict[str, Any]] = []
@@ -146,15 +148,16 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             row["list"] = [
                 {
                     "title": held.title,
-                    "url": "",
+                    "url": None,
                     "blocks": held.reason.params.get("blocks", 0),
                     "code": held.reason.code,
+                    "reason": held.reason.as_dict(),
                 }
                 for held in contract.held
             ]
             pages.append(row)
             continue
-        story = _story(page, contract, chosen, claimed)
+        story = _story(page, contract, chosen)
         row["regions"] = story["regions"]
         row["wide"] = story["wide"]
         pages.append(row)

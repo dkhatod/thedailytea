@@ -1,0 +1,84 @@
+"""S1 reproduces from a tracked fixture, with no private article text.
+
+The slice's first revision lived entirely under git-ignored `harness-local/`, so no
+other checkout could run it. This test builds the tracked fixture end to end — contract,
+ledger, both plans — and reconciles them, so a clean run here means the slice is
+reproducible from the repository alone.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from app.composition.intent import (
+    build_intent,
+    check_contract,
+    emission_ledger,
+    reconcile,
+    surface_plan,
+)
+
+FIXTURE = Path(__file__).resolve().parents[2] / "scripts" / "slice" / "fixtures" / "synthetic.json"
+
+
+def fixture() -> dict:
+    return json.loads(FIXTURE.read_text())
+
+
+def test_the_fixture_is_tracked_and_invented():
+    assert FIXTURE.exists(), "the slice must be reproducible without harness-local/"
+    material = fixture()
+    urls = [item["url"] for item in material["items"]]
+    assert all(url.startswith("https://example.invalid/") for url in urls)
+    assert "invented" in material["blurb"].lower()
+
+
+def test_the_fixture_slice_reconciles_on_both_shapes():
+    material = fixture()
+    contract = build_intent(material)
+    ledger = emission_ledger(contract)
+
+    assert check_contract(contract, material) == []
+    for shape in ("a4", "phone"):
+        findings = reconcile(ledger, plan=surface_plan(contract, shape=shape))
+        assert findings == [], f"{shape}: {[finding.code for finding in findings]}"
+
+
+def test_the_fixture_repeats_emphasis_without_replacing_paragraphs():
+    material = fixture()
+    contract = build_intent(material)
+    plan = surface_plan(contract)
+    body = material["items"][0]["body"]
+
+    assert {repeat.device for repeat in emission_ledger(contract).repeats} == {
+        "pull_quote",
+        "figure",
+    }
+    drawn = {
+        block["block"]: block["text"]
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        for block in region.get("blocks", {}).get("body", ())
+        if block["kind"] == "paragraph"
+    }
+    for index, text in drawn.items():
+        assert text == body[index]["text"], "a drawn paragraph is the whole source block"
+    assert any(
+        region.get("repeat") is True for page in plan["pages"] for region in page.get("regions", ())
+    )
+
+
+def test_the_fixture_proves_occurrence_identity_for_one_image_url():
+    material = fixture()
+    ledger = emission_ledger(build_intent(material))
+
+    occurrences = [row.occurrence for row in ledger.pictures]
+    assert occurrences == [0, 1, 2]
+    assert len({row.url for row in ledger.pictures}) == 1, "one URL, three occurrences"
+
+
+def test_the_fixture_holds_an_item_and_says_so():
+    ledger = emission_ledger(build_intent(fixture()))
+    assert [row.item for row in ledger.omissions] == ["item-01"]
+    assert ledger.omissions[0].reason.code == "held.not-in-this-slice"

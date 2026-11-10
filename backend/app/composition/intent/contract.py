@@ -145,15 +145,23 @@ class Figure:
 
 @dataclass(frozen=True)
 class Device:
-    """A typographic device, its verdict, and the thing it would print."""
+    """A typographic device, its verdict, and the thing it would print.
+
+    `repeats` says the payload is text the source already prints in the reading flow
+    (a sentence lifted out of a paragraph we still print in full). Emphasis may
+    repeat; it may not replace the paragraph it came from. A device that would give
+    the reader less text than the source states is not a device, it is a loss.
+    """
 
     used: bool
     reason: Reason
     payload: Sentence | Figure | None = None
+    repeats: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "used": self.used,
+            "repeats": self.repeats,
             "reason": self.reason.as_dict(),
             "payload": None if self.payload is None else self.payload.as_dict(),
         }
@@ -328,6 +336,7 @@ def _figure(body: Sequence[Mapping[str, Any]], ranges: Sequence[BlockRange]) -> 
                         {"block": index, "value": match.group(0).strip()},
                     ),
                     payload=Figure(match.group(0).strip(), sentence, BlockRange(index, index + 1)),
+                    repeats=True,
                 )
     return Device(used=False, reason=Reason("device", "figure.no-number-in-source", {}))
 
@@ -354,6 +363,7 @@ def _quote(
                         {"block": index, "chars": len(sentence)},
                     ),
                     payload=Sentence(sentence, BlockRange(index, index + 1)),
+                    repeats=True,
                 )
     return Device(used=False, reason=Reason("device", "quote.no-verbatim-sentence", {}))
 
@@ -423,8 +433,10 @@ def build_intent(material: Mapping[str, Any]) -> Contract:
         )
 
     figure = _figure(body, shown)
-    claimed = {figure.payload.range.start} if figure.used and figure.payload else set()
-    quote = _quote(body, shown, claimed)
+    # Nothing is "claimed": a device repeats a sentence, the paragraph prints in full.
+    # Only one device per block, so a page does not repeat itself twice in one place.
+    taken = {figure.payload.range.start} if figure.used and figure.payload else set()
+    quote = _quote(body, shown, taken)
 
     devices: dict[str, Device] = {
         "figure": figure,

@@ -1,0 +1,114 @@
+/* S1 slice surface: type and structure only.
+ *
+ * Fonts are the system serif and sans stacks on purpose. The local run used a proxy
+ * serif; a checkout must reproduce the page without downloading anything, so this
+ * file declares no @font-face and no webfont.
+ *
+ * The measure and the type step are stated here, not in the plan, because this is an
+ * intermediate renderer: F1's ten-step scale and baseline grid are not consumed yet
+ * (docs/studies/slice-s1.md says so plainly).
+ */
+
+:root {
+  --ink: #14100c;
+  --quiet: #6b6259;
+  --rule: #cdc4b8;
+  --accent: #8a2f1c;
+  --sheet: #fdfaf4;
+  --gap: 1.5rem;
+  --measure: 34rem;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { background: #efe9de; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #efe9de;
+  font-family: var(--serif);
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.top { position: sticky; top: 0; z-index: 3; background: var(--sheet); border-bottom: 1px solid var(--ink); }
+.top .bar { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: baseline; padding: .6rem clamp(.9rem, 3vw, 2.4rem); }
+.top h1 { margin: 0; font-size: clamp(.82rem, .3vw + .7rem, 1rem); letter-spacing: .16em; text-transform: uppercase; }
+.top .sub { color: var(--quiet); font-size: .78rem; font-family: var(--sans); }
+.top .tools { margin-left: auto; }
+.top button { font: inherit; font-size: .74rem; padding: .28rem .55rem; border: 1px solid var(--rule); background: transparent; color: var(--ink); }
+.progress { height: 2px; background: var(--rule); }
+.progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s linear; }
+
+.page {
+  max-width: 92rem;
+  margin: 0 auto;
+  padding: clamp(1.1rem, 3vw, 2.6rem) clamp(.9rem, 3vw, 2.4rem) clamp(1.6rem, 4vw, 3rem);
+  background: var(--sheet);
+  border-bottom: 1px solid var(--rule);
+}
+.page-mode .page { min-height: calc(100vh - 3.2rem); display: flex; flex-direction: column; }
+
+.page-head { display: flex; gap: .8rem; align-items: baseline; border-bottom: 1px solid var(--ink); padding-bottom: .35rem; }
+.page-head .section { font-family: var(--sans); font-size: .7rem; letter-spacing: .18em; text-transform: uppercase; }
+.page-head .role { margin-left: auto; font-family: var(--sans); font-size: .7rem; letter-spacing: .12em; color: var(--quiet); }
+.page-head .role button { border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; text-transform: uppercase; }
+
+.sheet { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); margin-top: var(--gap); }
+.region { grid-column: span var(--span, 12); min-width: 0; }
+@media (max-width: 60rem) { .sheet { grid-template-columns: minmax(0, 1fr); } .region { grid-column: span 1; } }
+
+.kicker { font-family: var(--sans); font-size: .66rem; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin: 0 0 .3rem; }
+h2.head { margin: .1rem 0 .4rem; font-size: clamp(1.6rem, 4.2vw, 2.5rem); line-height: 1.02; text-wrap: balance; letter-spacing: -.01em; }
+.region.lead h2.head { font-size: clamp(2rem, 6.2vw, 3.6rem); }
+.region.continuation h2.head { font-size: clamp(1.1rem, 2vw, 1.4rem); }
+.deck { margin: .55rem 0 0; font-size: clamp(1rem, 1.2vw, 1.14rem); line-height: 1.4; color: #2d2721; max-width: var(--measure); }
+.byline { font-family: var(--sans); font-size: .72rem; letter-spacing: .06em; color: var(--quiet); margin: .5rem 0 1rem; }
+
+.body { max-width: var(--measure); font-size: clamp(1.02rem, .55vw + .92rem, 1.16rem); line-height: 1.55; }
+.body p { margin: 0 0 .78em; hyphens: auto; }
+.body p + p { text-indent: 1.1em; }
+.body h3 { font-size: clamp(1.05rem, 1.3vw, 1.25rem); margin: 1.5em 0 .4em; line-height: 1.2; }
+.body figure { margin: 1.2em 0; }
+.body img { max-width: 100%; height: auto; display: block; }
+@media (min-width: 52rem) {
+  .body { columns: 2; column-gap: calc(var(--gap) * 1.5); max-width: none; }
+  .region.lead .body > p:first-of-type::first-letter {
+    float: left; font-size: 3.3em; line-height: .82; padding: .06em .09em 0 0; font-weight: 700; color: var(--accent);
+  }
+}
+
+.plate { margin: 0 0 1rem; }
+.plate img { width: 100%; max-height: 26rem; object-fit: cover; display: block; }
+.caption { font-family: var(--sans); font-size: .72rem; color: var(--quiet); margin-top: .35rem; }
+
+/* an emphasis device is a labelled repeat: the paragraph still prints in full */
+.pull { margin: 1.1em 0; padding: .4em 0 .4em .9em; border-left: 3px solid var(--accent); }
+.pull p:first-child { margin: 0; font-size: clamp(1.1rem, 1.6vw, 1.3rem); line-height: 1.3; font-style: italic; color: #241f1a; }
+.repeat { font-family: var(--sans); font-size: .64rem; letter-spacing: .14em; text-transform: uppercase; color: var(--quiet); margin: .45rem 0 0; }
+
+.stat { border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); padding: .7rem 0; margin: 1rem 0; }
+.stat .value { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1; letter-spacing: -.02em; }
+.stat .clause { font-family: var(--sans); font-size: .82rem; line-height: 1.45; color: #2d2721; margin: .4rem 0 0; max-width: 38ch; }
+
+.jump { font-family: var(--sans); font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-top: 1rem; }
+
+.held { border-top: 1px solid var(--rule); padding-top: .7rem; }
+.held-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.held-list li { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.held-title { font-size: 1.05rem; }
+.note { border: 1px solid var(--rule); padding: .9rem 1rem; margin-top: 1rem; font-family: var(--sans); font-size: .85rem; }
+
+.why { border: 1px solid var(--rule); background: #fffdf8; padding: .9rem 1rem; margin: 0 0 var(--gap); font-family: var(--sans); font-size: .8rem; line-height: 1.5; display: none; }
+.why[data-open] { display: block; }
+.why b { font-family: var(--serif); font-size: .95rem; }
+.why code { font-size: .72rem; color: var(--quiet); word-break: break-word; }
+.why ol { margin: .4rem 0 0; padding-left: 1.2rem; }
+.why-code { font-family: var(--sans); font-size: .72rem; color: var(--quiet); }
+
+.folio { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.6rem; padding-top: .5rem; border-top: 1px solid var(--rule); font-family: var(--sans); font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; color: var(--quiet); }
+
+.ledger { max-width: 92rem; margin: 0 auto; padding: 1rem clamp(.9rem, 3vw, 2.4rem) 2rem; background: var(--sheet); border-top: 1px solid var(--rule); font-family: var(--sans); font-size: .8rem; }
+.ledger ul { margin: .3rem 0; padding-left: 1.1rem; }

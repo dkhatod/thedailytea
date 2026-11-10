@@ -1,0 +1,240 @@
+/* S1 slice surface: a plan decides, this file draws.
+ *
+ * The plan is `surface_plan()` in backend/app/composition/intent/plan.py. This
+ * renderer draws only what the plan states, and it tags every source block it
+ * draws with `data-block` / `data-kind` / `data-occurrence`, so a DOM snapshot
+ * can be reconciled against the emission ledger (backend/app/composition/intent/
+ * ledger.py). If the drawer invents a block, the ledger says so.
+ *
+ * Two rules the drawing obeys:
+ *   1. a device repeats text; the paragraph it came from still prints in full,
+ *      and the repeat is labelled ("repeated from the text");
+ *   2. the phone gets the phone plan; nothing is scaled down from A4.
+ */
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const el = (tag, attrs = {}, ...kids) => {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === "class") node.className = value;
+    else node.setAttribute(key, value);
+  }
+  for (const kid of kids.flat()) {
+    if (kid === null || kid === undefined) continue;
+    node.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return node;
+};
+
+let LEDGER = null;
+
+function blockView(block) {
+  if (block.kind === "heading") {
+    return el("h3", { "data-block": block.block, "data-kind": "heading" }, block.text ?? "");
+  }
+  if (block.kind === "image") {
+    const img = el("img", {
+      src: block.url,
+      alt: "",
+      loading: "eager",
+      "data-block": block.block,
+      "data-kind": "image",
+      "data-occurrence": block.occurrence,
+    });
+    return el("figure", {}, img);
+  }
+  return el("p", { "data-block": block.block, "data-kind": "paragraph" }, block.text ?? "");
+}
+
+function story(region) {
+  const item = region.blocks ?? {};
+  const wrap = el("div", { class: `region ${region.role}` });
+  wrap.style.setProperty("--span", region.span);
+  wrap.append(
+    el("p", { class: "kicker" }, [item.source || "", region.continued ? "continued" : ""].filter(Boolean).join(" · ")),
+  );
+  wrap.append(el("h2", { class: "head" }, item.title ?? ""));
+  if (!region.continued && item.deck) wrap.append(el("p", { class: "deck" }, item.deck));
+  if (!region.continued && item.byline) wrap.append(el("p", { class: "byline" }, item.byline));
+
+  if (item.image?.url) {
+    wrap.append(
+      el("figure", { class: "plate" },
+        el("img", { src: item.image.url, alt: item.title ?? "", loading: "eager" }),
+        el("figcaption", { class: "caption" }, item.source ?? "")),
+    );
+  }
+
+  if (region.pull_quote) {
+    wrap.append(
+      el("blockquote", { class: "pull" },
+        el("p", {}, region.pull_quote),
+        el("p", { class: "repeat" }, "repeated from the text" + (region.repeat ? "" : " (unlabelled repeat)"))),
+    );
+  }
+
+  wrap.append(el("div", { class: "body" }, (item.body ?? []).map(blockView)));
+  if (region.jump) wrap.append(el("p", { class: "jump" }, "continues ·"));
+  return wrap;
+}
+
+function statView(region) {
+  const wrap = el("div", { class: "region stat" });
+  wrap.style.setProperty("--span", region.span);
+  wrap.append(el("div", { class: "value" }, region.value ?? ""));
+  wrap.append(el("p", { class: "clause" }, region.clause ?? ""));
+  wrap.append(el("p", { class: "repeat" }, "repeated from the text"));
+  return wrap;
+}
+
+function why(page, total) {
+  const box = el("div", { class: "why" });
+  const reason = page.reason ?? {};
+  box.append(el("b", {}, `Why this page is a ${page.role}`));
+  box.append(el("p", {}, el("code", {}, `${reason.kind}:${reason.code} ${JSON.stringify(reason.params ?? {})}`)));
+  const moves = (page.regions ?? []).map((region) => {
+    const blocks = region.blocks?.body?.length ?? 0;
+    const at = (region.ranges ?? []).map((r) => `blocks ${r.start}\u2013${r.end}`).join(" + ");
+    return `${region.role} · ${region.span}/12 · ${blocks} block${blocks === 1 ? "" : "s"}${at ? ` · ${at}` : ""}`;
+  });
+  box.append(el("ol", {}, moves.map((line) => el("li", {}, line))));
+  for (const [name, verdict] of Object.entries({ ...(page.structure ?? {}), ...(page.devices ?? {}) })) {
+    box.append(
+      el("p", {},
+        el("b", {}, verdict.used ? `${name}: used` : `${name}: withheld`), " ",
+        el("code", {}, `${verdict.kind}:${verdict.code} ${JSON.stringify(verdict.params ?? {})}`)),
+    );
+  }
+  box.append(el("p", {}, `${page.number} of ${total}`));
+  return box;
+}
+
+function pageView(page, total) {
+  const section = el("section", { class: "page", id: `page-${page.number}`, "data-role": page.role ?? "" });
+  const head = el("div", { class: "page-head" });
+  head.append(el("span", { class: "section" }, page.section || "The Daily Tea"));
+  const role = el("span", { class: "role" });
+  const toggle = el("button", { type: "button", "aria-expanded": "false" }, page.role ?? "");
+  role.append(toggle);
+  head.append(role);
+  section.append(head);
+
+  const drawer = why(page, total);
+  section.append(drawer);
+  toggle.addEventListener("click", () => {
+    const open = drawer.hasAttribute("data-open");
+    if (open) drawer.removeAttribute("data-open");
+    else drawer.setAttribute("data-open", "");
+    toggle.setAttribute("aria-expanded", String(!open));
+  });
+
+  const sheet = el("div", { class: "sheet" });
+
+  if (page.role === "close") {
+    sheet.append(el("div", { class: "region held" },
+      el("p", { class: "kicker" }, "not included in this slice"),
+      el("ol", { class: "held-list" }, ...(page.list ?? []).map((row) =>
+        el("li", {},
+          el("span", { class: "held-title" }, row.title),
+          el("span", { class: "why-code" }, `${row.blocks} blocks · ${String(row.code || "").replace(/-/g, " ")}`))))));
+    if (page.note) sheet.append(el("p", { class: "region note" }, page.note));
+  } else {
+    for (const region of page.regions ?? []) {
+      sheet.append(region.role === "stat" ? statView(region) : story(region));
+    }
+  }
+  section.append(sheet);
+  section.append(el("div", { class: "folio" },
+    el("span", {}, page.section || ""),
+    el("span", { class: "mld" }, "the daily tea"),
+    el("span", {}, `${page.number} / ${total}`)));
+  return section;
+}
+
+function ledgerView() {
+  if (!LEDGER) return null;
+  const reading = LEDGER.reading ?? [];
+  const texts = reading.filter((row) => row.kind !== "image");
+  const pictures = LEDGER.pictures ?? [];
+  const repeats = LEDGER.repeats ?? [];
+  return el("section", { class: "ledger" },
+    el("p", { class: "kicker" }, "emission ledger"),
+    el("ul", {},
+      el("li", {}, `${texts.length} source blocks printed, each once, in reading order`),
+      el("li", {}, `${pictures.length} pictures by occurrence: ${pictures.map((p) => p.occurrence).join(", ")}`),
+      el("li", {}, `${repeats.length} labelled repeats: ${repeats.map((r) => r.device).join(", ")}`),
+      el("li", {}, `${(LEDGER.omissions ?? []).length} justified omissions`)),
+    el("p", { class: "why-code" }, "reconciled by backend/app/composition/intent/ledger.py"));
+}
+
+function render(plan) {
+  $("#masthead").textContent = plan.title || "The Daily Tea";
+  $("#shape").dataset.shape = String(plan.label ?? "").includes("phone") ? "phone" : "a4";
+  $("#shape").textContent = plan.label ?? "";
+  $("#sub").textContent = `${plan.pages.length} pages · ${plan.renderer?.kind ?? ""} renderer`;
+  const main = $("#paper");
+  main.replaceChildren(...plan.pages.map((page) => pageView(page, plan.pages.length)));
+  observe();
+}
+
+function observe() {
+  const pages = [...document.querySelectorAll(".page")];
+  const bar = $("#bar");
+  const io = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const index = pages.indexOf(entry.target);
+      bar.style.width = `${((index + 1) / pages.length) * 100}%`;
+      $("#where").textContent = `page ${index + 1}`;
+    }
+  }, { threshold: 0.45 });
+  pages.forEach((page) => io.observe(page));
+}
+
+$("#mode").addEventListener("click", (event) => {
+  const on = document.body.classList.toggle("page-mode");
+  event.currentTarget.setAttribute("aria-pressed", String(on));
+  event.currentTarget.textContent = on ? "continuous" : "page by page";
+});
+
+/* The width picks the plan; the plan picks the measure. No sheet is scaled down. */
+function shape() {
+  return innerWidth < 760 ? "phone" : "a4";
+}
+
+/* The plan directory comes from ?plans=..., so one surface draws any snapshot's
+ * out/ directory. No plan is copied next to the renderer. */
+function plans() {
+  return new URLSearchParams(location.search).get("plans")?.replace(/\/$/, "") ?? ".";
+}
+
+async function load() {
+  const which = shape();
+  const base = plans();
+  try {
+    const response = await fetch(`${base}/plan-${which}.json`, { cache: "no-store" });
+    render(await response.json());
+  } catch (error) {
+    $("#paper").textContent = `no plan for ${which}: ${error}`;
+    return;
+  }
+  try {
+    const response = await fetch(`${base}/ledger.json`, { cache: "no-store" });
+    LEDGER = await response.json();
+    const ledger = ledgerView();
+    if (ledger) $("#paper").append(ledger);
+  } catch {
+    LEDGER = null;
+  }
+}
+
+let resizeTimer = null;
+addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (shape() !== $("#shape").dataset.shape) load();
+  }, 220);
+});
+
+load();

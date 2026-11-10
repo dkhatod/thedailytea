@@ -1,0 +1,406 @@
+{
+  "schema": 1,
+  "note": "Regression twins for the paragraphs S1 lost. The frozen originals are real article text and stay in harness-local/freeze, which is git-ignored. These paragraphs are invented and match the originals in length and shape: the device-worthy sentence sits inside a much longer paragraph, and the first slice printed only that sentence.",
+  "cases": [
+    {
+      "name": "long-read-figure-555",
+      "device": "figure",
+      "origin": "long-read: a 555-character paragraph, of which 95 were displayed",
+      "chars": 555,
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "Our council counted 128 people at the second meeting, and the number was repeated in every report since. The keeper of the clock was not among them. He keeps his own record in pencil. The spring came back a fortnight later with a note that said only that it could not be done. The spring came back a fortnight later with a note that said only that it could not be done. The spring came back a fortnight later with a note that said only that it could not be done. The spring came back a fortnight later with a note that said only that it could not be done."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 0: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 1: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 2: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 3: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 4: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 5: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 6: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 7: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 8: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 9: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 10: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 11: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 12: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 13: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 14: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 15: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 16: ordinary reporting to hold the measure."
+        }
+      ]
+    },
+    {
+      "name": "long-read-quote-281",
+      "device": "pull_quote",
+      "origin": "long-read: a 281-character paragraph, of which 107 were displayed",
+      "chars": 281,
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "We walked the length of the seawall before dawn, and the water was so still that the gulls sounded like they were arguing in another room. The keeper wrote the figure on the back of a tide table. When the tide is high the workshop floor takes water and the tools are lifted. Still."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 0: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 1: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 2: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 3: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 4: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 5: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 6: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 7: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 8: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 9: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 10: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 11: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 12: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 13: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 14: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 15: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 16: ordinary reporting to hold the measure."
+        }
+      ]
+    },
+    {
+      "name": "image-heavy-figure-408",
+      "device": "figure",
+      "origin": "image-heavy: a 408-character paragraph, of which 80 were displayed",
+      "chars": 408,
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "The harbour office counted 64 boats leaving before the weather turned, which is the figure the newsletter printed. Nobody has checked it since. When the tide is high the workshop floor takes water and the tools are lifted. The spring came back a fortnight later with a note that said only that it could not be done. The spring came back a fortnight later with a note that said only that it could not be done."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 0: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 1: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 2: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 3: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 4: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 5: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 6: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 7: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 8: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 9: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 10: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 11: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 12: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 13: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 14: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 15: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 16: ordinary reporting to hold the measure."
+        }
+      ]
+    },
+    {
+      "name": "image-heavy-quote-477",
+      "device": "pull_quote",
+      "origin": "image-heavy: a 477-character paragraph, of which 72 were displayed",
+      "chars": 477,
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "In March the council proposed replacing the dial with a screen that would show the tide as well as the time, and the proposal was withdrawn after the second meeting. The keeper wrote the figure on the back of a tide table. A visitor from the mainland counted the chimes and wrote a letter. The mechanism is sound and the dial is honest, which is more than he will say for the council. The spring came back a fortnight later with a note that said only that it could not be done."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 0: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 1: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 2: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 3: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 4: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 5: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 6: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 7: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 8: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 9: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 10: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 11: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 12: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 13: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 14: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 15: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 16: ordinary reporting to hold the measure."
+        }
+      ]
+    },
+    {
+      "name": "sparse-quote-328",
+      "device": "pull_quote",
+      "origin": "sparse: a 328-character paragraph, of which 136 were displayed",
+      "chars": 328,
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "These vital facilities transform crude oil, a substance nobody would want in a kitchen, into a range of outputs on which the town depends each single day of the year. A visitor from the mainland counted the chimes and wrote a letter. The mechanism is sound and the dial is honest, which is more than he will say for the council."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 0: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 1: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 2: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 3: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 4: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 5: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 6: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 7: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 8: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 9: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 10: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 11: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 12: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 13: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 14: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 15: ordinary reporting to hold the measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Filler 16: ordinary reporting to hold the measure."
+        }
+      ]
+    }
+  ]
+}
