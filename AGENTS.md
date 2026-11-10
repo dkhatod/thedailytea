@@ -55,11 +55,11 @@ A delegated agent also does not open a pull request, commit, or push unless the
 brief says so, and does not take screenshots or issue a visual verdict unless
 the brief asks for one.
 
-A delegated agent **asks** instead of guessing. It has `ask_user_question` and
-should use it when the brief is ambiguous, when two designs are plausible, or
-when a claim cannot be proved with what it has. It asks at most three focused
-questions, each with a recommendation. The session that briefed it answers and
-records the answer.
+A delegated agent **asks** instead of guessing. A subagent cannot reach the UI, so
+it asks through a file: it writes the question, the options and its
+recommendation to `harness-local/questions.md`, and the session that briefed it
+answers in `harness-local/answers.md`. Silence is not a decision: with no answer,
+the agent takes the most reversible option and says which one it took.
 
 ### Aligning, when the ask is vague
 

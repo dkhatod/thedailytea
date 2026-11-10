@@ -59,10 +59,20 @@ capture whose plan, surface or page count no longer matches is stale.
 
 ## Ask
 
-`ask_user_question` is yours. Ask when the brief is ambiguous, when two designs are plausible,
-when a claim cannot be proved with what you have, or when the choice shows to a reader. At most
-three at once, each with the options you considered and your recommendation first, labelled
-"(Recommended)". Then wait. If no answer comes, take the most reversible option and say which.
+A subagent **cannot reach the UI**, so `ask_user_question` is not in your tool list however the
+profile reads. Do not try it and do not treat the absence as a reason to guess. Ask through a file:
+
+1. write the question to `harness-local/questions.md`, one block each: the one-line question, where
+   it bites (`file:line`, or page and snapshot), the options you considered, your recommendation
+   first, and which item it blocks;
+2. the manager writes answers to `harness-local/answers.md` and messages you;
+3. check that file before each item. If the answer is missing, take the most reversible option, keep
+   going, and say in the report which one you took and why.
+
+Ask when the brief is ambiguous, when two designs are plausible, when a claim cannot be proved with
+what you have, when the choice shows to a reader, or when the data says the brief is wrong. Silence
+is not a decision. Asking is a correct outcome.
+
 
 ## The report
 

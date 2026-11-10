@@ -41,7 +41,7 @@ to guess. State it in the definition and in the brief.
 | commit and push | **whoever the brief names** | silence in the brief means the manager commits |
 | screenshots and the visual verdict | **manager or owner** | on request, for the pages under judgement; never every page at both widths |
 | pull request | **manager** | the agent never opens one |
-| ambiguity, two plausible designs, an unprovable claim | **agent asks** | `ask_user_question`, at most three, each with a recommendation; the manager answers and records it |
+| ambiguity, two plausible designs, an unprovable claim | **agent asks** | `harness-local/questions.md` → `answers.md`; the UI tool is not available to a subagent |
 
 A brief that asks an agent to run the gate should say it in one line, and should say what to do
 when the gate fails. The default is: the agent runs `make verify-fast`, reports the failure, and
