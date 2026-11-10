@@ -243,7 +243,6 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
             "drop_cap_block": drop_cap_block,
             "repeat": bool(pull) and device.repeats if device else False,
             "continued": page.role != "front",
-            "jump": page.jump_head,
             "range": page.ranges[0].as_dict() if page.ranges else None,
             "ranges": [r.as_dict() for r in page.ranges],
         }
@@ -334,7 +333,10 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         pages.append(row)
 
     # Orientation names the destination, and the final segment names nothing: a cue that
-    # points nowhere (or implies scrolling) is worse than no cue.
+    # points nowhere (or implies scrolling) is worse than no cue. The **page** is the one
+    # author of both cues: the plan states them here, and the surface draws the page's field.
+    # The region used to carry a `jump` of its own, which nothing read, while the renderer
+    # read a `region.jump_out` that nothing wrote, so no page ever printed a continuation mark.
     content = [page for page in pages if page.get("role") in ("front", "reading")]
     for position, page in enumerate(content):
         page["jump_in"] = (

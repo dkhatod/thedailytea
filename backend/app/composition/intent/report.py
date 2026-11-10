@@ -264,6 +264,34 @@ def blocking(findings: Sequence[str]) -> list[str]:
 PAGE_BOX_TOLERANCE_PX: Final[float] = 2.0
 
 
+def cue_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
+    """A page that ends mid-story prints its continuation cue — and it is the planned one.
+
+    The plan stated `jump_out` on the page while the renderer read `region.jump_out`, which
+    nothing wrote: 0 `.jump` elements in every snapshot, and a reader who met a page break with
+    no word about where the story went. The plan cannot prove its own page, so the check runs
+    on the drawn document: the cue the plan states must be the cue the page prints.
+    """
+    findings: list[Finding] = []
+    pages = drawn.get("pages") or ()
+    for index, page in enumerate(plan.get("pages") or ()):
+        cue = page.get("jump_out")
+        if not cue or index >= len(pages):
+            continue
+        printed = pages[index].get("jump")
+        number = page.get("number") or index + 1
+        if not printed:
+            findings.append(Finding("page.jump-missing", {"page": number, "cue": str(cue)}))
+        elif str(printed) != str(cue):
+            findings.append(
+                Finding(
+                    "page.jump-mismatch",
+                    {"page": number, "planned": str(cue), "drawn": str(printed)},
+                )
+            )
+    return findings
+
+
 def page_box_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
     """Every rendered page taller than the page box the plan states.
 
@@ -522,6 +550,12 @@ def slice_report(
                 findings.extend(
                     f"{path.stem}/{finding.code}"
                     for finding in picture_box_findings(plans[shape], drawn)
+                )
+                # A page that ends mid-story prints where the story continues. The plan states
+                # the cue; only the drawn page can show that it was printed.
+                findings.extend(
+                    f"{path.stem}/{finding.code}"
+                    for finding in cue_findings(plans[shape], drawn)
                 )
             dom["visibility"][path.name] = drawn.get("visibility", {})
             # Measured page height against the defined page box. A page that does not fit is

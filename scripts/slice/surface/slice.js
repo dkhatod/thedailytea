@@ -129,7 +129,8 @@ function story(region) {
         return row.section_opener ? [openerView(row.section_opener), node] : [node];
       })),
   );
-  if (region.jump_out) wrap.append(el("p", { class: "jump" }, region.jump_out));
+
+
   return wrap;
 }
 
@@ -183,7 +184,11 @@ function pageView(page, total) {
   head.append(el("span", { class: "running" }, running));
   role.append(toggle);
   head.append(role);
+  // A cue is the page's, not a region's: the plan states `jump_in` and `jump_out` on the page
+  // and this draws those fields. Reading a region field nothing wrote is how no page ever
+  // printed a continuation mark, while the plan said every page had one.
   section.append(head);
+  if (page.jump_in) section.append(el("p", { class: "jump in" }, page.jump_in));
 
   const drawer = why(page, total);
   section.append(drawer);
@@ -219,6 +224,7 @@ function pageView(page, total) {
     }
   }
   section.append(sheet);
+  if (page.jump_out) section.append(el("p", { class: "jump out" }, page.jump_out));
   section.append(el("div", { class: "folio" },
     el("span", {}, page.section || ""),
     el("span", { class: "mld" }, "the daily tea"),

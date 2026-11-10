@@ -103,7 +103,10 @@ const probe = await send("Runtime.evaluate", {
         byline: text(page.querySelector('.byline')),
         pull: text(page.querySelector('blockquote.pull')),
         stat: page.querySelector('.stat') ? { value: text(page.querySelector('.stat .value')), clause: text(page.querySelector('.stat .clause')) } : null,
-        jump: text(page.querySelector('.jump')),
+        // The outgoing cue: what tells the reader the story continues and where. The incoming
+        // cue is a separate element, so a page's two cues cannot be read as one.
+        jump: text(page.querySelector('.jump.out')),
+        jump_in: text(page.querySelector('.jump.in')),
         note: text(page.querySelector('.note')),
         held: [...page.querySelectorAll('.held-list li')].map((li) => li.textContent.trim()),
         folio: text(page.querySelector('.folio')),

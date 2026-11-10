@@ -278,6 +278,41 @@ def test_a_continuation_names_where_it_goes_and_the_last_segment_does_not():
     assert content[1]["jump_in"] == "continued from A1"
 
 
+def test_only_the_page_states_a_cue_so_a_reader_actually_meets_it():
+    """`jump_out` had two authors: the plan wrote the page, the renderer read a region.
+
+    A region field nothing wrote meant 0 `.jump` elements in every snapshot while every page
+    that ended mid-story was planned to print one. One author now: the page.
+    """
+    plan = surface_plan(build_intent(shrunk_material()), shape="a4")
+    regions = [region for page in plan["pages"] for region in page.get("regions") or ()]
+    assert regions, "the plan has regions to check"
+    for region in regions:
+        assert "jump_out" not in region and "jump" not in region, (
+            "a region does not carry a page's cue: that is the second author"
+        )
+    content = [page for page in plan["pages"] if page.get("role") in ("front", "reading")]
+    assert any(page.get("jump_out") for page in content)
+
+
+def test_a_page_that_ends_mid_story_prints_its_cue_and_the_snapshot_says_so():
+    """The plan states the cue; only the drawn page can show that it printed."""
+    from app.composition.intent.report import cue_findings
+
+    plan = surface_plan(build_intent(shrunk_material()), shape="a4")
+    pages = [
+        {"id": f"page-{page['number']}", "jump": page.get("jump_out")}
+        for page in plan["pages"]
+    ]
+    assert cue_findings(plan, {"pages": pages}) == [], "every cue the plan states is printed"
+    # The defect, put back: the page planned a cue and the drawn page has none.
+    blind = [dict(page, jump=None) for page in pages]
+    refused = cue_findings(plan, {"pages": blind})
+    assert [finding.code for finding in refused] == ["page.jump-missing"] * len(refused)
+    assert refused[0].params["page"] == 1
+    assert refused[0].params["cue"].startswith("Continued on")
+
+
 # 4d. A phone page is not left mostly empty ----------------------------------
 
 
