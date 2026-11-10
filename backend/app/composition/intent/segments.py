@@ -186,7 +186,7 @@ BOUNDARY_CODES: Final[tuple[str, ...]] = (
 )
 
 #: Exclusion codes this module can emit. `separator.repeat` is the narrow case: a repeated image is
-#: a picture unless *its own occurrence* carries divider evidence, and a suppressed divider claims no
+#: a picture unless *its own occurrence* carries divider evidence, and such a divider claims no
 #: boundary (ADR-0075). The opposite case is observed, not excluded: `picture.repeat-kept`.
 EXCLUSION_CODES: Final[tuple[str, ...]] = (
     "exclude.sponsor-copy",
