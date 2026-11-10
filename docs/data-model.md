@@ -73,7 +73,9 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   layout**, **frozen source snapshot** (aliases, plugin, settings without
   secrets, and each source's health and failure reason at compose time, plus
   `paywall: {printable, refused_paid, refused_unverified}` for a source whose
-  items carry a paywall claim — the counts the paper refused, docs/adr/0070),
+  items carry a paywall claim — the gate's tally over the items it loaded, an
+  audit fact about the store; the preview's reader-facing count is scoped to a
+  section and rides on that section's fill reading, docs/adr/0070),
   composer version, the cut counters, and — since schema 3 — the page the
   edition was composed onto: `page_count`, `geometry` (page size and margins),
   `type_spec`, and `layout_schema` (2 or 3).

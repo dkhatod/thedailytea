@@ -39,6 +39,21 @@ The first four explain the system. The rest are reference.
 | [`decisions.md`](decisions.md) | Why each choice was made. Short entries. Read when something seems odd. |
 | [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) | Diagnosed problems and their resolutions |
 
+## The paper overhaul (current)
+
+| File | Source of truth for |
+|---|---|
+| [`paper-north-star.md`](paper-north-star.md) | The feel: the promise, six beats, seven principles, creative acceptance |
+| [`paper-task-plan.md`](paper-task-plan.md) | The task ladder and every handoff, evidence first |
+| [`handoffs/`](handoffs/) | One self-contained file per agent task, plus the manager and visual-review process |
+| [`paper-pages.md`](paper-pages.md) | Page vocabulary, settings as constraints, the break-up catalogue |
+| [`paper-stance-build.md`](paper-stance-build.md) | The six passes, the banker catalogue, the traps |
+| [`paper-engine.md`](paper-engine.md) | The critic and the board: how design became measurable |
+| [`composer-replacement-plan.md`](composer-replacement-plan.md) | Four hypotheses, the evidence that chooses one, the boundary |
+| [`baseline-provenance.md`](baseline-provenance.md) | What a comparison may claim: A, B, A′ and the record every one carries |
+| [`workbench-reuse.md`](workbench-reuse.md) | What to reuse from the workbench, and what not to copy |
+| [`studies/index.html`](studies/index.html) | The labelled visual reference set, owner-aligned first |
+
 ## Architecture decision records
 
 Long-form records for **gated** and **spec** doc triggers live in

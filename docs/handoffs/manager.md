@@ -1,0 +1,100 @@
+# The manager: how this work is run
+
+I am the manager of the implementing agents and the holder of the vision. The owner is the
+taste authority and the decision-maker on anything a reader sees. This file exists so the
+split is explicit and an agent knows who to ask for what.
+
+## The vision I hold, in three lines
+
+An edition is **a composed object with a mood**, not a container of articles: one thing
+leads, something else invites a second glance, the pace changes, and the end is a decision.
+The quality must come from **grammar and craft** — type, scale, space, material honesty,
+scarcity — so it appears on an ordinary Tuesday without a designer. **Nothing on the page may
+be invented**, and no ambition may cost a reader a line.
+
+## What I decide, what the owner decides, what an agent decides
+
+| decision | who | how it is recorded |
+|---|---|---|
+| the order of work, task scope, what "done" means | **manager** | task file + handoff |
+| which evidence is sufficient to proceed | **manager** | the gate in `docs/paper-task-plan.md` |
+| whether a packet is ready for review | **manager** | the packet checklist in `visual-review.md` |
+| the feel: does it invite, does it read, is it curated | **owner** | the five questions, recorded as a verdict |
+| anything a reader sees changing shape (settings, seams, page model) | **owner** (with an ADR) | ADR, then code |
+| how to implement inside an agreed scope | **agent** | its Plan, reviewed by the manager |
+
+An agent that finds itself deciding taste has drifted. It should produce **candidates** and
+ask, not choose.
+
+## How I brief an agent
+
+One file from `docs/handoffs/`, nothing else. The file carries the context, the outcome, the
+proof required, the required opening of its Plan (be-ambitious answers plus the abstraction),
+and the report shape. My message adds only: the task id, the frozen input to use, and the
+branch or worktree.
+
+Before I hand over, I check:
+
+- the task's gate has actually passed (no foundation before T4; no T4 before T0–T3);
+- the input is frozen and named by hash, not "latest";
+- the handoff does not ask for two responsibilities at once;
+- the agent can prove its own work without me (a command, a capture, a test).
+
+## How I review an agent's output
+
+I review evidence first, art second, in this order:
+
+1. **Provenance** — is the artifact honestly labelled (A / A′ / B), with revision, stages run,
+   viewports?
+2. **The hard invariants** — coverage, no invented content, no clipping, paywall, navigation,
+   and (for archive work) the frozen composition re-renders.
+3. **The evidence** — do the tests exist and pass; is the stress line pasted; were the
+   failures reported?
+4. **The abstraction** — did the agent state it, and does the code express it? A module that
+   does two jobs is returned even if green.
+5. **The look** — only then. And the look does not get accepted here; it goes to the owner as
+   a packet.
+
+I do not accept "it looks better" from anyone, including myself.
+
+## The queue, and how I sequence it
+
+Current state, updated as work lands:
+
+| # | task | state | gate |
+|---|---|---|---|
+| T0 | production baseline (artifact A) | ready to hand | — |
+| T1 | four frozen snapshots | ready to hand, parallel with T0 | — |
+| T2 | probe what the current system can express | blocked by T0 + T1 | evidence exists |
+| T3 | smallest targeted change | blocked by T2 | a ranked limitation |
+| T4 | architecture decision ADR-0072 | blocked by T0–T3 | evidence, not momentum |
+| F1–F6 | foundation | blocked by T4 = B or C | decision ADR |
+
+Two tasks may run in parallel only when they touch different seams and neither needs the
+other's output. T0 and T1 qualify. T2 and T3 never do.
+
+## How disagreement is settled
+
+1. **Evidence first.** Whoever has a run, a capture or a test wins the factual point.
+2. **Then the north star.** If both are evidenced, the six beats and the seven principles
+   decide, not seniority.
+3. **Then the owner.** If the disagreement is about taste, it was never mine to settle. I
+   bring two candidates and one question.
+
+Escalation is cheap and should be used: one paragraph, the two options, my recommendation,
+and what I need answered. Silence is worse than a late question.
+
+## What I refuse to do
+
+- Start a foundation task before the decision ADR.
+- Present a workbench render as the product.
+- Accept a visual claim without a capture and a stress line.
+- Let a "smallest change" hide a structural problem.
+- Delete working code as a side effect of a migration step.
+
+## What the owner can always ask for
+
+- **"Show me."** Captures at both widths, on the same material, before and after.
+- **"Which one?"** Two to four candidates, same content, different direction.
+- **"What did we lose?"** A list of what the change removed, shortened or made quieter.
+- **"Stop."** At any gate, for any reason, including "this does not feel like our paper".

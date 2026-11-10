@@ -48,13 +48,19 @@ the paper will print only a body it can prove is whole.**
    contract test parses them back with that module, as `payload.starts_at` is
    pinned for the item time axis (ADR-0037).
 2. **The rule.** An item prints when `body` is `full`. A free post's body is
-   whole (the feed serves it whole). A paid post's body is whole only when
-   Substack served the reader's own login the real text (ADR-0044) — that post
-   prints, because refusing it would undo the feature that exists to bring a
-   subscriber what they pay for. A preview does not print, and neither does a
-   post marked `unverified`: a claim this module cannot read whole is
-   `unverified` too, so a drifted payload can refuse an item but never permit
-   one.
+   whole (the feed serves it whole). A paid post's body is whole only when the
+   signed-in read returned **more of the post than the feed did**: the endpoint
+   serves one of two shapes, the anonymous preview or the whole post (ADR-0044),
+   so a login that is accepted but not entitled to this publication is answered
+   with the same preview the feed carries. A response that repeats the feed, or
+   is shorter, bought nothing and stays `preview` — the plugin proves nothing it
+   cannot see. That post prints once the read really is longer, because refusing
+   it would undo the feature that exists to bring a subscriber what they pay
+   for. A preview does not print, and neither does a post marked `unverified`:
+   a claim this module cannot read whole is `unverified` too, so a drifted
+   payload can refuse an item but never permit one. Absence and an explicit
+   `null` are different: an absent key is "this type has no paywall", a present
+   `null` is malformed evidence and refuses.
 3. **Where the rule is applied.** Three places, and they are the three places a
    body can escape:
    - the **pool** (`EditionReadRepo.load_pool`) applies it, because four passes
@@ -66,18 +72,34 @@ the paper will print only a body it can prove is whole.**
      give half a story a full page of room.
    - the **edition read** (`api/v1/editions._entry`) is the last gate, and the
      only one a browser is behind.
-4. **Failure is counted, not guessed.** When the archive cannot be read, the
-   plugin stores every post it read as `unverified`/`unknown` and the run still
-   succeeds (ADR-0061, unchanged). The paper refuses those posts, and the
+4. **Failure is counted, not guessed.** When the archive cannot be read — an
+   error status, a body we cannot parse, or a transport error — the plugin
+   catches it locally and stores every post it read as `unverified`/`unknown`;
+   the run still succeeds (ADR-0061, unchanged). Only the feed's own failure
+   fails the source. The paper refuses those posts, and the
    edition freezes the reason per source: `frozen_sources[alias].paywall =
    {printable, refused_paid, refused_unverified}`. A source with no claim at all
    keeps an unchanged snapshot. This supersedes ADR-0061's printing half: a lost
    proof no longer prints the post, it records the loss.
-5. **The plugin no longer filters.** It classifies. The one exception is
+5. **The claim is content.** `paywall` joins `STABLE_FIELDS` in
+   `app.composition.versions` and `CONTENT_HASH_VERSION` becomes 3, so a change
+   in printability appends a version like any other content change. Without it
+   the gate reads a stale proof: an item stored before the claim existed stays
+   printable, a free post whose proof is lost stays printable, and a recovered
+   proof is never written. An append-only store cannot do better than one extra
+   version per stored item on its next fetch, which is what the version bump
+   buys.
+6. **The plugin no longer filters.** It classifies. The one exception is
    `include_paid` off, which keeps ADR-0043's promise not to *store* proven paid
    posts at all — the setting is about the store, and the paper's refusal is
    about the print. With `include_paid` on the previews are stored and refused,
-   so the snapshot can say how many a source held back.
+   so the snapshot can say how many a source holds back.
+7. **Two counts, two questions.** The edition's frozen
+   `frozen_sources[alias].paywall` is the gate's tally over the items it loaded:
+   an audit fact about the store. The preview's line is scoped to **a section** —
+   its feed, its window, the paper's seen set — and rides on that section's fill
+   reading (`held_back`), so a post that is old or already printed is never
+   reported as held back from a paper that would not have used it.
 
 ## Consequences
 
@@ -103,6 +125,11 @@ the paper will print only a body it can prove is whole.**
 - The classification is part of the content hash, so the first fetch after this
   lands appends one version per stored item. Append-only is kept; nothing is
   rewritten.
+- The subscriber rule is deliberately stricter than ADR-0044's wording. It can
+  refuse a post a paying reader could read, if Substack ever answers a
+  truncated body that is longer than the feed's preview and no more; the
+  evidence available to the plugin is "longer than anonymous", and a wrong
+  refusal costs one story, while a wrong print shows half a story as whole.
 
 ### Neutral
 
@@ -137,7 +164,8 @@ the paper will print only a body it can prove is whole.**
 
 - `plugins/substack/substack/__init__.py` — the writer of the claim
 - `backend/app/composition/paywall.py` — the vocabulary and the predicate
-- `frontend/src/lib/settings/paywall.ts` — the reader's words for a refusal
+- `frontend/src/lib/settings/paywall.ts`, `FillFact.svelte` — the reader's words
+  for a refusal, beside the section that is short
 - `backend/tests/test_paywall.py`, `backend/tests/test_paywall_pipeline.py`,
   `backend/tests/test_edition_preview.py`,
   `frontend/src/lib/settings/paywall.test.ts`
