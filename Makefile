@@ -28,6 +28,12 @@ dev-worker:
 setup-browsers:
 	cd frontend && npm run test:e2e:install
 
+# The ceilings are a gate, not a style note: no file may grow past its recorded budget, and a file
+# already over its ceiling must shrink when it is touched. Generated code and dev-only experiments are
+# exempt by name in scripts/check_sizes.py.
+check-sizes:
+	uv run python scripts/check_sizes.py
+
 verify-docs:
 	uv run harness/bin/harness.py check --fail-on-seam
 	uv run harness/bin/harness.py scrub
@@ -41,6 +47,7 @@ verify-fast:
 # subsetting) that imports build-time-only deps not in the project env.
 	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**' --project-excludes 'scripts/composition_workbench/**'
 	uv run lint-imports
+	uv run python scripts/check_sizes.py
 	uv run pytest backend/tests harness/tests -x -q -m "not slow"
 # The composition workbench: a plan that agrees with itself is not evidence, so its
 # round-trip check (every block of every printed item appears in the drawn page)

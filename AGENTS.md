@@ -96,6 +96,13 @@ Quality is part of acceptance. These are structural rules, not taste:
    somewhere is a monolith in the making. The hand-written ceiling here is about
    700 lines for Python and 1,900 for a Svelte surface; a new file near that is a
    design smell, and a file past it needs a reason in the Plan.
+   **Hitting the ceiling is the signal to design a module, not to raise the
+   number.** When a change would push a file past it, extract the responsibility
+   that does not belong there — one job per module, a narrow interface, the tests
+   as the oracle — and say in the Plan which module you created and why. The
+   ceilings are mechanical: `make check-sizes` fails on growth, and a file already
+   over its budget must shrink when it is touched. Generated code and dev-only
+   experiments are exempt by name in `scripts/check_sizes.py`.
 4. **Do not write it twice.** Search for the concept before you implement it.
    Reuse or widen the existing function. Two copies of one rule is a defect even
    while both pass tests, because the next change will fix only one of them.
