@@ -95,6 +95,11 @@ h2.head { margin: .1rem 0 .4rem; font-size: clamp(1.6rem, 4.2vw, 2.5rem); line-h
 
 .jump { font-family: var(--sans); font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-top: 1rem; }
 
+.source-quote { margin: 1.1em 0; padding-left: .9em; border-left: 2px solid var(--rule); font-style: italic; }
+.source-list { margin: 0 0 1em; padding-left: 1.2em; }
+.source-list li { margin: 0 0 .3em; }
+.unsupported { font-family: var(--sans); font-size: .78rem; color: var(--accent); border: 1px dashed var(--rule); padding: .4rem .6rem; }
+
 .held { border-top: 1px solid var(--rule); padding-top: .7rem; }
 .held-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
 .held-list li { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }

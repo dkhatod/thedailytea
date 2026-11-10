@@ -5,7 +5,13 @@
 // data-kind / data-occurrence (scripts/slice/surface/slice.js), so the emission ledger
 // can be reconciled against what the browser actually has, not against the plan.
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 const [, , url, w = "1440", out = "/tmp/dom.json", mobile = "0"] = process.argv;
+const sha = (text) => createHash("sha256").update(text).digest("hex");
+const origin = new URL(url).origin;
+const planDir = new URL(url).searchParams.get("plans") ?? ".";
+const width = Number(w);
+const shape = width < 760 ? "phone" : "a4";
 const { webSocketDebuggerUrl } = await (await fetch("http://127.0.0.1:9341/json/version")).json();
 const target = await (await fetch("http://127.0.0.1:9341/json/new?about:blank", { method: "PUT" })).json();
 const ws = new WebSocket(target.webSocketDebuggerUrl);
@@ -30,6 +36,16 @@ await send("Runtime.evaluate", { expression: `(async () => {
     img.complete ? Promise.resolve() : new Promise((r) => { img.onload = img.onerror = r; })));
 })()` , awaitPromise: true });
 await new Promise((r) => setTimeout(r, 1200));
+
+// Bind the snapshot to what it is a snapshot of. A snapshot without these hashes is not
+// evidence: the reconciler reports "not checked" rather than zero findings.
+const planText = await (await fetch(`${origin}${planDir}/plan-${shape}.json`, { cache: "no-store" })).text();
+const surfaceNames = ["index.html", "slice.css", "slice.js"];
+const surfaceDigest = createHash("sha256");
+for (const name of surfaceNames) {
+  const text = await (await fetch(`${origin}/scripts/slice/surface/${name}`, { cache: "no-store" })).text();
+  surfaceDigest.update(name).update("\0").update(text);
+}
 const probe = await send("Runtime.evaluate", {
   returnByValue: true,
   expression: `JSON.stringify({
@@ -54,18 +70,46 @@ const probe = await send("Runtime.evaluate", {
         first: ps[0] ? ps[0].slice(0, 70) : null,
         last: ps.length ? ps[ps.length - 1].slice(0, 70) : null,
         pictures: [...page.querySelectorAll('img')].map((img) => ({ w: img.naturalWidth, h: img.naturalHeight, ok: img.naturalWidth > 0, src: img.src.slice(-40) })),
-        blocks: [...page.querySelectorAll('[data-block]')].map((node) => ({
-          block: Number(node.dataset.block),
-          kind: node.dataset.kind,
-          occurrence: node.dataset.occurrence === undefined ? null : Number(node.dataset.occurrence),
-          text: node.dataset.kind === 'image' ? null : node.textContent.trim(),
+        blocks: [...page.querySelectorAll('[data-block]')].map((node) => {
+          const rect = node.getBoundingClientRect();
+          const lists = [...node.querySelectorAll('li')].map((li) => li.textContent.trim());
+          return {
+            block: Number(node.dataset.block),
+            kind: node.dataset.kind,
+            source_kind: node.dataset.sourceKind ?? null,
+            occurrence: node.dataset.occurrence === undefined ? null : Number(node.dataset.occurrence),
+            src: node.dataset.kind === 'image' ? node.currentSrc || node.src : null,
+            items: lists.length ? lists : null,
+            text: ['image', 'list'].includes(node.dataset.kind) ? null : node.textContent.trim(),
+            // presence with a size: a separate, weaker claim than "the reader can read it"
+            visible: rect.width > 0 && rect.height > 0 && node.getClientRects().length > 0,
+          };
+        }),
+        repeats: [...page.querySelectorAll('[data-repeat]')].map((node) => ({
+          device: node.dataset.repeat,
+          text: (node.dataset.repeat === 'figure'
+            ? (node.querySelector('[data-repeat-value]')?.textContent ?? '') + ' ' +
+              (node.querySelector('[data-repeat-clause]')?.textContent ?? '')
+            : node.querySelector('[data-repeat-text]')?.textContent ?? ''
+          ).trim(),
+          value: node.querySelector('[data-repeat-value]')?.textContent?.trim() ?? null,
+          clause: node.querySelector('[data-repeat-clause]')?.textContent?.trim() ?? null,
+          label: node.querySelector('[data-repeat-label]')?.textContent?.trim() ?? '',
         })),
         bodyFontPx: page.querySelector('.body p') ? parseFloat(getComputedStyle(page.querySelector('.body p')).fontSize) : null,
       };
     }),
   })`,
 });
-fs.writeFileSync(out, JSON.stringify(JSON.parse(probe.result.result.value), null, 2) + "\n");
-const r = JSON.parse(probe.result.result.value);
-console.log(JSON.stringify({ ok: true, out, pages: r.pages.length, width: r.innerWidth, scrollWidth: r.scrollWidth }));
+const report = JSON.parse(probe.result.result.value);
+report.plan_sha256 = sha(planText);
+report.surface_sha256 = surfaceDigest.digest("hex");
+report.plan_path = `${planDir}/plan-${shape}.json`;
+report.visibility = {
+  blocks: report.pages.reduce((n, page) => n + (page.blocks?.length ?? 0), 0),
+  zero_size: report.pages.reduce((n, page) => n + (page.blocks ?? []).filter((row) => !row.visible).length, 0),
+  note: "presence with a non-zero box; clipping and perceived reading order are not measured",
+};
+fs.writeFileSync(out, JSON.stringify(report, null, 2) + "\n");
+console.log(JSON.stringify({ ok: true, out, pages: report.pages.length, width: report.innerWidth, scrollWidth: report.scrollWidth, shape, visibility: report.visibility }));
 await fetch(`http://127.0.0.1:9341/json/close/${target.id}`); ws.close(); process.exit(0);

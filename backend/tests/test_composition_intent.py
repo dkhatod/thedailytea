@@ -500,6 +500,7 @@ def test_the_ledger_reconciles_what_the_renderer_draws():
     plan = surface_plan(contract)
 
     def as_drawn(document):
+        """A DOM snapshot as scripts/slice/probe-dom.mjs writes it."""
         return {
             "pages": [
                 {
@@ -509,10 +510,21 @@ def test_the_ledger_reconciles_what_the_renderer_draws():
                             "block": block["block"],
                             "kind": block["kind"],
                             "text": block.get("text"),
+                            "items": block.get("items"),
                             "occurrence": block.get("occurrence"),
+                            "url": block.get("url"),
+                            "src": block.get("url"),
                         }
                         for region in page.get("regions", ())
                         for block in region.get("blocks", {}).get("body", ())
+                    ],
+                    "repeats": [
+                        {
+                            "device": repeat.device,
+                            "text": repeat.text,
+                            "label": "repeated from the text",
+                        }
+                        for repeat in ledger.repeats
                     ],
                 }
                 for page in document["pages"]

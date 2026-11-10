@@ -1,0 +1,479 @@
+"""Counterexamples: ways the ledger was silent about wrong output.
+
+The reviewer found four. Each test here is the counterexample, so the silence
+cannot return:
+
+1. a source block kind the ledger does not know vanishes without a finding;
+2. an image occurrence is checked by number, not by asset identity;
+3. invented emphasis text passes because only the plan's flag was checked;
+4. a DOM snapshot is reconciled without being bound to the plan and renderer.
+
+The fifth section is product policy: a figure is withheld unless its salience and
+context can be justified, and the withholding carries a reason.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import replace
+from pathlib import Path
+
+from app.composition.intent import (
+    BlockRange,
+    Figure,
+    Sentence,
+    build_intent,
+    check_contract,
+    dom_check,
+    emission_ledger,
+    reconcile,
+    surface_plan,
+)
+from app.composition.intent.ledger import REPEAT_LABEL, asset_identity
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def paragraph(text):
+    return {"kind": "paragraph", "text": text}
+
+
+def item(blocks):
+    return {
+        "id": "item-00",
+        "title": "Counterexample",
+        "source": "The Harbour Gazette",
+        "byline": "A. Correspondent",
+        "deck": "",
+        "kind": "article",
+        "url": "https://example.invalid/counterexample",
+        "body": blocks,
+        "image": None,
+    }
+
+
+def material(blocks):
+    return {
+        "schema": 1,
+        "name": "counterexample",
+        "blurb": "",
+        "sections": [],
+        "items": [item(blocks)],
+    }
+
+
+def body_of(n=18):
+    return [
+        paragraph(f"Paragraph {n} of the piece, long enough to be a sentence.") for n in range(n)
+    ]
+
+
+def plan_rows(plan):
+    """The plan's own rows: mutating these is how a renderer defect is simulated."""
+    return [
+        block
+        for page in plan["pages"]
+        if page.get("regions")
+        for region in page.get("regions", ())
+        for block in region.get("blocks", {}).get("body", ())
+    ]
+
+
+def drawn_document(ledger, plan):
+    """A DOM snapshot as the probe writes it, with the repeats the ledger expects."""
+    return {
+        "pages": [
+            {
+                "role": plan["pages"][0].get("role"),
+                "blocks": [
+                    {
+                        "block": block.get("block"),
+                        "kind": block.get("kind"),
+                        "source_kind": block.get("source_kind"),
+                        "text": block.get("text"),
+                        "items": block.get("items"),
+                        "occurrence": block.get("occurrence"),
+                        "url": block.get("url"),
+                        "src": block.get("url"),
+                    }
+                    for block in plan_rows(plan)
+                ],
+                "repeats": [
+                    {
+                        "device": repeat.device,
+                        "text": repeat.text,
+                        "value": repeat.value,
+                        "clause": repeat.text if repeat.device == "figure" else None,
+                        "label": REPEAT_LABEL,
+                    }
+                    for repeat in ledger.repeats
+                ],
+            }
+        ]
+    }
+
+
+# 1. Unsupported block kinds --------------------------------------------------
+
+
+def test_a_list_block_is_rendered_and_accounted_not_dropped():
+    body = body_of()
+    body[4] = {"kind": "list", "items": ["A first row", "A second row"]}
+    source = material(body)
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+
+    row = next(row for row in ledger.reading if row.block == 4)
+    assert row.kind == "list"
+    assert row.items == ("A first row", "A second row"), "the list's rows are the source identity"
+    assert ledger.unresolved == ()
+
+    plan = surface_plan(contract)
+    drawn = next(block for block in plan_rows(plan) if block["block"] == 4)
+    assert drawn["kind"] == "list"
+    assert tuple(drawn["items"]) == ("A first row", "A second row")
+    assert reconcile(ledger, plan=plan) == []
+    assert check_contract(contract, source) == []
+
+
+def test_a_quote_block_is_rendered_and_accounted_not_dropped():
+    body = body_of()
+    body[5] = {"kind": "quote", "text": "“A quotation the source carries, set apart.”"}
+    source = material(body)
+    ledger = emission_ledger(build_intent(source))
+
+    row = next(row for row in ledger.reading if row.block == 5)
+    assert row.kind == "quote"
+    assert row.text == "“A quotation the source carries, set apart.”"
+    assert reconcile(ledger, plan=surface_plan(build_intent(source))) == []
+
+
+def test_an_unknown_block_kind_is_a_finding_not_silence():
+    body = body_of()
+    body[6] = {"kind": "embed", "url": "https://example.invalid/widget"}
+    source = material(body)
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+
+    assert [row.kind for row in ledger.unresolved] == ["embed"]
+    assert ledger.unresolved[0].block == 6
+
+    findings = reconcile(ledger, plan=surface_plan(contract))
+    codes = [finding.code for finding in findings]
+    assert "ledger.unsupported-kind" in codes
+    assert any(finding.params.get("kind") == "embed" for finding in findings)
+    # and the plan does not pretend: it names the block it could not render
+    plan = surface_plan(contract)
+    marker = next(block for block in plan_rows(plan) if block["block"] == 6)
+    assert marker["kind"] == "unsupported"
+    assert marker["source_kind"] == "embed"
+
+
+# 2. Image identity ----------------------------------------------------------
+
+
+def test_a_changed_image_url_in_the_plan_is_a_finding():
+    body = body_of()
+    body[3] = {"kind": "image", "url": "https://example.invalid/one.png"}
+    source = material(body)
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+    plan = surface_plan(contract)
+
+    row = next(block for block in plan_rows(plan) if block["kind"] == "image")
+    row["url"] = "https://example.invalid/swapped.png"
+
+    codes = [finding.code for finding in reconcile(ledger, plan=plan)]
+    assert "ledger.picture-url-mismatch" in codes
+
+
+def test_a_changed_image_src_in_the_dom_is_a_finding():
+    body = body_of()
+    body[3] = {"kind": "image", "url": "https://example.invalid/one.png"}
+    contract = build_intent(material(body))
+    ledger = emission_ledger(contract)
+    drawn = drawn_document(ledger, surface_plan(contract))
+    assert reconcile(ledger, drawn=drawn) == []
+
+    image = next(row for row in drawn["pages"][0]["blocks"] if row["kind"] == "image")
+    image["src"] = "https://example.invalid/another-asset.png"
+    codes = [finding.code for finding in reconcile(ledger, drawn=drawn)]
+    assert "ledger.drawn.picture-src-mismatch" in codes
+
+
+def test_a_resized_copy_of_one_asset_counts_as_one_identity():
+    asset = asset_identity(
+        "https://substackcdn.com/image/fetch/$s_!Xfmi!,w_1456,c_limit/https%3A%2F%2Fcdn.example%2Fa%2F969c1e39.png"
+    )
+    plain = asset_identity("https://cdn.example/a/969c1e39.png")
+    sized = asset_identity("https://storage.example/images/Plaid-Mock--1100x100---21-.png")
+    plain_sized = asset_identity("https://storage.example/images/Plaid-Mock---21-.png")
+
+    assert asset == plain == "969c1e39.png"
+    assert sized == plain_sized == "plaid-mock-21-.png"
+    assert asset_identity("https://example.invalid/a.png") != asset_identity(
+        "https://example.invalid/b.png"
+    )
+
+
+def test_two_occurrences_of_one_url_are_still_two_verified_pictures():
+    body = body_of()
+    body[3] = {"kind": "image", "url": "https://example.invalid/one.png"}
+    body[9] = {"kind": "image", "url": "https://example.invalid/one.png"}
+    contract = build_intent(material(body))
+    ledger = emission_ledger(contract)
+
+    assert [row.occurrence for row in ledger.pictures] == [0, 1]
+    assert reconcile(ledger, plan=surface_plan(contract)) == []
+
+    plan = surface_plan(contract)
+    second = [block for block in plan_rows(plan) if block["kind"] == "image"][1]
+    second["url"] = "https://example.invalid/elsewhere.png"
+    codes = [finding.code for finding in reconcile(ledger, plan=plan)]
+    assert "ledger.picture-url-mismatch" in codes
+    assert any(finding.params.get("occurrence") == 1 for finding in reconcile(ledger, plan=plan))
+
+
+# 3. Invented emphasis -------------------------------------------------------
+
+
+def quotable_material():
+    body = [
+        paragraph(
+            "The council counted 41 people in the room. That count is the one the report "
+            "repeats on every page."
+        ),
+        paragraph(
+            "We drove out to the wetlands at dawn, and the stillness there is the thing I "
+            "keep coming back to on the long walk home."
+        ),
+        *[paragraph(f"Filler {n}: more text to hold the measure on this page.") for n in range(16)],
+    ]
+    return material(body)
+
+
+def test_an_invented_quote_is_a_finding():
+    source = quotable_material()
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+    plan = surface_plan(contract)
+
+    story = next(
+        region
+        for page in plan["pages"]
+        for region in page.get("regions", ())
+        if region.get("pull_quote")
+    )
+    story["pull_quote"] = "A sentence the source never carried, invented for the drawer."
+
+    codes = [finding.code for finding in reconcile(ledger, plan=plan)]
+    assert "ledger.repeat-not-in-source" in codes
+
+
+def test_a_quote_cited_from_the_wrong_block_is_a_finding():
+    source = quotable_material()
+    contract = build_intent(source)
+    quote = contract.devices["pull_quote"]
+    assert isinstance(quote.payload, Sentence)
+
+    sentence = Sentence(quote.payload.text, BlockRange(0, 1))  # cites a block that does not hold it
+    tampered = replace(
+        contract,
+        devices={**contract.devices, "pull_quote": replace(quote, payload=sentence)},
+    )
+    ledger = emission_ledger(tampered)
+
+    codes = [finding.code for finding in reconcile(ledger, plan=surface_plan(tampered))]
+    assert "ledger.repeat-not-in-source" in codes
+    assert any(
+        finding.params.get("device") == "pull_quote"
+        for finding in reconcile(ledger, plan=surface_plan(tampered))
+    )
+
+
+def test_a_figure_whose_value_is_not_in_its_cited_block_is_a_finding():
+    source = quotable_material()
+    contract = build_intent(source)
+    figure = contract.devices["figure"]
+    assert figure.payload is not None and isinstance(figure.payload, Figure)
+
+    invented = Figure("999", "Nine hundred and ninety-nine people, said nobody.", BlockRange(0, 1))
+    tampered = replace(
+        contract,
+        devices={**contract.devices, "figure": replace(figure, payload=invented)},
+    )
+    ledger = emission_ledger(tampered)
+
+    codes = [finding.code for finding in reconcile(ledger, plan=surface_plan(tampered))]
+    assert "ledger.repeat-not-in-source" in codes
+
+
+def test_the_drawn_quote_must_match_the_source_and_carry_its_label():
+    source = quotable_material()
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+    plan = surface_plan(contract)
+    repeat = ledger.repeats[0]
+    drawn = drawn_document(ledger, plan)
+    assert reconcile(ledger, drawn=drawn) == []
+
+    drawn["pages"][0]["repeats"][0]["text"] = "An invented sentence in the drawer."
+    codes = [finding.code for finding in reconcile(ledger, drawn=drawn)]
+    assert "ledger.drawn.repeat-mismatch" in codes
+
+    drawn["pages"][0]["repeats"][0]["text"] = repeat.text
+    drawn["pages"][0]["repeats"][0]["label"] = ""
+    codes = [finding.code for finding in reconcile(ledger, drawn=drawn)]
+    assert "ledger.drawn.repeat-unlabelled" in codes
+
+
+# 4. A snapshot is current, or it is not checked -----------------------------
+
+
+def test_a_dom_snapshot_is_bound_to_its_plan_and_renderer():
+    source = quotable_material()
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
+    plan = surface_plan(contract)
+    plan_bytes = json.dumps(plan, indent=2).encode()
+    surface_bytes = (ROOT / "scripts" / "slice" / "surface" / "slice.js").read_bytes()
+
+    def sha(data: bytes) -> str:
+        return hashlib.sha256(data).hexdigest()
+
+    dom: dict = drawn_document(ledger, plan)
+    dom["plan_sha256"] = sha(plan_bytes)
+    dom["surface_sha256"] = sha(surface_bytes)
+
+    status, findings = dom_check(
+        ledger, dom, plan_sha256=sha(plan_bytes), surface_sha256=sha(surface_bytes)
+    )
+    assert status == "current"
+    assert findings == []
+
+    status, findings = dom_check(
+        ledger, dom, plan_sha256=sha(plan_bytes + b" "), surface_sha256=sha(surface_bytes)
+    )
+    assert status == "stale-plan"
+    assert findings == [], "a stale snapshot is not evidence either way"
+
+    status, findings = dom_check(
+        ledger, dom, plan_sha256=sha(plan_bytes), surface_sha256=sha(surface_bytes + b" ")
+    )
+    assert status == "stale-surface"
+    assert findings == []
+
+    status, findings = dom_check(
+        ledger, {"pages": []}, plan_sha256=sha(plan_bytes), surface_sha256=sha(surface_bytes)
+    )
+    assert status == "missing-binding"
+    assert findings == []
+
+
+def test_a_snapshot_that_cannot_be_trusted_is_reported_not_reconciled_to_zero(tmp_path):
+    from app.composition.intent import slice_report
+
+    material = json.loads((ROOT / "scripts" / "slice" / "fixtures" / "synthetic.json").read_text())
+    surface = ROOT / "scripts" / "slice" / "surface"
+
+    unchecked = slice_report(
+        material,
+        snapshot="synthetic",
+        origin="",
+        out_dir=tmp_path,
+        surface_dir=surface,
+        reconcile_dom=False,
+    )
+    assert unchecked["dom"]["status"] == "not checked"
+    assert unchecked["dom"]["note"], "an unchecked DOM must say so, not read as zero findings"
+
+    absent = slice_report(
+        material, snapshot="synthetic", origin="", out_dir=tmp_path, surface_dir=surface
+    )
+    assert absent["dom"]["status"] == "not present", "no snapshot is not a clean snapshot"
+
+    (tmp_path / "synthetic" / "dom-1440.json").write_text(
+        json.dumps({"pages": [], "plan_sha256": "old", "surface_sha256": "old"})
+    )
+    stale = slice_report(
+        material, snapshot="synthetic", origin="", out_dir=tmp_path, surface_dir=surface
+    )
+    assert stale["dom"]["status"] == "not checked"
+    assert "stale" in stale["dom"]["note"].lower()
+    assert not any("dom-1440/" in code for code in stale["findings"]), (
+        "a stale snapshot must not be reconciled to zero findings, nor to false findings"
+    )
+
+
+# 5. Figure policy: withhold what cannot be justified ------------------------
+
+
+def with_sentence(sentence: str):
+    body = [
+        paragraph(sentence),
+        *[paragraph("Filler: more text to hold the measure on the page.") for _ in range(17)],
+    ]
+    return material(body)
+
+
+def test_a_year_in_a_parenthetical_withholds_the_figure():
+    contract = build_intent(
+        with_sentence(
+            "The action is smaller than the earlier case. (It is also smaller than the 2023 "
+            "litigation against the other company, which included 42 states.)"
+        )
+    )
+    figure = contract.devices["figure"]
+
+    assert figure.used is False
+    assert figure.reason.code == "figure.withheld"
+    assert figure.reason.params["why"] == "parenthetical"
+    plan = surface_plan(contract)
+    assert not any(
+        region["role"] == "stat" for page in plan["pages"] for region in page.get("regions", ())
+    )
+
+
+def test_a_rejected_number_is_recorded_even_when_another_number_is_used():
+    body = [
+        paragraph("(It is smaller than the 2023 case, which named 42 states.)"),
+        paragraph("The office counted 64 boats leaving before the weather turned early."),
+        *[paragraph("Filler: more text to hold the measure on the page.") for _ in range(16)],
+    ]
+    contract = build_intent(material(body))
+    figure = contract.devices["figure"]
+
+    assert figure.used is True
+    assert isinstance(figure.payload, Figure)
+    assert figure.payload.value == "64"
+    skipped = figure.reason.params["skipped"]
+    assert {row["value"]: row["why"] for row in skipped} == {
+        "2023": "parenthetical",
+        "42": "parenthetical",
+    }
+
+
+def test_a_bare_year_is_not_promoted():
+    contract = build_intent(
+        with_sentence("In 2023 the council met twice and agreed to meet again.")
+    )
+    figure = contract.devices["figure"]
+
+    assert figure.used is False
+    assert figure.reason.code == "figure.withheld"
+    assert figure.reason.params["why"] == "year-alone"
+
+
+def test_a_quantity_with_context_is_printed_with_its_clause():
+    contract = build_intent(
+        with_sentence(
+            "The company lost 12.6 percent of its value, erasing about $500 billion in a day."
+        )
+    )
+    figure = contract.devices["figure"]
+
+    assert figure.used is True
+    assert figure.reason.code == "figure.number-with-context"
+    assert isinstance(figure.payload, Figure)
+    assert "12.6 percent" in figure.payload.value

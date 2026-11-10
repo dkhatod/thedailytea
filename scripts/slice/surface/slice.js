@@ -28,10 +28,28 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 
 let LEDGER = null;
+const REPEAT_LABEL = "repeated from the text";
 
 function blockView(block) {
   if (block.kind === "heading") {
     return el("h3", { "data-block": block.block, "data-kind": "heading" }, block.text ?? "");
+  }
+  if (block.kind === "quote") {
+    return el("blockquote", { class: "source-quote", "data-block": block.block, "data-kind": "quote" },
+      block.text ?? "");
+  }
+  if (block.kind === "list") {
+    return el("ul", { class: "source-list", "data-block": block.block, "data-kind": "list" },
+      ...(block.items ?? []).map((row) => el("li", {}, row)));
+  }
+  if (block.kind === "unsupported") {
+    // Named on the page, not left as a gap: the engine could not render this kind.
+    return el("p", {
+      class: "unsupported",
+      "data-block": block.block,
+      "data-kind": "unsupported",
+      "data-source-kind": block.source_kind ?? "unknown",
+    }, `[unsupported source block: ${block.source_kind ?? "unknown"}]`);
   }
   if (block.kind === "image") {
     const img = el("img", {
@@ -67,10 +85,11 @@ function story(region) {
   }
 
   if (region.pull_quote) {
+    // A repeat, labelled. The paragraph it came from prints in full below.
     wrap.append(
-      el("blockquote", { class: "pull" },
-        el("p", {}, region.pull_quote),
-        el("p", { class: "repeat" }, "repeated from the text" + (region.repeat ? "" : " (unlabelled repeat)"))),
+      el("blockquote", { class: "pull", "data-repeat": "pull_quote" },
+        el("p", { "data-repeat-text": "" }, region.pull_quote),
+        el("p", { class: "repeat", "data-repeat-label": "" }, REPEAT_LABEL)),
     );
   }
 
@@ -80,11 +99,11 @@ function story(region) {
 }
 
 function statView(region) {
-  const wrap = el("div", { class: "region stat" });
+  const wrap = el("div", { class: "region stat", "data-repeat": "figure" });
   wrap.style.setProperty("--span", region.span);
-  wrap.append(el("div", { class: "value" }, region.value ?? ""));
-  wrap.append(el("p", { class: "clause" }, region.clause ?? ""));
-  wrap.append(el("p", { class: "repeat" }, "repeated from the text"));
+  wrap.append(el("div", { class: "value", "data-repeat-value": "" }, region.value ?? ""));
+  wrap.append(el("p", { class: "clause", "data-repeat-clause": "" }, region.clause ?? ""));
+  wrap.append(el("p", { class: "repeat", "data-repeat-label": "" }, REPEAT_LABEL));
   return wrap;
 }
 

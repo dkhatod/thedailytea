@@ -37,17 +37,23 @@ from app.composition.intent.contract import (
     check_contract,
 )
 from app.composition.intent.ledger import (
+    REPEAT_LABEL,
     Emission,
     Ledger,
     Omission,
     Repeat,
+    Unresolved,
+    asset_identity,
+    dom_check,
     emission_ledger,
     reconcile,
 )
 from app.composition.intent.plan import surface_plan
+from app.composition.intent.report import slice_report, surface_revision
 
 __all__ = [
     "MIN_PAGE_BLOCKS",
+    "REPEAT_LABEL",
     "BlockRange",
     "Constraint",
     "Contract",
@@ -65,9 +71,14 @@ __all__ = [
     "Reason",
     "Repeat",
     "Sentence",
+    "Unresolved",
+    "asset_identity",
     "build_intent",
     "check_contract",
+    "dom_check",
     "emission_ledger",
     "reconcile",
+    "slice_report",
     "surface_plan",
+    "surface_revision",
 ]

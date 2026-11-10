@@ -55,8 +55,22 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
             occurrence += 1
         elif index in _drawn_indices(page):
             kind = str(block.get("kind") or "")
-            if kind in ("paragraph", "heading") and block.get("text"):
+            if kind in ("paragraph", "heading", "quote") and block.get("text"):
                 drawn.append({"kind": kind, "text": block["text"], "block": index})
+            elif kind == "list" and block.get("items"):
+                drawn.append(
+                    {
+                        "kind": "list",
+                        "items": [str(row) for row in block["items"]],
+                        "block": index,
+                    }
+                )
+            else:
+                # Name it on the page as well as in the ledger: a block kind the engine
+                # cannot render must not leave a gap that reads as normal typography.
+                drawn.append(
+                    {"kind": "unsupported", "source_kind": kind or "unknown", "block": index}
+                )
     return drawn
 
 

@@ -317,27 +317,94 @@ def _has_substance(token: str) -> bool:
     )
 
 
+YEAR: Final[re.Pattern[str]] = re.compile(r"^(?:19|20)\d{2}$")
+
+# A figure is a salience claim, not a number detector. It is printed only when the
+# number's context justifies it, and otherwise withheld with a reason. The engine does
+# not know what matters; it knows when it cannot say, and then it does not print 58px.
+FIGURE_CONTEXT_WORDS: Final[tuple[str, ...]] = (
+    "%",
+    "percent",
+    "million",
+    "billion",
+    "billion",
+    "people",
+    "person",
+    "boats",
+    "minutes",
+    "hours",
+    "days",
+    "years",
+    "states",
+    "dollars",
+    "pounds",
+    "kilometres",
+    "kilometers",
+    "miles",
+    "tonnes",
+    "tons",
+)
+
+
+def _justify(sentence: str, match: re.Match[str]) -> tuple[bool, str]:
+    """Can this number be shown big, with this clause, without overclaiming?"""
+    before = sentence[: match.start()]
+    if before.count("(") > before.count(")"):
+        return False, "parenthetical"
+    token = match.group(0).strip()
+    has_context = any(word in sentence.lower() for word in FIGURE_CONTEXT_WORDS) or "$" in sentence
+    if YEAR.match(token) and not has_context:
+        return False, "year-alone"
+    if not has_context:
+        return False, "no-context"
+    if len(sentence.split()) < 6:
+        return False, "no-context"
+    return True, "quantity-with-clause"
+
+
 def _figure(body: Sequence[Mapping[str, Any]], ranges: Sequence[BlockRange]) -> Device:
-    """The first number the shown blocks state, with its clause."""
+    """The first number the shown blocks state, if its context justifies it.
+
+    Every number considered and refused is recorded in `params.skipped`, so the choice
+    is auditable: a year in a parenthetical is visible as rejected, not invisible.
+    """
+    withheld: tuple[int, str, str] | None = None
+    skipped: list[dict[str, Any]] = []
     for span in ranges:
         for index in range(span.start, span.end):
             block = body[index]
             if block.get("kind") != "paragraph" or not block.get("text"):
                 continue
             for sentence in _sentences(str(block["text"])):
-                match = NUMBER.search(sentence)
-                if match is None or not _has_substance(match.group(0)):
-                    continue
-                return Device(
-                    used=True,
-                    reason=Reason(
-                        "device",
-                        "figure.number-in-source",
-                        {"block": index, "value": match.group(0).strip()},
-                    ),
-                    payload=Figure(match.group(0).strip(), sentence, BlockRange(index, index + 1)),
-                    repeats=True,
-                )
+                # Every number in the sentence is considered: a year can come first and
+                # the quantity that earns the space can follow it.
+                for match in NUMBER.finditer(sentence):
+                    if not _has_substance(match.group(0)):
+                        continue
+                    justified, why = _justify(sentence, match)
+                    value = match.group(0).strip()
+                    if justified:
+                        return Device(
+                            used=True,
+                            reason=Reason(
+                                "device",
+                                "figure.number-with-context",
+                                {"block": index, "value": value, "why": why, "skipped": skipped},
+                            ),
+                            payload=Figure(value, sentence, BlockRange(index, index + 1)),
+                            repeats=True,
+                        )
+                    skipped.append({"block": index, "value": value, "why": why})
+                    if withheld is None:
+                        withheld = (index, value, why)
+    if withheld is not None:
+        index, value, why = withheld
+        return Device(
+            used=False,
+            reason=Reason(
+                "device", "figure.withheld", {"block": index, "value": value, "why": why}
+            ),
+        )
     return Device(used=False, reason=Reason("device", "figure.no-number-in-source", {}))
 
 

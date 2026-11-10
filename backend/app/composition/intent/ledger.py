@@ -7,24 +7,33 @@ it never looked at what the renderer was told to draw. This module closes that g
 The ledger is built from the contract, then reconciled twice:
 
 1. against the plan (`surface_plan`), i.e. what the renderer was asked to draw;
-2. against the drawn document (the DOM snapshot `harness-local/slice/probe-dom.mjs`
-   writes), i.e. what the renderer actually drew.
+2. against a *current* drawn document (the DOM snapshot `scripts/slice/probe-dom.mjs`
+   writes, bound to a plan hash and a surface hash by `dom_check`).
 
 It accounts, per item and in reading order, for:
 
 * source body text printed as reading content (each block's full text, exactly once);
-* repeated emphasis text, which is allowed but must be labelled a repeat;
-* images by *occurrence index*, not by URL: two occurrences of one URL are two
-  pictures, and one of them going missing is a finding;
+* list rows and quote blocks, by their own identity, not as prose;
+* repeated emphasis text, which is allowed but must be labelled a repeat — and must be
+  text the cited source block actually carries;
+* images by *occurrence index* and by *asset identity*: two occurrences of one URL are
+  two pictures, and a swapped URL is a finding, not a coincidence;
 * justified omissions (an item held out of the slice), under the existing policy;
-* the final reading order itself.
+* every source block kind it cannot render, as an explicit `unresolved` entry: silence
+  is not allowed.
+
+What this module does not prove: that a block is visible, unclipped, or read in the
+order a human perceives. It reconciles text and identity. Visibility is measured
+separately by the DOM probe and labelled as its own claim.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
+from urllib.parse import unquote
 
 from app.composition.intent.contract import (
     Contract,
@@ -34,7 +43,20 @@ from app.composition.intent.contract import (
     Sentence,
 )
 
-TEXT_KINDS: Final[frozenset[str]] = frozenset({"paragraph", "heading"})
+# Kinds with a defined rendering and accounting policy. Anything else is unresolved.
+PROSE_KINDS: Final[frozenset[str]] = frozenset({"paragraph", "heading", "quote"})
+SUPPORTED_KINDS: Final[frozenset[str]] = PROSE_KINDS | {"image", "list"}
+
+# The one wording a repeat must carry. A repeat without its label is a substitute.
+REPEAT_LABEL: Final[str] = "repeated from the text"
+
+# One normalisation rule for asset identity: the same asset behind a resize prefix or a
+# size token counts as one identity. Decode percent-encoding, drop query and fragment,
+# keep the last path segment, lower-case it, and strip resize tokens
+# (`w_1456`, `h_900`, `c_limit`, `-1100x100-`). Anything else must match exactly.
+RESIZE_TOKEN: Final[re.Pattern[str]] = re.compile(
+    r"(?:^|[-_/])(?:w_\d+|h_\d+|c_[a-z]+|\d{2,5}x\d{2,5})(?=[-_/.]|$)"
+)
 
 
 @dataclass(frozen=True)
@@ -45,6 +67,7 @@ class Emission:
     block: int
     kind: str
     text: str | None = None
+    items: tuple[str, ...] | None = None
     url: str | None = None
     occurrence: int | None = None
 
@@ -54,9 +77,22 @@ class Emission:
             "block": self.block,
             "kind": self.kind,
             "text": self.text,
+            "items": list(self.items) if self.items is not None else None,
             "url": self.url,
             "occurrence": self.occurrence,
         }
+
+
+@dataclass(frozen=True)
+class Unresolved:
+    """A source block the engine cannot render. It is named, never skipped."""
+
+    item: str
+    block: int
+    kind: str
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"item": self.item, "block": self.block, "kind": self.kind}
 
 
 @dataclass(frozen=True)
@@ -67,9 +103,16 @@ class Repeat:
     block: int
     device: str
     text: str
+    value: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {"item": self.item, "block": self.block, "device": self.device, "text": self.text}
+        return {
+            "item": self.item,
+            "block": self.block,
+            "device": self.device,
+            "text": self.text,
+            "value": self.value,
+        }
 
 
 @dataclass(frozen=True)
@@ -90,6 +133,7 @@ class Ledger:
     reading: tuple[Emission, ...]
     repeats: tuple[Repeat, ...]
     omissions: tuple[Omission, ...]
+    unresolved: tuple[Unresolved, ...] = ()
 
     @property
     def pictures(self) -> tuple[Emission, ...]:
@@ -103,7 +147,16 @@ class Ledger:
             "pictures": [row.as_dict() for row in self.pictures],
             "repeats": [row.as_dict() for row in self.repeats],
             "omissions": [row.as_dict() for row in self.omissions],
+            "unresolved": [row.as_dict() for row in self.unresolved],
         }
+
+
+def asset_identity(url: str) -> str:
+    """The asset behind a URL, ignoring the resize wrapper (one documented rule)."""
+    decoded = unquote(url).split("?", 1)[0].split("#", 1)[0]
+    segment = decoded.rstrip("/").rsplit("/", 1)[-1].lower()
+    stripped = RESIZE_TOKEN.sub("-", segment)
+    return re.sub(r"-{2,}", "-", stripped).strip("-")
 
 
 def _body(contract: Contract) -> Sequence[Mapping[str, Any]]:
@@ -115,16 +168,30 @@ def emission_ledger(contract: Contract) -> Ledger:
     """Account for every source block the pages claim, plus the repeats on top."""
     body = _body(contract)
     reading: list[Emission] = []
+    unresolved: list[Unresolved] = []
     seen_images = 0
+    seen_blocks: set[int] = set()
 
     for page in contract.pages:
         for span in page.ranges:
             for index in range(span.start, span.end):
+                if index in seen_blocks:  # pragma: no cover - ranges partition by contract
+                    continue
+                seen_blocks.add(index)
                 block = body[index]
                 kind = str(block.get("kind") or "")
-                if kind in TEXT_KINDS and block.get("text"):
+                if kind in PROSE_KINDS and block.get("text"):
                     reading.append(
                         Emission(contract.lead.item, index, kind, text=str(block["text"]))
+                    )
+                elif kind == "list" and block.get("items"):
+                    reading.append(
+                        Emission(
+                            contract.lead.item,
+                            index,
+                            "list",
+                            items=tuple(str(row) for row in block["items"]),
+                        )
                     )
                 elif kind == "image" and block.get("url"):
                     reading.append(
@@ -137,6 +204,8 @@ def emission_ledger(contract: Contract) -> Ledger:
                         )
                     )
                     seen_images += 1
+                else:
+                    unresolved.append(Unresolved(contract.lead.item, index, kind or "unknown"))
 
     repeats: list[Repeat] = []
     for name in ("pull_quote", "figure"):
@@ -144,16 +213,18 @@ def emission_ledger(contract: Contract) -> Ledger:
         payload = device.payload if device else None
         if device is None or not device.used or payload is None:
             continue
+        value: str | None = None
         if isinstance(payload, Figure):
             text = payload.clause
+            value = payload.value
         elif isinstance(payload, Sentence):
             text = payload.text
         else:  # pragma: no cover - the payload union is closed
             continue
-        repeats.append(Repeat(contract.lead.item, payload.range.start, name, text))
+        repeats.append(Repeat(contract.lead.item, payload.range.start, name, text, value))
 
     omissions = tuple(Omission(row.item, row.title, row.reason) for row in contract.held)
-    return Ledger(contract.lead.item, tuple(reading), tuple(repeats), omissions)
+    return Ledger(contract.lead.item, tuple(reading), tuple(repeats), omissions, tuple(unresolved))
 
 
 def _plan_rows(plan: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -164,6 +235,11 @@ def _plan_rows(plan: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return rows
 
 
+def _accountable(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Rows that carry source identity. An unsupported marker is named, not counted."""
+    return [row for row in rows if row.get("kind") != "unsupported"]
+
+
 def _compare_reading(
     ledger: Ledger, rows: Sequence[Mapping[str, Any]], *, drawn: bool
 ) -> list[Finding]:
@@ -171,15 +247,10 @@ def _compare_reading(
     findings: list[Finding] = []
     scope = "ledger.drawn" if drawn else "ledger"
     expected = list(ledger.reading)
-    got = list(rows)
+    got = _accountable(rows)
 
     if len(got) != len(expected):
-        findings.append(
-            Finding(
-                f"{scope}.count",
-                {"expected": len(expected), "drawn": len(got)},
-            )
-        )
+        findings.append(Finding(f"{scope}.count", {"expected": len(expected), "drawn": len(got)}))
 
     for position, row in enumerate(got):
         block = row.get("block")
@@ -194,9 +265,25 @@ def _compare_reading(
                     {"position": position, "expected_block": wanted.block, "drawn_block": block},
                 )
             )
-        text = row.get("text")
         if wanted.kind == "image":
             continue
+        if wanted.kind == "list":
+            got_items = tuple(str(item) for item in row.get("items") or ())
+            if not got_items:
+                findings.append(Finding(f"{scope}.items-missing", {"block": wanted.block}))
+            elif got_items != wanted.items:
+                findings.append(
+                    Finding(
+                        f"{scope}.items-mismatch",
+                        {
+                            "block": wanted.block,
+                            "expected": list(wanted.items or ()),
+                            "drawn": list(got_items),
+                        },
+                    )
+                )
+            continue
+        text = row.get("text")
         if not text:
             findings.append(
                 Finding(f"{scope}.text-missing", {"block": wanted.block, "position": position})
@@ -233,19 +320,42 @@ def _compare_reading(
 def _compare_pictures(
     ledger: Ledger, rows: Sequence[Mapping[str, Any]], *, drawn: bool
 ) -> list[Finding]:
-    """Pictures are occurrences, not URLs: one URL may be two pictures."""
+    """Pictures are occurrences *and* identities: the number alone proves nothing."""
     findings: list[Finding] = []
     scope = "ledger.drawn" if drawn else "ledger"
+    field = "src" if drawn else "url"
     wanted = {row.occurrence: row for row in ledger.pictures}
-    got = [row for row in rows if row.get("kind") == "image"]
-
+    got = [row for row in _accountable(rows) if row.get("kind") == "image"]
     drawn_occurrences = [row.get("occurrence") for row in got]
+
     for occurrence, row in wanted.items():
         if occurrence not in drawn_occurrences:
             findings.append(
                 Finding(
                     f"{scope}.picture-missing",
                     {"occurrence": occurrence, "block": row.block, "url": row.url},
+                )
+            )
+            continue
+        actual = next(item for item in got if item.get("occurrence") == occurrence)
+        actual_url = actual.get(field) or actual.get("url")
+        if actual_url is None:
+            findings.append(
+                Finding(
+                    f"{scope}.picture-identity-unstated",
+                    {"occurrence": occurrence, "block": row.block},
+                )
+            )
+        elif asset_identity(str(actual_url)) != asset_identity(str(row.url or "")):
+            findings.append(
+                Finding(
+                    f"{scope}.picture-{'src' if drawn else 'url'}-mismatch",
+                    {
+                        "occurrence": occurrence,
+                        "block": row.block,
+                        "expected": row.url,
+                        "drawn": actual_url,
+                    },
                 )
             )
     for occurrence in drawn_occurrences:
@@ -262,16 +372,52 @@ def _compare_pictures(
     return findings
 
 
+def _source_text(ledger: Ledger, block: int) -> str | None:
+    for row in ledger.reading:
+        if row.block == block and row.kind in PROSE_KINDS:
+            return row.text
+    return None
+
+
+def _repeat_findings(ledger: Ledger) -> list[Finding]:
+    """The repeat must be text its cited source block actually carries."""
+    findings: list[Finding] = []
+    for repeat in ledger.repeats:
+        source = _source_text(ledger, repeat.block)
+        if source is None:
+            findings.append(
+                Finding(
+                    "ledger.repeat-not-in-source",
+                    {"device": repeat.device, "block": repeat.block, "why": "no-source-block"},
+                )
+            )
+        elif repeat.text not in source:
+            findings.append(
+                Finding(
+                    "ledger.repeat-not-in-source",
+                    {"device": repeat.device, "block": repeat.block, "text": repeat.text[:60]},
+                )
+            )
+        elif repeat.value is not None and repeat.value not in repeat.text:
+            findings.append(
+                Finding(
+                    "ledger.repeat-not-in-source",
+                    {"device": repeat.device, "block": repeat.block, "value": repeat.value},
+                )
+            )
+    return findings
+
+
 def _compare_repeats(ledger: Ledger, plan: Mapping[str, Any]) -> list[Finding]:
-    """Emphasis text is a labelled repeat; it may not stand in for source text."""
+    """The plan's repeats must be labelled, and must be the ledger's repeated text."""
     findings: list[Finding] = []
     wanted = {repeat.device: repeat for repeat in ledger.repeats}
-    printed: set[str] = set()
+    printed: dict[str, list[str]] = {}
 
     for page in plan.get("pages") or ():
         for region in page.get("regions") or ():
             if region.get("pull_quote"):
-                printed.add("pull_quote")
+                printed.setdefault("pull_quote", []).append(str(region["pull_quote"]))
                 if region.get("repeat") is not True:
                     findings.append(
                         Finding(
@@ -280,7 +426,7 @@ def _compare_repeats(ledger: Ledger, plan: Mapping[str, Any]) -> list[Finding]:
                         )
                     )
             if region.get("role") == "stat":
-                printed.add("figure")
+                printed.setdefault("figure", []).append(str(region.get("clause") or ""))
                 if region.get("repeat") is not True:
                     findings.append(
                         Finding(
@@ -288,20 +434,77 @@ def _compare_repeats(ledger: Ledger, plan: Mapping[str, Any]) -> list[Finding]:
                             {"device": "figure", "page": page.get("number")},
                         )
                     )
-                clause = str(region.get("clause") or "")
-                repeat = wanted.get("figure")
-                if repeat and clause and clause not in repeat.text:
+                if (
+                    printed["figure"]
+                    and wanted.get("figure")
+                    and str(region.get("clause") or "") not in wanted["figure"].text
+                ):
                     findings.append(
                         Finding(
                             "ledger.repeat-not-in-source",
-                            {"device": "figure", "clause": clause[:60]},
+                            {"device": "figure", "clause": str(region.get("clause") or "")[:60]},
                         )
                     )
+
     for device, repeat in wanted.items():
         if device not in printed:
             findings.append(
                 Finding("ledger.repeat-missing", {"device": device, "block": repeat.block})
             )
+            continue
+        for text in printed[device]:
+            if text != repeat.text:
+                findings.append(
+                    Finding(
+                        "ledger.repeat-not-in-source",
+                        {"device": device, "block": repeat.block, "text": text[:60]},
+                    )
+                )
+    return findings
+
+
+def _compare_drawn_repeats(ledger: Ledger, drawn: Mapping[str, Any]) -> list[Finding]:
+    """The rendered repeat is checked for text and label, not for the plan's flag."""
+    findings: list[Finding] = []
+    wanted = {repeat.device: repeat for repeat in ledger.repeats}
+    shown: dict[str, list[Mapping[str, Any]]] = {}
+    for page in drawn.get("pages") or ():
+        for repeat in page.get("repeats") or ():
+            shown.setdefault(str(repeat.get("device")), []).append(repeat)
+
+    for device, repeat in wanted.items():
+        entries = shown.get(device, [])
+        if not entries:
+            findings.append(Finding("ledger.drawn.repeat-missing", {"device": device}))
+            continue
+        for entry in entries:
+            text = str(entry.get("clause") if device == "figure" else entry.get("text") or "")
+            if text != repeat.text:
+                findings.append(
+                    Finding(
+                        "ledger.drawn.repeat-mismatch",
+                        {"device": device, "block": repeat.block, "drawn": text[:60]},
+                    )
+                )
+            if device == "figure" and repeat.value is not None:
+                drawn_value = str(entry.get("value") or "")
+                if drawn_value != repeat.value:
+                    findings.append(
+                        Finding(
+                            "ledger.drawn.repeat-value-mismatch",
+                            {"device": device, "expected": repeat.value, "drawn": drawn_value},
+                        )
+                    )
+            if str(entry.get("label") or "").strip().lower() != REPEAT_LABEL:
+                findings.append(
+                    Finding(
+                        "ledger.drawn.repeat-unlabelled",
+                        {"device": device, "label": entry.get("label")},
+                    )
+                )
+    for device in shown:
+        if device not in wanted:
+            findings.append(Finding("ledger.drawn.repeat-extra", {"device": device}))
     return findings
 
 
@@ -314,6 +517,13 @@ def _compare_omissions(ledger: Ledger, plan: Mapping[str, Any]) -> list[Finding]
     return findings
 
 
+def _unsupported_findings(ledger: Ledger) -> list[Finding]:
+    return [
+        Finding("ledger.unsupported-kind", {"block": row.block, "kind": row.kind, "item": row.item})
+        for row in ledger.unresolved
+    ]
+
+
 def reconcile(
     ledger: Ledger,
     *,
@@ -324,7 +534,7 @@ def reconcile(
     if plan is None and drawn is None:
         raise ValueError("reconcile needs a plan or a drawn document")
 
-    findings: list[Finding] = []
+    findings: list[Finding] = list(_unsupported_findings(ledger)) + _repeat_findings(ledger)
     if plan is not None:
         rows = _plan_rows(plan)
         findings.extend(_compare_reading(ledger, rows, drawn=False))
@@ -335,4 +545,27 @@ def reconcile(
         rows = [row for page in drawn.get("pages") or () for row in page.get("blocks") or ()]
         findings.extend(_compare_reading(ledger, rows, drawn=True))
         findings.extend(_compare_pictures(ledger, rows, drawn=True))
+        findings.extend(_compare_drawn_repeats(ledger, drawn))
     return findings
+
+
+def dom_check(
+    ledger: Ledger,
+    drawn: Mapping[str, Any],
+    *,
+    plan_sha256: str,
+    surface_sha256: str,
+) -> tuple[str, list[Finding]]:
+    """Reconcile the DOM only when it is bound to this plan and this renderer.
+
+    A snapshot with no binding, or one taken from an older plan or an older renderer,
+    is not evidence for or against the current page: it is not checked. Reporting it as
+    "zero findings" would claim evidence that does not exist.
+    """
+    if not drawn.get("plan_sha256") or not drawn.get("surface_sha256"):
+        return "missing-binding", []
+    if drawn["plan_sha256"] != plan_sha256:
+        return "stale-plan", []
+    if drawn["surface_sha256"] != surface_sha256:
+        return "stale-surface", []
+    return "current", reconcile(ledger, drawn=drawn)

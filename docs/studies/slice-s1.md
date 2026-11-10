@@ -8,7 +8,7 @@ sequence) are earned by a real page, and which are vocabulary looking for a prob
 Everything below was run in this repository. Claims are written in the shape
 `docs/handoffs/evidence.md` requires: **measured**, **viewed**, **inferred**, **not tested**.
 
-## Correction, S1 → S1a (review findings)
+## Corrections, S1 → S1a → S1b (review findings)
 
 The first revision passed its own check and lost text. Two defects, both fixed here:
 
@@ -22,6 +22,19 @@ The first revision passed its own check and lost text. Two defects, both fixed h
 
 The reviewer's numbers reproduced exactly before the fix and are now all `printed_full=True`
 (see "The lost paragraphs"). That defect is held still by a regression fixture.
+
+**Second review (S1 → S1b): four counterexamples where the ledger stayed silent.** All four
+returned `[]` on wrong output, and all four are now failing tests first, then fixed:
+
+| # | counterexample | was | now |
+|---|---|---|---|
+| 1 | a `list` block in the lead | 0 ledger rows, no finding | rendered and accounted by its rows; unknown kinds → `ledger.unsupported-kind` and a visible marker |
+| 2 | an image URL swapped for another asset | `[]` | `ledger.picture-url-mismatch` / `ledger.drawn.picture-src-mismatch`, by one documented asset-identity rule |
+| 3 | the quote text replaced with an invented sentence | `[]` | `ledger.repeat-not-in-source`; the rendered repeat is checked for text, value and label |
+| 4 | a DOM snapshot that is stale or unbound | reconciled as if current | `dom_check` reports `stale-plan` / `stale-surface` / `missing-binding` and the report says **DOM not checked** |
+
+A fifth change is product policy, not a defect: **a figure is a salience claim.** The engine
+prints a number only when its clause gives it context, and otherwise withholds it with a reason.
 
 ## Reading and assumptions
 
@@ -119,6 +132,7 @@ Green after restoring: `33 passed` (contract, slice, regressions).
 | `contract.py` | the types, `build_intent(material)`, `check_contract(contract, material)` |
 | `ledger.py` | `emission_ledger(contract)`, `reconcile(ledger, plan=…, drawn=…)` |
 | `plan.py` | `surface_plan(contract, shape)` — the only module that knows a renderer |
+| `report.py` | `slice_report(material, …)` — writes artifacts and separates plan-checked, DOM-checked, visibility and unproven |
 
 ```json
 {"lead": {"item": "item-12", "reason": {"kind": "lead", "code": "lead.most-paragraphs",
@@ -156,17 +170,51 @@ drawn DOM (`scripts/slice/probe-dom.mjs`, which reads `data-block` / `data-kind`
 
 | row in the ledger | what it is |
 |---|---|
-| `reading` | every source block the pages must print, full text, in order |
-| `pictures` | images by **occurrence index**; two occurrences of one URL are two pictures |
-| `repeats` | emphasis text repeated from a block that still prints (`pull_quote`, `figure`) |
+| `reading` | every source block the pages must print, full text (or list rows) in order |
+| `pictures` | images by **occurrence index** *and* asset identity; two occurrences of one URL are two pictures, a swapped URL is a finding |
+| `repeats` | emphasis text repeated from a block that still prints (`pull_quote`, `figure`), with the figure's value |
 | `omissions` | held items with `held.not-in-this-slice` and its params |
+| `unresolved` | source block kinds the engine cannot render; named, never skipped |
+
+**Block kind policy.** `paragraph`, `heading`, `quote` render as prose; `list` renders as rows
+and is accounted by its rows; `image` renders as a picture and is accounted by occurrence. Any
+other kind produces an `unresolved` entry, a `ledger.unsupported-kind` finding, and a visible
+`[unsupported source block: <kind>]` marker on the page. Silence is not allowed — and this was
+live, not theoretical: the frozen materials contain `list` and `quote` blocks (they sit in held
+items, so the lead was not losing them, but the ledger had no way to say so).
+
+**Asset identity, one rule.** Decode percent-encoding, drop query and fragment, take the last
+path segment, lower-case it, strip resize tokens (`w_1456`, `h_900`, `c_limit`, `-1100x100-`).
+So `…/image/fetch/…%2F969c1e39.png` and `…/969c1e39.png` are one asset; `Plaid-Mock--1100x100---21-.png`
+and `Plaid-Mock---21-.png` are one asset; anything else must match exactly.
+
+**Repeats are verified, not flagged.** The quote must be a substring of the block it cites, and
+the figure's clause must be too, with its value inside the clause; the plan's quote text and the
+figure's value and clause are compared to the ledger; and the **rendered** repeat is read out of
+the DOM (text, value, clause, and the label `repeated from the text`), not inferred from a flag.
+
+**A snapshot is evidence only when it is bound.** `dom_check` reconciles the DOM only if the
+snapshot carries the sha256 of *this* plan and of *this* surface revision (the probe computes
+both). Otherwise the report says `DOM not checked` and why, and returns no findings — because a
+stale page is not evidence either way.
 
 Findings it can return: `ledger.count`, `ledger.order`, `ledger.extra`, `ledger.missing`,
 `ledger.duplicated`, `ledger.text-missing`, `ledger.text-truncated`, `ledger.text-mismatch`,
-`ledger.picture-missing` / `-extra` / `-duplicated`, `ledger.repeat-unlabelled`,
-`ledger.repeat-missing`, `ledger.repeat-not-in-source`, `ledger.omission-unstated`, and the
-`ledger.drawn.*` twins for the DOM. It never reads `page.ranges` as truth: ranges are a claim,
-the emitted rows are the evidence.
+`ledger.items-missing` / `-mismatch`, `ledger.picture-missing` / `-extra` / `-duplicated` /
+`-url-mismatch` / `-identity-unstated`, `ledger.unsupported-kind`, `ledger.repeat-unlabelled`,
+`ledger.repeat-missing`, `ledger.repeat-not-in-source`, `ledger.omission-unstated`, plus the
+`ledger.drawn.*` twins (including `picture-src-mismatch`, `repeat-mismatch`,
+`repeat-value-mismatch`, `repeat-unlabelled`). It never reads `page.ranges` as truth: ranges are
+a claim, the emitted rows are the evidence.
+
+**Its boundary, in one paragraph.** The ledger proves that every source block of a supported
+kind is emitted once, in order, with its full text or rows; that every picture is present by
+occurrence *and* by asset identity at both plan and DOM level; that emphasis text is a labelled
+repeat of the block it cites; and that nothing is silently dropped for being an unknown kind. It
+does **not** prove that a block is visible, unclipped, or read in the order a person perceives:
+visibility is measured separately (`blocks`, `zero_size` per snapshot) and reading order is
+inferred from DOM order only. It also cannot see inside an image, or judge whether a figure is
+editorially interesting — only whether its clause gives it context.
 
 ## The lost paragraphs, and the regression fixture
 
@@ -191,12 +239,12 @@ putting the defect back makes the regression fail (`StopIteration`, above).
 
 ## The ledger, counted on four snapshots
 
-| snapshot | pages | text blocks printed / in source | pictures by occurrence | labelled repeats | justified omissions | plan findings | DOM findings (1440, 390) |
-|---|---|---|---|---|---|---|---|
-| long-read | front, reading, close | 52 / 52 | 0–11 of 0–11 | pull_quote, figure | 3 | 0 | 0, 0 |
-| image-heavy | front, reading, close | 55 / 55 | 0–9 of 0–9 | pull_quote, figure | 4 | 0 | 0, 0 |
-| sparse | front, close | 2 / 2 | — (source has none) | pull_quote | 0 | 0 | 0, 0 |
-| synthetic (tracked) | front, reading, close | 19 / 19 | 0,1,2 of 0,1,2 (one URL) | pull_quote, figure | 1 | 0 | 0, 0 |
+| snapshot | pages | text blocks printed / in source | pictures (occurrence, identity) | labelled repeats | unsupported kinds | omitted | figure | plan findings | DOM (bound) | zero-size blocks |
+|---|---|---|---|---|---|---|---|---|---|---|
+| long-read | front, reading, close | 52 / 52 | 12 / 12 | 2 | 0 | 3 | `42` (states) | 0 | current, 0 | 0 of 64 |
+| image-heavy | front, reading, close | 55 / 55 | 10 / 10 | 2 | 0 | 4 | `12.6 percent` | 0 | current, 0 | 0 of 65 |
+| sparse | front, close | 2 / 2 | — (source has none) | 1 | 0 | 0 | withheld (`no-number-in-source`) | 0 | current, 0 | 0 of 2 |
+| synthetic (tracked) | front, reading, close | 19 / 19 | 3 / 3 (one URL) | 2 | 0 | 1 | `128` (minutes) | 0 | current, 0 | 0 of 22 |
 
 `check_contract` returned `[]` on all four as well, and the ledger is what the build reports;
 `scripts/slice/build.py` exits non-zero if any finding is not empty.
@@ -264,6 +312,38 @@ Not proved:   behaviour once items have real permalinks again (F2's block model)
 Viewed:       not visually judged.
 ```
 ```
+Claim:        Every source block kind is accounted for, or named as unsupported.
+Evidence:     [measured] list and quote blocks render and reconcile by their own identity
+              (tests); an embed block yields ledger.unsupported-kind and a visible marker;
+              frozen leads contain 0 list/quote blocks, so this is proved on fixtures only.
+Not proved:   real-material lists and quotes end to end (none in a lead body).
+Viewed:       not visually judged.
+```
+```
+Claim:        Pictures are verified by occurrence and asset identity, at plan and DOM level.
+Evidence:     [measured] occurrences 0–11 / 0–9 / 3 verified against URL and DOM src under one
+              normalisation rule; a swapped URL and a swapped src each produce a finding;
+              two occurrences of one URL remain two pictures.
+Not proved:   CDN variants that change the asset name rather than the resize wrapper.
+Viewed:       not visually judged.
+```
+```
+Claim:        Emphasis text is verified against the source, and its label is read from the DOM.
+Evidence:     [measured] an invented quote, a quote cited from the wrong block, and a figure
+              value not in its clause each produce ledger.repeat-not-in-source;
+              a drawn repeat with invented text or an empty label produces ledger.drawn.*.
+Not proved:   that a reader notices the repeat's placement (sequence is unowned).
+Viewed:       not visually judged.
+```
+```
+Claim:        A DOM snapshot counts only when bound to this plan and this surface.
+Evidence:     [measured] four snapshots report current at both widths with the sha256 of the
+              plan and surface they were taken from; stale, unbound and absent snapshots
+              report "not checked" / "not present" with a note, and contribute no findings.
+Not proved:   anything about the page when the snapshot is stale — that is the point.
+Viewed:       n/a.
+```
+```
 Claim:        A plan that declares coverage and emits nothing fails.
 Evidence:     [measured] test_a_plan_that_declares_coverage_and_emits_nothing_is_a_finding:
               ranges kept, bodies emptied → ledger.count + ledger.picture-missing.
@@ -285,10 +365,9 @@ checkout reproduces it), **the reference itself**.
 
 ## Not earned (say it plainly)
 
-1. **The figure heuristic is not earned.** On `long-read` it printed `2023` from a
-   parenthetical — a year, not a quantity — while printing `12.6 percent` correctly on
-   `image-heavy`. One rule, one good pick, one bad pick: it is a token matcher, and the
-   contract says so (`figure.number-in-source`).
+1. **Salience is still not earned.** The rule now refuses what it cannot justify (`2023` is
+   skipped and recorded), but "has a unit and a clause" is not the same as "matters". The
+   engine can say why it printed a number; it cannot say the number is the important one.
 2. **Displacement is unstated.** The pull quote is hoisted to the top of page 1 while its block
    is sixth. The block prints once, in full, and the repeat is labelled — but the reader meets
    the sentence early and nothing in the plan says "moved". That is F2's pins/conflicts problem,
