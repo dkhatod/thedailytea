@@ -147,6 +147,28 @@ async def test_an_unproven_post_is_refused_and_the_edition_says_so(
     }
 
 
+async def test_a_present_but_unreadable_claim_is_refused(session: AsyncSession) -> None:
+    """`{"paywall": null}` is a claim nobody can read, not an absence."""
+    user = await make_user(session)
+    profile, source = await _paper(session, user)
+    await _seed(session, user, source, title="Null claim", hours_old=1, paywall=None)
+    await session.execute(
+        text(
+            "UPDATE item_versions SET payload = payload || '{\"paywall\": null}'::jsonb"
+            " WHERE user_id = :u AND title = 'Null claim'"
+        ),
+        {"u": user},
+    )
+    await _seed(
+        session, user, source, title="Free post", hours_old=2, paywall=claim("free", "full")
+    )
+
+    edition_id = await _compose(session, profile)
+
+    assert await _printed(session, edition_id) == ["Free post"]
+    assert (await _snapshot(session, edition_id))["paywall"]["refused_unverified"] == 1
+
+
 async def test_a_paid_post_the_reader_can_read_prints(session: AsyncSession) -> None:
     """A subscriber's copy is the whole post, so the paper prints it (ADR-0044)."""
     user = await make_user(session)

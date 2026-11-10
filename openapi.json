@@ -7679,6 +7679,14 @@
           "quiet": {
             "type": "boolean",
             "title": "Quiet"
+          },
+          "held_back": {
+            "items": {
+              "$ref": "#/components/schemas/SectionHeldBack"
+            },
+            "type": "array",
+            "title": "Held Back",
+            "default": []
           }
         },
         "type": "object",
@@ -7693,6 +7701,35 @@
         ],
         "title": "SectionFill",
         "description": "What one section may spend, spent, and had to choose from.\n\nThe preview turns this into the sentence under the sheet (\"2 of 4 pages \u2014\nyour sources hold 9 items since 12 October\"), which is what separates a quiet\nsection from a broken source (`docs/paper-flow-design.md` \u00a75).\n\n`pages_allowance` is `null` for a section that may take the rest of the\npaper (\"as needed\", last section only), and `pages_used` counts the pages a\nsection starts a unit on \u2014 the same rule its allowance is measured by."
+      },
+      "SectionHeldBack": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "paid": {
+            "type": "integer",
+            "title": "Paid"
+          },
+          "unverified": {
+            "type": "integer",
+            "title": "Unverified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "name",
+          "paid",
+          "unverified"
+        ],
+        "title": "SectionHeldBack",
+        "description": "Posts one section would have considered but for their paywall proof.\n\n`source` is the profile's alias (stable across a rename, and unique per\npaper); `name` is what the reader sees. The count is scoped to this section:\nits feed, its window and the paper's seen set (docs/adr/0070), so it answers\nthe question the fill line asks beside it."
       },
       "SelectionImpactOut": {
         "properties": {

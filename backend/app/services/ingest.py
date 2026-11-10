@@ -40,7 +40,11 @@ from app.services.clock import utcnow
 logger = logging.getLogger("app.ingest")
 
 # `content_hash_version` on item_versions: bump when STABLE_FIELDS changes.
-CONTENT_HASH_VERSION = 2
+# 3: `paywall` joined the allowlist (docs/adr/0070). A claim that changes
+# printability now appends a version; an item stored before this lands gets one
+# extra version on its next fetch, which is the only way an append-only store
+# can pick the claim up.
+CONTENT_HASH_VERSION = 3
 _DETAIL_MAX = 200
 
 _LOG_LEVELS = {

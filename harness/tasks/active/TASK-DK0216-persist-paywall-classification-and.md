@@ -8,7 +8,7 @@ status: READY_FOR_REVIEW
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-09"
-updated: "2026-11-09"
+updated: "2026-11-10"
 ---
 
 ## Goal
@@ -95,6 +95,24 @@ login flow changes, no reader UI. No change to what a *free* post prints.
 - 2026-11-09: Final revision. A claim shaped wrongly (`["full"]`) is refused
   rather than raising on the pool read, and a test pins it. Re-gated
   `make verify-fast` on this revision: passed.
+- 2026-11-10: Review round (request changes, six findings), all fixed with the
+  reproduction first:
+  (1) `paywall` joined `STABLE_FIELDS`, `CONTENT_HASH_VERSION` 2 -> 3, and
+  `test_paywall_ingest.py` runs plugin -> `run_ingest` -> latest version ->
+  `load_pool` for absent->unverified, unknown->full and an unchanged claim;
+  (2) a paid body is `full` only when the signed-in read carried **more text
+  than the feed** — an accepted-but-unentitled login gets the preview back and
+  the paper refuses it;
+  (3) the preview's count is now section-scoped (`fill[].held_back`, from the
+  section's feed, its window and the seen set), while
+  `frozen_sources[alias].paywall` stays the store's audit tally. Tests: old,
+  seen, other-source, in-window;
+  (4) `heldBackLines` returns `{key, text}` keyed by alias, and a render test
+  covers two equally named sources;
+  (5) an absent claim and an explicit `null` are different: `null` refuses,
+  tested at the unit, pool and read boundaries;
+  (6) the archive request catches `httpx.HTTPError`, so a network failure keeps
+  the feed as unverified instead of failing the source.
 - 2026-11-09: Follow-up the ADR promised, and the owner asked for it. The
   preview now says what a source held back, in the reader's words:
   `settings/paywall.ts` reads `frozen_sources[alias].paywall` and prints one line
@@ -127,6 +145,27 @@ login flow changes, no reader UI. No change to what a *free* post prints.
   `test_plugin_substack.py` parses every stored claim with
   `app.composition.paywall`.
 - kind: behaviour
+  claim: A change in the paywall claim appends an item version, so the pool never
+  reads a stale proof. `test_paywall_ingest.py` (absent->unverified,
+  unknown->full, unchanged claim quiet).
+- kind: behaviour
+  claim: A paid body counts as whole only when the signed-in read carried more
+  text than the feed. `test_plugin_substack.py`
+  (`::test_a_signed_in_read_that_repeats_the_preview_proves_nothing`,
+  `::test_only_a_longer_body_counts_as_the_whole_post`).
+- kind: behaviour
+  claim: The preview's held-back count is scoped to the section that shows it.
+  `test_edition_preview.py::test_the_held_back_count_is_scoped_to_the_section`
+  (old, seen, other source, in-window).
+- kind: behaviour
+  claim: An explicit null claim refuses, at the rule, the pool and the read.
+  `test_paywall.py`, `test_paywall_pipeline.py`
+  (`::test_a_present_but_unreadable_claim_is_refused`).
+- kind: behaviour
+  claim: An archive transport error is a lost proof, not a failed source.
+  `test_plugin_substack.py`
+  (`::test_an_archive_network_failure_is_a_lost_proof_not_a_failed_source`).
+- kind: behaviour
   claim: The preview names the posts the paper refused and why, per source.
   `test_edition_preview.py::test_a_preview_says_which_posts_the_paper_refused`
   and `frontend/src/lib/settings/paywall.test.ts`.
@@ -151,16 +190,23 @@ login flow changes, no reader UI. No change to what a *free* post prints.
   notes in ADR-0044 and ADR-0061; `docs/plugins.md` §3.2,
   `docs/composition.md` §2, `docs/data-model.md` §4 §5,
   `docs/paper-flow-design.md` §5 (the preview's line for a refusal).
-- `frontend/src/lib/settings/paywall.ts`, `paywall.test.ts`; `preview.ts`
-  carries `heldBack`; `SettingsSurface.svelte` and `desk/surface.css` print it;
-  `preview.test.ts` covers the carried counts.
+- `frontend/src/lib/settings/paywall.ts` (`heldBackLines` -> `{key, text}`),
+  `paywall.test.ts`; `preview.ts` parses `fill[].held_back`; `FillFact.svelte`
+  prints the lines beside the section's fill line; `preview.test.ts`,
+  `surface.render.test.ts`.
+- `backend/tests/test_paywall_ingest.py` — the claim through ingestion.
+- `openapi.json`, `frontend/src/lib/api/generated/client.ts` — `SectionFill`
+  gained `held_back`.
 
 ## Blockers
 
-- None for this change. Two slow tests fail on this branch with the change
-  stashed as well (`test_pool_batch::test_changed_event_time_appends_once`,
-  `test_job_queue::test_claim_source_uses_partial_index_with_generic_plan`),
-  so they are not evidence about it.
+- None for this change. One slow test fails on this branch with the change stashed
+  as well (`test_pool_batch::test_changed_event_time_appends_once`), so it is not
+  evidence about it.
+- `make verify-docs` fails on this branch for a tracked PNG another session
+  committed (`docs/studies/shots/current-composer-a4.png`, commit `e0c79c2`):
+  `harness scrub` finds an email-like string in the binary. Not this task's file
+  and not touched here; flagged for the owner.
 
 ## Terminal Status
 

@@ -18,7 +18,7 @@
 import type { Edition } from '../layout/types';
 import type { EditionDetailDto } from '../api/editions';
 import { toEdition } from '../layout/adapt';
-import { heldBackOf, type HeldBack } from './paywall';
+import type { HeldBack } from './paywall';
 
 /** How long a draft must sit still before it is worth a compose. */
 export const PREVIEW_DELAY_MS = 400;
@@ -65,6 +65,12 @@ export interface SectionFill {
 	placed: number;
 	available: number;
 	quiet: boolean;
+	/**
+	 * Posts this section's own rules reached and the paper refused, by source
+	 * (ADR-0070). Absent from an older answer, and from a section that refused
+	 * nothing.
+	 */
+	heldBack?: HeldBack[];
 }
 
 export interface PreviewState {
@@ -95,11 +101,6 @@ export interface PreviewState {
 	 */
 	cutSeen: number;
 	cutWindow: number;
-	/**
-	 * Posts the composer refused because it could not prove the body is whole,
-	 * by source (ADR-0070). Empty when nothing was refused.
-	 */
-	heldBack: HeldBack[];
 	/** How long the last compose took, in milliseconds. */
 	ms: number | null;
 	/** Why the last request failed, or why the drawing is old. */
@@ -158,7 +159,28 @@ function fillOf(detail: EditionDetailDto): SectionFill[] {
 				startsOn: typeof row.starts_on === 'string' ? row.starts_on : null,
 				placed: count(row.items_placed),
 				available: count(row.items_available),
-				quiet: row.quiet === true
+				quiet: row.quiet === true,
+				heldBack: heldBackOf(row.held_back)
+			}
+		];
+	});
+}
+
+/** The refused posts the API sent for this section, or none. */
+function heldBackOf(raw: unknown): HeldBack[] {
+	if (!Array.isArray(raw)) return [];
+	return raw.flatMap((entry) => {
+		if (!entry || typeof entry !== 'object') return [];
+		const row = entry as Record<string, unknown>;
+		const source = row.source;
+		if (typeof source !== 'string' || source === '') return [];
+		const count = (value: unknown) => (typeof value === 'number' ? value : 0);
+		return [
+			{
+				source,
+				name: typeof row.name === 'string' ? row.name : source,
+				paid: count(row.paid),
+				unverified: count(row.unverified)
 			}
 		];
 	});
@@ -185,7 +207,6 @@ export function createPreview(options: PreviewOptions): Preview {
 			pageCeiling: number | null;
 			cutSeen: number;
 			cutWindow: number;
-			heldBack: HeldBack[];
 			ms: number;
 		}
 	>();
@@ -199,7 +220,6 @@ export function createPreview(options: PreviewOptions): Preview {
 		ceilingCuts: 0,
 		cutSeen: 0,
 		cutWindow: 0,
-		heldBack: [],
 		ms: null,
 		message: null
 	};
@@ -231,7 +251,6 @@ export function createPreview(options: PreviewOptions): Preview {
 			ceilingCuts: known.ceilingCuts,
 			cutSeen: known.cutSeen,
 			cutWindow: known.cutWindow,
-			heldBack: known.heldBack,
 			ms: known.ms,
 			message: null
 		});
@@ -281,17 +300,7 @@ export function createPreview(options: PreviewOptions): Preview {
 		const ceilingCuts = typeof detail.ceiling_cuts === 'number' ? detail.ceiling_cuts : 0;
 		const cutSeen = typeof detail.cut_seen_count === 'number' ? detail.cut_seen_count : 0;
 		const cutWindow = typeof detail.cut_window_count === 'number' ? detail.cut_window_count : 0;
-		const heldBack = heldBackOf((answer.detail as { frozen_sources?: unknown }).frozen_sources);
-		drawings.set(key, {
-			edition,
-			fill,
-			ceilingCuts,
-			pageCeiling,
-			cutSeen,
-			cutWindow,
-			heldBack,
-			ms
-		});
+		drawings.set(key, { edition, fill, ceilingCuts, pageCeiling, cutSeen, cutWindow, ms });
 		publish({
 			status: ms > budget ? 'slow' : 'ready',
 			mode,
@@ -302,7 +311,6 @@ export function createPreview(options: PreviewOptions): Preview {
 			ceilingCuts,
 			cutSeen,
 			cutWindow,
-			heldBack,
 			ms,
 			message: null
 		});

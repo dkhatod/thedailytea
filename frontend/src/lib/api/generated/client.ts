@@ -2331,6 +2331,30 @@ export interface components {
             items_available: number;
             /** Quiet */
             quiet: boolean;
+            /**
+             * Held Back
+             * @default []
+             */
+            held_back: components["schemas"]["SectionHeldBack"][];
+        };
+        /**
+         * SectionHeldBack
+         * @description Posts one section would have considered but for their paywall proof.
+         *
+         *     `source` is the profile's alias (stable across a rename, and unique per
+         *     paper); `name` is what the reader sees. The count is scoped to this section:
+         *     its feed, its window and the paper's seen set (docs/adr/0070), so it answers
+         *     the question the fill line asks beside it.
+         */
+        SectionHeldBack: {
+            /** Source */
+            source: string;
+            /** Name */
+            name: string;
+            /** Paid */
+            paid: number;
+            /** Unverified */
+            unverified: number;
         };
         /**
          * SelectionImpactOut

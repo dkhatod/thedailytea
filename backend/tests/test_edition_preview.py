@@ -228,6 +228,107 @@ async def test_a_preview_says_which_posts_the_paper_refused(
     }
 
 
+HELD_BACK_LAYOUT = {
+    "schema": 3,
+    "name": "Front page",
+    "sections": [
+        {
+            "key": "front",
+            "title": "Front Page",
+            "pages": 1,
+            "feed": {"aliases": ["alpha"]},
+            "window": "7d",
+            "blocks": [{"key": "lead", "style": "lead", "max": 3}],
+        }
+    ],
+}
+
+
+async def test_the_held_back_count_is_scoped_to_the_section(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The line beside a section describes *that* section (ADR-0070).
+
+    A refused post the paper would never have used is not held back from it:
+    one outside the window, one already printed, and one from a source the
+    section does not draw on must all stay out of the count.
+    """
+    user = await make_user(session)
+    profile = await seed_profile(session, user_id=user, layout=HELD_BACK_LAYOUT)
+    alpha = await seed_source(session, user_id=user, alias="alpha")
+    beta = await seed_source(session, user_id=user, alias="beta")
+    for source_id, alias in ((alpha, "alpha"), (beta, "beta")):
+        await link_source(
+            session, user_id=user, profile_id=profile, source_id=source_id, alias=alias
+        )
+
+    def refused(text: str, state: str = "unverified") -> dict[str, object]:
+        return {
+            "body": [{"kind": "paragraph", "text": f"Body of {text}."}],
+            "paywall": {"state": state, "body": "unknown" if state == "unverified" else "preview"},
+        }
+
+    printed = await seed_item(
+        session,
+        user_id=user,
+        source_id=alpha,
+        external_id="seen",
+        title="Seen post",
+        url="https://a.example/seen",
+        published_at=NOW - timedelta(hours=4),
+        payload=refused("seen post"),
+    )
+    # `profile_item_seen`: the paper printed this item in an earlier edition, so
+    # it is not held back from this one. The row needs a real edition (FK).
+    edition_id = await session.scalar(
+        text(
+            "INSERT INTO editions"
+            " (profile_id, number, local_date, composed_at, trigger, status,"
+            "  frozen_layout, frozen_sources, composer_version, user_id)"
+            " VALUES (:p, 1, current_date, now(), 'manual', 'ready',"
+            "  '{\"schema\": 1}', '{}', 'v1', :u) RETURNING id"
+        ),
+        {"p": profile, "u": user},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO profile_item_seen"
+            " (profile_id, item_id, first_edition_id, canonical_url,"
+            "  canonical_url_version, user_id)"
+            " VALUES (:p, :i, :e, 'https://a.example/seen', 1, :u)"
+        ),
+        {"p": profile, "i": printed[0], "e": edition_id, "u": user},
+    )
+    for external_id, title, hours, source_id, claim in (
+        ("counted", "Counted post", 2, alpha, refused("counted post")),
+        ("counted-paid", "Counted paid", 3, alpha, refused("counted paid", "paid")),
+        ("old", "Old post", 24 * 30, alpha, refused("old post")),
+        ("other", "Other source", 1, beta, refused("other source")),
+    ):
+        await seed_item(
+            session,
+            user_id=user,
+            source_id=source_id,
+            external_id=external_id,
+            title=title,
+            url=f"https://x.example/{external_id}",
+            published_at=NOW - timedelta(hours=hours),
+            payload=claim,
+        )
+    await session.commit()
+    await _auth_cookie(client, session, user)
+
+    response = await client.post(
+        f"/v1/profiles/{profile}/editions/preview", json={"layout": HELD_BACK_LAYOUT}
+    )
+    assert response.status_code == 200, response.text
+    fill = response.json()["fill"][0]
+
+    # Two posts: the one in the window, and the one whose proof was lost. The
+    # paid one is counted apart, so the surface can name each cause.
+    assert fill["held_back"] == [{"source": "alpha", "name": "alpha", "paid": 1, "unverified": 1}]
+
+
 async def test_a_preview_draws_the_page_the_compose_prints(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

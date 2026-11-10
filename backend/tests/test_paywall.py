@@ -47,6 +47,18 @@ def test_an_item_with_no_claim_prints() -> None:
     assert printable({"body": []})
 
 
+def test_an_explicit_null_claim_is_not_an_absence() -> None:
+    """The key is present, so the item claims a paywall and says nothing readable.
+
+    Treating `{"paywall": null}` as "no paywall" would let a bug in a writer
+    turn into a printed body, which is the one direction that must not fail open.
+    """
+    facts = classify({"paywall": None})
+    assert facts is not None
+    assert facts.readable is False
+    assert not printable({"paywall": None})
+
+
 def test_a_free_post_prints() -> None:
     assert check(claim("free", "full", "everyone")) is Verdict.PRINTABLE
 
@@ -80,6 +92,7 @@ def test_free_is_not_a_proof_of_completeness() -> None:
         {"body": "full"},  # no state
         {"state": "free"},  # no body
         {"state": ["free"], "body": ["full"]},  # unhashable, and a list is no claim
+        None,  # present and null: malformed evidence, not an absence
     ],
 )
 def test_a_claim_that_cannot_be_read_is_not_a_proof(raw: object) -> None:
@@ -203,6 +216,8 @@ def test_the_edition_read_never_hands_over_an_unprovable_body() -> None:
     """The browser is where a body actually escapes, so the read refuses it."""
     entry = _entry(edition_row(article("paid post", marked("paid", "preview"))))
     assert entry.body is None
+    # And an explicit null claim is refused the same way, not read as absent.
+    assert _entry(edition_row({**article("null", None), "paywall": None})).body is None
     # The deck and the headline are what the source publishes to everyone.
     assert entry.title == "A post"
     assert entry.summary == "Deck of paid post"

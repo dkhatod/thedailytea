@@ -169,6 +169,30 @@ async def test_an_unreadable_archive_stores_every_post_unverified(substack, arch
     assert {claim(item)["body"] for item in result} == {"unknown"}
 
 
+async def test_an_archive_network_failure_is_a_lost_proof_not_a_failed_source(
+    substack,
+) -> None:
+    """A refused request and an unreachable host are the same answer: nothing.
+
+    The exception must not escape the plugin: the ingest host would turn it into
+    `unreachable` and mark a source failed whose feed fetched perfectly
+    (docs/adr/0061), and the posts would not even be stored for the count.
+    """
+    document = feed(*POSTS, generator="Substack")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/feed":
+            return httpx.Response(200, content=document)
+        raise httpx.ConnectError("no route to host", request=request)
+
+    ctx = HostContext(
+        http=httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=True)
+    )
+    result = await substack.fetch(ctx, {"url": FEED_URL})
+    assert titles(result) == ["Founders", "Free post", "Paid post"]
+    assert {claim(item)["state"] for item in result} == {"unverified"}
+
+
 async def test_the_archive_is_not_asked_when_it_cannot_change_the_answer(substack) -> None:
     """No posts, or no post links, is nothing to classify: no second request."""
     empty = FakeSubstack(feed(generator="Substack"))
@@ -447,6 +471,42 @@ async def test_a_signed_in_paid_post_is_stored_paid_and_printable(substack) -> N
         assert facts(by_title[title]).state is PaywallState.PAID
         assert facts(by_title[title]).body is BodyState.FULL
         assert verdict(facts(by_title[title])) is Verdict.PRINTABLE
+
+
+async def test_a_signed_in_read_that_repeats_the_preview_proves_nothing(substack) -> None:
+    """A login accepted but not entitled to the publication gets the preview back.
+
+    The endpoint serves one of two shapes (ADR-0044), so a response that carries
+    no more text than the feed did bought nothing: the claim stays `preview` and
+    the paper refuses it, instead of printing a teaser as if it were whole
+    (ADR-0070).
+    """
+    preview = "<p>Body of Paid post.</p>"  # exactly what the feed already carries
+    web = SignedInSubstack({"paid-post": httpx.Response(200, json={"body_html": preview})})
+    result = await substack.fetch(web.ctx(), signed_in())
+    assert isinstance(result, list)
+    paid = next(item for item in result if item["title"] == "Paid post")
+    assert facts(paid).body is BodyState.PREVIEW
+    assert verdict(facts(paid)) is Verdict.REFUSED_PAID
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<p>A teaser.</p>",  # shorter than the feed preview
+        "<p>Body of Paid post.</p><p>And a</p>",  # longer, but still cut off
+    ],
+)
+async def test_only_a_longer_body_counts_as_the_whole_post(substack, html) -> None:
+    """A stricter answer than ADR-0044's docs allow is the safe direction."""
+    web = SignedInSubstack({"paid-post": httpx.Response(200, json={"body_html": html})})
+    result = await substack.fetch(web.ctx(), signed_in())
+    assert isinstance(result, list)
+    paid = next(item for item in result if item["title"] == "Paid post")
+    # The second shape is longer than the feed and does print: the evidence we
+    # have is "more than anonymous", which is what the login can prove.
+    expected = BodyState.FULL if "And a" in html else BodyState.PREVIEW
+    assert facts(paid).body is expected
 
 
 async def test_a_failed_signed_in_read_stores_a_preview_the_paper_refuses(substack) -> None:

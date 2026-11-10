@@ -42,13 +42,20 @@ class PoolRead:
     (`select`, the archive fill, the hand-back, the sketch), and one of them
     forgetting the rule would print half a story.
 
-    `refused` is the per-source tally the edition freezes into its source
-    snapshot, so a source that went quiet can say why: it held items, and the
-    paper refused them. Keyed by the profile's source alias.
+    `refused` is what the gate turned away, kept for their **counts** only:
+    selection scopes them to a section (its feed, its window, the seen set), so
+    the preview can say why that section is short. Nothing may place one; they
+    are not candidates, and `candidates` is the only supply a placement reads.
+
+    `refused_counts` is the same set tallied by source alias. The edition
+    freezes it into its source snapshot, which is an audit fact about the store
+    ("this source holds N items the paper will not print"), not a claim about any
+    one section.
     """
 
     candidates: list[PoolCandidate]
-    refused: dict[str, dict[str, int]]
+    refused: list[PoolCandidate]
+    refused_counts: dict[str, dict[str, int]]
 
 
 @dataclass(frozen=True)
@@ -175,7 +182,7 @@ class EditionReadRepo:
         and this read is the one place it is applied (docs/adr/0070).
         """
         if not source_ids:
-            return PoolRead([], {})
+            return PoolRead([], [], {})
         rows = await self._session.execute(
             text(
                 "SELECT DISTINCT ON (i.id)"
@@ -191,6 +198,7 @@ class EditionReadRepo:
             {"p": profile_id, "u": user_id, "ids": source_ids},
         )
         pool: list[PoolCandidate] = []
+        refused: list[PoolCandidate] = []
         tallies: dict[str, Tally] = {}
         for r in rows.mappings():
             payload = r["payload"] if isinstance(r["payload"], dict) else {}
@@ -202,29 +210,29 @@ class EditionReadRepo:
             facts = classify(payload)
             if facts is not None:
                 tallies.setdefault(r["alias"], Tally()).add(verdict(facts))
-            if verdict(facts) is not Verdict.PRINTABLE:
-                continue
-            pool.append(
-                PoolCandidate(
-                    ref=ItemRef(
-                        item_id=r["item_id"],
-                        item_version_id=r["id"],
-                        canonical_url=r["canonical_url"],
-                        published_at=r["published_at"],
-                        first_seen_at=r["created_at"],
-                        source_alias=r["alias"],
-                        kind=r["type"],
-                        event_at=event_at,
-                    ),
-                    source_id=r["source_id"],
-                    item_type=r["type"],
-                    title=r["title"],
-                    url=r["url"],
-                    payload=payload,
-                )
+            candidate = PoolCandidate(
+                ref=ItemRef(
+                    item_id=r["item_id"],
+                    item_version_id=r["id"],
+                    canonical_url=r["canonical_url"],
+                    published_at=r["published_at"],
+                    first_seen_at=r["created_at"],
+                    source_alias=r["alias"],
+                    kind=r["type"],
+                    event_at=event_at,
+                ),
+                source_id=r["source_id"],
+                item_type=r["type"],
+                title=r["title"],
+                url=r["url"],
+                payload=payload,
             )
-        refused = {alias: tally.to_json() for alias, tally in tallies.items() if tally}
-        return PoolRead(pool, refused)
+            if verdict(facts) is not Verdict.PRINTABLE:
+                refused.append(candidate)
+                continue
+            pool.append(candidate)
+        counts = {alias: tally.to_json() for alias, tally in tallies.items() if tally}
+        return PoolRead(pool, refused, counts)
 
     async def load_seen(
         self, *, profile_id: uuid.UUID, user_id: uuid.UUID

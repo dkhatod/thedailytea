@@ -73,6 +73,22 @@ class Verdict(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class HeldBack:
+    """Refused posts one section's own rules would have considered.
+
+    The preview's fill reading carries these so a short section can say why
+    (`docs/paper-flow-design.md` §5). Scoped by the caller to that section's
+    feed, its window and the paper's seen set: a post that is old, or already
+    printed, is not "held back" from a paper that would not have used it.
+    """
+
+    source: str
+    name: str
+    paid: int
+    unverified: int
+
+
+@dataclass(frozen=True, slots=True)
 class PaywallFacts:
     """One item's stored classification. `audience` is evidence only.
 
@@ -98,14 +114,15 @@ def classify(payload: Mapping[str, object]) -> PaywallFacts | None:
 
     `None` is "this item type has no paywall", which is every type but the ones
     that write the key. A key that is present and cannot be read is
-    `UNVERIFIED`/`UNKNOWN`: the item still prints nothing, and the edition's
-    tally says why instead of the reader guessing.
+    `UNVERIFIED`/`UNKNOWN`: an explicit `null`, a string, a list, or a pair of
+    values this module does not define are all malformed evidence, not an
+    absence, and the item prints nothing while the edition's tally says why.
     """
-    raw = payload.get(PAYWALL_KEY)
-    if raw is None:
+    if PAYWALL_KEY not in payload:
         return None
+    raw = payload[PAYWALL_KEY]
     if not isinstance(raw, Mapping):
-        return PaywallFacts(PaywallState.UNVERIFIED, BodyState.UNKNOWN)
+        return PaywallFacts(PaywallState.UNVERIFIED, BodyState.UNKNOWN, readable=False)
     state = raw.get("state")
     body = raw.get("body")
     audience = raw.get("audience")

@@ -195,13 +195,14 @@ describe('the preview policy', () => {
 				startsOn: 'C1',
 				placed: 9,
 				available: 9,
-				quiet: false
+				quiet: false,
+				heldBack: []
 			}
 		]);
 	});
 
-	it('carries what a source held back, and re-shows it with the drawing', async () => {
-		// The counts are the composer's own (ADR-0070); the surface only words them.
+	it('carries what a section held back, and re-shows it with the drawing', async () => {
+		// The counts are the composer's own (ADR-0070), scoped to the section.
 		const { calls, send } = transport();
 		const preview = createPreview({ send, onstate });
 		preview.now(draft(4));
@@ -210,23 +211,34 @@ describe('the preview policy', () => {
 			ms: 100,
 			detail: {
 				...detail(1),
-				frozen_sources: {
-					'margin': {
-						name: 'The Long Margin',
-						paywall: { printable: 2, refused_paid: 1, refused_unverified: 3 }
-					},
-					'harbour': { name: 'Harbour Review', priority: 2 }
-				}
+				fill: [
+					{
+						section_key: 'front',
+						title: 'Front Page',
+						pages_allowance: 1,
+						pages_used: 1,
+						items_placed: 1,
+						items_available: 3,
+						quiet: false,
+						held_back: [
+							{ source: 'long-margin', name: 'The Long Margin', paid: 1, unverified: 3 },
+							{ source: 'broken', unverified: 1 }
+						]
+					}
+				]
 			} as unknown as EditionDetailDto
 		});
 		await vi.runAllTimersAsync();
-		expect(last().heldBack).toEqual([{ source: 'The Long Margin', paid: 1, unverified: 3 }]);
+		expect(last().fill[0].heldBack).toEqual([
+			{ source: 'long-margin', name: 'The Long Margin', paid: 1, unverified: 3 },
+			{ source: 'broken', name: 'broken', paid: 0, unverified: 1 }
+		]);
 
 		// A drawing already made for this draft is shown again without a compose.
 		preview.edit(draft(4));
 		await vi.runAllTimersAsync();
 		expect(calls).toHaveLength(1);
-		expect(last().heldBack).toHaveLength(1);
+		expect(last().fill[0].heldBack).toHaveLength(2);
 	});
 
 	it('counts a quiet section as a drawing, not a failure', async () => {

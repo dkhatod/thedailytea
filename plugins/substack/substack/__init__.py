@@ -56,6 +56,8 @@ import json
 import re
 from urllib.parse import quote, urlsplit
 
+import httpx
+
 from app.plugins.feedparse import FEED_ACCEPT, http_failure, parse_feed, with_body_html
 from app.plugins.sdk import FetchResult, Item, TypedFailure
 
@@ -150,10 +152,21 @@ async def _audiences(ctx, base: str, items: list[Item]) -> dict[str, str] | None
     # No `offset`: the host refuses it at any value ("Invalid value", checked
     # 2026-11-07) and answered 400 for every publication, which failed five
     # sources on a fresh account while their feeds fetched perfectly.
-    response = await ctx.http.get(
-        f"{base}/api/v1/archive?sort=new&limit={ARCHIVE_LIMIT}",
-        headers={"Accept": "application/json"},
-    )
+    try:
+        response = await ctx.http.get(
+            f"{base}/api/v1/archive?sort=new&limit={ARCHIVE_LIMIT}",
+            headers={"Accept": "application/json"},
+        )
+    except httpx.HTTPError as exc:
+        # A network failure is the same proof lost as an error status: the feed
+        # is readable and the run must not become `unreachable` (docs/adr/0061).
+        # `CancelledError` is a BaseException, so a cancelled fetch still stops.
+        ctx.log(
+            "warning",
+            "archive unreachable (%s); keeping the feed as it came",
+            type(exc).__name__,
+        )
+        return None
     failure = http_failure(response.status_code)
     if failure is not None:
         ctx.log("warning", "archive answered %s; keeping the feed as it came", failure.detail)
@@ -193,8 +206,13 @@ async def _signed_in(
 ) -> tuple[list[Item], frozenset[str]]:
     """Every item, with each paid post replaced by the subscriber's full copy.
 
-    Also returns the slugs whose body is now the whole post, so the
-    classification says `full` only for a post Substack actually served in full.
+    Also returns the slugs whose body is now the whole post. A post counts only
+    when the signed-in read returned **more of it than the feed did**: the
+    endpoint serves one of two shapes, the anonymous preview or the whole post
+    (docs/adr/0044), and a valid login that is not entitled to this publication
+    is answered with the same preview the feed already carries. A response that
+    repeats the feed, or is shorter, bought nothing, so the claim stays
+    `preview` and the paper does not print it (docs/adr/0070).
     """
     gate = asyncio.Semaphore(POST_CONCURRENCY)
 
@@ -206,10 +224,36 @@ async def _signed_in(
             html = await _post_html(ctx, base, slug, login)
         if not html:
             return item, None  # the preview stays, and the claim says so
-        return with_body_html(item, html, include_images=include_images), slug
+        unlocked = with_body_html(item, html, include_images=include_images)
+        if body_length(unlocked) <= body_length(item):
+            return item, None  # the login did not unlock this post
+        return unlocked, slug
 
     read = await asyncio.gather(*(full(item) for item in items))
     return [item for item, _ in read], frozenset(slug for _, slug in read if slug is not None)
+
+
+def body_length(item: Item) -> int:
+    """How much text the item's body carries, for the subscriber-read comparison.
+
+    Only the comparison matters, and only the plugin can make it: the composer's
+    own measure is not importable from here (plugin boundary), so this counts the
+    text in the same block kinds it draws.
+    """
+    body = item["payload"].get("body")
+    if not isinstance(body, list):
+        return 0
+    total = 0
+    for block in body:
+        if not isinstance(block, dict):
+            continue
+        text = block.get("text")
+        entries = block.get("items")
+        if isinstance(text, str):
+            total += len(text)
+        if isinstance(entries, list):
+            total += sum(len(entry) for entry in entries if isinstance(entry, str))
+    return total
 
 
 async def _post_html(ctx, base: str, slug: str, login: str) -> str | None:

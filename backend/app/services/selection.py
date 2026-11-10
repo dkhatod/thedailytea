@@ -32,7 +32,15 @@ from app.composition.feed import feed_of, matches
 from app.composition.items import Pending, block_item
 from app.composition.layout import BlockItem, pages_of
 from app.composition.layout import Section as LayoutSection
-from app.composition.pipeline import CutReason, CutRecord, ItemRef, SectionSpec, select
+from app.composition.paywall import HeldBack, Verdict, classify, verdict
+from app.composition.pipeline import (
+    CutReason,
+    CutRecord,
+    ItemRef,
+    SectionSpec,
+    select,
+    window_delta,
+)
 from app.core.papers import DEFAULT_WINDOW
 from app.rankers import RankContext, get_ranker
 from app.repositories.editions import PoolCandidate, Source
@@ -73,10 +81,79 @@ class Selected:
     specs: dict[str, tuple[BlockSpec, ...]]
     #: What each section could print that day, before cap and pages (TASK-DK0123).
     available: dict[str, int]
+    #: The refused posts each section's own rules reached, by source (ADR-0070).
+    held_back: dict[str, tuple[HeldBack, ...]]
     #: The section that claimed each item, for the seen rows.
     claimed: dict[uuid.UUID, str]
     window_cut_items: set[uuid.UUID]
     seen_cut_items: set[uuid.UUID]
+
+
+def _reached_ids(
+    supply: Sequence[PoolCandidate],
+    *,
+    section: Mapping[str, object],
+    block_specs: Sequence[BlockSpec],
+    sources: Sequence[Source],
+) -> tuple[set[uuid.UUID], set[uuid.UUID]]:
+    """Which of these candidates a section reaches (docs/composition.md §2 step 1).
+
+    Returns the section's own feed match, and the wider set it reaches once its
+    blocks' own selections are added. A block can choose sources outside the
+    section defaults; only linked sources are in the supply, and each block is
+    filtered again when assigned, so those extra candidates cannot leak.
+    """
+    own = {cand.ref.item_version_id for cand in matches(supply, section, sources)}
+    every = set(own)
+    for block_spec in block_specs:
+        if block_spec.look == "contents":
+            continue
+        if not feed_of(block_spec.selection).all_sources:
+            every.update(
+                cand.ref.item_version_id for cand in matches(supply, block_spec.selection, sources)
+            )
+    return own, every
+
+
+def _held_back(
+    refused: Sequence[PoolCandidate],
+    *,
+    sources: Sequence[Source],
+    opened: bool,
+    cutoff: datetime,
+    seen_ids: frozenset[uuid.UUID],
+    seen_urls: frozenset[str],
+) -> tuple[HeldBack, ...]:
+    """The refused posts one section would have considered, by source.
+
+    `opened` is the preview's question about this section: it turns the window
+    and the seen set off there, exactly as it does for the section's supply, so
+    the count and the fill line describe the same pool.
+    """
+    counts: dict[str, list[int]] = {}
+    for cand in refused:
+        if not opened:
+            if cand.ref.clock < cutoff:
+                continue
+            if cand.ref.item_id in seen_ids:
+                continue
+            if cand.ref.canonical_url is not None and cand.ref.canonical_url in seen_urls:
+                continue
+        one = counts.setdefault(cand.ref.source_alias, [0, 0])
+        if verdict(classify(cand.payload)) is Verdict.REFUSED_PAID:
+            one[0] += 1
+        else:
+            one[1] += 1
+    names = {source.alias: source.name for source in sources}
+    return tuple(
+        HeldBack(
+            source=alias,
+            name=names.get(alias, alias),
+            paid=paid,
+            unverified=unverified,
+        )
+        for alias, (paid, unverified) in sorted(counts.items())
+    )
 
 
 def block_priority(
@@ -205,6 +282,7 @@ async def select_sections(
     source_priorities: Mapping[str, int],
     seen_ids: frozenset[uuid.UUID],
     seen_urls: frozenset[str],
+    refused: Sequence[PoolCandidate] = (),
     subject: str | None = None,
     copies: Sequence[PoolCandidate] = (),
 ) -> Selected:
@@ -221,6 +299,10 @@ async def select_sections(
     left-out rows, the pending placements (with the reasons each row will
     carry), the blocks a contents pass reads, and the counts the edition
     stores.
+
+    `refused` is what the paywall gate turned away (docs/adr/0070). It is read
+    for one purpose: to count, per section, the posts that section's own feed,
+    window and seen set would have considered. Nothing here places one.
 
     `subject` is the one section a preview asks a question about, and `copies`
     are the samples a sketch invented for it. Only that section loses the
@@ -254,6 +336,10 @@ async def select_sections(
     # What each section could print that day, before its cap and its pages
     # (TASK-DK0123: the preview's fill reading).
     available: dict[str, int] = {}
+    # What each section would have considered but for its paywall proof
+    # (ADR-0070): scoped exactly like the pool above, so the count answers the
+    # question the fill reading asks.
+    held_back: dict[str, tuple[HeldBack, ...]] = {}
     # What each section's feed could reach, per version, and the window it
     # asked for. The hand-back pass reads both without re-matching.
     matched_by_section: dict[str, set[uuid.UUID]] = {}
@@ -281,23 +367,26 @@ async def select_sections(
         # the samples a sketch invented reach this section and no other.
         opened = key == subject
         supply = [*pool, *copies] if opened and copies else pool
-        # A block can choose sources outside the section defaults. Only
-        # linked sources are in pool; each block is filtered again when
-        # assigned so those extra candidates cannot leak into other blocks.
-        section_matched_ids = {
-            cand.ref.item_version_id for cand in matches(supply, section, sources)
-        }
-        matched_ids = set(section_matched_ids)
-        for block_spec in block_specs:
-            if block_spec.look == "contents":
-                continue
-            feed = feed_of(block_spec.selection)
-            if not feed.all_sources:
-                matched_ids.update(
-                    cand.ref.item_version_id
-                    for cand in matches(supply, block_spec.selection, sources)
-                )
+        section_matched_ids, matched_ids = _reached_ids(
+            supply, section=section, block_specs=block_specs, sources=sources
+        )
         matched = [cand for cand in supply if cand.ref.item_version_id in matched_ids]
+        # What this section would have considered but for its paywall proof
+        # (ADR-0070). Same scope as the pool: this section's feed, this
+        # section's window, and the paper's seen set, so a post that is old or
+        # already printed is not reported as held back from this section.
+        refused_reached = _reached_ids(
+            refused, section=section, block_specs=block_specs, sources=sources
+        )[1]
+        refused_here = [cand for cand in refused if cand.ref.item_version_id in refused_reached]
+        held_back[key] = _held_back(
+            refused_here,
+            sources=sources,
+            opened=opened,
+            cutoff=now - window_delta(spec.window),
+            seen_ids=seen_ids,
+            seen_urls=seen_urls,
+        )
         matched_by_section[key] = set(matched_ids)
         windows_by_section[key] = spec.window
         for cand in matched:
@@ -533,6 +622,7 @@ async def select_sections(
         selected=selected_by_section,
         specs=specs_by_section,
         available=available,
+        held_back=held_back,
         claimed=claimed,
         window_cut_items=window_cut_items,
         seen_cut_items=seen_cut_items,

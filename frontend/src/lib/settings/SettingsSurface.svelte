@@ -44,7 +44,6 @@
 	import FillFact from './FillFact.svelte';
 	import { createPreview, type PreviewState } from './preview';
 	import { ceilingShortfall, pagesAsked, sketchNote } from './fill';
-	import { heldBackNote } from './paywall';
 	import { blockId, blockRects, type BlockRect } from './blocks';
 	import type { Edition } from '../layout/types';
 	import { placedPages } from '../layout/page';
@@ -554,7 +553,6 @@
 		ceilingCuts: 0,
 		cutSeen: 0,
 		cutWindow: 0,
-		heldBack: [],
 		ms: null,
 		message: null
 	});
@@ -623,12 +621,6 @@
 	const sketchOf = $derived(
 		showing === 'sketch' ? sketchNote(pagesAsked(preview.fill), preview.pageCeiling, preview.ceilingCuts) : null
 	);
-	/**
-	 * The posts the composer refused, in the reader's words (ADR-0070). A section
-	 * that prints nothing because its source's posts could not be proven is the
-	 * one case the fill line cannot explain on its own.
-	 */
-	const heldBackLines = $derived(heldBackNote(preview.heldBack));
 	const fullestTitle = $derived(
 		sections.find((one) => one.key === fullestOf)?.title ?? null
 	);
@@ -1568,15 +1560,6 @@
 				holds {ceilingNote.ceiling}. Stories past the last page will not print:
 				lower a section's length to keep them.
 			</p>
-		{/if}
-		{#if heldBackLines.length > 0}
-			<!-- A refusal with no rule reads as a bug, so the count comes with the
-			     reason. Nothing is said when nothing was refused. -->
-			<div class="warn held-back" data-testid="held-back">
-				{#each heldBackLines as line (line)}
-					<p>{line}</p>
-				{/each}
-			</div>
 		{/if}
 		<div data-testid="layout-form" class="panel">
 			<PaperOutline
