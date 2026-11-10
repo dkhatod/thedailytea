@@ -140,15 +140,18 @@ def edition_hash(
     return hashlib.sha256(blob).hexdigest()[:32]
 
 
-def measurement_status(report: list[dict]) -> str:
-    """`clean`, `unresolved` or `unmeasured` — three states, never two.
+def measurement_status(report: list[dict], ledger: Ledger) -> str:
+    """`clean`, `lossy`, `unresolved` or `unmeasured` — four states, never two.
 
     An empty report means nobody measured the file. That is not evidence of a clean fit and
-    must not read as one.
+    must not read as one. A clean fit is not evidence the paper kept its material either: a
+    day of twenty pictures that prints six is `lossy`, and the ledger says which six.
     """
     if not report:
         return "unmeasured"
-    return "unresolved" if unresolved(report) else "clean"
+    if unresolved(report):
+        return "unresolved"
+    return "lossy" if ledger.pictures_omitted else "clean"
 
 
 def edition_json(
@@ -213,7 +216,7 @@ def edition_json(
             for page in edition.pages
         ],
         "measured": report or None,
-        "status": measurement_status(report),
+        "status": measurement_status(report, edition.ledger),
         "unresolved": unresolved(report),
     }
 
@@ -344,7 +347,9 @@ def main(argv: list[str] | None = None) -> None:
     ledger = edition.ledger
     print(
         f"{edition.format}: {len(edition.pages)} pages, {len(over)} sheets over, "
-        f"ledger {'complete' if ledger.complete else 'INCOMPLETE'}"
+        f"ledger {'complete' if ledger.complete else 'INCOMPLETE'}, "
+        f"{ledger.pictures_omitted} pictures omitted, "
+        f"status {measurement_status(report, ledger)}"
     )
     for story in ledger.stories:
         folios = story["folios"]

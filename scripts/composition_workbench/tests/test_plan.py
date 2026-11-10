@@ -41,7 +41,7 @@ from composition_workbench.plan_moves import (
     blocks_of,
     profile,
 )
-from composition_workbench.plan_render import render
+from composition_workbench.plan_render import Ledger, render
 
 S3 = "https://substack-post-media.s3.amazonaws.com/public/images/"
 
@@ -248,7 +248,14 @@ def test_the_ledger_reports_pictures_that_did_not_print() -> None:
     assert story["pictures_total"] == 5
     assert story["pictures_printed"] >= 1
     assert len(story["pictures_unprinted"]) == 5 - story["pictures_printed"]
-    assert story["pictures_unprinted"][0]["code"] == "prints-where-it-earns-the-page"
+    omitted = story["pictures_unprinted"][0]
+    assert omitted["code"] == "beyond-the-picture-budget"
+    # The reason says what was omitted, what the page carried, and what would print it.
+    assert omitted["params"]["picture"] == omitted["picture"]
+    assert omitted["params"]["item"] == "a"
+    assert omitted["params"]["budget"] >= 1
+    assert omitted["params"]["gesture"] in {"plate", "strip"}
+    assert omitted["params"]["printed"] == story["pictures"]
 
 
 def test_the_ledger_refuses_a_composition_that_lost_a_block() -> None:
@@ -593,10 +600,31 @@ def test_the_gallery_ranges_match_the_artifacts() -> None:
     assert f"{folios[0]}{en_dash}{folios[-1]} ({len(folios)})" in table
 
 
-def test_measurement_has_three_states() -> None:
-    assert measurement_status([]) == "unmeasured"
-    assert measurement_status([{"page": "1", "belowBoundary": 0}]) == "clean"
-    assert measurement_status([{"page": "1", "belowBoundary": 2}]) == "unresolved"
+def test_measurement_has_four_states() -> None:
+    ledger = Ledger(
+        stories=[], missing_blocks=[], duplicate_blocks=[], duplicate_pictures=[]
+    )
+    assert measurement_status([], ledger) == "unmeasured"
+    assert measurement_status([{"page": "1", "belowBoundary": 0}], ledger) == "clean"
+    assert (
+        measurement_status([{"page": "1", "belowBoundary": 2}], ledger)
+        == "unresolved"
+    )
+    lossy = Ledger(
+        stories=[
+            {
+                "item": "a",
+                "pictures_total": 20,
+                "pictures_printed": 6,
+                "pictures_unprinted": [{"picture": n} for n in range(7, 21)],
+            }
+        ],
+        missing_blocks=[],
+        duplicate_blocks=[],
+        duplicate_pictures=[],
+    )
+    # A fit that passed on a paper that withheld 14 pictures is not clean.
+    assert measurement_status([{"page": "1", "belowBoundary": 0}], lossy) == "lossy"
     items = {"a": item("a", blocks=3)}
     edition = resolve(intent_for(list(items.values()), "test"), items, FORMATS["a4"],
                       caps_for(FORMATS["a4"]))

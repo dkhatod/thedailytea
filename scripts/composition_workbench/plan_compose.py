@@ -648,6 +648,28 @@ def compose(
 
 # --------------------------------------------------------------------- ledger
 
+# A strip prints two pictures side by side; a plate prints one at a scale the story earns.
+# No other gesture carries a picture, so these are the whole budget the page model has.
+PICTURE_CAPACITY = {"strip": 2, "plate": 1}
+
+
+def _picture_gesture(pages: list[PagePlan], item_id: str) -> tuple[str | None, int]:
+    """The gesture that printed this story's pictures, and how many it can carry."""
+    for page in pages:
+        if page.item_id != item_id:
+            continue
+        for move in page.moves:
+            capacity = PICTURE_CAPACITY.get(move.kind)
+            if capacity is not None:
+                return move.kind, capacity
+    return None, 0
+
+
+def _pictures_would_print(index: int) -> list[str]:
+    """Gestures that would have printed this picture. An empty list is a result."""
+    return [kind for kind, capacity in PICTURE_CAPACITY.items() if index < capacity]
+
+
 def ledger_for(edition: Edition, items: dict[str, Item]) -> Ledger:
     """Check that every block printed once, in emission order, and report every picture.
 
@@ -691,6 +713,11 @@ def ledger_for(edition: Edition, items: dict[str, Item]) -> Ledger:
             if is_ref
             else []
         )
+        # The page gesture decides how many pictures a story could print, so it is the only
+        # honest source for why the rest did not: name it, its capacity, and any gesture
+        # that would have printed the picture.
+        gesture, budget = _picture_gesture(edition.pages, item_id)
+        printed_pictures = sorted(set(images))
         stories.append(
             {
                 "item": item_id,
@@ -716,7 +743,19 @@ def ledger_for(edition: Edition, items: dict[str, Item]) -> Ledger:
                 "pictures_printed": len(set(images)),
                 "pictures": sorted(set(images)),
                 "pictures_unprinted": [
-                    {"picture": index + 1, "code": "prints-where-it-earns-the-page"}
+                    {
+                        "picture": index + 1,
+                        "code": "beyond-the-picture-budget",
+                        "params": {
+                            "item": item_id,
+                            "picture": index + 1,
+                            "policy": edition.intent.pictures,
+                            "gesture": gesture,
+                            "budget": budget,
+                            "printed": printed_pictures,
+                            "would_print": _pictures_would_print(index),
+                        },
+                    }
                     for index in range(len(_images(item)))
                     if index not in set(images)
                 ],

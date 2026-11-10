@@ -43,6 +43,11 @@ class Ledger:
     duplicate_pictures: list[dict]
 
     @property
+    def pictures_omitted(self) -> int:
+        """Pictures the material held and the paper did not print."""
+        return sum(len(story["pictures_unprinted"]) for story in self.stories)
+
+    @property
     def complete(self) -> bool:
         return (
             not self.missing_blocks
