@@ -26,7 +26,13 @@ def _run(root: Path, *args: str) -> subprocess.CompletedProcess:
 @pytest.fixture()
 def harness_repo(tmp_path: Path) -> Path:
     (tmp_path / "harness" / "bin").mkdir(parents=True)
-    shutil.copy(ROOT / "harness" / "bin" / "harness.py", tmp_path / "harness" / "bin")
+    shutil.copytree(
+        ROOT / "harness" / "bin",
+        tmp_path / "harness" / "bin",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    assert _run(tmp_path, "task", "list").stdout == ""
     return tmp_path
 
 

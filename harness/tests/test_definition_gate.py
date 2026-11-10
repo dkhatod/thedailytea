@@ -12,6 +12,7 @@ placeholder is honest at that moment.
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -55,7 +56,13 @@ def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
 def repo(tmp_path: Path) -> Path:
     for d in ("harness/bin", "harness/memory/rules", "harness/tasks"):
         (tmp_path / d).mkdir(parents=True)
-    for rel in ("harness/bin/harness.py", "harness/harness.toml", "harness/tasks/TEMPLATE.md"):
+    shutil.copytree(
+        REPO / "harness" / "bin",
+        tmp_path / "harness" / "bin",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    for rel in ("harness/harness.toml", "harness/tasks/TEMPLATE.md"):
         dest = tmp_path / rel
         dest.write_text((REPO / rel).read_text())
     _git(tmp_path, "init", "-b", "main")
