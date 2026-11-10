@@ -32,6 +32,16 @@ A tall continuation page compresses badly at that width; crop to the top 1400 px
 full-size WebP, or split it into two review images. Never downscale the evidence: the review image
 is for eyes, the PNG is for the record.
 
+**A 100 KB WebP can still be rejected by the image reader.** Produce two review files per page:
+
+| file | size | use |
+|---|---|---|
+| `review-pNN-top.webp` | top ~1000 px, ~620 wide, target **under 16 KB** | the one that reliably attaches |
+| `review-pNN.webp` | full page, ~760 wide, under 100 KB | detail, when the reader accepts it |
+
+If you cannot open the image, say so and write *"the DOM and measurements say X; I have not
+visually judged it"* — never that the page is inviting or beautiful.
+
 ## The packet (what a subagent must produce)
 
 For every visual change, in `harness-local/review/<task>/`:

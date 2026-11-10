@@ -91,6 +91,17 @@ This is not ceremony. Four defects in this codebase — an accepted `nan`, a sil
 lead extent that crossed into another story, and a pointer that could point backwards — were all
 validated data or plausible-looking code that no test would have let through.
 
+## The three rules that stop a wrong conclusion
+
+Read [`evidence.md`](evidence.md) with every task. In one line each:
+
+1. **Prove output, not declarations.** Reconcile what the renderer emitted against the frozen
+   source; an oracle that trusts the plan's own ranges proves nothing.
+2. **State the evidence boundary.** Every claim in `Claim / Evidence / Not proved / Viewed`
+   form. Never a stronger summary than the evidence supports.
+3. **Try to falsify the fix.** Name and test the closest realistic case in which the claimed
+   invariant is false, before calling it done.
+
 ## The standing rules (also printed inside each handoff)
 
 1. **Read `AGENTS.md` first**, then the files the task names. `AGENTS.md` owns the

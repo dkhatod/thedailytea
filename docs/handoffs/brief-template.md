@@ -36,6 +36,17 @@ This may be a follow-up in a session you already own. If so: do not re-derive wh
 established, take the reviewer's findings verbatim, fix them with a failing test each, and report
 the delta only — not the whole task again.
 
+## Three rules for the report (required)
+
+1. **Prove output, not declarations.** If your check reads the plan, it proves the plan. Reconcile
+   emitted output against the frozen source.
+2. **State the evidence boundary** in this shape, once per substantive claim:
+   `Claim: … / Evidence: … / Not proved: … / Viewed: …`. Label each as measured, viewed,
+   inferred or not tested. Never a stronger summary than the evidence supports.
+3. **Try to falsify the fix.** Name and test the closest realistic case in which your invariant is
+   false (two stories sharing a block, a pointer after its target, a device claiming a
+   multi-sentence paragraph, the same image URL twice, correct metadata with missing text).
+
 ## Method: test-driven
 No production code without a failing test first. Write it, watch it fail, make the smallest change
 that passes, refactor. Report the failing output then the passing output. Use
