@@ -175,6 +175,36 @@ def test_a_non_sponsor_picture_that_repeats_is_judged_by_the_divider_rule():
     assert rows[0].params["evidence"] == "shape-repeat"
 
 
+def test_the_publishers_own_divider_inside_a_paid_run_is_still_a_divider():
+    """`long-read` as it really is: the paid run carries the publisher's `linebreak` asset.
+
+    The run's copy of it is excluded by the run, so that asset's identity is sponsor evidence too.
+    The name still decides: the copies outside the run are `separator.divider`, with the numbers
+    and the signal, rather than "the advertiser's artwork, met again". Class 2: a record that named
+    the sponsor code would state a reason that is not true
+    """
+    linebreak = "https://example.invalid/content/images/2024/05/floating_linebreak_600px-1.png"
+    body = [
+        paragraph("A MESSAGE FROM OUR SPONSOR"),
+        paragraph("The paid copy mentions infrastructure, a chart and a discount code besides."),
+        image(linebreak),
+        paragraph("A link line follows | the paid copy | and it ends the run here."),
+        *[
+            paragraph(f"Paragraph {n} of the story, long enough to be a sentence of the piece.")
+            for n in range(12)
+        ],
+    ]
+    body[14] = image(linebreak)
+    contract = build_intent(material(body), image_shapes={2: (600, 157), 14: (600, 157)})
+    rows = exclusions_by_block(contract)
+    assert rows[0].reason.code == "exclude.sponsor-copy", "the run is excluded as a run"
+    assert rows[14].reason.code == "separator.divider", (
+        "the source named this asset, and a name outranks where it was excluded before"
+    )
+    assert rows[14].reason.params["evidence"] == "name"
+    assert "excluded.sponsor-repeat" not in {row.reason.code for row in rows.values()}
+
+
 # 3. The record names the first exclusion ------------------------------------
 
 

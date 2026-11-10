@@ -765,11 +765,14 @@ def find_separators(
        `excluded.sponsor-repeat` with `first_excluded_at_block`, and it is **not** a divider: the
        reader does not see it because we do not print advertisements. The evidence is the first
        exclusion, so this rule invents no second notion of "sponsor";
-    1. **the source's name decides on its own.** The block's `alt`, its `role`, or the asset's
-       identity path names a linebreak, divider, separator, rule or ornament. That block is a
-       divider and is deleted wherever it appears, first occurrence included, as
-       `separator.divider` with `evidence` = `alt`, `role` or `name`;
-    2. **a shape needs a repeat.** A divider shape *as the reader meets it* — rendered aspect ratio
+    1. **the source's name decides on its own**, before either identity rule, for the same reason it
+       outranks a shape: the publisher said what the asset is. A paid run may carry the publisher's
+       own divider, which makes that divider's identity sponsor evidence too, and the name is what
+       settles which reason a reader did not see it;
+    2. **a name is a divider wherever it appears** (continuing the rule above): the block's `alt`,
+       its `role`, or the asset's identity path names a linebreak, divider, separator, rule or
+       ornament, recorded as `separator.divider` with `evidence` = `alt`, `role` or `name`;
+    3. **a shape needs a repeat.** A divider shape *as the reader meets it* — rendered aspect ratio
        >= 3.5:1 and rendered height <= 180px (`DIVIDER_MAX_RENDERED_H`, calibrated above) — deletes
        only when this identity **already printed** in this item, recorded `shape-repeat` with
        `first_printed_at_block`. Not source pixels: a 600-wide asset is upscaled to the column, and
@@ -797,10 +800,20 @@ def find_separators(
         ident = _identity_of(block)
         if ident is None or index in suppressed:
             continue
+        evidence = _divider_evidence(block, ident, (shapes or {}).get(index), column_w)
+        earlier = printed.get(ident)
         first_excluded = sponsors.get(ident)
-        if first_excluded is not None:
-            # Checked before any divider evidence: this block is not a rule, it is the advertiser's
-            # artwork, and no record of it may claim a divider's signal.
+        if evidence is not None and evidence.signal in NAMED_DIVIDER_SIGNALS:
+            # The publisher said what this asset is, and that outranks where it was excluded before:
+            # a paid run in `long-read` carries the publisher's own `linebreak` asset, so the
+            # divider's identity is sponsor evidence too, and the reason those copies do not print
+            # is still that they are rules. It is deleted wherever it appears, and it never becomes
+            # the first print a later copy of it repeats.
+            dropped.append(_divider_exclusion(index, ident, evidence, evidence.signal))
+        elif first_excluded is not None:
+            # The advertiser's artwork, met again. Unlike a divider it is a picture the reader did
+            # not get, and the record says which exclusion is the evidence rather than inventing a
+            # signal of its own.
             dropped.append(
                 Exclusion(
                     kind="sponsor-repeat",
@@ -817,13 +830,6 @@ def find_separators(
                     ),
                 )
             )
-            continue
-        evidence = _divider_evidence(block, ident, (shapes or {}).get(index), column_w)
-        earlier = printed.get(ident)
-        if evidence is not None and evidence.signal in NAMED_DIVIDER_SIGNALS:
-            # The publisher said what this asset is. It is a divider wherever it appears, and it
-            # never becomes the first print a later copy of it repeats.
-            dropped.append(_divider_exclusion(index, ident, evidence, evidence.signal))
         elif evidence is not None and earlier is not None:
             # Wide and short, and this identity already printed: the shape is a repeat's mark.
             dropped.append(_divider_exclusion(index, ident, evidence, SHAPE_REPEAT_SIGNAL, earlier))
