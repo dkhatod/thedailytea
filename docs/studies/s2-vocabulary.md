@@ -51,7 +51,9 @@ that outlived its emitter. The fifth lives in the emitters (the page-level copie
 verdict) and is named in § "Dropped or demoted" with the follow-up it needs.
 
 `[measured]` totals for the whole engine, from the bound artifacts: 8 records `current`, 0 stale,
-0 over-box, 0 unused page remainder, 0 ledger findings, 0 `unresolved` block kinds, 31 pages A4 and
+0 over-box, 0 unused page remainder, 0 ledger findings (the counted table in
+`slice-s1.md` § "The ledger, counted on four snapshots", backed by 8 bound DOM snapshots), 0
+`unresolved` block kinds, 31 pages A4 and
 47 pages phone across the four snapshots, 6 pages captured of 78. 43 distinct codes appear in the
 bound artifacts (four of them are declarations that appear on every record). 27 decision codes
 occur on none of the four snapshots.
@@ -67,7 +69,7 @@ occur on none of the four snapshots.
 | `lede` | `[test]` `test_boundaries_come_from_the_payloads_own_structure` · `[measured]` `lead.most-paragraphs` 8/8 records · `[rendered]` long-read A4 p1 | kept | the lead is one segment, always present |
 | `section` | `[test]` same test · `[measured]` `boundary.section` 57 · `[rendered]` long-read A4 p7 | kept | |
 | `sponsor` | `[test]` `test_sponsor_copy_is_excluded_with_a_reason_and_nothing_else_is` · `[measured]` `boundary.sponsor` 18, `excluded.sponsor` + `exclude.sponsor-copy` on long-read and image-heavy · `[rendered]` long-read A4 p1 (block 0 absent, plate at block 1) | kept | the sponsor kind is the only kind `EXCLUDED_KINDS` names |
-| `closing` | `[test]` `test_the_closing_vocabulary_matches_the_prototype_it_replaces` · `[measured]` `boundary.closing` 6, `boundary.closing-link-line` 6 · `[rendered]` long-read A4 p10, running head "closing matter" | kept | |
+| `closing` | `[test]` `test_the_closing_vocabulary_matches_the_prototype_it_replaces` · `[measured]` `boundary.closing` 6, `boundary.closing-link-line` 6, running head "closing matter" on long-read A4 p10 and image-heavy A4 p8 (neither page captured) | kept | |
 | `other` | `[unproved]` | proposal | `accounting.other` is `source: 0` on all eight records: no material has ever produced this kind. Keep the label ("another item"), claim nothing |
 
 ## B · Boundary codes
@@ -190,9 +192,10 @@ Twelve codes. Every page carries one; there is no page without a reason.
 
 ## I · Ledger findings
 
-Two scopes, `ledger.` (plan) and `ledger.drawn.` (DOM). Each row is one suffix and both scopes, so
-15 kept rows and 8 proposal rows stand for 46 codes. Every one of them occurs zero times on real
-material: a ledger finding is a falsifier, not a decision.
+Two scopes, `ledger.` (plan) and `ledger.drawn.` (DOM). Each row is one suffix and both scopes,
+so 15 kept rows and 8 proposal rows stand for 41 code spellings: 16 suffixes in two scopes, six
+singular codes, and three binding codes. Every one of them occurs zero times on real material: a
+ledger finding is a falsifier, not a decision.
 
 | element | evidence | class | note |
 |---|---|---|---|
@@ -341,13 +344,17 @@ Vocabulary the slice **earned** — it did not exist before S1, and each line ha
 
 ## Still proposals
 
-Fourteen elements, in three groups.
+Seventeen proposal rows, in three groups: nine codes already in the contract, eight ledger
+falsifier rows, and three things that are not vocabulary yet.
 
-**In the contract, proved by nothing (10).** `segment.other` · `boundary.sponsor-end` ·
+**In the contract, proved by nothing (9).** `segment.other` · `boundary.sponsor-end` ·
 `boundary.held` · `break.folded` · `break.balanced` · `break.block-too-tall` ·
-`held.omitted-for-space` · `page.jump-mismatch` · `ledger.{,.drawn.}duplicated` ·
-`ledger.{,.drawn.}picture-identity-unstated`. The last two stand for six ledger suffixes that
-class-7 and class-9 defects would trip and that no test has ever tripped.
+`held.omitted-for-space` · `page.jump-mismatch` · the page field `regions` as vocabulary.
+
+**Ledger falsifiers no test has tripped (8 rows, 16 code spellings).** `duplicated` · `items-missing` ·
+`items-mismatch` · `picture-extra` · `picture-duplicated` · `picture-identity-unstated` ·
+`repeat-missing` · `omission-unstated`. These are the suffixes that class-7 and class-9 defects
+would trip.
 
 **Not in the contract, needing its own proof (3).**
 
@@ -391,7 +398,8 @@ section's wording says; I state what exists now.
 (a) *Order across a break is checked.* `backend/tests/test_composition_source_order.py` (8 tests)
 reconciles the drawn order against the source order across a page break, and `_deferred` removes
 the moved item from both sides so a legal move does not re-pair the page. `[test]` `[measured]`
-0 ledger findings on all four snapshots.
+0 ledger findings, per the counted table in `slice-s1.md` § "The ledger, counted on four
+snapshots".
 (b) *A picture's move is recorded.* `pagination.picture-deferred` carries `kind`, `block`,
 `from_page`, `to_page`, `needed_px`, `room_px`, `floor_px` and a `why`; `break.picture-deferred`
 is the page's reason. `[measured]` 8 picture moves, every one of them later in reading order:
@@ -427,7 +435,7 @@ heuristic.
 
 **What S1 proved.** The most proved item. `[test]` `test_the_geometry_is_one_home_and_the_plan_carries_it`,
 `test_pages_fit_the_content_box_and_lose_nothing`, `test_a_two_line_widow_is_pushed_to_the_next_continuation_page`.
-`[measured]` 8/8 records fit (A4 1122.5 of 1122.52, phone 844.0 of 844.0), 40 A4 pages and 47
+`[measured]` 8/8 records fit (A4 1122.5 of 1122.52, phone 844.0 of 844.0), 31 A4 pages and 47
 phone pages, every page carries a break reason, 0 pages with an unused remainder. The 3,814px
 continuation is gone. `[rendered]` long-read A4 p1/p6 and phone p1/p8/p9 are page-sized.
 
@@ -471,7 +479,7 @@ right. Findings 3.
 |---|---|---|---|---|
 | 1st | **4 · account twice** | everything: a move record, a paragraph split and a rank are all checked by the same ledger. It is the only item that can prove the others | the least of the four: one missing subtraction in `accounting`, one filter in `manifest.findings_for`, one reason renamed. The ledger itself is built and clean | Done after 1: a move record exists that nothing verifies. Done after 3: a split exists that the accounting cannot count, so the first `paragraph.continued` is a silent loss of a block's place |
 | 2nd | **1 · move a block and say so** | item 3's split, item 4's verification of a move, and a reader for displacement | one record shape (the deferral already has it: `kind`, `block`, `from_page`, `to_page`, `reason`) plus one check that reads it | Done after 3: `paragraph.continued` is born as a bespoke field beside `picture-deferred` — a second move vocabulary, which is the class-7 defect this document exists to prevent |
-| 3rd | **3 · break by what a page can hold** | a page that ends where a paragraph can be broken, which is what makes 40 A4 pages into fewer, better pages | the real work of the four: a line-level measurement. The paginator knows block heights, not line boxes, so this needs the probe to record line geometry | Done before 1: the split has no record and no direction rule. Done before 4: the split cannot be counted, so a moved block reads as a lost one |
+| 3rd | **3 · break by what a page can hold** | a page that ends where a paragraph can be broken, which is what turns the 31 A4 pages into fewer, better pages | the real work of the four: a line-level measurement. The paginator knows block heights, not line boxes, so this needs the probe to record line geometry | Done before 1: the split has no record and no direction rule. Done before 4: the split cannot be counted, so a moved block reads as a lost one |
 | 4th | **2 · a number is data** | nothing in the next slice. It deletes one heuristic (`_justify`, `_meaning`) and it belongs with F1's type scale and stance file | a stance contract and a field, plus a migration of the figure's `salience` | Done first: it buys no proof for 1, 3 or 4, and it fixes a rule that already refuses the `2023` case honestly |
 
 The one real conflict is **1 before 3**, and it is why this order is a question to the owner
@@ -514,11 +522,12 @@ Defects I saw and did not fix. Each names its evidence and the check that would 
 7. **Held items carry a slice-scoped reason to a reader.** `held.not-in-this-slice` prints as
    `list[].reason` on the close page and the study records the visible words "not included in this
    slice". `[test]` + `[measured]` 16`. This is a product-facing reason for a demo decision.
-8. **`params.why` carries prose on eight codes** (`excluded.sponsor-copy`, `figure.withheld`,
-   `pagination.front-short`, `page.thin`, `held.omitted-for-space`, `pagination.picture-deferred`,
-   `identity.mixed`, `pagination.front-short`). The structured part is `{kind, code}`; the prose is
-   the operator's note. Not a defect — a seam: no consumer may read `why`. `[measured]` the four
-   contracts.
+8. **`params.why` carries prose on at least eight codes.** I read it in `segment._closing_run`
+   (`excluded.sponsor-copy`), `_figure` (`figure.*`), `_resume` (`boundary.unresolved`),
+   `pagination.picture-deferred`, `page.thin`, `page.unbalanced`, `held.omitted-for-space` and
+   `deck.repeated-in-note`; a scan of the four contracts finds more, because nested params inherit
+   their parent's code. The structured part is `{kind, code}`; the prose is the operator's note.
+   Not a defect — a seam: no consumer may read `why`. `[measured]` the four contracts.
 9. **`boundary.unresolved` is exact enough to be worth keeping, and it fires twice per snapshot.**
    Not a defect, a note: on long-read it fires at block 36 (`short standalone paragraph`), a
    2-word line inside a section. The seam is real and the page says so; the underlying rule
@@ -539,4 +548,4 @@ PYTHONPATH=backend uv run --project backend python scripts/slice/manifest.py
 
 Until then the honest statement is the one in § "Still proposals": the vocabulary a page can
 exercise is proved; the vocabulary a page has never exercised is a proposal with a name, and this
-document lists all fourteen.
+document lists all seventeen.
