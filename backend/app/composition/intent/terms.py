@@ -57,6 +57,22 @@ def _normalise_path(path: str) -> str:
     return re.sub(r"-{2,}", "-", stripped).strip("-/")
 
 
+def page_number(value: Any) -> int:
+    """A page's number, from either artifact that names one.
+
+    The plan writes `number: 3`; the probe writes `id: "page-3"`, because the drawn page needs a
+    DOM id and the plan's number cannot be one. One function reads both spellings, so a check
+    cannot silently bind nothing by looking for the one it expected - `manifest.page_balance`
+    read `row.get("number")` on the drawn document and left `measured_h` null on all 84 rows.
+    """
+    if isinstance(value, int):
+        return value
+    tail = str(value).rsplit("-", 1)[-1]
+    if not tail.isdigit():
+        raise ValueError(f"page {value!r} carries no number: its blocks cannot be placed")
+    return int(tail)
+
+
 def asset_identity(url: str) -> str:
     """Host + normalised path: the picture, not its filename."""
     decoded = unquote(url).split("?", 1)[0].split("#", 1)[0]

@@ -510,7 +510,7 @@ def test_the_ledger_reconciles_what_the_renderer_draws():
         return {
             "pages": [
                 {
-                    "id": page.get("number"),
+                    "id": f"page-{page.get('number')}",
                     "role": page.get("role"),
                     "blocks": [
                         {

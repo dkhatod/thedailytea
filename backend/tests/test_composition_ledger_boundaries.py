@@ -88,7 +88,7 @@ def drawn_document(ledger, plan):
     return {
         "pages": [
             {
-                "id": 1,
+                "id": "page-1",
                 "role": plan["pages"][0].get("role"),
                 "blocks": [
                     {

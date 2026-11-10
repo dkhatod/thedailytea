@@ -35,7 +35,7 @@ from typing import Any, Final
 
 from app.composition.intent.contract import Contract, Figure, Sentence
 from app.composition.intent.segments import own_title
-from app.composition.intent.terms import Finding, Reason, asset_identity
+from app.composition.intent.terms import Finding, Reason, asset_identity, page_number
 
 # Kinds with a defined rendering and accounting policy. Anything else is unresolved.
 PROSE_KINDS: Final[frozenset[str]] = frozenset({"paragraph", "heading", "quote"})
@@ -592,7 +592,7 @@ def _rows_by_page(
     for page in document.get("pages") or ():
         if page_key not in page:
             raise KeyError(f"page {page!r} has no {page_key!r}: its blocks cannot be placed")
-        number = int(page[page_key])
+        number = page_number(page[page_key])
         for region in page.get("regions") or ():
             rows.extend((number, row) for row in region.get("blocks", {}).get("body") or ())
         rows.extend((number, row) for row in page.get("blocks") or ())
