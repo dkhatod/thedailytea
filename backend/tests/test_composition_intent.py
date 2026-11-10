@@ -520,6 +520,9 @@ def test_the_ledger_reconciles_what_the_renderer_draws():
                             "occurrence": block.get("occurrence"),
                             "url": block.get("url"),
                             "src": block.get("url"),
+                            # The probe copies the row's deferral into the DOM, so a block that
+                            # prints on a later page says so on the page it reached.
+                            "deferred_from": block.get("deferred_from_page"),
                         }
                         for region in page.get("regions", ())
                         for block in region.get("blocks", {}).get("body", ())

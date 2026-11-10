@@ -30,6 +30,29 @@ const el = (tag, attrs = {}, ...kids) => {
 let LEDGER = null;
 const REPEAT_LABEL = "repeated from the text";
 
+// One function draws every picture: a body picture and the front page's plate are the same
+// element, so their height, width and fitting cannot diverge. The plan declares the box; the
+// renderer applies it and never crops. There is no height rule in the stylesheet, because a
+// second rule is a second author for one decision.
+function pictureView(row) {
+  const img = el("img", {
+    class: "picture",
+    src: row.url,
+    alt: "",
+    loading: "eager",
+    "data-block": row.block,
+    "data-kind": "image",
+    "data-occurrence": row.occurrence,
+  });
+  if (row.height_px) {
+    img.style.height = `${row.height_px}px`;
+    img.dataset.height = row.height_px;
+  }
+  if (row.width_px) img.style.width = `${row.width_px}px`;
+  if (row.deferred_from_page) img.dataset.deferredFrom = row.deferred_from_page;
+  return el("figure", { class: row.plate ? "picture plate" : "picture" }, img);
+}
+
 function blockView(block) {
   if (block.kind === "heading") {
     return el("h3", { "data-block": block.block, "data-kind": "heading" }, block.text ?? "");
@@ -51,29 +74,18 @@ function blockView(block) {
       "data-source-kind": block.source_kind ?? "unknown",
     }, `[unsupported source block: ${block.source_kind ?? "unknown"}]`);
   }
-  if (block.kind === "image") {
-    const img = el("img", {
-      src: block.url,
-      alt: "",
-      loading: "eager",
-      "data-block": block.block,
-      "data-kind": "image",
-      "data-occurrence": block.occurrence,
-    });
-    // The plan decides how tall a body picture may be; the renderer applies it and keeps
-    // the aspect ratio (object-fit: contain). The lead plate has its own treatment below.
-    if (block.max_height_px) {
-      img.style.maxHeight = `${block.max_height_px}px`;
-      img.dataset.maxHeight = block.max_height_px;
-    }
-    return el("figure", {}, img);
-  }
+  if (block.kind === "image") return pictureView(block);
   return el("p", { "data-block": block.block, "data-kind": "paragraph" }, block.text ?? "");
+}
+
+function noteView(row) {
+  // A disclosure or a credit: it keeps its place in the reading flow and prints small.
+  return el("p", { class: "note-line", "data-block": row.block, "data-kind": row.kind },
+    row.text ?? "");
 }
 
 function story(region) {
   const item = region.blocks ?? {};
-  const plateBlock = region.plate_block ?? null;
   const wrap = el("div", { class: `region ${region.role}` });
   wrap.style.setProperty("--span", region.span);
   // Orientation: the story's running title leads, the section is subordinate. A repeated
@@ -88,25 +100,6 @@ function story(region) {
   if (!region.continued && item.deck) wrap.append(el("p", { class: "deck" }, item.deck));
   if (!region.continued && item.byline) wrap.append(el("p", { class: "byline" }, item.byline));
 
-  // The plate comes from the plan's own non-excluded picture row. The item's metadata image is
-  // never read here: it can be a block the plan excluded (an advertisement at the head).
-  if (item.plate) {
-    wrap.append(
-      el("figure", { class: "plate", "data-plate-block": plateBlock ?? "" },
-        el("img", { src: item.plate, alt: item.title ?? "", loading: "eager" }),
-        el("figcaption", { class: "caption" }, item.source ?? "")),
-    );
-  }
-
-  // The source's credit line is a note, not the opening paragraph: it keeps its place under the
-  // byline and the body begins at the first substantive paragraph.
-  if ((item.note ?? []).length) {
-    wrap.append(
-      el("div", { class: "note-inline" },
-        ...item.note.map((row) => el("p", { "data-note-block": row.block }, row.text))),
-    );
-  }
-
   if (region.pull_quote) {
     // A repeat, labelled. The paragraph it came from prints in full below.
     wrap.append(
@@ -119,15 +112,13 @@ function story(region) {
   const dropCapBlock = region.drop_cap_block ?? null;
   wrap.append(
     el("div", { class: "body" },
-      (item.body ?? [])
-        // The row that is drawn as the plate (a body image promoted to the plate) is not drawn
-        // twice; every other row prints in source order.
-        .filter((row) => row.block !== plateBlock)
-        .map((row) => {
-          const node = blockView(row);
-          if (dropCapBlock !== null && row.block === dropCapBlock) node.classList.add("start");
-          return node;
-        })),
+      // Every row prints in source order, each once. The plate is one of these rows; a credit
+      // line is one of these rows drawn small. Nothing is drawn twice and nothing is skipped.
+      (item.body ?? []).map((row) => {
+        const node = row.note ? noteView(row) : blockView(row);
+        if (dropCapBlock !== null && row.block === dropCapBlock) node.classList.add("start");
+        return node;
+      })),
   );
   if (region.jump_out) wrap.append(el("p", { class: "jump" }, region.jump_out));
   return wrap;

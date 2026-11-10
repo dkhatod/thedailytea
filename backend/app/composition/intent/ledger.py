@@ -148,47 +148,50 @@ def _body(contract: Contract) -> Sequence[Mapping[str, Any]]:
 
 
 def emission_ledger(contract: Contract) -> Ledger:
-    """Account for every source block the pages claim, plus the repeats on top."""
+    """Account for every source block the pages claim, plus the repeats on top.
+
+    The ledger walks the **source** in source order and asks the pages only which blocks
+    print. Walking the pages would make the ledger's idea of order the paginator's idea of
+    order, so a page that reordered its own material would be compared with itself and agree.
+    """
     body = _body(contract)
+    printed = {
+        index
+        for page in contract.pages
+        for span in page.ranges
+        for index in range(span.start, span.end)
+    }
     reading: list[Emission] = []
     unresolved: list[Unresolved] = []
     seen_images = 0
-    seen_blocks: set[int] = set()
 
-    for page in contract.pages:
-        for span in page.ranges:
-            for index in range(span.start, span.end):
-                if index in seen_blocks:  # pragma: no cover - ranges partition by contract
-                    continue
-                seen_blocks.add(index)
-                block = body[index]
-                kind = str(block.get("kind") or "")
-                if kind in PROSE_KINDS and block.get("text"):
-                    reading.append(
-                        Emission(contract.lead.item, index, kind, text=str(block["text"]))
+    for index, block in enumerate(body):
+        if index in printed:
+            kind = str(block.get("kind") or "")
+            if kind in PROSE_KINDS and block.get("text"):
+                reading.append(Emission(contract.lead.item, index, kind, text=str(block["text"])))
+            elif kind == "list" and block.get("items"):
+                reading.append(
+                    Emission(
+                        contract.lead.item,
+                        index,
+                        "list",
+                        items=tuple(str(row) for row in block["items"]),
                     )
-                elif kind == "list" and block.get("items"):
-                    reading.append(
-                        Emission(
-                            contract.lead.item,
-                            index,
-                            "list",
-                            items=tuple(str(row) for row in block["items"]),
-                        )
+                )
+            elif kind == "image" and block.get("url"):
+                reading.append(
+                    Emission(
+                        contract.lead.item,
+                        index,
+                        "image",
+                        url=str(block["url"]),
+                        occurrence=seen_images,
                     )
-                elif kind == "image" and block.get("url"):
-                    reading.append(
-                        Emission(
-                            contract.lead.item,
-                            index,
-                            "image",
-                            url=str(block["url"]),
-                            occurrence=seen_images,
-                        )
-                    )
-                    seen_images += 1
-                else:
-                    unresolved.append(Unresolved(contract.lead.item, index, kind or "unknown"))
+                )
+                seen_images += 1
+            else:
+                unresolved.append(Unresolved(contract.lead.item, index, kind or "unknown"))
 
     repeats: list[Repeat] = []
     for name in ("pull_quote", "figure"):
@@ -241,14 +244,34 @@ def _accountable(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     return [row for row in rows if row.get("kind") != "unsupported"]
 
 
+def _deferred(rows: Sequence[Mapping[str, Any]]) -> frozenset[int]:
+    """Blocks that print on a later page than their source position, with a recorded reason.
+
+    A picture that cannot print at or above its legibility floor on the page it arrived at
+    defers to the next page, and the text takes the room it left (`pagination.picture-deferred`).
+    That is a deliberate departure from reading order, so the position test steps around it —
+    and only around it. The block is still required to print exactly once, and every other
+    block is still compared in order.
+    """
+    return frozenset(
+        int(row["block"])
+        for row in rows
+        if row.get("deferred_from_page") or row.get("deferred_from")
+    )
+
+
 def _compare_reading(
     ledger: Ledger, rows: Sequence[Mapping[str, Any]], *, drawn: bool
 ) -> list[Finding]:
     """Every block once, in order, with its full text: the ledger against what is drawn."""
     findings: list[Finding] = []
     scope = "ledger.drawn" if drawn else "ledger"
-    expected = list(ledger.reading)
-    got = _accountable(rows)
+    all_rows = _accountable(rows)
+    deferred = _deferred(all_rows)
+    # Removed from both sides, so the misalignment a deferral creates does not re-pair every
+    # block after it. What moved is named by its own record; what did not must still line up.
+    expected = [row for row in ledger.reading if row.block not in deferred]
+    got = [row for row in all_rows if int(row.get("block") or -1) not in deferred]
 
     if len(got) != len(expected):
         findings.append(Finding(f"{scope}.count", {"expected": len(expected), "drawn": len(got)}))
@@ -306,7 +329,7 @@ def _compare_reading(
                 )
             )
 
-    seen = [row.get("block") for row in got]
+    seen = [row.get("block") for row in all_rows]
     for wanted in expected:
         if wanted.block not in seen:
             findings.append(

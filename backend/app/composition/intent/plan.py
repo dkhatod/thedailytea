@@ -91,29 +91,25 @@ def _shape(shape: str) -> dict[str, Any]:
     raise ValueError(f"unknown shape {shape!r}: this slice draws a4 and phone only")
 
 
-def _split_notes(
-    rows: list[dict[str, Any]], *, front: bool
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def _flag_notes(rows: list[dict[str, Any]], *, front: bool) -> list[dict[str, Any]]:
     """The front page's credit line is a note, not the opening paragraph.
 
     A disclosure or a numeral takes lines without giving the reader a start. It keeps its place
-    on the page (a small note under the byline) and the body begins at the first substantive
-    paragraph, which is where the drop cap belongs.
+    in the reading flow — a small note under the byline — and the body begins at the first
+    substantive paragraph, which is where the drop cap belongs. The row stays in the flow: a
+    second list of the same blocks is a second author for one decision.
     """
     if not front:
-        return [], rows
-    notes: list[dict[str, Any]] = []
-    body: list[dict[str, Any]] = []
+        return rows
     for row in rows:
         if row["kind"] in ("paragraph", "heading") and is_stub(row["kind"], row.get("text")):
-            notes.append(row)
-        else:
-            body.append(row)
-    return notes, body
+            row["note"] = True
+    return rows
 
 
-def _page_limits(page: Page) -> dict[int, float]:
-    return {block: max_px for block, _factor, max_px in page.shrunk}
+def _page_boxes(page: Page) -> dict[int, tuple[float, float]]:
+    """The declared box of each picture on the page: (height_px, width_px)."""
+    return {block: (height, width) for block, height, width in page.picture_boxes}
 
 
 def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
@@ -131,19 +127,33 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
     # An excluded picture never draws and never takes an occurrence number: the ledger
     # counts the pictures that print, and a number spent on paid placement is a lie.
     excluded = {index for row in contract.exclusions for index in range(row.start, row.end)}
+    boxes = _page_boxes(page)
+    deferred = set(page.deferred_blocks)
+    # The plate is the front page's first printing picture. It is flagged on its own row,
+    # not copied into a second field: one row, one drawing path, one declared box.
+    plate_block: int | None = None
     occurrence = 0
     for index, block in enumerate(body):
         if index in excluded:
             continue
         if block.get("kind") == "image" and block.get("url"):
             if index in drawn_indices:
+                height, width = boxes.get(index, (None, None))
+                if page.role == "front" and plate_block is None:
+                    plate_block = index
                 drawn.append(
                     {
                         "kind": "image",
                         "url": block["url"],
                         "block": index,
                         "occurrence": occurrence,
-                        "max_height_px": _page_limits(page).get(index),
+                        # The declared box: the renderer applies this height and no other.
+                        "height_px": None if height is None else round(height, 1),
+                        "width_px": None if width is None else round(width, 1),
+                        # The lead picture is a flag on the row, not a second drawing path.
+                        "plate": index == plate_block,
+                        # It did not fit where it arrived; it prints here instead.
+                        "deferred_from_page": page.number - 1 if index in deferred else None,
                     }
                 )
             occurrence += 1
@@ -195,22 +205,22 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
         if span.start <= payload.range.start < span.end:
             pull = payload.text
 
-    rows = _blocks(page, contract)
-    # The plate is chosen from the plan's own image rows — never from `item.image`, which is
-    # metadata and may be a block this plan excluded (an advertisement at the head, say).
-    plate_block: int | None = None
-    if page.role == "front" and shape["plate"]:
-        plate_block = next(
-            (
-                row["block"]
-                for row in rows
-                if row["kind"] == "image" and row.get("occurrence") is not None
-            ),
-            None,
-        )
-    plate_url = next((row.get("url") for row in rows if row["block"] == plate_block), None)
-    note_rows, body_rows = _split_notes(rows, front=page.role == "front")
-    drop_cap_block = next((row["block"] for row in body_rows if row["kind"] == "paragraph"), None)
+    # Every row this page draws, whole, in source order. The plate is one of them, flagged;
+    # there is no second list of notes and no second copy of the picture.
+    body_rows = _flag_notes(_blocks(page, contract), front=page.role == "front")
+    auto_plate = next((row["block"] for row in body_rows if row.get("plate")), None)
+    plate_block = auto_plate if shape["plate"] else None
+    for row in body_rows:
+        row["plate"] = row["block"] == plate_block
+    # The drop cap belongs to the first *substantive* paragraph: a note is not a start.
+    drop_cap_block = next(
+        (
+            row["block"]
+            for row in body_rows
+            if row["kind"] == "paragraph" and not row.get("note")
+        ),
+        None,
+    )
 
     regions: list[dict[str, Any]] = [
         {
@@ -224,17 +234,11 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
                 "byline": str(envelope.get("byline") or ""),
                 "source": str(envelope.get("source") or ""),
                 "body": body_rows,
-                "note": [
-                    {"block": row["block"], "text": row.get("text") or ""} for row in note_rows
-                ],
-                "plate": plate_url,
-                "plate_block": plate_block,
                 "drop_cap_block": drop_cap_block,
             },
             "pull_quote": pull,
-            # The plate and the drop cap are page decisions: the renderer reads them here, not
-            # from the item's metadata.
-            "plate_block": plate_block,
+            # The drop cap is a page decision: the renderer reads it here, not from the item's
+            # metadata.
             "drop_cap_block": drop_cap_block,
             "repeat": bool(pull) and device.repeats if device else False,
             "continued": page.role != "front",

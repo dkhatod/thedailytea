@@ -98,66 +98,11 @@ def shrunk_material():
     }
 
 
-def test_the_plan_carries_the_max_height_for_a_shrunk_picture():
-    contract = build_intent(shrunk_material(), shape="a4", heights={0: 900.0})
-    plan = surface_plan(contract)
-    image = next(
-        block
-        for page in plan["pages"]
-        for region in page.get("regions", ())
-        for block in region.get("blocks", {}).get("body", ())
-        if block.get("kind") == "image"
-    )
-    assert image["max_height_px"] is not None
-    assert image["max_height_px"] <= A4.capacity(1) * 0.55 + 0.5
-
-
-def test_the_surface_applies_the_planned_max_height_to_body_pictures_only():
-    script = (ROOT / "scripts" / "slice" / "surface" / "slice.js").read_text()
-    style = (ROOT / "scripts" / "slice" / "surface" / "slice.css").read_text()
-
-    assert "maxHeight" in script, "the renderer must apply the plan's max height"
-    assert "object-fit: contain" in style, "the aspect ratio is kept, never cropped"
-    plate = style.split(".plate img", 1)[1].split("}", 1)[0]
-    assert "object-fit: cover" in plate, "the lead plate keeps its own treatment (it may crop)"
-    body = style.split(".body img", 1)[1].split("}", 1)[0]
-    assert "object-fit: contain" in body, "a body picture is never cropped"
-
-
-def test_the_rendered_picture_height_is_checked_against_the_box():
-    contract = build_intent(shrunk_material(), shape="a4", heights={0: 900.0})
-    plan = surface_plan(contract)
-    planned = next(
-        block["max_height_px"]
-        for page in plan["pages"]
-        for region in page.get("regions", ())
-        for block in region.get("blocks", {}).get("body", ())
-        if block.get("kind") == "image"
-    )
-    # What the browser reports for that picture, taller than planned: the check must see it.
-    drawn = {
-        "pages": [
-            {
-                "role": "front",
-                "height": 1000,
-                "blocks": [
-                    {
-                        "block": 0,
-                        "kind": "image",
-                        "occurrence": 0,
-                        "src": "https://example.invalid/tall.png",
-                        "height": 362.6,
-                    },
-                ],
-                "repeats": [],
-            }
-        ]
-    }
-    from app.composition.intent.report import rendered_picture_findings
-
-    findings = rendered_picture_findings(plan, drawn)
-    assert any(f.code == "pagination.rendered-image-taller-than-planned" for f in findings)
-    assert planned < 362.6
+# The picture rules moved to `test_composition_pictures.py` when the owner decided that a
+# picture is content: one drawing path, a computed legibility floor, a declared box the
+# browser is measured against, and deferral when the floor does not fit. The tests that stood
+# here asserted the old shape (a `max_height_px` ceiling and a plate that could crop), and two
+# homes for one rule is how the plate's planned height came to be ignored.
 
 
 # 3. Overflow causes are diagnosed, not asserted -----------------------------

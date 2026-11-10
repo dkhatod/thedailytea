@@ -81,20 +81,21 @@ h2.head { margin: .1rem 0 .4rem; font-size: clamp(1.6rem, 4.2vw, 2.5rem); line-h
 .body p { margin: 0 0 .78em; hyphens: auto; }
 .body p + p { text-indent: 1.1em; }
 .body h3 { font-size: clamp(1.05rem, 1.3vw, 1.25rem); margin: 1.5em 0 .4em; line-height: 1.2; }
-.body figure { margin: 1.2em 0; }
-.body img { max-width: 100%; height: auto; max-height: none; object-fit: contain; display: block; }
+/* One rule for every picture. The height comes from the plan (inline, in px); the width is
+   never wider than the column; the aspect is preserved by never cropping. A second rule for
+   the plate is how the plate's planned height came to be ignored in the first place. */
+.picture { display: block; max-width: 100%; height: auto; object-fit: contain; margin: 0; }
 /* One column, always: a column count that changes with the viewport would change every
    measured block height, and the pagination measured at one width would be wrong at the
    other. The page format, not the window, decides the measure. */
-.note-inline { max-width: var(--text-w, 657px); margin: .2rem 0 1rem; font-family: var(--sans); font-size: .78rem; line-height: 1.45; color: var(--quiet); }
-.note-inline p { margin: 0 0 .2em; }
+.note-line { max-width: var(--text-w, 657px); margin: .2rem 0 1rem; font-family: var(--sans); font-size: .78rem; line-height: 1.45; color: var(--quiet); }
 .region.lead .body > p.start::first-letter {
   float: left; font-size: 3.3em; line-height: .82; padding: .06em .09em 0 0; font-weight: 700; color: var(--accent);
 }
 
-.plate { margin: 0 0 1rem; }
-.plate img { width: 100%; max-height: 26rem; object-fit: cover; display: block; }
-.caption { font-family: var(--sans); font-size: .72rem; color: var(--quiet); margin-top: .35rem; }
+/* The plate is the front page's first picture, flagged; it is not a second drawing path.
+   Its box comes from the plan like every other picture's, and its margin is zero so the
+   declared box is the whole vertical cost the paginator measured. */
 
 /* an emphasis device is a labelled repeat: the paragraph still prints in full */
 .pull { margin: 1.1em 0; padding: .4em 0 .4em .9em; border-left: 3px solid var(--accent); }

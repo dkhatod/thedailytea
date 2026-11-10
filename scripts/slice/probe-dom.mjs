@@ -20,6 +20,10 @@ ws.addEventListener("message", (e) => { const m = JSON.parse(e.data); if (m.id &
 await new Promise((r) => ws.addEventListener("open", r));
 const send = (method, params = {}) => new Promise((r) => { const c = ++id; pending.set(c, r); ws.send(JSON.stringify({ id: c, method, params })); });
 await send("Page.enable"); await send("Runtime.enable");
+// Draw the surface this snapshot will be bound to. A cached script is a different renderer
+// from the one the hash names, so the snapshot would claim evidence it never had.
+await send("Network.enable");
+await send("Network.setCacheDisabled", { cacheDisabled: true });
 await send("Emulation.setDeviceMetricsOverride", { width: Number(w), height: 900, deviceScaleFactor: 2, mobile: mobile === "1" });
 await send("Page.navigate", { url });
 await new Promise((r) => setTimeout(r, 2500));
@@ -124,6 +128,10 @@ const probe = await send("Runtime.evaluate", {
             // presence with a size: a separate, weaker claim than "the reader can read it"
             visible: rect.width > 0 && rect.height > 0 && node.getClientRects().length > 0,
             height: Math.round(rect.height * 10) / 10,
+            // The drawn box of a picture, compared with the box the plan declared.
+            width: Math.round(rect.width * 10) / 10,
+            // A picture that did not fit where the plan put it, and prints on this page instead.
+            deferred_from: node.dataset.deferredFrom === undefined ? null : Number(node.dataset.deferredFrom),
           };
         }),
         repeats: [...page.querySelectorAll('[data-repeat]')].map((node) => ({

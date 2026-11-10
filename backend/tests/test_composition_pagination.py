@@ -14,6 +14,7 @@ from pathlib import Path
 from app.composition.intent import build_intent, emission_ledger, reconcile, surface_plan
 from app.composition.intent.geometry import A4, BOXES, PHONE, box
 from app.composition.intent.pagination import Item, paginate
+from app.composition.intent.report import RECORDED_CODES
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -160,7 +161,7 @@ def test_an_image_taller_than_a_page_is_shrunk_not_clipped():
     assert image.shrunk and image.shrunk[0][0] == 0
     assert image.overflow_px == 0
     codes = [finding.code for finding in fit.findings]
-    assert "pagination.image-shrunk" in codes
+    assert "pagination.picture-shrunk" in codes
     assert "pagination.block-overflows" not in codes
 
 
@@ -238,8 +239,9 @@ def test_the_tracked_fixture_paginates_without_findings_on_both_shapes():
     for shape in ("a4", "phone"):
         contract = build_intent(material_json, shape=shape)
         ledger = emission_ledger(contract)
-        # Shrinking a picture and spending a close page are recorded outcomes, not defects.
-        allowed = {"pagination.image-shrunk", "close.spent"}
+        # A recorded outcome is not a defect. One list decides which is which (`report.py`),
+        # so a new check cannot be added here and quietly allowed there.
+        allowed = RECORDED_CODES
         assert not [f.code for f in contract.findings if f.code not in allowed]
         assert reconcile(ledger, plan=surface_plan(contract, shape=shape)) == []
         for page in contract.pages:

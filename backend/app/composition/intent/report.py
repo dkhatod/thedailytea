@@ -19,7 +19,7 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from app.composition.intent.contract import Contract, build_intent, check_contract
 from app.composition.intent.ledger import Ledger, dom_check, emission_ledger, reconcile
@@ -145,33 +145,83 @@ def diagnose_overflow(
     return "unknown", evidence
 
 
-def rendered_picture_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
-    """A picture's rendered height against the height the plan allowed it (55% rule)."""
-    findings: list[Finding] = []
-    allowed = {
-        block["block"]: block.get("max_height_px")
-        for page in plan["pages"]
-        for region in page.get("regions", ())
-        for block in region.get("blocks", {}).get("body", ())
-        if block.get("kind") == "image"
+#: Findings that record a decision, not a way the artifact failed. Everything else blocks:
+#: a code that is not listed here fails the build, so a new check cannot be added quietly
+#: and then ignored. This is the difference between "the page chose to defer a picture" and
+#: "the page is 380px taller than its box".
+RECORDED_CODES: Final[frozenset[str]] = frozenset(
+    {
+        "pagination.picture-deferred",
+        "pagination.picture-shrunk",
+        "pagination.picture-below-floor",
+        "pagination.front-short",
+        "pagination.short-page",
+        "pagination.short-column",
+        "page.folded",
+        "page.thin",
+        "page.unbalanced",
+        "segment.held",
+        "close.spent",
     }
-    for page in drawn.get("pages") or ():
+)
+
+
+def blocking(findings: Sequence[str]) -> list[str]:
+    """The findings that mean the artifact is wrong. `dom-1440/ledger.count` blocks."""
+    return [code for code in findings if code.rsplit("/", 1)[-1] not in RECORDED_CODES]
+
+
+#: A drawn box may differ from its declared box by this much and still be the same box:
+#: sub-pixel rounding of a scaled image, never a second decision about its height.
+PICTURE_BOX_TOLERANCE_PX: Final[float] = 2.0
+
+
+def picture_box_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
+    """A picture's drawn box against the box the plan declared.
+
+    This is the check that would have caught the plate on the first day: the plan said 90px
+    and the browser drew 416px, and nothing compared them. The plan declares a box; the
+    browser reports the box it drew; a difference of more than two pixels is a finding that
+    names the page and both numbers.
+    """
+    declared: dict[tuple[int, int], Mapping[str, Any]] = {
+        (int(page.get("number") or 0), int(row["block"])): row
+        for page in plan.get("pages") or ()
+        for region in page.get("regions") or ()
+        for row in region.get("blocks", {}).get("body") or ()
+        if row.get("kind") == "image"
+    }
+    findings: list[Finding] = []
+    for index, page in enumerate(drawn.get("pages") or ()):
         for row in page.get("blocks") or ():
             if row.get("kind") != "image":
                 continue
-            limit = allowed.get(row.get("block"))
+            box = declared.get((index + 1, int(row.get("block") or -1)))
+            if box is None:
+                continue
             height = row.get("height")
-            if limit is not None and height is not None and height > limit + 2:
-                findings.append(
-                    Finding(
-                        "pagination.rendered-image-taller-than-planned",
-                        {
-                            "block": row.get("block"),
-                            "rendered_px": height,
-                            "planned_max_px": limit,
-                        },
-                    )
+            width = row.get("width")
+            height_off = abs(float(height) - float(box["height_px"])) if (
+                height is not None and box.get("height_px") is not None
+            ) else 0.0
+            width_off = abs(float(width) - float(box["width_px"])) if (
+                width is not None and box.get("width_px") is not None
+            ) else 0.0
+            if height_off <= PICTURE_BOX_TOLERANCE_PX and width_off <= PICTURE_BOX_TOLERANCE_PX:
+                continue
+            findings.append(
+                Finding(
+                    "pagination.picture-box-mismatch",
+                    {
+                        "page": index + 1,
+                        "block": row.get("block"),
+                        "declared_px": box.get("height_px"),
+                        "rendered_px": height,
+                        "declared_w_px": box.get("width_px"),
+                        "rendered_w_px": width,
+                    },
                 )
+            )
     return findings
 
 
@@ -333,6 +383,12 @@ def slice_report(
             if status == "current":
                 checked += 1
                 findings.extend(f"{path.stem}/{finding.code}" for finding in dom_findings)
+                # The drawn box of every picture against the box the plan declared. Measured
+                # in the browser: the plan cannot prove its own height.
+                findings.extend(
+                    f"{path.stem}/{finding.code}"
+                    for finding in picture_box_findings(plans[shape], drawn)
+                )
             dom["visibility"][path.name] = drawn.get("visibility", {})
             # Measured page height against the defined page box. A page that does not fit is
             # recorded here, with the cause this slice can name: page furniture (a repeat or a

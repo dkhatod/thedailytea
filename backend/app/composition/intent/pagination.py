@@ -8,8 +8,11 @@ breaks pages by **capacity** (`geometry.PageBox.content_h`) and by **reading bou
   introduces;
 * a page does not end on a widow: a paragraph whose placed height is under
   `geometry.MIN_END_LINES` lines is pushed to the next page (unless it is the last page);
-* a picture taller than the content box is shrunk to the box, per an allowed rule, and the
-  shrink is recorded — it is never clipped;
+* a picture prints at the height `geometry.PageBox.picture_box` gives it: whole at the
+  ceiling the column allows, shrunk to the room when the room is still at or above the
+  legibility floor, or **deferred** to the next page (`pagination.picture-deferred`) with
+  the text taking the room it left. It is never cropped, never dropped in silence, and
+  never printed shorter than its floor;
 * a text block taller than the content box alone is placed alone on its own page with the
   overflow **recorded** (`pagination.block-overflows`): refusing is allowed, silence is not.
 
@@ -28,10 +31,6 @@ from typing import Any, Final
 from app.composition.intent.geometry import MIN_END_LINES, PageBox
 from app.composition.intent.terms import Finding, Reason
 
-# Fraction of the content box a picture may occupy before it is shrunk. Pictures are one
-# gesture, not the page: leaving room for the caption and the next block is deliberate.
-IMAGE_MAX_SHARE: Final[float] = 0.55
-
 # A widow rule only applies near the foot of a full page. Applied to every page it turns
 # a run of short paragraphs into one paragraph per page, which is a worse page, not a
 # better one: the page must be at least this full before a short last block is pushed.
@@ -41,11 +40,6 @@ WIDOW_FILL_SHARE: Final[float] = 0.6
 #: folded into the page before it, grouped with its kind, held, or omitted. A sheet that holds
 #: one line is not a page, it is a gap in the paper.
 MIN_PAGE_SHARE: Final[float] = 0.22
-
-#: How far a front-page picture may be given up to make room for text: a picture may shrink to
-#: this share of its placed height, and never below this many pixels.
-PLATE_FLOOR_SHARE: Final[float] = 0.2
-PLATE_FLOOR_PX: Final[float] = 90.0
 
 # A page must give the reader somewhere to start: the front page carries at least this
 # many lines of body text, and the last page of the edition is not left with one line.
@@ -78,11 +72,26 @@ class Item:
     measured: bool = False
     rows: int = 0
     text: str | None = None
+    # A picture's height at the full column width, aspect preserved (`content_w * h / w`),
+    # from the browser's measurement of the asset, and its width/height ratio. None when no
+    # shape is known: the box then comes from the last measured height, and says so.
+    picture_px: float | None = None
+    aspect: float | None = None
+
+
+def _picture_px(item: Item) -> float:
+    """The largest height this picture can print at: the column width, aspect preserved."""
+    return item.picture_px if item.picture_px is not None else item.height
 
 
 @dataclass(frozen=True)
 class Fitted:
-    """One page: the blocks it holds, the height it uses, and why it stops there."""
+    """One page: the blocks it holds, the height it uses, and why it stops there.
+
+    `pictures` is the declared box of every picture on the page — (block, height, width) —
+    whether or not it was reduced. The plan reads it, so the box the renderer is told to
+    draw and the box the paginator measured are one number, not two.
+    """
 
     number: int
     blocks: tuple[int, ...]
@@ -90,6 +99,7 @@ class Fitted:
     overflow_px: float
     reason: Reason
     shrunk: tuple[tuple[int, float, float], ...] = ()
+    pictures: tuple[tuple[int, float, float], ...] = ()
 
     @property
     def fits(self) -> bool:
@@ -104,6 +114,9 @@ class Fitted:
             "fits": self.fits,
             "reason": self.reason.as_dict(),
             "shrunk": [list(row) for row in self.shrunk],
+            "pictures": [
+                [block, round(height, 1), round(width, 1)] for block, height, width in self.pictures
+            ],
         }
 
 
@@ -240,6 +253,7 @@ def earn_pages(
                     },
                 ),
                 shrunk=previous.shrunk + page.shrunk,
+                pictures=previous.pictures + page.pictures,
             )
             findings.append(
                 Finding(
@@ -279,6 +293,7 @@ def earn_pages(
             overflow_px=page.overflow_px,
             reason=page.reason,
             shrunk=page.shrunk,
+            pictures=page.pictures,
         )
         for index, page in enumerate(rebuilt)
     ]
@@ -296,12 +311,17 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
     remaining = list(items)
     by_block = {item.block: item for item in items}
 
-    while remaining:
+    # Pictures that did not fit at or above their floor on the page they arrived at. They
+    # print on the next page, before its own material, so a picture is never dropped and
+    # never printed as a slit. The record names both pages.
+    deferred: list[Item] = []
+
+    while remaining or deferred:
         if len(pages) >= max_pages:
             findings.append(
                 Finding(
                     "pagination.budget-exhausted",
-                    {"max_pages": max_pages, "unplaced": len(remaining)},
+                    {"max_pages": max_pages, "unplaced": len(remaining) + len(deferred)},
                 )
             )
             break
@@ -309,10 +329,16 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
         page_number = len(pages) + 1
         capacity = box.capacity(page_number)
         blocks: list[int] = []
-        placed_images: list[list[float]] = []
+        pictures: list[tuple[int, float, float]] = []
         used = 0.0
         shrunk: list[tuple[int, float, float]] = []
         reason: Reason | None = None
+
+        # A deferred picture leads the page it moved to: that is what "defers to the next
+        # page" means, and a page that starts with a picture is the shape the owner asked for.
+        if deferred:
+            remaining = deferred + remaining
+            deferred = []
 
         while remaining:
             item = remaining[0]
@@ -320,64 +346,81 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
             room = capacity - used
 
             if item.kind == "image":
-                limit = capacity * IMAGE_MAX_SHARE
-                reserved_for_start = None
+                # The one home for the rule: geometry.PageBox.picture_box. The front page owes
+                # the reader a start, so a front-page picture reserves those lines first and
+                # shrinks to what is left; if even its floor does not fit, it defers and the
+                # text takes the room.
+                room_for_picture = room
+                reserved = 0.0
                 if page_number == 1 and any(row.kind != "image" for row in remaining[1:]):
-                    # The front page owes the reader a start: eight lines plus the paragraph
-                    # gaps that carry them. The picture gives way; the text never does.
-                    reserved_for_start = MIN_FRONT_LINES * box.line_px + 4 * box.para_gap
-                    limit = min(limit, max(0.0, capacity - reserved_for_start))
-                if height > limit:
-                    factor = limit / height if height else 1.0
-                    height = limit
-                    shrunk.append((item.block, round(factor, 4), round(limit, 1)))
+                    reserved = MIN_FRONT_LINES * box.line_px + 4 * box.para_gap
+                    room_for_picture = room - reserved
+                    if room >= box.picture_floor_px:
+                        # The floor is available on this page, so the picture takes it and the
+                        # shortfall against the reader's start is reported, not hidden.
+                        room_for_picture = max(room_for_picture, box.picture_floor_px)
+                placed = box.picture_box(_picture_px(item), room_for_picture)
+                if placed.defers and blocks:
+                    deferred.append(item)
+                    remaining.pop(0)
                     findings.append(
                         Finding(
-                            "pagination.image-shrunk",
+                            "pagination.picture-deferred",
                             {
                                 "block": item.block,
-                                "max_px": round(limit, 1),
+                                "from_page": page_number,
+                                "to_page": page_number + 1,
+                                "needed_px": round(_picture_px(item), 1),
+                                # The room the picture was offered. On the front page that is
+                                # less than the page's free room, because the reader's start is
+                                # reserved first; `reserved_px` says how much.
+                                "room_px": round(max(0.0, room_for_picture), 1),
+                                "free_px": round(max(0.0, room), 1),
+                                "reserved_px": round(reserved, 1),
+                                "floor_px": round(box.picture_floor_px, 1),
+                            },
+                        )
+                    )
+                    continue
+                if placed.defers:
+                    # An empty page cannot be given less room by moving the picture on: it
+                    # would loop. Place it at the ceiling and say the page is overspent.
+                    placed = box.picture_box(_picture_px(item), capacity)
+                height = placed.height_px if placed.height_px is not None else capacity
+                # The box the renderer will draw, stated once: height from the rule, width
+                # from the aspect the browser measured.
+                pictures.append((item.block, height, height * (item.aspect or 1.0)))
+                if placed.code == "picture.short-at-full-width":
+                    findings.append(
+                        Finding(
+                            "pagination.picture-below-floor",
+                            {
+                                "block": item.block,
+                                "page": page_number,
+                                "picture_px": round(height, 1),
+                                "floor_px": round(box.picture_floor_px, 1),
+                                "why": "shorter than the floor at the full column width, and "
+                                "it cannot be raised without cropping",
+                            },
+                        )
+                    )
+                elif placed.code == "picture.shrunk-to-room":
+                    factor = height / _picture_px(item) if _picture_px(item) else 1.0
+                    shrunk.append((item.block, round(factor, 4), round(height, 1)))
+                    findings.append(
+                        Finding(
+                            "pagination.picture-shrunk",
+                            {
+                                "block": item.block,
+                                "page": page_number,
+                                "px": round(height, 1),
                                 "factor": round(factor, 4),
-                                "for": (
-                                    "front-page-min-lines"
-                                    if reserved_for_start is not None
-                                    else "image-share"
-                                ),
+                                "floor_px": round(box.picture_floor_px, 1),
                             },
                         )
                     )
 
             alone_too_tall = height > capacity
-            if height > room and page_number == 1 and item.kind != "image" and placed_images:
-                # The front page keeps filling. The picture yields first: shrink the largest
-                # placed picture by the shortfall, down to a floor, and try again. The text is
-                # never cut and the type is never reduced.
-                shortfall = height - room
-                for placed in sorted(placed_images, key=lambda row: -row[1]):
-                    floor = max(PLATE_FLOOR_PX, placed[2] * PLATE_FLOOR_SHARE)
-                    give = min(shortfall, placed[1] - floor)
-                    if give <= 0:
-                        continue
-                    placed[1] -= give
-                    used -= give
-                    room = capacity - used
-                    factor = placed[1] / placed[2] if placed[2] else 1.0
-                    shrunk.append((int(placed[0]), round(factor, 4), round(placed[1], 1)))
-                    findings.append(
-                        Finding(
-                            "pagination.image-shrunk",
-                            {
-                                "block": int(placed[0]),
-                                "max_px": round(placed[1], 1),
-                                "factor": round(factor, 4),
-                                "for": "front-page-text",
-                                "gave_up_px": round(give, 1),
-                            },
-                        )
-                    )
-                    shortfall -= give
-                    if shortfall <= 0:
-                        break
             if alone_too_tall:
                 if blocks:
                     reason = Reason(
@@ -479,8 +522,6 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
 
             blocks.append(item.block)
             used += height
-            if item.kind == "image":
-                placed_images.append([float(item.block), height, height])
             remaining.pop(0)
 
         if not blocks and remaining:
@@ -523,6 +564,7 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                 overflow_px=overflow,
                 reason=reason,
                 shrunk=tuple(shrunk),
+                pictures=tuple(pictures),
             )
         )
 
@@ -646,22 +688,31 @@ def split_at_boundaries(
     Numbers are reassigned in reading order, and each page's use and capacity follow
     its new position (the front page has less room than a continuation).
     """
-    limits = {block: max_px for page in pages for block, _factor, max_px in page.shrunk}
+    limits = {block: height for page in pages for block, height, _width in page.pictures}
 
     def height_of(block: int) -> float:
         return limits.get(block, heights[block])
 
-    rows: list[tuple[tuple[int, ...], Reason, tuple[tuple[int, float, float], ...]]] = []
+    # blocks, why the page ends, the reductions, and every placed picture's height.
+    Row = tuple[
+        tuple[int, ...],
+        Reason,
+        tuple[tuple[int, float, float], ...],
+        tuple[tuple[int, float, float], ...],
+    ]
+    rows: list[Row] = []
     for page in pages:
         groups = _groups(page.blocks, owner)
         if len(groups) == 1:
-            rows.append((page.blocks, page.reason, page.shrunk))
+            rows.append((page.blocks, page.reason, page.shrunk, page.pictures))
             continue
         for position, group in enumerate(groups):
+            kept_blocks = set(group)
             blocks = tuple(group)
-            kept = tuple(row for row in page.shrunk if row[0] in set(group))
+            kept = tuple(row for row in page.shrunk if row[0] in kept_blocks)
+            pictures = tuple(row for row in page.pictures if row[0] in kept_blocks)
             if position == 0:
-                rows.append((blocks, page.reason, kept))
+                rows.append((blocks, page.reason, kept, pictures))
                 continue
             _story, kind, title = owner[group[0]]
             rows.append(
@@ -673,11 +724,12 @@ def split_at_boundaries(
                         {"at": group[0], "kind": kind, "title": title},
                     ),
                     kept,
+                    pictures,
                 )
             )
 
     out: list[Fitted] = []
-    for number, (blocks, reason, shrunk) in enumerate(rows, start=1):
+    for number, (blocks, reason, shrunk, pictures) in enumerate(rows, start=1):
         used = sum(height_of(block) for block in blocks)
         out.append(
             Fitted(
@@ -687,6 +739,7 @@ def split_at_boundaries(
                 overflow_px=max(0.0, used - box.capacity(number)),
                 reason=reason,
                 shrunk=shrunk,
+                pictures=pictures,
             )
         )
     return tuple(out)

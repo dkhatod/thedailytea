@@ -97,24 +97,32 @@ def test_front_short_is_not_raised_when_the_free_space_could_hold_the_next_parag
     )
 
 
-def test_the_plate_yields_before_the_text_does():
+def test_the_picture_yields_before_the_text_does():
+    """The picture gives way; the text never does — and it gives way *once*, at placement.
+
+    The previous rule shrank a picture already placed on the page, after the fact. That let the
+    drawn height disagree with the planned one, which is how the plate came to be planned at
+    90px and drawn at 416px. Now the front page reserves the reader's start before the picture
+    takes any room, so the box the plan declares is the box the page gets.
+    """
     from app.composition.intent.geometry import A4 as box
     from app.composition.intent.pagination import Item, paginate
 
     capacity = box.capacity(1)
-    items = [
-        Item(
-            0, "image", 300.0
-        ),  # under the minimum-lines allowance, so only the yield can shrink it
-        Item(1, "paragraph", 330.0, lines=12),
-        Item(2, "paragraph", 40.0, lines=3),
-    ]
-    fit = paginate(items, box)
+    fit = paginate(
+        [
+            Item(0, "image", 600.0, picture_px=600.0),
+            Item(1, "paragraph", 250.0, lines=9),
+            Item(2, "paragraph", 40.0, lines=3),
+        ],
+        box,
+    )
 
-    assert fit.pages[0].blocks == (0, 1, 2), "the text is placed, not pushed to page 2"
-    shrinks = [f for f in fit.findings if f.code == "pagination.image-shrunk"]
-    assert shrinks and shrinks[-1].params["for"] == "front-page-text"
-    assert shrinks[-1].params["block"] == 0
+    assert fit.pages[0].blocks == (0, 1), "the text is placed, not pushed to page 2"
+    assert fit.pages[1].blocks == (2,)
+    shrinks = [f for f in fit.findings if f.code == "pagination.picture-shrunk"]
+    assert shrinks and shrinks[0].params["block"] == 0
+    assert fit.pages[0].pictures[0][1] >= box.picture_floor_px
     assert fit.pages[0].used_px <= capacity + 0.5
 
 

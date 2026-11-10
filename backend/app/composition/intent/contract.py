@@ -107,6 +107,11 @@ class Page:
     ranges: tuple[BlockRange, ...] = ()
     passages: tuple[Passage, ...] = ()
     pictures: tuple[str, ...] = ()
+    # The declared box of every picture on the page: (block, height_px, width_px). One number
+    # for the plan, the renderer and the gate, so the drawn box can be compared with it.
+    picture_boxes: tuple[tuple[int, float, float], ...] = ()
+    # Pictures that did not fit at or above their floor where they arrived, and print here.
+    deferred_blocks: tuple[int, ...] = ()
     jump_head: str | None = None
     note: str | None = None
     used_px: float = 0.0
@@ -127,6 +132,8 @@ class Page:
             "ranges": [r.as_dict() for r in self.ranges],
             "passages": [p.as_dict() for p in self.passages],
             "pictures": list(self.pictures),
+            "picture_boxes": [list(row) for row in self.picture_boxes],
+            "deferred_blocks": list(self.deferred_blocks),
             "jump_head": self.jump_head,
             "note": self.note,
             "used_px": round(self.used_px, 1),
@@ -516,16 +523,33 @@ def _plate(envelope: Mapping[str, Any], shown: Sequence[str]) -> Device:
 
 
 def page_items(
-    body: Sequence[Mapping[str, Any]], box: PageBox, heights: Mapping[int, float] | None
+    body: Sequence[Mapping[str, Any]],
+    box: PageBox,
+    heights: Mapping[int, float] | None,
+    image_shapes: Mapping[int, tuple[int, int]] | None = None,
 ) -> list[Item]:
-    """One paginator item per source block: measured height when available, else estimated."""
+    """One paginator item per source block: measured height when available, else estimated.
+
+    A picture's height is not a measurement from the last render. It is the height the
+    picture takes at the full column width with its aspect preserved (`content_w * h / w`),
+    from the browser's measurement of the asset. That number is stable across passes, so
+    placing a picture does not depend on how tall the previous pass drew it.
+    """
     measured = heights or {}
+    shapes = image_shapes or {}
     items: list[Item] = []
     for index, block in enumerate(body):
         kind = str(block.get("kind") or "")
         rows = len(block.get("items") or ()) if kind == "list" else 0
         text = str(block.get("text") or "")
         height = float(measured.get(index, estimate_height(kind, text, box, rows=rows)))
+        picture_px = None
+        aspect = None
+        shape = shapes.get(index)
+        if kind == "image" and shape and shape[0] > 0 and shape[1] > 0:
+            aspect = shape[0] / shape[1]
+            picture_px = box.content_w / aspect
+            height = picture_px
         items.append(
             Item(
                 block=index,
@@ -535,6 +559,8 @@ def page_items(
                 measured=index in measured,
                 rows=rows,
                 text=text or None,
+                picture_px=picture_px,
+                aspect=aspect,
             )
         )
     return items
@@ -602,7 +628,11 @@ def build_intent(
     )
     exclusions = found.excluded()
     excluded = {index for row in exclusions for index in row.blocks}
-    printable = [item for item in page_items(body, page_box, heights) if item.block not in excluded]
+    printable = [
+        item
+        for item in page_items(body, page_box, heights, shapes_for_item)
+        if item.block not in excluded
+    ]
     if not printable:
         raise ContractError("every block was excluded: there is nothing to print, which is no page")
     owner = {
@@ -610,7 +640,9 @@ def build_intent(
         for row in found.segments
         for index in row.blocks
     }
-    heights_by_block = {item.block: item.height for item in page_items(body, page_box, heights)}
+    heights_by_block = {
+        item.block: item.height for item in page_items(body, page_box, heights, shapes_for_item)
+    }
     fit = paginate(printable, page_box)
     fitted_pages = split_at_boundaries(
         fit.pages,
@@ -652,6 +684,15 @@ def build_intent(
         )
         excluded = excluded | set(held_blocks)
 
+    deferred = {
+        int(finding.params["block"])
+        for finding in fit.findings
+        if finding.code == "pagination.picture-deferred" and "block" in finding.params
+    } | {
+        int(finding.params["block"])
+        for finding in page_findings
+        if finding.code == "pagination.picture-deferred" and "block" in finding.params
+    }
     pages: list[Page] = []
     for page in fitted:
         runs = _runs(page.blocks)
@@ -664,6 +705,8 @@ def build_intent(
                 ranges=runs,
                 passages=tuple(passage for run in runs for passage in _paragraph_ranges(body, run)),
                 pictures=tuple(url for run in runs for url in _pictures_in(body, run)),
+                picture_boxes=page.pictures,
+                deferred_blocks=tuple(block for block in page.blocks if block in deferred),
                 jump_head=None
                 if page.number == 1
                 else f"continued from page {page.number - 1} · block {span.start}",
@@ -821,7 +864,8 @@ def build_intent(
         source=material,
         box=page_box,
         heights={
-            index: item.height for index, item in enumerate(page_items(body, page_box, heights))
+            index: item.height
+            for index, item in enumerate(page_items(body, page_box, heights, shapes_for_item))
         },
         findings=(*page_findings, *closing, *unbalanced),
         segmentation=found,

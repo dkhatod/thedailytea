@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from app.composition.intent import slice_report  # noqa: E402
 from app.composition.intent.report import (  # noqa: E402
+    blocking,
     image_shapes_from_evidence,
     shape_evidence_from_dom,
 )
@@ -107,7 +108,10 @@ def main(argv: list[str]) -> int:
         report["origin"] = origin
         reports.append(report)
     print(json.dumps(reports, indent=2))
-    return 0 if all(not row["findings"] for row in reports) else 1
+    # A recorded decision (a deferred picture, a thin page) is not a failure. A finding that
+    # means the artifact is wrong — a page taller than its box, a block the ledger cannot
+    # account for — is, and the exit code says so.
+    return 0 if all(not blocking(row["findings"]) for row in reports) else 1
 
 
 if __name__ == "__main__":
