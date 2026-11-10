@@ -767,6 +767,46 @@ CREATE TABLE auth_throttle (
 ```
 
 ``` sql
+CREATE TABLE connection_states (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    provider TEXT NOT NULL,
+    state_hash TEXT NOT NULL,
+    code_verifier_encrypted BYTEA NOT NULL,
+    return_to TEXT DEFAULT '/sources' NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ,
+    PRIMARY KEY (id),
+    CHECK ((provider = 'spotify'::text)),
+    CHECK (("left"(return_to, 1) = '/'::text)),
+    UNIQUE (state_hash)
+);
+```
+
+``` sql
+CREATE TABLE connections (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    provider TEXT NOT NULL,
+    external_account_id TEXT NOT NULL,
+    display_name TEXT DEFAULT '' NOT NULL,
+    scopes TEXT[] DEFAULT '{}' NOT NULL,
+    refresh_token_encrypted BYTEA,
+    access_token_encrypted BYTEA,
+    access_expires_at TIMESTAMPTZ,
+    status TEXT DEFAULT 'connected' NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE (user_id, provider, external_account_id),
+    UNIQUE (id, user_id),
+    CHECK ((provider = 'spotify'::text)),
+    CHECK ((status = ANY (ARRAY['connected'::text, 'needs_reconnect'::text])))
+);
+```
+
+``` sql
 CREATE TABLE item_reads (
     user_id UUID NOT NULL,
     edition_id UUID NOT NULL,

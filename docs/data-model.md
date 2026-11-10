@@ -43,6 +43,26 @@ users ─┬─ sessions
   `NULL` when the account is deleted, so the action, target and time survive.
   A null `actor_id` is expected, not a bug.
 - `worker_heartbeat`: one row per worker with a last-beat time.
+- `connections`: a user's connection to an outside provider (Spotify), one row
+  per provider account (ADR-0111). The provider's tokens are stored
+  **encrypted** with `SECRETS_KEY`, never in the clear. `status` is `connected`
+  or `needs_reconnect`. Disconnecting clears the tokens and keeps the row, so a
+  source that points at it works again when the same account is connected again.
+- `connection_states`: one row per sign-in that has been started: the `state`
+  as a hash (never the value), an encrypted PKCE verifier, where to return to,
+  an expiry, and a used-at. Single use, and tied to the user who began it.
+
+### Connected accounts (ADR-0111; migration 000000000022)
+
+`connections` and `connection_states` both carry `user_id` with a deletion
+cascade, so deleting an account deletes its connections and any sign-in it had
+started. `connections` is unique on `(user_id, provider, external_account_id)`
+(connecting the same account again reuses the row and its id) and on
+`(id, user_id)`, so a later table that points at a connection can pin its owner
+with a composite foreign key. Tokens are encrypted before they reach the
+repository, and the repository's read paths that do not need them do not select
+them. Every query is user-scoped: another user's connection is a 404, and a
+sign-in `state` can only be used by the user who began it. Tests assert each.
 
 ## 3. Papers
 
@@ -246,6 +266,7 @@ so a future ranker needs no schema change.
     | `invites` | delete expired **unused** rows; used rows are kept as the "who joined via which invite" record |
     | `profile_item_seen` | keep by default; prune is opt-in insurance (below) |
     | `sessions` | delete expired or revoked rows |
+    | `connection_states` | delete used or expired rows; a user's own are also swept when they start another sign-in |
   - **The `profile_item_seen` prune is insurance, off by default.** The seen
     check runs *after* the window filter, so a seen row whose item is older than
     the longest permitted window plus a margin cannot change a compose outcome.
