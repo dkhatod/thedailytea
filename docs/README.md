@@ -34,6 +34,7 @@ The first four explain the system. The rest are reference.
 | [`uncropped-paper-design.md`](uncropped-paper-design.md) | Measured, uncropped paper placements (ADR-0016) |
 | [`user-flows.md`](user-flows.md) | End-to-end interaction sequences |
 | [`onboarding.md`](onboarding.md) | Guided onboarding, catalog, first-edition flow |
+| [`connect-spotify.md`](connect-spotify.md) | Setting up Connect Spotify (planned, ADR-0111): the Spotify app, its settings, local development on `127.0.0.1` |
 | [`extension-seams.md`](extension-seams.md) | Every reserved seam, the retention registry, the core/features split |
 | [`testing-and-deployment.md`](testing-and-deployment.md) | CI gates, test strategy, deployment, observability |
 | [`decisions.md`](decisions.md) | Why each choice was made. Short entries. Read when something seems odd. |
