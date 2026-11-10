@@ -304,8 +304,9 @@ acceptance tests are in `docs/paper-stance-build.md` §"What to build":
 | F5 | renderer surfaces | drawn pages match the plan; no clip at either viewport |
 | F6 | shadow gate | hard invariants equal; editorial differences reported |
 
-**Do not start F1–F6 before T4.** A foundation built on a guess is the thing this plan
-exists to prevent.
+**T4 has landed: ADR-0072 chose C (build alongside).** F1–F6 are unblocked and run in
+order; each ships behind a flag, is proved on the four frozen snapshots, and gets the owner's
+five questions before the next starts.
 
 ## Carried from the old task list
 

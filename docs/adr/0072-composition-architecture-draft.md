@@ -1,14 +1,17 @@
-# ADR-0072: which composition architecture — a draft, deliberately undecided
+# ADR-0072: the composition architecture — decided: build alongside (C)
 
-- **Status:** **draft**. Not a decision. It becomes one only when the missing production
-  comparison in §5 exists.
+- **Status:** **accepted** by the owner, January 2027. Decision: **C — a new composition
+  path beside the existing one**, dual-run, with the legacy composer kept for archived
+  editions. This supersedes the draft's "undecided" status and cancels the remaining
+  option-A test: the owner chose the overhaul over further incremental probing of the old
+  page model.
 - **Date:** January 2027.
 - **Related:** ADR-0071 (the stance proposal), `docs/e2-probe.md`, `docs/baseline-provenance.md`,
   `docs/studies/baseline-a.md`, `docs/studies/frozen-inputs.md`, ADR-0060/0062/0063 (accepted),
   0064–0066, 0068 (proposed).
-- **Why a draft:** the review of T3/T3b established that both changes landed in the
-  **Spread workbench**, not the production composer. The probe is honest about its artifacts
-  but its conclusions are still hypotheses about production.
+- **History:** drafted while T3/T3b's workbench-only evidence was still being separated from
+  production evidence; accepted once the owner chose the overhaul. Sections 2–5 record the
+  evidence as it stood, kept so the decision can be re-read against what was known.
 
 ## 1. The question
 
@@ -149,7 +152,50 @@ a rule fixed before the run:
 6. **A successful pointer is evidence about one capability** — not proof that production can
    deliver the experience; a failed pointer is not proof that it cannot.
 
-## 6. Provisional reading (not a decision)
+## 6. The decision
+
+**Option C.** A new composition path is built beside the existing composer:
+
+- **What it is:** a stance engine — stance data, a ten-step typographic scale, named page
+  archetypes, the banker, a sequence pass — producing a versioned page plan that the reader
+  draws with a new renderer for those page shapes.
+- **What it is not:** a change to the reader's views, to selection, to storage of the
+  existing editions, or to the archive's rendering of papers already printed.
+- **Why C and not B:** the reader must draw the new page shapes (bands, fields, quotes,
+  statistics, the turn), so the rendering path changes as well as the planning. That is C by
+  definition.
+- **Why not A:** the owner's call after the probes. A was tested and reached its ceiling:
+  a contents block cannot fit on page 1, the free row can only carry a lead extent, and the
+  page shape itself never changes.
+
+**The legacy composer stays, and only for what it already printed.** No porting of its
+vocabulary, no shared intermediate representation, no "make the old solver understand
+stances". An archived edition renders through the renderer version it was published with.
+
+**What is deliberately not inherited from the old design:** the 12-column placement grid as
+the composition unit, the walk/arrange/solve pipeline, the block styles (`lead/story/brief/
+rail/panel`) as the page vocabulary, and the "fill every cell" instinct. The studies in
+`docs/studies/` are the design target; the old composer is the fallback for old papers.
+
+**First milestones, in order:**
+
+1. **F1 · typography + stances as data** — the ten-step scale, the baseline grid, stance
+   files for Broadside and Field Notes, a loader that validates and refuses.
+2. **F2 · page archetypes + blocks** — the seven archetypes with required furniture and
+   refusals; the block model with pins, conflicts and the leftover rule.
+3. **F3 · the banker + fit** — editorial justification first, fit last; no page trades type
+   size for legibility.
+4. **F4 · sequence + critic terms** — bounded search over the archetypes; `widow`,
+   `level-columns`, `float-drift`, `statless`, `banal`.
+5. **F5 · the renderer for the stance pages** — what the reader draws for a stance plan.
+6. **F6 · shadow gate** — one frozen input, two strategies, hard invariants vs editorial
+   differences; a failed run never touches the published edition.
+
+Each milestone ships behind a flag, is proved on the four frozen snapshots
+(`docs/studies/frozen-inputs.md`), and is reviewed with the owner's five questions
+(`docs/handoffs/visual-review.md`) before the next one starts.
+
+## 6b. Superseded: the provisional reading
 
 If the production test in §5.2 reaches a page that invites, **A** wins and the stance engine
 stays a design reference. If it cannot, and the ceiling in §5.5 is also structural in
