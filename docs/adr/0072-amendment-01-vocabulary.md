@@ -1,7 +1,7 @@
 # ADR-0072 amendment 01: the vocabulary, decided from the slice
 
-- **Status:** proposed, revised after review. Awaiting the owner.
-  Revision 2 narrows the decision: the inventory stands, the governing rule does not.
+- **Status:** **accepted** (owner, 2026-11-10), revision 2. The inventory stands; the governing
+  rule is revision 2's: carry forward proved invariants, treat the vocabulary as provisional.
 - **Date:** January 2027 (S2, after S1j).
 - **Amends:** [ADR-0072](0072-composition-architecture-draft.md). **It does not replace it.**
   Choice **C — build alongside** stands. The milestone list F1–F6 stands. The dual-run rule, the
