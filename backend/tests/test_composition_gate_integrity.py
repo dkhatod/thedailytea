@@ -387,3 +387,62 @@ def test_a_body_page_fills_its_content_box():
                 f"{shape} page {page['number']}: {box.content_w - page['text_w']}px unused"
             )
             assert page["remainder_px"] <= 1 or page.get("remainder_use")
+
+
+# The printed page: a title once, and an opener with its material -------------
+
+
+def test_a_continuation_page_does_not_print_the_story_title_again():
+    """p7 read: running head "The states come for OpenAI" → the same title again → the body.
+
+    The page head already names the story. Printing the display head again on a page that
+    continues it is the same words twice, and it is how a later section's opener came to look
+    like a second title.
+    """
+    plan = surface_plan(build_intent(material(BODY)))
+    front = plan["pages"][0]
+    assert front["regions"][0]["blocks"]["title"] == "A story", "the front introduces the story"
+    reading = [page for page in plan["pages"] if page.get("role") == "reading" and page.get("regions")]
+    assert reading
+    for page in reading:
+        blocks = page["regions"][0]["blocks"]
+        continues = page["ranges"][0]["start"] != page["segment"]["start"]
+        if continues:
+            assert blocks["title"] == "", "the running head already names the story"
+            assert blocks["source"] == "", "and the source name prints in the page head"
+
+
+def test_the_measured_long_read_mark_and_its_section_are_one_unit():
+    """The pixel case: p6 ended with "Following"; the section it introduces started on p7."""
+    frozen = ROOT / "harness-local" / "freeze" / "long-read" / "material.json"
+    if not frozen.exists():
+        return
+    import json
+
+    material_payload = json.loads(frozen.read_text())
+    drawn = ROOT / "harness-local" / "slice" / "out" / "long-read" / "dom-1440.json"
+    heights = None
+    if drawn.exists():
+        rows = {
+            row["block"]: row.get("cost", row.get("height"))
+            for page in json.loads(drawn.read_text()).get("pages") or ()
+            for row in page.get("blocks") or ()
+            if row.get("height") is not None
+        }
+        heights = rows or None
+    contract = build_intent(material_payload, heights=heights)
+    plan = surface_plan(contract)
+    pages = {page["number"]: page for page in plan["pages"] if page.get("regions")}
+    mark = 34
+    holder = next(
+        (page for page in pages.values()
+         if any(row["block"] == mark for row in page["regions"][0]["blocks"]["body"])),
+        None,
+    )
+    assert holder is not None, "the mark prints somewhere"
+    rows = [row["block"] for row in holder["regions"][0]["blocks"]["body"]]
+    assert rows[-1] != mark, "the mark is not the last thing on its page"
+    assert 35 in rows, "the material it introduces follows it on the same page"
+    assert "page.orphan-opener" not in [
+        finding.code for finding in contract.findings
+    ], "and the state is not needed"

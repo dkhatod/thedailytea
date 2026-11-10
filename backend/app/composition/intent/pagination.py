@@ -87,6 +87,10 @@ class Item:
     # A display repeat ("pull_quote", "figure") is a block the page must hold, not furniture.
     # It carries the source block it repeats and costs its own height.
     device: str | None = None
+    # A section mark that introduces the next piece: it must not end a page, or the reader gets
+    # a heading with nothing under it. It moves down with the material it introduces, and when
+    # it cannot move any further the state is named (`page.orphan-opener`).
+    keep_with_next: bool = False
 
 
 def _picture_px(item: Item) -> float:
@@ -554,6 +558,24 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                     {"next": item.block, "needed_px": round(height, 1), "room_px": round(room, 1)},
                 )
                 break
+
+            # An opener keeps with the material it introduces: a mark with nothing under it
+            # reads as a mistake (`long-read` p6 ended on the one word "Following").
+            if item.keep_with_next and len(remaining) > 1:
+                lookahead = remaining[1].height
+                if lookahead > room - height:
+                    params = {
+                        "block": item.block,
+                        "next": remaining[1].block,
+                        "needed_px": round(lookahead, 1),
+                        "room_px": round(max(0.0, room - height), 1),
+                    }
+                    if blocks:
+                        reason = Reason("break", "break.orphan-opener", params)
+                        break
+                    # Already at the top of this page: moving it again would emit an empty
+                    # page. It stays, and the state is named rather than left to the reader.
+                    findings.append(Finding("page.orphan-opener", {"page": page_number, **params}))
 
             # A heading must not be the last thing on a page: it would introduce nothing.
             if item.kind == "heading" and len(remaining) > 1:

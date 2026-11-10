@@ -27,6 +27,7 @@ from app.composition.intent.gate import (
     NOT_CAPTURED,
     REFUSED,
     capture_status,
+    page_balance,
     refused,
     relative_src,
     render_gate,
@@ -326,3 +327,32 @@ def test_the_summary_line_counts_the_records_it_is_given():
     assert counts["over-box"] == sum(1 for row in rows if row["status"] == "over-box")
     assert counts["not-current"] == sum(1 for row in rows if row["status"] != CURRENT)
     assert counts["records"] == len(rows)
+
+
+# 5. The balance table is bound to the pages the probe wrote -------------------
+
+
+def test_the_balance_table_reads_the_height_the_probe_recorded():
+    """The probe writes `id` ("page-2") and no `number`; a lookup by number bound nothing.
+
+    Every `measured_h` in the generated table was null while the table looked bound. This pins
+    the binding to the field the probe actually writes.
+    """
+    plan = {
+        "geometry": {"content_w": 657.6},
+        "pages": [
+            {"number": 1, "role": "front", "regions": [{}], "text_w": 657.6, "used_px": 500.0},
+            {"number": 2, "role": "reading", "regions": [{}], "text_w": 657.6, "used_px": 700.0},
+            {"number": 3, "role": "close", "regions": []},
+        ],
+    }
+    drawn = {
+        "pages": [
+            {"id": "page-1", "height": 1122.5},
+            {"id": "page-2", "height": 1187.9},
+            {"id": "page-3", "height": 1122.5},
+        ]
+    }
+    rows = page_balance(plan, drawn)
+    assert [(row["page"], row["measured_h"]) for row in rows] == [(1, 1122.5), (2, 1187.9)]
+    assert all(row["measured_h"] is not None for row in rows), "no row may claim a null height"

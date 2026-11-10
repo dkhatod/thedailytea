@@ -258,3 +258,38 @@ figcaption{{font:600 9px/1.5 ui-sans-serif;letter-spacing:.14em;text-transform:u
 </main>
 """
 )
+
+
+def page_balance(plan: dict, drawn: dict) -> list[dict[str, Any]]:
+    """Per page: the body column, the content box, what uses the leftover, and the height."""
+    rows: list[dict[str, Any]] = []
+    geometry = plan.get("geometry") or {}
+    content_w = geometry.get("content_w")
+    for index, page in enumerate(plan.get("pages") or ()):
+        if not page.get("regions"):
+            continue
+        # The probe writes `id` ("page-3") on every page and no `number`: looking up a field it
+        # does not write left `measured_h` null on all 84 rows of the table it fed.
+        drawn_page = next(
+            (
+                row
+                for position, row in enumerate(drawn.get("pages") or ())
+                if row.get("id") == f"page-{page.get('number')}" or position == index
+            ),
+            {},
+        )
+        text_w = page.get("text_w")
+        rows.append(
+            {
+                "page": page.get("number"),
+                "role": page.get("role"),
+                "column_px": text_w,
+                "content_px": content_w,
+                "remainder_px": round(max(0.0, (content_w or 0) - (text_w or 0)), 1),
+                "remainder_use": page.get("remainder_use"),
+                "measured_h": drawn_page.get("height"),
+                "used_px": page.get("used_px"),
+                "fits": page.get("fits"),
+            }
+        )
+    return rows

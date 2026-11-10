@@ -250,3 +250,42 @@ def test_the_tracked_fixture_paginates_without_findings_on_both_shapes():
         assert reconcile(ledger, plan=surface_plan(contract, shape=shape)) == []
         for page in contract.pages:
             assert page.fits, f"{shape} page {page.number} does not fit its content box"
+
+
+# A lead-in mark keeps with the material it introduces ------------------------
+
+
+def test_a_lead_in_mark_moves_down_with_the_material_it_introduces():
+    """`long-read` p6 ended with the one-word mark "Following" and its section on p7.
+
+    A heading with nothing under it reads as a mistake. The mark is `keep_with_next`: if the
+    block that follows it does not fit, the mark goes with that block to the next page.
+    """
+    capacity = PHONE.capacity(2)
+    items = [
+        Item(0, "paragraph", capacity * 0.55, lines=9, text="A paragraph of the piece."),
+        Item(1, "heading", 40.0, lines=1, text="Following", keep_with_next=True),
+        Item(2, "paragraph", capacity * 0.6, lines=10, text="The section it introduces."),
+    ]
+    fit = paginate(items, PHONE)
+    first, second = fit.pages[0], fit.pages[1]
+    assert first.blocks == (0,), "the mark does not end the page"
+    assert second.blocks == (1, 2), "the mark and the material it introduces are one unit"
+    assert second.reason.code != "break.orphan-opener"
+
+
+def test_a_lead_in_mark_alone_at_the_top_of_a_page_is_named():
+    """It cannot move again without emitting an empty page: the state must be named."""
+    capacity = A4.capacity(2)
+    items = [
+        Item(0, "paragraph", capacity + 1, lines=40, text="A block taller than the page."),
+        Item(1, "heading", 40.0, lines=1, text="Following", keep_with_next=True),
+        Item(2, "paragraph", capacity + 1, lines=40, text="The section it introduces."),
+    ]
+    fit = paginate(items, A4)
+    placed = [page.blocks for page in fit.pages]
+    assert (1,) in placed, "the mark is placed somewhere"
+    assert "page.orphan-opener" in [finding.code for finding in fit.findings]
+    orphan = next(f for f in fit.findings if f.code == "page.orphan-opener")
+    assert orphan.params["block"] == 1
+    assert orphan.params["next"] == 2

@@ -764,6 +764,19 @@ def build_intent(
         for item in page_items(body, page_box, heights, shapes_for_item)
         if item.block not in excluded
     ]
+    # A section mark that introduces the next piece keeps with it: the paginator may not end a
+    # page on one (`Item.keep_with_next`). One rule for "this mark is a lead-in", the same one
+    # that decides it prints no opener of its own.
+    lead_in = {
+        row.start
+        for position, row in enumerate(found.segments)
+        if collapses_into_next(found.segments, position)
+    }
+    if lead_in:
+        printable = [
+            replace(item, keep_with_next=True) if item.block in lead_in else item
+            for item in printable
+        ]
     if not printable:
         raise ContractError("every block was excluded: there is nothing to print, which is no page")
     owner = {

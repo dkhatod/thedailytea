@@ -248,6 +248,7 @@ RECORDED_CODES: Final[frozenset[str]] = frozenset(
         "page.folded",
         "page.thin",
         "page.unbalanced",
+        "page.orphan-opener",
         "segment.held",
         "close.spent",
     }

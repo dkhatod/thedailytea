@@ -242,17 +242,32 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     if any(prints_the_deck(deck, row["kind"], row.get("text")) for row in body_rows):
         deck = ""
 
+    # The page head already names the story the reader is in. Printing the display head again on
+    # a page that continues it is the same words twice — and it is how a later section's opener
+    # came to look like a second title. The head prints once, where the piece begins.
+    # "Continues" means an earlier page already printed some of this piece — not "this page's
+    # first block is the piece's first block", which is false when that first block was excluded
+    # or a deferred plate moved it. Comparing with the previous page's piece gets both right.
+    previous = next((row for row in contract.pages if row.number == page.number - 1), None)
+    starts_piece = (
+        page.segment is None
+        or previous is None
+        or previous.segment is None
+        or previous.segment.start != page.segment.start
+    )
     regions: list[dict[str, Any]] = [
         {
             "role": "lead" if page.role == "front" else "continuation",
             "span": shape["span"],
             "blocks": {
-                "title": _own_headline(page.segment),
-                "label": LABELS.get(str(page.segment.kind)) if page.segment else None,
+                "title": _own_headline(page.segment) if starts_piece else "",
+                "label": LABELS.get(str(page.segment.kind))
+                if page.segment and starts_piece
+                else None,
                 "kind": str(page.segment.kind) if page.segment else None,
                 "deck": deck,
                 "byline": str(envelope.get("byline") or ""),
-                "source": str(envelope.get("source") or ""),
+                "source": str(envelope.get("source") or "") if starts_piece else "",
                 "body": body_rows,
                 "drop_cap_block": drop_cap_block,
             },

@@ -39,6 +39,7 @@ from app.composition.intent.gate import (  # noqa: E402
     NOT_CAPTURED,
     REFUSED,
     capture_status,
+    page_balance,
     refused,
     relative_src,
     render_gate,
@@ -65,34 +66,6 @@ def file_record(path: Path) -> dict[str, Any] | None:
         return None
     data = path.read_bytes()
     return {"path": str(path.relative_to(ROOT)), "bytes": len(data), "sha256": sha256(data)}
-
-
-def page_balance(plan: dict, drawn: dict) -> list[dict[str, Any]]:
-    """Per page: the body column, the content box, what uses the leftover, and the height."""
-    rows: list[dict[str, Any]] = []
-    geometry = plan.get("geometry") or {}
-    content_w = geometry.get("content_w")
-    for index, page in enumerate(plan.get("pages") or ()):
-        if not page.get("regions"):
-            continue
-        drawn_page = next(
-            (row for row in drawn.get("pages") or () if row.get("number") == index + 1), {}
-        )
-        text_w = page.get("text_w")
-        rows.append(
-            {
-                "page": page.get("number"),
-                "role": page.get("role"),
-                "column_px": text_w,
-                "content_px": content_w,
-                "remainder_px": round(max(0.0, (content_w or 0) - (text_w or 0)), 1),
-                "remainder_use": page.get("remainder_use"),
-                "measured_h": drawn_page.get("height"),
-                "used_px": page.get("used_px"),
-                "fits": page.get("fits"),
-            }
-        )
-    return rows
 
 
 def fit_rows(snapshot: str, shape: str, width: int, page_h: float) -> dict[str, Any]:

@@ -112,10 +112,12 @@ function story(region, page) {
   // word ("READING") tells the reader nothing they can use at the top of a page.
   // Material that is not the lead's text says what it is, in the kicker: closing matter is
   // named as closing matter, and it prints with no story head above it to borrow.
-  wrap.append(
-    el("p", { class: "kicker", "data-material": item.kind ?? "" },
-      item.label ? `${item.label} · ${item.source || ""}` : (item.source || "")),
-  );
+  // The kicker names the material. On a page that continues a piece the page head already
+  // names the story and its source, so the plan leaves these empty and nothing prints.
+  const kicker = item.label ? `${item.label} · ${item.source || ""}` : (item.source || "");
+  if (kicker) {
+    wrap.append(el("p", { class: "kicker", "data-material": item.kind ?? "" }, kicker));
+  }
   if (item.title) wrap.append(el("h2", { class: "head" }, item.title));
   if (!region.continued && item.deck) wrap.append(el("p", { class: "deck" }, item.deck));
   if (!region.continued && item.byline) wrap.append(el("p", { class: "byline" }, item.byline));
