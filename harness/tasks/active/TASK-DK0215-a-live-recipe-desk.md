@@ -133,8 +133,14 @@ trained).
   `RecipeEditor` went from 1188 lines to 1030 with the dead preview styles gone.
 - 2026-11-09: Verified. `make verify-fast` (exit 0), `make verify-docs` (exit 0,
   after the LWN fixture stopped looking like a set of addresses), `make
-  docs-drift` (exit 0). 14 outline tests, 11 desk tests, 6 tab tests, 10 vitest
-  cases for the loop, 2 Playwright cases.
+  docs-drift` (exit 0 on the clean tree). 14 outline tests, 11 desk tests, 6 tab
+  tests, 12 vitest cases for the loop, 3 Playwright cases.
+- 2026-11-09: Ran the workflow for real on theverge.com and it found two defects
+  a fast local network hides: an edit made while a probe was in flight was
+  dropped, and an edited address left the proof showing the previous page. Both
+  fixed on both sides, both with a test that fails without the fix. The same run
+  cut two near-duplicate rows (nested wrappers of one card) and stopped offering
+  a nav menu as the first block.
 
 - <date>: <what happened, what was decided>
 
@@ -188,9 +194,21 @@ trained).
   evidence: >-
   `backend/tests/test_recipe_desk.py::test_another_reader_gets_a_re_read_not_a_result`
   and `::test_an_expired_page_is_a_re_read`
+- kind: criterion_met
+  criterion: the newest edit always wins, even when it lands during a probe
+  evidence: >-
+  `frontend/src/lib/recipes/live.test.ts::runs an edit that arrived while a probe
+  was in flight`; it fails when the re-run is removed
+- kind: criterion_met
+  criterion: the proof never describes a page the form no longer points at
+  evidence: >-
+  client `live.test.ts::stops answering when the address changes, and says why`
+  plus `live.e2e.ts::editing the address stops the proof`; server
+  `test_recipe_desk.py::a_probe_for_another_address_is_a_re_read_not_an_answer`
+  (410)
 - kind: command_ran
   command: npx playwright test src/routes/recipes/live.e2e.ts
-  result: pass (2 tests)
+  result: pass (3 tests)
 - kind: command_ran
   command: npm run test:unit -- --run src/lib/recipes
   result: pass (20 tests)
