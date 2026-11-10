@@ -22,49 +22,39 @@ Two cuts are recoverable, and they differ in what the target must be:
 - `cut_unplaceable` — no page could hold that item in *that* block's look. Only a
   block of the item's own kind is a different answer, because the same kind of
   block would refuse it identically.
+
+The mechanism this pass shares with the release of a duplicate cut (ADR-0056) —
+`Revised`, the one extra solve, the target search, the reasons an item prints
+with — lives in `revision.py`. This module owns the rule for which cut is a
+hand-back, and when a new paper counts as progress.
 """
 
 from __future__ import annotations
 
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
 from datetime import tzinfo
 
-from app.composition.arrange import CUT_MOVED_FOR_SPACE, CUT_UNPLACEABLE, LayoutPlan, reason
-from app.composition.errors import EditionPageLimitError
+from app.composition.arrange import CUT_MOVED_FOR_SPACE, CUT_UNPLACEABLE, LayoutPlan
 from app.composition.items import Pending, block_item
 from app.composition.layout import BlockItem, BlockSpec, solve
 from app.composition.layout import Section as LayoutSection
 from app.composition.pipeline import CutReason
+from app.composition.revision import (
+    Revised,
+    placed_entry,
+    refuse,
+    resettle,
+    stored_reasons,
+    target_block,
+)
 from app.composition.sheet import PageGeometry
 from app.composition.typography import TypeSpec
-from app.core.papers import DEFAULT_WINDOW
 from app.repositories.editions import PoolCandidate
 
 #: A shed story may be offered again only when a section ran out of paper. A cap,
 #: a seen row, a claim or the ceiling is not recoverable (ADR-0052 rule 1).
 REASONS = frozenset({"front_page", "budget"})
-
-
-@dataclass(frozen=True, slots=True)
-class Revised:
-    """What a post-solve pass decided: the paper, and the rows that follow it.
-
-    Two passes revise a solved paper — the hand-back (ADR-0052) and the release of
-    a duplicate cut that guarded nothing (ADR-0056) — and both answer the same
-    question: did the paper gain the story it was offered, without losing one it
-    already had? They return the same shape, so the caller reads either the same
-    way.
-    """
-
-    plan: LayoutPlan
-    #: New rows for the items that printed here, or did not.
-    cut_rows: list[dict[str, object]]
-    #: The sections the paper was solved from, recovered items included.
-    sections: list[LayoutSection]
-    #: The same `pending` map the caller passed, with the recovered items added.
-    pending: Pending
 
 
 def recover(
@@ -112,7 +102,7 @@ def recover(
         if cand.ref.item_id in offered:
             continue
         offered.add(cand.ref.item_id)
-        target = _target(
+        target = _later_target(
             cand=cand,
             after=order[claimant],
             sections=sections,
@@ -125,32 +115,27 @@ def recover(
             continue
         section_key, block_key = target
         additions.setdefault((section_key, block_key), []).append(block_item(cand, source_name))
-        added[(cut.item_version_id, block_key)] = (
-            cand.ref,
-            section_key,
-            (
-                reason("matched_feed", alias=cand.ref.source_alias, block=block_key),
-                reason("within_window", window=windows.get(section_key, DEFAULT_WINDOW)),
-                reason("unseen"),
-            ),
+        added[(cut.item_version_id, block_key)] = placed_entry(
+            cand, section_key, block_key, windows
         )
     if not additions:
-        return Revised(plan=plan, cut_rows=cut_rows, sections=list(sections), pending=pending)
+        return refuse(plan, cut_rows, sections, pending)
 
-    extended_sections = [extend(section, additions) for section in sections]
-    try:
-        second = solve(
-            sections=tuple(extended_sections),
-            geometry=geometry,
-            type_spec=type_spec,
-            timezone=timezone,
-            overflow=overflow,
-            allow_ceiling_loss=allow_ceiling_loss,
-        )
-    except EditionPageLimitError:
+    settled = resettle(
+        sections,
+        additions,
+        solver=solve,
+        geometry=geometry,
+        type_spec=type_spec,
+        timezone=timezone,
+        overflow=overflow,
+        allow_ceiling_loss=allow_ceiling_loss,
+    )
+    if settled is None:
         # The hand-back would push the paper past the ceiling. The paper keeps the
         # plan it had; a growth it cannot afford is refused.
-        return Revised(plan=plan, cut_rows=cut_rows, sections=list(sections), pending=pending)
+        return refuse(plan, cut_rows, sections, pending)
+    extended_sections, second = settled
     recovered = {
         version
         for version, _section in added
@@ -159,7 +144,7 @@ def recover(
     if not recovered or len(second.placements) <= len(plan.placements):
         # Refused: the shed cuts stand and the item stays unseen, so a later
         # edition tries again (ADR-0052 rule 3).
-        return Revised(plan=plan, cut_rows=cut_rows, sections=list(sections), pending=pending)
+        return refuse(plan, cut_rows, sections, pending)
     pending.update({key: entry for key, entry in added.items() if key[0] in recovered})
     return Revised(
         plan=second,
@@ -169,24 +154,7 @@ def recover(
     )
 
 
-def extend(
-    section: LayoutSection, additions: Mapping[tuple[str, str], list[BlockItem]]
-) -> LayoutSection:
-    """One section with the recovered items appended after its own.
-
-    Appending, never inserting: a pass that adds a story may not reorder the
-    section's own reading order (ADR-0052).
-    """
-    blocks = tuple(
-        replace(block, items=(*block.items, *additions[(section.key, block.key)]))
-        if (section.key, block.key) in additions
-        else block
-        for block in section.blocks
-    )
-    return replace(section, blocks=blocks)
-
-
-def _target(
+def _later_target(
     *,
     cand: PoolCandidate,
     after: int,
@@ -198,34 +166,17 @@ def _target(
 ) -> tuple[str, str] | None:
     """The first later section, and its first block, that would take the item.
 
-    A section must already have matched the item's version, so the window and the
-    feed are the section's own; a contents block never takes an item from its own
-    section (ADR-0045), and a typed block takes only its type.
+    The section choice is this pass's rule: one direction, and only a section whose
+    feed already matched the item's version, so the window and the feed are the
+    section's own (ADR-0052). Which blocks of a section take it is
+    `target_block`'s answer.
     """
     for section in list(sections)[after + 1 :]:
         if cand.ref.item_version_id not in matched.get(section.key, set()):
             continue
-        caps = {spec.key: spec.max_items for spec in specs.get(section.key, ())}
-        for block in section.blocks:
-            if block.look == "contents":
-                continue
-            if block.media is not None and block.media != cand.item_type:
-                continue
-            if own_type_only and block.media != cand.item_type:
-                # The block that failed could not hold this item. Only a block of
-                # the item's own kind is a different look worth one more try: a
-                # text block would refuse it again (ADR-0052).
-                continue
-            cap = caps.get(block.key)
-            if (
-                cap is not None
-                and len(block.items) + len(additions.get((section.key, block.key), [])) >= cap
-            ):
-                # An authored cap is editorial capacity, not a page budget: a
-                # hand-back may use spare room, never room the author reserved
-                # away.
-                continue
-            return section.key, block.key
+        block_key = target_block(section, cand, specs, additions, own_kind_only=own_type_only)
+        if block_key is not None:
+            return section.key, block_key
     return None
 
 
@@ -237,10 +188,6 @@ def drop_claim_rows(
     def claimed_elsewhere(row: dict[str, object]) -> bool:
         if row.get("item_version_id") not in recovered:
             return False
-        reasons = row.get("reasons")
-        return isinstance(reasons, list) and any(
-            isinstance(reason_, dict) and reason_.get("code") == CutReason.CLAIMED_BY_SECTION
-            for reason_ in reasons
-        )
+        return bool(stored_reasons(row, CutReason.CLAIMED_BY_SECTION))
 
     return [row for row in rows if not claimed_elsewhere(row)]
