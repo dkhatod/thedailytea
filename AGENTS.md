@@ -28,7 +28,9 @@ answers; do not hold them in your head.
 4. **Think abstractly, and be ambitious.** Read
    `.agents/skills/be-ambitious/SKILL.md`. Its four questions plus the rewritten
    ask are the Definition. Ask what the goal beyond the goal is, and what the
-   best person in this field would do that was not asked for.
+   best person in this field would do that was not asked for. Read the
+   `ponytail` skill for the mechanism: the outcome is ambitious, the mechanism
+   is the smallest one that achieves it.
 5. **Push back when warranted.** If a simpler approach exists, say so and say
    why. Disagree when the evidence says so.
 
