@@ -185,12 +185,13 @@ BOUNDARY_CODES: Final[tuple[str, ...]] = (
     "boundary.unresolved",
 )
 
-#: Exclusion codes this module can emit. `separator.repeat` is the narrow case: a repeated image is
-#: a picture unless *its own occurrence* carries divider evidence, and such a divider claims no
-#: boundary (ADR-0075). The opposite case is observed, not excluded: `picture.repeat-kept`.
+#: Exclusion codes this module can emit. `separator.divider` is the narrow case: an image is a
+#: picture unless *its own occurrence* carries divider evidence, and such a divider claims no
+#: boundary (ADR-0075, amendment 1). The opposite case is observed, not excluded:
+#: `picture.repeat-kept`.
 EXCLUSION_CODES: Final[tuple[str, ...]] = (
     "exclude.sponsor-copy",
-    "separator.repeat",
+    "separator.divider",
 )
 
 #: A sponsor unit at the head of an item is a pair in the wild: a label ("Presented by …")
@@ -298,7 +299,7 @@ class Exclusion:
     """A segment this slice does not print, with the reasons in order.
 
     `evidence` is the boundary the exclusion belongs to, when there is one: a sponsor banner heads
-    an item, a paid run interrupts a piece. A separator claims no boundary — the space it leaves
+    an item, a paid run interrupts a piece. A divider claims no boundary — the space it leaves
     closes up — so its evidence is None rather than a boundary code for a seam nobody claimed.
     """
 
@@ -337,7 +338,7 @@ class Segmentation:
     segments: tuple[Segment, ...]
     gaps: tuple[Gap, ...] = field(default_factory=tuple)
     #: The exclusions found before the segments were assembled: the sponsor unit's rows and the
-    #: publisher's separators. `excluded()` merges them with the excluded segment kinds, and
+    #: publisher's dividers. `excluded()` merges them with the excluded segment kinds, and
     #: `separators` reads back the ones that are separators, which are not material at all.
     exclusions: tuple[Exclusion, ...] = field(default_factory=tuple)
     #: Repeats that printed because nothing proved them decorative (`picture.repeat-kept`).
@@ -345,8 +346,8 @@ class Segmentation:
 
     @property
     def separators(self) -> tuple[Exclusion, ...]:
-        """The repeated images that are separators, not pictures (Q23)."""
-        return tuple(row for row in self.exclusions if row.reason.code == "separator.repeat")
+        """The images that are dividers, not pictures (Q24)."""
+        return tuple(row for row in self.exclusions if row.reason.code == "separator.divider")
 
     def title_at(self, block: int) -> str | None:
         return self.owner(block).title
@@ -360,8 +361,8 @@ class Segmentation:
     def excluded(self) -> tuple[Exclusion, ...]:
         """Every exclusion, one row per block, strongest claim first.
 
-        A block can meet two rules at once — a banner at the head of the item that also repeats
-        later is both a sponsor unit and the publisher's separator. One exclusion, with the
+        A block can meet two rules at once — a banner at the head of the item that is also
+        divider-shaped is both a sponsor unit and the publisher's divider. One exclusion, with the
         strongest evidence, is the honest record; two rows for one block double-count it.
         """
         # Strongest claim first. A specific unit's evidence (an inline sponsor banner) outranks
@@ -369,7 +370,7 @@ class Segmentation:
         priority = {
             "excluded.sponsor": 0,
             "exclude.sponsor-copy": 1,
-            "separator.repeat": 2,
+            "separator.divider": 2,
             "segment.held": 3,
         }
         covered = {index for row in self.exclusions for index in row.blocks}
@@ -412,7 +413,7 @@ class Segmentation:
     def accounting(self, printed: Iterable[int]) -> dict[str, dict[str, int]]:
         """Per kind: source, printed, excluded. Printed + excluded = source, by check.
 
-        A separator is on **neither** side of that comparison (Q23): it is not content, so it is not
+        A divider is on **neither** side of that comparison (Q24): it is not content, so it is not
         a source block, it is not printed, and it is not an exclusion that a reader lost. Counting
         it as a dropped picture would turn removing one into "a picture went missing", which is how
         a correct change gets reverted by a test.
@@ -638,22 +639,52 @@ def find_inline_sponsor(
 DIVIDER_MAX_RENDERED_H = 180.0
 DIVIDER_MIN_RATIO = 3.5
 
+#: The words a source uses to say "this is a rule, not a picture", in `alt` or `role`.
+DIVIDER_WORDS: Final[tuple[str, ...]] = ("divider", "separator", "ornament", "rule")
+
+
+@dataclass(frozen=True)
+class DividerEvidence:
+    """Which signal says this occurrence is a divider, and the numbers behind it.
+
+    `signal` is the name of the fact that fired, never a guess: `alt` and `role` are the source's
+    own words, `shape` is the picture as the reader meets it. `height_px` and `ratio` are the
+    measurement, recorded whenever a shape reached the engine — whichever signal fired, so the
+    record carries the numbers instead of hiding them behind the wording. They are None only when
+    nothing was measured, and a missing measurement is evidence in neither direction.
+    """
+
+    signal: str
+    height_px: float | None = None
+    ratio: float | None = None
+
 
 def _divider_evidence(
     block: Mapping[str, Any], shape: tuple[int, int] | None, column_w: float = 0.0
-) -> bool:
-    """Positive evidence that a repeated occurrence is a divider, not a picture."""
-    words = f"{block.get('alt') or ''} {block.get('role') or ''}".lower()
-    if any(word in words for word in ("divider", "separator", "ornament", "rule")):
-        return True
-    if shape is None:
-        return False
-    width, height = shape
-    if width <= 0 or height <= 0:
-        return False
-    ratio = width / height
-    rendered_h = min(height, column_w * height / width) if column_w else float(height)
-    return ratio >= DIVIDER_MIN_RATIO and rendered_h <= DIVIDER_MAX_RENDERED_H
+) -> DividerEvidence | None:
+    """Positive evidence that *this* occurrence is a divider, or None. Never "no caption".
+
+    The words are checked first: they are the publisher saying what the asset is, which outranks a
+    measurement of its proportions. The numbers ride along either way.
+    """
+    ratio: float | None = None
+    rendered_h: float | None = None
+    if shape is not None:
+        width, height = shape
+        if width > 0 and height > 0:
+            ratio = width / height
+            # Rendered, not source: the surface draws a picture at the full column width, so a
+            # 600px-wide asset is upscaled to 657.6 and costs the page `column_w * h / w`.
+            rendered_h = column_w * height / width if column_w else float(height)
+    for signal in ("alt", "role"):
+        words = str(block.get(signal) or "").lower()
+        if any(word in words for word in DIVIDER_WORDS):
+            return DividerEvidence(signal, rendered_h, ratio)
+    if ratio is None or rendered_h is None:
+        return None
+    if ratio >= DIVIDER_MIN_RATIO and rendered_h <= DIVIDER_MAX_RENDERED_H:
+        return DividerEvidence("shape", rendered_h, ratio)
+    return None
 
 
 def find_separators(
@@ -663,29 +694,26 @@ def find_separators(
     shapes: Mapping[int, tuple[int, int]] | None = None,
     column_w: float = 0.0,
 ) -> tuple[tuple[Exclusion, ...], tuple[Reason, ...]]:
-    """Later same-identity repeats that carry positive evidence of being a divider.
+    """Images whose **own** occurrence proves itself a divider, and repeats kept anyway.
 
-    Identity alone is not evidence of intent (stock-taking §4.1). A chart discussed twice, a map
-    repeated beside its own paragraph, a photograph deliberately reused: all repeat an identity and
-    are content. So a repeat is preserved **by default** and suppressed only with positive evidence
-    for that occurrence:
+    A divider is a divider whether it appears once or five times (Q24). Evidence decides per
+    occurrence, before any repeat bookkeeping, so a rule that appears once is deleted and its space
+    closes with no mark. Two signals, both positive and both about that occurrence:
 
     1. an explicit divider signal in the source - `alt` or `role` names a divider, rule,
        separator or ornament;
-    2. a thin, wide strip that repeats - the source states a shape and that shape is a rule, not a
-       picture. Shape is positive evidence here, never the whole test: a strip that appears once
-       still prints.
+    2. a divider shape **as the reader meets it** - rendered aspect ratio >= 3.5:1 and rendered
+       height <= 180px (`DIVIDER_MAX_RENDERED_H`, calibrated above). Not source pixels: a 600-wide
+       asset is upscaled to the column, and its cost to the page is the upscaled height.
 
-    Everything else prints, recorded as `picture.repeat-kept` so the count stays visible without
-    the picture disappearing. Absence of a caption or credit is **not** evidence: the frozen
-    image blocks carry no such field, so its absence proves nothing here.
-
-    The first occurrence always prints, and `printed` holds what has printed, so a copy whose
-    earlier occurrence was dropped (sponsor copy, a banner) still prints and a chain cannot collapse
-    to nothing. A suppressed divider's space collapses with no mark.
+    Identity is **not** evidence of intent (stock-taking §4.1). A chart discussed twice, a map
+    repeated beside its own paragraph, a photograph deliberately reused: all repeat an identity and
+    are content. So a repeat without divider evidence prints, recorded as `picture.repeat-kept` with
+    the block, the identity and the block whose picture printed first. Absence of a caption or
+    credit is **not** evidence either: the frozen image blocks carry no such field.
 
     A suppressed divider is not a picture: it never reaches the picture floor, the lead row or the
-    picture accounting, so `printed + excluded = source` still holds.
+    picture accounting, so it sits on neither side of `printed + excluded = source`.
 
     Scope is one item. The same photograph in two stories both prints; that is a curation question
     for the edition. Do not extend this walk past one item.
@@ -697,33 +725,38 @@ def find_separators(
         ident = _identity_of(block)
         if ident is None or index in suppressed:
             continue
+        evidence = _divider_evidence(block, (shapes or {}).get(index), column_w)
+        if evidence is not None:
+            separators.append(
+                Exclusion(
+                    kind="separator",
+                    start=index,
+                    end=index + 1,
+                    reason=Reason(
+                        "exclusion",
+                        "separator.divider",
+                        {
+                            "identity": ident,
+                            "block": index,
+                            "height_px": (
+                                None if evidence.height_px is None else round(evidence.height_px, 1)
+                            ),
+                            "ratio": None if evidence.ratio is None else round(evidence.ratio, 2),
+                            "evidence": evidence.signal,
+                        },
+                    ),
+                )
+            )
+            continue
         earlier = printed.get(ident)
         if earlier is None:
             printed[ident] = index
             continue
-        if not _divider_evidence(block, (shapes or {}).get(index), column_w):
-            kept.append(
-                Reason(
-                    "repeat",
-                    "picture.repeat-kept",
-                    {"identity": ident, "block": index, "first_printed_at_block": earlier},
-                )
-            )
-            continue
-        separators.append(
-            Exclusion(
-                kind="separator",
-                start=index,
-                end=index + 1,
-                reason=Reason(
-                    "exclusion",
-                    "separator.repeat",
-                    {
-                        "identity": ident,
-                        "block": index,
-                        "first_printed_at_block": earlier,
-                    },
-                ),
+        kept.append(
+            Reason(
+                "repeat",
+                "picture.repeat-kept",
+                {"identity": ident, "block": index, "first_printed_at_block": earlier},
             )
         )
     return tuple(separators), tuple(kept)
@@ -893,10 +926,10 @@ def segment(
         index += 1
 
     segments = _assemble(body, marks, item_title)
-    # A separator is decided against what **prints**, so the blocks another rule already dropped
-    # are known first: the sponsor unit's rows, and the paid runs the walk above found (`_assemble`
-    # gives them kind `sponsor`). An image inside them never printed, so it neither makes a
-    # separator nor becomes one.
+    # A divider is decided against what **prints**, so the blocks another rule already dropped are
+    # known first: the sponsor unit's rows, and the paid runs the walk above found (`_assemble`
+    # gives them kind `sponsor`). An image inside them never printed, so it is not a second time
+    # and there is nothing for a divider record to name.
     suppressed = {index for row in sponsor_rows for index in range(row.start, row.end)} | {
         index
         for row in segments
