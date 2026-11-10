@@ -14,6 +14,24 @@ answers, and what happens to the answer.
 
 A subagent may say "this is ready for visual review". It may not say "this looks good".
 
+## Review images: WebP, small, and separate from the evidence
+
+Attaching a 1.6 MB PNG to a review is useless — the reader cannot open it. Two artefacts per
+page, with different jobs:
+
+| artefact | format | size | job |
+|---|---|---|---|
+| evidence | **PNG**, full size | as captured | stays on disk, hashed, cited in the report |
+| review | **WebP**, ~620–760 px wide, `-q 45` | target **under 100 KB**, ideally under 40 | the thing a human actually looks at |
+
+```bash
+cwebp -quiet -q 45 -resize 760 0 page-01-a4.png -o review-p01.webp
+```
+
+A tall continuation page compresses badly at that width; crop to the top 1400 px *and* ship the
+full-size WebP, or split it into two review images. Never downscale the evidence: the review image
+is for eyes, the PNG is for the record.
+
 ## The packet (what a subagent must produce)
 
 For every visual change, in `harness-local/review/<task>/`:

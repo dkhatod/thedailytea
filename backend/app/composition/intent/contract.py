@@ -1,0 +1,567 @@
+"""Build the intent contract, and check that it still describes the source.
+
+The contract answers five questions about one edition of material, and refuses to
+answer them by guessing:
+
+* which item leads, and why that one (provenance, not taste);
+* which sentences may be pulled out verbatim, and where each came from;
+* which numbers the item states, with the clause that states them;
+* for each device, whether it is used or withheld, as `{kind, code, params}`;
+* which constraints hold the page to the source.
+
+A range is a half-open span of block indices into the item's `body`, exactly as the
+frozen material stores it (`harness-local/freeze/*/material.json`). A range that is
+shown is either drawn as body text or drawn as the device that claimed it: a block
+is printed once, never twice.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Final
+
+# A page needs enough text to hold a measure. Below this, the honest outcome is one
+# page and a stated refusal; two thin pages are a layout with a hole in it.
+MIN_PAGE_BLOCKS: Final[int] = 8
+
+# A pulled sentence must be a sentence: long enough to be worth the space, short
+# enough to be set at display size without becoming the article.
+QUOTE_MIN_CHARS: Final[int] = 40
+QUOTE_MAX_CHARS: Final[int] = 140
+
+# A figure is a number the item states. This reads a token, not a meaning: the
+# clause travels with it so a reader (and a review) can check the number's context.
+# One digit alone is usually an ordinal or a list number ("1 —", "Paragraph 0"),
+# so a figure must have substance: two digits, or a unit.
+NUMBER: Final[re.Pattern[str]] = re.compile(
+    r"(?<![\w.])(?:\d[\d.,]*\s?(?:%|percent|million|billion|bn|k)?|\d{2,})(?![\w])"
+)
+
+# Splitting on these is the whole of the "understanding": a full stop inside a
+# sentence is not read, and the contract does not claim otherwise.
+SENTENCE_END: Final[re.Pattern[str]] = re.compile(r"(?<=[.!?])\s+")
+
+
+class ContractError(ValueError):
+    """The material cannot be composed into this contract, and saying so is better."""
+
+
+@dataclass(frozen=True)
+class BlockRange:
+    """Half-open block indices into one item's body."""
+
+    start: int
+    end: int
+
+    def as_dict(self) -> dict[str, int]:
+        return {"start": self.start, "end": self.end}
+
+
+@dataclass(frozen=True)
+class Reason:
+    """Why a decision was made. Structured, never prose: `{kind, code, params}`."""
+
+    kind: str
+    code: str
+    params: Mapping[str, Any] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"kind": self.kind, "code": self.code, "params": dict(self.params)}
+
+
+@dataclass(frozen=True)
+class Lead:
+    """The item that opens the paper, and where that choice came from."""
+
+    item: str
+    title: str
+    reason: Reason
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"item": self.item, "title": self.title, "reason": self.reason.as_dict()}
+
+
+@dataclass(frozen=True)
+class Passage:
+    """A run of paragraph blocks shown on one page, with the text it shows."""
+
+    range: BlockRange
+    texts: tuple[str, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"range": self.range.as_dict(), "texts": list(self.texts)}
+
+
+@dataclass(frozen=True)
+class Page:
+    """One page of the slice: what it prints, and why it prints that."""
+
+    number: int
+    role: str
+    reason: Reason
+    ranges: tuple[BlockRange, ...] = ()
+    passages: tuple[Passage, ...] = ()
+    pictures: tuple[str, ...] = ()
+    jump_head: str | None = None
+    note: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "number": self.number,
+            "role": self.role,
+            "reason": self.reason.as_dict(),
+            "ranges": [r.as_dict() for r in self.ranges],
+            "passages": [p.as_dict() for p in self.passages],
+            "pictures": list(self.pictures),
+            "jump_head": self.jump_head,
+            "note": self.note,
+        }
+
+
+@dataclass(frozen=True)
+class Sentence:
+    """A sentence the item states, verbatim, and the block it came from."""
+
+    text: str
+    range: BlockRange
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"text": self.text, "range": self.range.as_dict()}
+
+
+@dataclass(frozen=True)
+class Figure:
+    """A number the item states, verbatim, with the clause that states it."""
+
+    value: str
+    clause: str
+    range: BlockRange
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"value": self.value, "clause": self.clause, "range": self.range.as_dict()}
+
+
+@dataclass(frozen=True)
+class Device:
+    """A typographic device, its verdict, and the thing it would print."""
+
+    used: bool
+    reason: Reason
+    payload: Sentence | Figure | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "used": self.used,
+            "reason": self.reason.as_dict(),
+            "payload": None if self.payload is None else self.payload.as_dict(),
+        }
+
+
+@dataclass(frozen=True)
+class Held:
+    """An item this slice did not print, named rather than dropped."""
+
+    item: str
+    title: str
+    reason: Reason
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"item": self.item, "title": self.title, "reason": self.reason.as_dict()}
+
+
+@dataclass(frozen=True)
+class Constraint:
+    """A rule the plan must obey; a rendered page that breaks it is not accepted."""
+
+    code: str
+    text: str
+
+    def as_dict(self) -> dict[str, str]:
+        return {"code": self.code, "text": self.text}
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One way the rendered contract broke its own constraints."""
+
+    code: str
+    params: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Contract:
+    lead: Lead
+    pages: tuple[Page, ...]
+    devices: Mapping[str, Device]
+    structure: Mapping[str, Device]
+    held: tuple[Held, ...]
+    constraints: tuple[Constraint, ...]
+    source: Mapping[str, Any]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "schema": 1,
+            "lead": self.lead.as_dict(),
+            "pages": [page.as_dict() for page in self.pages],
+            "devices": {name: device.as_dict() for name, device in self.devices.items()},
+            "structure": {name: device.as_dict() for name, device in self.structure.items()},
+            "held": [row.as_dict() for row in self.held],
+            "constraints": [rule.as_dict() for rule in self.constraints],
+            "source": {
+                "name": self.source.get("name"),
+                "items": [i["id"] for i in self.source["items"]],
+            },
+        }
+
+
+CONSTRAINTS: Final[tuple[Constraint, ...]] = (
+    Constraint("text.verbatim", "Every printed sentence is a sentence the source states."),
+    Constraint(
+        "body.once", "A block is printed once: a device claims its block or body text shows it."
+    ),
+    Constraint("range.kept", "Every printed block maps to a range in the frozen input."),
+    Constraint("context.preserved", "A device prints its clause, not a number alone."),
+)
+
+
+def _body(envelope: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    return list(envelope.get("body") or ())
+
+
+def _paragraphs(body: Sequence[Mapping[str, Any]]) -> list[int]:
+    return [
+        index
+        for index, block in enumerate(body)
+        if block.get("kind") == "paragraph" and block.get("text")
+    ]
+
+
+def _pictures(body: Sequence[Mapping[str, Any]]) -> list[str]:
+    return [
+        str(block["url"]) for block in body if block.get("kind") == "image" and block.get("url")
+    ]
+
+
+def _sentences(text: str) -> list[str]:
+    return [part.strip() for part in SENTENCE_END.split(text) if part.strip()]
+
+
+def _choose_lead(items: Sequence[Mapping[str, Any]]) -> int:
+    """The most substance wins, ties go to edition order. No model, no taste."""
+    best, best_score = 0, -1.0
+    for index, envelope in enumerate(items):
+        score = float(len(_paragraphs(_body(envelope))))
+        if score > best_score:
+            best, best_score = index, score
+    return best
+
+
+def _split(body: Sequence[Mapping[str, Any]]) -> int | None:
+    """Where the opening page stops, or None when there is no honest continuation."""
+    paragraphs = _paragraphs(body)
+    if len(body) < 2 * MIN_PAGE_BLOCKS:
+        return None
+    for index in paragraphs:
+        if index >= MIN_PAGE_BLOCKS and len(body) - index >= MIN_PAGE_BLOCKS:
+            return index
+    return None
+
+
+def _pictures_in(body: Sequence[Mapping[str, Any]], span: BlockRange) -> tuple[str, ...]:
+    return tuple(
+        str(block["url"])
+        for block in body[span.start : span.end]
+        if block.get("kind") == "image" and block.get("url")
+    )
+
+
+def _paragraph_ranges(body: Sequence[Mapping[str, Any]], span: BlockRange) -> tuple[Passage, ...]:
+    """Contiguous paragraph runs inside `span`, with their verbatim text."""
+    runs: list[Passage] = []
+    start: int | None = None
+    texts: list[str] = []
+
+    def close(end: int) -> None:
+        nonlocal start, texts
+        if start is not None:
+            runs.append(Passage(BlockRange(start, end), tuple(texts)))
+        start, texts = None, []
+
+    for index in range(span.start, span.end):
+        block = body[index]
+        if block.get("kind") == "paragraph" and block.get("text"):
+            if start is None:
+                start = index
+            texts.append(str(block["text"]))
+        else:
+            close(index)
+    close(span.end)
+    return tuple(runs)
+
+
+def _has_substance(token: str) -> bool:
+    """A one-digit number with no unit is a label, not a quantity."""
+    digits = sum(character.isdigit() for character in token)
+    return digits >= 2 or any(
+        word in token.lower() for word in ("%", "percent", "k", "m", "bn", "million", "billion")
+    )
+
+
+def _figure(body: Sequence[Mapping[str, Any]], ranges: Sequence[BlockRange]) -> Device:
+    """The first number the shown blocks state, with its clause."""
+    for span in ranges:
+        for index in range(span.start, span.end):
+            block = body[index]
+            if block.get("kind") != "paragraph" or not block.get("text"):
+                continue
+            for sentence in _sentences(str(block["text"])):
+                match = NUMBER.search(sentence)
+                if match is None or not _has_substance(match.group(0)):
+                    continue
+                return Device(
+                    used=True,
+                    reason=Reason(
+                        "device",
+                        "figure.number-in-source",
+                        {"block": index, "value": match.group(0).strip()},
+                    ),
+                    payload=Figure(match.group(0).strip(), sentence, BlockRange(index, index + 1)),
+                )
+    return Device(used=False, reason=Reason("device", "figure.no-number-in-source", {}))
+
+
+def _quote(
+    body: Sequence[Mapping[str, Any]], ranges: Sequence[BlockRange], claimed: set[int]
+) -> Device:
+    """The best verbatim sentence that no other device already prints."""
+    for span in ranges:
+        for index in range(span.start, span.end):
+            if index in claimed:
+                continue
+            block = body[index]
+            if block.get("kind") != "paragraph" or not block.get("text"):
+                continue
+            for sentence in _sentences(str(block["text"])):
+                if not QUOTE_MIN_CHARS <= len(sentence) <= QUOTE_MAX_CHARS:
+                    continue
+                return Device(
+                    used=True,
+                    reason=Reason(
+                        "device",
+                        "quote.verbatim-sentence",
+                        {"block": index, "chars": len(sentence)},
+                    ),
+                    payload=Sentence(sentence, BlockRange(index, index + 1)),
+                )
+    return Device(used=False, reason=Reason("device", "quote.no-verbatim-sentence", {}))
+
+
+def _plate(envelope: Mapping[str, Any], shown: Sequence[str]) -> Device:
+    """The lead's own picture, unless the body already prints that same picture."""
+    url = (envelope.get("image") or {}).get("url")
+    if not url:
+        return Device(used=False, reason=Reason("device", "plate.no-image", {}))
+    if url in shown:
+        return Device(
+            used=False,
+            reason=Reason("device", "plate.already-in-body", {"url": url}),
+        )
+    return Device(
+        used=True,
+        reason=Reason("device", "plate.lead-image", {"url": url}),
+        payload=Sentence(str(url), BlockRange(-1, 0)),
+    )
+
+
+def build_intent(material: Mapping[str, Any]) -> Contract:
+    """Read the frozen material and decide one lead, one break, and the devices."""
+    items = list(material.get("items") or ())
+    if not items:
+        raise ContractError("no items in the material: nothing to compose")
+
+    lead_index = _choose_lead(items)
+    envelope = items[lead_index]
+    body = _body(envelope)
+    if not _paragraphs(body):
+        raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
+
+    split = _split(body)
+    opening = BlockRange(0, split if split is not None else len(body))
+    shown = [opening] if split is None else [opening, BlockRange(split, len(body))]
+
+    pages: list[Page] = [
+        Page(
+            number=1,
+            role="front",
+            reason=Reason(
+                "page",
+                "page.opening",
+                {"item": envelope["id"], "blocks": opening.end - opening.start, "lead": lead_index},
+            ),
+            ranges=(opening,),
+            passages=_paragraph_ranges(body, opening),
+            pictures=_pictures_in(body, opening),
+        )
+    ]
+    if split is not None:
+        pages.append(
+            Page(
+                number=2,
+                role="reading",
+                reason=Reason(
+                    "page",
+                    "page.continuation",
+                    {"item": envelope["id"], "from_block": split, "blocks": len(body) - split},
+                ),
+                ranges=(BlockRange(split, len(body)),),
+                passages=_paragraph_ranges(body, BlockRange(split, len(body))),
+                pictures=_pictures_in(body, BlockRange(split, len(body))),
+                jump_head=f"continued from page 1 · block {split}",
+            )
+        )
+
+    figure = _figure(body, shown)
+    claimed = {figure.payload.range.start} if figure.used and figure.payload else set()
+    quote = _quote(body, shown, claimed)
+
+    devices: dict[str, Device] = {
+        "figure": figure,
+        "pull_quote": quote,
+        "plate": _plate(envelope, _pictures(body)),
+    }
+    # Where the break falls is a decision about the page, not a fragment printed on
+    # it; it gets the same structured reason but it has nothing of its own to print.
+    structure: dict[str, Device] = {
+        "continuation": Device(
+            used=split is not None,
+            reason=Reason(
+                "structure",
+                "continuation.split-at-paragraph"
+                if split is not None
+                else "continuation.not-enough-substance",
+                {"blocks": len(body), "minimum": MIN_PAGE_BLOCKS},
+            ),
+        )
+    }
+
+    held = tuple(
+        Held(
+            item=str(other["id"]),
+            title=str(other.get("title") or ""),
+            reason=Reason(
+                "held",
+                "held.not-in-this-slice",
+                {"blocks": len(_paragraphs(_body(other))), "order": index},
+            ),
+        )
+        for index, other in enumerate(items)
+        if index != lead_index
+    )
+
+    if held or split is None:
+        pages.append(
+            Page(
+                number=len(pages) + 1,
+                role="close",
+                reason=Reason(
+                    "page", "page.close", {"held": len(held), "continued": split is not None}
+                ),
+                note=None
+                if split is not None
+                else "This edition has one short item. Nothing follows it.",
+            )
+        )
+
+    return Contract(
+        lead=Lead(
+            item=str(envelope["id"]),
+            title=str(envelope.get("title") or ""),
+            reason=Reason(
+                "lead",
+                "lead.most-paragraphs",
+                {
+                    "order": lead_index,
+                    "paragraphs": len(_paragraphs(body)),
+                    "of_items": len(items),
+                },
+            ),
+        ),
+        pages=tuple(pages),
+        devices=devices,
+        structure=structure,
+        held=held,
+        constraints=CONSTRAINTS,
+        source=material,
+    )
+
+
+def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Finding]:
+    """Every way the pages stop mapping to the source. Empty means traceable."""
+    findings: list[Finding] = []
+    items = {str(envelope["id"]): envelope for envelope in material.get("items") or ()}
+    envelope = items.get(contract.lead.item)
+    if envelope is None:
+        return [Finding("range.item-not-in-source", {"item": contract.lead.item})]
+
+    body = _body(envelope)
+    printed: list[int] = []
+    source_pictures = _pictures(body)
+    picture_count = 0
+
+    for page in contract.pages:
+        for span in page.ranges:
+            if not (0 <= span.start < span.end <= len(body)):
+                findings.append(
+                    Finding("range.out-of-source", {"page": page.number, **span.as_dict()})
+                )
+                continue
+            printed.extend(range(span.start, span.end))
+            picture_count += sum(
+                1
+                for block in body[span.start : span.end]
+                if block.get("kind") == "image" and block.get("url")
+            )
+
+        for passage in page.passages:
+            expected = [
+                str(block.get("text") or "")
+                for block in body[passage.range.start : passage.range.end]
+                if block.get("kind") == "paragraph"
+            ]
+            if len(passage.texts) != len(expected):
+                findings.append(
+                    Finding(
+                        "range.length-mismatch",
+                        {"page": page.number, "range": passage.range.as_dict()},
+                    )
+                )
+            for text in passage.texts:
+                if text not in expected and text:
+                    findings.append(
+                        Finding(
+                            "range.text-not-in-source", {"page": page.number, "text": text[:60]}
+                        )
+                    )
+
+        for url in page.pictures:
+            if url not in source_pictures:
+                findings.append(
+                    Finding("range.picture-not-in-source", {"page": page.number, "url": url})
+                )
+
+    duplicates = sorted({index for index in printed if printed.count(index) > 1})
+    if duplicates:
+        findings.append(Finding("body.duplicated", {"blocks": duplicates}))
+    missing = sorted(set(range(len(body))) - set(printed))
+    if missing:
+        findings.append(Finding("body.omitted", {"blocks": missing}))
+    if picture_count != len(source_pictures):
+        findings.append(
+            Finding(
+                "range.picture-count",
+                {"printed": picture_count, "in_source": len(source_pictures)},
+            )
+        )
+    return findings
