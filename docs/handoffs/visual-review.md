@@ -14,6 +14,20 @@ answers, and what happens to the answer.
 
 A subagent may say "this is ready for visual review". It may not say "this looks good".
 
+## Captures happen at gates, not per change
+
+A subagent does **not** capture screenshots as part of a fix. The proof of a fix is a test, a
+measured number, and the ledger. Images are made for **review gates only** — two per gate, not
+per page and not per pass:
+
+| gate | what to capture |
+|---|---|
+| the owner's visual pass | the opening and one representative continuation, each width |
+| a claimed visual change | before/after of the same page, same width |
+
+If a fix's claim needs an image this pass, the report says `Viewed: not viewed in this pass` and
+the visual question moves to the gate. Capture loops are the single biggest time sink we have had.
+
 ## Review images: WebP, small, and separate from the evidence
 
 Attaching a 1.6 MB PNG to a review is useless — the reader cannot open it. Two artefacts per
