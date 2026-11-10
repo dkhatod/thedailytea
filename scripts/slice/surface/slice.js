@@ -400,7 +400,14 @@ function pageView(page, total) {
   // than guessing a second spelling here.
   const folio = el("div", { class: "folio" },
     el("span", { class: "folio-page" }, `${page.folio?.label ?? ""} / ${page.folio?.of ?? ""}`));
-  if (page.jump_out) folio.append(el("span", { class: "jump out" }, page.jump_out));
+  // The cue names the page it sends the reader to, and states the block that continues there:
+  // a page can finish one story and carry another that goes on, so the destination is the
+  // continuing block's page and not the page's own piece (plan.py:_continues_on_next).
+  if (page.jump_out)
+    folio.append(
+      el("span", { class: "jump out", "data-jump-block": page.jump_out_block ?? null },
+        page.jump_out),
+    );
   folio.append(el("span", { class: "mld" }, "the daily tea"));
   section.append(folio);
   return section;

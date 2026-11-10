@@ -390,12 +390,16 @@ def _piece_around(
 ) -> tuple[bool, bool]:
     """(an earlier page printed the piece its head names, a later page prints it).
 
-    One fact, three users. The display head prints only where the piece begins - no earlier page
-    printed any of it. The two cues say where that piece came from and where it goes. Asking
-    "does the previous page's *head* name this piece" instead was false for a piece that opened
-    at the foot of a page whose head named the story before it: `long-read` A4 printed "The
-    OpenAI Saudi spy caper" as a display head under a running head that already said it, and
-    then dropped the reader into its middle with no "continued from".
+    One fact, two users. The display head prints only where the piece begins - no earlier page
+    printed any of it - and the incoming cue says where that piece came from. Asking "does the
+    previous page's *head* name this piece" instead was false for a piece that opened at the foot
+    of a page whose head named the story before it: `long-read` A4 printed "The OpenAI Saudi spy
+    caper" as a display head under a running head that already said it, and then dropped the
+    reader into its middle with no "continued from".
+
+    The *outgoing* cue is no longer this function's business: an out-cue belongs to any material
+    on the page that continues on the next one, not to the page's own piece
+    (`_continues_on_next`).
     """
     before = any(
         _prints_piece(row, page.segment, body) for row in contract.pages if row.number < page.number
@@ -404,6 +408,37 @@ def _piece_around(
         _prints_piece(row, page.segment, body) for row in contract.pages if row.number > page.number
     )
     return before, after
+
+
+def _continues_on_next(
+    page: Page, following: Page | None, body: Sequence[Mapping[str, Any]]
+) -> int | None:
+    """The block on the next page that continues material this page prints, or None.
+
+    Owner's Q19: a page prints an out-cue **when any material on it continues on the next page**,
+    naming that material's page. The old rule asked whether the page's *own* piece went on, so
+    `long-read` A4 page 6 — which ends story A and starts story B, continuing on page 7 — printed
+    only "continued from A5", and the reader had nothing telling them B went on. Two shapes
+    count, and both are read from blocks rather than from the page's name: a block printed on
+    both pages (a continued paragraph), or a substantive block of a piece this page also prints.
+    A divider or a plate is not the story (`_prints_piece`), so it never promises a page.
+    """
+    if following is None:
+        return None
+    pieces = {(piece.start, piece.end) for piece in page.identity}
+    shared = [piece for piece in following.identity if (piece.start, piece.end) in pieces]
+    if not shared:
+        return None
+    printed_twice = set(page.blocks) & set(following.blocks)
+    for block in following.blocks:
+        if block in printed_twice and is_substantive(body[block]):
+            return block
+    for block in following.blocks:
+        if is_substantive(body[block]) and any(
+            piece.start <= block < piece.end for piece in shared
+        ):
+            return block
+    return None
 
 
 def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
@@ -487,24 +522,27 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         row["remainder_use"] = _remainder_use_for_regions(story["regions"])
         pages.append(row)
 
-    # Orientation names the destination, and the destination is a *continuation of the named
-    # story*: a cue that points at a page carrying a different story is worse than no cue, and
-    # the last page of a piece prints none (Q9). So the cue is the piece's, not the position's.
-    # `long-read` A4 page 6 ended the first story and page 7 opened another; "Continued on 7"
-    # told the reader both things wrong, and p7's "continued from 6" greeted them at a new story.
+    # The incoming cue names where the page's own piece came from; the outgoing cue names the
+    # material that continues, and that is not always the page's own piece (Q19).
     content = [
         (row, page)
         for row, page in zip(pages, contract.pages, strict=True)
         if page.role in ("front", "reading")
     ]
-    for page, source_page in content:
-        same_before, same_after = _piece_around(contract, source_page, _source_body(contract))
+    for index, (page, source_page) in enumerate(content):
+        body = _source_body(contract)
+        same_before, _ = _piece_around(contract, source_page, body)
         page["jump_in"] = (
             None if not same_before else f"continued from {_page_label(shape, page['number'] - 1)}"
         )
+        # Read from the block that continues on the next page, not from the page's identity:
+        # `long-read` A4 page 6 ends story A and starts B, whose next page continues it.
+        following = content[index + 1][1] if index + 1 < len(content) else None
+        continuing = _continues_on_next(source_page, following, body)
         page["jump_out"] = (
-            None if not same_after else f"Continued on {_page_label(shape, page['number'] + 1)}"
+            None if continuing is None else f"Continued on {_page_label(shape, page['number'] + 1)}"
         )
+        page["jump_out_block"] = continuing
 
     return {
         "schema": 1,

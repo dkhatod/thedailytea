@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from app.composition.intent import Figure, build_intent, surface_plan
@@ -299,6 +300,13 @@ def drawn_page(page, *, cue_in="head", cue_in_top=10.0):
     """One page as the probe reports it: the cue's text, the region it prints in, and its box."""
     return {
         "id": f"page-{page['number']}",
+        # The blocks the page prints. The out-cue's target is a block, and it is checked against
+        # the blocks the *destination* page prints, so a drawn page has to state them.
+        "blocks": [
+            {"block": row["block"]}
+            for region in page.get("regions") or ()
+            for row in region["blocks"]["body"]
+        ],
         "jump": page.get("jump_out"),
         "jump_in": page.get("jump_in"),
         "folio": f"{page['folio']['label']} / {page['folio']['of']}",
@@ -314,6 +322,7 @@ def drawn_page(page, *, cue_in="head", cue_in_top=10.0):
                 "text": page.get("jump_out"),
                 "inside": "folio",
                 "box": {"top": 910.0, "bottom": 930.0},
+                "block": page.get("jump_out_block"),
             }
             if page.get("jump_out")
             else None,
@@ -574,3 +583,131 @@ def test_the_surface_draws_no_empty_announcement_box():
     assert "page.note" not in script, (
         "the one-sentence box is gone; the surface has no such element"
     )
+
+
+# 4c. The out-cue belongs to the material that continues (owner's Q19) --------------
+#
+# The old rule asked whether the page's *own* piece went on, so `long-read` A4 page 6 — which
+# ends story A and starts story B, continuing on page 7 — printed only "continued from A5". The
+# rule is now: a page prints an out-cue when any material on it continues on the next page, and
+# the cue's destination is resolved from the block that continues.
+
+def mixed_material(second_story_paragraphs: int):
+    def paragraph(text):
+        return {"kind": "paragraph", "text": text}
+
+    def heading(text):
+        return {"kind": "heading", "text": text}
+
+    body = [
+        paragraph("Paragraph 0 of the first story, long enough to be a sentence of the piece."),
+        paragraph("Paragraph 1, the tail of the first story."),
+        {"kind": "image", "url": "https://cdn.example/images/cube-divider.png"},
+        heading("Following"),
+        heading("The second story"),
+        *[
+            paragraph(f"Paragraph {n} of the second story, long enough to be a sentence.")
+            for n in range(second_story_paragraphs)
+        ],
+    ]
+    heights = {0: A4.capacity(1) - 120.0, 1: 60.0, 2: 60.0, 3: 40.0, 4: 40.0}
+    for block in range(5, 5 + second_story_paragraphs):
+        heights[block] = 150.0
+    material = {
+        "schema": 1,
+        "name": "mixed",
+        "blurb": "",
+        "sections": [],
+        "items": [
+            {
+                "id": "item-00",
+                "title": "A story",
+                "source": "The Harbour Gazette",
+                "byline": "A.",
+                "deck": "",
+                "kind": "article",
+                "url": "https://example.invalid/story",
+                "body": body,
+                "image": None,
+            }
+        ],
+    }
+    return build_intent(material, heights=heights, image_shapes={2: (600, 157)})
+
+
+def test_a_mixed_page_names_both_cues_and_the_one_that_goes_on():
+    """The first story ends and the second continues: an in-cue and an out-cue, both true."""
+    contract = mixed_material(6)
+    plan = surface_plan(contract)
+    page = plan["pages"][1]
+    identities = [piece for piece in contract.pages[1].identity]
+    assert len(identities) > 1, "the fixture page prints the tail of one story and the start of another"
+
+    assert page["jump_in"] == "continued from A1", "the story it finishes came from page 1"
+    assert page["jump_out"] == "Continued on A3", "the story it starts goes on to page 3"
+    assert page["jump_out_block"] == 8, (
+        "the destination is resolved from the block on page 3 that continues the second story"
+    )
+
+
+def test_a_mixed_page_whose_second_story_also_ends_prints_no_out_cue():
+    """Nothing on the page goes on, so nothing is promised."""
+    contract = mixed_material(1)
+    plan = surface_plan(contract)
+    page = plan["pages"][1]
+    assert len(contract.pages[1].identity) > 1, "still a mixed page"
+    assert page["jump_in"] == "continued from A1", "it finishes a story that came from page 1"
+    assert page["jump_out"] is None, "and both stories end here"
+
+
+def test_a_page_whose_only_continuing_material_is_its_own_story_prints_one_cue():
+    contract = mixed_material(6)
+    plan = surface_plan(contract)
+    for row in (plan["pages"][0], plan["pages"][2]):
+        assert row["jump_out"] or row["jump_in"], "each carries a cue"
+        assert not (row["jump_out"] and row["jump_in"]), (
+            "one story, one direction: a page never prints both cues for the same piece"
+        )
+    assert plan["pages"][0]["jump_out"] == "Continued on A2"
+    assert plan["pages"][2]["jump_in"] == "continued from A2"
+    assert plan["pages"][2]["jump_out"] is None, "the second story ends on the last content page"
+
+
+def test_the_out_cue_states_the_block_that_continues_and_the_check_reads_it():
+    """Q19 on the drawn page: the target is a block, and only the block can be checked.
+
+    The mixed page's cue could name the right page and still be about the wrong material — the
+    page it finishes or the story it starts. So the drawing states the block (`data-jump-block`)
+    and the check compares it with the plan's, then with the blocks the destination prints.
+    """
+    from app.composition.intent.report import cue_findings
+
+    contract = mixed_material(6)
+    plan = surface_plan(contract)
+    pages = [drawn_page(page) for page in plan["pages"]]
+
+    assert cue_findings(plan, {"pages": pages}) == [], (
+        "the cue states the block that continues, and that block prints on the page it names"
+    )
+    mixed = pages[1]
+    assert mixed["cues"]["out"]["block"] == 8, "the second story's next block, on page 3"
+
+    # The destination is resolved from the block: a cue drawn with another block's number is
+    # refused even though its wording and its page are right.
+    wrong = json.loads(json.dumps(pages))
+    wrong[1]["cues"]["out"]["block"] = 5
+    codes = [finding.code for finding in cue_findings(plan, {"pages": wrong})]
+    assert codes == ["page.cue-target-mismatch"], codes
+    assert cue_findings(plan, {"pages": wrong})[0].params["planned_block"] == 8
+
+    # A block that does not print on the page the cue names: the promise is false.
+    missing = json.loads(json.dumps(pages))
+    missing[2]["blocks"] = [row for row in missing[2]["blocks"] if row["block"] != 8]
+    codes = [finding.code for finding in cue_findings(plan, {"pages": missing})]
+    assert codes == ["page.cue-target-missing"], codes
+
+    # A drawing that states no block is not evidence either way, and says so.
+    silent = json.loads(json.dumps(pages))
+    silent[1]["cues"]["out"].pop("block")
+    codes = [finding.code for finding in cue_findings(plan, {"pages": silent})]
+    assert codes == ["page.cue-target-unstated"], codes

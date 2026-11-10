@@ -125,7 +125,15 @@ const probe = await send("Runtime.evaluate", {
             const node = page.querySelector(selector);
             if (!node) return null;
             const [where] = Object.entries(homes).find(([, region]) => region?.contains(node)) ?? [];
-            return { text: node.textContent.trim(), inside: where ?? 'other', box: box(node) };
+            return {
+              text: node.textContent.trim(),
+              inside: where ?? 'other',
+              box: box(node),
+              // The block the cue says continues there. A page can finish one story and carry
+              // another that goes on, so the out-cue's destination is resolved from a block, and
+              // this is that block as the drawing states it.
+              block: node.dataset.jumpBlock === undefined ? null : Number(node.dataset.jumpBlock),
+            };
           };
           return {
             in: cue('.jump.in', { head: headRegion, column: page.querySelector('.sheet') }),

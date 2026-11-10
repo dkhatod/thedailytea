@@ -394,6 +394,75 @@ def cue_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Find
             misplaced = _cue_misplaced(number, where, str(planned), drawn_page.get("cues") or {})
             if misplaced is not None:
                 findings.append(misplaced)
+    findings.extend(_cue_target_findings(plan, drawn))
+    return findings
+
+
+def _cue_target_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
+    """An out-cue's destination is a block that prints on the page it names (Q19).
+
+    The plan resolves the cue from the block that continues on the next page, and the drawing
+    states that block (`data-jump-block`). Comparing the two is what makes the cue's *target*
+    checkable rather than inferred from its wording: `long-read` A4 page 6 finishes one story and
+    starts another that goes on, and only the block says which of the two the cue is about. A
+    drawing that states no block is not evidence either way, and says so rather than passing.
+    """
+    findings: list[Finding] = []
+    pages = drawn.get("pages") or ()
+    for index, page in enumerate(plan.get("pages") or ()):
+        planned_block = page.get("jump_out_block")
+        if not page.get("jump_out") or planned_block is None or index >= len(pages):
+            continue
+        number = page.get("number") or index + 1
+        cue = (pages[index].get("cues") or {}).get("out") or {}
+        stated = cue.get("block")
+        if stated is None:
+            findings.append(
+                Finding(
+                    "page.cue-target-unstated",
+                    {
+                        "page": number,
+                        "cue": str(page.get("jump_out")),
+                        "block": int(planned_block),
+                        "why": "the drawn cue does not say which block continues, so its target "
+                        "cannot be checked against the block that prints on the next page",
+                    },
+                )
+            )
+            continue
+        if int(stated) != int(planned_block):
+            findings.append(
+                Finding(
+                    "page.cue-target-mismatch",
+                    {
+                        "page": number,
+                        "cue": str(page.get("jump_out")),
+                        "planned_block": int(planned_block),
+                        "drawn_block": int(stated),
+                    },
+                )
+            )
+            continue
+        if index + 1 >= len(pages):
+            continue
+        printed = {
+            row.get("block")
+            for row in pages[index + 1].get("blocks") or ()
+        }
+        if int(planned_block) not in printed:
+            findings.append(
+                Finding(
+                    "page.cue-target-missing",
+                    {
+                        "page": number,
+                        "cue": str(page.get("jump_out")),
+                        "block": int(planned_block),
+                        "destination": index + 2,
+                        "why": "the cue names a page that does not print the block it says "
+                        "continues there",
+                    },
+                )
+            )
     return findings
 
 
