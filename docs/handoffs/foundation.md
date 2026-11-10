@@ -7,6 +7,14 @@ it can begin. If you were handed this file and no decision ADR exists, stop and 
 `docs/paper-stance-build.md` (the six passes and the banker catalogue),
 `docs/workbench-reuse.md` (the do-not-copy list), and ADR-0071 + ADR-0072.
 
+
+> **Inline this in the brief.** A subagent may not load the repo's skills.
+> The protocol is [in this folder's README](README.md#the-ambition-protocol-inline-it-in-every-brief):
+> the four ambitious questions (Altitude, Depth, Range, the outside judge), three lines of
+> abstract thinking (abstraction, invariant, what would falsify it), a six-bullet plan, and
+> the blank-page method for anything visual. Browser: headless first; headful only when the
+> task needs it, with the reason in the report.
+
 ## Required opening of your Plan (do this before any code)
 
 Two skills are not optional here.

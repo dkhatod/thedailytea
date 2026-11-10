@@ -25,6 +25,56 @@ Two files describe the process rather than a task:
 T0 and T1 are independent and may run in parallel. T2 needs both. Nothing below T4 may
 start before T4 lands.
 
+## The ambition protocol (inline it in every brief)
+
+A subagent may not load the repo's skills, so a brief that says "read the be-ambitious
+skill" can silently produce nothing. **Put the method in the brief, and require the answers
+in the Plan.** Copy this block into every launch:
+
+```text
+Before you run anything, write these three blocks at the top of your Plan.
+
+1. The four ambitious questions, answered for THIS task, not in general:
+   - Altitude — the outcome beyond the task. Write the sentence you would want the next
+     agent to read after you are gone. Not "capture pages" but "a reference a future
+     reader can trust and measure against".
+   - Depth — what the best person in this field would do that nobody asked for. Name one
+     thing. Do it if it is cheap; if it is not, say why you left it.
+   - Range — which other field's METHOD applies (not its vocabulary). For evidence work:
+     archival science (provenance, chain of custody, frozen manifests). For a probe:
+     a capability walkthrough, not a demo.
+   - The outside judge — the test, measurement, capture or run that decides whether you
+     succeeded, and why you cannot grade it yourself.
+
+2. Abstract thinking, three lines:
+   - the abstraction you are working at;
+   - the invariant that abstraction implies;
+   - one observation that would falsify it.
+   Then map each deliverable to the abstraction in one clause. If a deliverable does not
+   fit, either the abstraction is too small or the deliverable does not belong.
+
+3. The plan: at most six bullets, each a command you will actually run.
+
+For visual work, also use the blank-page method: name the references, then write numbered
+beats with a TURN (something revealed, changed or reframed), not adjectives.
+```
+
+A Plan without these three blocks is returned, not reviewed.
+
+## Browser policy
+
+Use **headless Chrome** by default:
+- Playwright: `chromium.launch({ headless: true })`.
+- CLI: `"Google Chrome" --headless=new --disable-gpu --hide-scrollbars --screenshot=...`.
+
+Use a **headful** browser only when the task needs it: a real interaction the headless
+build cannot perform, a timing/animation observation, or a capture the owner must watch
+live. Say why in the report. The CDP endpoint on `127.0.0.1:9341` is a headful instance —
+treat it as the exception, not the default, and never leave a window you opened.
+
+Always record the viewport in the artifact (`innerWidth`, `innerHeight`, `devicePixelRatio`)
+so a capture cannot claim a width it did not have.
+
 ## The standing rules (also printed inside each handoff)
 
 1. **Read `AGENTS.md` first**, then the files the task names. `AGENTS.md` owns the
@@ -32,8 +82,9 @@ start before T4 lands.
 2. **Read `.agents/skills/be-ambitious/SKILL.md`** and work at that altitude: the outcome
    beyond the task, the standard of the best person in the field, an outside judge for
    every claim, and abstract thinking about what the code is actually expressing.
-3. **Visual work also reads `.agents/skills/blank-page/SKILL.md`**: references and numbered
-   beats with a turn, never adjectives.
+3. **Visual work also uses the blank-page method**: references and numbered beats with a
+   turn, never adjectives. Do not assume a subagent loads skills — inline the method in the
+   brief (see the protocol above).
 4. **Ask before you build** when the goal lacks an approach or two designs are plausible:
    up to three questions, each with a recommendation, then wait. Do not ask what the docs
    answer.

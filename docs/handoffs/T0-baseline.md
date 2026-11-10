@@ -4,6 +4,14 @@
 `docs/paper-north-star.md` (the "Experience" and "creative acceptance" sections). Read
 `.agents/skills/be-ambitious/SKILL.md` and answer its questions for this task in your Plan.
 
+
+> **Inline this in the brief.** A subagent may not load the repo's skills.
+> The protocol is [in this folder's README](README.md#the-ambition-protocol-inline-it-in-every-brief):
+> the four ambitious questions (Altitude, Depth, Range, the outside judge), three lines of
+> abstract thinking (abstraction, invariant, what would falsify it), a six-bullet plan, and
+> the blank-page method for anything visual. Browser: headless first; headful only when the
+> task needs it, with the reason in the report.
+
 ## Why this task exists
 
 Every argument about "what the composer cannot express" has so far been made from studies,

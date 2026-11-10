@@ -1,0 +1,48 @@
+# Brief template (copy this when launching an agent)
+
+Replace the bracketed parts. Everything here exists because a child starts cold and may not
+load the repo's skills.
+
+```text
+You are implementing [TASK ID + NAME] in /Users/dkat/Documents/cs/thedailytea.
+
+Read first: AGENTS.md, [handoff path], [the two or three docs that handoff names].
+
+## Required opening of your Plan (before you run anything)
+Answer in writing:
+1. The four ambitious questions for THIS task: Altitude (the outcome beyond the task, in the
+   sentence a future agent should read), Depth (what the best person in this field would do
+   that nobody asked — do it if cheap, else say why not), Range (which other field's METHOD
+   applies), and the outside judge that decides success.
+2. Abstract thinking in three lines: the abstraction, the invariant it implies, one
+   observation that would falsify it.
+3. A plan of at most six bullets, each a command.
+
+## Authority and boundaries
+- Instance: dev, dummy data. You may read the database (`DATABASE_URL` in .env; never print
+  or write it) and create/log in throwaway accounts. Never write a credential to a file.
+- Write only inside [allowed paths]. Do not edit production code, tests, or existing docs.
+- Browser: headless Chrome by default (Playwright `headless: true`, or
+  `chrome --headless=new`). Headful only if the task needs a real interaction or the owner is
+  watching; say why. Record the viewport in every capture.
+
+## The job
+[The task, in numbered steps, with the exact commands and paths that already exist so the
+child does not rebuild them.]
+
+## Rules
+- Reuse what exists. Do not build a new harness; if you must, keep it under ~40 lines and
+  say why.
+- Ask before guessing: up to three questions, each with a recommendation, only for genuine
+  forks. Do not ask what the repo answers.
+- A refusal or a missing artifact is a result: record it with its code/reason.
+- Prove with an outside judge: a test, a measurement, a capture with its viewport, a run.
+- Time box: [N] minutes. If not done, stop and report what is blocking.
+- Do not run `make verify-*` unless the task changes app code.
+
+## Report back
+1. [the artifact, verbatim where it is structured]
+2. [counts / hashes / paths]
+3. What it proves and what it cannot.
+4. Anything you refused or chose not to build, and why.
+```

@@ -3,6 +3,14 @@
 **Before you start:** read `AGENTS.md`, `docs/paper-north-star.md`,
 `docs/baseline-provenance.md`, `docs/workbench-reuse.md`, and T0 and T1's outputs.
 
+
+> **Inline this in the brief.** A subagent may not load the repo's skills.
+> The protocol is [in this folder's README](README.md#the-ambition-protocol-inline-it-in-every-brief):
+> the four ambitious questions (Altitude, Depth, Range, the outside judge), three lines of
+> abstract thinking (abstraction, invariant, what would falsify it), a six-bullet plan, and
+> the blank-page method for anything visual. Browser: headless first; headful only when the
+> task needs it, with the reason in the report.
+
 ## Required opening of your Plan (do this before any code)
 
 Two skills are not optional here.
