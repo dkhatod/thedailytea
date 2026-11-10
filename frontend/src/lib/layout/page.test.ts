@@ -170,6 +170,82 @@ describe('the pages the composer froze', () => {
 		expect(pages[0].sectionBandRows).toBe(2);
 	});
 
+	it('names the story the paper leads with, where the index line is drawn', () => {
+		// What leads is the composer's decision, read back through `roleOf`:
+		// the section is authored `lead`, so its opening item is the lead. The
+		// index line names it in the row it already owns, and the section
+		// entries after it are unchanged.
+		const pages = placedPages(
+			paper(
+				[
+					placed({ page: 'A1', row: 9 }, { title: 'The council votes tonight' }),
+					placed({ page: 'B1', row: 2 }, { sectionKey: 'books' })
+				],
+				{
+					layout: {
+						schema: 1,
+						name: 'The Daily',
+						sections: [
+							{ key: 'front', title: 'Front Page', span: 12, style: 'lead' },
+							{ key: 'books', title: 'Books', span: 12, style: 'story' }
+						]
+					}
+				}
+			)
+		);
+		// A story that ends where it starts has one page to name.
+		expect(pages[0].lead).toEqual({ from: 'A1', to: 'A1' });
+		expect(pages[0].inside).toEqual([
+			{ title: 'Front Page', letter: 'A1' },
+			{ title: 'Books', letter: 'B1' }
+		]);
+		// Only page 1 carries it: the later pages lead with no story.
+		expect(pages[1].lead).toBeUndefined();
+	});
+
+	it('names the last page a lead runs to', () => {
+		// A lead continues as the same block (ADR-0019), so the extent comes from
+		// the placements and not from a line count. This is the fact page 1
+		// cannot show: the reader sees A1 and no more.
+		const pages = placedPages(
+			paper(
+				[
+					placed({ page: 'A1', row: 9 }),
+					placed({ page: 'A2', row: 0 }, { position: 1 }),
+					placed({ page: 'A10', row: 0 }, { position: 2 }),
+					placed({ page: 'B1', row: 2, blockKey: 'main' }, { sectionKey: 'books' })
+				],
+				{
+					layout: {
+						schema: 1,
+						name: 'The Daily',
+						sections: [
+							{ key: 'front', title: 'Front Page', span: 12, style: 'lead' },
+							{ key: 'books', title: 'Books', span: 12, style: 'story' }
+						]
+					}
+				}
+			)
+		);
+		expect(pages[0].lead).toEqual({ from: 'A1', to: 'A10' });
+	});
+
+	it('names no lead when the first page holds none', () => {
+		// A paper of briefs, or an edition whose layout states no lead: the index
+		// line prints exactly what it printed before, so the token cannot invent
+		// a story the composer did not put forward.
+		const [first] = placedPages(
+			paper([placed({ page: 'A1', row: 6, colSpan: 4, blockKey: 'rail' })], {
+				layout: {
+					schema: 1,
+					name: 'The Daily',
+					sections: [{ key: 'front', title: 'Front Page', span: 12, style: 'list' }]
+				}
+			})
+		);
+		expect(first.lead).toBeUndefined();
+	});
+
 	it('names a section that begins mid-page, where it really begins', () => {
 		// Two sections can share a sheet (ADR-0018). The second one starts below
 		// the first, and the index still names the sheet it printed on.

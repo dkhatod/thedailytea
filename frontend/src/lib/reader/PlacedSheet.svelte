@@ -243,13 +243,24 @@
 			     letter is derived from the placement rows, so this line cannot
 			     disagree with the page it names (ADR-0047). -->
 			<p
-				class="inside-line font-label flex flex-wrap items-baseline gap-x-3 gap-y-0 border-y border-(--rule) py-0.5 tracking-[0.14em] uppercase"
+				class="inside-line font-label flex flex-wrap items-baseline gap-x-3 gap-y-0 overflow-hidden border-y border-(--rule) py-0.5 tracking-[0.14em] uppercase"
 				style="grid-row: {page.mastheadRows + 1} / span {page.insideRows}; grid-column: 1 / -1; font-size: {microPx}px;"
 			>
 				<span class="tracking-[0.28em] font-bold">Inside</span>
+				{#if page.lead}
+					<!-- What leads, and how far it runs, in the same row and voice as the
+					     index. Not the headline: that is the display type under this line,
+					     and a title long enough to name it wraps the row (production-t5c). -->
+					<span class="text-(--muted)">
+						<span class="tracking-[0.28em] font-bold text-(--ink)">Lead</span>
+						<span class="font-bold text-(--ink)">
+							{page.lead.from}{page.lead.to === page.lead.from ? '' : `–${page.lead.to}`}
+						</span>
+					</span>
+				{/if}
 				{#each page.inside as entry, index (entry.letter + entry.title)}
 					<span class="text-(--muted)">
-						{index > 0 ? '· ' : ''}{entry.title}
+						{index > 0 || page.lead ? '· ' : ''}{entry.title}
 						<span class="font-bold text-(--ink)">{entry.letter}</span>
 					</span>
 				{/each}
