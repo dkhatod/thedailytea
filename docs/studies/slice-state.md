@@ -26,7 +26,7 @@ Each line is a claim with a falsifier that fails without the code.
 | **a repeat prints** unless that occurrence carries divider evidence, and a kept repeat counts on the printed side | `picture.repeat-kept` records each kept occurrence (block, identity, first printed); `separator.repeat` suppresses only on a divider `alt`/`role` or a stated thin wide strip; counterexamples in `test_composition_dividers.py` |
 | there is one picture path, and one author for "which row prints" | the plate device is deleted; the row that draws carries the flag |
 
-**Counts:** 1612 backend+harness tests, 360 workbench, svelte-check 0/0; **22** `paragraph.continued`
+**Counts:** 1617 backend+harness tests, 360 workbench, svelte-check 0/0; **22** `paragraph.continued`
 findings in the eight current contracts (44 drawn halves — the earlier "23" was a report figure, not a
 counted one); 29 whole moves with reasons.
 
