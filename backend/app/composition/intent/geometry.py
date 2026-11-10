@@ -219,17 +219,21 @@ A4: Final[PageBox] = PageBox(
     line_h=1.5,
     para_gap=14,
     # Chrome only: what the page prints around its blocks, which the source's own words decide
-    # (kicker + head + deck + byline on a front; kicker + head on a continuation) plus the
-    # orientation cues the plan states (jump_in and jump_out). The plate and the notes are
-    # blocks and are counted in the page's measured use, so reserving for them here
-    # double-counts. Measured on the rendered pages at 1440 on 2026-11-10, with both cues
-    # printing (before the cue fix no page printed one, so the reserve below 51.5 was measured
-    # on pages that were missing a line): front 303.4 (image-heavy, whose head takes three lines),
-    # continuation 139.5 (two cues). This is an authored number, not a fed-back one:
-    # `report.furniture_findings` compares the render with it and fails when they disagree, and a
-    # human changes the constant and records the date.
+    # (kicker + head + deck + byline on a front; kicker + head on a continuation). The plate and
+    # the notes are blocks and are counted in the page's measured use, so reserving for them
+    # here double-counts.
+    #
+    # The orientation cues are **not** in this number: they print in the running head and the
+    # folio, inside `header_h` and `folio_h`, so they cost the story no height. Two dates, both
+    # real, because a reader's page is the witness and a constant must show where it came from:
+    # 2026-11-10 (first value) measured with both cues printed at the top and foot of the story
+    # flow - front 303.4, continuation 139.5, of which 88.0px was the two cues (44.0 each);
+    # 2026-11-10 (second value) after the cues moved into the folio and the running head:
+    # continuation 139.5 -> 51.5, the same 51.5 the first measurement started from. A human
+    # changes this constant and records both numbers; the render compares itself with it and
+    # fails when the page prints **taller** than the box, which a short reserve means.
     furniture_front=303.4,
-    furniture_reading=139.5,
+    furniture_reading=51.5,
     # Calibrated from the rendered page: the first paginated render was 32px over the box
     # on both formats, which is the folio plus its rule plus the running head's descenders.
     folio_h=73.5,
@@ -253,12 +257,14 @@ PHONE: Final[PageBox] = PageBox(
     line_h=1.5,
     para_gap=13,
     # Chrome only, measured on the rendered phone pages at 390 on 2026-11-10, with both
-    # orientation cues printing: front 232.7, continuation 152.5. The 23.1px that used to make
-    # every phone page over its box was the page head wrapping to three lines (75px against the
-    # 44px the box assumed), not the text; that is fixed in the stylesheet, so this reserve is
-    # the source's words and the two cues alone.
-    furniture_front=232.7,
-    furniture_reading=152.5,
+    # orientation cues printing (front 232.7, continuation 152.5), and again on the same day
+    # with the cues moved into the folio and the running head: front 232.7 -> 221.4,
+    # continuation 152.5 -> 64.6, which is where the first measurement started. The 23.1px that
+    # used to make every phone page over its box was the page head wrapping to three lines
+    # (75px against the 44px the box assumed), not the text; that is fixed in the stylesheet, so
+    # this reserve is the source's own words alone.
+    furniture_front=221.4,
+    furniture_reading=64.6,
     folio_h=75.9,
 )
 

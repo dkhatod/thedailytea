@@ -104,10 +104,10 @@ function story(region, page) {
   const item = region.blocks ?? {};
   const wrap = el("div", { class: `region ${region.role}` });
   wrap.style.setProperty("--span", region.span);
-  // The page's own cues are drawn inside the story's flow, not above and below the sheet: the
-  // sheet is the box the paginator fills, so a cue outside it is height nobody reserved. The
-  // plan states each cue once, on the page; this draws that field where the reader meets it.
-  if (page?.jump_in) wrap.append(el("p", { class: "jump in" }, page.jump_in));
+  // The page's own cues are furniture, not story: they print in the running head and the folio,
+  // where they cost the page no body height at all. Drawing them inside the story's flow spent
+  // 88px of every reading page (3.3 lines at 18/27px) on two lines that belong to the sheet's
+  // margins. The plan states each cue once, on the page; the head and the folio draw it.
   // Orientation: the story's running title leads, the section is subordinate. A repeated
   // word ("READING") tells the reader nothing they can use at the top of a page.
   // Material that is not the lead's text says what it is, in the kicker: closing matter is
@@ -146,9 +146,8 @@ function story(region, page) {
         return [openerView(row.section_opener, row), node];
       })),
   );
-  // Where the story goes next, after the last block of the page: the cue is the page's, and it
-  // prints at the foot of the reading flow where a reader looks for it.
-  if (page?.jump_out) wrap.append(el("p", { class: "jump out" }, page.jump_out));
+  // Where the story goes next, after the last block of the page: the folio carries it, at the
+  // foot of the sheet, where a reader looks for it. Nothing is appended to the flow.
 
   return wrap;
 }
@@ -242,10 +241,14 @@ function pageView(page, total) {
     }
   }
   section.append(sheet);
-  section.append(el("div", { class: "folio" },
-    el("span", {}, page.section || ""),
-    el("span", { class: "mld" }, "the daily tea"),
-    el("span", {}, `${page.number} / ${total}`)));
+  // The out-cue prints in the folio: the last line of the sheet is where a reader looks for
+  // "where does this go on", and the folio already names the page. The paper's own label
+  // ellipsizes before the cue does, so the destination is never the part that is cut.
+  const folio = el("div", { class: "folio" }, el("span", {}, `${page.number} / ${total}`));
+  if (page.jump_in) folio.append(el("span", { class: "jump in" }, page.jump_in));
+  if (page.jump_out) folio.append(el("span", { class: "jump out" }, page.jump_out));
+  folio.append(el("span", { class: "mld" }, "the daily tea"));
+  section.append(folio);
   return section;
 }
 

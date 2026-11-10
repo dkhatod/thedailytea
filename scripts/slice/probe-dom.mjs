@@ -197,7 +197,10 @@ const probe = await send("Runtime.evaluate", {
             return node.getBoundingClientRect().height
               + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
           };
-          return Math.round([...page.querySelectorAll('.kicker, h2.head, .deck, .byline, .jump')]
+          // Scoped to .sheet: the text-dependent furniture is what prints on top of the body
+          // box. A cue drawn in the running head or the folio lives in header_h / folio_h,
+          // which the page box already carries, so counting it here would reserve for it twice.
+          return Math.round([...page.querySelectorAll('.sheet .kicker, .sheet h2.head, .sheet .deck, .sheet .byline, .sheet .jump')]
             .reduce((sum, node) => sum + cost(node), 0) * 10) / 10;
         })(),
         bodyFontPx: page.querySelector('.body p') ? parseFloat(getComputedStyle(page.querySelector('.body p')).fontSize) : null,

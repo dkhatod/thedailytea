@@ -1,7 +1,7 @@
 # S1 pagination numbers (generated)
 
 Written by `scripts/slice/manifest.py` from the recorded artifacts. Do not edit by hand.
-Surface revision: `6d74951a479302a0`.
+Surface revision: `92b4fedc4036c3e3`.
 
 A DOM snapshot whose plan hash or surface hash does not match is **stale** and is not
 used for a number. Stale records are listed at the end.
@@ -11,13 +11,13 @@ used for a number. Stale records are listed at the end.
 | snapshot | shape | width | status | pages | fit | max height | box | over (page: px) |
 |---|---|---|---|---|---|---|---|---|
 | synthetic | a4 | 1440 | current | 5 | 5 | 1122.5 | 1122.52 | — |
-| synthetic | phone | 390 | current | 6 | 6 | 844 | 844.0 | — |
-| long-read | a4 | 1440 | current | 12 | 12 | 1122.5 | 1122.52 | — |
-| long-read | phone | 390 | current | 19 | 19 | 844 | 844.0 | — |
+| synthetic | phone | 390 | current | 5 | 5 | 844 | 844.0 | — |
+| long-read | a4 | 1440 | current | 11 | 11 | 1122.5 | 1122.52 | — |
+| long-read | phone | 390 | current | 16 | 16 | 844 | 844.0 | — |
 | sparse | a4 | 1440 | current | 1 | 1 | 1122.5 | 1122.52 | — |
 | sparse | phone | 390 | current | 1 | 1 | 844 | 844.0 | — |
-| image-heavy | a4 | 1440 | current | 16 | 16 | 1122.5 | 1122.52 | — |
-| image-heavy | phone | 390 | current | 30 | 30 | 844 | 844.0 | — |
+| image-heavy | a4 | 1440 | current | 14 | 14 | 1122.5 | 1122.52 | — |
+| image-heavy | phone | 390 | current | 25 | 25 | 844 | 844.0 | — |
 
 ## Balance: column vs content box
 
@@ -31,7 +31,6 @@ used for a number. Stale records are listed at the end.
 | synthetic | phone | 2 | 358 | 358 | 0.0 | **unused** |
 | synthetic | phone | 3 | 358 | 358 | 0.0 | **unused** |
 | synthetic | phone | 4 | 358 | 358 | 0.0 | **unused** |
-| synthetic | phone | 5 | 358 | 358 | 0.0 | **unused** |
 | long-read | a4 | 1 | 657.6 | 657.64 | 0.0 | **unused** |
 | long-read | a4 | 2 | 657.6 | 657.64 | 0.0 | margin-column |
 | long-read | a4 | 3 | 657.6 | 657.64 | 0.0 | margin-column |
@@ -42,12 +41,11 @@ used for a number. Stale records are listed at the end.
 | long-read | a4 | 8 | 657.6 | 657.64 | 0.0 | **unused** |
 | long-read | a4 | 9 | 657.6 | 657.64 | 0.0 | **unused** |
 | long-read | a4 | 10 | 657.6 | 657.64 | 0.0 | **unused** |
-| long-read | a4 | 11 | 657.6 | 657.64 | 0.0 | **unused** |
 | long-read | phone | 1 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 2 | 358 | 358 | 0.0 | margin-column |
 | long-read | phone | 3 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 4 | 358 | 358 | 0.0 | **unused** |
-| long-read | phone | 5 | 358 | 358 | 0.0 | margin-column |
+| long-read | phone | 5 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 6 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 7 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 8 | 358 | 358 | 0.0 | **unused** |
@@ -58,9 +56,6 @@ used for a number. Stale records are listed at the end.
 | long-read | phone | 13 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 14 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 15 | 358 | 358 | 0.0 | **unused** |
-| long-read | phone | 16 | 358 | 358 | 0.0 | **unused** |
-| long-read | phone | 17 | 358 | 358 | 0.0 | **unused** |
-| long-read | phone | 18 | 358 | 358 | 0.0 | **unused** |
 | sparse | a4 | 1 | 657.6 | 657.64 | 0.0 | margin-column |
 | sparse | phone | 1 | 358 | 358 | 0.0 | margin-column |
 | image-heavy | a4 | 1 | 657.6 | 657.64 | 0.0 | **unused** |
@@ -76,10 +71,8 @@ used for a number. Stale records are listed at the end.
 | image-heavy | a4 | 11 | 657.6 | 657.64 | 0.0 | **unused** |
 | image-heavy | a4 | 12 | 657.6 | 657.64 | 0.0 | **unused** |
 | image-heavy | a4 | 13 | 657.6 | 657.64 | 0.0 | **unused** |
-| image-heavy | a4 | 14 | 657.6 | 657.64 | 0.0 | **unused** |
-| image-heavy | a4 | 15 | 657.6 | 657.64 | 0.0 | **unused** |
-| image-heavy | phone | 1 | 358 | 358 | 0.0 | margin-column |
-| image-heavy | phone | 2 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 1 | 358 | 358 | 0.0 | **unused** |
+| image-heavy | phone | 2 | 358 | 358 | 0.0 | margin-column |
 | image-heavy | phone | 3 | 358 | 358 | 0.0 | **unused** |
 | image-heavy | phone | 4 | 358 | 358 | 0.0 | **unused** |
 | image-heavy | phone | 5 | 358 | 358 | 0.0 | **unused** |
@@ -102,11 +95,6 @@ used for a number. Stale records are listed at the end.
 | image-heavy | phone | 22 | 358 | 358 | 0.0 | **unused** |
 | image-heavy | phone | 23 | 358 | 358 | 0.0 | **unused** |
 | image-heavy | phone | 24 | 358 | 358 | 0.0 | **unused** |
-| image-heavy | phone | 25 | 358 | 358 | 0.0 | **unused** |
-| image-heavy | phone | 26 | 358 | 358 | 0.0 | **unused** |
-| image-heavy | phone | 27 | 358 | 358 | 0.0 | **unused** |
-| image-heavy | phone | 28 | 358 | 358 | 0.0 | **unused** |
-| image-heavy | phone | 29 | 358 | 358 | 0.0 | **unused** |
 
 Pages with an unused remainder: **0**.
 
@@ -117,7 +105,7 @@ Pages with an unused remainder: **0**.
 | synthetic | 0 | 0 | 0 | block 0: 148 chars |
 | long-read | 1 | 1 | 1 | block 2: 92 chars |
 | sparse | 0 | 0 | 0 | block 0: 28 chars |
-| image-heavy | 1 | 0 | 0 | block 2: 92 chars |
+| image-heavy | 1 | 1 | 1 | block 2: 92 chars |
 
 ## Captures: shown, refused, not asked for
 
@@ -128,13 +116,13 @@ loop step.
 | snapshot | shape | width | captured | refused | not captured |
 |---|---|---|---|---|---|
 | synthetic | a4 | 1440 | 0 | 0 | 5 |
-| synthetic | phone | 390 | 0 | 0 | 6 |
-| long-read | a4 | 1440 | 0 | 0 | 12 |
-| long-read | phone | 390 | 0 | 0 | 19 |
+| synthetic | phone | 390 | 0 | 0 | 5 |
+| long-read | a4 | 1440 | 0 | 4 | 7 |
+| long-read | phone | 390 | 0 | 1 | 15 |
 | sparse | a4 | 1440 | 0 | 0 | 1 |
 | sparse | phone | 390 | 0 | 0 | 1 |
-| image-heavy | a4 | 1440 | 0 | 0 | 16 |
-| image-heavy | phone | 390 | 0 | 0 | 30 |
+| image-heavy | a4 | 1440 | 0 | 0 | 14 |
+| image-heavy | phone | 390 | 0 | 0 | 25 |
 
 ## Stale or missing
 

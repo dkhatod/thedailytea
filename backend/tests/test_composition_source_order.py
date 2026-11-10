@@ -77,7 +77,7 @@ def test_a_deferred_divider_takes_the_page_break_with_it():
     capacity = A4.capacity(2)
     items = [
         Item(0, "paragraph", A4.capacity(1), lines=24, text="A front page, exactly full."),
-        Item(20, "paragraph", 400.0, lines=15, text="The first story's tail begins here."),
+        Item(20, "paragraph", capacity - 340.0, lines=15, text="The first story's tail begins."),
         Item(23, "paragraph", 190.0, lines=7, text="The last paragraph of the first story."),
         Item(
             24,
@@ -89,7 +89,7 @@ def test_a_deferred_divider_takes_the_page_break_with_it():
         Item(34, "heading", 40.0, lines=1, text="Following", keep_with_next=True),
         Item(35, "heading", 40.0, lines=1, text="The OpenAI Saudi spy caper"),
     ]
-    assert capacity - 400.0 - 190.0 < divider_px(), "the divider really does not fit"
+    assert capacity - (capacity - 340.0) - 190.0 < divider_px(), "the divider really does not fit"
     fit = paginate(items, A4)
 
     drawn = [block for page in fit.pages for block in page.blocks]
@@ -106,9 +106,10 @@ def test_a_deferred_divider_takes_the_page_break_with_it():
 
 def test_the_room_a_deferred_picture_did_not_use_is_not_spent_behind_it():
     """The page that gives up a picture ends at the gap; it does not fill behind it."""
+    capacity = A4.capacity(2)
     items = [
         Item(0, "paragraph", A4.capacity(1), lines=24, text="A front page, exactly full."),
-        Item(20, "paragraph", 400.0, lines=15, text="The first story's tail begins here."),
+        Item(20, "paragraph", capacity - 340.0, lines=15, text="The first story's tail begins."),
         Item(23, "paragraph", 190.0, lines=7, text="The last paragraph of the first story."),
         Item(24, "image", divider_px(), picture_px=divider_px(), aspect=600 / 157),
         Item(34, "paragraph", 60.0, lines=2, text="A short paragraph, which would have fit."),
@@ -123,7 +124,7 @@ def test_the_room_a_deferred_picture_did_not_use_is_not_spent_behind_it():
 
 
 def deferring_body():
-    """Two paragraphs on a page that has 151px left, then a 172px divider: it defers."""
+    """Two paragraphs that leave the page less than 172px, then a 172px divider: it defers."""
     return [
         paragraph("A front page, exactly full."),
         paragraph("The first story's tail begins here."),
@@ -134,7 +135,7 @@ def deferring_body():
     ]
 
 
-HEIGHTS = {0: A4.capacity(1), 1: 400.0, 2: 190.0, 4: 60.0, 5: 60.0}
+HEIGHTS = {0: A4.capacity(1), 1: A4.capacity(2) - 340.0, 2: 190.0, 4: 60.0, 5: 60.0}
 
 
 def contract_with_a_deferred_divider():
@@ -184,7 +185,11 @@ def test_the_ledger_names_a_page_whose_picture_is_drawn_behind_the_next_paragrap
 def test_the_ledger_names_the_same_jump_in_the_drawn_document():
     """Class 3: the check reads the printed rows, not the plan that asked for them."""
     _, ledger, plan = contract_with_a_deferred_divider()
-    drawn = {"pages": [{"id": page["number"], "blocks": rows_of(page)} for page in plan["pages"]]}
+    drawn = {
+        "pages": [
+            {"id": f"page-{page['number']}", "blocks": rows_of(page)} for page in plan["pages"]
+        ]
+    }
     assert [f for f in reconcile(ledger, drawn=drawn) if "order-across-pages" in f.code] == []
 
     drawn["pages"][1]["blocks"].extend(drawn["pages"][2]["blocks"][1:])
