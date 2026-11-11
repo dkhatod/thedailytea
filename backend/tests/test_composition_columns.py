@@ -9,9 +9,9 @@ The four numbers that matter, at A4's 657.64px content and a 15px body (7.5px pe
 
 | columns | column width | characters | rule for that count |
 |---|---|---|---|
-| 1 | 465.0 (the measure, capped) | 62.0 | 52-62 |
-| 2 | 316.82 | 42.2 | 30-45 -> legal |
-| 3 | 203.21 | 27.1 | 30-45 -> refused, by name |
+| 1 | 439.89 (the measure, capped) | 62.0 | 52-62 |
+| 2 | 316.82 | 44.7 | 30-45 -> legal |
+| 3 | 203.21 | 28.6 | 30-45 -> refused, by name |
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def test_a_stance_asking_for_two_to_four_columns_gets_two_on_a4() -> None:
     assert picked.columns == 2
     assert picked.column_w == 316.82
     assert picked.gutter == 24.0
-    assert picked.characters == 42.2
+    assert picked.characters == 44.7
     assert picked.rule == (26, 45), "the stance's own band, not a second copy"
     # The evidence, in the stance-choice shape: every count the stance offered, and its score.
     assert [row["columns"] for row in picked.tried] == [2]
@@ -67,7 +67,7 @@ def test_the_widest_legal_count_wins_and_the_rest_are_not_tried() -> None:
 
 # --- 2. Three columns clears the stance's floor, and states the number it clears ----------------
 def test_three_columns_clears_the_stance_floor_with_its_own_number() -> None:
-    """3 x 203.2px is 27.1 characters, and broadside states 26-45, so three columns prints.
+    """3 x 203.2px is 28.6 characters, and broadside states 26-45, so three columns prints.
 
     It used to be refused: the shipped band was 30-45, and no A4 page clears 30 in three columns at
     any gutter (657.64/3 = 219.2px = 29.2 characters with **no** gutter at all). `signal` carried
@@ -78,7 +78,7 @@ def test_three_columns_clears_the_stance_floor_with_its_own_number() -> None:
     picked = grid(replace(BROADSIDE.measure, columns=(3,)))
     assert picked.columns == 3
     assert picked.column_w == 203.21
-    assert picked.characters == 27.1
+    assert picked.characters == 28.6
     assert picked.rule == (26, 45)
 
 
@@ -92,7 +92,7 @@ def test_three_columns_is_still_refused_by_a_band_that_does_not_reach_it() -> No
     params = reason["params"]
     assert isinstance(params, dict)
     assert params["columns"] == 3
-    assert params["characters"] == 27.1
+    assert params["characters"] == 28.6
     assert params["floor"] == 30
     assert params["column_w"] == 203.21
     # The whole table travels with the refusal: a reader can see which counts would have worked.
@@ -104,7 +104,7 @@ def test_four_columns_is_refused_too_and_with_a_smaller_number() -> None:
         grid(replace(BROADSIDE.measure, columns=(4,)))
     params = refused.value.reason["params"]
     assert isinstance(params, dict)
-    assert (params["columns"], params["characters"]) == (4, 19.5)
+    assert (params["columns"], params["characters"]) == (4, 20.6)
 
 
 # --- 3. A one-column body is still the 52-62 measure, capped -------------------------------
@@ -114,7 +114,7 @@ def test_a_one_column_body_is_the_reading_measure_not_the_whole_box() -> None:
     picked = grid(replace(BROADSIDE.measure, columns=(1,)))
     # 657.64px at 15px is 87.7 characters: the single-column rule caps the line at 62, at 465px.
     assert picked.columns == 1
-    assert picked.column_w == 465.0
+    assert picked.column_w == 439.89
     assert picked.characters == 62.0
     assert picked.rule == (52, 62)
     assert picked.gutter == 0.0, "one column has no gutter to sit in"
@@ -138,7 +138,7 @@ def test_field_notes_takes_its_first_count_and_never_needs_two() -> None:
     """
     picked = grid(FIELD_NOTES.measure)
     assert picked.columns == 1
-    assert picked.column_w == 465.0
+    assert picked.column_w == 439.89
     assert picked.characters == 62.0
     assert [row["columns"] for row in picked.tried] == [1]
 
@@ -211,14 +211,14 @@ def test_the_plan_states_the_reading_grid_and_each_page_states_its_own() -> None
     assert grid_row["columns"] == 2, "the stance's count is the count the paper is set in"
     assert grid_row["column_w"] == 316.82
     assert grid_row["gutter"] == 24.0
-    assert grid_row["characters"] == 42.2
+    assert grid_row["characters"] == 44.7
     assert "would_be" not in grid_row and "pending" not in grid_row, "the gate is retired"
 
     # Every content page answers for itself, and the front is never two columns.
     pages = [row for row in plan["pages"] if row.get("grid")]
     assert pages, "every page states its grid"
     assert pages[0]["grid"]["columns"] == 1, "the front is one column"
-    assert pages[0]["grid"]["measure_w"] == 465.0, "and it is the stance's measure"
+    assert pages[0]["grid"]["measure_w"] == 439.89, "and it is the stance's measure"
     reading = [row for row in pages if row["role"] == "reading"]
     assert any(row["grid"]["columns"] == 2 for row in reading), "the inside takes two columns"
 
@@ -256,7 +256,7 @@ def test_the_shipped_stance_files_are_still_one_home_for_the_rule() -> None:
     """A stance's multi-column band is the paper's, or states its own and why (TASK-DK0344).
 
     Two stances state 26-45, and they are named here rather than read loosely: three columns of
-    A4's 657.6px box are 203.2px, which is 27.1 characters at the drawn 15px body, and 30 would need
+    A4's 657.6px box are 203.2px, which is 28.6 characters at the drawn 15px body, and 30 would need
     3x225 + 2x24 = 723px. `signal` states it because three columns are its grid; `broadside` states
     it because the direction asks for the newspaper's three columns on the pages that open a
     piece's breadth, and no A4 page clears 30 in three at any gutter (`questions.md` Q8).

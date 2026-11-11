@@ -1,8 +1,8 @@
 """One body type: the page box states the size and leading the page draws (TASK-DK0326).
 
-The defect: the plan's page box stated an 18px body at 1.5 (a 27px line) and counted 35.2
+The defect: the plan's page box stated an 18px body at 1.5 (a 27px line) and counted 37.2
 characters in a 316.82px column, while every drawn paragraph was 15px at 1.5 (a 22.5px line)
-holding 42.2. Because the two numbers the estimate multiplies both inherited it, every block was
+holding 44.7. Because the two numbers the estimate multiplies both inherited it, every block was
 charged `18/15 = 1.2` times its lines twice over: a 655-character paragraph cost 19 lines and
 513px where the page drew 15 lines and 337.5px, 1.52x.
 
@@ -16,7 +16,7 @@ The falsifiers, and each is a test below:
 2. **The characters follow from it, once.** A column's characters (`furniture.page_grid`), the
    block estimator's (`pagination.drawn_chars`) and the box's own measure (`chars_per_line`) are
    one formula (`stance.measure.chars_in`), called by `furniture.page_grid` and inherited by
-   `pagination.drawn_chars`. 42.2 in a drawn A4 column, not 35.2 anywhere.
+   `pagination.drawn_chars`. 44.7 in a drawn A4 column, not 37.2 anywhere.
 3. **The plan states it.** A real edition's `geometry` says 15 / 1.5 / 22.5 on both shapes, and
    every page's grid counts its characters at that size.
 
@@ -40,7 +40,7 @@ from app.composition.intent import build_intent, furniture, surface_plan
 from app.composition.intent.geometry import A4, PHONE, PageBox, box
 from app.composition.intent.pagination import drawn_chars, estimate_height
 from app.composition.intent.voice import plan_shapes
-from app.composition.stance.measure import chars_in
+from app.composition.stance.measure import chars_in, CHARS_PER_EM
 from app.composition.stance.stance_file import STANCE_DIR, load_stance
 
 FREEZE = Path(__file__).resolve().parents[2] / "harness-local" / "freeze"
@@ -56,7 +56,7 @@ DRAWN_LINE_PX = 22.5
 DRAWN_PARA_GAP = 11.7
 
 #: A drawn A4 reading column: 316.82px at 7.5px a character.
-DRAWN_COLUMN_CHARS = 42.2
+DRAWN_COLUMN_CHARS = 44.7
 #: The A4 content box's whole measure at the drawn size. Not a measure a stance draws: it is what
 #: a box with no stance states.
 A4_BOX_CHARS = 87
@@ -138,14 +138,14 @@ def test_a_stance_cannot_move_the_body_the_box_states() -> None:
 
 
 def test_the_column_characters_have_one_author() -> None:
-    """42.2 characters in a drawn 316.82px A4 column, from the box's own count.
+    """44.7 characters in a drawn 316.82px A4 column, from the box's own count.
 
-    `drawn_chars` used to divide the width again at the box's 18px and report 35.2, which is the
-    number the defect was: one line was counted as 35.2 characters while the page wrapped 42.2.
+    `drawn_chars` used to divide the width again at the box's 18px and report 37.2, which is the
+    number the defect was: one line was counted as 37.2 characters while the page wrapped 44.7.
     The two-column box is the one a stance's reading page is set in (`placement.grid_of`); a box
     with no stance reads wide, at the content box's whole measure.
     """
-    dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0)
+    dense = replace(A4, columns=2, gutter=24.0, measure_w=439.89)
     reading = furniture.page_grid(dense, furniture.READING, 2)
     assert round(reading.column_w, 2) == 316.82
     assert round(reading.characters, 1) == DRAWN_COLUMN_CHARS
@@ -154,24 +154,25 @@ def test_the_column_characters_have_one_author() -> None:
     assert drawn_chars(A4) == chars_in(A4.text_w, A4.font_px), (
         "a box with no stance reads at its whole measure, which is what such a page draws"
     )
-    assert round(drawn_chars(PHONE), 1) == 47.7
+    assert round(drawn_chars(PHONE), 1) == 50.5
     phone = furniture.page_grid(PHONE, furniture.READING, 2)
     assert phone.columns == 1, "a phone is one column by definition"
-    assert round(phone.characters, 1) == round(PHONE.text_w / (DRAWN_FONT_PX * 0.5), 1)
+    assert round(phone.characters, 1) == round(PHONE.text_w / (DRAWN_FONT_PX * CHARS_PER_EM), 1)
 
 
 def test_a_full_paragraph_is_charged_the_lines_the_page_draws() -> None:
     """655 characters: 16 lines of 22.5px and a gap, against the 15 lines the page drew.
 
     The plan used to charge 19 lines of 27px (513px) for this block; the page drew 15 lines and
-    337.5px. Both halves of that ratio are now the drawn ones, and the block costs 371.7px.
+    337.5px. Both halves of that ratio are now the drawn ones, and the block costs 349.2px: fifteen lines, not sixteen,
+once the half-em guess became the measured 0.473 (`stance.measure.CHARS_PER_EM`).
     """
-    dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0)
+    dense = replace(A4, columns=2, gutter=24.0, measure_w=439.89)
     text = "x" * 655
     planned = estimate_height("paragraph", text, dense)
     drawn = 15 * DRAWN_LINE_PX
     assert planned == math.ceil(655 / drawn_chars(dense)) * DRAWN_LINE_PX + DRAWN_PARA_GAP
-    assert planned == 16 * DRAWN_LINE_PX + DRAWN_PARA_GAP == 371.7
+    assert planned == 15 * DRAWN_LINE_PX + DRAWN_PARA_GAP == 349.2
     assert abs(planned - drawn) <= DRAWN_LINE_PX + DRAWN_PARA_GAP, (
         f"planned {planned:.1f}px against a drawn {drawn:.1f}px: more than one line apart"
     )
@@ -197,7 +198,7 @@ def test_the_plan_states_the_body_it_was_measured_at(shape: str) -> None:
         if grid is None:
             continue
         assert grid["characters"] == pytest.approx(
-            grid["column_w"] / (DRAWN_FONT_PX * 0.5), abs=0.1
+            grid["column_w"] / (DRAWN_FONT_PX * CHARS_PER_EM), abs=0.1
         ), f"page {page['number']}: {grid}"
 
 
@@ -210,12 +211,12 @@ def test_the_old_pair_is_refused() -> None:
     This is the check on the check: without it, a test that nobody has seen fail is a claim about
     arithmetic rather than evidence that the arithmetic is observed.
     """
-    stale = replace(A4, columns=2, gutter=24.0, measure_w=465.0, font_px=18, line_h=1.5)
+    stale = replace(A4, columns=2, gutter=24.0, measure_w=439.89, font_px=18, line_h=1.5)
     assert stale.line_px == 27.0, "the pair this file exists because of"
     wrong = audit(stale)
     assert wrong, "an 18px box passed the audit: the audit is not looking"
     assert any("18" in row for row in wrong), wrong
     assert any("27" in row for row in wrong), wrong
-    # And the number that followed it: 35.2 characters in the A4 column.
-    assert round(chars_in(316.82, stale.font_px), 1) == 35.2
-    assert round(drawn_chars(stale), 1) == 35.2, "one count, so the estimator inherits it"
+    # And the number that followed it: 37.2 characters in the A4 column.
+    assert round(chars_in(316.82, stale.font_px), 1) == 37.2
+    assert round(drawn_chars(stale), 1) == 37.2, "one count, so the estimator inherits it"

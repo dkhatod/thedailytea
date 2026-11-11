@@ -33,7 +33,22 @@ GUTTER_PX: Final = 24.0
 
 #: Characters per em, as `intent/geometry.py` already estimates a column's line, and as the slice
 #: surface's token reader does. One approximation, three readers, so they cannot disagree by 1ch.
-CHARS_PER_EM: Final = 0.5
+#:
+#: **0.473 is measured, not chosen.** The hand-composed target prints its three-column body at
+#: 232.7px and 32.8 characters a line (`harness-local/arch-bench/target/measured.json`, read from the
+#: rendered page by `measure.mjs`), so one character advances `232.7 / 32.8 = 7.095px`, which at the
+#: drawn 15px body is **0.473 em**. The 0.5 this constant used to hold was a guess, and it made every
+#: character count 5.4% low (31.0 where the page draws 32.8), so every block estimate was 5.4% too
+#: tall and the composer broke pages a shade early everywhere.
+#:
+#: **The model's error band, stated rather than hidden.** The target's shared page prints two
+#: 353px columns at 47.9 characters, which implies 0.491 em, not 0.473. The two cannot both be right
+#: inside half a character with one constant, because `measure.mjs` counts a column's characters per
+#: line as *total characters over the lines the browser broke* — a density that moves with the words,
+#: the hyphenation dictionary and the last, short line of every paragraph. So this is a fit to the
+#: opening page's own measurement and its residual on the shared page is **1.9 characters (3.9%)**;
+#: `tests/test_composition_measure_and_head.py` records both numbers and fails a change to either.
+CHARS_PER_EM: Final = 0.473
 
 #: The narrowest legal multi-column range. Below 20 the eye cannot be asked to read a column; the
 #: upper bound is the same 100 as the single-column rule.

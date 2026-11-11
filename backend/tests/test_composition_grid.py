@@ -140,20 +140,20 @@ def test_a_spanning_device_prints_or_the_plan_says_the_budget_is_spent() -> None
 def test_the_grid_table_is_the_roles_and_the_box() -> None:
     """The recorded table: a reading page takes the stance's count, a front and a close one.
 
-    A4's grid as the stance earns it: two columns of 316.82px, 42.2 characters each at the drawn
+    A4's grid as the stance earns it: two columns of 316.82px, 44.7 characters each at the drawn
     15px body. The measure inside a one-column page is the stance's 465px, which is 62.0
     characters - the single-column rule, not the multi-column one, and the plan states which rule
     it obeys. The characters come from the box's one count, so this number and
     `pagination.drawn_chars` cannot disagree (TASK-DK0326).
     """
-    dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0)
+    dense = replace(A4, columns=2, gutter=24.0, measure_w=439.89)
     reading = furniture.page_grid(dense, "reading", 2)
     assert (reading.columns, reading.span) == (2, 12)
     assert furniture.GRID_SPAN == 12, "the sheet's grid is twelve units, which every region spans"
     assert round(reading.column_w, 2) == 316.82
-    assert (reading.gutter, round(reading.characters, 1)) == (24.0, 42.2)
+    assert (reading.gutter, round(reading.characters, 1)) == (24.0, 44.7)
     front = furniture.page_grid(dense, "front", 1)
-    assert (front.columns, front.measure_w, round(front.characters, 1)) == (1, 465.0, 62.0)
+    assert (front.columns, front.measure_w, round(front.characters, 1)) == (1, 439.89, 62.0)
     close = furniture.page_grid(dense, "close", 9)
     assert close.columns == 1, "a close page is a note, not a column of text"
     phone = furniture.page_grid(PHONE, "reading", 2)
@@ -168,7 +168,7 @@ def test_the_turn_is_a_role_and_not_a_period() -> None:
     one: on every page, a reading body is the stance's columns, because a narrow body is a `turn`
     and a turn is a role that has to be earned, not a page number that happens to divide by three.
     """
-    dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0)
+    dense = replace(A4, columns=2, gutter=24.0, measure_w=439.89)
     for number in range(2, 14):
         assert furniture.grid_columns(dense, "reading", number) == 2, (
             f"page {number}: a reading body is the stance's columns"

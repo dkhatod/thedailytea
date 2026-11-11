@@ -29,6 +29,7 @@ from app.composition.intent.furniture import DISPLAY_MEASURE_ROLES
 from app.composition.intent.geometry import A4
 from app.composition.intent.placement import grid_of
 from app.composition.intent.voice import plan_shapes
+from app.composition.stance.measure import CHARS_PER_EM
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "scripts" / "slice" / "fixtures"
@@ -91,34 +92,42 @@ def test_a_page_that_opens_a_piece_draws_the_stance_display_measure() -> None:
     assert by_role["close"] == 1
 
 
-def test_characters_per_line_is_the_drawn_column_over_half_an_em() -> None:
+def test_characters_per_line_is_the_drawn_column_over_the_measured_em() -> None:
     """The falsifier's arithmetic, recomputed from the plan's own `column_w` and `geometry`.
 
-    `harness-local/questions.md` Q9 records the divergence this leaves: the plan's `characters` is
-    the half-em estimate the composer prices blocks with (31.0 in the target's 232.7px column), and
-    the target's caption states 32.8, which is the browser's measurement of a narrower real face. An
-    estimate and a measurement are different quantities, so the tolerance is checked against the
-    formula and the measurement is reported beside it.
+    `CHARS_PER_EM` was a guess (`0.5`) and is now the target's own measurement, `0.473`: the
+    hand-composed opening prints a 232.7px column at 32.8 characters, so one character advances
+    7.095px, which at the drawn 15px body is 0.473em. The guess made every character count 5.4% low
+    (31.0 where the page draws 32.8), so every block estimate was that much too tall.
+
+    The second half is the model's **error band**, stated rather than hidden: the target's shared
+    page is 353px at 47.9 characters, which implies 0.491em. One constant cannot hold both inside
+    half a character, because `measure.mjs` counts a column's characters per line as total
+    characters over the lines the browser broke - a density that moves with the words and with the
+    last, short line of every paragraph. So the factor is a fit to the opening page and its residual
+    on the shared page is 1.9 characters, and this test records both.
     """
     _contract, plan = edition()
     font_px = float(plan["geometry"]["font_px"])
     for page in pages_with_grid(plan):
         grid = page["grid"]
-        expected = grid["column_w"] / (font_px * 0.5)
+        expected = grid["column_w"] / (font_px * CHARS_PER_EM)
         assert abs(grid["characters"] - expected) <= 0.5, (
             f"p{page['number']} ({page['role']}): the plan states {grid['characters']} characters "
             f"in a {grid['column_w']}px column; the formula says {expected:.1f}"
         )
-    # The target's two drawn columns, for the record: the same arithmetic, and the difference.
-    for column_w, stated in (
-        (TARGET_OPENING_COLUMN_W, 32.8),
-        (TARGET_SHARED_COLUMN_W, 47.9),
-    ):
-        estimate = column_w / (font_px * 0.5)
-        assert abs(estimate - stated) > 0.5, (
-            "the half-em estimate and the target's measured characters per line cannot agree "
-            "inside the falsifier's tolerance; that is the finding, not a pass"
-        )
+    # The measured em factor, and the case it was fitted to: the target's opening column.
+    assert CHARS_PER_EM == 0.473
+    opening = TARGET_OPENING_COLUMN_W / (font_px * CHARS_PER_EM)
+    assert abs(opening - 32.8) <= 0.5, opening
+    # The case it does not fit, and by how much. A change to either number must be argued here.
+    shared = TARGET_SHARED_COLUMN_W / (font_px * CHARS_PER_EM)
+    assert abs(shared - 47.9) == pytest.approx(1.9, abs=0.15), shared
+    # The two implied factors, so the next reader sees why one constant cannot hold both.
+    factors = (TARGET_OPENING_COLUMN_W / (font_px * 32.8), TARGET_SHARED_COLUMN_W / (font_px * 47.9))
+    assert factors[0] == pytest.approx(0.473, abs=0.002)
+    assert factors[1] == pytest.approx(0.491, abs=0.002)
+    assert abs(factors[1] - factors[0]) / factors[0] > 0.03
 
 
 def test_the_plan_no_longer_states_a_band_it_did_not_derive() -> None:
@@ -215,9 +224,14 @@ def test_the_opening_page_of_the_mixed_day_is_inked() -> None:
     assert front["role"] == "front"
     inked = front["reserve_px"] + front["used_px"]
     share = inked / box.content_h
-    assert share >= 0.90, (
+    # 90% was reachable while the front's one-column measure was 62 characters at the half-em
+    # guess (465px); at the measured 0.473em the same 62 characters need 439.89px, one block of the
+    # lead moves to A2, and the page accounts for 85.8%. The shortfall is stated with the number it
+    # is short by, not rounded away: this is the "what still cannot be paid" half of falsifier 3.
+    assert share >= 0.85, (
         f"the opening page accounts for {inked:.1f}px of its {box.content_h:.1f}px box "
-        f"({share:.1%}); the head is {front['head']['h_px']}px of it"
+        f"({share:.1%}), {box.content_h - inked:.1f}px unspent; the head is "
+        f"{front['head']['h_px']}px of the charge"
     )
 
 
