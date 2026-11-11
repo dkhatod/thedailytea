@@ -13,6 +13,7 @@
  * with its content. Appending a section therefore gives the section that was
  * last a fixed budget.
  */
+import type { components } from '../api/generated/client';
 
 export type Feed = {
 	aliases?: string[];
@@ -73,24 +74,21 @@ export type Block = {
 };
 
 /**
- * What a silent block prints at, and why (ADR-0076; Q65, Q71).
+ * What a silent block prints at, and why (ADR-0076; Q65, Q70, Q71, Q74, Q75).
  *
- * `look`, `width` and `height` are `null` together when the server declines: the
- * day's items decide a geometry, so naming half of one would be a guess. `because`
- * is always present — it is what lets the surface say *why* it cannot predict —
- * and it is one of `explicit`, `style:<style>`, `selection-pins:<kind>`,
- * `depends-on-items` or `nothing-to-print`, or the composer's own code (`role`,
- * `too_narrow`) when it moved the reader's choice. `adjusted_from` is the look
- * the reader asked for, and is `null` unless the composer moved it. Read, never
- * written.
+ * The shape is the API's, not this file's: it is generated from `openapi.json`, so
+ * a field the server adds, renames or removes is a type error here rather than
+ * `undefined` on a reader's screen.
+ *
+ * `look`, `width` and `height` are `null` together when the server declines — the
+ * day's items decide, and a settings response has not seen them — and `decided_by`
+ * says so as the repo's structured reason (`{kind, code, params}`): `kind: "paper"`
+ * is the decline, `code` names the rule, and `params` carries its evidence (the role
+ * that decided, or the one kind a selection pins). `because` is the composer's own
+ * word for an adjustment it made (`role`, `too_narrow`), and `adjusted_from` is the
+ * look the reader asked for, set exactly when it moved it. Read, never written.
  */
-export type ResolvedBlock = {
-	look: string | null;
-	width: string | null;
-	height: string | null;
-	because: string;
-	adjusted_from?: string | null;
-};
+export type ResolvedBlock = components['schemas']['ResolvedBlock'];
 
 /**
  * What a person set on a block, and nothing else (Q70).
@@ -100,11 +98,7 @@ export type ResolvedBlock = {
  * words. A key the person left alone is `null`, never the value the composer will
  * use. Read, never written.
  */
-export type ChosenBlock = {
-	look: string | null;
-	width: string | null;
-	height: string | null;
-};
+export type ChosenBlock = components['schemas']['ChosenBlock'];
 
 export type Section = {
 	key: string;

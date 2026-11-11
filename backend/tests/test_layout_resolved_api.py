@@ -10,11 +10,14 @@ from __future__ import annotations
 
 import copy
 import json
+from types import SimpleNamespace
 
 import httpx
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import text
 
+import app.services.layout_resolved as projection
 from app.composition.block_defaults import block_defaults
 from app.composition.heights import AUTOMATIC_HEIGHT
 from app.composition.widths import AUTOMATIC
@@ -49,6 +52,16 @@ async def _stored_bytes(database: Database, paper: str) -> str:
     return json.dumps(await _stored(database, paper), sort_keys=True)
 
 
+def _without_answers(layout: dict) -> dict:
+    """`layout` minus the two answers, which travel beside it and are no setting."""
+    clean = copy.deepcopy(layout)
+    for section in clean.get("sections", []):
+        for block in section.get("blocks", []):
+            block.pop("resolved", None)
+            block.pop("chosen", None)
+    return clean
+
+
 @pytest.mark.slow
 async def test_a_read_states_what_every_block_in_the_paper_prints_at(
     api: httpx.AsyncClient, users: list[str]
@@ -60,7 +73,11 @@ async def test_a_read_states_what_every_block_in_the_paper_prints_at(
     ]
     assert blocks, "the preset writes blocks, so the read has some to answer for"
     for block in blocks:
-        assert block["resolved"]["because"] == f"style:{block['style']}"
+        assert block["resolved"]["decided_by"] == {
+            "kind": "block",
+            "code": "style",
+            "params": {"style": block["style"]},
+        }
         assert block["resolved"]["look"] == block_defaults(style=block["style"]).look
 
 
@@ -143,7 +160,8 @@ async def test_the_save_response_carries_the_answer_so_no_reload_is_needed(
         "look": "row",
         "width": AUTOMATIC,
         "height": AUTOMATIC_HEIGHT,
-        "because": "explicit",
+        "decided_by": {"kind": "block", "code": "look", "params": {}},
+        "because": None,
         "adjusted_from": None,
     }
     assert block["chosen"] == {"look": "row", "width": None, "height": None}
@@ -198,7 +216,8 @@ async def test_the_save_response_speaks_for_a_block_whose_answer_declines(
         "look": None,
         "width": None,
         "height": None,
-        "because": "depends-on-items",
+        "decided_by": {"kind": "paper", "code": "depends-on-items", "params": {}},
+        "because": None,
         "adjusted_from": None,
     }
 
@@ -227,8 +246,73 @@ async def test_a_preset_block_carries_the_answer_so_a_new_block_is_not_silent(
         assert response.status_code == 200, response.text
         preset = response.json()["presets"]["front_page"]
         first = preset["sections"][0]["blocks"][0]
-        assert first["resolved"]["because"] == f"style:{first['style']}"
+        # A preset is held to the same shape as the paper it is copied into.
+        assert first["resolved"]["decided_by"]["code"] == "style"
         assert first["resolved"]["look"] == block_defaults(style=first["style"]).look
         # And the preset stays the preset: the answer is not written into the
         # constant every later reader is served from.
         assert "resolved" not in DEFAULT_LAYOUT["sections"][0]["blocks"][0]
+
+
+@pytest.mark.slow
+async def test_a_stored_paper_from_before_the_answers_comes_back_key_for_key(
+    api: httpx.AsyncClient, database: Database, users: list[str]
+) -> None:
+    """A real legacy layout round-trips through the typed response (Q73).
+
+    The fixture is the paper this app ships plus the two shapes a stored paper
+    still carries from before: the retired `feed.types`, and a section that
+    declares no `blocks`. Both are what a model can quietly rewrite — a dropped
+    key rewrites the reader's paper on the next save, and an added `blocks: null`
+    does the same — so the assertion is the whole dict, key for key.
+    """
+    paper = await _paper(api, users)
+    legacy = copy.deepcopy(DEFAULT_LAYOUT)
+    legacy["sections"][0]["feed"] = {"types": ["article"], "tags": ["news"]}
+    assert "blocks" not in legacy["sections"][1]
+    async with database.session_factory() as s:
+        await s.execute(
+            text("UPDATE profiles SET layout = CAST(:layout AS jsonb) WHERE id = :p"),
+            {"layout": json.dumps(legacy), "p": paper},
+        )
+        await s.commit()
+
+    read = (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]
+
+    # No key dropped (`feed.types` survives the read), none added (`blocks` on the
+    # section that declares none), and nothing coerced.
+    assert _without_answers(read) == legacy
+    assert "blocks" not in read["sections"][1]
+    # The answers are there, beside the block that carries them.
+    assert read["sections"][0]["blocks"][1]["resolved"]["decided_by"]["code"] == "style"
+
+
+@pytest.mark.slow
+async def test_a_projection_the_contract_cannot_state_never_reaches_the_store(
+    api: httpx.AsyncClient, database: Database, users: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The response is built before the commit, so a failure cannot follow a save (Q74).
+
+    The editor is told the save failed; a save that landed anyway is the worst
+    shape a hand-authored paper can take. The forced failure is a projection that
+    names a look outside the catalogue — exactly what the schema refuses and a
+    `dict[str, Any]` allowed.
+    """
+    paper = await _paper(api, users)
+    before = await _stored_bytes(database, paper)
+    honest = projection.resolved_for
+
+    def broken(spec: object, pinned: str | None) -> SimpleNamespace:
+        """The projection's own answer, with a look the catalogue does not print."""
+        answer = dict(honest(spec, pinned).as_dict())
+        answer["look"] = "hologram"
+        return SimpleNamespace(as_dict=lambda: answer)
+
+    monkeypatch.setattr(projection, "resolved_for", broken)
+    with pytest.raises(ValidationError) as raised:
+        await api.put(f"/v1/profiles/{paper}/layout", json={"layout": _authored()})
+
+    assert "sections.0.blocks.0.resolved.look" in str(raised.value)
+    # The store is byte-identical to before: the write was rolled back with the
+    # session, so the reader's paper is the one they had.
+    assert await _stored_bytes(database, paper) == before

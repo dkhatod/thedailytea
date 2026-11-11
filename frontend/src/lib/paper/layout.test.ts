@@ -14,7 +14,8 @@ import {
 	pageOf,
 	setBlockLook,
 	splitTags,
-	type Layout
+	type Layout,
+	type ResolvedBlock
 } from './layout';
 
 const preset = (): Layout => ({
@@ -680,7 +681,14 @@ describe('the geometry a block leaves to the composer (ADR-0076)', () => {
 	});
 
 	it('never sends the default the server resolved back to the paper', () => {
-		const resolved = { look: 'story', width: 'auto', height: 'auto', because: 'style:lead' };
+		const resolved: ResolvedBlock = {
+			look: 'story',
+			width: 'auto',
+			height: 'auto',
+			decided_by: { kind: 'block', code: 'style', params: { style: 'lead' } },
+			because: null,
+			adjusted_from: null
+		};
 		const chosen = { look: null, width: null, height: null };
 		const block = savedBlock({ key: 'lead', style: 'lead', max: 1, resolved, chosen });
 		expect('resolved' in block).toBe(false);
@@ -815,7 +823,14 @@ describe('appearancesOf', () => {
 		withDefault.sections[0].blocks![0] = {
 			key: 'podcasts',
 			selection: { aliases: ['spotify'] },
-			resolved: { look: 'row', width: 'auto', height: 'auto', because: 'selection-pins:podcast' }
+			resolved: {
+				look: 'row',
+				width: 'auto',
+				height: 'auto',
+				decided_by: { kind: 'block', code: 'selection-pins', params: { kind: 'podcast' } },
+				because: null,
+				adjusted_from: null
+			}
 		};
 		expect(appearancesOf(withDefault, { alias: 'spotify' })[0]?.look).toBe('row');
 		// Without the server's answer nothing is invented: `auto` is what the page
@@ -854,7 +869,14 @@ describe('setBlockLook', () => {
 						{
 							key: 'podcasts',
 							max: 4,
-							resolved: { look: 'row', width: 'auto', height: 'auto', because: 'explicit' }
+							resolved: {
+								look: 'row',
+								width: 'auto',
+								height: 'auto',
+								decided_by: { kind: 'block', code: 'look', params: {} },
+								because: null,
+								adjusted_from: null
+							}
 						}
 					]
 				}

@@ -4899,6 +4899,324 @@
         ],
         "title": "AssignTagsResponse"
       },
+      "AutomaticParams": {
+        "properties": {
+          "look": {
+            "type": "string",
+            "enum": [
+              "story",
+              "brief",
+              "line",
+              "row",
+              "tile",
+              "agenda",
+              "contents"
+            ],
+            "title": "Look"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "look"
+        ],
+        "title": "AutomaticParams",
+        "description": "The look the arrangement picked, for a block that named none."
+      },
+      "BlockAnswers": {
+        "properties": {
+          "resolved": {
+            "$ref": "#/components/schemas/ResolvedBlock"
+          },
+          "chosen": {
+            "$ref": "#/components/schemas/ChosenBlock"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "resolved",
+          "chosen"
+        ],
+        "title": "BlockAnswers",
+        "description": "One block of a layout read: the two answers, and the authored keys beside them."
+      },
+      "ChosenBlock": {
+        "properties": {
+          "look": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "story",
+                  "brief",
+                  "line",
+                  "row",
+                  "tile",
+                  "agenda",
+                  "contents"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Look"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "narrow",
+                  "half",
+                  "wide",
+                  "full"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "quarter",
+                  "half",
+                  "page"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "look",
+          "width",
+          "height"
+        ],
+        "title": "ChosenBlock",
+        "description": "What a person set, and `None` for each key they left to the paper (Q70).\n\nA key the person left alone is `null`, never the value the composer will use:\nthe surface tells those apart by looking at which keys the layout holds."
+      },
+      "DecidedByAutomatic": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "composer",
+            "title": "Kind",
+            "default": "composer"
+          },
+          "code": {
+            "type": "string",
+            "const": "automatic",
+            "title": "Code",
+            "default": "automatic"
+          },
+          "params": {
+            "$ref": "#/components/schemas/AutomaticParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByAutomatic",
+        "description": "The arrangement picked the look, because the block named none."
+      },
+      "DecidedByItems": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "paper",
+            "title": "Kind",
+            "default": "paper"
+          },
+          "code": {
+            "type": "string",
+            "const": "depends-on-items",
+            "title": "Code",
+            "default": "depends-on-items"
+          },
+          "params": {
+            "$ref": "#/components/schemas/NoParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByItems",
+        "description": "The day's items decide, and a settings read has not seen them."
+      },
+      "DecidedByLook": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "block",
+            "title": "Kind",
+            "default": "block"
+          },
+          "code": {
+            "type": "string",
+            "const": "look",
+            "title": "Code",
+            "default": "look"
+          },
+          "params": {
+            "$ref": "#/components/schemas/NoParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByLook",
+        "description": "The person named the look, and the block's own `look` carries which."
+      },
+      "DecidedByNothingToPrint": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "paper",
+            "title": "Kind",
+            "default": "paper"
+          },
+          "code": {
+            "type": "string",
+            "const": "nothing-to-print",
+            "title": "Code",
+            "default": "nothing-to-print"
+          },
+          "params": {
+            "$ref": "#/components/schemas/NoParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByNothingToPrint",
+        "description": "The block is capped at no items, so nothing can print whatever the day brings."
+      },
+      "DecidedByPinnedKind": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "block",
+            "title": "Kind",
+            "default": "block"
+          },
+          "code": {
+            "type": "string",
+            "const": "selection-pins",
+            "title": "Code",
+            "default": "selection-pins"
+          },
+          "params": {
+            "$ref": "#/components/schemas/PinnedKindParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByPinnedKind",
+        "description": "The selection pins one item kind, so the look holds *if the block prints*."
+      },
+      "DecidedByStyle": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "block",
+            "title": "Kind",
+            "default": "block"
+          },
+          "code": {
+            "type": "string",
+            "const": "style",
+            "title": "Code",
+            "default": "style"
+          },
+          "params": {
+            "$ref": "#/components/schemas/StyleParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByStyle",
+        "description": "The role the block names decided its look."
+      },
+      "DecidedByTags": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "block",
+            "title": "Kind",
+            "default": "block"
+          },
+          "code": {
+            "type": "string",
+            "const": "selection-tags",
+            "title": "Code",
+            "default": "selection-tags"
+          },
+          "params": {
+            "$ref": "#/components/schemas/TagsParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByTags",
+        "description": "The block's own tags decided its look."
+      },
+      "DecidedByTypeDefault": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "composer",
+            "title": "Kind",
+            "default": "composer"
+          },
+          "code": {
+            "type": "string",
+            "const": "type-default",
+            "title": "Code",
+            "default": "type-default"
+          },
+          "params": {
+            "$ref": "#/components/schemas/NoParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByTypeDefault",
+        "description": "The selected item type's own default look decided it."
+      },
       "DraftCoverageIn": {
         "properties": {
           "sections": {
@@ -6492,6 +6810,21 @@
         "title": "KeptSourceOut",
         "description": "A kept article, enough to name it and open it."
       },
+      "LayoutAnswers": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionAnswers"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "LayoutAnswers",
+        "description": "A whole layout read, so a missing answer has a path a person can act on."
+      },
       "LayoutIn": {
         "properties": {
           "layout": {
@@ -6506,19 +6839,16 @@
           "layout"
         ],
         "title": "LayoutIn",
-        "description": "The wrapper exists so an unknown top-level key is refused before the\nvalidator runs, and so the free-form part is contained."
+        "description": "The wrapper exists so an unknown top-level key is refused before the\nvalidator runs, and so the free-form part is contained.\n\nThe body stays free-form: `validate_layout` is the authority on an authored\npaper, and it reports every fault as `{field, code}`. Typing the request would\nmake this model a second validator the surface has to read."
       },
       "LayoutOut": {
         "properties": {
           "layout": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Layout"
+            "$ref": "#/components/schemas/LayoutAnswers"
           },
           "presets": {
             "additionalProperties": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/LayoutAnswers"
             },
             "type": "object",
             "title": "Presets"
@@ -6530,7 +6860,7 @@
           "presets"
         ],
         "title": "LayoutOut",
-        "description": "A layout read: the stored paper, the presets, and each block's answers.\n\n`layout` stays free-form (Q72): the stored paper is authored data with its own\nvalidator, and only the answers this route adds are held to a model. The\ncheck runs here, so a broken answer is a `ValidationError` naming\n`sections.0.blocks.0.resolved` \u2014 not a field a reader's surface discovers.\nA preset is checked too: the surface clones a preset's block, so a missing\nanswer there would reach the page by a second road."
+        "description": "A layout read: the stored paper, the presets, and each block's answers.\n\n`layout` and `presets` are `LayoutAnswers`, so `openapi.json` references the\nanswers rather than permitting anything (Q73). A preset is held to the same\nshape: the surface clones a preset's block, so a missing answer there would\nreach the page by a second road."
       },
       "LoginRequest": {
         "properties": {
@@ -6587,6 +6917,13 @@
           "onboarded"
         ],
         "title": "LoginResponse"
+      },
+      "NoParams": {
+        "properties": {},
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NoParams",
+        "description": "A reason whose evidence is the block itself, so `params` says nothing."
       },
       "NoteCreate": {
         "properties": {
@@ -6910,6 +7247,21 @@
           "new_password"
         ],
         "title": "PasswordChange"
+      },
+      "PinnedKindParams": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "PinnedKindParams",
+        "description": "The one item kind the block's selection constrains every admitted item to."
       },
       "PluginOut": {
         "properties": {
@@ -7536,6 +7888,149 @@
         "title": "RecipeProbeOut",
         "description": "A recipe answered against a page the reader already has open."
       },
+      "ResolvedBlock": {
+        "properties": {
+          "look": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "story",
+                  "brief",
+                  "line",
+                  "row",
+                  "tile",
+                  "agenda",
+                  "contents"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Look"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "narrow",
+                  "half",
+                  "wide",
+                  "full"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "quarter",
+                  "half",
+                  "page"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "decided_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecidedByLook"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByStyle"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByPinnedKind"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByTags"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByAutomatic"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByTypeDefault"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByItems"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByNothingToPrint"
+              }
+            ],
+            "title": "Decided By",
+            "discriminator": {
+              "propertyName": "code",
+              "mapping": {
+                "automatic": "#/components/schemas/DecidedByAutomatic",
+                "depends-on-items": "#/components/schemas/DecidedByItems",
+                "look": "#/components/schemas/DecidedByLook",
+                "nothing-to-print": "#/components/schemas/DecidedByNothingToPrint",
+                "selection-pins": "#/components/schemas/DecidedByPinnedKind",
+                "selection-tags": "#/components/schemas/DecidedByTags",
+                "style": "#/components/schemas/DecidedByStyle",
+                "type-default": "#/components/schemas/DecidedByTypeDefault"
+              }
+            }
+          },
+          "because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Because"
+          },
+          "adjusted_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "story",
+                  "brief",
+                  "line",
+                  "row",
+                  "tile",
+                  "agenda",
+                  "contents"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted From"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "look",
+          "width",
+          "height",
+          "decided_by",
+          "because"
+        ],
+        "title": "ResolvedBlock",
+        "description": "What the composer will print, and why (Q65, Q70, Q71, Q74, Q75).\n\nFour facts, one field each:\n\n- `decided_by` \u2014 who or what decided the look at all, as a structured reason.\n  Never `null`.\n- `because` \u2014 how the composer adjusted that decision: its own code (`role`,\n  `too_narrow`). `null` when nothing was adjusted.\n- `adjusted_from` \u2014 the look the person asked for, set exactly when the\n  composer moved it.\n- the geometry \u2014 `null` together exactly when the paper's items decide it,\n  which `decided_by` states as `kind: \"paper\"`.\n\nThe retired single `because` answered three of those at once, and spelled the\nabsence of an adjustment as `\"explicit\"` (Q74)."
+      },
       "ScheduleIn": {
         "properties": {
           "days": {
@@ -7614,6 +8109,28 @@
           "set"
         ],
         "title": "SecretStatus"
+      },
+      "SectionAnswers": {
+        "properties": {
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BlockAnswers"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "SectionAnswers",
+        "description": "One section of a layout read: its blocks, when it declares any.\n\nA section that declares none is left as it is by `layout_resolved`: the\ncomposer prints one `main` block for it, which the surface has no row for.\n`blocks` is therefore absent when it was absent \u2014 not `null`."
       },
       "SectionCoverageOut": {
         "properties": {
@@ -8265,6 +8782,21 @@
         ],
         "title": "StarterSourceResponse"
       },
+      "StyleParams": {
+        "properties": {
+          "style": {
+            "type": "string",
+            "title": "Style"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "style"
+        ],
+        "title": "StyleParams",
+        "description": "The role the block names, which decided its look (`looks.STYLE_LOOKS`)."
+      },
       "TagChangeOut": {
         "properties": {
           "source_id": {
@@ -8346,6 +8878,24 @@
         ],
         "title": "TagDryRunOut",
         "description": "What a default-tag change would do. Read-only: nothing is applied."
+      },
+      "TagsParams": {
+        "properties": {
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tags"
+        ],
+        "title": "TagsParams",
+        "description": "The tags that decided the look, in the order the block names them."
       },
       "UpdateSettingsRequest": {
         "properties": {

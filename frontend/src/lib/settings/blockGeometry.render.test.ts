@@ -8,7 +8,14 @@ const silent: Block = {
 	key: 'lead',
 	style: 'lead',
 	max: 1,
-	resolved: { look: 'story', width: 'auto', height: 'auto', because: 'style:lead' }
+	resolved: {
+		look: 'story',
+		width: 'auto',
+		height: 'auto',
+		decided_by: { kind: 'block', code: 'style', params: { style: 'lead' } },
+		because: null,
+		adjusted_from: null
+	}
 };
 
 const page = (block: Block, open = false): string =>
@@ -125,6 +132,7 @@ describe('the geometry disclosure, opened', () => {
 					look: 'story',
 					width: 'auto',
 					height: 'auto',
+					decided_by: { kind: 'block', code: 'look', params: {} },
 					because: 'role',
 					adjusted_from: 'tile'
 				}
@@ -149,7 +157,8 @@ describe('the geometry disclosure, opened', () => {
 					look: 'row',
 					width: 'auto',
 					height: 'auto',
-					because: 'explicit',
+					decided_by: { kind: 'block', code: 'look', params: {} },
+					because: null,
 					adjusted_from: null
 				}
 			},
@@ -165,7 +174,14 @@ describe('the geometry disclosure, opened', () => {
 		const tile = page(
 			{
 				...silent,
-				resolved: { look: 'tile', width: 'auto', height: 'auto', because: 'explicit' }
+				resolved: {
+					look: 'tile',
+					width: 'auto',
+					height: 'auto',
+					decided_by: { kind: 'block', code: 'look', params: {} },
+					because: null,
+					adjusted_from: null
+				}
 			},
 			true
 		);
@@ -192,7 +208,9 @@ describe('the geometry disclosure, opened', () => {
 					look: 'tile',
 					width: 'auto',
 					height: 'auto',
-					because: 'selection-pins:video'
+					decided_by: { kind: 'block', code: 'selection-pins', params: { kind: 'video' } },
+					because: null,
+					adjusted_from: null
 				}
 			},
 			true
@@ -200,8 +218,8 @@ describe('the geometry disclosure, opened', () => {
 		expect(html).toContain('No choice — prints as Covers if it prints');
 		expect(html).toContain('Prints as Covers if it prints: the paper picks from the items it finds.');
 		// The reason travels with the control, so the words can be traced to the
-		// rule that decided them.
-		expect(around(html, 'data-because')).toContain('data-because="selection-pins:video"');
+		// rule that decided them (Q75: the code, not a spelled-out string).
+		expect(around(html, 'data-decided-by')).toContain('data-decided-by="selection-pins"');
 		// And not the flat promise the surface used to make.
 		expect(html).not.toContain('No choice — the paper prints Covers');
 	});
@@ -216,7 +234,9 @@ describe('the geometry disclosure, opened', () => {
 					look: null,
 					width: null,
 					height: null,
-					because: 'nothing-to-print'
+					decided_by: { kind: 'paper', code: 'nothing-to-print', params: {} },
+					because: null,
+					adjusted_from: null
 				}
 			},
 			true

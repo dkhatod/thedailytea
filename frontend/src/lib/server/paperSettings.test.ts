@@ -15,7 +15,14 @@ const event = {
 } as unknown as Parameters<typeof readPaperSettings>[0];
 
 /** The answer the API sends beside a block: what it prints at, and why. */
-const answered = { look: 'story', width: 'auto', height: 'auto', because: 'style:lead' };
+const answered = {
+	look: 'story',
+	width: 'auto',
+	height: 'auto',
+	decided_by: { kind: 'block', code: 'style', params: { style: 'lead' } },
+	because: null,
+	adjusted_from: null
+} as const;
 
 function preset(withAnswer: boolean): Layout {
 	const block: Block = { key: 'lead', style: 'lead', max: 1 };

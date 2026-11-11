@@ -23,13 +23,14 @@ from __future__ import annotations
 
 import copy
 import json
+from typing import get_args
 
 import pytest
 
 from app.composition.arrange import BlockSpec
 from app.composition.block_defaults import block_defaults
 from app.composition.heights import AUTOMATIC_HEIGHT
-from app.composition.looks import resolve_look
+from app.composition.looks import Because, resolve_look
 from app.composition.measure import PANEL_MEDIA
 from app.composition.widths import AUTOMATIC, WIDEST
 from app.services.layout_resolved import chosen_of, pinned_kind, resolved_for, with_resolved
@@ -70,7 +71,8 @@ def test_a_block_with_a_role_states_the_look_the_role_prints(style: str, look: s
         "look": look,
         "width": AUTOMATIC,
         "height": AUTOMATIC_HEIGHT,
-        "because": f"style:{style}",
+        "decided_by": {"kind": "block", "code": "style", "params": {"style": style}},
+        "because": None,
         "adjusted_from": None,
     }
 
@@ -113,9 +115,11 @@ def test_a_chosen_look_is_the_composers_own_answer_to_it(style: str | None, look
     printed = resolve_look(WIDEST, [], look=look, style=style)
     assert answer["look"] == printed.look
     assert answer["adjusted_from"] == printed.adjusted_from
-    # `explicit` is the projection's word for "the reader named it, and it printed":
-    # the composer states no `because` when it changed nothing.
-    assert answer["because"] == (printed.because if printed.adjusted_from else "explicit")
+    # `because` is the composer's own word for an adjustment, and `null` when it
+    # made none: the absence of one is not itself a reason (Q74).
+    assert answer["because"] == printed.because
+    # And the person named the look, so that is who decided it (Q75).
+    assert answer["decided_by"] == {"kind": "block", "code": "look", "params": {}}
 
 
 def test_a_lead_overrules_a_chosen_tile_and_the_payload_states_both() -> None:
@@ -132,6 +136,7 @@ def test_a_lead_overrules_a_chosen_tile_and_the_payload_states_both() -> None:
         "look": printed.look,
         "width": AUTOMATIC,
         "height": AUTOMATIC_HEIGHT,
+        "decided_by": {"kind": "block", "code": "look", "params": {}},
         "because": printed.because,
         "adjusted_from": printed.adjusted_from,
     }
@@ -149,7 +154,8 @@ def test_a_chosen_look_the_composer_kept_states_no_adjustment() -> None:
         "look": "row",
         "width": AUTOMATIC,
         "height": AUTOMATIC_HEIGHT,
-        "because": "explicit",
+        "decided_by": {"kind": "block", "code": "look", "params": {}},
+        "because": None,
         "adjusted_from": None,
     }
 
@@ -161,7 +167,8 @@ def test_an_explicit_width_and_height_are_echoed_and_are_not_a_look_reason() -> 
         "look": "story",
         "width": "full",
         "height": "half",
-        "because": "style:lead",
+        "decided_by": {"kind": "block", "code": "style", "params": {"style": "lead"}},
+        "because": None,
         "adjusted_from": None,
     }
 
@@ -169,7 +176,11 @@ def test_an_explicit_width_and_height_are_echoed_and_are_not_a_look_reason() -> 
 def test_automatic_is_silence_and_not_a_choice() -> None:
     """`auto` is the stored spelling of "the composer decides", not a chosen look."""
     block = _payload({"key": "a", "style": "lead", "look": "auto", "width": "auto"})
-    assert block["resolved"]["because"] == "style:lead"
+    assert block["resolved"]["decided_by"] == {
+        "kind": "block",
+        "code": "style",
+        "params": {"style": "lead"},
+    }
     assert block["chosen"] == {"look": None, "width": None, "height": None}
 
 
@@ -190,7 +201,8 @@ def test_chosen_carries_the_geometry_a_person_wrote_and_the_paper_prints_it() ->
         "look": "story",
         "width": "full",
         "height": "half",
-        "because": "style:lead",
+        "decided_by": {"kind": "block", "code": "style", "params": {"style": "lead"}},
+        "because": None,
         "adjusted_from": None,
     }
 
@@ -199,7 +211,11 @@ def test_a_block_that_cannot_print_still_states_what_was_chosen() -> None:
     """The bound settles the outcome; it does not rewrite the reader's choice."""
     block = _payload({"key": "a", "style": "lead", "look": "tile", "max": 0})
     assert block["chosen"] == {"look": "tile", "width": None, "height": None}
-    assert block["resolved"]["because"] == "nothing-to-print"
+    assert block["resolved"]["decided_by"] == {
+        "kind": "paper",
+        "code": "nothing-to-print",
+        "params": {},
+    }
     assert block["resolved"]["look"] is None
 
 
@@ -212,17 +228,27 @@ def test_chosen_of_reads_the_block_the_composer_reads() -> None:
 def test_a_value_the_catalogue_does_not_know_is_read_as_absent() -> None:
     """A hand-edited layout composes with a stale value ignored; so does the answer."""
     by_style = _payload({"key": "a", "look": "hologram", "style": "brief"})["resolved"]
-    assert by_style["because"] == "style:brief"
-    assert _payload({"key": "a", "look": "hologram"})["resolved"]["because"] == "depends-on-items"
+    assert by_style["decided_by"] == {
+        "kind": "block",
+        "code": "style",
+        "params": {"style": "brief"},
+    }
+    unseen = _payload({"key": "a", "look": "hologram"})["resolved"]
+    assert unseen["decided_by"]["code"] == "depends-on-items"
 
 
 def test_a_selection_that_pins_one_kind_states_that_kinds_look() -> None:
-    """A conditional answer, and `because` says so: it holds if the block prints."""
+    """A conditional answer, and `decided_by` names it: it holds if the block prints."""
     assert _payload({"key": "a", "selection": {"tags": ["podcast"]}})["resolved"] == {
         "look": block_defaults(item_types=["podcast"]).look,
         "width": AUTOMATIC,
         "height": AUTOMATIC_HEIGHT,
-        "because": "selection-pins:podcast",
+        "decided_by": {
+            "kind": "block",
+            "code": "selection-pins",
+            "params": {"kind": "podcast"},
+        },
+        "because": None,
         "adjusted_from": None,
     }
 
@@ -232,13 +258,18 @@ def test_a_media_panel_pins_the_look_the_media_buys() -> None:
     assert set(PANEL_MEDIA) == {"video", "audio"}
     answer = _payload({"key": "a", "selection": {"media": "video"}})["resolved"]
     assert answer["look"] == block_defaults(media="video").look
-    assert answer["because"] == "selection-pins:video"
+    assert answer["decided_by"] == {
+        "kind": "block",
+        "code": "selection-pins",
+        "params": {"kind": "video"},
+    }
     # `text` is a legal selection media and not a panel: nothing is pinned.
     assert _payload({"key": "a", "selection": {"media": "text"}})["resolved"] == {
         "look": None,
         "width": None,
         "height": None,
-        "because": "depends-on-items",
+        "decided_by": {"kind": "paper", "code": "depends-on-items", "params": {}},
+        "because": None,
         "adjusted_from": None,
     }
 
@@ -246,14 +277,14 @@ def test_a_media_panel_pins_the_look_the_media_buys() -> None:
 def test_a_block_inherits_the_selection_of_the_section_it_names_none_for() -> None:
     """`arrange.blocks_of` reads a silent block's selector from its section."""
     answer = _payload({"key": "a"}, feed={"tags": ["podcast"]})["resolved"]
-    assert answer["because"] == "selection-pins:podcast"
+    assert answer["decided_by"]["params"] == {"kind": "podcast"}
 
 
 # --- What it declines to predict ------------------------------------------
 #
-# The two `because` values a decline may state. They are written as literals here,
-# because they are the payload's vocabulary: the surface reads the words, so a
-# constant renamed in the module is a change to the contract.
+# A decline is a `decided_by` whose `kind` is `paper` (Q75): the words are the
+# payload's vocabulary, written as literals here because the surface reads them,
+# so a constant renamed in the module is a change to the contract.
 
 
 @pytest.mark.parametrize(
@@ -293,7 +324,8 @@ def test_a_block_its_items_decide_states_no_geometry_and_names_the_reason(
         "look": None,
         "width": None,
         "height": None,
-        "because": "depends-on-items",
+        "decided_by": {"kind": "paper", "code": "depends-on-items", "params": {}},
+        "because": None,
         "adjusted_from": None,
     }
 
@@ -308,7 +340,8 @@ def test_a_block_with_no_items_to_print_states_the_bound_and_the_reason() -> Non
         "look": None,
         "width": None,
         "height": None,
-        "because": "nothing-to-print",
+        "decided_by": {"kind": "paper", "code": "nothing-to-print", "params": {}},
+        "because": None,
         "adjusted_from": None,
     }
 
@@ -316,12 +349,12 @@ def test_a_block_with_no_items_to_print_states_the_bound_and_the_reason() -> Non
 def test_a_block_that_cannot_print_does_not_name_its_roles_look() -> None:
     """A look the block never prints is not a fact about the page, so the bound wins."""
     answer = _payload({"key": "a", "style": "panel", "max": 0})["resolved"]
-    assert answer["because"] == "nothing-to-print"
+    assert answer["decided_by"]["code"] == "nothing-to-print"
     assert answer["look"] is None
 
 
 def test_the_answer_is_always_an_object_so_a_reader_is_always_told_why() -> None:
-    """Every `because` the payload may state, on a block it states it for (Q65)."""
+    """Every reason the payload may state, on a block it states it for (Q65, Q74)."""
     stated = [
         _payload({"key": "a", "style": "lead"})["resolved"],
         _payload({"key": "a", "style": "lead", "look": "tile"})["resolved"],
@@ -330,28 +363,32 @@ def test_the_answer_is_always_an_object_so_a_reader_is_always_told_why() -> None
         _payload({"key": "a"})["resolved"],
         _payload({"key": "a", "max": 0})["resolved"],
     ]
-    assert {one["because"] for one in stated} == {
-        "style:lead",
-        "role",
-        "explicit",
-        "selection-pins:podcast",
-        "depends-on-items",
-        "nothing-to-print",
-    }
+    assert [(one["decided_by"]["kind"], one["decided_by"]["code"]) for one in stated] == [
+        ("block", "style"),
+        ("block", "look"),
+        ("block", "look"),
+        ("block", "selection-pins"),
+        ("paper", "depends-on-items"),
+        ("paper", "nothing-to-print"),
+    ]
     for answer in stated:
-        assert set(answer) == {"look", "width", "height", "because", "adjusted_from"}
-        # A missing field is an old payload; `null` is this one's answer.
-        declined = answer["because"] in {"depends-on-items", "nothing-to-print"}
+        assert set(answer) == {"look", "width", "height", "decided_by", "because", "adjusted_from"}
+        assert set(answer["decided_by"]) == {"kind", "code", "params"}
+        # A look is named exactly when the paper's items are not the decider.
+        declined = answer["decided_by"]["kind"] == "paper"
         for name in ("look", "width", "height"):
             assert (answer[name] is None) == declined
-        # A choice the composer moved is the only reason an adjustment is named.
-        assert answer["adjusted_from"] is None or answer["because"] == "role"
+        # `because` is the composer's own word for an adjustment, and never the
+        # absence of one: an adjustment is the only reason it is there (Q74).
+        assert answer["because"] is None or answer["because"] in get_args(Because)
+        assert (answer["adjusted_from"] is None) == (answer["because"] is None)
     # And it survives the wire as the same object, `null`s included.
     assert json.loads(json.dumps(stated[-1])) == {
         "look": None,
         "width": None,
         "height": None,
-        "because": "nothing-to-print",
+        "decided_by": {"kind": "paper", "code": "nothing-to-print", "params": {}},
+        "because": None,
         "adjusted_from": None,
     }
 
@@ -375,9 +412,11 @@ def test_a_selector_that_constrains_every_item_to_one_kind_pins_it(
     selection: dict, kind: str
 ) -> None:
     assert pinned_kind(selection) == kind
-    assert _payload({"key": "a", "selection": selection})["resolved"]["because"] == (
-        f"selection-pins:{kind}"
-    )
+    assert _payload({"key": "a", "selection": selection})["resolved"]["decided_by"] == {
+        "kind": "block",
+        "code": "selection-pins",
+        "params": {"kind": kind},
+    }
 
 
 @pytest.mark.parametrize(
@@ -416,25 +455,30 @@ def test_the_pinned_kind_states_that_kinds_own_default_look() -> None:
     """The pin is still a conditional, and the look is `block_defaults`' answer."""
     answer = _payload({"key": "a", "selection": {"tags": ["event"]}})["resolved"]
     assert answer["look"] == block_defaults(item_types=["event"]).look
-    assert answer["because"] == "selection-pins:event"
+    assert answer["decided_by"]["params"] == {"kind": "event"}
 
 
 def test_the_projection_reads_one_block_and_says_when_it_cannot() -> None:
     """`resolved_for` is the whole rule on one block; the layout form is a map."""
     answer = resolved_for(BlockSpec(key="lead", style="lead"), None)
     assert answer.look == "story"
-    assert answer.as_dict()["look"] == "story"
+    assert answer.as_dict()["decided_by"] == {
+        "kind": "block",
+        "code": "style",
+        "params": {"style": "lead"},
+    }
     # It says *why* it cannot, rather than returning nothing (Q65).
     assert resolved_for(BlockSpec(key="main"), None).as_dict() == {
         "look": None,
         "width": None,
         "height": None,
-        "because": "depends-on-items",
+        "decided_by": {"kind": "paper", "code": "depends-on-items", "params": {}},
+        "because": None,
         "adjusted_from": None,
     }
     # The pinned kind is the caller's evidence, passed in rather than read again.
     pinned = resolved_for(BlockSpec(key="a", selection={"tags": ["podcast"]}), "podcast")
-    assert pinned.because == "selection-pins:podcast"
+    assert pinned.decided_by["params"] == {"kind": "podcast"}
 
 
 # --- The layout the surface reads -----------------------------------------

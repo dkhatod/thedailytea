@@ -17,10 +17,11 @@
 	import SpanPicker from './SpanPicker.svelte';
 	import {
 		chooseGeometry,
+		choseAnything,
 		derivedLabel,
 		derivedSentence,
 		fieldValue,
-		isChosen,
+		hasStoredValue,
 		isSized,
 		overrideNote,
 		type GeometryField
@@ -42,9 +43,8 @@
 	const bodyId = $derived(`${prefix.replaceAll('.', '-')}-geometry`);
 	const sized = $derived(isSized(block));
 	const overruled = $derived(overrideNote(block));
-	const chose = $derived(
-		isChosen(block, 'look') || isChosen(block, 'width') || isChosen(block, 'height')
-	);
+	// What the surface says: the server's answer to "did a person choose?" (Q73).
+	const chose = $derived(choseAnything(block));
 
 	function choose(field: GeometryField, value: string): void {
 		chooseGeometry(block, field, value);
@@ -82,9 +82,9 @@
 					type="radio"
 					name="{prefix}.look"
 					value={DERIVED}
-					checked={!isChosen(block, 'look')}
+					checked={!hasStoredValue(block, 'look')}
 					data-derived="true"
-					data-because={block.resolved?.because}
+					data-decided-by={block.resolved?.decided_by?.code}
 					onchange={() => choose('look', DERIVED)}
 				/>
 				<span data-testid="look-default">{derivedLabel(block, 'look')}</span>
@@ -105,7 +105,7 @@
 					type="radio"
 					name="{prefix}.width"
 					value={DERIVED}
-					checked={!isChosen(block, 'width')}
+					checked={!hasStoredValue(block, 'width')}
 					data-derived="true"
 					onchange={() => choose('width', DERIVED)}
 				/>
@@ -130,7 +130,7 @@
 						type="radio"
 						name="{prefix}.height"
 						value={DERIVED}
-						checked={!isChosen(block, 'height')}
+						checked={!hasStoredValue(block, 'height')}
 						data-derived="true"
 						onchange={() => choose('height', DERIVED)}
 					/>

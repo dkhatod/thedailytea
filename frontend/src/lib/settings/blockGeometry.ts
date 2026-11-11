@@ -17,9 +17,13 @@
  *   surface says both in words: it may never show the choice alone (Q70).
  *
  * The answer has two more cases the words must respect: the server may name a look
- * *conditionally* (`selection-pins:<kind>`, which holds only if the block prints)
- * or decline it (`because` of `depends-on-items` or `nothing-to-print`).
- * `lookClaim` is the one reading of that vocabulary; every sentence here asks it.
+ * *conditionally* (`decided_by` of `selection-pins`, which holds only if the block
+ * prints) or decline it (`decided_by.kind` of `paper`). `lookClaim` is the one
+ * reading of that vocabulary; every sentence here asks it.
+ *
+ * **One word, one fact** (Q73). `hasStoredValue` is the form's question — is this
+ * key in the stored layout, so a radio shows it — and `chosen.*` is what the
+ * surface *says*, because the answer to "did a person choose?" is the server's.
  *
  * The words are the menus' own, so a look is called Story wherever it is named.
  */
@@ -38,13 +42,13 @@ export type GeometryField = 'look' | 'width' | 'height';
  * How sure the server is about the look, which decides how the surface says it
  * (Q65). Three of its values leave the choice and the page as two facts:
  *
- * - `selection-pins:<kind>` is a **conditional**: the block prints as that kind
- *   decides *if it prints at all*, because the composer reads the kinds of the
- *   items it placed, not the kinds the selection names (Q63).
+ * - `pinned` is a **conditional**: the block prints as that kind decides *if it
+ *   prints at all*, because the composer reads the kinds of the items it placed,
+ *   not the kinds the selection names (Q63).
  * - `moved` is the composer overruling the reader: `adjusted_from` names the look
  *   they asked for, and the sentence must name both (Q70).
- * - `depends-on-items` and `nothing-to-print` name no look at all: the day's items
- *   decide, or the block is capped at no items and nothing can print.
+ * - `items` and `nothing` name no look at all: the day's items decide, or the
+ *   block is capped at no items and nothing can print.
  */
 type LookClaim =
 	| { kind: 'stated'; label: string }
@@ -53,8 +57,10 @@ type LookClaim =
 	| { kind: 'items' }
 	| { kind: 'nothing' };
 
-/** The `because` prefix of a conditional answer, and the two that decline. */
-const PINS = 'selection-pins:';
+/** The `decided_by` code for a selection that pins one kind: a conditional answer. */
+const PINNED_KIND = 'selection-pins';
+
+/** The `decided_by` code for a block that allows no items: nothing can print. */
 const NOTHING_TO_PRINT = 'nothing-to-print';
 
 /** The composer's own code for "a role moved it" (`composition.looks.Because`). */
@@ -83,8 +89,14 @@ export function widthLabel(value: string): string {
 	return labelOf(WIDTH_CHOICES, value);
 }
 
-/** Whether the reader named this key themselves, rather than leaving it silent. */
-export function isChosen(block: Block, field: GeometryField): boolean {
+/**
+ * Whether the form holds this key: is it in the stored layout?
+ *
+ * This is the form's question, not the answer's — a radio shows what a save would
+ * write. What a person *chose* is the server's `chosen.*`, which `choseAnything`
+ * reads (Q73).
+ */
+export function hasStoredValue(block: Block, field: GeometryField): boolean {
 	return block[field] !== undefined;
 }
 
@@ -104,15 +116,16 @@ export function printedLook(block: Block): string {
 /**
  * The block's look as the surface may say it: a fact, a conditional, or neither.
  *
- * A `null` look is the server declining, and `because` says which way: a block the
- * day's items decide has no look to name, and one capped at no items has none to
- * print either. Reading `because` here rather than at each menu keeps one
- * translation of the payload's vocabulary.
+ * A `null` look is the server declining, and `decided_by` says which way: a block
+ * the day's items decide has no look to name, and one capped at no items has none
+ * to print either. Reading `decided_by` here rather than at each menu keeps one
+ * translation of the answer's vocabulary.
  */
 export function lookClaim(block: Block): LookClaim {
 	const resolved = block.resolved;
 	if (!resolved?.look) {
-		return { kind: resolved?.because === NOTHING_TO_PRINT ? 'nothing' : 'items' };
+		// A look is named exactly when the paper's items are not the decider (Q75).
+		return { kind: resolved?.decided_by?.code === NOTHING_TO_PRINT ? 'nothing' : 'items' };
 	}
 	const label = lookLabel(resolved.look);
 	const chosen = chosenLook(block);
@@ -121,9 +134,9 @@ export function lookClaim(block: Block): LookClaim {
 	// outcome" (Q70). It must also differ from what prints: a value moved to
 	// itself is not a move.
 	if (chosen !== null && resolved.adjusted_from && resolved.adjusted_from !== resolved.look) {
-		return { kind: 'moved', label, chosen: lookLabel(chosen), reason: resolved.because };
+		return { kind: 'moved', label, chosen: lookLabel(chosen), reason: resolved.because ?? '' };
 	}
-	return resolved.because.startsWith(PINS)
+	return resolved.decided_by?.code === PINNED_KIND
 		? { kind: 'pinned', label }
 		: { kind: 'stated', label };
 }
@@ -136,8 +149,28 @@ export function lookClaim(block: Block): LookClaim {
  * "you decide" and is not a choice (Q70).
  */
 function chosenLook(block: Block): string | null {
-	const chosen = block.chosen ? block.chosen.look : (block.look ?? null);
-	return chosen && chosen !== 'auto' ? chosen : null;
+	return chosenOf(block).look;
+}
+
+/** The three values a person set, as the answer states them, or as the stored keys do. */
+function chosenOf(block: Block): { look: string | null; width: string | null; height: string | null } {
+	if (block.chosen) return block.chosen;
+	return {
+		look: storedChoice(block.look),
+		width: storedChoice(block.width),
+		height: storedChoice(block.height)
+	};
+}
+
+/** A stored value as a choice: `auto` is the composer's word for "you decide" (Q70). */
+function storedChoice(value: string | undefined): string | null {
+	return value !== undefined && value !== 'auto' ? value : null;
+}
+
+/** Whether a person set anything at all, as the answer states it (Q73). */
+export function choseAnything(block: Block): boolean {
+	const chosen = chosenOf(block);
+	return chosen.look !== null || chosen.width !== null || chosen.height !== null;
 }
 
 /**
@@ -181,8 +214,8 @@ export function derivedNote(block: Block): string {
 	const parts: string[] = [];
 	// A look the composer moved is the paper's answer, so the row states it even
 	// though the reader chose the value `summarizeBlock` already names (Q70).
-	if (!isChosen(block, 'look') || lookClaim(block).kind === 'moved') parts.push(lookNote(block));
-	if (!isChosen(block, 'width')) parts.push(`${widthLabel(printedWidth(block)).toLowerCase()} width`);
+	if (!hasStoredValue(block, 'look') || lookClaim(block).kind === 'moved') parts.push(lookNote(block));
+	if (!hasStoredValue(block, 'width')) parts.push(`${widthLabel(printedWidth(block)).toLowerCase()} width`);
 	return parts.join(' · ');
 }
 

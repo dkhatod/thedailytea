@@ -2,47 +2,80 @@ import { describe, expect, it } from 'vitest';
 import { DERIVED, type Block, type Layout } from '../paper/layout';
 import {
 	chooseGeometry,
+	choseAnything,
 	derivedLabel,
 	derivedNote,
 	derivedSentence,
 	fieldValue,
-	isChosen,
+	hasStoredValue,
 	isSized,
 	lookClaim,
 	overrideNote,
 	printedLook,
 	printedWidth
 } from './blockGeometry';
+import type { ResolvedBlock } from '../paper/layout';
 
 /** A block as a fixture writes it: the style alone, nothing derived. */
 const lead = (extra: Partial<Block> = {}): Block => ({ key: 'lead', style: 'lead', max: 1, ...extra });
 
-/** The server's answer for that block (ADR-0076): story, and automatic geometry. */
+/** A look the payload's `decided_by` may state, as the schema declares it. */
+type Decided = ResolvedBlock['decided_by'];
+
+/** The role's look (ADR-0076): story, and automatic geometry. */
+const byStyle = (style: string): Decided => ({ kind: 'block', code: 'style', params: { style } });
+
+/** The person named the look, and the block's own `look` carries which. */
+const byLook = (): Decided => ({ kind: 'block', code: 'look', params: {} });
+
+/** The server's answer for that block: story, and automatic geometry. */
 const resolvedLead = (): Partial<Block> => ({
-	resolved: { look: 'story', width: 'auto', height: 'auto', because: 'style:lead' }
+	resolved: {
+		look: 'story',
+		width: 'auto',
+		height: 'auto',
+		decided_by: byStyle('lead'),
+		because: null,
+		adjusted_from: null
+	}
 });
 
 /** A block whose selection pins one kind: the answer holds only if it prints (Q63). */
-const pinned = (kind: string, look: string): Partial<Block> => ({
-	resolved: { look, width: 'auto', height: 'auto', because: `selection-pins:${kind}` }
+const pinned = (kind: string, look: 'tile'): Partial<Block> => ({
+	resolved: {
+		look,
+		width: 'auto',
+		height: 'auto',
+		decided_by: { kind: 'block', code: 'selection-pins', params: { kind } },
+		because: null,
+		adjusted_from: null
+	}
 });
 
-/** The server declining to name a geometry, with the reason it cannot (Q65). */
-const declined = (because: 'depends-on-items' | 'nothing-to-print'): Partial<Block> => ({
-	resolved: { look: null, width: null, height: null, because }
+/** The server declining to name a geometry, with the reason it cannot (Q65, Q75). */
+const declined = (code: 'depends-on-items' | 'nothing-to-print'): Partial<Block> => ({
+	resolved: {
+		look: null,
+		width: null,
+		height: null,
+		decided_by: { kind: 'paper', code, params: {} },
+		because: null,
+		adjusted_from: null
+	}
 });
 
 /**
  * A look the composer moved: the reader chose a tile, and the block's role printed
  * something else (Q70). Both facts come from the server, in the composer's words.
  */
-const moved = (prints: string): Partial<Block> => ({
+const moved = (prints: 'story' | 'row'): Partial<Block> => ({
 	look: 'tile',
 	chosen: { look: 'tile', width: null, height: null },
 	resolved: {
 		look: prints,
 		width: 'auto',
 		height: 'auto',
+		decided_by: byLook(),
 		because: 'role',
 		adjusted_from: 'tile'
 	}
@@ -69,18 +102,40 @@ describe('what a block prints as', () => {
 		expect(isSized(lead(resolvedLead()))).toBe(false);
 		expect(
 			isSized(
-				lead({ resolved: { look: 'tile', width: 'auto', height: 'auto', because: 'explicit' } })
+				lead({
+					resolved: {
+						look: 'tile',
+						width: 'auto',
+						height: 'auto',
+						decided_by: byLook(),
+						because: null,
+						adjusted_from: null
+					}
+				})
 			)
 		).toBe(true);
 		expect(isSized(lead({ look: 'contents' }))).toBe(true);
 	});
 
-	it('leaves a server-sent default out of the chosen keys', () => {
+	it('leaves a server-sent default out of the keys the form stores', () => {
 		const block = lead(resolvedLead());
-		expect(isChosen(block, 'look')).toBe(false);
+		expect(hasStoredValue(block, 'look')).toBe(false);
 		expect(fieldValue(block, 'look')).toBe(DERIVED);
 		expect(fieldValue(block, 'width')).toBe(DERIVED);
 		expect(fieldValue({ ...block, width: 'half' }, 'width')).toBe('half');
+	});
+
+	it('says a person chose from the answer, not from the stored key (Q73)', () => {
+		// The form asks whether the key is stored; the surface says what the server
+		// answered. Both are one word for one fact, and they can differ: here the
+		// server says a person chose, and the stored block names nothing.
+		const stored = { key: 'lead', style: 'lead', max: 1 } as Block;
+		expect(choseAnything({ ...stored, chosen: { look: 'tile', width: null, height: null } })).toBe(
+			true
+		);
+		expect(choseAnything(stored)).toBe(false);
+		// An older payload has no answer, so the stored keys stand in for it.
+		expect(choseAnything({ ...stored, width: 'full' })).toBe(true);
 	});
 });
 
@@ -175,7 +230,14 @@ describe('the choice and the page are two facts (Q70)', () => {
 		const kept = lead({
 			look: 'row',
 			chosen: { look: 'row', width: null, height: null },
-			resolved: { look: 'row', width: 'auto', height: 'auto', because: 'explicit', adjusted_from: null }
+			resolved: {
+				look: 'row',
+				width: 'auto',
+				height: 'auto',
+				decided_by: byLook(),
+				because: null,
+				adjusted_from: null
+			}
 		});
 		expect(lookClaim(kept).kind).toBe('stated');
 		expect(overrideNote(kept)).toBeNull();

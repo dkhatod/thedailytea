@@ -89,7 +89,7 @@ async def test_put_stores_the_layout_the_next_edition_reads(
     # The answer travels beside the layout: what it says about each block is
     # stated, and the paper it describes is the one that was saved.
     written = r.json()["layout"]
-    assert written["sections"][0]["blocks"][0]["resolved"]["because"] == "style:lead"
+    assert written["sections"][0]["blocks"][0]["resolved"]["decided_by"]["code"] == "style"
     assert _written(written) == layout
     assert _written((await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]) == layout
 

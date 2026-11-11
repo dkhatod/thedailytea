@@ -23,22 +23,33 @@ paper: a save stores what a person chose and nothing else, and a round trip
 **What `resolved` may state, and what it may not.** The composer reads the *items*
 it placed (`arrange.look_at` passes the kinds of the ordered items, and the span
 the page gives the block), and a settings response has not seen the day's
-material. So the answer splits:
+material. So the answer splits, and each fact has one field (Q74):
 
-| the block | `look`, `width`, `height` | `because` |
-|---|---|---|
-| names the look, and the composer keeps it | that look | `explicit` |
-| names a look the composer moves | what it prints | the composer's own code, with `adjusted_from` |
-| names a role | the role's look | `style:<style>` |
-| names no role, and its selection pins one kind | that kind's look | `selection-pins:<kind>` |
-| names no role, and the day's items decide | `null` each | `depends-on-items` |
-| cannot print at all (`max` of zero) | `null` each | `nothing-to-print` |
+| the block | geometry | `decided_by` | `because` |
+|---|---|---|---|
+| names the look, composer keeps it | that look | `{block, look}` | `null` |
+| names a look the composer moves | what prints | `{block, look}` | its code |
+| names a role | the role's look | `{block, style, {style}}` | `null` |
+| no role, selection pins a kind | that kind's look | `{block, selection-pins, …}` | `null` |
+| no role, items decide | `null` each | `{paper, depends-on-items}` | `null` |
+| cannot print (`max` 0) | `null` each | `{paper, nothing-to-print}` | `null` |
 
-**The composer's own words, not a second code.** When the reader's look is moved,
-`because` is the code the composer already uses (`role`, `too_narrow`) and
-`adjusted_from` names the look the reader asked for. A payload word invented for
-that case would be a second name for one fact, one layer up (Q71); the surface
-does the phrasing, and it has both values to phrase with.
+`because` is `null` in every row whose last column is, and carries `role` or
+`too_narrow` with `adjusted_from` when the composer moved the reader's choice.
+
+**`decided_by` is the repo's structured reason**, `{kind, code, params}` and
+never prose (`AGENTS.md`; Q75). `kind` says where the decision came from — the
+block's own definition, the composer's rule, or the paper's items — and `code`
+names the rule inside it. So the evidence the retired `because` spelled as
+`style:lead` or `selection-pins:podcast` now travels as two typed fields, once.
+
+**The composer's own words, not a second code.** Where the composer answered,
+`decided_by` is its own `ChosenBy` stated as a reason, and `because` is the code
+it already uses (`role`, `too_narrow`) when it moved the reader's choice, with
+`adjusted_from` naming the look they asked for. A payload word invented for that
+case would be a second name for one fact, one layer up (Q71); the surface does
+the phrasing, and it has both values to phrase with. `explicit` is gone: it was
+the absence of an adjustment spelled as one (Q74).
 
 `nothing-to-print` is defensive and legacy-only: `services.layouts` refuses a
 `max` below one, so no new write can produce such a block. A layout stored before
@@ -49,18 +60,19 @@ decision with its own reason; it is not reached by relaxing that floor.
 **`resolved` is always an object; a value may be `null`.** A declined answer is
 not a missing one: the surface has to say *why* it cannot name a look, and a
 missing object has nowhere to put the reason. So the two ways of declining are
-shipped as `because` values — `depends-on-items` (the selection admits several
-kinds, or none) and `nothing-to-print` (the block is capped at no items) — and
-`look`, `width` and `height` are `null` together, because a geometry the items
-decide is not half known (`harness-local/answers.md` Q63, Q65).
+shipped as `decided_by` reasons whose `kind` is `paper` — `depends-on-items`
+(the selection admits several kinds, or none) and `nothing-to-print` (the block
+is capped at no items) — and `look`, `width` and `height` are `null` together,
+because a geometry the items decide is not half known (`harness-local/answers.md`
+Q63, Q65, Q75).
 
 A `null` look is the honest answer, not a shrug: the surface says *the paper
 decides* and keeps the style-level facts it already knows.
 
-`selection-pins:<kind>` is a **conditional**: the answer holds if the block
-prints at all. It is not the composer's own reading, which sees the items; it is
-the strongest claim the layout alone supports. And it is claimed only when the
-whole selector leaves one kind (`pinned_kind`).
+`selection-pins` is a **conditional**: the answer holds if the block prints at
+all. It is not the composer's own reading, which sees the items; it is the
+strongest claim the layout alone supports, and `params.kind` names it. It is
+claimed only when the whole selector leaves one kind (`pinned_kind`).
 """
 
 from __future__ import annotations
@@ -75,7 +87,7 @@ from app.composition.block_defaults import block_defaults
 from app.composition.feed import feed_of
 from app.composition.heights import AUTOMATIC_HEIGHT
 from app.composition.kinds import KIND_WORDS
-from app.composition.looks import resolve_look
+from app.composition.looks import Resolution, resolve_look
 from app.composition.widths import AUTOMATIC, WIDEST
 
 #: The block names no role, and its selection does not pin one kind: the day's
@@ -84,6 +96,42 @@ DEPENDS_ON_ITEMS = "depends-on-items"
 
 #: The block is capped at no items, so nothing can print whatever the day brings.
 NOTHING_TO_PRINT = "nothing-to-print"
+
+#: Where a decision came from, in `decided_by`'s own vocabulary: the block's own
+#: definition decided, the composer's rule did, or the paper's items do — which a
+#: settings read has not seen (`{kind, code, params}`, `AGENTS.md`).
+BLOCK = "block"
+COMPOSER = "composer"
+PAPER = "paper"
+
+#: The codes the block's own definition may state: the person's look, its role,
+#: and a selection that pins one kind.
+BY_LOOK = "look"
+BY_STYLE = "style"
+BY_PIN = "selection-pins"
+
+
+def decided(kind: str, code: str, params: Mapping[str, object] | None = None) -> dict[str, object]:
+    """One reason: `{kind, code, params}`, never prose (`docs/data-model.md`).
+
+    The same shape the composer and the rankers already emit, so a surface reads
+    a block's answer like every other reason in this repo.
+    """
+    return {"kind": kind, "code": code, "params": dict(params or {})}
+
+
+def decided_by_composer(printed: Resolution) -> dict[str, object]:
+    """Who decided, in the composer's own words (`looks.ChosenBy`), as a reason.
+
+    `reader` is the block's own choice; `automatic` is the arrangement's pick, and
+    carries the look it picked; `type_default` is the selected type's default.
+    """
+    if printed.chosen_by == "automatic":
+        return decided(COMPOSER, "automatic", {"look": printed.look})
+    if printed.chosen_by == "reader":
+        return decided(BLOCK, BY_LOOK)
+    return decided(COMPOSER, "type-default")
+
 
 #: The stored spellings of "the composer decides". Neither is a choice (Q70).
 NOTHING_SAID = frozenset({AUTOMATIC, AUTOMATIC_HEIGHT})
@@ -111,35 +159,43 @@ class Chosen:
 
 @dataclass(frozen=True, slots=True)
 class Resolved:
-    """What a block prints at, or which rule leaves the answer to the items.
+    """What a block prints at, and the two facts that say why it prints so.
 
-    `because` names the rule: `explicit`, the composer's own `role` or
-    `too_narrow` when it moved the reader's choice, `style:<style>` or
-    `selection-pins:<kind>` for an answer the block's own definition decides, and
-    `DEPENDS_ON_ITEMS` or `NOTHING_TO_PRINT` for one it declines with. The three
-    values are `None` exactly when the rule declines, so a decline is still an
-    object with a reason in it (Q65). `width` and `height` are the block's own
-    when it names one. `adjusted_from` is the look the reader asked for, and is
-    set exactly when the composer moved it.
+    Four fields, one fact each (Q74, Q75):
+
+    - `decided_by` — who or what decided the look at all, as the repo's reason
+      (`{kind, code, params}`, `AGENTS.md`). The composer's own `chosen_by`, or
+      the block's definition, or the paper's items. Never `None`.
+    - `because` — how the composer adjusted that decision: its own code (`role`,
+      `too_narrow`). `None` when nothing was adjusted.
+    - `adjusted_from` — the look the reader asked for, set exactly when the
+      composer moved it.
+
+    The three geometry values are `None` together exactly when the answer
+    declines — and then `decided_by.kind` is `paper`, so the object still says
+    why it cannot name one (Q65). `width` and `height` are the block's own when
+    it names one.
     """
 
     look: str | None
     width: str | None
     height: str | None
-    because: str
+    decided_by: dict[str, object]
+    because: str | None = None
     adjusted_from: str | None = None
 
     @classmethod
-    def declined(cls, because: str) -> Resolved:
-        """The answer that names no geometry, with the reason it cannot."""
-        return cls(look=None, width=None, height=None, because=because)
+    def declined(cls, code: str) -> Resolved:
+        """The answer that names no geometry, and the paper's reason it cannot."""
+        return cls(look=None, width=None, height=None, decided_by=decided(PAPER, code))
 
-    def as_dict(self) -> dict[str, str | None]:
+    def as_dict(self) -> dict[str, object]:
         """The payload's form, in the order the surface reads it."""
         return {
             "look": self.look,
             "width": self.width,
             "height": self.height,
+            "decided_by": self.decided_by,
             "because": self.because,
             "adjusted_from": self.adjusted_from,
         }
@@ -194,28 +250,31 @@ def resolved_for(spec: BlockSpec, pinned: str | None) -> Resolved:
     chosen = chosen_of(spec).look
     if chosen is not None:
         # A choice, not a default: ask the composer's own rule with the reader's
-        # look in it, because a role comes first and may move it (Q70).
-        printed = resolve_look(
-            WIDEST, kinds, look=chosen, style=spec.style, media=spec.media
+        # look in it, because a role comes first and may move it (Q70). Who
+        # decided, and how it was adjusted, are its own answers (Q74).
+        printed = resolve_look(WIDEST, kinds, look=chosen, style=spec.style, media=spec.media)
+        return Resolved(
+            look=printed.look,
+            width=width,
+            height=height,
+            decided_by=decided_by_composer(printed),
+            because=printed.because,
+            adjusted_from=printed.adjusted_from,
         )
-        if printed.adjusted_from is not None and printed.because is not None:
-            # The composer's code and the look it moved travel unchanged (Q71).
-            return Resolved(
-                look=printed.look,
-                width=width,
-                height=height,
-                because=printed.because,
-                adjusted_from=printed.adjusted_from,
-            )
-        return Resolved(look=printed.look, width=width, height=height, because="explicit")
     if spec.style is not None:
         return Resolved(
-            look=derived.look, width=width, height=height, because=f"style:{spec.style}"
+            look=derived.look,
+            width=width,
+            height=height,
+            decided_by=decided(BLOCK, BY_STYLE, {"style": spec.style}),
         )
     if pinned is None:
         return Resolved.declined(DEPENDS_ON_ITEMS)
     return Resolved(
-        look=derived.look, width=width, height=height, because=f"selection-pins:{pinned}"
+        look=derived.look,
+        width=width,
+        height=height,
+        decided_by=decided(BLOCK, BY_PIN, {"kind": pinned}),
     )
 
 
@@ -352,11 +411,19 @@ def resolved_presets(
 
 
 __all__ = [
+    "BLOCK",
+    "BY_LOOK",
+    "BY_PIN",
+    "BY_STYLE",
+    "COMPOSER",
     "DEPENDS_ON_ITEMS",
     "NOTHING_TO_PRINT",
+    "PAPER",
     "Chosen",
     "Resolved",
     "chosen_of",
+    "decided",
+    "decided_by_composer",
     "pinned_kind",
     "resolved_for",
     "resolved_presets",
