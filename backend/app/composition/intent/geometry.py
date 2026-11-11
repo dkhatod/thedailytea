@@ -190,7 +190,7 @@ class PageBox:
             "line_h": self.line_h,
             "line_px": round(self.line_px, 2),
             "para_gap": self.para_gap,
-            "columns": self.columns,
+            # No `columns`: the body grid is `furniture.page_grid`'s, not the sheet's (DK0316).
             "chars_per_line": self.chars_per_line,
             "furniture_front": self.furniture_front,
             "furniture_reading": self.furniture_reading,

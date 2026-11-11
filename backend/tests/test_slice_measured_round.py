@@ -232,3 +232,35 @@ def test_every_page_charges_the_blocks_its_ranges_cover() -> None:
                 charged,
                 page.get("used_px"),
             )
+
+
+def test_a_page_box_states_no_grid_and_a_stanced_plan_still_binds(tmp_path: Path) -> None:
+    """The box is width, height, margins, content, font, line; the grid is `pages[].grid`.
+
+    `PageBox.as_dict()` carried `columns`, and the stance's body grid changed it: a plan
+    then said 2 while `A4` said 1, `plan_refusal` compares every field of the box, and
+    every measured round was refused from TASK-DK0298 Phase B to DK0316. One author for
+    the count — `furniture.page_grid` — and the box keeps its measure.
+    """
+    from app.composition.intent import slice_report
+    from app.composition.intent.geometry import A4, PHONE
+
+    build = cache.load_build()
+    for shape, box in (("a4", A4), ("phone", PHONE)):
+        assert "columns" not in box.as_dict(), f"{shape}: the box states the grid"
+    fixture = ROOT / "scripts" / "slice" / "fixtures" / "synthetic.json"
+    material = json.loads(fixture.read_text())
+    slice_report(
+        material,
+        snapshot="probe",
+        origin="",
+        out_dir=tmp_path,
+        surface_dir=ROOT / "scripts" / "slice" / "surface",
+        write=True,
+    )
+    for shape in ("a4", "phone"):
+        plan = json.loads((tmp_path / "probe" / f"plan-{shape}.json").read_text())
+        assert "columns" not in (plan.get("geometry") or {}), "the plan's box states the grid"
+        assert build.plan_refusal(plan, material, shape) is None, "a stanced plan binds"
+        # And a grid on the pages is still stated, by its one author.
+        assert any(page.get("grid") for page in plan["pages"]), "the pages state their grid"
