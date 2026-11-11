@@ -49,13 +49,14 @@ def _thin(
 ) -> Finding:
     """A short page keeps its sheet, and its record says which kind of short it is.
 
-    `short` is `accidental` (a tail that could have fitted on the page before and did not) or
-    `by-design` (the composition put the shortness there, or the capacity did and nothing can move).
-    `numbers` carries the measurement that decided, when one did.
+    `short` becomes the code: `page.thin.accidental` (a tail that could have fitted on the page
+    before and did not) or `page.thin.by-design` (the composition put the shortness there, or the
+    capacity did and nothing can move). The class is the code, so a reader of the register never has
+    to open a param to know what it is looking at. `numbers` carries the measurement that decided.
     """
     counted = {"blocks": list(page.blocks), "kinds": sorted(kinds), "px": round(page.used_px, 1)}
-    stated = {"page": page.number, "share": round(share, 3), "class": short, "why": why}
-    return Finding("page.thin", {**counted, **stated, **numbers})
+    stated = {"page": page.number, "share": round(share, 3), "why": why}
+    return Finding(f"page.thin.{short}", {**counted, **stated, **numbers})
 
 
 def earn_pages(
@@ -71,8 +72,8 @@ def earn_pages(
     `MIN_PAGE_SHARE` only **finds** candidates: it says which pages are worth asking about, never
     that a page is wrong (Q35). A candidate folds into the page before it when its material is the
     same piece and the merge fits (`page.folded`). Every other candidate keeps its sheet and records
-    which kind of short it is: `page.thin` with `class: "accidental"` for a tail that could have
-    fitted and was stranded, `class: "by-design"` for a page the composition made short. Furniture
+    which kind of short it is: `page.thin.accidental` for a tail that could have fitted and was
+    stranded, `page.thin.by-design` for a page the composition made short. Furniture
     with no page of its own kind to join is held (`segment.held`); a page that prints nothing is not
     a page (`page.empty`). Nothing is ever silently dropped.
 

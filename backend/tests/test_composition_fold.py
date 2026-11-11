@@ -89,7 +89,9 @@ def folded(earned: PageFit) -> list[Any]:
 
 
 def thin(earned: PageFit) -> list[Any]:
-    return [finding for finding in earned.findings if finding.code == "page.thin"]
+    return [
+        finding for finding in earned.findings if finding.code.startswith("page.thin")
+    ]
 
 
 # 1. Fit is measured, not added -------------------------------------------------
@@ -112,7 +114,7 @@ def test_a_page_the_browser_drew_over_its_box_refuses_a_fold_the_plan_allows():
     assert [page.blocks for page in earned.pages] == [(0, 1), (2,)], "the sheet stays"
     assert folded(earned) == [], "a page that does not fit its paper may not be created"
     record = thin(earned)[0]
-    assert record.params["class"] == "accidental"
+    assert record.code == "page.thin.accidental"
     assert record.params["page"] == 2 and record.params["blocks"] == [2]
     assert record.params["measured_px"] == round(A4.page_h + 9.0, 1)
     assert record.params["box_px"] == round(A4.page_h, 1)
@@ -158,11 +160,13 @@ def test_the_measured_page_height_reaches_the_fold_through_build_intent():
     assert len(refused.pages) == len(plan["pages"]) + 1, "one sheet is kept, so one page more"
     assert not [row for row in refused.findings if row.code == "page.folded"]
     record = next(
-        row for row in refused.findings if row.code == "page.thin" and "measured_px" in row.params
+        row
+        for row in refused.findings
+        if row.code.startswith("page.thin") and "measured_px" in row.params
     )
     assert record.params["page"] == into + 1, "the sheet that stayed is the one after the merge"
     assert record.params["measured_px"] == round(A4.page_h + 12.0, 1)
-    assert record.params["class"] == "accidental"
+    assert record.code == "page.thin.accidental"
 
 
 # 2. `page.empty`, both directions ----------------------------------------------
@@ -268,7 +272,7 @@ def test_a_thin_last_page_that_does_not_open_its_piece_keeps_its_sheet():
     assert [page.blocks for page in earned.pages] == [(0, 1), (2,)]
     assert folded(earned) == [], "a page that does not introduce its piece may not be merged"
     record = thin(earned)[0]
-    assert record.params["class"] == "by-design"
+    assert record.code == "page.thin.by-design"
     assert record.params["kinds"] == ["closing"]
     assert record.params["px"] == 30.0 and record.params["share"] > 0
     assert "mid-story" in record.params["why"]
@@ -314,7 +318,7 @@ def test_a_stranded_tail_that_cannot_fit_records_the_accidental_class():
 
     assert [page.blocks for page in earned.pages] == [(0, 1), (2,)]
     record = thin(earned)[0]
-    assert record.params["class"] == "accidental"
+    assert record.code == "page.thin.accidental"
     assert record.params["why"] == "it does not fit into the page before it"
     assert record.params["page"] == 2 and record.params["px"] == 30.0
 
