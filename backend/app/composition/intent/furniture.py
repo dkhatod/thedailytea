@@ -178,6 +178,8 @@ def page_head(box: PageBox, role: str, title: str = "") -> dict[str, object]:
     under the same key overwrote them, so a mixed page declared a size where the measured round
     reads a title. `region_head` below is the box; this is the page's summary of its size.
     """
+    # `pages[].head` stays the three **words** a sheet prints; the box belongs to `regions[].head`
+    # alone. A field name that reuses an existing meaning is a silent second author.
     return {"head_px": round(head_block(box, role, title=title or None).px, 1)}
 
 

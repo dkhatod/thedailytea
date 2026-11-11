@@ -153,21 +153,35 @@ def test_both_pages_state_the_move():
 
 
 def test_the_refusal_carries_its_four_numbers():
-    """Falsifier 3: a page that could not take the opening says what it needed and what it had."""
-    _contract, plan = edition("long-read", "a4")
-    refused = [
-        page
-        for page in plan["pages"]
+    """Falsifier 3: a page that could not take the opening says what it needed and what it had.
+
+    **Re-fixtured, and the defect that moved it.** This read `long-read` A4, where p13 used to
+    decline with 683.1px free and now *takes* the opening: charging the front's display head
+    (180.0px where 45 was reserved) and the measured 0.473em factor removed the invented air that
+    made the decline necessary, so that day states no refusal at all and the assertion had no
+    witness. `image-heavy` A4 has both halves, and they are the two different refusals:
+    p8 declines with the room rule and states its four numbers on `opening_refused`, and p11 ends
+    1004.5px short of the capacity it was given with a story after it and states them on `step`.
+    """
+    _contract, plan = edition("image-heavy", "a4")
+    steps = [
+        page for page in plan["pages"]
         if (page.get("step") or {}).get("code") == "page.next-story-refused"
     ]
-    assert refused, "the day has a page that ends short with another story after it"
-    for page in refused:
+    assert steps, "the day has a page that ends short with another story after it"
+    for page in steps:
         step = page["step"]
         assert step["needed_px"] > 0, step
         assert step["room_px"] > step["free_px"] >= 0, step
         assert 0 <= step["share"] <= 1, step
         assert step["next_item"] and step["next_item"] != page["item"], step
-    assert [page["number"] for page in refused] == [13], [page["number"] for page in refused]
+    assert [page["number"] for page in steps] == [11], [page["number"] for page in steps]
+    declined = [page for page in plan["pages"] if (page.get("opening_refused") or {}).get("params")]
+    assert [page["number"] for page in declined] == [8], [page["number"] for page in declined]
+    told = declined[0]["opening_refused"]["params"]
+    assert told["needed_px"] > 0 and told["free_px"] >= 0 and told["own_last_px"] > 0
+    assert told["next_item"] != declined[0]["item"]
+    assert told["why"].startswith("the room would not pay the opening")
 
 
 def test_both_heads_on_a_mixed_page_name_their_own_item():
@@ -233,11 +247,19 @@ def test_the_head_rule_reads_the_first_head_the_placements_print():
 def test_a_page_that_took_the_opening_is_not_a_page_that_refused_one():
     """Falsifier 5's half that can hold before the `movement` row exists (turn C)."""
     _contract, plan = edition("long-read", "a4")
-    for page in plan["pages"]:
+    # **The code this reads changed, and the transition is the fact.** A page that took an opening
+    # used to state it inside its `step` code, `page.opening-carried`; the move is now its own
+    # record on both pages, `page.opening-shared` (with `page.opening-handed` on the page that gave
+    # the rows up). Asserting the retired code would be a test of the previous paper. The teeth are
+    # the same: a page that took an opening must not also claim it refused one.
+    took = [page for page in plan["pages"] if len(page.get("placements") or ()) > 1]
+    assert took, "the day has a page that takes the next story's opening"
+    for page in took:
+        shared = page.get("opening_shared") or {}
         step = page.get("step") or {}
-        if len(page.get("placements") or ()) > 1:
-            assert step.get("code") == "page.opening-carried", step
-            assert step.get("next_item") == page["placements"][1]["item"], step
+        assert shared.get("code") == "page.opening-shared", step
+        assert shared["params"]["next_item"] in {placed.item for placed in page["placements"][1:]}
+        assert (page.get("opening_refused") or {}).get("code") != "page.opening-declined"
         assert step.get("code") != "page.laid-out-short" or len(page.get("placements") or ()) == 1
 
 

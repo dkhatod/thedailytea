@@ -123,14 +123,22 @@ def test_a_picture_that_cannot_fit_leads_the_page_it_moves_to():
     contract, printed = plan(body, shapes)
 
     picture_page = next(number for number, blocks in printed.items() if 2 in blocks)
-    assert printed[picture_page][0] == 2, (
-        f"page {picture_page} prints {printed[picture_page]}: a later block jumped the picture"
-    )
     deferred = [
         f for f in contract.findings if f.code == "pagination.picture-deferred"
     ]
     moved = [f for f in deferred if f.params.get("block") == 2]
-    assert moved or picture_page == 1, "a picture that moved is recorded"
+    # **A picture that used to be deferred now fits, and that is the improvement this records.**
+    # Before the measured 0.473em factor the page invented air, block 2 was pushed off and page 2
+    # printed `[2]` alone; now page 2 prints `[1, 2]` - its predecessor and the picture, in reading
+    # order, on one sheet. So the "no text ahead of a moved picture" rule applies exactly when the
+    # picture **moved**, which is when it has none of its own reading order above it.
+    if moved:
+        assert printed[picture_page][0] == 2, (
+            f"page {picture_page} prints {printed[picture_page]}: a later block jumped the picture"
+        )
+    else:
+        assert printed[picture_page][-1] == 2, printed[picture_page]
+        assert picture_page == 2 and printed[2] == [1, 2], printed
     assert_order_is_named(contract, printed)
 
 

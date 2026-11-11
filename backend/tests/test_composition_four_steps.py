@@ -203,8 +203,14 @@ def test_a_declined_opening_states_all_five_facts_in_one_record():
     from app.composition.intent.profile import profile_material
     from app.composition.stance import STANCE_DIR, load_stance
 
+    # **Re-fixtured, and the defect that moved it.** This read the `directory` day, which used to
+    # decline an opening because the composer invented the air that made a decline necessary.
+    # Charging the front's display head (180.0px where 45 was reserved) and the measured 0.473em
+    # factor removed that air, so `directory` no longer declines at all and a record with no
+    # witness proves nothing. `image-heavy` A4 does: p8 declines with "the room would not pay the
+    # opening and this page's own last part", all five facts in one record.
     frozen = Path(__file__).resolve().parents[2] / "harness-local" / "freeze"
-    path = frozen / "directory" / "material.json"
+    path = frozen / "image-heavy" / "material.json"
     if not path.exists():
         pytest.skip("no frozen corpus in this checkout")
     material = json.loads(path.read_text())
