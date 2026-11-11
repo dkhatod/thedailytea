@@ -112,9 +112,17 @@ unlabelled.
   criterion: <text from Goal>
 -->
 
+## Decided by the owner, 2026-11-11: **label only, no exclusion.**
+
+The measurement settled it: of the profile's 1,263 links, **134 are self-host (11%)**, 20 go through an opaque
+`substack.com/redirect/…`, and 1,109 point elsewhere. Two of the front page's four promotional lines sit behind that
+opaque redirector, so a host comparison cannot classify them without one request per link. **Host-based exclusion was
+considered and rejected on measurement** — that reasoning is the record, and the label is what remains.
+
 ## Blockers
 
-- **The stronger fix needs a fresh fetch.** These blocks are provably the publisher's because their targets point at other
+- ~~The stronger fix needs a fresh fetch.~~ It has one: 4,178 payloads now carry targets. The evidence still could not
+  carry an exclusion rule, which is why the decision above is a label. These blocks are provably the publisher's because their targets point at other
   articles — evidence we only started keeping in `TASK-DK0279`. The frozen corpus predates it, so on this material the
   label is the honest maximum. When a fresh fetch exists, a classification task can read the targets and exclude them.
 - none
