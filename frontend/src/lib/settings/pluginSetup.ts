@@ -13,7 +13,14 @@
  * settings card uses to lock it. A plugin that declares no read-only field
  * falls back to a plain slug over the whole input.
  */
-import { cityFromInput, cityName, citySlug } from '../paper/sources';
+import {
+	anilistUserFromInput,
+	cityFromInput,
+	cityName,
+	citySlug,
+	youtubeFromInput,
+	youtubeName
+} from '../paper/sources';
 import { identityField, type JsonSchema } from './schemaForm';
 
 export interface SetupInput {
@@ -26,6 +33,11 @@ export interface SetupInput {
 	parse: (value: string) => { value: string } | { error: string };
 	/** The source's display name from the identity value. */
 	name: (value: string) => string;
+	/**
+	 * What an add-check failure code means for this plugin, where the general
+	 * message would mislead ("not a feed" for an AniList profile).
+	 */
+	messages?: Partial<Record<string, string>>;
 }
 
 /** Longest name the API takes (`AddPluginRequest.name`). */
@@ -62,7 +74,42 @@ const INPUTS: Record<string, Omit<SetupInput, 'field'>> = {
 			const parsed = cityFromInput(value);
 			return 'error' in parsed ? { error: parsed.error } : { value: parsed.city };
 		},
-		name: (value) => cityName(value),
+		name: (value) => cityName(value)
+	},
+	anilist: {
+		label: 'Your AniList profile',
+		placeholder: 'https://anilist.co/user/yourname — or just yourname',
+		help:
+			'Paste the link to your AniList profile, or just type your username. The profile must be public: ' +
+			'the paper reads your Watching list for new and upcoming episodes.',
+		parse: (value) => {
+			const parsed = anilistUserFromInput(value);
+			return 'error' in parsed ? { error: parsed.error } : { value: parsed.username };
+		},
+		name: (value) => `AniList · ${value}`,
+		messages: {
+			unsupported_source:
+				'That AniList profile could not be read. Check that it is public on AniList, then try again.',
+			source_not_found: 'There is no AniList user with that name. Check the spelling.'
+		}
+	},
+	youtube: {
+		label: 'YouTube channel, playlist or video',
+		placeholder: 'https://www.youtube.com/@name — or a playlist or video link',
+		help:
+			'Paste a link to the channel or playlist. A video link follows the channel that posted it. ' +
+			'An API key is optional: once the source is added, put it in its Settings for video length, comments, tags and more.',
+		parse: (value) => {
+			const parsed = youtubeFromInput(value);
+			return 'error' in parsed ? { error: parsed.error } : { value: parsed.url };
+		},
+		name: (value) => youtubeName(value),
+		messages: {
+			unsupported_source:
+				'YouTube did not answer for that link. Check it, or try again in a while: YouTube’s public feed is sometimes down for hours.',
+			source_not_found: 'YouTube says that channel, playlist or video does not exist or is private.',
+			source_unreachable: 'YouTube did not answer. Try again in a while.'
+		}
 	}
 };
 

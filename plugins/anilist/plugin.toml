@@ -1,0 +1,19 @@
+# plugins/anilist/plugin.toml: first-party AniList plugin (docs/adr/0045).
+#
+# Follows one public AniList user through AniList's public GraphQL API
+# (no key). Returns new episodes of the shows on their Watching list
+# (`article@1`), a daily box of the episodes coming up in the next days
+# (`article@1`), and what is trending in anime and manga (`article@1`).
+
+id = "anilist"
+name = "AniList"
+version = "1.0.0"
+# 1.2: `app.plugins.feedparse` (html_to_blocks for the descriptions).
+sdk = ">=1.2,<2.0"
+produces = ["article@1"]
+data_class = "public"
+# At most about seven small GraphQL requests per fetch.
+timeout_s = 30
+
+[config]
+schema = "config.schema.json"
