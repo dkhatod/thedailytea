@@ -327,8 +327,8 @@ def test_the_head_above_the_body_is_the_previous_pages():
     piece's title would state a page nobody drew, and this fold is a real one: a closing page
     joining the front, which is how `long-read` A4 folds its last sheet.
     """
-    head = head_digests("Lead story", "A deck", "A. Correspondent", continued=False)
-    incoming = head_digests("Subscribe", "", "", continued=False)
+    head = head_digests("Lead story", "A deck", "A. Correspondent")
+    incoming = head_digests("Subscribe", "", "")
     front = stated((0, 1), role="front", head=head)
     joined = stated((2,), head=incoming)
     printed = stated((0, 1, 2), role="front", head=head)
@@ -465,13 +465,9 @@ def plan_page_identity(contract: Any, number: int) -> PageIdentity:
         body=envelope["body"],
         starts=frozenset(segment.start for segment in contract.segmentation.segments),
         box=A4,
-        # The head the plan prints is the lead item's own words (Q61 #3), from the same envelope
-        # `surface_plan` draws the page head out of.
-        head=(
-            str(envelope.get("title") or ""),
-            str(envelope.get("deck") or ""),
-            str(envelope.get("byline") or ""),
-        ),
+        # The page's own head, as the contract states it (Q103 §2): not the lead item's words for
+        # every page.
+        heads={page.number: page.head for page in contract.pages},
     )[number]
 
 

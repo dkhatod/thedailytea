@@ -37,6 +37,7 @@ from app.composition.intent.devices import (
 from app.composition.intent.folding import earn_pages, stated_pages
 from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox, box
+from app.composition.intent.heads import deck_printed, page_heads, prints_the_deck
 from app.composition.intent.material_digest import material_sha256
 from app.composition.intent.pagination import (
     Item,
@@ -70,14 +71,31 @@ class ContractError(ValueError):
 
 @dataclass(frozen=True)
 class Lead:
-    """The item that opens the paper, and where that choice came from."""
+    """The item that opens the paper, and where that choice came from.
+
+    Two rules can name the lead: the sequence's page one, when a sequence was supplied, and the
+    most-paragraphs heuristic (`_choose_lead`) when it was not. **The sequence wins**, and when the
+    two disagreed `overridden` records the heuristic's pick — a silent override is a third author,
+    a recorded one is the sentence a reviewer can read (`harness-local/answers.md`, Q103 §1).
+    """
 
     item: str
     title: str
     reason: Reason
+    #: The heuristic's answer when the sequence's page one named a different item, and `None` when
+    #: they agreed or no sequence was supplied. Absent from `as_dict` in those cases, so a contract
+    #: built with no sequence is byte-identical to the one this engine produced before (Q103 §1).
+    overridden: Mapping[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {"item": self.item, "title": self.title, "reason": self.reason.as_dict()}
+        row: dict[str, Any] = {
+            "item": self.item,
+            "title": self.title,
+            "reason": self.reason.as_dict(),
+        }
+        if self.overridden is not None:
+            row["overridden"] = dict(self.overridden)
+        return row
 
 
 @dataclass(frozen=True)
@@ -129,6 +147,15 @@ class Page:
     #: The proposal this page's own material carried, with the facts that carried it. `refused` is
     #: its mirror: a page records one or the other, or neither when there was no proposal.
     earned: Reason | None = None
+    #: Does this page **begin** the piece it prints? One author for the question: the contract asks
+    #: it of the pages it has already built (`cues.prints_piece`), and the head the page prints, the
+    #: section opener and the incoming cue all read this answer instead of asking again.
+    opens: bool = False
+    #: The three lines this page prints above its body — its own piece's title where it begins one,
+    #: and the deck and byline only on the page that introduces the story (`heads.head_words`).
+    #: Stated on the page because it is a fact about the page: the fold states it in the key a
+    #: measured height is filed under, and a plan that re-derived it would be a second author.
+    head: tuple[str, str, str] = ("", "", "")
     used_px: float = 0.0
     overflow_px: float = 0.0
     shrunk: tuple[tuple[int, float, float], ...] = ()
@@ -164,6 +191,8 @@ class Page:
             "refused": None if self.refused is None else self.refused.as_dict(),
             "proposed": self.proposed,
             "earned": None if self.earned is None else self.earned.as_dict(),
+            "opens": self.opens,
+            "head": list(self.head),
             "used_px": round(self.used_px, 1),
             "overflow_px": round(self.overflow_px, 1),
             "fits": self.fits,
@@ -293,22 +322,6 @@ def continued_blocks(contract: Contract) -> frozenset[int]:
         for row in contract.findings
         if row.code == "paragraph.continued" and "block" in row.params
     )
-
-
-#: A deck can be a sentence the body already prints. `image-heavy`'s deck is a promo run that
-#: also sits as the front page's first paragraph, so the same words printed twice on one page:
-#: once as the story's subtitle and once as a credit line. It is a credit line, not a deck; the
-#: note prints and the deck does not, which is the collapse `deck.repeated-in-note` records.
-DECK_KINDS: Final[tuple[str, ...]] = ("paragraph", "heading")
-
-
-def prints_the_deck(deck: str, kind: Any, text: Any) -> bool:
-    """Does this body row print the deck's sentence, word for word?"""
-    if str(kind or "") not in DECK_KINDS:
-        return False
-    wanted = " ".join(str(deck or "").split()).casefold()
-    printed = " ".join(str(text or "").split()).casefold()
-    return bool(wanted) and printed == wanted
 
 
 def _pictures(body: Sequence[Mapping[str, Any]]) -> list[str]:
@@ -586,12 +599,29 @@ def build_intent(
     position. Without it the paginator is the one this engine printed before roles existed — page
     one is the front and every page after it reads (`geometry.role_for`) — so all 176 existing
     call sites keep their answer.
+
+    **The lead has one author.** With a sequence, its page one names the item that opens the paper;
+    the heuristic below is only the fallback. A sequence whose page one names an item this material
+    does not carry is refused by name rather than ignored (Q103 §1).
     """
     items = list(material.get("items") or ())
     if not items:
         raise ContractError("no items in the material: nothing to compose")
 
-    lead_index = _choose_lead(items)
+    heuristic = _choose_lead(items)
+    lead_index = heuristic
+    overridden: Mapping[str, Any] | None = None
+    opened = None if sequence is None else sequence.opening_item
+    if opened is not None:
+        found = next((i for i, row in enumerate(items) if str(row.get("id")) == opened), None)
+        if found is None:
+            raise ContractError(f"the sequence opens page one on {opened!r}, which has no item")
+        lead_index = found
+        if found != heuristic:
+            overridden = {
+                "code": "most-paragraphs",
+                "item": str(items[heuristic].get("id")),
+            }
     envelope = items[lead_index]
     # The profile is a reading of this material, so it is taken here rather than threaded in:
     # one author of "quotable", no caller to forget (`harness-local/answers.md`, Q85). The import
@@ -708,19 +738,24 @@ def build_intent(
     # height the browser drew for this candidate (`rendered_pages`). The pages are stated as they
     # will print first, keyed by number, because a height is evidence only for the page it measured
     # (Q47 #1): the key binds the material, the fragments, the devices, the role and the furniture.
+    # The three lines each page prints above its body, computed for the pages that were cut and
+    # stated again for the page the fold prints (Q103 §2).
+    stated_heads = page_heads(
+        split,
+        body=body,
+        piece_of=lambda blocks: _page_segment(found, _identity_block(found, blocks, body)),
+        runs_of=lambda blocks: tuple((run.start, run.end) for run in _runs(blocks)),
+        deck_of=lambda page: deck_printed(page, body=body, deck=str(envelope.get("deck") or "")),
+        roles=roles,
+        byline=str(envelope.get("byline") or ""),
+    )
+    heads = {number: words for number, (_opens, words) in stated_heads.items()}
     stated = stated_pages(
         split,
         body=body,
         starts=frozenset(row.start for row in found.segments),
         box=page_box,
-        # The head the plan draws above the body is the lead item's own words (Q61 #3): the plan
-        # carries them from this same envelope, and a page that prints them is the one a fold
-        # keeps. One source, so the two ends cannot disagree about what the head says.
-        head=(
-            str(envelope.get("title") or ""),
-            str(envelope.get("deck") or ""),
-            str(envelope.get("byline") or ""),
-        ),
+        heads=heads,
         roles=roles,
     )
     earned = earn_pages(
@@ -789,6 +824,7 @@ def build_intent(
         )
         span = BlockRange(page.blocks[0], page.blocks[-1] + 1)
         identity_block = _identity_block(found, page.blocks, body)
+        opens, head = stated_heads[page.number]
         pages.append(
             Page(
                 number=page.number,
@@ -796,6 +832,8 @@ def build_intent(
                 refused=refused,
                 proposed=proposed if first_printed in page.blocks else None,
                 earned=earned,
+                opens=opens,
+                head=head,
                 reason=page.reason,
                 blocks=tuple(page.blocks),
                 ranges=runs,
@@ -997,15 +1035,23 @@ def build_intent(
         lead=Lead(
             item=str(envelope["id"]),
             title=str(envelope.get("title") or ""),
+            # The sequence's answer, when it supplied one; the heuristic's otherwise. The code says
+            # which, so an archived edition states who decided the lead rather than leaving it to be
+            # inferred from the contract's age (Q103 §1).
             reason=Reason(
-                "lead",
-                "lead.most-paragraphs",
-                {
+                "source" if opened is not None else "lead",
+                "sequence"
+                if opened is not None
+                else "lead.most-paragraphs",
+                {"page_one": opened}
+                if opened is not None
+                else {
                     "order": lead_index,
                     "paragraphs": len(_paragraphs(body)),
                     "of_items": len(items),
                 },
             ),
+            overridden=overridden,
         ),
         pages=tuple(pages),
         devices=devices,

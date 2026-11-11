@@ -456,6 +456,17 @@ class PageSequence:
     voice: Stance | None = None
 
     @property
+    def opening_item(self) -> str | None:
+        """The item the first page opens: the pass's answer to "which item leads the paper".
+
+        One author for that question (`harness-local/answers.md`, Q103 §1): the sequence decides
+        what each page is for, so its page one decides what a reader meets first, and
+        `contract._choose_lead` is what remains for the callers that compose with no sequence.
+        """
+        items = self.pages[0].items if self.pages else ()
+        return str(items[0]) if items else None
+
+    @property
     def gestures(self) -> int:
         """How many loud pages the plan spent."""
         return sum(1 for page in self.pages if page.gesture)

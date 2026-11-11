@@ -20,6 +20,7 @@ from typing import Any, Final
 from app.composition.intent import furniture
 from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox
+from app.composition.intent.heads import head_digests, text_digest
 from app.composition.intent.identity import asset_identity
 from app.composition.intent.pagination import (
     PAGE_FIT_TOLERANCE_PX,
@@ -39,17 +40,6 @@ MIN_PAGE_SHARE: Final[float] = 0.22
 #: Not a story: closing matter and paid copy, so a thin page of it moves no break and may join any
 #: page. `other` is a second item with a story of its own (Q44 #1, #5).
 FURNITURE: Final[frozenset[str]] = frozenset({"closing", "sponsor"})
-
-
-def text_digest(text: str | None) -> str:
-    """What a block's words are, as a short stable string. Whitespace is not content.
-
-    A paragraph re-wrapped in the editor prints the same page, so runs of whitespace are collapsed
-    before the hash and the bytes are not hashed. Both ends hash the same source text with this
-    one function: a second implementation is how a key stops matching its own producer.
-    """
-    normalised = " ".join((text or "").split())
-    return hashlib.sha256(normalised.encode()).hexdigest()[:16]
 
 
 def block_digest(row: Mapping[str, Any]) -> str:
@@ -211,31 +201,6 @@ def _surviving_fragments(
     )
 
 
-def head_digests(title: str, deck: str, byline: str, *, continued: bool) -> tuple[str, str, str]:
-    """What a page prints above its body, as three text digests: title, deck, byline, in order.
-
-    All three print where the page **opens** the piece, and none of them print on a page that
-    continues it: the running head in the page box already names the story, and printing the
-    display head again is the same words twice (`slice.js`'s `region.continued`; `plan.py` blanks
-    the title on a page whose piece began earlier). The rule lives here because both ends must
-    state the head the same way or the key stops matching its own producer — one line, and a
-    second copy of it is where a key starts disagreeing with its producer.
-
-    A page that prints no head states three digests of an empty text. That is a fact about the
-    page, not a substitute for a field nobody could read.
-    """
-    return (
-        text_digest("" if continued else title),
-        text_digest("" if continued else deck),
-        text_digest("" if continued else byline),
-    )
-    return (
-        text_digest(title),
-        text_digest("" if continued else deck),
-        text_digest("" if continued else byline),
-    )
-
-
 def candidate_key(candidate: PageIdentity) -> str:
     """One identity for one page as it would print: the hash a measurement is filed under.
 
@@ -273,6 +238,7 @@ def stated_pages(
     body: Sequence[Mapping[str, Any]],
     starts: frozenset[int],
     box: PageBox,
+    heads: Mapping[int, tuple[str, str, str]] | None = None,
     head: tuple[str, str, str] = ("", "", ""),
     roles: Sequence[str] = (),
 ) -> dict[int, PageIdentity]:
@@ -295,12 +261,12 @@ def stated_pages(
         moves. A page whose cue comes from a jump rather than a split paragraph may therefore not
         match, which costs a verification and never grants one.
 
-    `head` is the material's own head — title, deck, byline — and `head_digests` decides which of
-    the three a page prints. It is one statement per material rather than one per page because
-    that is how the plan draws it: every page of the slice is cut from the lead item, whose head is
-    always these words. A page that prints a head of its own under another rule would state this
-    one and be caught by the producer's comparison with the drawing, which is a refusal and never
-    a wrong match.
+    **The head is the page's own words.** `heads` states, per page, the three lines that page prints
+    above its body — the piece it opens, not the edition's lead (`heads.head_words` is the rule, and
+    the contract computes it once). A page missing from `heads` prints no head; `head` is the flat
+    form for a caller stating one material that is one piece. Passing the lead's words for every
+    page was the rule this replaces: a page that opens a different piece then states a head nobody
+    prints, and the fold either refuses it (`head`) or matches a page it should not (Q103 §2).
     """
     digests = {index: block_digest(row) for index, row in enumerate(body)}
     holds = {page.number: set(page.blocks) for page in pages.pages}
@@ -335,7 +301,7 @@ def stated_pages(
             fragments=tuple(fragments.get(page.number, ())),
             devices=tuple(name for name, _height in page.repeats),
             furniture=tuple(furniture),
-            head=head_digests(*head, continued=role != "front"),
+            head=head_digests(*((heads or {}).get(page.number) or head)),
             stubs=stubs,
         )
     return stated

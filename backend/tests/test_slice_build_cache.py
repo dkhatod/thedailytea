@@ -425,11 +425,10 @@ def consumer_pages(contract: Any, *, shape: str) -> dict[int, PageIdentity]:
         body=envelope["body"],
         starts=frozenset(row.start for row in contract.segmentation.segments),
         box=box(shape),
-        head=(
-            str(envelope.get("title") or ""),
-            str(envelope.get("deck") or ""),
-            str(envelope.get("byline") or ""),
-        ),
+        # What each page prints above its body, as the contract states it on the page: the fold's
+        # key states the page's own head, and re-deriving it here would be the second author
+        # Q103 §2 removed.
+        heads={page.number: page.head for page in contract.pages},
     )
 
 

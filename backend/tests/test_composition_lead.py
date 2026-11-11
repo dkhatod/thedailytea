@@ -1,0 +1,118 @@
+"""Which item leads the paper: one author, and the disagreement recorded.
+
+`harness-local/answers.md` Q103 §1. Two rules could name the item that opens the paper —
+`contract._choose_lead` (the most paragraphs) and the sequence's own page one — and nothing said
+which won, so the answer depended on whether a caller happened to pass a sequence. Decision row 1
+of `docs/studies/composition-decisions.md` had no falsifier for exactly that reason.
+
+The rule is symmetric with the roles: **the sequence wins when it supplied one**, the heuristic is
+the fallback for the callers that compose with none, and when the two disagree the contract records
+the heuristic's pick in `lead.overridden`. A silent override would be a third author; a recorded one
+is a sentence a reviewer can read.
+
+These tests are the row's falsifiers: byte-identical with no sequence, the sequence's item wins when
+one is supplied, and the disagreement is named instead of resolved in silence.
+"""
+from __future__ import annotations
+
+from dataclasses import replace
+
+from app.composition.intent.contract import build_intent
+from app.composition.intent.pages import PlannedPage, plan_sequence
+from app.composition.intent.profile import profile_material
+from app.composition.intent.terms import Reason
+from app.composition.stance import ARCHETYPES, STANCE_DIR, load_stance
+
+BROADSIDE = load_stance(STANCE_DIR / "broadside.toml")
+ALL_PAGES = replace(BROADSIDE, pages=tuple(ARCHETYPES))
+
+
+def paragraph(text: str) -> dict:
+    return {"kind": "paragraph", "text": text}
+
+
+def story(ident: str, *, blocks: int) -> dict:
+    return {
+        "id": ident,
+        "title": f"Story {ident}",
+        "source": "A Source",
+        "byline": "A Source",
+        "deck": "",
+        "kind": "article",
+        "url": f"https://example.invalid/{ident}",
+        "body": [
+            paragraph(f"Block {n} of {ident}, long enough to be a paragraph.")
+            for n in range(blocks)
+        ],
+    }
+
+
+def material(*items: dict) -> dict:
+    return {"schema": 1, "name": "test", "blurb": "", "sections": [], "items": list(items)}
+
+
+def opens(role: str, item: str) -> PlannedPage:
+    """A planned page that opens `item`, so the test states the sequence instead of guessing it."""
+    return PlannedPage(
+        number=1,
+        role=role,
+        items=(item,),
+        gesture=False,
+        score=0,
+        reason=Reason("page", "page.close", {"why": "stated by the test"}),
+    )
+
+
+def test_no_sequence_leads_with_the_most_paragraphs_and_records_only_that():
+    """Byte-identical for the 176 callers that pass no sequence: one reason, no `overridden`."""
+    day = material(story("short", blocks=4), story("long", blocks=20))
+    contract = build_intent(day)
+
+    assert contract.lead.item == "long", "the heuristic's own rule, unchanged"
+    lead = contract.as_dict()["lead"]
+    assert lead["reason"]["code"] == "lead.most-paragraphs"
+    assert "overridden" not in lead, "nothing was overridden, so nothing is claimed"
+
+
+def test_the_sequence_names_the_item_that_opens_the_paper():
+    """The pass that decides what each page is for also decides who leads."""
+    day = material(story("short", blocks=4), story("long", blocks=20))
+    sequence = plan_sequence(profile_material(day), ALL_PAGES, pages=2)
+    sequence = replace(sequence, pages=(opens("front", "short"), *sequence.pages[1:]))
+
+    contract = build_intent(day, sequence=sequence)
+
+    assert contract.lead.item == "short", "the sequence's page one, not the longest story"
+    assert contract.pages[0].segment is not None
+    lead = contract.as_dict()["lead"]
+    assert lead["reason"] == {
+        "kind": "source",
+        "code": "sequence",
+        "params": {"page_one": "short"},
+    }
+
+
+def test_the_heuristic_it_displaced_is_named():
+    """A silent override is a third author: the contract says which rule it displaced, and with
+    what, so a reader can see the two answers rather than only the winner."""
+    day = material(story("short", blocks=4), story("long", blocks=20))
+    sequence = plan_sequence(profile_material(day), ALL_PAGES, pages=2)
+    sequence = replace(sequence, pages=(opens("front", "short"), *sequence.pages[1:]))
+
+    lead = build_intent(day, sequence=sequence).as_dict()["lead"]
+
+    assert lead["overridden"] == {"code": "most-paragraphs", "item": "long"}, (
+        "the story that would have led says so, beside the one that does"
+    )
+
+
+def test_agreement_records_no_override():
+    """Both rules naming the same item is not a disagreement, and a record of one would be noise."""
+    day = material(story("long", blocks=20), story("short", blocks=4))
+    sequence = plan_sequence(profile_material(day), ALL_PAGES, pages=2)
+    sequence = replace(sequence, pages=(opens("front", "long"), *sequence.pages[1:]))
+
+    lead = build_intent(day, sequence=sequence).as_dict()["lead"]
+
+    assert lead["item"] == "long"
+    assert "overridden" not in lead

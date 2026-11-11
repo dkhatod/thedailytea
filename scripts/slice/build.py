@@ -270,6 +270,28 @@ def _plan_head(plan: Mapping[str, Any]) -> tuple[str, str, str] | None:
     )
 
 
+def plan_heads(plan: Mapping[str, Any]) -> dict[int, tuple[str, str, str]]:
+    """The three words each plan page prints above its body, read from the region it drew.
+
+    The page states its own head (its own piece's title where it begins one, the deck and byline
+    only on the page that introduces the story), so the producer reads them and does not re-derive
+    the rule: a re-derivation is a second author, and a key that disagrees with its drawing refuses
+    every page it was meant to bind (Q103 §2). A page that draws no body states no head.
+    """
+    heads: dict[int, tuple[str, str, str]] = {}
+    for row in plan.get("pages") or ():
+        regions = row.get("regions") or ()
+        if not regions:
+            continue
+        blocks = regions[0].get("blocks") or {}
+        heads[int(row["number"])] = (
+            str(blocks.get("title") or ""),
+            str(blocks.get("deck") or ""),
+            str(blocks.get("byline") or ""),
+        )
+    return heads
+
+
 def plan_identities(
     plan: Mapping[str, Any], material: Mapping[str, Any], shape: str
 ) -> dict[int, PageIdentity]:
@@ -291,7 +313,9 @@ def plan_identities(
         body=_lead_body(plan, material),
         starts=frozenset(int(row["start"]) for row in plan.get("segments") or () if "start" in row),
         box=box(shape),
-        head=head,
+        # Each page's own words, read from the region the plan drew. A page that draws no body
+        # states no head, which is the answer the consumer states for it too.
+        heads=plan_heads(plan),
         # The schedule the pages were cut against, as the plan states it: a page's role is part of
         # the key a height is filed under, so a producer that re-derived it would file every page
         # the sequence moved (`stated_pages`, Q47 #1, TASK-DK0244).
@@ -364,7 +388,6 @@ def drawn_page(page: Mapping[str, Any]) -> DrawnPage:
             str(page.get("head") or ""),
             str(page.get("deck") or ""),
             str(page.get("byline") or ""),
-            continued=False,
         ),
         missing=missing,
     )

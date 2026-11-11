@@ -18,51 +18,29 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from app.composition.intent.contract import Contract, Page
+from app.composition.intent.contract import Page
 from app.composition.intent.segments import Segment, is_substantive
 
-__all__ = ["continues_on_next", "piece_around", "prints_piece"]
+__all__ = ["continues_on_next", "prints_piece"]
 
 
-def prints_piece(page: Page, piece: Segment | None, body: Sequence[Mapping[str, Any]]) -> bool:
-    """Does this page print the piece's own words?
+def prints_piece(
+    ranges: Sequence[tuple[int, int]], piece: Segment | None, body: Sequence[Mapping[str, Any]]
+) -> bool:
+    """Does a page with these ranges print the piece's own words?
 
     A divider, a rule or the plate that closes a story is not the story: a page that printed
     nothing of a piece but its closing divider has finished it, and a cue from that page would
-    promise a continuation the reader will not find.
+    promise a continuation the reader will not find. Takes the page's ranges rather than the page,
+    so the contract can ask it of a page before one is built.
     """
     if piece is None:
         return False
     return any(
         is_substantive(body[index])
-        for span in page.ranges
-        for index in range(max(span.start, piece.start), min(span.end, piece.end))
+        for span in ranges
+        for index in range(max(span[0], piece.start), min(span[1], piece.end))
     )
-
-
-def piece_around(
-    contract: Contract, page: Page, body: Sequence[Mapping[str, Any]]
-) -> tuple[bool, bool]:
-    """(an earlier page printed the piece its head names, a later page prints it).
-
-    One fact, two users. The display head prints only where the piece begins - no earlier page
-    printed any of it - and the incoming cue says where that piece came from. Asking "does the
-    previous page's *head* name this piece" instead was false for a piece that opened at the foot
-    of a page whose head named the story before it: `long-read` A4 printed "The OpenAI Saudi spy
-    caper" as a display head under a running head that already said it, and then dropped the
-    reader into its middle with no "continued from".
-
-    The *outgoing* cue is no longer this function's business: an out-cue belongs to any material
-    on the page that continues on the next one, not to the page's own piece
-    (`continues_on_next`).
-    """
-    before = any(
-        prints_piece(row, page.segment, body) for row in contract.pages if row.number < page.number
-    )
-    after = any(
-        prints_piece(row, page.segment, body) for row in contract.pages if row.number > page.number
-    )
-    return before, after
 
 
 def continues_on_next(

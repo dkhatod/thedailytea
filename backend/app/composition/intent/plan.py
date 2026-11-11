@@ -19,12 +19,12 @@ from app.composition.intent.contract import (
     Page,
     Sentence,
     build_intent,
-    prints_the_deck,
     redundant_opener,
     segment_index,
 )
-from app.composition.intent.cues import continues_on_next, piece_around
+from app.composition.intent.cues import continues_on_next
 from app.composition.intent.geometry import box as page_box
+from app.composition.intent.heads import prints_the_deck
 from app.composition.intent.pagination import is_stub
 from app.composition.intent.segments import LABELS, own_title
 
@@ -322,33 +322,28 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # A deck the page already prints as a note is not printed twice. The note keeps its place
     # in the reading flow; the deck gives way, and the contract records the collapse
     # (`deck.repeated-in-note`). One rule for "these are the same sentence":
-    # `contract.prints_the_deck`.
-    deck = str(envelope.get("deck") or "")
-    if any(prints_the_deck(deck, row["kind"], row.get("text")) for row in body_rows):
-        deck = ""
+    # `heads.prints_the_deck`.
 
-    # The page head already names the story the reader is in. Printing the display head again on
-    # a page that continues it is the same words twice - and it is how a later section's opener
-    # came to look like a second title. The head prints once, where the piece begins.
-    # "Begins here" means **no earlier page printed any of this piece**. Asking instead whether
-    # the previous page's *head* names another piece was false in exactly the case that matters:
-    # a piece that opened at the foot of the previous page (its title printed there as an opener)
-    # while that page's head named the story before it. `long-read` A4 then printed "The OpenAI
-    # Saudi spy caper" as the display head on page 7 under a running head that already said it.
-    before, _ = piece_around(contract, page, _source_body(contract))
-    starts_piece = page.segment is None or not before
+    # The head above the body is the **page's**, and the page already states it: its own piece's
+    # title where it begins one, and the deck and byline only on the page that introduces the story
+    # (`contract.Page.head`, one rule in `heads.head_words`). Printing the display head again on a
+    # page that continues the piece is the same words twice; printing the *lead's* head on a page
+    # that opens another piece was the defect Q103 §2 names, and the key a measured height is filed
+    # under could not state it either way.
+    title, deck, byline = page.head
+    starts_piece = page.opens
     regions: list[dict[str, Any]] = [
         {
             "role": "lead" if page.role == "front" else "continuation",
             "span": shape["span"],
             "blocks": {
-                "title": _own_headline(page.segment) if starts_piece else "",
+                "title": title,
                 "label": LABELS.get(str(page.segment.kind))
                 if page.segment and starts_piece
                 else None,
                 "kind": str(page.segment.kind) if page.segment else None,
                 "deck": deck,
-                "byline": str(envelope.get("byline") or ""),
+                "byline": byline,
                 "source": str(envelope.get("source") or "") if starts_piece else "",
                 "body": body_rows,
                 "drop_cap_block": drop_cap_block,
@@ -470,9 +465,12 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     ]
     for index, (page, source_page) in enumerate(content):
         body = _source_body(contract)
-        same_before, _ = piece_around(contract, source_page, body)
+        # The page states whether it begins the piece it prints (`contract.Page.opens`), so the
+        # incoming cue is that fact and not a second reading of the pages.
         page["jump_in"] = (
-            None if not same_before else f"continued from {_page_label(shape, page['number'] - 1)}"
+            None
+            if source_page.opens
+            else f"continued from {_page_label(shape, page['number'] - 1)}"
         )
         # Read from the block that continues on the next page, not from the page's identity:
         # `long-read` A4 page 6 ends story A and starts B, whose next page continues it.
