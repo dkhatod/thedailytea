@@ -26,7 +26,8 @@ const EXTRA = path.resolve(process.cwd(), '..', 'harness-local', 'plan-reader');
 /** The snapshots on disk that carry a plan, and the shapes each one has. */
 async function inventory(): Promise<{ snapshot: string; shapes: string[] }[]> {
 	try {
-		const names = await readdir(OUT);
+		// Pinned reader fixtures can exist without mutable slice artifacts.
+		const names = await readdir(OUT).catch(() => [] as string[]);
 		const found = new Map<string, Set<string>>();
 		for (const name of names) {
 			const files = await readdir(path.join(OUT, name)).catch(() => [] as string[]);

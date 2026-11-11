@@ -11,6 +11,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test:unit": "vitest",
+		"audit:reader": "node scripts/reader-gap-check.mjs",
 		"test": "npm run test:unit -- --run && npm run test:e2e",
 		"test:e2e:install": "playwright install",
 		"test:e2e": "playwright test",
