@@ -44,6 +44,7 @@ __all__ = [
     "Quotation",
     "quotable_sentence",
     "quotation_of",
+    "ranked",
     "sentence_spans",
     "squash",
 ]
@@ -59,16 +60,17 @@ SENTENCE_END: Final[re.Pattern[str]] = re.compile(r"(?<=[.!?])\s+")
 #: * `window` — eligibility, in characters. A candidate is a sentence whose slice runs inside it.
 #: * `never` — refused outright. `first-sentence`: the item's opening sentence is its standfirst,
 #:   and pulling it gives the reader the same words twice. `fragment`: a slice that begins
-#:   mid-sentence or leaves a bracket open is not a sentence anybody wrote. `figure-block`: a
-#:   statistic already repeats that paragraph, and a page takes one artistic banker — a number and
-#:   a pulled sentence from the same paragraph is the same words twice with the number detached.
+#:   mid-sentence or leaves a bracket open is not a sentence anybody wrote. Whether a *selected*
+#:   statistic shares the block is not decided here: a figure candidate is not a figure the page
+#:   printed, and refusing the quote for one would remove an editorial gesture for a claim nobody
+#:   made (`harness-local/answers.md`, Q87.2). `devices.quote` refuses for the figure it selected.
 #: * `preference` — the order of what is left, first rule first. `declarative` is the checkable
 #:   half of "subject and verb": the slice must not open on a conjunction or a transition, because
 #:   that makes it read as the middle of someone else's sentence. `no-list-or-colon`: a colon or a
 #:   semicolon in the slice is an enumeration cut in half. `not-navigation`: the slice must not be
 #:   a signpost. `not-the-deck`: the reader has already read it under the headline.
 QUOTE_WINDOW: Final[tuple[int, int]] = (90, 190)
-QUOTE_NEVER: Final[tuple[str, ...]] = ("first-sentence", "fragment", "figure-block")
+QUOTE_NEVER: Final[tuple[str, ...]] = ("first-sentence", "fragment")
 QUOTE_PREFERENCE: Final[tuple[str, ...]] = (
     "declarative",
     "no-list-or-colon",
@@ -257,45 +259,39 @@ _QUOTE_RULES: Final[Mapping[str, Callable[[str, str], bool]]] = {
 }
 
 
-def quotation_of(
+def ranked(
     prose: str,
     cuts: tuple[Cut, ...],
     deck: str,
     *,
     window: tuple[int, int] | None = None,
-    avoid: frozenset[int] = frozenset(),
-) -> tuple[Quotation | None, Reason | None]:
-    """The sentence to pull, or the reason nothing may be pulled.
+) -> tuple[tuple[Quotation, ...], dict[str, Any]]:
+    """Every sentence this item may pull, best first, and the tally of the ones it may not.
 
-    No fallback: a sentence is eligible on the window and on being whole, and the preference
-    order picks among eligible ones. When nothing is eligible the device is refused by name and
-    the page takes another device or ends short — a sentence widened or trimmed to fit the bar
-    is the same move as a budget relaxed to pass a gate.
+    A list, because a chooser may have to take the second: the best sentence can share its block
+    with the statistic the page selected, and the answer to that is the next candidate, not a
+    page with no pull quote (`harness-local/answers.md`, Q87.2). The tally travels with it so the
+    refusal, when there is one, is a count and not a shrug.
     """
     lowest, highest = QUOTE_WINDOW if window is None else window
-
     considered = 0
     refused: dict[str, int] = {}
     eligible: list[tuple[tuple[int, ...], int, Quotation]] = []
 
     for position, cut in enumerate(cuts):
-        spans = sentence_spans(cut.text)
-        for offset, (begin, end) in enumerate(spans):
+        for offset, (begin, end) in enumerate(sentence_spans(cut.text)):
             sentence = cut.text[begin:end]
             considered += 1
             why = _fragment(sentence)
             if why is None and position == 0 and offset == 0:
                 why = "first-sentence"
-            if why is None and cut.block in avoid:
-                why = "figure-block"
             if why is None and not lowest <= len(sentence) <= highest:
                 why = "short" if len(sentence) < lowest else "long"
             if why is not None:
                 refused[why] = refused.get(why, 0) + 1
                 continue
             penalties = tuple(
-                0 if _QUOTE_RULES[name](sentence, deck) else 1
-                for name in QUOTE_PREFERENCE
+                0 if _QUOTE_RULES[name](sentence, deck) else 1 for name in QUOTE_PREFERENCE
             )
             eligible.append(
                 (
@@ -305,20 +301,34 @@ def quotation_of(
                 )
             )
 
-    if not eligible:
-        return None, Reason(
-            "device",
-            "no-quotable-sentence",
-            {
-                "sentences": considered,
-                "refused": dict(sorted(refused.items())),
-                "window": [lowest, highest],
-                "never": list(QUOTE_NEVER),
-            },
-        )
+    ranked_rows = tuple(row[2] for row in sorted(eligible, key=lambda row: (row[0], row[1])))
+    tally: dict[str, Any] = {
+        "sentences": considered,
+        "refused": dict(sorted(refused.items())),
+        "window": [lowest, highest],
+        "never": list(QUOTE_NEVER),
+    }
+    return ranked_rows, tally
 
-    _, _, chosen = min(eligible, key=lambda row: (row[0], row[1]))
-    return chosen, None
+
+def quotation_of(
+    prose: str,
+    cuts: tuple[Cut, ...],
+    deck: str,
+    *,
+    window: tuple[int, int] | None = None,
+) -> tuple[Quotation | None, Reason | None]:
+    """The best sentence this item may pull, or the reason nothing may be pulled.
+
+    No fallback and no trimming: a sentence is eligible on the window and on being whole, and the
+    preference order picks among eligible ones. When nothing is eligible the device is refused by
+    name and the page takes another device or ends short — a sentence widened or trimmed to fit
+    the bar is the same move as a budget relaxed to pass a gate.
+    """
+    candidates, tally = ranked(prose, cuts, deck, window=window)
+    if candidates:
+        return candidates[0], None
+    return None, Reason("device", "no-quotable-sentence", tally)
 
 
 def quotable_sentence(

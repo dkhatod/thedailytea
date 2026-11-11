@@ -30,28 +30,28 @@ RECORDED = [
     ('directory', 'item-01', 'single-subject', 'True successionism says that AIs should take', 3),
     ('directory', 'item-02', 'single-subject', 'The first place I (Jonah) like to hit up whe', 3),
     ('directory', 'item-03', 'single-subject', 'ACX has an unofficial subreddit, Discord, an', 0),
-    ('directory', 'item-04', 'single-subject', 'Jünger fought throughout World War I in the ', 3),
+    ('directory', 'item-04', 'single-subject', 'All Quiet on the Western Front ranks as the ', 3),
     ('directory', 'item-05', 'directory', 'Twice a year, Scott advertises upcoming meet', 3),
     ('directory', 'item-06', 'digest', 'Since I (Jonah) am magnanimous and love Fath', 0),
     ('directory', 'item-07', 'single-subject', 'In response, cynical commentators have sugge', 3),
     ('directory', 'item-08', 'single-subject', 'On Wednesday, state attorneys general sued O', 3),
     ('image-heavy', 'item-00', 'digest', 'First off, I gotta say, embrace your twentie', 0),
     ('image-heavy', 'item-01', 'digest', None, 0),
-    ('image-heavy', 'item-02', 'single-subject', 'In the final weeks of 2025, such financial w', 3),
+    ('image-heavy', 'item-02', 'single-subject', 'In the late summer of 2021, heavy oil produc', 3),
     ('image-heavy', 'item-03', 'single-subject', 'After a series of delays in new model releas', 3),
     ('image-heavy', 'item-04', 'digest', 'Blackbird Spyplane back once again, kicking ', 1),
     ('long-read', 'item-00', 'single-subject', 'The first place I (Jonah) like to hit up whe', 3),
     ('long-read', 'item-09', 'digest', 'Since I (Jonah) am magnanimous and love Fath', 0),
     ('long-read', 'item-12', 'single-subject', 'On Wednesday, state attorneys general sued O', 3),
-    ('long-read', 'item-26', 'single-subject', 'In perusing the hyperbolic coverage that has', 1),
+    ('long-read', 'item-26', 'single-subject', 'During the first six months of 2026, Europea', 1),
     ('sparse', 'item-00', 'single-subject', 'These vital facilities transform crude oil, ', 0),
-    ('fixture', 'item-00', 'single-subject', 'We walked the length of the seawall before d', 1),
+    ('fixture', 'item-00', 'single-subject', 'The harbour clock lost 128 minutes in the st', 1),
 ]
 
 #: Where my own read disagrees with the rule. Recorded, because a rule that agrees with one
-#: reader is not more true — it is more like that reader. None of these was tuned away: the only
-#: changes made after this read were `two-sentences` (a slice holding two sentences is not a
-#: sentence) and `figure-block` (a statistic and a pull quote do not come from one paragraph).
+#: reader is not more true — it is more like that reader. Nothing here was tuned away: the rule
+#: changes after the read were `two-sentences` (a slice holding two sentences is not a sentence)
+#: and Q87.2 (a figure *candidate* no longer refuses a quote; only the selected one does).
 DISAGREEMENTS = {
     ("directory", "item-02"): "a newsletter aside from the interview list; I would pull from "
     "the stillness passage, or not at all",

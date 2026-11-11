@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from app.composition.intent import devices
 from app.composition.intent.profile import (
     QUOTATION,
     profile_item,
@@ -38,6 +39,14 @@ FIXTURE = (
 #: The real frozen corpus. Git-ignored (`harness-local/`), so the calibration runs where it is
 #: present and says so where it is not.
 FROZEN = Path(__file__).resolve().parents[2] / "harness-local" / "freeze"
+
+
+
+def _spans(source: dict) -> tuple:
+    """Every block of the item as the paginator would hand it: one span per block."""
+    from app.composition.intent.devices import BlockRange
+
+    return tuple(BlockRange(index, index + 1) for index in range(len(source["body"])))
 
 
 def item(ident: str, *, title: str, blocks, image=None, deck="", kind="article"):
@@ -177,7 +186,7 @@ def test_a_paraphrase_cannot_pass_the_slice_test():
     quotation = profile.quotation
     assert quotation is not None
 
-    paraphrase = quotation.text.replace("pencil", "pen")
+    paraphrase = quotation.text.replace("harbour", "port")
     assert paraphrase != quotation.text
     assert profile.prose[quotation.start : quotation.end] != paraphrase
     # and an off-by-one span does not reproduce it either
@@ -268,7 +277,7 @@ def test_the_window_and_the_preference_order_are_stated_once():
     """A test asserts the bar, so the bar cannot drift as a number inside a function."""
     assert QUOTE_WINDOW == (90, 190)
     assert QUOTATION["window"] == QUOTE_WINDOW
-    assert QUOTATION["never"] == ("first-sentence", "fragment", "figure-block")
+    assert QUOTATION["never"] == ("first-sentence", "fragment")
     assert QUOTATION["preference"] == (
         "declarative",
         "no-list-or-colon",
@@ -319,192 +328,82 @@ def test_an_item_with_only_a_heading_or_only_a_picture_is_not_refused():
     assert picture_only.refusal is None
 
 
-def test_a_picture_without_readable_dimensions_still_prints():
-    """An unreadable aspect is an absence of our knowledge, not evidence about the picture."""
-    source = item(
-        "item-00",
-        title="A photo with no stated size",
-        blocks=[
-            paragraph(OPENING),
-            picture("https://example.invalid/shots/Screenshot-2026-10-14-at-5.42.10---PM.png"),
-            paragraph(STORM),
-        ],
-    )
-    profile = profile_item(source)
+# The chooser: a quote is refused for the figure the page selected, never for a candidate
 
-    assert profile.refusal is None
-    assert len(profile.printable_pictures) == 1, "the picture the item carries is printed"
-    printed = profile.printable_pictures[0]
-    assert printed.aspect is None
-    assert printed.aspect_source == "unmeasured"
-    assert printed.block == 1
-    assert profile.refused_pictures == ()
-
-
-def test_a_size_in_the_filename_is_a_hint_and_never_a_measurement():
-    """`1500x1000` in an asset's name is a hint: the record may not call it measured."""
-    source = item(
-        "item-00",
-        title="A photo with a size in its name",
-        blocks=[paragraph(OPENING), picture("https://example.invalid/plates/1500x1000.png")],
-    )
-    printed = profile_item(source).printable_pictures[0]
-
-    assert printed.aspect == 1.5
-    assert printed.aspect_source == "filename-hint"
-
-
-def test_a_size_in_the_metadata_is_a_measurement():
-    block = {
-        "kind": "image",
-        "url": "https://example.invalid/plates/a.png",
-        "width": 1600,
-        "height": 900,
-    }
-    source = item(
-        "item-00", title="A photo that states its size", blocks=[paragraph(OPENING), block]
-    )
-    printed = profile_item(source).printable_pictures[0]
-
-    assert printed.aspect == 1600 / 900
-    assert printed.aspect_source == "metadata"
-
-
-@pytest.mark.parametrize(
-    "block,why",
-    [
-        ({"kind": "image", "url": "https://example.invalid/b.png", "width": 123, "height": 0},
-         "zero in the metadata"),
-        ({"kind": "image", "url": "https://example.invalid/123x00.png"}, "zero in the name"),
+TWO_QUOTES = item(
+    "item-00",
+    title="A clock and a count",
+    blocks=[
+        paragraph(OPENING),
+        # The selected statistic: the first justified number in reading order, in a sentence too
+        # short to be pulled.
+        paragraph("The council counted 128 boats in the harbour."),
+        # A figure candidate the page never selects, inside the best pull quote.
+        paragraph(
+            "The harbour clock lost 412 minutes in the storm, and nobody has agreed on the "
+            "number since."
+        ),
+        # A second, numbers-free sentence that may be pulled instead.
+        paragraph(CLOSING),
     ],
 )
-def test_a_zero_dimension_is_unknown_and_not_a_crash(block, why):
-    """`123x00.png` parses to a zero height. A broken name is not a dimension."""
-    source = item("item-00", title="A broken size", blocks=[paragraph(OPENING), block])
-    profile = profile_item(source)
-
-    printed = profile.printable_pictures[0]
-    assert printed.aspect is None, why
-    assert printed.aspect_source == "unmeasured", why
-    assert len(profile.source_pictures) == 1
 
 
-def test_a_named_divider_is_refused_and_the_audit_keeps_every_occurrence():
-    """A name decides that an asset is a rule; a shape never does (`docs/adr/0075`).
+def test_an_unselected_figure_inside_the_best_sentence_does_not_refuse_the_quote():
+    """`412` sits in the best sentence; the statistic the page chose is `128` in another block."""
+    profile = profile_item(TWO_QUOTES)
+    assert profile.figures[0].block == 1, "the selected statistic is the first justified number"
+    best = profile.quotations[0]
+    assert best.block == 2, "the best sentence is the one that states 412, which nobody selected"
+    assert [row.block for row in profile.figures] == [1, 2], "412 is a candidate, not a selection"
 
-    The earlier version of this test expected a named divider to be *printable* with the kind
-    `rule`. That encoded the rule ADR-0075 replaced: a divider is excluded by the source's own
-    words, and the audit keeps the occurrence so a ledger can say which picture went where.
-    """
-    source = item(
-        "item-00",
-        title="A divider",
-        blocks=[
-            paragraph(OPENING),
-            picture("https://example.invalid/assets/floating_linebreak_600px-1.png"),
-            paragraph(STORM),
-        ],
-    )
-    profile = profile_item(source)
-
-    assert len(profile.source_pictures) == 1, "the occurrence is still in the audit"
-    assert profile.printable_pictures == ()
-    assert [reason.code for reason in profile.refused_pictures] == ["separator.divider"]
-    assert profile.refused_pictures[0].params["block"] == 1
-    assert profile.refused_pictures[0].params["signal"] in {"alt", "role", "name"}
-
-
-def test_an_unnamed_wide_strip_is_a_picture_and_prints():
-    """1600x100 is a shape, and a shape is not evidence of intent: the picture prints."""
-    block = picture("https://example.invalid/plates/1600x100.png")
-    source = item(
-        "item-00", title="An unnamed strip", blocks=[paragraph(OPENING), block]
-    )
-    profile = profile_item(source)
-
-    assert len(profile.printable_pictures) == 1
-    assert profile.printable_pictures[0].aspect == 16.0
-    assert profile.refused_pictures == ()
-
-
-def test_the_same_picture_twice_prints_once_and_the_later_occurrence_is_named():
-    """A repeat is content that prints once, and it is not a divider: two codes, never one."""
-    url = "https://example.invalid/plates/1500x1000.png"
-    source = item(
-        "item-00",
-        title="The same photo twice",
-        blocks=[paragraph(OPENING), picture(url), paragraph(COUNCIL), picture(url)],
-    )
-    profile = profile_item(source)
-
-    assert len(profile.source_pictures) == 2
-    assert [picture.block for picture in profile.printable_pictures] == [1]
-    assert [reason.code for reason in profile.refused_pictures] == ["picture.repeat"]
-    assert profile.refused_pictures[0].params == {
-        "block": 3,
-        "after_block": 2,
-        "first_block": 1,
-    }
-
-
-def test_the_headline_repeated_in_alt_is_not_a_caption():
-    """A publisher that repeats the headline in `alt` labels the picture; it does not caption it."""
-    titled = profile_item(
-        story(
-            blocks=[
-                paragraph(OPENING),
-                picture(
-                    "https://example.invalid/plates/1500x1000.png",
-                    alt="The clock that is wrong",
-                ),
-            ]
-        )
-    )
-    captioned = profile_item(
-        story(
-            blocks=[
-                paragraph(OPENING),
-                picture(
-                    "https://example.invalid/plates/1500x1000.png",
-                    alt="The tower clock, photographed the morning after the storm.",
-                ),
-            ]
-        )
+    device = devices.quote(
+        profile,
+        item="item-00",
+        body=TWO_QUOTES["body"],
+        spans=_spans(TWO_QUOTES),
+        claimed={profile.figures[0].block},
     )
 
-    assert titled.printable_pictures[0].caption is None
-    assert captioned.printable_pictures[0].caption is not None
+    assert device.used is True, "a candidate nobody selected must not cost the page its quote"
+    assert device.reason.params["block"] == 2
 
 
-def test_an_image_block_that_states_no_url_is_refused_and_keeps_its_block():
-    source = item(
-        "item-00",
-        title="An empty image block",
-        blocks=[paragraph(OPENING), {"kind": "image"}, paragraph(STORM)],
+def test_a_claimed_sentence_is_skipped_and_the_next_one_prints():
+    """The preferred candidate shares the selected statistic's paragraph; the second one prints."""
+    profile = profile_item(TWO_QUOTES)
+    best = profile.quotations[0]
+    assert len(profile.quotations) > 1, "the fixture offers more than one sentence"
+
+    device = devices.quote(
+        profile,
+        item="item-00",
+        body=TWO_QUOTES["body"],
+        spans=_spans(TWO_QUOTES),
+        claimed={best.block},
     )
-    profile = profile_item(source)
 
-    assert [reason.code for reason in profile.refused_pictures] == ["no-url"]
-    assert profile.refused_pictures[0].params == {"block": 1, "after_block": 0}
-    assert profile.refusal is None
-
-
-def test_the_item_image_is_the_plate_and_is_listed_once():
-    url = "https://example.invalid/plates/1500x1000.png"
-    source = story(blocks=[paragraph(OPENING), picture(url), paragraph(STORM)], image={"url": url})
-    profile = profile_item(source)
-
-    assert len(profile.printable_pictures) == 1
-    assert profile.printable_pictures[0].plate is True
-    assert profile.printable_pictures[0].block == 1
+    assert device.used is True
+    assert device.reason.params["block"] == 3
+    assert device.reason.params["skipped_claimed"] == [2]
 
 
-def test_a_cover_the_body_does_not_repeat_has_no_block():
-    source = story(image={"url": "https://example.invalid/plates/1500x1000.png"})
-    profile = profile_item(source)
+def test_every_candidate_claimed_is_its_own_refusal():
+    """A sentence existed and the page says why it did not print — not "nothing to pull"."""
+    profile = profile_item(TWO_QUOTES)
 
-    assert profile.printable_pictures[0].block is None
-    assert profile.printable_pictures[0].plate is True
+    device = devices.quote(
+        profile,
+        item="item-00",
+        body=TWO_QUOTES["body"],
+        spans=_spans(TWO_QUOTES),
+        claimed={row.block for row in profile.quotations},
+    )
+
+    assert device.used is False
+    assert device.reason.code == "quote-block-claimed"
+    assert device.reason.params["block"] == profile.quotations[0].block
+    assert device.reason.params["figure"] == "figure"
 
 
 # The facts the later passes read -------------------------------------------

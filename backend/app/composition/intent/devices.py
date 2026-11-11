@@ -255,17 +255,22 @@ def quote(
     spans: Sequence[BlockRange],
     claimed: set[int],
 ) -> Device:
-    """The pull quote the lead item's profile chose, justified — this file searches nothing.
+    """The pull quote the lead item's profile chose, justified — this module searches nothing.
 
     `intent/quotation.py` is the one author of which sentence may be pulled: the window, the
-    never-rules and the preference order live there and arrive here already applied, so a
-    150-character sentence cannot be selected by one module and refused by the other
-    (`harness-local/answers.md`, Q81, Q85). The quotation comes from the same material the page
-    is built from, so the ownership check below is an assertion rather than a branch: when it
-    fires, the profile was handed a different item, and `quote-not-in-item` names both sides.
+    never-rules and the preference order arrive here already applied, best first, so a
+    150-character sentence cannot be selected by one module and refused by the other.
+
+    `claimed` is the block the page's *selected* statistic repeats. A candidate that shares it is
+    skipped and the next one is taken — a page has two gestures available and one paragraph
+    cannot carry both — and the skip is recorded on the device that prints. When every candidate
+    is claimed the refusal says so with its own code, which is not the same answer as "nothing
+    was worth pulling" (`harness-local/answers.md`, Q87.2).
     """
-    quotation = profile.quotation
-    if quotation is None:
+    candidates = profile.quotations or (
+        (profile.quotation,) if profile.quotation is not None else ()
+    )
+    if not candidates:
         refusal = next(
             (row for row in profile.withheld if row.code == "no-quotable-sentence"), None
         )
@@ -276,39 +281,47 @@ def quote(
             ),
         )
     printed = {index for span in spans for index in range(span.start, span.end)}
-    inside = 0 <= quotation.block < len(body) and quotation.text in str(
-        body[quotation.block].get("text") or ""
-    )
-    if not inside or quotation.block not in printed:
-        return Device(
-            used=False,
-            reason=Reason(
-                "device",
-                "quote-not-in-item",
-                {
-                    "item": item,
-                    "block": quotation.block,
-                    "chars": len(quotation.text),
-                    "printed": inside,
-                },
-            ),
+    skipped: list[int] = []
+    for quotation in candidates:
+        inside = 0 <= quotation.block < len(body) and quotation.text in str(
+            body[quotation.block].get("text") or ""
         )
-    if quotation.block in claimed:
-        # A block prints one device: the number panel has already claimed this paragraph, and two
-        # repeats of one paragraph on one page is a duplication, not emphasis.
+        if not inside or quotation.block not in printed:
+            return Device(
+                used=False,
+                reason=Reason(
+                    "device",
+                    "quote-not-in-item",
+                    {
+                        "item": item,
+                        "block": quotation.block,
+                        "chars": len(quotation.text),
+                        "printed": inside,
+                    },
+                ),
+            )
+        if quotation.block in claimed:
+            skipped.append(quotation.block)
+            continue
+        params: dict[str, Any] = {
+            "block": quotation.block,
+            "chars": len(quotation.text),
+        }
+        if skipped:
+            params["skipped_claimed"] = list(skipped)
         return Device(
-            used=False,
-            reason=Reason("device", "quote.block-claimed", {"block": quotation.block}),
+            used=True,
+            reason=Reason("device", "quote.verbatim-sentence", params),
+            payload=Sentence(quotation.text, BlockRange(quotation.block, quotation.block + 1)),
+            repeats=True,
         )
     return Device(
-        used=True,
+        used=False,
         reason=Reason(
             "device",
-            "quote.verbatim-sentence",
-            {"block": quotation.block, "chars": len(quotation.text)},
+            "quote-block-claimed",
+            {"block": skipped[0], "figure": "figure", "skipped": list(skipped)},
         ),
-        payload=Sentence(quotation.text, BlockRange(quotation.block, quotation.block + 1)),
-        repeats=True,
     )
 
 
