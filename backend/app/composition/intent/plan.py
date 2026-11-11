@@ -24,7 +24,7 @@ from app.composition.intent.contract import (
 )
 from app.composition.intent.cues import continues_on_next
 from app.composition.intent.geometry import box as page_box
-from app.composition.intent.heads import prints_the_deck
+from app.composition.intent.heads import head_words, prints_the_deck
 from app.composition.intent.pagination import is_stub
 from app.composition.intent.segments import KIND_CLOSING, label_for_page, own_title, region_label
 
@@ -340,7 +340,14 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # page that continues the piece is the same words twice; printing the *lead's* head on a page
     # that opens another piece was the defect Q103 §2 names, and the key a measured height is filed
     # under could not state it either way.
-    title, deck, byline = page.head
+    # The words **that print**, not the item's words: `heads.head_words` is the one rule for which
+    # of the three a page draws. The loop's per-item pages open a piece mid-edition, so they print a
+    # title and no deck or byline — the front page is the one region the renderer draws those for.
+    # Stating them here anyway made the plan declare words the drawing does not carry, and the
+    # measured round could not bind the page (`TASK-DK0299`).
+    title, deck, byline = head_words(
+        *page.head, opens=bool(page.opens), lead=page.role == "front"
+    )
     starts_piece = page.opens
     # What the page states about whose words it prints. The piece it opens names it; a page
     # that opens nothing and prints one run's material states the run's label
@@ -493,17 +500,25 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         body = _source_body(contract, source_page.item)
         # The page states whether it begins the piece it prints (`contract.Page.opens`), so the
         # incoming cue is that fact and not a second reading of the pages.
+        # A capped lead continues after the other stories, so the page it came from is stated on
+        # the page (`Page.continues_from`), not assumed to be the one before it (TASK-DK0296).
+        from_page = source_page.continues_from or page["number"] - 1
         page["jump_in"] = (
-            None
-            if source_page.opens
-            else f"continued from {_page_label(shape, page['number'] - 1)}"
+            None if source_page.opens else f"continued from {_page_label(shape, from_page)}"
         )
         # Read from the block that continues on the next page, not from the page's identity:
         # `long-read` A4 page 6 ends story A and starts B, whose next page continues it.
         following = content[index + 1][1] if index + 1 < len(content) else None
         continuing = continues_on_next(source_page, following, body)
+        # The same link stated from the other end: a page whose material continues somewhere other
+        # than the next page says where, so the cue never sends a reader to another story.
+        if source_page.continues_on is not None:
+            continuing = continuing or source_page.blocks[-1]
+            to_page = source_page.continues_on
+        else:
+            to_page = page["number"] + 1
         page["jump_out"] = (
-            None if continuing is None else f"Continued on {_page_label(shape, page['number'] + 1)}"
+            None if continuing is None else f"Continued on {_page_label(shape, to_page)}"
         )
         page["jump_out_block"] = continuing
 

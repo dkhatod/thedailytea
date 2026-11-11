@@ -34,6 +34,11 @@ title_italic = false
 # two on a page that must breathe. Every column may justify: sheet 1's body is
 # `text-align: justify` (line 20), and the floor below is what keeps a narrow one out of it.
 justify_floor_in = 2.4
+# `columns_body` is kept for a future wider format, and **no A4 page can use it** (TASK-DK0298):
+# at A4's 658px content width two columns are 317px (about 42 characters at 18px), three are
+# 203px, four 146px - all below the 52-character floor above. 52 characters in two columns needs
+# about 804px of a 793.7px page. The sheet's three columns were drawn at a wider page; do not copy
+# that shape here. The empty right half of an A4 page is this disagreement, not a layout bug.
 columns_body = [2, 3, 4]
 characters = [52, 62]
 justify = true

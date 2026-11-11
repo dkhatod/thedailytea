@@ -132,6 +132,12 @@ class Page:
     # or withheld, and one name for two facts is how a claim starts disagreeing with itself.
     repeats: tuple[tuple[str, float], ...] = ()
     jump_head: str | None = None
+    #: The page whose material this continues, when it is not the one before it: a lead capped at
+    #: its share continues after the other stories (TASK-DK0296).
+    continues_from: int | None = None
+    #: The page this page's material continues on, when it is not the next one. Both halves state
+    #: the link, so a reader is never sent to a page that prints another story.
+    continues_on: int | None = None
     note: str | None = None
     #: The role this page was planned to have and could not keep, with what it wanted and what the
     #: page's own material had. `role` above is then the fallback (`reading`), and this is why —
@@ -301,6 +307,11 @@ class Contract:
 #: The owner's page budget for one edition: 4 to 16 pages by material (TASK-DK0291).
 MIN_EDITION_PAGES: Final[int] = 4
 MAX_EDITION_PAGES: Final[int] = 16
+#: The lead's share: half the ceiling, computed **before** placement so the record can state it.
+#: A lead past its share is not truncated - it continues on a later page, after the other stories,
+#: and both pages say so (TASK-DK0296). A lead that fills its share *and* leaves nothing for the
+#: rest is the rare case, and `held.lead-fills` says exactly that.
+LEAD_SHARE: Final[int] = MAX_EDITION_PAGES // 2
 
 CONSTRAINTS: Final[tuple[Constraint, ...]] = (
     Constraint("text.verbatim", "Every printed sentence is a sentence the source states."),
@@ -686,23 +697,35 @@ def build_intent(
     printed_items: list[int] = []
     units: list[tuple[Any, list[Page]]] = []
     item_devices: dict[str, Mapping[str, Device]] = {}
+    tail: list[Page] = []
     for index in order:
         unit = placed if index == lead_index else place_item(
             items[index], _body(items[index]), items, lead_index, material,
             shape=shape, heights=heights, image_shapes=image_shapes,
             device_heights=device_heights, rendered_pages=rendered_pages, roles=(),
         )
-        # The ceiling counts the close page. The lead is never refused.
-        if printed_items and len(pages) + len(unit.pages) + 1 > MAX_EDITION_PAGES:
-            held_extra.append(
-                _held_for_budget(items[index], len(pages), lead_only=len(printed_items) == 1)
-            )
-            held_indices.append(index)
-            continue
         new_pages, records = pages_of(
             unit, offset=len(pages), sequence=sequence,
             proposed=proposed if index == lead_index else None, roles=roles,
         )
+        if index == lead_index and len(new_pages) > LEAD_SHARE:
+            # The lead may take half the edition, not the edition: it is not truncated, it
+            # continues after the other stories (TASK-DK0296).
+            head, tail = new_pages[:LEAD_SHARE], new_pages[LEAD_SHARE:]
+            new_pages = head
+        # The ceiling counts the close page and the lead's tail, which is already claimed.
+        if printed_items and len(pages) + len(new_pages) + len(tail) + 1 > MAX_EDITION_PAGES:
+            # `held.lead-fills` is the rare case: the lead took its share and its tail claims the
+            # room that is left.
+            held_extra.append(
+                _held_for_budget(
+                    items[index],
+                    len(pages) + len(new_pages) + len(tail),
+                    lead_only=bool(tail) and len(printed_items) == 1,
+                )
+            )
+            held_indices.append(index)
+            continue
         pages.extend(new_pages)
         unit_findings.extend(records)
         printed_items.append(index)
@@ -712,6 +735,17 @@ def build_intent(
             "figure": _as_placed(unit.figure, printed_names, "figure"),
             "pull_quote": _as_placed(unit.quote, printed_names, "pull_quote"),
         }
+
+    if tail:
+        # The lead's tail prints after the other stories; both halves state the link.
+        base = len(pages)
+        pages[LEAD_SHARE - 1] = replace(pages[LEAD_SHARE - 1], continues_on=base + 1)
+        numbered = [
+            replace(page, number=base + i, continues_from=LEAD_SHARE if i == 1 else None)
+            for i, page in enumerate(tail, start=1)
+        ]
+        pages.extend(numbered)
+        units[-1] = (units[-1][0], [*units[-1][1], *numbered])
 
     under_floor = (
         Finding(
@@ -953,8 +987,12 @@ def _page_role(
     return role, earned, refused
 
 
-def _held_for_budget(envelope: Mapping[str, Any], pages: int, *, lead_only: bool) -> Held:
-    """An item the edition's ceiling kept out, with the room that took it named, in numbers."""
+def _held_for_budget(envelope: Mapping[str, Any], pages: int, *, lead_only: bool = False) -> Held:
+    """An item the ceiling kept out, with the room that took it named, in numbers.
+
+    `held.lead-fills` is the rare case now (TASK-DK0296): a lead that filled its share *and* left
+    nothing for the rest. Every other hold is the edition's own limit.
+    """
     return Held(
         item=str(envelope.get("id")),
         title=str(envelope.get("title") or ""),
