@@ -18,7 +18,7 @@ import path from 'node:path';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import { toEdition } from '../layout/adapt';
-import type { EditionDetailDto } from '../layout/adapt';
+import type { EditionDetailDto } from '../api/editions';
 import { placedPages } from '../layout/page';
 import PlacedSheet from './PlacedSheet.svelte';
 
@@ -44,7 +44,7 @@ function paint(key: string): string {
 describe('a stored edition with a shared page', () => {
 	it('draws three pages, equal to the edition’s page count', () => {
 		expect(placedPages(EDITION).map((page) => page.key)).toEqual(['A1', 'A2', 'A3']);
-		expect(placedPages(EDITION)).toHaveLength(RAW.page_count);
+		expect(placedPages(EDITION)).toHaveLength(Number(RAW.page_count));
 	});
 
 	it('paints both placements of A1, each with its own source and its own marker', () => {
