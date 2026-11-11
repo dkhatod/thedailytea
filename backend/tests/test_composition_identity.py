@@ -7,12 +7,14 @@ picture, two mistakes become deletion of a different image:
 - dropping the query makes `…/image?id=1` and `…/image?id=2` one picture.
 
 So only what provably preserves the asset is normalised: the host is lower-cased (DNS is
-case-insensitive), the path keeps its case, a resize token and a resize parameter are dropped,
-and every other parameter is identity-bearing. A resize parameter is dropped only when its
-**value** is a resize value: `?w=800` and `?w=1200` are one photograph, `?w=cat` and `?w=dog` are
-two pictures that share a parameter name (`harness-local/answers.md` Q47 item 2). When the reading
-is doubtful — no host, an encoded separator, a wrapper that carries an asset it cannot name, a
-known resize parameter holding a value it does not define — the occurrence **prints** and records
+case-insensitive), the path keeps its case, and nothing else is dropped by the *shape* of a name.
+A size token in the path (`w_1456`, `-1100x100`) and a size parameter in the query (`?w=800`) are
+how some providers resize one asset, but the corpus shows only the shapes: it has 31 `w_1456` and
+23 distinct `_WxH` tokens, and not one pair of URLs serving one asset at two of them. So both need
+an entry in `RESIZE_EVIDENCE`, whose evidence requirement is in its docstring, and that mapping
+ships **empty** (`harness-local/answers.md` Q47 item 2, Q51 item 3, Q52, Q53). When the reading is
+doubtful — no host, an encoded separator, a wrapper that carries an asset it cannot name, a
+size-shaped query parameter on a host with no size evidence — the occurrence **prints** and records
 `picture.identity-uncertain` with `why`, so the count is visible instead of a picture disappearing.
 
 Classes at risk: 2 (an unbound claim — the record's `why` must be the fact that made it uncertain),
@@ -25,29 +27,38 @@ old `host + lower-cased path, query dropped`.
 
 from __future__ import annotations
 
-from app.composition.intent import build_intent, surface_plan
+from app.composition.intent import build_intent, identity, surface_plan
 from app.composition.intent.identity import asset_identity, identity_of
 
+#: A host we know nothing about: no size evidence, so no query parameter is dropped there.
 SAME_HOST = "https://example.invalid"
+#: A host whose own URLs carry no query at all: Ghost bakes the size into the filename instead
+#: (`…--1100x100---21-.png`), so it is not evidence that `?w=` is a width either.
+GHOST_HOST = "https://storage.ghost.io"
+PHOTO = f"{SAME_HOST}/photo.jpeg"
+#: A host the *test* promotes, because `SIZE_HOSTS` ships empty: an entry is evidence, and no real
+#: host in the corpus has any (Q52). Nothing here claims this host exists.
+PROMOTED_HOST = "https://images.known.invalid"
+PROMOTED_PHOTO = f"{PROMOTED_HOST}/photo.jpeg"
 #: Two uploads that differ only in case. The old rule made them one identity.
 ART = f"{SAME_HOST}/Art.png"
 ART_LOWER = f"{SAME_HOST}/art.png"
 #: The old rule dropped the whole query, so these two collapsed into one picture.
 ID_ONE = f"{SAME_HOST}/image?id=1"
 ID_TWO = f"{SAME_HOST}/image?id=2"
-#: One asset at two sizes: the parameter is a resize one, so this is one picture.
-RESIZED = f"{SAME_HOST}/photo.jpeg?w=800&q=70"
-RESIZED_LARGE = f"{SAME_HOST}/photo.jpeg?w=1200&q=70"
+#: The same asset at two sizes. Two pictures, because no host is known to size by query.
+RESIZED = f"{PHOTO}?w=800&q=70"
+RESIZED_LARGE = f"{PHOTO}?w=1200&q=70"
 #: The case that started it: an encoded `#` in a path segment, two distinct pictures.
 HASH_ONE = f"{SAME_HOST}/a%23b/one.png"
 HASH_TWO = f"{SAME_HOST}/a%23b/two.png"
 #: A size parameter whose value is not a size: `?w=cat` is a name, not 800 pixels, so the two are
 #: two pictures. Collapsing them let one picture inherit another's measured shape (Q47 item 2).
-ODD_SIZE = f"{SAME_HOST}/photo.jpeg?w=cat"
-OTHER_ODD_SIZE = f"{SAME_HOST}/photo.jpeg?w=dog"
-#: A parameter that accepts only its own named modes, holding a name it does not define.
-ODD_MODE = f"{SAME_HOST}/photo.jpeg?fit=cat"
-OTHER_ODD_MODE = f"{SAME_HOST}/photo.jpeg?fit=dog"
+ODD_SIZE = f"{PHOTO}?w=cat"
+OTHER_ODD_SIZE = f"{PHOTO}?w=dog"
+#: A mode parameter holding a name, on a host with no size evidence.
+ODD_MODE = f"{PHOTO}?fit=cat"
+OTHER_ODD_MODE = f"{PHOTO}?fit=dog"
 #: The Substack fetch wrapper states which asset it serves after its resize tokens.
 WRAPPED = (
     "https://substackcdn.com/image/fetch/$s_!Xfmi!,w_1456,c_limit/"
@@ -134,96 +145,134 @@ def test_a_query_parameter_that_is_not_a_resize_one_is_identity_bearing():
     assert asset_identity(ID_ONE) != asset_identity(ID_TWO)
 
 
-def test_a_resize_parameter_is_the_same_picture():
-    assert asset_identity(RESIZED) == asset_identity(RESIZED_LARGE)
+def test_two_sizes_are_two_pictures_because_no_host_is_known_to_size_by_query():
+    """Q52: the allowlist ships empty, so a numeric `w` proves nothing.
+
+    A gallery may use `?w=` to select a photograph, and no host in the corpus has evidence that it
+    reads `?w=` as a width. So the pair stays two pictures, and the doubt names the host - that
+    count is how a host worth promoting is noticed later.
+    """
+    assert asset_identity(RESIZED) != asset_identity(RESIZED_LARGE)
+    found = identity_of(f"{PHOTO}?w=800")
+    assert found.asset == "example.invalid/photo.jpeg?w=800", "the parameter stays in the name"
+    assert found.why == "unknown-size-host:example.invalid"
+    assert not found.certain, "an unproven size is a doubt, so a repeat prints"
 
 
-def test_a_resize_parameter_does_not_hide_a_parameter_that_names_the_asset():
-    assert asset_identity(f"{SAME_HOST}/image?id=1&w=800") == asset_identity(
-        f"{SAME_HOST}/image?w=1200&id=1"
-    ), "one asset, two sizes, and the parameter order is not part of the name"
-    assert asset_identity(f"{SAME_HOST}/image?id=1&w=800") != asset_identity(
-        f"{SAME_HOST}/image?id=2&w=800"
+def test_every_query_parameter_names_the_asset_until_a_host_has_evidence(monkeypatch):
+    """The rule reads the host's evidence, not the parameter's name or its value.
+
+    `SIZE_HOSTS` is empty, so nothing is dropped on any host. Promoting one host for one parameter
+    must drop that parameter there and nowhere else: the entry is a statement about that host, and
+    a test may make it because the shipped list carries no unevidenced entry (Q52 item 4).
+    """
+    for query in ("w=800", "w=0.5", "h=600", "q=70", "fit=cover", "crop=faces", "id=1"):
+        assert asset_identity(f"{PHOTO}?{query}") != asset_identity(PHOTO), (
+            f"?{query} names something, and no host evidence says it is a size"
+        )
+    monkeypatch.setattr(
+        identity,
+        "RESIZE_EVIDENCE",
+        {
+            PROMOTED_HOST.removeprefix("https://"): identity.ResizeEvidence(
+                query_parameters=frozenset({"w"})
+            )
+        },
+    )
+    assert asset_identity(f"{PROMOTED_PHOTO}?w=800") == asset_identity(PROMOTED_PHOTO)
+    assert asset_identity(f"{PROMOTED_PHOTO}?w=1200") == asset_identity(PROMOTED_PHOTO)
+    assert asset_identity(f"{PROMOTED_PHOTO}?q=70") != asset_identity(PROMOTED_PHOTO), (
+        "the entry names one parameter, not a family"
+    )
+    assert asset_identity(f"{PHOTO}?w=800") != asset_identity(PHOTO), (
+        "the entry says nothing about any other host"
     )
 
 
-#: A value that asks for another rendering of the same asset. Dropping it must not change the name.
-VALUES_A_PARAMETER_DEFINES = (
-    ("w", "800"),
-    ("w", "1200"),
-    ("w", "0.5"),  # some CDNs size in ratios of the original
-    ("h", "600"),
-    ("q", "70"),
-    ("q", "auto"),  # Cloudinary's own quality name
-    ("dpr", "2"),
-    ("fit", "cover"),
-    ("crop", "faces"),
-    ("auto", "format"),
-    ("auto", "format,compress"),  # a flag list: every token is one of the parameter's names
-    ("fm", "webp"),
-)
-#: A value on a resize parameter that its domain does not define. It names something other than a
-#: rendering, so it is identity-bearing: the parameter's *name* is not evidence, its value is.
-VALUES_A_PARAMETER_DOES_NOT_DEFINE = (
-    ("w", "cat"),
-    ("w", "largest"),
-    ("w", "800px"),
-    ("w", "-1"),
-    ("w", ""),
-    ("q", "lots"),
-    ("fit", "cat"),
-    ("crop", "faces,cat"),  # one token the parameter does not define is enough
-    ("auto", "cat"),
-    ("fm", "cat"),
-)
+def test_a_path_token_names_the_asset_on_a_host_with_no_size_evidence(monkeypatch):
+    """Q53: `w_1456` is a documented path convention, not proof that the token is a size.
 
-
-def test_a_resize_parameter_is_dropped_exactly_when_its_value_is_a_resize_value():
-    """The rule reads the value, not the parameter name (Q47 item 2).
-
-    Hand-written expectations, so the oracle is the reader's fact rather than the table the rule
-    itself consults: one asset at two sizes is one picture, and two names are two pictures.
+    `Plaid-Mock--1100x100---21-.png` is a name as easily as a width, so on an unknown host the
+    token stays in the name. Nothing is deleted on the strength of the token's shape, so there is
+    no doubt to record either: the whole path is the name.
     """
-    bare = f"{SAME_HOST}/photo.jpeg"
-    for name, value in VALUES_A_PARAMETER_DEFINES:
-        assert asset_identity(f"{bare}?{name}={value}") == asset_identity(bare), (
-            f"{name}={value} asks for another rendering of one picture"
-        )
-    for name, value in VALUES_A_PARAMETER_DOES_NOT_DEFINE:
-        assert asset_identity(f"{bare}?{name}={value}") != asset_identity(bare), (
-            f"{name}={value} is a name this parameter does not define"
-        )
+    one = f"{SAME_HOST}/a/w_1456/photo.png"
+    other = f"{SAME_HOST}/a/w_800/photo.png"
+    assert asset_identity(one) != asset_identity(other)
+    assert asset_identity(one) == "example.invalid/a/w_1456/photo.png", (
+        "the token stays in the name, because no host says it is a size"
+    )
+    assert identity_of(one).certain, "a name that was not normalised is not a doubt"
+
+
+def test_a_path_token_is_dropped_only_on_a_host_with_evidence(monkeypatch):
+    """The known branch, proved by an entry the test makes: `RESIZE_EVIDENCE` ships empty."""
+    monkeypatch.setattr(
+        identity,
+        "RESIZE_EVIDENCE",
+        {PROMOTED_HOST.removeprefix("https://"): identity.ResizeEvidence(path_tokens=True)},
+    )
+    one = asset_identity(f"{PROMOTED_HOST}/a/w_1456/photo.png")
+    other = asset_identity(f"{PROMOTED_HOST}/a/w_800/photo.png")
+    assert one == other, "one host's evidence drops the token, so the two sizes are one picture"
+    assert "w_" not in one, "the token is gone from the name"
+    assert asset_identity(f"{GHOST_HOST}/a/w_1456/photo.png") != asset_identity(
+        f"{GHOST_HOST}/a/w_800/photo.png"
+    ), "one host's evidence says nothing about another host"
+
+
+def test_ghost_storage_is_not_known_to_size_by_query_and_says_so():
+    """The counterexample Q51 names: Ghost's own URLs carry no query at all.
+
+    The size is in the filename (`…--1100x100---21-.png`), so nothing in this tree is evidence
+    that `?w=` means a width there, and a numeric value is not proof of sameness.
+    """
+    ghost = f"{GHOST_HOST}/c/a0/4c/a04c7225/content/images/2026/10/Plaid-Mock-21-.png"
+    assert asset_identity(f"{ghost}?w=800") != asset_identity(f"{ghost}?w=1200")
+    assert identity_of(f"{ghost}?w=800").why == "unknown-size-host:storage.ghost.io"
+
+
+def test_a_parameter_that_names_the_asset_is_kept_however_the_query_is_ordered():
+    """Parameter order is not part of the name, and a name parameter is never hidden."""
+    assert asset_identity(f"{SAME_HOST}/image?id=1&w=800") == asset_identity(
+        f"{SAME_HOST}/image?w=800&id=1"
+    )
+    assert asset_identity(f"{SAME_HOST}/image?id=1&w=800") != asset_identity(
+        f"{SAME_HOST}/image?id=2&w=800"
+    )
+    assert asset_identity(f"{PROMOTED_HOST}/image?id=1&w=800") != asset_identity(
+        f"{PROMOTED_HOST}/image?id=2&w=800"
+    ), "a promoted size parameter does not hide a parameter that names the asset"
 
 
 def test_a_non_numeric_value_on_a_size_parameter_is_two_pictures():
     """The pair the shape pass got wrong: `?w=cat` and `?w=dog` are not two widths."""
     assert asset_identity(ODD_SIZE) != asset_identity(OTHER_ODD_SIZE)
     assert asset_identity(ODD_SIZE) == "example.invalid/photo.jpeg?w=cat", (
-        "the value stays in the name, because the name is what now differs"
+        "the value stays in the name, because the name is what differs"
     )
 
 
-def test_a_size_still_collapses_whether_it_is_whole_or_fractional():
-    """The behaviour the old rule got right, kept: one picture, two sizes."""
-    bare = f"{SAME_HOST}/photo.jpeg"
-    assert asset_identity(f"{bare}?w=800") == asset_identity(f"{bare}?w=1200")
-    assert asset_identity(f"{bare}?w=0.5") == asset_identity(f"{bare}?w=1200")
+def test_a_size_shaped_parameter_is_a_doubt_and_the_reason_names_the_host():
+    """A parameter a CDN would give a size may be a size here, and we cannot tell.
 
-
-def test_a_value_a_mode_parameter_does_not_define_is_identity_bearing_and_named():
-    """`fit` accepts its own rendering modes, so `fit=cat` is not a mode but a name.
-
-    The reason names the fact and the parameter: the reader (and the ledger) can see which
-    parameter could not be read.
+    So the value stays in the name *and* the identity is uncertain: a repeat prints rather than
+    being deleted, and the record names the host that made it a guess.
     """
-    bare = f"{SAME_HOST}/photo.jpeg"
-    assert asset_identity(f"{bare}?fit=cover") == asset_identity(f"{bare}?fit=fill"), (
-        "two renderings of one picture"
-    )
     assert asset_identity(ODD_MODE) != asset_identity(OTHER_ODD_MODE)
     found = identity_of(ODD_MODE)
-    assert found.why == "non-numeric-resize:fit"
-    assert not found.certain, "an unreadable resize value is a doubt, so a repeat prints"
+    assert found.why == "unknown-size-host:example.invalid"
+    assert not found.certain, "an unproven size is a doubt, so a repeat prints"
+
+
+def test_a_parameter_that_is_not_size_shaped_is_a_name_and_not_a_doubt():
+    """`?id=1` is not a size on any CDN we know, so a repeat of it is still deleted (Q34).
+
+    Marking it uncertain would print a duplicate of a picture that is certainly the same one.
+    """
+    found = identity_of(ID_ONE)
+    assert found.why is None
+    assert found.certain
 
 
 def test_no_two_urls_differing_in_an_identity_bearing_part_collapse():
@@ -233,14 +282,17 @@ def test_no_two_urls_differing_in_an_identity_bearing_part_collapse():
         ("/image?id=1", "/image?id=2"),
         ("/photo.jpeg?w=cat", "/photo.jpeg?w=dog"),
         ("/photo.jpeg?w=cat", "/photo.jpeg?w=800"),
-        ("/photo.jpeg?w=800px", "/photo.jpeg?w=1200px"),
+        ("/photo.jpeg?w=800", "/photo.jpeg?w=1200"),
         ("/photo.jpeg?fit=cat", "/photo.jpeg?fit=cover"),
+        ("/a/w_1456/b.png", "/a/w_800/b.png"),
+        ("/p/Plaid-Mock--1100x100---21-.png", "/p/Plaid-Mock--1100x200---21-.png"),
         ("/photo.jpeg?w=800&id=1", "/photo.jpeg?w=800&id=2"),
     )
-    for left, right in families:
-        assert asset_identity(f"{SAME_HOST}{left}") != asset_identity(f"{SAME_HOST}{right}"), (
-            f"{left} and {right} differ in a part that names the asset"
-        )
+    for host in (SAME_HOST, GHOST_HOST):
+        for left, right in families:
+            assert asset_identity(f"{host}{left}") != asset_identity(f"{host}{right}"), (
+                f"{left} and {right} differ in a part that names the asset"
+            )
 
 
 def test_the_encoded_hash_case_stays_two_pictures():
@@ -258,11 +310,24 @@ def test_a_substack_wrapper_resolves_to_the_asset_it_carries():
 # 2. What the pairs do to the page -------------------------------------------
 
 
-def test_a_resized_copy_is_suppressed_because_it_is_one_picture():
-    """`?w=800` and `?w=1200` are the same photograph: the reader gets it once."""
+def test_a_picture_re_served_at_two_sizes_prints_twice_because_no_host_is_known_to_size():
+    """Q52's accepted cost: the reader may see the same photograph at two sizes.
+
+    The alternative is deleting a picture on the strength of a parameter name, which is how a
+    different picture disappears. Printing is the direction Q34 chose.
+    """
     contract = contract_of({4: RESIZED, 11: RESIZED_LARGE})
-    assert suppressed(contract) == [11]
-    assert drawn(contract) == [4]
+    assert suppressed(contract) == []
+    assert drawn(contract) == [4, 11]
+
+
+def test_a_picture_at_two_path_tokens_prints_twice():
+    """The same photograph at two path tokens, on a host with no evidence: two pictures."""
+    contract = contract_of(
+        {4: f"{SAME_HOST}/a/w_1456/photo.png", 11: f"{SAME_HOST}/a/w_800/photo.png"}
+    )
+    assert suppressed(contract) == []
+    assert drawn(contract) == [4, 11]
 
 
 def test_two_ids_are_two_pictures_and_both_print():
@@ -281,16 +346,24 @@ def test_a_name_on_a_size_parameter_is_two_pictures_and_both_print():
     assert contract.identity_uncertain == (), "two pictures, so no repeat to be doubtful about"
 
 
-def test_an_unreadable_resize_value_is_not_grounds_for_suppression():
-    """Same value, same doubt: the pair prints, and the count records which parameter."""
+def test_an_unproven_size_is_not_grounds_for_suppression_and_is_counted():
+    """Same URL, same doubt: the pair prints, and the count names the host."""
     contract = contract_of({4: ODD_MODE, 11: ODD_MODE})
     assert suppressed(contract) == []
     assert drawn(contract) == [4, 11]
     assert contract.identity_uncertain[0].params == {
         "identity": "example.invalid/photo.jpeg?fit=cat",
         "block": 11,
-        "why": "non-numeric-resize:fit",
+        "why": "unknown-size-host:example.invalid",
     }
+
+
+def test_a_name_that_is_not_size_shaped_still_suppresses_its_repeat():
+    """The doubt is only for a parameter that may be a size; `?id=1` twice is one picture."""
+    contract = contract_of({4: ID_ONE, 11: ID_ONE})
+    assert suppressed(contract) == [11]
+    assert drawn(contract) == [4]
+    assert contract.identity_uncertain == ()
 
 
 def test_a_case_only_difference_is_not_a_repeat():

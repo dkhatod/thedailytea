@@ -5,15 +5,15 @@ This is one rule with one job, split out of `intent.terms` when identity became 
 identity deletes a picture, a collision deletes a different one, so the normalisation must preserve
 the asset and must say when it cannot.
 
-Identity is host + path + the query parameters that name the asset. Only what provably preserves
-the asset is normalised:
+Identity is host + path + query. Only what provably preserves the asset is normalised:
 
 - the host is lower-cased, because DNS is case-insensitive;
 - the path keeps its case, because `Art.png` and `art.png` may be two uploads;
-- a resize token (`w_1456`, `c_fill`, `1100x100`) is stripped, because it asks for another size of
-  one asset, and a resize parameter (`?w=800`) is dropped for the same reason — but only when its
-  **value** asks for another rendering, because `?w=cat` is a name, not a width;
-- every other query parameter is identity-bearing, so `?id=1` and `?id=2` are two pictures.
+- **nothing else is dropped by the shape of a name.** A size token in the path (`w_1456`) and a size
+  parameter in the query (`?w=800`) are how *some* providers resize one asset — but the corpus shows
+  the tokens (`31` `w_1456`, `23` distinct `_WxH`), and no host where a token or parameter is
+  *proved* to be a size rather than part of the name (Q52, Q53). So a token or parameter is dropped
+  only on a host with an entry in `RESIZE_EVIDENCE`, and the entry needs evidence.
 
 A bare filename is **not** an identity: `a.example/cover.jpg` and `b.example/cover.jpg` are two
 pictures that happen to share a name, and collapsing them by name deleted real content. When the
@@ -32,167 +32,84 @@ from urllib.parse import unquote, urlsplit
 #: statement about which asset it serves and collapses to the asset it wraps.
 SUBSTACK_FETCH = re.compile(r"substackcdn\.com/image/fetch/(.+)$", re.IGNORECASE)
 
-#: A path segment that only encodes a size: `w_1456`, `h_600`, `c_fill`, `1100x100`.
+#: The *shape* of a path segment some providers use for a size: `w_1456`, `h_600`, `c_fill`,
+#: `1100x100`. The corpus shows the shape on three providers and shows nothing about whether the
+#: token is a size or part of a filename (`Plaid-Mock--1100x100---21-.png` is a name as easily as a
+#: width), so this pattern is only a pattern: `RESIZE_EVIDENCE` decides, and it is empty.
 RESIZE_TOKEN = re.compile(r"(?:^|[-_/])(?:w_\d+|h_\d+|c_[a-z]+|\d{2,5}x\d{2,5})(?=[-_/.]|$)")
 
-#: A value that measures something: `800`, `1200`, `0.5`. A CDN takes a bare number; a unit
-#: (`800px`), a sign or an empty value is not a size it would render.
-NUMBER = re.compile(r"\d+(?:\.\d+)?")
-
-
-@dataclass(frozen=True)
-class ResizeValues:
-    """The values one query parameter accepts, and therefore what its value can prove.
-
-    Two kinds of resize parameter, and the difference is load-bearing. `numbers` says the parameter
-    takes a measurement: any number is a size, and the number itself is not part of the name, so
-    `?w=800` and `?w=1200` are one photograph. `modes` is the closed set of names *that parameter*
-    defines, because a name is only a rendering when the parameter takes modes: `fit=cover` renders
-    one picture twice, `fit=cat` names something this parameter does not define. A mode parameter
-    may take a comma-separated list of its names (`auto=format,compress`), so a value is a resize
-    value when every token is one — one unknown token is enough to make the value a name.
-
-    A value outside the domain is not evidence of another size, and the rule then prefers
-    identity-bearing: a duplicate prints rather than a picture being suppressed (Q34's last clause).
-    """
-
-    numbers: bool = False
-    modes: frozenset[str] = frozenset()
-
-    def accepts(self, value: str) -> bool:
-        if self.numbers and NUMBER.fullmatch(value):
-            return True
-        return all(token.strip().lower() in self.modes for token in value.split(","))
-
-
-#: What each resize parameter accepts. The domains are written per parameter rather than shared,
-#: because a shared guess is what collapsed `?w=cat` and `?w=dog` (answers Q47 item 2).
-RESIZE_VALUES: Mapping[str, ResizeValues] = {
-    # Measurements.
-    "w": ResizeValues(numbers=True),
-    "h": ResizeValues(numbers=True),
-    # Density: a number, or Cloudinary's `auto` for the requesting device's own ratio.
-    "dpr": ResizeValues(numbers=True, modes=frozenset({"auto"})),
-    # Quality: a number, or Cloudinary's `auto` with an optional strategy.
-    "q": ResizeValues(
-        numbers=True, modes=frozenset({"auto", "auto:best", "auto:good", "auto:eco", "auto:low"})
-    ),
-    # Rendering modes: how to fit the asset into the requested box.
-    "fit": ResizeValues(
-        modes=frozenset(
-            {
-                "clip",
-                "contain",
-                "cover",
-                "crop",
-                "facearea",
-                "fill",
-                "fillmax",
-                "fit",
-                "limit",
-                "lfill",
-                "lpad",
-                "max",
-                "min",
-                "pad",
-                "scale",
-                "thumb",
-            }
-        )
-    ),
-    # Which part of the asset to keep when the box is a different shape.
-    "crop": ResizeValues(
-        modes=frozenset(
-            {
-                "auto",
-                "bottom",
-                "center",
-                "closest",
-                "default",
-                "east",
-                "edges",
-                "entropy",
-                "face",
-                "faces",
-                "fill",
-                "fit",
-                "focalpoint",
-                "left",
-                "limit",
-                "north",
-                "northeast",
-                "northwest",
-                "scale",
-                "south",
-                "southeast",
-                "southwest",
-                "thumb",
-                "top",
-                "west",
-            }
-        )
-    ),
-    # A flag list: which automatic decisions to take.
-    "auto": ResizeValues(
-        modes=frozenset({"breakpoints", "compress", "format", "quality", "red-eye", "redeye"})
-    ),
-    # The output format.
-    "fm": ResizeValues(
-        modes=frozenset(
-            {
-                "avif",
-                "bmp",
-                "auto",
-                "gif",
-                "jpeg",
-                "jpg",
-                "json",
-                "mp4",
-                "pdf",
-                "png",
-                "svg",
-                "tiff",
-                "webm",
-                "webp",
-            }
-        )
-    ),
-}
-
-#: The names above: a query parameter outside this set is identity-bearing whatever its value.
-RESIZE_PARAMS = frozenset(RESIZE_VALUES)
+#: The names a CDN gives a size (Imgix's vocabulary, which Substack's own URLs follow). They drop
+#: nothing on their own: they only say that a retained parameter *may* be a size, which is what
+#: makes a repeat a doubt worth counting (Q52).
+SIZE_PARAMETER_NAMES = frozenset({"w", "h", "q", "fit", "crop", "auto", "fm", "dpr"})
 
 #: A percent-encoded separator. Decoding it merges two path segments, so the identity stops being
 #: a statement about one asset: sameness is uncertain, and an uncertain sameness prints.
 ENCODED_SEPARATOR = re.compile(r"%2f|%5c", re.IGNORECASE)
 
 
-def _normalise_path(path: str) -> str:
+@dataclass(frozen=True)
+class ResizeEvidence:
+    """What one host is known to do about sizes, and therefore what its URLs may be normalised by.
+
+    `path_tokens` says the host writes a size into the path and the token is not part of the name
+    (`…/w_1456/photo.png` and `…/w_800/photo.png` serve one picture). `query_parameters` names the
+    parameters it reads as sizes (`?w=800` and `?w=1200` serve one picture).
+
+    An entry is a claim, so it needs evidence: either the provider's own statement that the token
+    or the parameter selects a size, or an observed pair recorded in this repo — two URLs, the same
+    asset bytes, one token or parameter differing. "It looks like a CDN", and the shape of the
+    token itself, are not evidence.
+    """
+
+    path_tokens: bool = False
+    query_parameters: frozenset[str] = frozenset()
+
+
+#: What an unknown host is known to do: nothing. Its path and its whole query name the asset.
+UNKNOWN_HOST = ResizeEvidence()
+
+#: Hosts known to resize an asset, and how. **Empty, and the emptiness is a measurement**: zero of
+#: the frozen picture URLs carry a query at all, and no two of them serve one asset at two path
+#: tokens (`harness-local/answers.md` Q52, Q53). Until an entry carries evidence, every path token
+#: and every query parameter is identity-bearing, on every host. That direction costs a duplicate
+#: picture, never a deleted one, and the counts are how a host worth promoting is noticed.
+RESIZE_EVIDENCE: Mapping[str, ResizeEvidence] = {}
+
+
+def _evidence_for(host: str) -> ResizeEvidence:
+    """What this host is known to do about sizes; nothing at all when it is unknown."""
+    return RESIZE_EVIDENCE.get(host, UNKNOWN_HOST)
+
+
+def _normalise_path(path: str, evidence: ResizeEvidence) -> str:
+    """The path, with a size token removed only where the host is known to write one."""
+    if not evidence.path_tokens:
+        return path.strip("/")
     stripped = RESIZE_TOKEN.sub("-", path)
     return re.sub(r"-{2,}", "-", stripped).strip("-/")
 
 
-def _identity_query(query: str) -> tuple[str, str | None]:
-    """The parameters that name the asset, sorted, and the first value that refused reading.
+def _identity_query(query: str, host: str, evidence: ResizeEvidence) -> tuple[str, str | None]:
+    """The parameters that name the asset, sorted, and the first one that may be a size.
 
-    The **value** decides, not the parameter name. `?w=800` and `?w=1200` are one photograph at two
-    sizes, so the parameter is dropped; `?w=cat` and `?w=dog` are two names, so it stays. The doubt
-    is a fact worth recording (`non-numeric-resize:<parameter>`), not a reason to delete: a repeat
-    on an unread value prints rather than risk suppressing a different picture.
+    A parameter is dropped only when this host is known to read it as a size. No host is known
+    (Q52), so `?w=800` and `?w=1200` are two pictures, not one picture at two widths. A retained
+    parameter a CDN would give a size is also a doubt, so the record names the host: that count is
+    the evidence a host would need to be promoted later. A parameter that is not size-shaped
+    (`?id=1`) is a plain name, so its repeat is still deleted.
     """
     named: list[str] = []
     doubt: str | None = None
     for part in query.split("&"):
         if not part:
             continue
-        name, _, value = part.partition("=")
-        if name not in RESIZE_PARAMS:
-            named.append(part)
-        elif RESIZE_VALUES[name].accepts(value):
+        name = part.partition("=")[0]
+        if name in evidence.query_parameters:
             continue
-        else:
-            doubt = doubt or f"non-numeric-resize:{name}"
-            named.append(part)
+        if name in SIZE_PARAMETER_NAMES:
+            doubt = doubt or f"unknown-size-host:{host}"
+        named.append(part)
     return "&".join(sorted(named)), doubt
 
 
@@ -228,8 +145,9 @@ def identity_of(url: str) -> AssetIdentity:
         if inner:
             return identity_of(inner.group(0))
         parts = urlsplit(raw)
+        evidence = _evidence_for(parts.netloc.lower())
         return AssetIdentity(
-            f"{parts.netloc.lower()}/{_normalise_path(parts.path)}", "unreadable-wrapper"
+            f"{parts.netloc.lower()}/{_normalise_path(parts.path, evidence)}", "unreadable-wrapper"
         )
     parts = urlsplit(raw)
     host = parts.netloc.lower()
@@ -240,9 +158,9 @@ def identity_of(url: str) -> AssetIdentity:
         return AssetIdentity(raw, None if parts.scheme == "data" else "no-host")
     if not parts.path.strip("/"):
         return AssetIdentity(f"{host}/", "no-path")
-    path = _normalise_path(unquote(parts.path))
-    asset = f"{host}/{path}"
-    query, unreadable = _identity_query(parts.query)
+    evidence = _evidence_for(host)
+    asset = f"{host}/{_normalise_path(unquote(parts.path), evidence)}"
+    query, unreadable = _identity_query(parts.query, host, evidence)
     if query:
         asset = f"{asset}?{query}"
     why = unreadable
