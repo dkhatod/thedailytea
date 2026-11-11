@@ -185,20 +185,35 @@ class PageFit:
         return all(page.fits for page in self.pages)
 
 
+def drawn_chars(box: PageBox) -> float:
+    """How many characters a **drawn column** holds: the measure the DOM actually lays out.
+
+    One author for the number three places were computing differently (TASK-DK0317, DK0320).
+    `PageBox.chars_per_line` counts at `text_w` — 73 characters on A4 — which is the box, not the
+    column: a reading page draws two columns of 316.82px, and 42 characters is what fits a line
+    there. Estimating at 73 made every block a third shorter than the paper draws it, and the
+    capacity multiplier was a second correction over the same mistake. The estimate now counts at
+    the column, so `furniture.capacity_for` is a consequence: a page holds N columns of it.
+    """
+    grid = furniture.page_grid(box, furniture.READING, 2)
+    return max(1.0, grid.column_w / (box.font_px * 0.5))
+
+
 def estimate_height(kind: str, text: str | None, box: PageBox, *, rows: int = 0) -> float:
-    """A deterministic first estimate; the browser measurement replaces it."""
+    """A deterministic first estimate, in the heights a drawn column takes."""
     if kind == "image":
         return box.content_h * 0.4
     if kind == "list":
         return rows * box.line_px * 2 + box.para_gap
     chars = len(text or "")
-    lines = max(1, math.ceil(chars / box.chars_per_line))
+    lines = max(1, math.ceil(chars / drawn_chars(box)))
     if kind == "heading":
         return lines * box.font_px * 1.2 + box.para_gap
     return lines * box.line_px + box.para_gap
 
 
 def _lines_of(item: Item, box: PageBox) -> int:
+    """The lines this block takes a drawn column, from `page_items`' one wrap (TASK-DK0321)."""
     return item.lines or max(1, round(item.height / box.line_px))
 
 

@@ -17,6 +17,7 @@ is printed once, never twice.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final, cast
@@ -36,10 +37,7 @@ from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox
 from app.composition.intent.holds import Held, closes, held_blocks_of, held_needs_block, settled
 from app.composition.intent.material_digest import material_sha256
-from app.composition.intent.pagination import (
-    Item,
-    estimate_height,
-)
+from app.composition.intent.pagination import Item, drawn_chars, estimate_height
 from app.composition.intent.segments import (
     Exclusion,
     Gap,
@@ -520,7 +518,7 @@ def page_items(
     from the browser's measurement of the asset. That number is stable across passes, so
     placing a picture does not depend on how tall the previous pass drew it.
     """
-    measured = heights or {}
+    measured, column = heights or {}, drawn_chars(box)
     shapes = image_shapes or {}
     items: list[Item] = []
     for index, block in enumerate(body):
@@ -531,7 +529,6 @@ def page_items(
         # separate it from its neighbours, which the probe reads from the style sheet. The
         # estimate adds `para_gap` for the same reason. Both are what the page spends, so the
         # paginator compares like with like.
-        gap = 0.0 if kind == "image" else box.para_gap
         height = float(measured.get(index, estimate_height(kind, text, box, rows=rows)))
         picture_px = None
         aspect = None
@@ -545,7 +542,10 @@ def page_items(
                 block=index,
                 kind=kind,
                 height=height,
-                lines=max(1, round((height - gap) / box.line_px)) if kind != "image" else 0,
+                # A wrap of the block's own text at the column the page draws, never a height
+                # divided into rows: 655 characters is 16 lines at 42 a column, 9 at 73, and a
+                # stored height cannot say which page it was drawn on (TASK-DK0321).
+                lines=0 if kind == "image" else max(1, math.ceil(len(text) / column)),
                 measured=index in measured,
                 rows=rows,
                 text=text or None,

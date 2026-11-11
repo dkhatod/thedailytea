@@ -79,32 +79,6 @@ def short_pages(
     return tuple(rows)
 
 
-def measured_at_measure(
-    heights: Mapping[int, float] | None, box: PageBox
-) -> Mapping[int, float] | None:
-    """Measured block heights, converted to the unit every height in the planner is in.
-
-    A measured height is the browser's height for the block **drawn at the page's column**; an
-    estimated one, and every capacity, is in the box's own measure (`text_w`). The same paragraph
-    is `text_w / column_w` taller in a column than at the measure — 2.08x on A4, 257.0px against
-    533.7px — so an unconverted measurement made the paginator believe a two-column page held
-    **half** the text it does: the left column filled and the right took the overflow, on a page
-    1123px tall (TASK-DK0317). One conversion, at the boundary where the measurement enters;
-    `furniture.capacity_for` keeps its one formula in one unit.
-    """
-    if not heights:
-        return heights
-    drawn_at = (
-        furniture.page_grid(box, furniture.READING, 2).column_w
-        if box.columns > 1
-        else (box.measure_w or box.text_w)
-    )
-    if not box.text_w or drawn_at == box.text_w:
-        return heights
-    scale = drawn_at / box.text_w
-    return {block: height * scale for block, height in heights.items()}
-
-
 def grid_of(page_box: PageBox, sequence: Any) -> PageBox:
     """The box with the stance's column grid, when the edition is set in one (TASK-DK0298).
 
@@ -209,8 +183,9 @@ def place_item(
     heights_by_block = (heights or {}).get(str(envelope.get("id")))
 
     page_box = grid_of(box(shape), sequence)
-    # The measurement enters here, and its unit is converted once (TASK-DK0317).
-    heights_by_block = measured_at_measure(heights_by_block, page_box)
+    # A measured height is the height the page drew: the same unit the estimate now states (the
+    # drawn column), so it enters unconverted. The conversion this used to need was the second
+    # correction over one mistake (TASK-DK0321).
     # One payload is not one story: find the pieces first, then place what prints.
     # Shapes may arrive per item (from a DOM measurement) or flat (from a test). Normalise once.
     shapes_for_item: Mapping[int, tuple[int, int]] = {}

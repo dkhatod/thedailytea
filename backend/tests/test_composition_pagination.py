@@ -334,10 +334,8 @@ def test_a_paragraph_that_does_not_fit_continues_with_a_record():
 
 
 def test_a_one_line_remainder_moves_the_cut_not_the_block():
-    """A paragraph one line too tall: the cut moves, so the block continues.
-
-    Supersedes `test_a_one_line_remainder_moves_the_paragraph_whole` (`[(0,), (1,)]`).
-    """
+    """A paragraph one line too tall: the cut moves, so the block continues (supersedes
+    `test_a_one_line_remainder_moves_the_paragraph_whole`)."""
     capacity = A4.capacity(1)
     line = A4.line_px
     filler = capacity - 4 * line

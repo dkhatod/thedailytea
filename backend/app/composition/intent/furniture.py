@@ -178,7 +178,10 @@ def capacity_for(box: PageBox, role: str, number: int | None = None) -> float:
     """
     height = max(1.0, box.content_h - reserve(box, role))
     grid = page_grid(box, role, number)
-    return height * grid.columns * (grid.column_w / box.text_w)
+    # N columns of the height the estimate states (a drawn column's height), which is why there is
+    # no `column_w / text_w` share here any more: that share was the *second* correction for an
+    # estimate counted at the box instead of the column (TASK-DK0321 review).
+    return height * grid.columns
 
 
 def room(box: PageBox, number: int, roles: Sequence[str] = ()) -> float:
