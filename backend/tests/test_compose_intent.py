@@ -42,7 +42,7 @@ from app.composition.typography import TypeSpec
 from app.repositories.editions import PoolCandidate, Profile
 from app.services import compose_intent
 from app.services.compose import COMPOSER_VERSION, Composed
-from app.services.compose_intent import IntentRefused
+from app.services.compose_intent import IntentRefused, PinUnsatisfied
 from app.services.composer_record import (
     ComposerBindingError,
     check_binding,
@@ -279,6 +279,78 @@ async def test_a_saved_pin_leads_the_paper_and_the_same_setting_without_one_does
     plain = cast("Mapping[str, object]", without["lead"])
     assert plain["item"] == long, "with no pin the material's own answer leads"
     assert cast("Mapping[str, object]", plain["reason"])["code"] == "lead.most-paragraphs"
+
+
+# --- a pin is a decision, not a fallback (TASK-DK0333) ----------------------
+
+
+async def test_a_pin_the_paper_cannot_honour_writes_no_paper_and_is_not_a_fallback() -> None:
+    """Falsifier 1 at the decision entry point: no legacy paper, no `fell-back`, both names.
+
+    The pin is a request for THIS paper, so an engine that cannot honour it must not answer with
+    the legacy composer's paper. `legacy` is counted, not merely typed: a fallback that happened
+    and was recorded would still be a paper the reader did not ask for.
+    """
+    pool = [_candidate(0, paragraphs=6), _candidate(1, paragraphs=400)]  # 400 blocks: no room
+    engine = FakeEngine("intent", pool)
+    huge = str(pool[1].ref.item_version_id)
+    draft = {
+        **engine.reads.profile.layout,
+        "pin": {"must_print": [huge], "at": "edition-1"},
+    }
+    fell_back = 0
+
+    async def legacy() -> Composed:
+        nonlocal fell_back
+        fell_back += 1
+        return await _legacy_plan()
+
+    with pytest.raises(PinUnsatisfied) as refused:
+        await compose_intent.decide(
+            cast("compose_intent.Engine", engine),
+            profile_id=PROFILE,
+            now=NOW,
+            trigger="manual",
+            layout=draft,
+            legacy=legacy,
+        )
+
+    assert fell_back == 0, "the legacy composer never ran: an unsatisfied pin is not a failure"
+    assert not isinstance(refused.value, IntentRefused), "the two refusals are different types"
+    assert refused.value.http_status == 409
+    assert refused.value.pin == {"what": "must-print", "value": huge, "at": "edition-1"}
+    assert refused.value.story["title"] == "Story 1", "the story, by the name a reader knows"
+    assert refused.value.story["source"] == "alpha"
+    assert "Story 1" in str(refused.value), "and the refusal reads as a sentence"
+
+
+async def test_an_engine_failure_still_falls_back_and_records_why(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Falsifier 3, the other direction: rung 2 is unchanged. A broken engine is not a pin."""
+
+    def explode(*_: object, **__: object) -> object:
+        raise RuntimeError("the plan build broke")
+
+    monkeypatch.setattr(compose_intent, "build_intent", explode)
+    engine = FakeEngine("intent", [_candidate(0, paragraphs=6)])
+    composed = await compose_intent.decide(
+        cast("compose_intent.Engine", engine),
+        profile_id=PROFILE,
+        now=NOW,
+        trigger="manual",
+        legacy=_legacy_plan,
+    )
+
+    assert composed is not None, "an engine failure is answered with the legacy paper"
+    assert composed.composer_reasons[-1]["code"] == "fell-back"
+    assert composed.composer_reasons[-1]["params"]["reason"] == "plan-failed"
+
+
+async def test_the_two_refusal_types_are_disjoint() -> None:
+    """The type is the contract. A subclass would be caught by `except IntentRefused` again."""
+    assert not issubclass(PinUnsatisfied, IntentRefused)
+    assert not issubclass(IntentRefused, PinUnsatisfied)
 
 async def test_a_paper_does_not_print_what_it_already_printed_or_a_stale_story() -> None:
     """Two directions: the seen story is absent, and an unseen sibling prints."""

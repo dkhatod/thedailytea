@@ -654,7 +654,9 @@ def build_intent(
     overridden: Mapping[str, Any] | None = None
     ids = [str(row.get("id")) for row in items]
     opened = None if sequence is None else sequence.opening_item
-    pinned = None if pin is None else pinned_lead(ids, pin=pin)
+    stories = {ident: {"title": str(row.get("title") or ""), "source": str(row.get("source") or "")}
+               for ident, row in zip(ids, items, strict=True)}
+    pinned = None if pin is None else pinned_lead(ids, pin=pin, stories=stories)
     if pinned is not None:
         # The documented authority wins, and the answer it displaced is named rather than dropped.
         # A sequence may not override a pin: the sequence's own answer, or the heuristic's when it
@@ -707,7 +709,10 @@ def build_intent(
         if pinned is not None:
             # The pin cannot be honoured, and the two names are the point: the pin, and the field
             # the material offers instead.
-            raise PinRefused("lead", pinned, pin.at if pin else "", {"why": "no-blocks-to-print"})
+            raise PinRefused(
+                "lead", pinned, pin.at if pin else "", {"why": "no-blocks-to-print"},
+                stories.get(pinned),
+            )
         raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
 
     # A story prints whole or it is held (TASK-DK0300). Each story is placed ONCE, at the page it
@@ -799,6 +804,7 @@ def build_intent(
         printed=[ids[index] for index in printed_items],
         ranged=frozenset(page.item for page in pages if page.ranges),
         held={str(row.item): row.as_dict() for row in held_extra},
+        stories=stories,
     )
 
     if placed is None:

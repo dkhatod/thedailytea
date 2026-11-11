@@ -4,7 +4,7 @@ title: "a pin the paper cannot honour is a decision, not a fallback"
 owner: "Dhruv Khatod"
 branch: ""
 base: "7483415fbf93ad8bd9cf31716e82c58cb571e97b"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -18,25 +18,38 @@ fallback.
 
 ## Non-goals
 
-<What this task deliberately does NOT touch.>
+The pin's lifetime and its consumption in the write transaction (`TASK-DK0334`), and the save-time
+shape of a malformed pin (`TASK-DK0335`). Not the stance pin (`stance.owner-pin`): `voice.py` is the
+box agent's. Not a "reader accepts the fallback" surface: falsifier 2 says one would have to record
+its own distinct code, and nothing asks for that control today, so no control was invented.
 
 ## Definition
 
-**Reading.** The reviewer traced the compose path: `compose_intent._compose()` turns `PinRefused` into
-`IntentRefused("pin-refused", …)` — and then `decide()` **catches `IntentRefused` and falls back to the legacy composer**,
-recording a `fell-back` reason on the edition it writes. So the intent plan refuses; **the compose path still produces a paper**,
-and the reader who said *this must print* receives a paper without it, with the explanation stored behind the scenes.
-
-**Assumptions.** (1) A pin is a **mandatory request**, so an unsatisfied pin is not a degraded success — it is a decision that
-belongs to the reader. (2) The legacy fallback stays available and legitimate for a *failure of the engine* (a plan that raises,
-a contract that fails its audit) — that is what rung 2 was for. (3) What may **never** happen is a fallback that silently
-overrides a pin. (4) The record must say which of the two happened, in words a reader can act on.
-
-**Rewritten ask.** \`pin-refused\` is **not** a fallback trigger. The compose path returns a refusal that names the story (title,
-not UUID), the pin, and what the material offered; no edition is written unless the reader explicitly accepts a disclosed
-alternative — and if the owner chooses "accept the fallback", the edition records the choice, not the accident.
-
-**Ambition.** Goal beyond the goal: the one control the reader has over *this* paper either works or is refused out loud.
+- **Assumptions and readings:** the refusal union is two things wearing one name. `IntentRefused`
+  means *the engine cannot compose this*, and rung 2 answers it with the legacy paper on purpose.
+  A pin is not that: it is the reader saying *this story must print*, so answering it with a paper
+  that lacks the story is the silent omission the reasons discipline exists to stop. Read "by type"
+  literally: `PinUnsatisfied` is **not** an `IntentRefused` and not a subclass of one, because the
+  bug was one `except` catching both.
+- **Questions asked:** none needed — the owner ruled on the two design questions and this task
+  implements the first consequence. One thing I did **not** build: a control that lets a reader
+  accept the fallback. Falsifier 2 allows one only if it records its own code, and nothing asks for
+  it; a control nobody asked for is a setting with no perceivable default.
+- **Beyond the ask:** the refusal carries **three** names, not two — the pin, the story by its
+  title and source (not only its UUID), and what the material offered. A UUID is not actionable for
+  the person who pinned it.
+- **Raw material:** `compose_intent.decide` and `_compose`; `IntentRefused`; `pin.PinRefused`;
+  the compose entry point `ComposeService.compose` → `decide` → `persist`; the DB suite's
+  `test_failed_compose_writes_nothing` as the pattern for "nothing is written".
+- **Method and tools:** the acceptance test goes through `ComposeService.compose` against a real
+  database (a 400-block story, a must-print pin, `SELECT` on `editions` afterwards), and the engine
+  direction through `compose_intent.decide` with a counted `legacy` callable. Mutation by hand:
+  re-raise `IntentRefused("pin-refused")` and both tests go red.
+- **Independent proof:** the database itself, not a fake: no row in `editions`, and the exception's
+  message names the story — the two facts the reviewer asked for.
+- **Rewritten ask:** make an unsatisfied pin a refusal at the compose boundary. No edition is
+  written; the refusal names the story and the pin; an engine failure keeps its existing fallback.
+  Prove both directions, and prove the branch is load-bearing by restoring the old catch.
 
 **Falsifiers.**
 
@@ -73,14 +86,27 @@ alternative — and if the owner chooses "accept the fallback", the edition reco
 3. The acceptance test at the compose entry point, plus the engine-failure control.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: `PinUnsatisfied(AppError)` (code `pin_unsatisfied`, 409) is raised by `_compose` from
+  `PinRefused`; it does not derive from `IntentRefused`, so `decide`'s `except` cannot catch it. The
+  exception carries `{pin, story, offered}` and its message reads as a sentence naming the story.
+- 2026-11-11: `PinRefused` gained `story` (title and source beside the id) and `contract.py` builds
+  the map once from the material's envelopes, so every refusal site states the story.
+- 2026-11-11: acceptance at the real entry point, in a new slow file `tests/test_compose_pin_db.py`
+  (the DB suite's own file is at its 1230-line budget): compose writes no edition, and the refusal
+  names the title. Engine failure still falls back, proved with a counted `legacy` and a monkeypatched
+  `build_intent`.
+- 2026-11-11: mutation: re-raise `IntentRefused("pin-refused")` → both acceptance tests red;
+  restored → green.
 
 ## Recall
+### 2026-11-11T17:51:31+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `backend/app/services/compose_intent.py` (`PinUnsatisfied`), `intent/pin.py` + `intent/contract.py`
+  (the story in the refusal), `backend/tests/test_compose_pin_db.py`, `backend/tests/test_compose_intent.py`
+- `docs/adr/0086-the-pin-is-this-paper.md` (consequences: `pin_unsatisfied`, no fallback)
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -90,7 +116,11 @@ alternative — and if the owner chooses "accept the fallback", the edition reco
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| An unsatisfied pin writes no edition, at the real entry point. | `cd backend && uv run pytest -q tests/test_compose_pin_db.py` | 1 passed: `editions` is empty after `ComposeService.compose` raised, and the message names "The story the reader pinned" | the API's 409 body is not asserted; only the exception and the row count |
+| The refusal and an engine failure are different types. | `test_the_two_refusal_types_are_disjoint` | `issubclass` false both ways; `code=pin_unsatisfied`, `http_status=409` | a future `except Exception` anywhere above could still catch both |
+| An engine failure still falls back exactly as today. | `test_an_engine_failure_still_falls_back_and_records_why`; existing `test_a_plan_that_raises_falls_back_and_says_why` | `fell-back` / `plan-failed` on the edition, legacy paper returned | the fallback's own bytes are another file's claim |
+| The branch is load-bearing. | mutation by hand: `raise IntentRefused("pin-refused", ...)` restored in `_compose` | 2 failed (`test_compose_intent`, `test_compose_pin_db`), restored -> 16 passed | the mutation is a recorded manual run, not a committed test |
+| A reader can act on the refusal. | `refused.value.story` and `str(refused.value)` in both tests | `{"id", "title": "Story 1"/"The story the reader pinned", "source": "alpha"}` in the message | a title is only present when the material carries the story; an absent id says so |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -106,13 +136,14 @@ alternative — and if the owner chooses "accept the fallback", the edition reco
 -->
 
 ## Blockers
-- none
+- none. Not built, by choice: a reader-facing "accept the fallback" control (falsifier 2 permits one
+  only with its own record code, and nothing asks for it).
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** the pin's two refusals are separate types; no edition is written for an unsatisfied pin.
+- **Next action:** `TASK-DK0334` (the pin's lifetime), then `TASK-DK0335` (malformed pins at save).
+- **PR:** opened from this branch (`feat/composition-overhaul`).
+- **Merge commit:** none yet.
 
 ## Verification
 

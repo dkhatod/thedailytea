@@ -49,8 +49,11 @@ The mechanism lives in `backend/app/composition/intent/pin.py`; the record it pr
 ## Consequences
 
 - A paper can now print what its owner meant, and a stranger can read *why* it printed.
-- The composer reads the pin from the paper's setting (`profile.layout["pin"]`) and reports a
-  refused pin as `pin-refused` with both names, instead of the generic `plan-failed`.
+- The composer reads the pin from the paper's setting (`profile.layout["pin"]`). A refused pin is
+  `PinUnsatisfied` — **not** an `IntentRefused` — so it does not take rung 2's legacy fallback: no
+  edition is written and the refusal names the story by its title (`TASK-DK0333`). An engine
+  failure still falls back exactly as before; the two are separate types because one `except` on a
+  shared type is how a pin became a paper that quietly lacked it.
 - **What a pin still cannot do:** it cannot override the stance (`voice.py`, `stance.owner-pin` —
   a follow-up), name a page (`pages[].role` beyond what roles already decide), pick a device, or
   change media. It decides the lead and the stories that must print, and nothing else.

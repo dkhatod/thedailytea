@@ -25,6 +25,13 @@ not as a claim that it was measured.
 raises `IntentRefused`; `decide` then lets the legacy engine print the paper and
 records `composer` / `fell-back` with the reason on the edition, so a broken new
 path is visible in the data over days instead of being restored in silence.
+
+**Two refusals, two types.** An *engine failure* is `IntentRefused` and keeps rung
+2's fallback. A *pin the paper cannot honour* is `PinUnsatisfied`, raised before
+anything is written: the reader said this story must print, so the answer to "I
+cannot print it" is a refusal that names the story, never a paper that quietly
+lacks it (`TASK-DK0333`). The two are separate types because one `except` on a
+shared type is exactly how they became one behaviour.
 """
 
 from __future__ import annotations
@@ -46,6 +53,7 @@ from app.composition.layout import (
     type_spec_from_layout,
 )
 from app.composition.typography import TypeSpec
+from app.core.errors import AppError
 from app.repositories.editions import (
     EditionReadRepo,
     PoolCandidate,
@@ -73,6 +81,42 @@ class IntentRefused(Exception):
         super().__init__(code)
         self.code = code
         self.params = params
+
+
+class PinUnsatisfied(AppError):
+    """The reader's pin cannot be honoured, so this compose writes **nothing**.
+
+    Deliberately **not** an `IntentRefused`, and that is the whole of `TASK-DK0333`. An
+    `IntentRefused` is the engine saying "I cannot compose this", and `decide` answers it by
+    letting the legacy composer print the paper — rung 2, unchanged. A pin is a request from the
+    reader for *this* paper; answering it with a paper that quietly lacks what they said must print
+    is the defect the reasons discipline exists to stop. So the two are different types, and a
+    string comparison is how they would quietly become the same type again.
+
+    The refusal names the story (`title` and `source` beside the id), the pin that named it, and
+    what the material offered instead — three facts a reader can act on.
+    """
+
+    code = "pin_unsatisfied"
+    http_status = 409
+
+    def __init__(
+        self,
+        *,
+        pin: Mapping[str, Any],
+        story: Mapping[str, Any],
+        offered: Mapping[str, Any],
+    ) -> None:
+        self.pin = dict(pin)
+        self.story = dict(story)
+        self.offered = dict(offered)
+        where = self.story.get("title") or self.story.get("id")
+        source = self.story.get("source")
+        super().__init__(
+            f"this edition cannot print {where!r}{f' from {source}' if source else ''}: it was "
+            f"pinned as {pin.get('what')} for edition {pin.get('at')!r} and the material offered "
+            f"{dict(offered)}"
+        )
 
 
 class Engine(Protocol):
@@ -181,10 +225,10 @@ async def _compose(
         # leads and the stories that must print. A paper with no pin composes as it always did.
         contract = build_intent(material, shape=SHAPE, pin=read_pin(layout))
     except PinRefused as refused:
-        # The pin cannot be honoured. Both names — the pin and what the material offered — are
-        # the record: a paper that quietly dropped the owner's exception is the defect this
-        # engine exists to stop, so the refusal keeps its names instead of becoming `plan-failed`.
-        raise IntentRefused("pin-refused", **refused.params) from refused
+        # Not an `IntentRefused`: `decide` turns one of those into the legacy paper, and a paper
+        # that quietly lacks what the reader pinned is the defect this engine exists to stop
+        # (`TASK-DK0333`). No edition is written; the refusal carries its three names.
+        raise PinUnsatisfied(**refused.params) from refused
     except Exception as reason:
         # The plan build is the new engine's whole decision. Whatever it raises
         # is a refusal this module cannot repair, and the edition must say so.

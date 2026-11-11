@@ -37,20 +37,36 @@ PIN_KEYS = frozenset({"lead", "must_print", "at"})
 
 
 class PinRefused(ValueError):
-    """The pin cannot be honoured. Both names are in `params`: the pin, and what was offered."""
+    """The pin cannot be honoured. Three names in `params`: the pin, the story, and the offer.
 
-    def __init__(self, what: str, value: str, at: str, offered: Mapping[str, Any]) -> None:
+    `story` carries what a reader can act on — the title and the source beside the id — because a
+    refusal a person cannot read is a refusal they cannot fix (`TASK-DK0333`). A story the material
+    does not carry has an id and nothing else, and says so rather than inventing a title.
+    """
+
+    def __init__(
+        self,
+        what: str,
+        value: str,
+        at: str,
+        offered: Mapping[str, Any],
+        story: Mapping[str, Any] | None = None,
+    ) -> None:
         self.pin = {"what": what, "value": value, "at": at}
+        self.story = {"id": value, **dict(story or {})}
         self.offered = dict(offered)
+        where = self.story.get("title") or value
+        source = self.story.get("source")
         super().__init__(
-            f"the owner pinned {value!r} as {what} for edition {at!r}, and the material offered "
-            f"{dict(offered)}: the pin is refused, not quietly dropped"
+            f"the owner pinned {where!r}{f' from {source}' if source else ''} as {what} for "
+            f"edition {at!r}, and the material offered {dict(offered)}: the pin is refused, not "
+            "quietly dropped"
         )
 
     @property
     def params(self) -> dict[str, Any]:
         """The refusal as data, for a composer that records why it did not print this paper."""
-        return {"pin": dict(self.pin), "offered": dict(self.offered)}
+        return {"pin": dict(self.pin), "story": dict(self.story), "offered": dict(self.offered)}
 
 
 @dataclass(frozen=True)
@@ -110,12 +126,20 @@ def read_pin(settings: object) -> Pin | None:
     return Pin(lead=lead, must_print=ordered, at=at.strip())
 
 
-def pinned_lead(ids: Sequence[str], *, pin: Pin) -> str | None:
+def pinned_lead(
+    ids: Sequence[str], *, pin: Pin, stories: Mapping[str, Mapping[str, Any]] | None = None
+) -> str | None:
     """The item the pin names as lead, refused by name when the material does not carry it."""
     if pin.lead is None:
         return None
     if pin.lead not in ids:
-        raise PinRefused("lead", pin.lead, pin.at, {"items": list(ids), "why": "not-in-material"})
+        raise PinRefused(
+            "lead",
+            pin.lead,
+            pin.at,
+            {"items": list(ids), "why": "not-in-material"},
+            (stories or {}).get(pin.lead),
+        )
     return pin.lead
 
 
@@ -138,6 +162,7 @@ def refuse_unprinted(
     printed: Sequence[str],
     ranged: frozenset[str],
     held: Mapping[str, Any],
+    stories: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> None:
     """Raise when a pinned story is not on a page. Both names: the pin, and what was offered.
 
@@ -158,6 +183,7 @@ def refuse_unprinted(
             value,
             pin.at,
             {"printed": list(printed), "held": dict(held.get(value) or {})},
+            (stories or {}).get(value),
         )
 
 
