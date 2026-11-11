@@ -546,6 +546,9 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
 
     return {
         "schema": 1,
+        # The material this plan was cut from, copied and not computed. The DOM names the plan it
+        # was drawn from, so the material arrives with the record the browser verified.
+        "material_sha256": contract.material_sha256,
         "title": "The Daily Tea",
         "label": chosen["label"],
         "renderer": RENDERER,

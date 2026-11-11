@@ -195,6 +195,14 @@ const probe = await send("Runtime.evaluate", {
             // check can assert "at least two lines each side" and "no indent on the second half"
             // against the page instead of against the plan that asked for it.
             part: node.dataset.part === undefined ? null : Number(node.dataset.part),
+            // How many pieces this block was cut into, and the line the first piece ends on, as
+            // the plan declared them (`data-parts`, `data-split-after`). The height of a continued
+            // paragraph depends on where it was cut, so a page that drew another cut is another
+            // page: without these two the match could only compare block indices, and a page that
+            // split the paragraph elsewhere holds the same indices.
+            parts: node.dataset.parts === undefined ? null : Number(node.dataset.parts),
+            split_after:
+              node.dataset.splitAfter === undefined ? null : Number(node.dataset.splitAfter),
             // Where the renderer cut the source, in **UTF-16 code units**: the unit of a
             // JavaScript string index, which is what matchAll and slice count. The unit is in
             // the name because the ledger converts it once to characters; a bare number read as a

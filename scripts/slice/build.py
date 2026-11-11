@@ -61,6 +61,7 @@ from app.composition.intent.folding import (  # noqa: E402
     stated_pages,
 )
 from app.composition.intent.geometry import box  # noqa: E402
+from app.composition.intent.material_digest import material_sha256  # noqa: E402
 from app.composition.intent.pagination import Fitted, PageFit  # noqa: E402
 from app.composition.intent.report import (  # noqa: E402
     blocking,
@@ -198,42 +199,159 @@ def plan_fit(plan: Mapping[str, Any]) -> PageFit:
     return PageFit(tuple(pages), findings)
 
 
+def _unverified(page: Any, field: str, why: str) -> dict[str, Any]:
+    """A record for a page height that was not filed, naming the input that could not be bound.
+
+    Structured, not prose: `field` is the thing a reader can go and fix, and it is the same name at
+    both ends of the seam — `material` at the plan's end, `fragments.part`, `devices` at the DOM's.
+    """
+    return {"page": page, "field": field, "why": why}
+
+
+def plan_refusal(
+    plan: Mapping[str, Any], material: Mapping[str, Any], shape: str
+) -> dict[str, Any] | None:
+    """Why this plan states no page identity for this material, or None when it does.
+
+    A plan is evidence for **one material printed in one box**, and it records both: the material
+    it was cut from (`material_sha256`, copied from the contract) and the box it was cut in
+    (`geometry`). `plan_identities` derives every block's digest from the *current* material, so a
+    plan cut from other material would file this material's digests under a page the browser drew
+    for the other one: the page is the same and the material is not, and the height belongs to
+    the material. So the material is checked first and the reason names **material**, never
+    "plan": a plan whose hash matches is not the suspect, and calling it stale would send the
+    reader to the wrong file. A plan that records no digest is refused the same way — absent is
+    unverifiable, not probably fine (Q61).
+    """
+    recorded = plan.get("material_sha256")
+    if not isinstance(recorded, str) or not recorded:
+        return _unverified(None, "material", "the plan records no material_sha256")
+    if recorded != material_sha256(material):
+        return _unverified(None, "material", "the plan was cut from other material")
+    if (plan.get("geometry") or {}) != box(shape).as_dict():
+        return _unverified(None, "geometry", f"the plan draws {shape} in another box than today's")
+    return None
+
+
 def plan_identities(
     plan: Mapping[str, Any], material: Mapping[str, Any], shape: str
 ) -> dict[int, PageIdentity]:
     """One identity per plan page: what that page prints, as the fold stated it before folding.
 
     Keyed by page number and derived from the plan the DOM names, so a rendered height can be
-    filed under the page it measured. The box is the plan's geometry for this shape: a plan drawn
-    under another box does not state these pages, so {} says that instead of borrowing today's
-    box. Nothing is substituted when a fact is absent: a page the plan shows no block for is
-    stated with the blocks it does show, and every bound field comes from the plan.
+    filed under the page it measured — but only while the plan still speaks for this material and
+    this box: `plan_refusal` states when it does not, and then there are no identities at all
+    rather than identities derived from material the plan never saw. Nothing is substituted when a
+    fact is absent: a page the plan shows no block for is stated with the blocks it does show, and
+    every bound field comes from the plan.
     """
-    page_box = box(shape)
-    if (plan.get("geometry") or {}) != page_box.as_dict():
+    if plan_refusal(plan, material, shape) is not None:
         return {}
     return stated_pages(
         plan_fit(plan),
         body=_lead_body(plan, material),
         starts=frozenset(int(row["start"]) for row in plan.get("segments") or () if "start" in row),
-        box=page_box,
+        box=box(shape),
     )
 
 
-def _page_holding(stated: Mapping[int, PageIdentity], blocks: Sequence[int]) -> PageIdentity | None:
-    """The plan page that holds these blocks: the page this height measured.
+@dataclass(frozen=True)
+class DrawnPage:
+    """One drawn page as the probe stated it, and the first field it could not state.
+
+    `blocks` is the material it held, `fragments` the halves of a continued paragraph it split,
+    `devices` the display repeats it printed. All three are bound by `folding.PageIdentity`, so all
+    three must be read here: a page compared on its blocks alone is filed under a page that split
+    a paragraph elsewhere or dropped a pull quote, and that page draws another height. `missing`
+    names the first field the snapshot does not carry, so the measurement is `unverified` and says
+    which field to probe — never a match that skipped the field.
+    """
+
+    blocks: tuple[int, ...]
+    fragments: tuple[tuple[int, int, int], ...]
+    devices: tuple[str, ...]
+    missing: str | None = None
+
+
+def drawn_page(page: Mapping[str, Any]) -> DrawnPage:
+    """Read one drawn page: what it held, how it split it, what it printed beside the body.
+
+    The field names are the plan's own, so a refusal names a field a reader can re-probe:
+    `fragments.part` and `fragments.split_after_lines` come from the `data-part` and
+    `data-split-after` the renderer stamps, and `devices` from the page's `[data-repeat]` nodes. A
+    snapshot taken before the probe read one of them says so. Empty is an answer and absent is
+    not: a closing page holds no block, and the probe records `blocks: []` for it.
+    """
+    rows = page.get("blocks")
+    missing = None if rows is not None else "blocks"
+    fragments: set[tuple[int, int, int]] = set()
+    for row in rows or ():
+        if "part" not in row:
+            missing = missing or "fragments.part"
+            continue
+        if row["part"] is None:
+            continue
+        if row.get("split_after") is None:
+            missing = missing or "fragments.split_after_lines"
+            continue
+        # The renderer numbers a block's pieces from one (`data-part` 1, then 2); `PageIdentity`
+        # names the same fact as the half a page holds, from zero. One conversion, here, so the
+        # comparison is in the paginator's vocabulary and not in two.
+        half = int(row["part"]) - 1
+        fragments.add((int(row["block"]), half, int(row["split_after"])))
+    repeats = page.get("repeats")
+    if repeats is None:
+        missing = missing or "devices"
+    return DrawnPage(
+        blocks=tuple(sorted({int(row["block"]) for row in rows or () if "block" in row})),
+        fragments=tuple(sorted(fragments)),
+        devices=tuple(
+            sorted({str(row["device"]) for row in repeats or () if row.get("device") is not None})
+        ),
+        missing=missing,
+    )
+
+
+def _disagrees(identity: PageIdentity, drawn: DrawnPage) -> str | None:
+    """The first bound field this plan page and this drawn page do not agree about, or None."""
+    if tuple(block for block, _digest in identity.blocks) != drawn.blocks:
+        return "blocks"
+    if identity.fragments != drawn.fragments:
+        return "fragments"
+    if identity.devices != drawn.devices:
+        return "devices"
+    return None
+
+
+def _page_holding(
+    stated: Mapping[int, PageIdentity], drawn: DrawnPage
+) -> tuple[PageIdentity | None, str | None]:
+    """The plan page this drawn page measured; and, when none did, what stopped the match.
 
     Matched on the material, never on the folio: the plan numbers its pages after the fold, and a
-    height belongs to the blocks a page held. Two plan pages holding the same blocks are not one
-    identity — the height could be either — so neither is claimed for it.
+    height belongs to what a page printed. **A matching block set is not a matching page** — a page
+    that split a paragraph at another line, or dropped a pull quote, holds the same indices and
+    draws a different height — so the fragments the page split and the repeats it printed are part
+    of the match. Two plan pages that agree about all three are not one identity, because the
+    height could be either, so neither is claimed for it.
+
+    The second value is the field to name in the refusal: the one the closest plan page — the page
+    holding these blocks — disagreed about. So a miss says whether the blocks, the fragments or
+    the devices moved, which is the difference between re-probing and re-paginating.
     """
-    wanted = sorted({int(block) for block in blocks})
-    found = [
+    agreeing = [identity for identity in stated.values() if _disagrees(identity, drawn) is None]
+    if len(agreeing) == 1:
+        return agreeing[0], None
+    if agreeing:
+        return None, "page"
+    holding = [
         identity
         for identity in stated.values()
-        if sorted({block for block, _digest in identity.blocks}) == wanted
+        if tuple(block for block, _digest in identity.blocks) == drawn.blocks
     ]
-    return found[0] if len(found) == 1 else None
+    if len(holding) == 1:
+        return None, _disagrees(holding[0], drawn)
+    return None, "blocks"
 
 
 def measured_from_dom(snapshot: str, material: Mapping[str, Any]) -> dict[str, dict]:
@@ -244,18 +362,36 @@ def measured_from_dom(snapshot: str, material: Mapping[str, Any]) -> dict[str, d
     cost, and what each whole page drew. The first two feed the plan on the `--measured`
     channel block heights already use; the third is a *reserve*, which stays authored and is
     checked by the render; the fourth is keyed by `folding.candidate_key` over the identity of the
-    plan page that holds the page's blocks, because a height belongs to what a page prints and the
-    box it was drawn in, never to a folio.
+    plan page that holds what the page drew — its blocks, its fragments and its devices, because
+    a matching block set is not a matching page.
+
+    **The material is checked first, before any cost is collected.** Every one of those numbers is
+    a cost of *this* material printed on *this* sheet: a block's height is the height of its words,
+    and the page's furniture is the height of its head's words. A plan cut from other material — or
+    one that records no material at all — contributes nothing, and that includes the block heights
+    and the furniture: collecting them first is how an edited block in memory reached the next plan
+    (Q61). The shape then says `unverified` and names the field, so the silence has a reason.
     """
     heights: dict[str, dict[int, float]] = {}
     devices: dict[str, dict[str, float]] = {}
     furniture: dict[str, dict[str, float]] = {}
     pages: dict[str, dict[str, float]] = {}
+    unverified: dict[str, list[dict[str, Any]]] = {}
     for shape, width in (("a4", 1440), ("phone", 390)):
         path = OUT / snapshot / f"dom-{width}.json"
         if not path.exists():
             continue
         drawn = json.loads(path.read_text())
+        plan = _named_plan(drawn)
+        if plan is None:
+            unverified.setdefault(shape, []).append(
+                _unverified(None, "plan", "the DOM names no plan that still hashes to its digest")
+            )
+            continue
+        refusal = plan_refusal(plan, material, shape)
+        if refusal is not None:
+            unverified.setdefault(shape, []).append(refusal)
+            continue
         # A block's cost is what every piece of it prints at. A paragraph the paginator continued
         # prints in two pieces on two pages, and its whole cost is the sum of them (the first
         # piece carries no closing gap, the last one does). Taking the last row instead would
@@ -274,9 +410,6 @@ def measured_from_dom(snapshot: str, material: Mapping[str, Any]) -> dict[str, d
             devices[shape] = costs["repeats"]
         if costs["furniture"]:
             furniture[shape] = costs["furniture"]
-        plan = _named_plan(drawn)
-        if plan is None:
-            continue
         # The producer's end of the seam. The identity of a page is stated from the plan, and the
         # height comes from the page the browser drew for it: a fold may then look up the
         # candidate `earn_pages` computes, because both ends hash one `PageIdentity`.
@@ -284,12 +417,34 @@ def measured_from_dom(snapshot: str, material: Mapping[str, Any]) -> dict[str, d
         for page in drawn.get("pages") or ():
             if page.get("height") is None:
                 continue
-            held = [row["block"] for row in page.get("blocks") or ()]
-            identity = _page_holding(stated, held)
+            read = drawn_page(page)
+            if read.missing is not None:
+                unverified.setdefault(shape, []).append(
+                    _unverified(
+                        page.get("id"),
+                        read.missing,
+                        "the snapshot does not carry it, so nothing can compare it",
+                    )
+                )
+                continue
+            identity, disagreed = _page_holding(stated, read)
             if identity is None:
+                unverified.setdefault(shape, []).append(
+                    _unverified(
+                        page.get("id"),
+                        disagreed or "blocks",
+                        "no plan page draws these blocks, fragments and devices together",
+                    )
+                )
                 continue
             pages.setdefault(shape, {})[candidate_key(identity)] = float(page["height"])
-    return {"heights": heights, "devices": devices, "furniture": furniture, "pages": pages}
+    return {
+        "heights": heights,
+        "devices": devices,
+        "furniture": furniture,
+        "pages": pages,
+        "unverified": unverified,
+    }
 
 
 #: The shape store's schema: a source URL names a picture, and its value is the intrinsic
@@ -932,6 +1087,13 @@ def main(argv: list[str]) -> int:
         )
         shapes = image_shapes_from_evidence(material, found.evidence)
         measured = measured_from_dom(snapshot, material)
+        # A page height that was not filed is not a silent zero: it is a record naming the input
+        # that could not be bound, printed before the report so a reader sees the reason and not
+        # only the absence. Nothing else reads these yet — the finding belongs to the report.
+        for shape, rows in measured["unverified"].items():
+            for row in rows:
+                where = f"page {row['page']}" if row["page"] is not None else "every page"
+                print(f"{snapshot}: {shape} {where} not filed ({row['field']}: {row['why']})")
         report = slice_report(
             material,
             snapshot=snapshot,

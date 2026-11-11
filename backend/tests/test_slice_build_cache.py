@@ -1,10 +1,11 @@
-"""The two keys `build.py` files evidence under: a picture's shape, and a page's height.
+"""The keys `build.py` files evidence under: a picture's shape, and a page's height.
 
 A picture's shape is keyed by its source URL. A page's height is keyed by
 `folding.candidate_key` over the page's `PageIdentity`, because a fold looks up the page it would
-print. Both keys are stated here and nowhere else, and each has its own falsifier.
+print — but only while the plan speaks for the **material** it was cut from and the **page** the
+browser drew. Both keys are stated here and nowhere else, and each has its own falsifier.
 
-Three failure classes, named before the tests were written (`evidence-discipline`):
+Five failure classes, named before the tests were written (`evidence-discipline`):
 
 * **8, stale record** — `image-shapes.json` speaks for the derivation it was measured under. The
   falsifier changes that derivation and asserts the store is refused, not merely that a number
@@ -17,6 +18,15 @@ Three failure classes, named before the tests were written (`evidence-discipline
   the consumer (`folding.stated_pages`, from the contract) must state one page one way. Two
   derivations that agree today is the defect: the next change fixes one of them and every fold is
   then `verified: false`. The falsifier is the round trip below, and the page keys that follow it.
+* **8, stale record** again, one level out (Q61) — a cost is a cost of *a material*. The plan and
+  the DOM can both be untouched while a block's words change in memory, and the block keeps its
+  index. The falsifier edits one block and asserts nothing at all is filed, heights included, with
+  the reason naming the material.
+* **2, unbound claim** on the page match — a matching block set is not a matching page. A page that
+  split a paragraph at another line, or drew no pull quote, holds the same indices and another
+  height. The falsifiers change one fragment and one device, and a third takes the field out of the
+  snapshot entirely: that page is `unverified` **naming the field**, which is the difference
+  between a refusal a reader can act on and a silent zero (class 9).
 """
 
 from __future__ import annotations
@@ -532,20 +542,44 @@ def drawn_dom(
     )
 
 
-def plan_pages(plan: dict[str, Any]) -> list[dict[str, Any]]:
-    """One DOM page per plan page: the blocks it holds, and a height to file."""
+def plan_pages(build: Any, plan: dict[str, Any]) -> list[dict[str, Any]]:
+    """One DOM page per plan page: what it held, how it split it, what it printed, and its height.
+
+    The drawn document states a fragment as `part` plus `split_after`, and a display repeat as a
+    `device` name — `probe-dom.mjs` reads them from `data-part` / `data-split-after` /
+    `data-repeat`. This states the same fields, empty answers included, because a page that omits
+    them cannot be compared with a plan page and the measurement is refused rather than filed.
+    """
     return [
         {
             "id": f"page-{page['number']}",
             "height": 900.0 + page["number"],
+            "repeats": [{"device": name} for name, _cost in build._plan_repeats(page)],
             "blocks": [
-                {"block": row["block"], "height": 20.0}
+                {
+                    "block": row["block"],
+                    "height": 20.0,
+                    "part": (row.get("part") or {}).get("index"),
+                    "parts": (row.get("part") or {}).get("of"),
+                    "split_after": (row.get("part") or {}).get("split_after_lines"),
+                }
                 for region in page.get("regions") or ()
                 for row in (region.get("blocks") or {}).get("body") or ()
             ],
         }
         for page in plan["pages"]
     ]
+
+
+def edited(material: dict[str, Any], *, block: int = 0) -> dict[str, Any]:
+    """The same material with one block's words changed in memory, leaving every index in place.
+
+    This is the defect Q61 measured on `synthetic`: the plan and the DOM are untouched, the block
+    keeps its index, and only the words that decide its height moved.
+    """
+    changed = json.loads(json.dumps(material))
+    changed["items"][0]["body"][block]["text"] += " One more sentence, at the same index."
+    return changed
 
 
 def test_a_height_is_filed_under_the_plan_page_that_holds_its_blocks(monkeypatch, tmp_path):
@@ -560,37 +594,41 @@ def test_a_height_is_filed_under_the_plan_page_that_holds_its_blocks(monkeypatch
     plans, out = written_plan(build, tmp_path, monkeypatch, material=material)
     plan = plans["a4"]
 
-    pages = list(reversed(plan_pages(plan)))
+    pages = list(reversed(plan_pages(build, plan)))
     drawn_dom(out, "synthetic", "a4", pages)
 
     measured = build.measured_from_dom("synthetic", material)
     stated = build.plan_identities(plan, material, "a4")
 
     assert set(measured["pages"]["a4"]) == {candidate_key(row) for row in stated.values()}
-    for page in plan["pages"]:
-        held = [
-            row["block"]
-            for region in page.get("regions") or ()
-            for row in (region.get("blocks") or {}).get("body") or ()
-        ]
-        identity = build._page_holding(stated, held)
-        assert identity is not None, "every plan page is stated"
-        assert measured["pages"]["a4"][candidate_key(identity)] == 900.0 + page["number"], (
+    assert not measured["unverified"].get("a4"), "every drawn page is a plan page"
+    for page in pages:
+        identity, disagreed = build._page_holding(stated, build.drawn_page(page))
+        assert identity is not None, f"{page['id']} draws a plan page, not {disagreed}"
+        assert measured["pages"]["a4"][candidate_key(identity)] == page["height"], (
             "the height measured for these blocks, whatever number the DOM gave the page"
         )
 
 
 def test_a_page_no_plan_page_holds_is_not_filed(monkeypatch, tmp_path):
-    """Class 2: a height for blocks the plan does not print is not evidence for any page.
+    """Class 2 and 9: a height for blocks the plan does not print is not evidence for any page.
 
     A measurement filed under a guessed identity is the defect this key exists to remove, so the
-    unknown page contributes nothing and the fold stays `verified: false`.
+    unknown page contributes nothing — and the pass says so, naming the field that stopped the
+    match, instead of leaving a page silently unmeasured.
     """
     build = load_build()
     material = fixture("synthetic")
     plans, out = written_plan(build, tmp_path, monkeypatch, material=material)
-    pages = plan_pages(plans["a4"])
-    pages.append({"id": "page-extra", "height": 400.0, "blocks": [{"block": 999}]})
+    pages = plan_pages(build, plans["a4"])
+    pages.append(
+        {
+            "id": "page-extra",
+            "height": 400.0,
+            "repeats": [],
+            "blocks": [{"block": 999, "height": 20.0, "part": None, "split_after": None}],
+        }
+    )
     drawn_dom(out, "synthetic", "a4", pages)
 
     measured = build.measured_from_dom("synthetic", material)
@@ -600,24 +638,31 @@ def test_a_page_no_plan_page_holds_is_not_filed(monkeypatch, tmp_path):
         "no key was invented for a page the plan cannot hold"
     )
     assert set(measured["pages"]["a4"]) == {candidate_key(row) for row in stated.values()}
+    assert [(row["page"], row["field"]) for row in measured["unverified"]["a4"]] == [
+        ("page-extra", "blocks")
+    ]
 
 
-def test_a_plan_edited_after_the_draw_files_no_page_heights(monkeypatch, tmp_path):
-    """Class 8: a height is evidence for the plan it was drawn from, and no other.
+def test_a_plan_edited_after_the_draw_files_nothing_at_all(monkeypatch, tmp_path):
+    """Class 8: a cost is evidence for the material it was measured on, and no other.
 
-    The falsifier rewrites the plan after the DOM recorded its digest. The heights are then a
-    record of a page that no longer exists, so no key may be filed from them.
+    The falsifier rewrites the plan after the DOM recorded its digest. The block heights, the
+    display repeats and the furniture are then costs of words that are not in this plan, so the
+    shape contributes nothing and the reason names the artifact that moved — the plan here, since
+    the material is the one the plan was cut from.
     """
     build = load_build()
     material = fixture("synthetic")
     plans, out = written_plan(build, tmp_path, monkeypatch, material=material)
-    drawn_dom(out, "synthetic", "a4", plan_pages(plans["a4"]))
+    drawn_dom(out, "synthetic", "a4", plan_pages(build, plans["a4"]))
     (out / "synthetic" / "plan-a4.json").write_text("{}\n")
 
     measured = build.measured_from_dom("synthetic", material)
 
     assert measured["pages"].get("a4", {}) == {}, "a stale plan is not evidence"
-    assert measured["heights"].get("a4"), "the block heights still stand: they cost the same"
+    assert measured["heights"].get("a4", {}) == {}, "nor are the heights it was measured with"
+    assert measured["furniture"].get("a4", {}) == {}
+    assert {row["field"] for row in measured["unverified"]["a4"]} == {"plan"}
 
 
 def test_each_shape_files_its_own_page_keys(monkeypatch, tmp_path):
@@ -630,11 +675,154 @@ def test_each_shape_files_its_own_page_keys(monkeypatch, tmp_path):
     material = fixture("synthetic")
     plans, out = written_plan(build, tmp_path, monkeypatch, material=material)
     for shape in ("a4", "phone"):
-        drawn_dom(out, "synthetic", shape, plan_pages(plans[shape]))
+        drawn_dom(out, "synthetic", shape, plan_pages(build, plans[shape]))
 
     measured = build.measured_from_dom("synthetic", material)
 
     assert measured["pages"]["a4"] and measured["pages"]["phone"]
     assert not set(measured["pages"]["a4"]) & set(measured["pages"]["phone"]), (
         "a page printed on a4 is not the same page printed on a phone"
+    )
+
+
+def test_a_plan_cut_from_other_material_files_nothing_at_all(monkeypatch, tmp_path):
+    """Class 8, and Q61's narrower case: an edited block must not reach the next plan.
+
+    The plan and the DOM are the ones the browser drew; only the material in memory moved, and the
+    block kept its index. Every cost in the snapshot — the block heights, the display repeats, the
+    furniture — is a cost of the words that moved, so none of it may enter the measured build. The
+    reason names the **material** and not the plan: the plan still hashes to its own digest, and
+    sending a reader to look at it would be the wrong answer.
+    """
+    build = load_build()
+    material = fixture("synthetic")
+    plans, out = written_plan(build, tmp_path, monkeypatch, material=material)
+    drawn_dom(out, "synthetic", "a4", plan_pages(build, plans["a4"]))
+
+    measured = build.measured_from_dom("synthetic", edited(material))
+
+    assert build.plan_identities(plans["a4"], edited(material), "a4") == {}, (
+        "no identity is derived from material the plan was not cut from"
+    )
+    assert measured["pages"].get("a4", {}) == {}, "a height is a height of these words"
+    assert measured["heights"].get("a4", {}) == {}, "and a block cost is too"
+    assert measured["devices"].get("a4", {}) == {}
+    assert measured["furniture"].get("a4", {}) == {}
+    assert [row["field"] for row in measured["unverified"]["a4"]] == ["material"], (
+        "the reason names material, not plan"
+    )
+
+
+def test_a_page_that_split_a_paragraph_elsewhere_is_not_filed(monkeypatch, tmp_path):
+    """Class 2 and 6: the same block indices, a different page.
+
+    `continued_material` is long enough that the paginator continues a paragraph, so a plan page
+    holds half a block and names the line it cuts at. A drawn page holding the same indices and
+    another cut prints another height, so its height is not this plan page's evidence.
+    """
+    build = load_build()
+    material = continued_material()
+    plans, out = written_plan(build, tmp_path, monkeypatch, material=material, snapshot="continued")
+    plan = plans["a4"]
+    pages = plan_pages(build, plan)
+    halves = [row for page in pages for row in page["blocks"] if row["part"] is not None]
+    assert halves, "the case needs a continued paragraph: this plan must split one"
+    halves[0]["split_after"] = int(halves[0]["split_after"] or 0) + 1
+    drawn_dom(out, "continued", "a4", pages)
+
+    measured = build.measured_from_dom("continued", material)
+    stated = build.plan_identities(plan, material, "a4")
+
+    assert any(identity.fragments for identity in stated.values()), "a fragment is stated"
+    assert len(measured["pages"]["a4"]) == len(stated) - 1, (
+        "the page that cut the paragraph elsewhere is lost, and only that page"
+    )
+    assert {row["field"] for row in measured["unverified"]["a4"]} == {"fragments"}, (
+        "the refusal names the fragment, so the reader knows what to re-probe"
+    )
+
+
+def test_a_page_that_drew_other_devices_is_not_filed(monkeypatch, tmp_path):
+    """Class 2: a dropped pull quote keeps the block set and changes the height.
+
+    The plan page prints a display repeat; the drawn page holds the same blocks and printed none.
+    The page is a different page, so nothing is filed under it.
+    """
+    build = load_build()
+    material = fixture("synthetic")
+    plans, out = written_plan(build, tmp_path, monkeypatch, material=material)
+    pages = plan_pages(build, plans["a4"])
+    quoted = next((page for page in pages if page["repeats"]), None)
+    assert quoted is not None, "the case needs a page with a display repeat"
+    quoted["repeats"] = []
+    drawn_dom(out, "synthetic", "a4", pages)
+
+    measured = build.measured_from_dom("synthetic", material)
+    stated = build.plan_identities(plans["a4"], material, "a4")
+
+    assert len(measured["pages"]["a4"]) == len(stated) - 1
+    assert {row["field"] for row in measured["unverified"]["a4"]} == {"devices"}
+
+
+def test_a_snapshot_that_cannot_state_its_fragments_is_unverified(monkeypatch, tmp_path):
+    """Class 2: naming the missing field is not the same as skipping it.
+
+    A snapshot taken before the probe read `data-split-after` has the piece index and no cut. The
+    plan says where it cut and the page cannot answer, so the page is unverified with the field
+    named — and only that page: a snapshot that cannot compare one field still measures the rest.
+    """
+    build = load_build()
+    material = continued_material()
+    plans, out = written_plan(build, tmp_path, monkeypatch, material=material, snapshot="continued")
+    pages = plan_pages(build, plans["a4"])
+    for page in pages:
+        for row in page["blocks"]:
+            if row["part"] is not None:
+                del row["split_after"]
+    drawn_dom(out, "continued", "a4", pages)
+
+    measured = build.measured_from_dom("continued", material)
+
+    stated = build.plan_identities(plans["a4"], material, "a4")
+    continued = [number for number, row in stated.items() if row.fragments]
+    assert continued, "the case needs a page with a fragment"
+    assert len(measured["pages"]["a4"]) == len(stated) - len(continued)
+    assert {row["field"] for row in measured["unverified"]["a4"]} == {"fragments.split_after_lines"}
+
+
+def test_a_snapshot_that_cannot_state_its_devices_is_unverified(monkeypatch, tmp_path):
+    """Class 2: `repeats: []` is an answer and an absent `repeats` is not.
+
+    The first says the page printed no display repeat; the second says the snapshot cannot tell.
+    Only the first may be compared with the plan.
+    """
+    build = load_build()
+    material = fixture("synthetic")
+    plans, out = written_plan(build, tmp_path, monkeypatch, material=material)
+    pages = plan_pages(build, plans["a4"])
+    for page in pages:
+        del page["repeats"]
+    drawn_dom(out, "synthetic", "a4", pages)
+
+    measured = build.measured_from_dom("synthetic", material)
+
+    assert measured["pages"].get("a4", {}) == {}
+    assert {row["field"] for row in measured["unverified"]["a4"]} == {"devices"}
+
+
+def test_the_plan_records_the_material_it_was_cut_from():
+    """Class 8: the plan states which material it describes, so a later pass can refuse it.
+
+    One function computes the digest and both ends call it (`intent.material_digest`), so the two
+    values agree because the rule is the same, not because both sides promise to compute it alike.
+    An edited block changes it; a re-read file does not.
+    """
+    build = load_build()
+    material = fixture("synthetic")
+    plan = surface_plan(build_intent(material, shape="a4"), shape="a4")
+
+    assert plan["material_sha256"] == build.material_sha256(material)
+    assert build.material_sha256(edited(material)) != plan["material_sha256"]
+    assert build.material_sha256(json.loads(json.dumps(material))) == plan["material_sha256"], (
+        "a re-read material is the same material: formatting is not the identity"
     )

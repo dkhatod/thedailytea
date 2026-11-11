@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from app.composition.intent.folding import earn_pages, page_role, stated_pages
 from app.composition.intent.geometry import PageBox, box
+from app.composition.intent.material_digest import material_sha256
 from app.composition.intent.pagination import (
     Item,
     estimate_height,
@@ -259,6 +260,10 @@ class Contract:
     constraints: tuple[Constraint, ...]
     source: Mapping[str, Any]
     box: Any = None
+    #: The digest of the material this contract was built from (`intent.material_digest`). The plan
+    #: copies it, so a page height is filed only under the material the browser's page was cut
+    #: from: an edited block keeps its index, and its height is not this one's.
+    material_sha256: str = ""
     heights: Mapping[int, float] = field(default_factory=dict)
     findings: tuple[Finding, ...] = ()
     segmentation: Segmentation = field(default_factory=lambda: Segmentation(()))
@@ -289,6 +294,7 @@ class Contract:
                 "name": self.source.get("name"),
                 "items": [i["id"] for i in self.source["items"]],
             },
+            "material_sha256": self.material_sha256,
             "geometry": self.box.as_dict() if self.box is not None else None,
             "findings": [finding.as_dict() for finding in self.findings],
         }
@@ -1099,6 +1105,7 @@ def build_intent(
         if page_box.content_w - page_box.text_w > 1 and page.role != "close"
     ]
     return Contract(
+        material_sha256=material_sha256(material),
         lead=Lead(
             item=str(envelope["id"]),
             title=str(envelope.get("title") or ""),
