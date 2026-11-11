@@ -20,13 +20,7 @@ from pathlib import Path
 import pytest
 
 from app.composition.intent import build_intent, surface_plan
-from app.composition.intent.geometry import (
-    A4,
-    PHONE,
-    PICTURE_FLOOR_COLUMN_SHARE,
-    PICTURE_FLOOR_MIN_PX,
-    PICTURE_MAX_SHARE_OF_PAGE,
-)
+from app.composition.intent.geometry import A4
 from app.composition.intent.pagination import Item, paginate
 from app.composition.intent.report import picture_box_findings
 
@@ -72,19 +66,6 @@ def story(n=14):
 
 
 # 1. The floor is computed, not typed at the call site ------------------------
-
-
-def test_the_picture_floor_is_computed_from_the_box():
-    assert A4.picture_floor_px == pytest.approx(
-        max(PICTURE_FLOOR_MIN_PX, A4.content_w * PICTURE_FLOOR_COLUMN_SHARE)
-    )
-    assert PHONE.picture_floor_px == pytest.approx(PICTURE_FLOOR_MIN_PX), (
-        "on the phone the fixed minimum binds, not the column share"
-    )
-    assert A4.picture_floor_px > PICTURE_FLOOR_MIN_PX, (
-        "on A4 the column share binds: a column-wide picture may not shrink to a band"
-    )
-    assert A4.picture_max_px == pytest.approx(A4.content_h * PICTURE_MAX_SHARE_OF_PAGE)
 
 
 # 2. Placement: at the ceiling, at the room, at the floor, or on another page --

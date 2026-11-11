@@ -66,13 +66,20 @@ from typing import Any
 #: wrapped by its words instead of charged two lines an item — the phone page 7 that drew 18 lines
 #: and was charged 6. `long-read` and `sparse` are unchanged, which is what a fix at one source
 #: looks like: they carry no list that wraps past two lines.
+#: **All six moved at `DK0339`**, and the floor is why: a picture may not be reduced below
+#: 200px on either paper (140 on the phone, 184.1 on A4). Two rows changed and they are worth
+#: telling apart. Every plan states its `geometry.picture_floor_px`, so every digest moved; in
+#: `sparse` (no pictures at all) and `long-read` phone that declaration is the **only** row that
+#: did. In `image-heavy` a4 the plate that drew 193.7px is now deferred and prints whole on the
+#: next page, and on `image-heavy` phone the 142.5px plate does the same and the edition gains a
+#: page (11 -> 12). Those two are the reader-visible change; the rest is the declaration.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "a4f118e7d66f216e",
-    ("long-read", "phone"): "1cee30f0aeea8961",
-    ("image-heavy", "a4"): "2faddea91c2b2190",
-    ("image-heavy", "phone"): "8bcff943d8f50858",
-    ("sparse", "a4"): "d62d1278deee4bf9",
-    ("sparse", "phone"): "92b8ff7a8ba68d55",
+    ("long-read", "a4"): "5a5a6338f2a88204",
+    ("long-read", "phone"): "bc3219db4c8211eb",
+    ("image-heavy", "a4"): "b4006aea56110349",
+    ("image-heavy", "phone"): "86aa8f08e22f46f6",
+    ("sparse", "a4"): "3045b05b59d7f123",
+    ("sparse", "phone"): "1ee4b4147c3453df",
 }
 
 

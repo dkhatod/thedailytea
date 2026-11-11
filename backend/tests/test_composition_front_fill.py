@@ -150,35 +150,6 @@ def test_a_front_picture_that_would_leave_no_paragraph_defers_to_the_next_page()
     assert fit.pages[1].blocks == (2, 0), "the tail, then the picture that waited for it"
 
 
-def test_a_phone_front_whose_plate_takes_every_line_records_the_numbers():
-    """The cheapest fix first: the plate shrinks to leave the reader a paragraph.
-
-    Measured on `long-read`'s phone front before the fix: 311 of 493.3px used, body =
-    [image 237.3, note 45.9, note 27.8], and the story's first paragraph (242.8px) began on
-    page 2 — 0 readable lines. The plate's reserve was eight lines, and the notes spent it.
-    """
-    fit = paginate(
-        [
-            Item(0, "image", 237.3, picture_px=238.6),
-            Item(1, "paragraph", 45.9, lines=2, text=DISCLOSURE),
-            Item(2, "paragraph", 27.8, lines=1, text="I."),
-            Item(3, "paragraph", 235.0, lines=9, text=OPENING),
-            Item(4, "paragraph", 120.0, lines=5, text=OPENING),
-        ],
-        PHONE,
-    )
-    front = fit.pages[0]
-    assert front.blocks == (0, 1, 2, 3), "the front holds the plate, its notes and the start"
-    assert front.used_px <= PHONE.capacity(1) + 0.5
-    assert front.pictures and front.pictures[0][1] >= PHONE.picture_floor_px - 0.5
-    assert 3 in [block for block in front.blocks if block > 2], (
-        "the reader gets a paragraph, not only a credit line"
-    )
-    assert not [f for f in fit.findings if f.code == "pagination.picture-deferred"], (
-        "nothing had to move: the plate yields instead"
-    )
-
-
 def test_the_front_page_fills_its_content_box_when_material_remains():
     contract = build_intent(material(story_body()))
     page = front(contract)

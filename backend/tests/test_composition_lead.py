@@ -137,7 +137,10 @@ def test_agreement_records_no_override():
 #: estimated block height and line count in the contract is the drawn one.
 #: It moved for TASK-DK0330: every conspicuous short page now also states the step of the four-step
 #: order it reached and that step's code, so the hole can be argued with instead of noticed.
-NO_SEQUENCE = "1d0924e043d28269fd949f5e8ef643b40b2f3792091c900501d43bede9e42850"
+#: It moved for TASK-DK0339: the plan states its `geometry.picture_floor_px`, and the floor a
+#: picture may be reduced to is now 200px on the phone and 210.4px on A4 rather than 140/184.1,
+#: so the height every page declares for its pictures moved with it.
+NO_SEQUENCE = "7ab852a8c4907cf922d1722323550c6bb6df98c9fc7d934de8947fee336447e1"
 
 
 def test_no_sequence_is_the_whole_contract_a_caller_without_one_already_got():

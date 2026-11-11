@@ -31,50 +31,22 @@ from dataclasses import dataclass
 from typing import Final
 
 from app.composition.intent import furniture
+from app.composition.intent.picture_sizes import (
+    PICTURE_MAX_SHARE_OF_PAGE,
+    PictureBox,
+    box_for,
+    floor_px,
+    max_px,
+)
 
 MM: Final[float] = 96 / 25.4  # CSS px per millimetre at 96dpi
 
 # --- Pictures ---------------------------------------------------------------
 #
-# A picture is content, so the question is not whether it prints but how small it may get.
-# Three numbers decide that, and they live here so no call site invents its own:
-#
-# `PICTURE_FLOOR_MIN_PX` — 140px is about 37mm at 96dpi. Below roughly 35mm a halftone stops
-#   resolving a face or a product label: the reader sees a coloured rectangle. 140px is the
-#   shortest height at which a photograph still reads as a photograph on this paper.
-#
-# `PICTURE_FLOOR_COLUMN_SHARE` — a column-wide picture at 140px on the A4 column (657.6px)
-#   would be 4.7:1: a band, not a photograph. 0.28 of the column is the widest shape a
-#   reduced picture may take (3.6:1), so the floor is the larger of the two. On A4 the share
-#   binds (184.1px); on the phone the fixed minimum binds (140px).
-#
-# `PICTURE_MAX_SHARE_OF_PAGE` — one picture is one gesture, not the page. At 55% of the
-#   content box, the paragraph that starts a page always has room, and a picture never
-#   becomes the page's only decision.
-#
-# The floor bounds *reduction*. A picture's largest legal height is `content_w * h / w`:
-# aspect preserved, never cropped, never wider than the measure. A picture already shorter
-# than the floor at that width cannot be raised by any legal operation, so it prints whole
-# and the plan says so (`picture.short-at-full-width`). Nothing is ever cropped to fit.
-PICTURE_FLOOR_MIN_PX: Final[float] = 140.0
-PICTURE_FLOOR_COLUMN_SHARE: Final[float] = 0.28
-PICTURE_MAX_SHARE_OF_PAGE: Final[float] = 0.55
-
-
-@dataclass(frozen=True)
-class PictureBox:
-    """The height one picture prints at, or the reason it cannot print on this page.
-
-    `height_px` is None only when the picture defers. `code` is the reason, structured:
-    the renderer applies `height_px` and the gate compares the drawn box with it.
-    """
-
-    height_px: float | None
-    code: str
-
-    @property
-    def defers(self) -> bool:
-        return self.height_px is None
+# How small a picture may print, and why, lives in `picture_sizes.py`: one module for a floor a
+# reader can see, a ceiling of one gesture, and the box between them. The names below are imported
+# there and re-exported, because the box's `as_dict` and every caller of a page format read them
+# through this module.
 
 
 @dataclass(frozen=True)
@@ -148,31 +120,16 @@ class PageBox:
     @property
     def picture_floor_px(self) -> float:
         """The smallest height a picture may be reduced to and still be a picture."""
-        return max(PICTURE_FLOOR_MIN_PX, self.content_w * PICTURE_FLOOR_COLUMN_SHARE)
+        return floor_px(self)
 
     @property
     def picture_max_px(self) -> float:
         """The most of the page one picture may take."""
-        return self.content_h * PICTURE_MAX_SHARE_OF_PAGE
+        return max_px(self)
 
     def picture_box(self, natural_px: float, room_px: float) -> PictureBox:
-        """How tall this picture prints in `room_px` of space: the one home for the rule.
-
-        The order is deliberate. A picture prints whole at the largest height the column
-        allows (`ceiling`), shrinks to the room when the room is still at or above the
-        floor, and defers when it is not. It never prints shorter than the floor, and it
-        is never cropped to make a smaller box look complete.
-        """
-        ceiling = min(natural_px, self.picture_max_px)
-        floor = min(self.picture_floor_px, ceiling)
-        # Naturally shorter than the floor at the full column width? No legal operation raises
-        # it, so it prints whole; the caller records the numbers. Otherwise it fits.
-        code = "picture.short-at-full-width" if ceiling < self.picture_floor_px else "picture.fits"
-        if room_px >= ceiling:
-            return PictureBox(ceiling, code)
-        if room_px >= floor:
-            return PictureBox(room_px, "picture.shrunk-to-room")
-        return PictureBox(None, "picture.deferred")
+        """How tall this picture prints in `room_px` of space: `picture_sizes.box_for`."""
+        return box_for(self, natural_px, room_px)
 
     def as_dict(self) -> dict[str, float | int | str]:
         return {
