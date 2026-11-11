@@ -1,7 +1,15 @@
 # ADR-0087: a page holds placements, not an item
 
-- **Status:** **accepted by the owner** (2026-11-11) — the owner's ruling *"two layers, one edition… the showcase pages carry a
-  lead, something else, and a reason to turn"* is the decision this record implements.
+- **Status:** **accepted by the owner** (2026-11-11), **including the amendments** that follow a code review — the owner's ruling
+  *"two layers, one edition… the showcase pages carry a lead, something else, and a reason to turn"* is the decision, and the
+  record below states which of its claims are proved and which are conditions still to be met.
+- **Accepted as:** the **decision** is doctrine — a page holds placements, breadth is earned, a deep page may carry one piece, and
+  a refusal is priced. The **claims** are narrowed in "What this record over-claimed": two consumer-boundary failures are open
+  (the production adapter attributes both regions to the page's item; the adapter computes `part`/`parts` per page), and until they
+  close, this record does **not** claim that a shared page survives to the reader.
+- **`falsifier:`** a shared page is proved only when a two-item page is composed, **persisted**, reopened through the production
+  reader, and shows two correctly attributed pieces with their own titles, sources, text and continuations — and when a story
+  that **opens** on another story's continuation page is drawn as part 1 of itself, headline visible exactly once.
 - **Date:** 11 November 2026.
 - **Related:** ADR-0060 (a short page whose material is spent is legal), ADR-0071 amendment 01 §3 (the banker serves the
   reading), `TASK-DK0341`, `TASK-DK0330`, `TASK-DK0340`.
