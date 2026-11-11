@@ -51,13 +51,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from app.composition.intent.contract import (
-    NUMBER,
-    _has_substance,
-    _justify,
-    _meaning,
-    prints_the_deck,
-)
+from app.composition.intent.contract import prints_the_deck
+from app.composition.intent.devices import NUMBER, has_substance, justify, meaning
 from app.composition.intent.dividers import divider_evidence
 from app.composition.intent.quotation import (
     QUOTATION,
@@ -401,13 +396,13 @@ def _figures(prose: str, cuts: tuple[Cut, ...]) -> tuple[tuple[Figure, ...], Rea
             for match in NUMBER.finditer(clause):
                 token = match.group(0)
                 numerals += 1
-                if not _has_substance(token.strip()):
+                if not has_substance(token.strip()):
                     refused["no-substance"] = refused.get("no-substance", 0) + 1
                     continue
-                justified, why = _justify(clause, match)
+                justified, why = justify(clause, match)
                 salience = ""
                 if justified:
-                    _, salience = _meaning(clause, match)
+                    _, salience = meaning(clause, match)
                     if salience == "no-meaning":
                         justified, why = False, "no-meaning"
                 if not justified:
