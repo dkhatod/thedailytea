@@ -49,6 +49,6 @@ export async function reverseLocation(location: WeatherLocation, signal: AbortSi
 export async function fetchWeather(location: WeatherLocation, signal: AbortSignal, fetcher: WeatherFetch = fetch) {
 	const place = locationRecord(location.label, location.latitude, location.longitude);
 	const url = new URL('https://api.open-meteo.com/v1/forecast');
-	url.search = new URLSearchParams({ latitude: String(place.latitude), longitude: String(place.longitude), current: 'temperature_2m,weather_code,wind_speed_10m', temperature_unit: 'celsius', wind_speed_unit: 'kmh', timeformat: 'unixtime', timezone: 'UTC', forecast_days: '1' }).toString();
+	url.search = new URLSearchParams({ latitude: String(place.latitude), longitude: String(place.longitude), current: 'temperature_2m,weather_code,wind_speed_10m,is_day', daily: 'sunrise,sunset', temperature_unit: 'celsius', wind_speed_unit: 'kmh', timeformat: 'unixtime', timezone: 'UTC', past_days: '1', forecast_days: '3' }).toString();
 	return parseWeather(await request(url, signal, fetcher));
 }

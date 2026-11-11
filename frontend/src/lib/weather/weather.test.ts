@@ -66,6 +66,32 @@ describe('weather and location validation', () => {
 		expect(isFresh(now + 300001, now)).toBe(false);
 		for (const value of [null, {}, { current: { ...current, temperature_2m: '20' } }, { current: { ...current, time: (now - MAX_AGE_MS - 1000) / 1000 } }, { current: { ...current, wind_speed_10m: NaN } }]) expect(() => parseWeather(value, now)).toThrow();
 	});
+	it('extracts ordered UTC solar transitions across days, including events before their UTC date', () => {
+		const observedAt = 1794414600000;
+		const daily = {
+			time: [1794355200, 1794441600, 1794528000],
+			sunrise: [1794345162, 1794431622, 1794518082],
+			sunset: [1794382647, 1794469001, 1794555357]
+		};
+		const solar = parseWeather({ current: { ...current, time: observedAt / 1000, is_day: 0 }, daily }, observedAt).solar;
+		expect(solar).toEqual({
+			observedAt, isDay: false,
+			transitions: [
+				{ at: 1794431622000, time: 'day' },
+				{ at: 1794469001000, time: 'night' },
+				{ at: 1794518082000, time: 'day' },
+				{ at: 1794555357000, time: 'night' }
+			],
+			validUntil: 1794555357001
+		});
+	});
+	it('keeps weather available when solar data is missing or malformed', () => {
+		const start = Math.floor(now / 86400000) * 86400;
+		const daily = { time: [start], sunrise: [null], sunset: [start + 18 * 3600] };
+		for (const value of [{ current }, { current: { ...current, is_day: 1 }, daily }, { current: { ...current, is_day: 1 }, daily: { ...daily, sunrise: ['invalid'] } }]) {
+			expect(parseWeather(value, now)).toMatchObject({ temperature: 20, solar: null });
+		}
+	});
 });
 
 describe('reverse location labels', () => {
@@ -94,6 +120,10 @@ describe('Open-Meteo browser provider', () => {
 		const [url, options] = fetcher.mock.calls[0];
 		expect(String(url)).toContain('https://api.open-meteo.com/v1/forecast?');
 		expect(String(url)).toContain('latitude=37.23');
+		expect((url as URL).searchParams.get('current')).toContain('is_day');
+		expect((url as URL).searchParams.get('daily')).toBe('sunrise,sunset');
+		expect((url as URL).searchParams.get('timeformat')).toBe('unixtime');
+		expect((url as URL).searchParams.get('timezone')).toBe('UTC');
 		expect(options).toMatchObject({ credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' });
 	});
 	it('searches only when explicitly called and validates queries', async () => {

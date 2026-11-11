@@ -28,7 +28,7 @@ describe('shared weather session', () => {
 		expect(update).toHaveBeenLastCalledWith(solar);
 	});
 	it('reports unavailable solar data when the weather provider omits it', async () => {
-		vi.mocked(fetchWeather).mockResolvedValue({ observedAt: Date.now(), temperature: 20, condition: 'Rain', theme: 'rain' });
+		vi.mocked(fetchWeather).mockResolvedValue({ observedAt: Date.now(), temperature: 20, condition: 'Rain', theme: 'rain', solar: null });
 		const update = vi.fn();
 		const session = createWeatherSession(null, update);
 		session.setLocation(place);
@@ -48,6 +48,29 @@ describe('shared weather session', () => {
 		expect(fetchWeather).not.toHaveBeenCalled();
 		await session.get(other, new AbortController().signal);
 		session.setLocation(null);
+		expect(update).toHaveBeenLastCalledWith(null);
+	});
+	it('refreshes expired solar even while the weather observation is fresh', async () => {
+		const update = vi.fn();
+		const session = createWeatherSession(null, update);
+		const expired = { ...solar, validUntil: Date.now() - 1 };
+		vi.mocked(fetchWeather).mockResolvedValueOnce({ ...weather, solar: expired }).mockResolvedValueOnce(weather);
+		session.setLocation(place);
+		await session.get(place, new AbortController().signal);
+		await session.get(place, new AbortController().signal);
+		expect(fetchWeather).toHaveBeenCalledTimes(2);
+		expect(update).toHaveBeenLastCalledWith(solar);
+	});
+	it('does not publish a weather response for a location replaced while loading', async () => {
+		const { promise, resolve } = Promise.withResolvers<typeof weather>();
+		vi.mocked(fetchWeather).mockReturnValueOnce(promise);
+		const update = vi.fn();
+		const session = createWeatherSession(null, update);
+		session.setLocation(place);
+		const loading = session.get(place, new AbortController().signal);
+		session.setLocation(other);
+		resolve(weather);
+		await loading;
 		expect(update).toHaveBeenLastCalledWith(null);
 	});
 });

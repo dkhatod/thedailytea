@@ -1,8 +1,10 @@
+import type { SolarState } from './solar';
+
 export type WeatherTheme = 'neutral' | 'clear' | 'heat' | 'cloudy' | 'rain' | 'thunder' | 'snow' | 'blizzard' | 'fog' | 'wind';
 export interface WeatherLocation { version: 1; label: string; latitude: number; longitude: number }
 export interface City extends WeatherLocation { id: number }
 /** Provider temperatures stay in Celsius; units are a display preference only. */
-export interface Weather { temperature: number; condition: string; theme: WeatherTheme; observedAt: number }
+export interface Weather { temperature: number; condition: string; theme: WeatherTheme; observedAt: number; solar: SolarState | null }
 export type TemperatureUnit = 'F' | 'C';
 export function formatTemperature(celsius: number, unit: TemperatureUnit = 'F'): string {
 	const temperature = Math.round(unit === 'F' ? celsius * 9 / 5 + 32 : celsius);
@@ -37,6 +39,36 @@ export function weatherTheme(code: number, temperature = 0, wind = 0): WeatherTh
 	if (temperature >= 32) return 'heat';
 	return code <= 1 ? 'clear' : 'cloudy';
 }
+
+/** Parse UTC daily events without letting unavailable solar data invalidate weather. */
+function parseSolar(value: unknown, isDay: unknown, observedAt: number): SolarState | null {
+	if (isDay !== 0 && isDay !== 1) return null;
+	const daily = (value as { daily?: { time?: unknown; sunrise?: unknown; sunset?: unknown } } | null)?.daily;
+	if (!Array.isArray(daily?.time) || !Array.isArray(daily.sunrise) || !Array.isArray(daily.sunset) ||
+		daily.time.length === 0 || daily.time.length !== daily.sunrise.length || daily.time.length !== daily.sunset.length) return null;
+	const day = 86400000;
+	const transitions: SolarState['transitions'] = [];
+	let previousDay = 0;
+	for (let i = 0; i < daily.time.length; i++) {
+		const start = daily.time[i] * 1000;
+		const sunrise = daily.sunrise[i] * 1000;
+		const sunset = daily.sunset[i] * 1000;
+		if (!Number.isSafeInteger(daily.time[i]) || start % day !== 0 || (i > 0 && start !== previousDay + day) ||
+			!Number.isSafeInteger(daily.sunrise[i]) || !Number.isSafeInteger(daily.sunset[i]) ||
+			sunrise < start - day || sunrise >= start + day * 2 || sunset < start - day || sunset >= start + day * 2 || sunrise === sunset) break;
+		previousDay = start;
+		transitions.push({ at: sunrise, time: 'day' }, { at: sunset, time: 'night' });
+	}
+	transitions.sort((a, b) => a.at - b.at);
+	if (transitions.length === 0 || observedAt < transitions[0].at || observedAt >= transitions[transitions.length - 1].at) return null;
+	const upcoming = transitions.filter((transition) => transition.at > observedAt);
+	let time = isDay === 1 ? 'day' : 'night';
+	for (const transition of upcoming) {
+		if (transition.time === time) return null;
+		time = transition.time;
+	}
+	return { observedAt, isDay: isDay === 1, transitions: upcoming, validUntil: transitions[transitions.length - 1].at + 1 };
+}
 export function parseWeather(value: unknown, now = Date.now()): Weather {
 	const current = (value as { current?: Record<string, unknown> } | null)?.current;
 	if (!current) throw new Error('Invalid weather response');
@@ -44,5 +76,5 @@ export function parseWeather(value: unknown, now = Date.now()): Weather {
 	if (typeof temperature !== 'number' || !Number.isFinite(temperature) || temperature < -100 || temperature > 70 || typeof code !== 'number' || !Number.isInteger(code) || typeof wind !== 'number' || !Number.isFinite(wind) || wind < 0 || wind > 500 || typeof time !== 'number') throw new Error('Invalid weather response');
 	const observedAt = time * 1000;
 	if (!isFresh(observedAt, now)) throw new Error('Weather observation is stale');
-	return { temperature, condition: conditions[code] ?? 'Unknown conditions', theme: weatherTheme(code, temperature, wind), observedAt };
+	return { temperature, condition: conditions[code] ?? 'Unknown conditions', theme: weatherTheme(code, temperature, wind), observedAt, solar: parseSolar(value, current.is_day, observedAt) };
 }
