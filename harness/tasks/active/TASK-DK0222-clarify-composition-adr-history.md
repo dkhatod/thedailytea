@@ -89,8 +89,8 @@ Do not implement composition changes, rewrite history, accept proposals, or edit
 - none
 
 ## Terminal Status
-- **Current state:** Documentation ready for review; all new policy remains proposed.
-- **Next action:** Owner and manager review the draft alongside the active implementation.
+- **Current state:** The owner accepted ADR-0075 amendment 03 as policy; implementation is pending. Concurrent edits to amendment 02 need reconciliation.
+- **Next action:** The manager reconciles the concurrent amendment 02 draft with accepted amendment 03 and reviews implementation evidence.
 - **PR:** not requested
 - **Merge commit:** not applicable
 

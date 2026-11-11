@@ -1,8 +1,8 @@
 # ADR-0075 amendment 01: a divider is deleted wherever it appears
 
-> **Historical proposal:** [amendment 03](0075-amendment-03-image-repeats.md) replaces this
-> proposal's repeat and divider-classification policy. Amendment 03 is proposed, not accepted;
-> this document preserves the earlier reasoning and measurements.
+> **Historical proposal:** accepted [amendment 03](0075-amendment-03-image-repeats.md)
+> supersedes this proposal's repeat and divider-classification policy; its implementation is
+> pending. This document preserves the earlier reasoning and measurements.
 
 - **Status:** proposed. The owner decided the rule (`harness-local/answers.md` Q24); this file
   records it, and a human merges it with the code. It amends

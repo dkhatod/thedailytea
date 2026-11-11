@@ -1,17 +1,14 @@
 # ADR-0075 amendment 02: a picture prints once, and a divider is evidence
 
-- **Status:** proposed. The owner decided the policy (`harness-local/answers.md` Q33 and Q34); this
-  file records it, and a human merges it with the code. It **supersedes**
-  [ADR-0075](0075-a-repeat-prints-unless-it-proves-itself-a-divider.md) and
-  [amendment 01](0075-amendment-01-a-divider-is-deleted-wherever-it-appears.md); it keeps their
-  accounting rule and deletes their reason for keeping a repeat.
+- **Status:** **superseded, historical.** [Amendment 03](0075-amendment-03-image-repeats.md) is the
+  accepted policy; this file records the proposal before it and is not the rule to implement. It
+  had proposed to supersede [ADR-0075](0075-a-repeat-prints-unless-it-proves-itself-a-divider.md)
+  and [amendment 01](0075-amendment-01-a-divider-is-deleted-wherever-it-appears.md).
 - **Date:** 2026-11-11
 - **Deciders:** owner (policy), agent (implementation)
-- **Name:** the file keeps its earlier name so links to it resolve; the decision below is
-  broader than that name, because a repeat is no longer kept.
 - **Related:** ADR-0074 item 6 (superseded in part), `docs/studies/slice-state.md` §4.1,
-  [amendment 03](0075-amendment-03-image-repeats.md) — a later draft of the same policy. It is not
-  merged with this one: amendment 03 drops the shape signal that item 1 keeps. A human chooses one.
+  [amendment 03](0075-amendment-03-image-repeats.md) — the accepted policy, which differs from this
+  proposal in one place: it drops the shape signal that item 1 below keeps.
 - **Artifacts:** the fixed-point round in `harness-local/slice/fixed-build.py` on `long-read`,
   `image-heavy`, `sparse` and `synthetic`, A4; revision `ffb8ec4` + this change.
 
@@ -89,6 +86,9 @@ One reason code for both says something untrue about one of them.
   kept repeat today; until its register is updated the code is not listed and would refuse.
 
 ## Falsification
+
+This proposal is history: it was written to the tests below, and amendment 03 replaced the
+shape half, so `shape-repeat` is no longer emitted and the tests now assert a repeat there.
 
 `backend/tests/test_composition_dividers.py`: a named divider is deleted once and five times with
 `evidence: name`; a shape repeat is `shape-repeat`; a repeat with no divider evidence is

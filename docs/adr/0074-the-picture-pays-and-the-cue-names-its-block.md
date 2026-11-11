@@ -1,8 +1,8 @@
 # ADR-0074: the picture pays, and a cue names the block it sends you to
 
-> **Repeat-image history:** item 6 is not the current proposed repeat policy. See
-> [ADR-0075 amendment 03](0075-amendment-03-image-repeats.md). That amendment is proposed, not
-> accepted; this notice does not change the status of this ADR's other decisions.
+> **Repeat-image history:** item 6 is superseded by accepted
+> [ADR-0075 amendment 03](0075-amendment-03-image-repeats.md); its implementation is pending.
+> This notice does not change the status of this ADR's other decisions.
 
 - **Status:** proposed — needs the owner's acceptance with the code it describes.
 - **Date:** 2027-01 (S2, after the S1 review's second pass).
