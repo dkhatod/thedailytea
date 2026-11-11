@@ -50,6 +50,7 @@ def split_at_boundaries(
     box: PageBox,
     findings: Sequence[Finding] = (),
     roles: Sequence[str] = (),
+    offset: int = 0,
 ) -> PageFit:
     """A page holds one piece of material: a boundary inside a page starts a new page.
 
@@ -167,7 +168,7 @@ def split_at_boundaries(
                 number=number,
                 blocks=blocks,
                 used_px=used,
-                overflow_px=max(0.0, used - furniture.room(box, number, roles)),
+                overflow_px=max(0.0, used - furniture.room(box, offset + number, roles)),
                 reason=reason,
                 shrunk=shrunk,
                 pictures=pictures,

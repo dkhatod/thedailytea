@@ -29,6 +29,12 @@ from typing import Any
 #: `ADDED pages[i].item` and nothing else. Do not re-pin again without a second reason, in the
 #: commit that earns it.
 #:
+#: **Re-pinned again, four of six, at `DK0317`.** Two rules changed the pages: measured block
+#: heights are converted from the drawn column to the planner's measure (2.08x on A4, so a
+#: two-column page stops believing it holds half the text it does), and the banker cuts the
+#: following paragraph rather than moving it whole (a page a paragraph short otherwise). `sparse`
+#: is unchanged: one page, one column, no measurement and no cut.
+#:
 #: **Re-pinned again, all six, at `DK0314`.** A publisher's promotional run between a story's
 #: opening and its first section is held with a reason naming the position, so a plan no longer
 #: prints `… is here.` guide lines on page one, and every image row now states the deferral record
@@ -46,10 +52,10 @@ from typing import Any
 #: repeated `Also from this publisher` chip on their consecutive closing pages. The four A4 digests
 #: are unchanged: their one-item plans carry no repeated label on consecutive pages.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "0bcf298372f889d0",
-    ("long-read", "phone"): "d19d8c504ca8360e",
-    ("image-heavy", "a4"): "ffe09474224f686d",
-    ("image-heavy", "phone"): "43098c12a29ccfd1",
+    ("long-read", "a4"): "607158573bbe9561",
+    ("long-read", "phone"): "302ab19682b194c6",
+    ("image-heavy", "a4"): "4509e3c6f3595146",
+    ("image-heavy", "phone"): "ff1ca54eb6266037",
     ("sparse", "a4"): "d6ef41feee9fd2f5",
     ("sparse", "phone"): "46506220e36cad86",
 }

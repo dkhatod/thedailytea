@@ -96,6 +96,15 @@ GROWTH: Final[tuple[Row, ...]] = (
         EXERCISED,
         "test_long_read_block_6_still_prints_and_block_5_is_named",
     ),
+    # D · the page's `reason`, printed in its folio: a page that ends short says why (ADR-0064,
+    # TASK-DK0271) — material that did not fit, a picture that deferred, or the story ending.
+    Row.one(
+        "D",
+        TRIAGE,
+        "page.short-for-material",
+        EXERCISED,
+        "test_a_short_page_states_the_material_and_never_hides_a_fit",
+    ),
     # C · the publisher's promotion in a story's opening (TASK-DK0314). The position is the
     # evidence: after the story's first block and before its first section mark, a promotional run
     # is not the story, so the front spends its best position on the story a reader came for. The

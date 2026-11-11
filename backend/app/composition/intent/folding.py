@@ -434,7 +434,7 @@ def earn_pages(
     kinds_that_may_be_held: frozenset[str] = frozenset({"closing", "sponsor", "other"}),
     rendered_pages: Mapping[str, float] | None = None,
     page_identities: Mapping[int, PageIdentity] | None = None,
-    roles: Sequence[str] = (),
+    roles: Sequence[str] = (), offset: int = 0,
 ) -> PageFit:
     """A boundary does not automatically earn a sheet.
 
@@ -479,7 +479,7 @@ def earn_pages(
     identities: dict[int, PageIdentity] = dict(page_identities or {})
     rebuilt: list[Fitted] = [pages[0]]
     for index, page in enumerate(pages[1:], start=2):
-        capacity = furniture.room(box, page.number, roles)
+        capacity = furniture.room(box, offset + page.number, roles)
         share = page.used_px / capacity if capacity else 1.0
         if share >= MIN_PAGE_SHARE:
             rebuilt.append(page)
@@ -531,7 +531,7 @@ def earn_pages(
             )
             rebuilt.append(page)
             continue
-        if planned <= furniture.room(box, previous.number, roles):
+        if planned <= furniture.room(box, offset + previous.number, roles):
             # The page folds into the one before it: its number becomes that page's, and `verified`
             # says whether this candidate was the page the browser drew.
             findings.append(

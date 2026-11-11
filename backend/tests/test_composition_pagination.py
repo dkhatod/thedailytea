@@ -333,8 +333,13 @@ def test_a_paragraph_that_does_not_fit_continues_with_a_record():
     assert fit.pages[0].used_px <= capacity
 
 
-def test_a_one_line_remainder_moves_the_paragraph_whole():
-    """The fixture the owner asked for: a paragraph one line too tall for the room left."""
+def test_a_one_line_remainder_moves_the_cut_not_the_block():
+    """A paragraph one line too tall: the **cut** moves, and the block continues.
+
+    Supersedes `test_a_one_line_remainder_moves_the_paragraph_whole` (`[(0,), (1,)]`, "it moves
+    whole", `break.capacity`), which left the page a paragraph short: `long-read` A4 page 3 ended
+    45% empty for a ten-line paragraph that missed by 0.6px. The banker moves the cut instead.
+    """
     capacity = A4.capacity(1)
     line = A4.line_px
     filler = capacity - 4 * line
@@ -345,14 +350,11 @@ def test_a_one_line_remainder_moves_the_paragraph_whole():
     ]
     fit = paginate(items, A4, max_pages=10)
 
-    assert [page.blocks for page in fit.pages] == [(0,), (1,)], "it moves whole"
-    assert not [f for f in fit.findings if f.code == "paragraph.continued"]
-    # The page it left says why: the paragraph it could not hold, its height and the room it had.
-    reason = fit.pages[0].reason
-    assert reason.code == "break.capacity"
-    assert reason.params["next"] == 1
-    assert reason.params["needed_px"] == round(5 * line + A4.para_gap, 1)
-    assert reason.params["room_px"] == round(4 * line, 1)
+    assert [page.blocks for page in fit.pages] == [(0, 1), (1,)], "the cut moves, not the block"
+    (record,) = [f for f in fit.findings if f.code == "paragraph.continued"]
+    assert record.params["lines_before"] == 3, "two lines stay for the next page, never one"
+    assert record.params["lines_after"] == 2
+    assert fit.pages[0].reason.code == "break.paragraph-continued"
 
 
 def test_a_short_paragraph_is_never_split():
@@ -560,6 +562,8 @@ def test_a_continuation_pair_is_resolved_against_the_pages_its_block_prints_on()
     moved = relocated(findings, pages)
     assert moved[0].params["from_page"] == 2
     assert moved[0].params["to_page"] == 3
-    # A record whose block prints on one page only is left as written, for the check to refuse.
-    lonely = relocated((Finding("paragraph.continued", {"block": 0, "from": 1}),), pages)
-    assert lonely[0].params == {"block": 0, "from": 1}
+    # A record whose block prints on one page only is **withdrawn**: the halves were re-joined, so
+    # there is no continuation to state (TASK-DK0317 — supersedes "left as written, for the check
+    # to refuse", which named a page that does not hold the block). Three pages is still a defect
+    # and is left for the check.
+    assert relocated((Finding("paragraph.continued", {"block": 0, "from": 1}),), pages) == ()

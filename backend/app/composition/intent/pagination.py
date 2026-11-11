@@ -304,9 +304,15 @@ def relocated(findings: Sequence[Finding], pages: Sequence[Fitted]) -> tuple[Fin
     The paginator writes the pair before a boundary split or a fold renumbers the pages, and a
     split can separate the halves: `image-heavy` A4 straddled a story boundary on page 8, the
     paragraph's first half moved to 9, and the record still said 8 -> 11. So the pair is resolved
-    against the finished pages at the end: the first page holding the block and the last one. Two,
-    by construction; a record that cannot be resolved is left as the paginator wrote it and the
-    check refuses it (`page.continuation-missing`).
+    against the finished pages at the end: the first page holding the block and the last one.
+
+    **Three cases, and each says what happened.** Two pages: the pair is those two. **One page: the
+    halves were re-joined** — a boundary cut or a fold moved the first half onto the page the second
+    already had — so there is no continuation to state and the record is withdrawn rather than left
+    naming a page that does not hold the block (TASK-DK0317; the banker's new cuts made this case
+    routine, and `long-read` A4 block 12 kept a record for a paragraph that had stopped continuing).
+    More than two: left as written, and the check refuses it (`page.continuation-missing`), because
+    a block cannot print in three pieces.
     """
     where: dict[int, list[int]] = {}
     for page in pages:
@@ -319,7 +325,9 @@ def relocated(findings: Sequence[Finding], pages: Sequence[Fitted]) -> tuple[Fin
             rows.append(finding)
             continue
         printed = sorted(set(where.get(block, ())))
-        if len(printed) != 2:
+        if len(printed) < 2:
+            continue
+        if len(printed) > 2:
             rows.append(finding)
             continue
         rows.append(
@@ -361,6 +369,7 @@ def paginate(
     max_pages: int = MAX_PAGES,
     roles: Sequence[str] = (),
     owner: Mapping[int, tuple[str, str, str | None]] | None = None,
+    offset: int = 0,
 ) -> PageFit:
     """Greedy capacity fill with the boundary rules above. Deterministic, and it advances.
 
@@ -400,7 +409,11 @@ def paginate(
             break
 
         page_number = len(pages) + 1
-        capacity = furniture.room(box, page_number, roles)
+        # The page this prints as, in the edition: a story placed after another is cut against the
+        # pages it will occupy, never against a numbering that starts at one for it. A turn page
+        # holds less than a dense one, and cutting for the wrong one overfills it (TASK-DK0317).
+        printed_as = offset + page_number
+        capacity = furniture.room(box, printed_as, roles)
         blocks: list[int] = []
         pictures: list[tuple[int, float, float]] = []
         repeats: list[tuple[str, float]] = []
@@ -460,7 +473,7 @@ def paginate(
                 # room; the record names both pages.
                 room_for_picture = room
                 reserved = 0.0
-                if page_number == 1 and remaining[1:]:
+                if printed_as == 1 and remaining[1:]:
                     # The reader's start: the rows the picture must leave room for, and never
                     # less than the front page's target of eight lines.
                     reserved = max(
@@ -625,11 +638,12 @@ def paginate(
                 # (`pagination.block-overflows`).
                 if item.kind == "paragraph" and blocks and height <= capacity:
                     lines = _lines_of(item, box)
-                    keep = int(room // box.line_px)
-                    if (
-                        lines >= SPLIT_MIN_PARAGRAPH_LINES
-                        and SPLIT_MIN_LINES <= keep <= lines - SPLIT_MIN_LINES
-                    ):
+                    # The banker's cut (TASK-DK0271): the lines that fit, but never so many that
+                    # the rest opens the next page as an orphan. A room that would swallow all but
+                    # one line is a decision about *where the cut falls*, not a reason to move the
+                    # paragraph whole and leave the page quarter empty.
+                    keep = min(int(room // box.line_px), lines - SPLIT_MIN_LINES)
+                    if lines >= SPLIT_MIN_PARAGRAPH_LINES and keep >= SPLIT_MIN_LINES:
                         blocks.append(item.block)
                         used += keep * box.line_px
                         remaining[0] = replace(
@@ -737,7 +751,7 @@ def paginate(
                 and not room_for_three
                 # The front page fills: its job is to give the reader a start, so a short
                 # paragraph that fits may end it. Continuation pages keep the widow rule.
-                and page_number != 1
+                and printed_as != 1
                 # A short paragraph may end a continuation only once it has eight lines.
                 and _text_lines(blocks, by_block, box) >= MIN_FRONT_LINES
             ):
@@ -861,7 +875,7 @@ def paginate(
             and len(previous.blocks) > 1
             and sum(by_block[block].height for block in last.blocks)
             + by_block[previous.blocks[-1]].height
-            <= furniture.room(box, last.number, roles)
+            <= furniture.room(box, offset + last.number, roles)
         ):
             moved = previous.blocks[-1]
             # Both pages are stated again from the records of the material they will hold, and
@@ -893,7 +907,7 @@ def paginate(
                 overflow_px=max(
                     0.0,
                     used_before
-                    - furniture.room(box, previous.number, roles),
+                    - furniture.room(box, offset + previous.number, roles),
                 ),
                 reason=Reason("break", "break.balanced", {"moved": moved, "to": last.number}),
                 shrunk=shrunk_before,
@@ -906,7 +920,11 @@ def paginate(
                 blocks=kept_last,
                 used_px=used_after,
                 overflow_px=max(
-                    0.0, used_after - furniture.capacity_for(box, role_for(last.number, roles))
+                    0.0,
+                    used_after
+                    - furniture.capacity_for(
+                        box, role_for(offset + last.number, roles), offset + last.number
+                    ),
                 ),
                 reason=Reason("break", "break.balanced", {"from": previous.number}),
                 shrunk=shrunk_after,

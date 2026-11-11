@@ -166,7 +166,7 @@ SPINE: Final[tuple[Row, ...]] = (
       'test_a_thin_furniture_page_is_recorded_not_silently_dropped'),
     # D · the page's `reason`, printed in its folio
     Row.one('D', KEPT, 'break.capacity', EXERCISED,
-            'test_a_one_line_remainder_moves_the_paragraph_whole'),
+            'test_a_one_line_remainder_moves_the_cut_not_the_block'),
     # D · the page's `reason`, printed in its folio
     Row.one('D', KEPT, 'break.widow', EXERCISED,
       'test_a_thin_furniture_page_is_recorded_not_silently_dropped'),

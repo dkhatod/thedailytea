@@ -131,7 +131,9 @@ def test_agreement_records_no_override():
 #: story earns now names the page the edition prints it on. It moved for TASK-DK0314 because a
 #: publisher's promotional run before a story's first section is held: the contract carries one
 #: more exclusion, with the position that decided it, and the front page prints the story instead.
-NO_SEQUENCE = "15b347686fd1699049296e7a2a4370ec15993513d3f239721ba5a0e05ec243ae"
+#: It moved again for TASK-DK0317: a page that ends with more than `SHORT_SHARE` of its room free
+#: states `page.short-for-material`, so the contract carries the statement as well as the page.
+NO_SEQUENCE = "966c8b250ae92afb6fdaf28c208c64b63223bc87faa2aaa81e2fb2c1da0e71b9"
 
 
 def test_no_sequence_is_the_whole_contract_a_caller_without_one_already_got():
