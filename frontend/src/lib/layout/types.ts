@@ -64,6 +64,8 @@ export interface Reason {
 export interface Placement {
   /** The page's head size, from the plan's row; null when the plan states none (DK0338). */
   headPx?: number | null;
+  /** The head's measure, from the composer's `head.measure_px` (DK0346). */
+  headMeasurePx?: number | null;
   /** The page as stored, e.g. "A1": the section letter and the page number. */
   page: string;
   /** A page row. 0 is the paper's top edge, so the masthead band counts. */

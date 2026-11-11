@@ -99,7 +99,7 @@ interface PlanRegion {
    * is 108.1px tall and the sheet drew it inside the body's **first 22.5px row**, because the head's
    * rows were never in the placement's span. `ceil(h_px / row_px)` is that span.
    */
-  head?: { step?: string; px?: number; lines?: number; h_px?: number } | null;
+  head?: { step?: string; px?: number; lines?: number; h_px?: number; measure_px?: number } | null;
 }
 
 export interface PlanPage {
@@ -414,6 +414,12 @@ function pagePieces(pages: PlanPage[]): Map<number, { part: number; parts: numbe
  * `line_px` is the plan's line height. A picture takes the rows its declared box
  * costs, which the plan does state (`picture_boxes` are the drawn height).
  */
+/** The width the composer measured this placement's head at, or null when it states none. */
+function headMeasureOf(region: PlanRegion): number | null {
+  const stated = Number(region.head?.measure_px);
+  return Number.isFinite(stated) && stated > 0 ? stated : null;
+}
+
 function linesOf(block: BodyBlock, page: PlanGrid, linePx: number): number {
   // A body picture is drawn in the text column as a 4:5 cut at a third of the measure
   // (`renderers/Blocks.svelte`). Charging it `0.66 * column_w` gave every story with a picture
@@ -603,6 +609,10 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         blockKey: owner,
         role: page.role ?? region.role ?? null,
         headPx: perPage[label]?.headPx ?? null,
+        // The head's measure, from the composer's `furniture.head_measure` (439.89 on an A4 front,
+        // 657.64 on a reading page, 358 on the phone). The sheet drew 382 against a plan of 439.89
+        // because nothing carried this number; it must read it, not measure its own container.
+        headMeasurePx: headMeasureOf(region),
         part: piece.part,
         parts: piece.parts,
         blockStart: 0,
@@ -616,6 +626,10 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         position: items.length,
         type: 'article',
         title: title || (page.opens ? page.section ?? null : null),
+        // The source's own deck (`blocks.deck`). Its height is already inside the composer's
+        // `head.h_px`, so assigning it moves no row; leaving it unassigned is why no `.story-deck`
+        // ever drew (TASK-DK0346).
+        summary: (region.blocks?.deck ?? '').trim() || undefined,
         url: null,
         publishedAt: null,
         source: (region.blocks?.source ?? '').trim() || (page.section ?? ''),
