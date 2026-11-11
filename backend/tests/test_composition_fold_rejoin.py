@@ -121,20 +121,24 @@ def test_no_folded_page_in_the_plans_on_disk_lists_a_block_twice():
     for path in plans:
         plan = json.loads(path.read_text(encoding="utf-8"))
         for page in plan.get("pages") or ():
+            # A block index is meaningful only inside ONE item's body (TASK-DK0291). A mixed page
+            # prints the tail of one story and the head of another, and both number from 0: reading
+            # the index alone reported four duplicates in `mixed-day` that do not exist. The page
+            # states its own item; a second story's region states its own. The pair is the identity.
             rows = [
-                row.get("block")
+                (region.get("item") or page.get("item"), row.get("block"))
                 for region in page.get("regions") or ()
                 for row in (region.get("blocks") or {}).get("body") or ()
             ]
             reason = (page.get("reason") or {}).get("code")
             if reason == "break.folded":
                 folds += 1
-            seen = [block for block in rows if block is not None]
-            repeated = {block for block in seen if seen.count(block) > 1}
-            for block in sorted(repeated):
-                pieces = [row for row in seen if row == block]
-                if len(pieces) > 1:
-                    doubles.append(f"{path.parent.name}/{path.stem} p{page.get('number')} b{block}")
+            seen = [row for row in rows if row[1] is not None]
+            repeated = {row for row in seen if seen.count(row) > 1}
+            for item, block in sorted(repeated, key=lambda row: (str(row[0]), row[1])):
+                doubles.append(
+                    f"{path.parent.name}/{path.stem} p{page.get('number')} {item} b{block}"
+                )
 
     assert not doubles, "a page lists one block more than once:\n  " + "\n  ".join(doubles)
     warnings.warn(
