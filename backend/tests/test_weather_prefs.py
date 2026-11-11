@@ -154,7 +154,8 @@ async def test_database_constraints(
 async def test_account_deletion_cascades(client: httpx.AsyncClient, session: AsyncSession) -> None:
     user = await _reader(client, session)
     token = (await client.get(URL)).json()["write_token"]
-    assert (await client.put(URL, json=DEFAULTS, headers={"X-Weather-Token": token})).status_code == 200
+    response = await client.put(URL, json=DEFAULTS, headers={"X-Weather-Token": token})
+    assert response.status_code == 200
     await session.execute(text("DELETE FROM users WHERE id=:u"), {"u": user})
     await session.commit()
     assert (
