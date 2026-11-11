@@ -1,8 +1,10 @@
 # ADR-0085 amendment 01: An advertisement's picture is the same class as its text
-- **Status:** **accepted on the owner's rulings of 2026-11-11** — *"remove 'Also from this publisher'"* and *"it has a powered by
-  chargebee ad"* — with this amendment as their extension: an advertisement's **picture** is the same class as its text. The
-  picture half was not stated in a sentence of its own, so it is recorded here as **an inference from two rulings, reversible in
-  one line**: if the owner wants a banner to print, this record reverts and the rule with it.
+- **Status:** **proposed** (2026-11-11). The owner's earlier rulings — *"remove 'Also from this publisher'"* and *"it has a
+  powered by chargebee ad"* — establish the **promotion** decision (ADR-0085); they do **not** establish approval of this
+  specific **banner** rule. So the record is proposed and waits for the owner.
+- **Code ahead of the record, stated plainly:** `image_rules.py` already excludes a banner by shape ≥ 6:1 **and** position (an
+  item's head, or a sponsor run), and the register row `excluded.sponsor-banner` is `exercised`. **A gated path running ahead of
+  an accepted record is a debt, not a licence** — it needs the owner's word before it is settled.
 - **Date:** 2026-11-11
 - **Deciders:** Dhruv Khatod
 - **Amends:** ADR-0085 (a publisher's promotion is not the paper's content)
