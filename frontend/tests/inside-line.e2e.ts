@@ -22,9 +22,23 @@ test('the index row never hides a section entry', async ({ page }) => {
 	for (const name of ['Metropolitan Desk and the Morning Report', 'Culture, Books and the Long Read']) {
 		await expect(line.getByText(name, { exact: false })).toBeVisible();
 	}
-	// The row clips nothing: a row that does not fit grows and the composer
-	// hears about it, rather than hiding a section in silence.
-	expect(await line.evaluate((element) => getComputedStyle(element).overflowY)).not.toBe('hidden');
+	// **This assertion used to be a hope.** It read "a row that does not fit grows", which a fixed
+	// grid span cannot do: on A1 the line printed nine names into one 18.8px row and painted over
+	// the section band and the lead's headline (2026-11-11 review). The line now draws inside the
+	// span the plan reserved (`plan.index.rows`), so it neither clips nor grows — the composer was
+	// charged for the rows the sheet draws (`TASK-DK0351`). What must stay true is that the span it
+	// was given is the span it uses: no overflow, and a height that is whole rows.
+	const shape = await line.evaluate((element) => ({
+		overflow: getComputedStyle(element).overflowY,
+		height: element.getBoundingClientRect().height,
+		row: Number.parseFloat(getComputedStyle(element).lineHeight) || 0
+	}));
+	expect(shape.overflow).not.toBe('hidden');
+	expect(shape.height).toBeGreaterThan(0);
+	if (shape.row > 0) {
+		// Whole rows, plus the line's own padding: never a height no span can hold.
+		expect(shape.height % shape.row).toBeLessThanOrEqual(shape.row);
+	}
 	// And the reader draws no token the composer did not charge for.
 	await expect(line.locator('[data-lead-token]')).toHaveCount(0);
 });

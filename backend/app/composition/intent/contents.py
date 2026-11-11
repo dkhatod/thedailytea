@@ -59,9 +59,18 @@ def contents_for(pages: Sequence[Mapping[str, Any]], contract: Any) -> dict[str,
         }
         for row in getattr(contract, "held", ())
     ]
+    # The rows this line needs, and what it will actually show: the sheet draws the line inside the
+    # span the plan reserved, so the count has to be the plan's and not the sheet's (`TASK-DK0351`).
+    from app.composition.inside_line import INSIDE_ENTRIES_PER_ROW, inside_line_rows
+
+    capacity = INSIDE_ENTRIES_PER_ROW * inside_line_rows(len(inside))
+    showed = inside[:capacity] if inside else []
     return {
         "lead": inside[0] if inside else None,
         "inside": inside,
+        "rows": inside_line_rows(len(inside)),
+        "showing": len(showed),
+        "more": len(inside) - len(showed),
         "held": held,
         "sheets": len(pages),
         "content_sheets": sum(1 for row in pages if row.get("regions")),

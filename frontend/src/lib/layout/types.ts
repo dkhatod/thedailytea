@@ -400,6 +400,12 @@ export interface Edition {
   composerVersion?: string;
   /** Why items did not print, when the API reported any cuts. */
   cuts?: CutCounts;
+  /**
+   * The rows the plan reserved for the index line (`plan.index.rows`), when the edition carries
+   * the composer's plan. The sheet draws inside this span; the arithmetic in `indexLineRows` is
+   * the fallback for an edition composed before the plan stated the count (`TASK-DK0351`).
+   */
+  planIndexRows?: number;
   /** `profiles.name`, e.g. "flipersome's Daily Tea". */
   paperName: string;
   number: number;

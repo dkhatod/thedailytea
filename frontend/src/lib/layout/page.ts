@@ -69,6 +69,37 @@ const LEGACY_BAND_ROWS = 4;
 /** The row the composer charges for the index line (`INSIDE_ROWS`). */
 export const INSIDE_ROWS = 1;
 
+/** A label character at the index line's tracking, in ems; and the line it sits on (15px at 10px). */
+const LABEL_EM = 1.13;
+const LABEL_LINE = 1.5;
+
+/**
+ * The rows the index line needs, from the entries it prints.
+ *
+ * The composer charges **one** row (`INSIDE_ROWS`, `page_bounds.py`) because the line was designed
+ * for a paper with two or three sections: "Inside · Front Page A1 · Art B3". A paper with nine
+ * sections cannot set nine names in that row, and a grid item with a fixed row span does not grow
+ * — the text wraps and paints over the row below. On `mixed-day` A1 it printed 116px of entries
+ * into an 18.8px row, over the section band and the lead's own headline (2026-11-11 review).
+ *
+ * So the rows are counted from the entries, and the sheet is charged for what it prints. The
+ * count is deliberately generous: a row the line does not use is a row the page did not spend, but
+ * a row it needs and does not own is two texts in one place.
+ */
+export function indexLineRows(
+  entries: readonly { title: string }[],
+  measurePx: number,
+  microPx: number,
+  rowPx: number,
+): number {
+  if (entries.length === 0) return 0;
+  const perLine = Math.max(1, Math.floor(measurePx / (microPx * LABEL_EM)));
+  // "Inside" plus, per entry, its title, its letter and the separator between entries.
+  const characters = 6 + entries.reduce((total, entry) => total + entry.title.length + 5, 0);
+  const lines = Math.max(1, Math.ceil(characters / perLine));
+  return Math.max(1, Math.ceil((lines * microPx * LABEL_LINE) / rowPx));
+}
+
 /** The contract frozen on an edition, or the pre-contract defaults. */
 export function pageContract(edition: Edition): PageContract {
   const frozen = edition.geometry?.contract;
@@ -393,6 +424,7 @@ export function placedPages(edition: Edition): DrawnPage[] {
 
   const keys = [...byPage.keys()].sort((a, b) => pageOrder(a) - pageOrder(b));
   const contract = pageContract(edition);
+  const microPx = typePx(edition, 'micro');
   const titles = new Map(
     (edition.layout?.sections ?? []).map((section) => [section.key, section.title]),
   );
@@ -437,23 +469,45 @@ export function placedPages(edition: Edition): DrawnPage[] {
       index === 0 ? Math.min(contract.mastheadRows, headRows) : 0;
     // The index line sits between the nameplate and the section band on A1. It
     // draws only when the paper has more than one section to name, and it takes
-    // a row the composer reserved — so the band gets what is left, not a row
-    // borrowed from the band.
-    const insideRows =
+    // the rows its own entries need — not the one row the composer charged for a
+    // two-section paper. A fixed row span cannot grow: the entries wrap and paint
+    // over the band and the lead's headline below (2026-11-11 review).
+    const box = pageGrid(edition, key);
+    // The **plan** states the rows its index line needs (`index.rows`), and this sheet draws inside
+    // that span: one author, so a fixed grid item cannot paint over the band by wanting more room
+    // than it was charged. `indexLineRows` is the fallback for a plan written before the count was
+    // stated — the arithmetic that was the only answer until then (TASK-DK0351).
+    const stated = edition.planIndexRows;
+    const insideWanted =
       index === 0 && inside.length > 0 && headRows >= mastheadRows + INSIDE_ROWS
-        ? INSIDE_ROWS
+        ? typeof stated === 'number'
+          ? stated
+          : indexLineRows(inside, box.content_width_px, microPx, box.row_px)
         : 0;
+    const insideRows = insideWanted > 0 ? Math.max(INSIDE_ROWS, insideWanted) : 0;
     // The nameplate already names the paper, so the composer charges no band on
     // it (page-contract §7). Any rows between the furniture and the first block
     // are the block's own header, and drawing a band over them printed two
     // labels on one row. Editions composed before the frozen contract did
     // charge a band there, and they keep the band they paid for.
     const banded = mastheadRows === 0 || !edition.geometry?.contract;
-    const sectionBandRows = sectionStart && banded ? headRows - mastheadRows - insideRows : 0;
+    const sectionBandRows = sectionStart && banded
+      ? Math.max(0, headRows - mastheadRows - insideRows)
+      : 0;
+    // A row the line needs and does not own is a row some other text is already in, so the
+    // blocks below move down by exactly the furniture the page did not charge for. Nothing is
+    // clipped and nothing shrinks: the sheet draws the rows it says it draws.
+    const shortfall = Math.max(0, mastheadRows + insideRows + sectionBandRows - headRows);
+    const placed = shortfall === 0
+      ? items
+      : items.map(({ item, placement }) => ({
+          item,
+          placement: { ...placement, row: placement.row + shortfall },
+        }));
     return {
       key,
       sectionKey,
-      items,
+      items: placed,
       mastheadRows,
       sectionBandRows,
       ...(insideRows > 0 ? { insideRows, inside } : {}),
