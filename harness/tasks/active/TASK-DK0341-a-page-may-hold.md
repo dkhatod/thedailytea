@@ -47,6 +47,19 @@ still ends on an edge; a second item never pushes a page over its box — the re
 holds its price; the plan states each placement's item, ranges and role, and every consumer that assumed one item per page is
 changed with it. Nothing is re-derived to hide the model change.
 
+**Owner and reviewer ruling (2026-11-11), which sharpens this task: breadth is earned on the showcase pages, never a quota.**
+A page **may** hold more than one item; the edition **chooses** where. The edition moves in three movements — **showcase →
+deeper → close**:
+
+1. the **showcase** pages (the opening and the early pages) carry a lead, something else, and a reason to turn;
+2. the **deep** pages may carry nothing but the article, and that is not a failure — the measure is comfortable, the
+   continuation is unmistakable, headings and images appear where the material earns them, the page ends cleanly;
+3. the **close** says what was held or is elsewhere, without pretending a link is an included article.
+
+The failure this task removes is **a page that is the next chunk of text with no attention to hierarchy, continuity, or space** —
+not a quiet page. So the falsifier is not "a third of pages hold two things"; it is **the showcase pages carry breadth and the
+deep pages are intentional**, and the plan can say which page is which.
+
 **Ambition.** Goal beyond the goal: **the paper stops being a reprint.** A page with a lead and the next story's opening is the
 difference between a chapter and a page, and it is the single cheapest change to how the paper *feels*.
 
