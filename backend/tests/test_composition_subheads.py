@@ -256,3 +256,47 @@ def test_no_page_prints_its_own_head_twice_in_any_plan():
                 assert named == [], f"{path.name} p{page['number']}: the head prints twice"
                 checked += sum(1 for row in rows if row.get("section_opener"))
     assert checked > 0, f"no opener at all in {len(found)} plans: the falsifier checked nothing"
+
+
+def test_a_credit_whose_picture_is_on_another_page_is_recorded_with_both_pages():
+    """A page break between a picture and the line that names it. The plan states the broken
+    association and the two pages, and moves nothing (TASK-DK0321)."""
+
+    class Span:
+        def __init__(self, start, end):
+            self.start, self.end = start, end
+
+    class Page:
+        def __init__(self, number, start, end):
+            self.number, self.ranges = number, (Span(start, end),)
+
+    body = [
+        {"kind": "paragraph", "block": 0, "text": "A paragraph of the run."},
+        {"kind": "image", "block": 1, "url": "https://example.test/photo.jpg"},
+        {"kind": "paragraph", "block": 2, "text": "Regrettable circumstances | Getty"},
+    ]
+    pages = [Page(3, 0, 2), Page(4, 2, 3)]
+    from app.composition.intent.subheads import separated_credit
+
+    credit = {"kind": "paragraph", "block": 2, "text": "Regrettable circumstances | Getty"}
+    record = separated_credit(credit, body, pages, 4)
+    assert record == {"block": 2, "picture": 1, "page": 4, "picture_page": 3}
+    assert separated_credit(body[2], body, pages, 3) is None, "its picture is on its own page"
+
+
+def test_a_credit_with_its_picture_on_its_own_page_is_not_separated():
+    class Span:
+        def __init__(self, start, end):
+            self.start, self.end = start, end
+
+    class Page:
+        def __init__(self, number, start, end):
+            self.number, self.ranges = number, (Span(start, end),)
+
+    from app.composition.intent.subheads import separated_credit
+
+    body = [
+        {"kind": "image", "block": 1, "url": "https://example.test/photo.jpg"},
+        {"kind": "paragraph", "block": 2, "text": "In her natural habitat | Getty"},
+    ]
+    assert separated_credit(body[1], body, [Page(11, 1, 3)], 11) is None

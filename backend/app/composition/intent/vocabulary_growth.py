@@ -395,6 +395,15 @@ GROWTH: Final[tuple[Row, ...]] = (
         "test_a_shape_only_credit_is_recorded_as_unverified_and_still_moves_the_opener "
         "(no parser writes a caption field today, so only a fixture makes it fire)",
     ),
+    Row.one(
+        "N",
+        KEPT,
+        "credit.separated",
+        EXERCISED,
+        "test_a_credit_whose_picture_is_on_another_page_is_recorded_with_both_pages "
+        "(a page break between a picture and its credit; no parser field states the link, and "
+        "no plan on disk separates one today — the phone plan does not print those credits)",
+    ),
     # R · a number is data
     Row.one("R", PROPOSAL, "stance-field", PROPOSED, "not implemented: a number is data"),
     # R · the archetypes (ADR-0072 §4)

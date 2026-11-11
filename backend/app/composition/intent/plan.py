@@ -306,7 +306,7 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
         if subheads.is_subhead(row, owner):
             continue
         if (
-            subheads.carries_opener(body_rows, at, owner, title)
+            subheads.carries_opener(body_rows, at, owner, title, contract, page)
             and page.segment is not None
             and owner.start != page.segment.start
         ):

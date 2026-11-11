@@ -30,6 +30,7 @@ __all__ = [
     "credit_of",
     "is_subhead",
     "opener_block",
+    "separated_credit",
 ]
 
 #: The block kind a subhead prints as: a heading, never a paragraph.
@@ -79,6 +80,60 @@ _STATED: Final[tuple[str, ...]] = ("caption", "credit", "figcaption")
 SHAPE_ONLY: Final[dict[str, str]] = {"kind": "unverified", "code": "credit.shape-only"}
 
 
+def _credit_shaped(text: str) -> bool:
+    """A caption's words: a pipe, a wire, a licence, and short enough to be one line."""
+    return len(text) <= _CREDIT_MAX_CHARS and (" | " in text or bool(_CREDIT_WORDS.search(text)))
+
+
+def page_of(pages: Sequence[Any], block: int) -> int | None:
+    """The page number that prints this block, from the plan's own ranges."""
+    for page in pages:
+        for span in getattr(page, "ranges", ()):
+            if span.start <= block < span.end:
+                return int(page.number)
+    return None
+
+
+def separated_credit(
+    row: Mapping[str, Any],
+    body: Sequence[Mapping[str, Any]] | None,
+    pages: Sequence[Any],
+    here: int,
+) -> dict[str, Any] | None:
+    """A credit whose picture is not on its page: the plate is on an earlier one.
+
+    A page break can land between a picture and the line that names it. The credit is still
+    short, still caption-shaped, and there is a picture above it in the source — on the page
+    before. That is a record too, not a move: `credit.separated` names both pages, so the plan
+    says the association is broken instead of passing the line off as body text (TASK-DK0321).
+    """
+    block = row.get("block")
+    if not isinstance(block, int) or not body or not pages:
+        return None
+    if str(row.get("kind") or "") not in _MARKABLE:
+        return None
+    if not _credit_shaped(str(row.get("text") or "").strip()):
+        return None
+    picture = next(
+        (index for index in range(block - 1, -1, -1) if str(body[index].get("kind")) == "image"),
+        None,
+    )
+    if picture is None:
+        return None
+    there = page_of(pages, picture)
+    if there is None or there >= here:
+        return None
+    return {"block": block, "picture": picture, "page": here, "picture_page": there}
+
+
+def _body_of(contract: Any, page: Any) -> Sequence[Mapping[str, Any]]:
+    """The source body of the page's item. `plan._source_body` is the same lookup and cannot be
+    imported here (the plan imports this module); the wanted id falls back to the lead's."""
+    wanted = getattr(page, "item", None) or getattr(getattr(contract, "lead", None), "item", None)
+    items = getattr(getattr(contract, "source", None), "get", lambda *_: [])("items") or []
+    return next((item["body"] for item in items if str(item["id"]) == wanted), [])
+
+
 def credit_of(row: Mapping[str, Any], above: Mapping[str, Any] | None) -> dict[str, Any] | None:
     """What this row is as a picture's credit: `{"stated": bool, "params": {...}}`, or None.
 
@@ -93,10 +148,7 @@ def credit_of(row: Mapping[str, Any], above: Mapping[str, Any] | None) -> dict[s
         return None
     stated = any(row.get(key) for key in _STATED)
     text = str(row.get("text") or "").strip()
-    if not stated and (
-        len(text) > _CREDIT_MAX_CHARS
-        or not (" | " in text or _CREDIT_WORDS.search(text))
-    ):
+    if not stated and not _credit_shaped(text):
         return None
     params = {"block": row.get("block"), "under": above.get("block"), "chars": len(text)}
     return {"stated": stated, "params": params}
@@ -131,7 +183,12 @@ def opener_block(rows: Sequence[MutableMapping[str, Any]], owner: Any) -> Any:
 
 
 def carries_opener(
-    rows: Sequence[MutableMapping[str, Any]], at: int, owner: Any, head: str | None = None
+    rows: Sequence[MutableMapping[str, Any]],
+    at: int,
+    owner: Any,
+    head: str | None = None,
+    contract: Any = None,
+    page: Any = None,
 ) -> bool:
     """Does the row at `at` carry the opener for the run `owner`? One answer for the plan.
 
@@ -141,6 +198,15 @@ def carries_opener(
     as an opener at 46/18px). The plan knows the head; the surface does not, which is why the
     rule lives here and not in `openerView` (TASK-DK0321).
     """
+    pages = getattr(contract, "pages", ())
+    here = int(getattr(page, "number", 0))
+    separated = separated_credit(rows[at], _body_of(contract, page), pages, here)
+    if separated is not None:
+        rows[at]["unverified"] = {
+            "kind": "unverified",
+            "code": "credit.separated",
+            "params": separated,
+        }
     if rows[at].get("block") != opener_block(rows, owner):
         return False
     if not (head or "").strip():
