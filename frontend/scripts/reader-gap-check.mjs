@@ -50,8 +50,8 @@ function planScopeName(file) {
  * `incomplete`, and only a run that saw everything it asked for is `mechanical-clear`. Nothing is
  * ever `pass`: a clear mechanical half says what it checked, not that the paper is good.
  */
-function verdictOf(mechanical, unmeasured = []) {
-  if (mechanical.findings.length) return 'fail';
+function verdictOf(mechanical, unmeasured = [], failedPages = false) {
+  if (mechanical.findings.length || failedPages) return 'fail';
   const blind = unmeasured.length > 0 || mechanical.notes.some((note) => /unmeasured|unstated/.test(note.code));
   return blind ? 'incomplete' : 'mechanical-clear';
 }
@@ -148,6 +148,11 @@ try {
         if (!grid || box.height === 0) return null;
         const gridRect = grid.getBoundingClientRect();
         const style = getComputedStyle(grid);
+        // The sheet's own extent, in the same untransformed CSS pixels as every rect below: the
+        // audit reads it as the page's edge, so a line the sheet cuts is not a line the reader saw.
+        const sheet = getComputedStyle(element);
+        const size = { width: parseFloat(sheet.width), height: parseFloat(sheet.height) };
+        const bounds = Number.isFinite(size.width) && Number.isFinite(size.height) ? size : null;
         const cols = style.gridTemplateColumns.split(/\s+/).filter(Boolean).length;
         const scale = box.height / parseFloat(getComputedStyle(element).height);
         const lines = Array.from({ length: cols }, () => new Set());
@@ -167,18 +172,81 @@ try {
             }
           }
         }
+        // The line boxes of one element's own text, in the sheet's own pixels. Element boxes are
+        // not enough: a grid item that overflows its row keeps its own small box and paints its
+        // text over the next row, which is exactly the collision this run has to see. A text
+        // rect is the *glyph* box, which overhangs its line on display type (a 45px headline in
+        // 1.04 leading reports 62px), so each rect is recentred on the element's own line height:
+        // a line of type occupies its leading, and that is what a reader sees crowded.
+        const lineRects = (node, origin) => {
+          const own = [...node.childNodes].filter((child) => child.nodeType === 3 && child.textContent.trim());
+          const leading = parseFloat(getComputedStyle(node).lineHeight);
+          const rects = [];
+          for (const text of own) {
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            for (const rect of range.getClientRects()) {
+              if (rect.width < 0.5 || rect.height < 0.5) continue;
+              // All four numbers below are in the same space: `leading` is a CSS length on the
+              // untransformed sheet, so it is scaled exactly as the rect is.
+              const scaled = Number.isFinite(leading) && leading > 0 ? leading * scale : rect.height;
+              const height = Math.min(scaled, rect.height);
+              const middle = (rect.top + rect.bottom) / 2;
+              const half = height / 2;
+              rects.push([(rect.left - origin.left) / scale, (middle - half - origin.top) / scale,
+                (rect.right - origin.left) / scale, (middle + half - origin.top) / scale]
+                .map((n) => Math.round(n * 10) / 10));
+            }
+          }
+          return rects;
+        };
+        // What every placement was given, and the lowest line box printed inside it. The ink is
+        // the visible text, not `scrollHeight`: a legitimate overhang must not be called a fault.
+        const rowPx = parseFloat(style.gridTemplateRows.split(/\s+/)[0]);
+        const regions = Array.from(grid.querySelectorAll(':scope > [data-item]')).map((node) => {
+          const own = node.getBoundingClientRect();
+          const span = Number(/span (\d+)/.exec(getComputedStyle(node).gridRow)?.[1] ?? 0);
+          let deepest = 0;
+          for (const child of [node, ...node.querySelectorAll('*')]) {
+            for (const rect of lineRects(child, own)) deepest = Math.max(deepest, rect[3]);
+          }
+          return { item: node.dataset.item ?? null, role: node.dataset.role ?? null,
+            row: getComputedStyle(node).gridRow, row_px: rowPx,
+            allocated_px: span > 0 ? Math.round(span * rowPx * 10) / 10 : null,
+            ink_px: Math.round(deepest * 10) / 10 };
+        });
+        // Every element on the sheet that owns printed words, with the ancestors that are also on
+        // this list, so the findings can tell containment from collision.
+        const owners = Array.from(element.querySelectorAll('*')).filter((node) => {
+          const computed = getComputedStyle(node);
+          if (computed.display === 'none' || computed.visibility === 'hidden') return false;
+          return [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim());
+        });
+        const at = new Map(owners.map((node, index) => [node, index]));
+        const entries = owners.map((node) => {
+          const ancestors = [];
+          for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+            if (at.has(parent)) ancestors.push(at.get(parent));
+          }
+          return { text: node.textContent.trim(), tag: node.tagName.toLowerCase(),
+            cls: (node.className || '').toString(), ancestors, rects: lineRects(node, box) };
+        }).filter((entry) => entry.rects.length);
         // The heads the page actually draws, one per placement: the only evidence that a page's
         // identity reached the paper rather than stopping in the plan.
         const heads = Array.from(element.querySelectorAll('[data-item]'))
           .map((node) => node.querySelector('.story-headline')?.textContent?.trim() ?? '')
           .filter(Boolean);
-        return { drawnColumns: cols, columnLines: lines.map((line) => line.size), overflowPx: Math.max(0, over), heads };
+        return { drawnColumns: cols, columnLines: lines.map((line) => line.size), overflowPx: Math.max(0, over),
+          heads, regions, entries, bounds };
       });
       if (!observation) throw new Error('Sheet has no measurable grid');
       const next = plan.pages[i + 1];
       const continuedOnNextPage = Boolean(next && next.item === planned.item && (next.regions ?? []).some((r) => (r.blocks?.body ?? []).length));
       assessments.push({ ...assessPage({ page: i + 1, plannedColumns: planned.grid?.columns ?? null, ...observation, continuedOnNextPage }),
         heads: observation.heads,
+        regions: observation.regions,
+        // The page edge the audit compared every rect with, in the sheet's own pixels.
+        sheet: observation.bounds,
         planned: { role: planned.role ?? null, used_px: planned.used_px ?? null, break_code: planned.reason?.code ?? null } });
     } catch (error) {
       assessments.push({ page: i + 1, mechanical: 'incomplete', failures: [], editorial: [], heads: null,
@@ -201,7 +269,7 @@ try {
   });
   // A page the browser could not measure is not a page the plan passed.
   const unmeasured = assessments.filter((row) => row.mechanical === 'incomplete')
-    .map((row) => ({ page: row.page, note: row.note ?? null }));
+    .map((row) => ({ page: row.page, note: row.note ?? null, rects: row.unmeasured ?? [] }));
   const failed = assessments.some((row) => row.mechanical === 'fail');
   const result = {
     // This first check cannot yet prove that a whole edition is good.
@@ -213,7 +281,7 @@ try {
       renderer: snapshot ? 'private-source-and-dependencies' : 'unverified', current_build_claim: false },
     scope: snapshot ? 'private reader snapshot; input currentness, external resources and browser executable are not bound' :
       'historical plan observed in an unbound development reader; not evidence about the current build or historical renderer',
-    mechanical: { ...mechanical, unmeasured_pages: unmeasured, verdict: verdictOf(mechanical, unmeasured) },
+    mechanical: { ...mechanical, unmeasured_pages: unmeasured, verdict: verdictOf(mechanical, unmeasured, failed) },
     editorial: editorialReport(plan, { name: scopeName, shape, observations: assessments.map((row) => ({ page: row.page, missing: row.missing === true })) }),
     pages: assessments,
     not_checked: [

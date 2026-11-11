@@ -70,6 +70,17 @@ commit. Page-level `evidence` states observed line counts and overflow; `planned
 estimate, not a browser measurement. Line counts cover body text rectangles intersecting the sheet;
 other ancestor clipping is not checked.
 
+## What counts as an observation
+
+A browser rect becomes evidence in exactly one place (`readLineBox` in `reader-gap-core.mjs`). The
+four sides must be finite, no side may be reversed (`left <= right`, `top <= bottom`), a line box must
+hold a line (`height > 0`), and the sheet's own edge must not cut the box — `page.sheet` states that
+edge in the sheet's own pixels. A rect that fails is not a measurement: its element is not compared
+with anything, the page is `incomplete` rather than `pass`, and the finding says
+`reader.rect-not-measured` with the reason and the rect exactly as it arrived. An invalid element
+marks only itself: a collision between two measured elements still fails the page, so a malformed
+observation can neither launder nor hide a real one.
+
 ## The five mechanical invariants
 
 1. `plan.block-unaccounted` — the lead item's body, as the plan's own segmentation states it, is
@@ -133,7 +144,8 @@ gap: the plan's own numbers are not the page.
 
 - **Mechanical failure:** a finding above, or a page the browser measured that breaks the plan's
   column count or draws a line outside the sheet. Missing pages and unmeasurable pages are
-  **incomplete**, not passes.
+  **incomplete**, not passes. A page that draws a rect the audit cannot read as a line box is
+  `incomplete` too, and `mechanical.unmeasured_pages` names the rect.
 - **Editorial advisory:** the report always renders; it cannot fail the run.
 - **Overall:** snapshot or historical mode returns `<mode>-fail` if the mechanical half found
   anything; otherwise `<mode>-incomplete`. Reference mode returns `stale` or `incomplete`. No mode can
