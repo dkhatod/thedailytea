@@ -25,6 +25,11 @@ under-read. No new document.
 
 ## Definition
 
+**Confirmed by the owner (2026-11-11).** The manager reconstructed this task's head from its own Progress and Claims
+after a manager script destroyed it; the owner has now read the reconstruction and confirmed it. The wording of that
+reconstruction is attested, not inferred, and this task's Definition is no longer pending review.
+
+
 <!-- Reconstructed 2026-11-11 from this task's own Plan, Progress and Claims after a manager script destroyed its
      head. The facts are the task's; the wording is the manager's and the owner should confirm it. -->
 
