@@ -60,7 +60,7 @@ attributes are changed. Panel background can be customized with
 `--weather-panel-background` (default warm paper).
 At night the shared backdrop uses the homepage mockup's warm sky, crescent,
 stars and lamplight. Clouds, precipitation and fog dim the moon and stars; the
-night sky itself is static.
+stars stay fixed, while the moon and its glow scroll away with the page.
 Sources, Archive and Profile use the Home heading palette on dark night
 surfaces; text on light newspaper and source cards keeps its dark ink.
 
