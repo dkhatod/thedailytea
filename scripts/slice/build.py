@@ -532,6 +532,69 @@ def measured_from_dom(snapshot: str, material: Mapping[str, Any]) -> dict[str, d
     }
 
 
+#: A refused measured round is not a finding about a plan: it is the tool saying it cannot claim a
+#: number. Its own exit code, so a script can tell "the paper is wrong" from "the evidence is gone".
+MEASURED_REFUSED = 2
+
+#: The two widths a DOM snapshot is drawn at, and the mobile flag `probe-dom.mjs` takes for each.
+DOM_WIDTHS = (("a4", 1440, 0), ("phone", 390, 1))
+
+
+def reprobe_command(snapshot: str, width: int, mobile: int) -> str:
+    """The command that draws this shape's DOM again. Printed, never run (`TASK-DK0292`)."""
+    return (
+        "node scripts/slice/probe-dom.mjs "
+        f'"http://127.0.0.1:9411/scripts/slice/surface/index.html'
+        f'?plans=/harness-local/slice/out/{snapshot}" {width} '
+        f"harness-local/slice/out/{snapshot}/dom-{width}.json {mobile}"
+    )
+
+
+def measured_refusals(snapshot: str, measured: Mapping[str, Any]) -> list[str]:
+    """Why a `--measured` round cannot claim its numbers, one line per shape; empty when it can.
+
+    A measured round is a promise about the numbers, not a mode. `measured_from_dom` already says
+    per page which field could not be bound; this is the round-level answer: **no block height
+    bound** or **an unverified page** means the round would report estimate-pass numbers under a
+    measured label, so it refuses and names the command that fixes it. Both digests are printed —
+    the plan the DOM drew and the plan file that stands now — because the pair that disagrees is
+    what a reader checks before believing either (`TASK-DK0292`).
+    """
+    rows: list[str] = []
+    for shape, width, mobile in DOM_WIDTHS:
+        gaps = measured["unverified"].get(shape) or []
+        bound = len(measured["heights"].get(shape) or {})
+        if bound and not gaps:
+            continue
+        path = OUT / snapshot / f"dom-{width}.json"
+        drawn = json.loads(path.read_text()) if path.exists() else {}
+        named = str(drawn.get("plan_path") or "")
+        plan_file = ROOT / named.lstrip("/") if named else OUT / snapshot / f"plan-{shape}.json"
+        stands = (
+            hashlib.sha256(plan_file.read_bytes()).hexdigest() if plan_file.is_file() else "none"
+        )
+        why = f"{gaps[0]['field']}: {gaps[0]['why']}" if gaps else "no block height was bound"
+        rows.append(
+            f"{snapshot} {shape}: --measured cannot bind {path.name if path.exists() else 'a DOM'}"
+            f" — {why}. The DOM drew plan {str(drawn.get('plan_sha256') or 'none')[:12]} on surface"
+            f" {str(drawn.get('surface_sha256') or 'none')[:12]}; {plan_file.name} stands at"
+            f" {stands[:12]}. Re-probe:\n    {reprobe_command(snapshot, width, mobile)}"
+        )
+    return rows
+
+
+def pass_label(snapshot: str, measured: Mapping[str, Any], use_measured: bool) -> str:
+    """What kind of round this is, and — when measured — how many heights it actually bound."""
+    if not use_measured:
+        return (
+            f"{snapshot}: estimate pass (no --measured): every height is the paginator's estimate"
+        )
+    counts = ", ".join(
+        f"{len(measured['heights'].get(shape) or {})} {shape}" for shape, _w, _m in DOM_WIDTHS
+    )
+    return f"{snapshot}: measured pass — block heights bound from the DOM: {counts}"
+
+
 #: The shape store's schema: a source URL names a picture, and its value is the intrinsic
 #: `[width, height]` the browser reported. Bump when the *meaning* of a stored record changes, and
 #: say what moved; the derivation below covers the method that produced the number.
@@ -1107,6 +1170,35 @@ def _shape_request(argv: Sequence[str]) -> tuple[dict[str, Any], str]:
     return material, snapshot
 
 
+def _material_snapshot_name(resolved: Path, explicit: str | None = None) -> str:
+    """The name a `--material` build writes under, and the guard that keeps it out of `freeze/`.
+
+    The default name is the file's own path inside `harness-local/`, joined with dashes
+    (`corpus/refetch/latest-7d/long-read`), which cannot collide with a snapshot name. That is
+    deliberate: a live material once overwrote the frozen `long-read` plan because the name came
+    from the directory and the directory was named after the case it was compared with. A derived
+    name that cannot collide beats a flag the next person forgets.
+
+    A name that a frozen case owns is refused either way: `harness-local/freeze/<name>/` holds the
+    corpus the pagination rounds are measured against, and its derived outputs are not disposable.
+    """
+    if explicit:
+        name = explicit.strip()
+    elif resolved.is_relative_to(ROOT / "harness-local"):
+        parts = resolved.relative_to(ROOT / "harness-local").parts[:-1]
+        name = "-".join(parts) or resolved.parent.name
+    else:
+        name = resolved.parent.name
+    if not name or "/" in name:
+        raise SystemExit(f"--snapshot-name must be one path segment, not {name!r}")
+    if (FREEZE / name / "material.json").exists():
+        raise SystemExit(
+            f"{name!r} is a frozen case: a --material build must not write into its outputs. "
+            "Leave the name derived from the material's path, or pass another --snapshot-name."
+        )
+    return name
+
+
 def main(argv: list[str]) -> int:
     if "--shapes-plan" in argv:
         material, snapshot = _shape_request(argv)
@@ -1148,10 +1240,63 @@ def main(argv: list[str]) -> int:
 
     use_measured = "--measured" in argv
     check_only = "--check" in argv
-    snapshots = [row for row in argv if not row.startswith("--")] or ["synthetic"]
+    # `--material <path>` builds one material file that lives outside `freeze/` and the fixtures,
+    # so a snapshot that must not join the calibration corpus (which reads that directory) can
+    # still be planned and measured. Read-only: the path is read, never written.
+    material_path: Path | None = None
+    snapshot_name: str | None = None
+    names = list(argv)
+    if "--snapshot-name" in names:
+        at = names.index("--snapshot-name")
+        if at + 1 >= len(names):
+            raise SystemExit("--snapshot-name needs a directory name")
+        snapshot_name = names[at + 1]
+        del names[at : at + 2]
+    if "--material" in names:
+        at = names.index("--material")
+        if at + 1 >= len(names):
+            raise SystemExit("--material needs the path of a material.json")
+        material_path = Path(names[at + 1])
+        del names[at : at + 2]
+    snapshots = [row for row in names if not row.startswith("--")] or (
+        [] if material_path is not None else ["synthetic"]
+    )
+    if material_path is not None and snapshots:
+        raise SystemExit("--material builds one file; do not also name snapshots")
+    jobs: list[tuple[str, dict[str, Any], str]] = []
+    if material_path is not None:
+        if not material_path.is_file():
+            raise SystemExit(f"no material file {material_path}")
+        resolved = material_path.resolve()
+        snapshot = _material_snapshot_name(resolved, snapshot_name)
+        origin = str(resolved.relative_to(ROOT)) if resolved.is_relative_to(ROOT) else str(resolved)
+        jobs.append((snapshot, json.loads(resolved.read_text()), origin))
+    else:
+        jobs = [(snapshot, *material_for(snapshot)) for snapshot in snapshots]
+    # A measured round is measured only if **every** snapshot's DOM names the plan it would be
+    # built from. The check runs for the whole round before the first write: refusing half-way
+    # through would leave a mix of fresh and untouched artifacts, which is the state this rule
+    # exists to prevent (`TASK-DK0292`). The heights are read once and reused below.
+    measured_by_snapshot: dict[str, dict[str, Any]] = {}
+    if use_measured:
+        refusals: list[str] = []
+        for snapshot, material, _origin in jobs:
+            measured_by_snapshot[snapshot] = measured_from_dom(snapshot, material)
+            refusals.extend(measured_refusals(snapshot, measured_by_snapshot[snapshot]))
+        if refusals:
+            print("\n".join(refusals), file=sys.stderr)
+            print(
+                f"--measured refused before writing: {len(refusals)} shape(s) cannot bind a DOM "
+                f"this round was drawn with. {OUT} is untouched.",
+                file=sys.stderr,
+            )
+            return MEASURED_REFUSED
+
     reports = []
-    for snapshot in snapshots:
-        material, origin = material_for(snapshot)
+    for snapshot, material, origin in jobs:
+        # One line, before anything is written: the mistake this guards against was invisible in
+        # the log until the outputs it overwrote were opened.
+        print(f"{snapshot}: writing {OUT / snapshot}", flush=True)
         # Picture-shape evidence is a cached artifact, not a per-pass guess: a pass that excludes
         # a picture stops drawing it, and measuring only what is drawn would lose the evidence
         # that justified the exclusion and readmit it on the next pass.
@@ -1161,6 +1306,7 @@ def main(argv: list[str]) -> int:
                 f"{snapshot}: image-shapes cache refused ({found.refused}); searched "
                 f"{', '.join(found.searched) or 'no DOM snapshot'} for the pictures they drew"
             )
+        measured = measured_by_snapshot.get(snapshot) or measured_from_dom(snapshot, material)
         # The same writer the shape pass uses: what this pass's DOMs add is merged into the store
         # under one rule, and a reason recorded for a picture no page drew survives the merge.
         record_shapes(
@@ -1171,7 +1317,7 @@ def main(argv: list[str]) -> int:
             searched=found.searched,
         )
         shapes = image_shapes_from_evidence(material, found.evidence)
-        measured = measured_from_dom(snapshot, material)
+        print(pass_label(snapshot, measured, use_measured))
         # A page height that was not filed is not a silent zero: it is a record naming the input
         # that could not be bound, printed before the report so a reader sees the reason and not
         # only the absence. Nothing else reads these yet — the finding belongs to the report.
