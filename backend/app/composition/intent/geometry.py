@@ -89,13 +89,13 @@ class PageBox:
     margin_bottom: float
     header_h: float
     text_w: float
-    font_px: float
+    font_px: float  # the size the page **draws**, not a proposal (TASK-DK0326)
     line_h: float
     para_gap: float
     columns: int = 1
     gutter: float = 0.0  # between the body's columns; the stance's grid sets both (DK0298-B)
     measure_w: float = 0.0  # what a one-column body draws at; 0 means `text_w`
-    body_px: float = 0.0  # the stance's body step, which a column's characters are counted in
+    body_px: float = 0.0  # the stance's step, recorded by `grid_of`; must equal `font_px`
     # The page carries furniture that is not a source block: on the front page the kicker,
     # head, deck, byline, any plate and the stat; on a continuation the kicker, head and
     # jump. Capacity that ignores them measures the text and overflows the page.
@@ -211,12 +211,12 @@ A4: Final[PageBox] = PageBox(
     margin_bottom=20 * MM,
     header_h=32,
     # The body fills the content box. A 544px column inside 657.6px left 113px of dead air on
-    # every page, which the owner saw as an unbalanced sheet. At 18px this is about 73
-    # characters, inside the reading floor; the column is the box.
+    # every page, which the owner saw as an unbalanced sheet. The body is the 15px at 1.5 the
+    # surface draws: 87.7 characters a box line, 42.2 in a drawn column (TASK-DK0326).
     text_w=210 * MM - 2 * 18 * MM,
-    font_px=18,
+    font_px=15,
     line_h=1.5,
-    para_gap=14,
+    para_gap=11.7,  # `.body p { margin: 0 0 .78em }` at the drawn 15px
     # Chrome only: what the page prints around its blocks, which the source's own words decide
     # (kicker + head + deck + byline on a front; kicker + head on a continuation). The plate and
     # the notes are blocks and are counted in the page's measured use, so reserving for them
@@ -262,9 +262,9 @@ PHONE: Final[PageBox] = PageBox(
     # the 1px rule), not 44 and 61: the 23.1px difference was the overflow on every phone page.
     header_h=61.0,
     text_w=358,
-    font_px=17,
+    font_px=15,
     line_h=1.5,
-    para_gap=13,
+    para_gap=11.7,  # 0.78em of the drawn 15px, as on paper
     # Chrome only, measured on the rendered phone pages at 390 on 2026-11-10, with both
     # orientation cues printing (front 232.7, continuation 152.5), and again on the same day
     # with the cues moved into the folio and the running head: front 232.7 -> 221.4,

@@ -97,8 +97,13 @@ def assert_order_is_named(contract, printed) -> None:
 
 
 def test_the_front_plate_gives_its_place_to_the_start_and_the_plan_says_so():
-    """The reader's start wins on the front, so the plate waits — and the record names the rows."""
-    contract, printed = plan([picture(), paragraph(14), paragraph(4), paragraph(4)])
+    """The reader's start wins on the front, so the plate waits — and the record names the rows.
+
+    The start is 20 sentences (about 1520 characters) because the front's reserve is 8 drawn
+    lines of the 15px body: at the old 27px line a 14-sentence start filled it, and at the drawn
+    22.5px the plate shrank to the room and printed instead of waiting (TASK-DK0326).
+    """
+    contract, printed = plan([picture(), paragraph(20), paragraph(4), paragraph(4)])
 
     assert printed[1] == [1, 2], f"the front page prints {printed[1]}"
     assert any(
@@ -114,7 +119,7 @@ def test_the_front_plate_gives_its_place_to_the_start_and_the_plan_says_so():
 def test_a_picture_that_cannot_fit_leads_the_page_it_moves_to():
     """Away from the front no text may print ahead of it: the next page opens with the picture."""
     shapes = {2: (800, 1400)}
-    body = [paragraph(18), paragraph(22), picture(), paragraph(6)]
+    body = [paragraph(26), paragraph(30), picture(), paragraph(6)]
     contract, printed = plan(body, shapes)
 
     picture_page = next(number for number, blocks in printed.items() if 2 in blocks)

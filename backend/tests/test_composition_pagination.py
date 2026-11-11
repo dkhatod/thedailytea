@@ -229,11 +229,11 @@ def test_the_contract_records_pagination_findings():
 
 def test_the_ledger_still_holds_across_the_capacity_breaks():
     source = material(long_body(40))
-    contract = build_intent(source)
-    ledger = emission_ledger(contract)
-
-    assert [row.block for row in ledger.reading] == list(range(40))
+    assert [row.block for row in emission_ledger(build_intent(source)).reading] == list(range(40))
     for shape in ("a4", "phone"):
+        # One contract per shape: a page is cut in its own box, and reconciling an A4 contract
+        # against a phone plan named blocks "missing" that the phone had printed (TASK-DK0326).
+        contract = build_intent(source, shape=shape)
         assert reconciled(contract, plan=surface_plan(contract, shape=shape)) == []
 
 

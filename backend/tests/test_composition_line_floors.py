@@ -29,18 +29,31 @@ def split_of(items, max_pages=10):
     return [f.params for f in fit.findings if f.code == "paragraph.continued"]
 
 
-def test_the_floor_is_the_column_equivalent_of_q10s_four_box_lines():
-    """The division, not a taste: 73 characters a box line, 42.2 a column line."""
+def test_the_floor_covers_four_lines_at_the_widest_measure_a_stance_draws():
+    """The division, not a taste: 62 characters a wide body line at 15px, 42.2 a column line.
+
+    The floor is counted in drawn column lines, and a paragraph a reader reads as short must never
+    be split. The widest measure a stance draws is a one-column body, 465px, which holds 62
+    characters at the drawn 15px; four of its lines are 248 characters, which is 5.9 column lines,
+    so seven keeps it out of a break. (The box's own 657.6px measure holds 87, and no stance draws
+    it: TASK-DK0326.)
+    """
     from dataclasses import replace
 
     from app.composition.intent import furniture
 
-    dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0, body_px=15.0)
-    box_chars = dense.chars_per_line  # 73.1: the measure at the box's own font step
+    dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0)
+    wide_chars = furniture.page_grid(dense, "front", 1).characters  # 62.0
     column_chars = furniture.page_grid(dense, furniture.READING, 2).characters  # 42.2
-    ratio = box_chars / column_chars
-    assert round(ratio, 2) == 1.73, f"box line to column line is {ratio:.2f}"
-    assert SPLIT_MIN_PARAGRAPH_LINES == 7, "ceil(4 x 1.73) = 6.9, so seven keeps four box lines out"
+    four_wide_lines = 4 * wide_chars / column_chars
+    assert round(four_wide_lines, 1) == 5.9, (
+        f"four wide lines are {four_wide_lines:.1f} column lines"
+    )
+    assert SPLIT_MIN_PARAGRAPH_LINES == 7, "ceil(5.9) = 6 and 7 is the floor the owner set"
+    assert four_wide_lines <= SPLIT_MIN_PARAGRAPH_LINES, "a four-line paragraph is never split"
+    # The box's own measure is not a measure a stance draws: it is what a plan states when no
+    # stance is chosen, and the published column rule never reads it.
+    assert dense.chars_per_line == 87, "the box's whole measure, not a drawn measure"
 
 
 def test_a_four_box_line_paragraph_is_never_split():

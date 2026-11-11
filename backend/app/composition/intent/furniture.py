@@ -22,13 +22,14 @@ available to the planner and a reserve that is too long only leaves the page row
 used. A reserve that is too *short* prints the page taller than its box, so a new role rounds up,
 and the first rendered page of each role is what corrects the number (M4).
 """
+
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
-from app.composition.stance.measure import derive_body_grid
+from app.composition.stance.measure import chars_in, derive_body_grid
 
 if TYPE_CHECKING:  # the box is imported for its type only: this module imports nothing at runtime
     from app.composition.intent.geometry import PageBox
@@ -103,12 +104,14 @@ GRID_SPAN: Final[int] = 12
 #: note, a `turn` changes gear by definition, and a photo essay is the picture (DK0298-B).
 ONE_COLUMN_ROLES: Final[frozenset[str]] = frozenset({FRONT, "close", "turn", "photo_essay"})
 
+
 @dataclass(frozen=True)
 class PageGrid:
     """How one page's body is set: the region's span, the columns inside it, and the measure.
 
     `column_w` is a drawn column's width and `characters` what it holds at the body type step —
-    the two numbers the surface and the measure rule agree on. `measure_w` is what the body draws
+    the two numbers the surface and the measure rule agree on, from the one count
+    (`stance.measure.chars_in`). `measure_w` is what the body draws
     at: the stance's single-column measure for one column, the whole content box for two.
     """
 
@@ -160,7 +163,9 @@ def page_grid(box: PageBox, role: str, number: int | None = None) -> PageGrid:
         column_w=width,
         gutter=box.gutter if columns > 1 else 0.0,
         measure_w=width * columns + (columns - 1) * box.gutter,
-        characters=width / ((box.body_px or box.font_px) * 0.5),
+        # The body's drawn size, through `stance.measure.chars_in`: a column's characters and a
+        # block's lines are then the same arithmetic (TASK-DK0326).
+        characters=chars_in(width, box.font_px),
         why=why,
     )
 

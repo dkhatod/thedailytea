@@ -392,8 +392,12 @@ def test_a_continuation_cue_names_a_page_that_continues_the_named_story():
     the newsletter and false of the story. The check reads the destination page's first
     substantive block, not the string.
     """
+    # The story runs twice because at the drawn 15px body it fits one page and no cue prints:
+    # the premise is a story that continues onto the next page (TASK-DK0326).
     contract = build_intent(
-        material(divider_body()), heights={0: A4.capacity(1)}, image_shapes={1: (600, 157)}
+        material([*divider_body(), *BODY]),
+        heights={0: A4.capacity(1)},
+        image_shapes={1: (600, 157)},
     )
     plan = surface_plan(contract)
     source = contract.source["items"][0]["body"]

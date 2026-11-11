@@ -234,7 +234,9 @@ def test_a_resized_copy_of_one_asset_counts_as_one_identity():
     assert asset_identity("https://storage.example/images/Plaid-Mock--1100x100---21-.png") == (
         "storage.example/images/Plaid-Mock--1100x100---21-.png"
     ), "and the case is kept (Q34)"
-    assert asset_identity("https://a.example/x/cover.jpg") != asset_identity("https://b.example/y/cover.jpg")
+    assert asset_identity("https://a.example/x/cover.jpg") != asset_identity(
+        "https://b.example/y/cover.jpg"
+    )
     assert asset_identity("https://example.invalid/a.png") != asset_identity(
         "https://example.invalid/b.png"
     )
@@ -565,7 +567,7 @@ def continued_plan():
 def utf16_units(text: str) -> int:
     """How many UTF-16 code units a string occupies: the unit of a JavaScript string index.
 
-    `"\U0001F600".length` is 2 in the renderer and `len("\U0001F600")` is 1 in Python, so a cut
+    `"\U0001f600".length` is 2 in the renderer and `len("\U0001f600")` is 1 in Python, so a cut
     stated in this unit is not a Python index. The conversion lives in the ledger, once.
     """
     return len(text.encode("utf-16-le")) // 2
@@ -750,7 +752,7 @@ def test_a_block_between_two_halves_of_one_paragraph_is_refused():
 EXACT = (
     "The first sentence keeps\u00a0its no-break space.  Then a double space follows. "
     "A quote reads \u201clike this\u201d and an <em>inline</em> span is its own characters. "
-) * 6
+) * 14  # 14, not 6: 500px is 22 lines at the drawn 15px body, 1949 characters at 87.7 a line
 
 
 def exact_material():

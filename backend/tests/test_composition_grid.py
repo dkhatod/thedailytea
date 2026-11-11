@@ -93,8 +93,7 @@ def test_no_reading_page_narrows_its_body_without_earning_it() -> None:
                 spans = [
                     region
                     for region in page.get("regions") or ()
-                    if region.get("repeat") is True
-                    or region.get("blocks", {}).get("plate")
+                    if region.get("repeat") is True or region.get("blocks", {}).get("plate")
                 ]
                 assert spans, f"{snapshot} p{page['number']}: a turn with nothing spanning"
                 continue
@@ -128,19 +127,20 @@ def test_a_spanning_device_prints_or_the_plan_says_the_budget_is_spent() -> None
             continue
         assert budget is not None, f"{snapshot}: the plan states the gesture budget"
         assert spent == budget, (
-            f"{snapshot}: no spanning device and {spent} of {budget} gestures spent "
-            f"({reported})"
+            f"{snapshot}: no spanning device and {spent} of {budget} gestures spent ({reported})"
         )
 
 
 def test_the_grid_table_is_the_roles_and_the_box() -> None:
     """The recorded table: a reading page takes the stance's count, a front and a close one.
 
-    A4's grid as the stance earns it: two columns of 316.82px, 42.2 characters each. The measure
-    inside a one-column page is the stance's 465px, which is 62.0 characters - the single-column
-    rule, not the multi-column one, and the plan states which rule it obeys.
+    A4's grid as the stance earns it: two columns of 316.82px, 42.2 characters each at the drawn
+    15px body. The measure inside a one-column page is the stance's 465px, which is 62.0
+    characters - the single-column rule, not the multi-column one, and the plan states which rule
+    it obeys. The characters come from the box's one count, so this number and
+    `pagination.drawn_chars` cannot disagree (TASK-DK0326).
     """
-    dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0, body_px=15.0)
+    dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0)
     reading = furniture.page_grid(dense, "reading", 2)
     assert (reading.columns, reading.span) == (2, 12)
     assert furniture.GRID_SPAN == 12, "the sheet's grid is twelve units, which every region spans"
@@ -162,7 +162,7 @@ def test_the_turn_is_a_role_and_not_a_period() -> None:
     one: on every page, a reading body is the stance's columns, because a narrow body is a `turn`
     and a turn is a role that has to be earned, not a page number that happens to divide by three.
     """
-    dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0, body_px=15.0)
+    dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0)
     for number in range(2, 14):
         assert furniture.grid_columns(dense, "reading", number) == 2, (
             f"page {number}: a reading body is the stance's columns"

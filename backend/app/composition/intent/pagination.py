@@ -62,10 +62,13 @@ SPLIT_MIN_LINES: Final[int] = 2
 # owner's call (2/2 of a four-line paragraph reads as a mistake, not a page break), and it is also
 # what keeps the record rare enough to mean something.
 #: The shortest paragraph a page break may split, in **the lines the paginator counts**: a drawn
-#: column's. Q10's "four lines" was authored where a line held `chars_per_line` = 73 characters and
-#: the column holds 42.2, so the same paragraph is `73 / 42.2 = 1.73x` as many lines: four box lines
-#: is 6.9 column lines, and 7 keeps a paragraph a reader sees as short from ever being split. A
-#: paragraph's lines re-base with the measure; this floor is about text length, so it does.
+#: column's. Seven column lines is 295 characters, which is 4.8 lines at the 62-character measure a
+#: wide body draws and 7 in a 42.2-character column: a paragraph that reads as four lines at either
+#: measure is 5.9 column lines at most, so seven keeps it out of a break. The floor was authored as
+#: "four box lines" when the box counted 73 characters a line and the column 42.2 (6.9 column
+#: lines); the drawn 15px body moved the box's own count to 87.7, and the widest measure a stance
+#: *draws* is the 62-character one, so the number stands and the derivation is this one
+#: (TASK-DK0326). A paragraph's lines re-base with the measure; this floor is about text length.
 SPLIT_MIN_PARAGRAPH_LINES: Final[int] = 7
 #: A picture on the front page leaves room for the rows that follow it. Block heights are
 #: rounded to 0.1px and a browser rounds a line up, so a reserve that is exactly the following
@@ -198,15 +201,16 @@ class PageFit:
 def drawn_chars(box: PageBox) -> float:
     """How many characters a **drawn column** holds: the measure the DOM actually lays out.
 
-    One author for the number three places were computing differently (TASK-DK0317, DK0320).
-    `PageBox.chars_per_line` counts at `text_w` — 73 characters on A4 — which is the box, not the
-    column: a reading page draws two columns of 316.82px, and 42 characters is what fits a line
-    there. Estimating at 73 made every block a third shorter than the paper draws it, and the
-    capacity multiplier was a second correction over the same mistake. The estimate now counts at
-    the column, so `furniture.capacity_for` is a consequence: a page holds N columns of it.
+    One author for the number three places were computing differently (TASK-DK0317, DK0320,
+    DK0326). A reading page draws two columns of 316.82px, and 42.2 characters is what fits a line
+    there at the drawn 15px body — the same 42.2 `furniture.page_grid` states for the page, because
+    this asks that grid rather than dividing the width again. The second division was a second
+    author: it read the box's `font_px` (18, a size the page never drew) and reported 35.2, so a
+    655 character paragraph cost 19 lines where the page drew 15. Estimating at 73 characters (the
+    box's whole measure) made every block a third shorter than the paper draws it, and the capacity
+    multiplier was a second correction over that mistake.
     """
-    grid = furniture.page_grid(box, furniture.READING, 2)
-    return max(1.0, grid.column_w / (box.font_px * 0.5))
+    return max(1.0, furniture.page_grid(box, furniture.READING, 2).characters)
 
 
 def estimate_height(kind: str, text: str | None, box: PageBox, *, rows: int = 0) -> float:
@@ -483,12 +487,7 @@ def paginate(
 
             if owner and blocks and item.kind != "image":
                 here, opening = owner.get(item.block), owner.get(blocks[0])
-                if (
-                    here
-                    and opening
-                    and here[0] != opening[0]
-                    and here[1] not in JOINING_KINDS
-                ):
+                if here and opening and here[0] != opening[0] and here[1] not in JOINING_KINDS:
                     # The page holds one piece. Stated here, at placement, the break costs the
                     # reader nothing: the next page opens the new piece and fills from the rows
                     # that follow it, instead of a cut leaving each piece on its own sheet.
@@ -940,8 +939,7 @@ def paginate(
                 used_px=used_before,
                 overflow_px=max(
                     0.0,
-                    used_before
-                    - furniture.room(box, offset + previous.number, roles),
+                    used_before - furniture.room(box, offset + previous.number, roles),
                 ),
                 reason=Reason("break", "break.balanced", {"moved": moved, "to": last.number}),
                 shrunk=shrunk_before,
