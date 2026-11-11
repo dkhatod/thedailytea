@@ -22,8 +22,8 @@ from app.composition.intent.vocabulary import (
 
 GROWTH: Final[tuple[Row, ...]] = (
     # H · devices the tree grew after S2
-    Row.one("H", TRIAGE, 'quote.block-claimed', MISSING,
-            'counterexample: a quote and a figure claiming one block'),
+    Row.one("H", TRIAGE, 'quote.block-claimed', EXERCISED,
+            'test_every_candidate_claimed_is_its_own_refusal'),
 
     # M · source fidelity and corruption
     Row('M', TRIAGE, (

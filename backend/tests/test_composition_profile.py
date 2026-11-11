@@ -401,7 +401,7 @@ def test_every_candidate_claimed_is_its_own_refusal():
     )
 
     assert device.used is False
-    assert device.reason.code == "quote-block-claimed"
+    assert device.reason.code == "quote.block-claimed"
     assert device.reason.params["block"] == profile.quotations[0].block
     assert device.reason.params["figure"] == "figure"
 

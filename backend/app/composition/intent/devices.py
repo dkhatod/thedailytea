@@ -319,7 +319,7 @@ def quote(
         used=False,
         reason=Reason(
             "device",
-            "quote-block-claimed",
+            "quote.block-claimed",
             {"block": skipped[0], "figure": "figure", "skipped": list(skipped)},
         ),
     )
