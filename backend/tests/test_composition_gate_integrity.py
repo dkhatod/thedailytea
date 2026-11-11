@@ -181,7 +181,7 @@ def thin_pages() -> PageFit:
 
 
 def test_a_one_line_page_folds_into_the_previous_page():
-    owner = {block: type("Row", (), {"kind": "lede", "title": None})() for block in range(4)}
+    owner = dict.fromkeys(range(4), ("lead:T", "lede", None))
     earned = earn_pages(thin_pages(), owner=owner, box=A4)
 
     assert [page.blocks for page in earned.pages] == [(0, 1, 2, 3)], "the line joins the page above"
@@ -215,17 +215,14 @@ def test_a_thin_furniture_page_is_recorded_not_silently_dropped():
         ),
         (),
     )
-    owner = {
-        0: type("Row", (), {"kind": "lede", "title": None})(),
-        1: type("Row", (), {"kind": "closing", "title": None})(),
-    }
+    owner = {0: ("lead:T", "lede", None), 1: ("closing:1", "closing", None)}
     earned = earn_pages(pages, owner=owner, box=tight)
-    # It cannot fold (closing matter may not join a story page) and it is not dropped: the
-    # page keeps its sheet and records that it is thin.
-    assert [page.blocks for page in earned.pages] == [(0,), (1,)]
-    thin = next(f for f in earned.findings if f.code.startswith("page.thin"))
-    assert thin.params["blocks"] == [1] and thin.params["kinds"] == ["closing"]
-    assert thin.params["why"]
+    # Furniture may join any page, but this one cannot fit: it is held with its reason, not
+    # dropped in silence and not left alone on a sheet that prints one line.
+    assert [page.blocks for page in earned.pages] == [(0,)]
+    held = next(f for f in earned.findings if f.code == "segment.held")
+    assert held.params["blocks"] == [1] and held.params["kinds"] == ["closing"]
+    assert held.params["why"]
 
 
 # 3. A page's identity is the material its first body block belongs to -----

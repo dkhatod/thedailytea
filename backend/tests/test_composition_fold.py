@@ -67,13 +67,9 @@ def closing_edition(paragraphs: int = 12) -> dict[str, Any]:
     return material([item(0, body, "Lead story"), item(1, held, "The held story")])
 
 
-def row(kind: str) -> Any:
-    """The one thing `earn_pages` reads from a segment: its kind (and its title, unused here)."""
-    return type("Row", (), {"kind": kind, "title": None})()
-
-
-def owners(*kinds: str) -> dict[int, Any]:
-    return {block: row(kind) for block, kind in enumerate(kinds)}
+def owners(*kinds: str, story: str = "lead") -> dict[int, tuple[str, str, str | None]]:
+    """The owner map `contract._story_key` builds: one story, one kind per block."""
+    return {block: (story, kind, None) for block, kind in enumerate(kinds)}
 
 
 def fit_with(pages: tuple[float, ...], *, reason: str = "break.capacity") -> PageFit:
@@ -256,26 +252,68 @@ def test_every_page_of_a_plan_prints_something_a_reader_can_use():
 # 3. A boundary that must not fold ----------------------------------------------
 
 
-def test_a_thin_last_page_that_does_not_open_its_piece_keeps_its_sheet():
+def test_a_thin_last_page_of_story_material_keeps_its_sheet():
     """Class 6: the negative case. A fold here moves a break the reader is following.
 
-    The page carries material whose piece was opened on another page (its break is a capacity
-    break, not a `break.segment-start`), so it does not introduce itself: the sheet stays, and the
+    The page carries *story* material whose piece was opened on another page (a capacity break, not
+    `break.segment-start`), so folding it would move a break mid-story: the sheet stays and the
     record says why with its numbers.
     """
-    earned = earn_pages(
-        fit_with((30.0,)),
-        owner=owners("lede", "lede", "closing"),
-        box=A4,
-    )
+    owner = {
+        0: ("other:0", "other", "A first item"),
+        1: ("other:0", "other", "A first item"),
+        2: ("other:0", "other", "A first item"),
+        3: ("other:9", "other", "A second item"),
+    }
+    earned = earn_pages(fit_with((500.0, 30.0)), owner=owner, box=A4)
 
-    assert [page.blocks for page in earned.pages] == [(0, 1), (2,)]
-    assert folded(earned) == [], "a page that does not introduce its piece may not be merged"
+    assert [page.blocks for page in earned.pages] == [(0, 1), (2,), (3,)]
+    assert folded(earned) == [], "two items of one kind are still two stories"
     record = thin(earned)[0]
     assert record.code == "page.thin.by-design"
-    assert record.params["kinds"] == ["closing"]
+    assert record.params["kinds"] == ["other"]
     assert record.params["px"] == 30.0 and record.params["share"] > 0
     assert "mid-story" in record.params["why"]
+
+def test_a_thin_closing_matter_page_folds_into_the_story_page():
+    """Furniture is not a story boundary (Q35's accidental class).
+
+    Measured before this: `image-heavy` A4 p8 printed "CLOSING MATTER / YouTube | Apple | Spotify |
+    RSS | NPR" alone on a sheet of 58.0px, because the page's kind ("closing") differed from the
+    page before it and the boundary rule protected it. A closing row moves nothing: the story
+    before it stays exactly where it printed.
+    """
+    owner = {
+        0: ("lead:T", "lede", "T"),
+        1: ("lead:T", "lede", "T"),
+        2: ("lead:T", "lede", "T"),
+        3: ("closing:3", "closing", None),
+    }
+    earned = earn_pages(fit_with((500.0, 30.0)), owner=owner, box=A4)
+
+    assert [page.blocks for page in earned.pages] == [(0, 1), (2, 3)], "the closing row joins it"
+    fold = folded(earned)[0]
+    assert fold.params["page"] == 3 and fold.params["into"] == 2
+    assert fold.params["kinds"] == ["closing"]
+    assert thin(earned) == [], "a folded page is not a short page"
+
+def test_a_section_transition_inside_one_story_still_folds():
+    """The other side of the story rule: one item's section is not a new story.
+
+    A section mark keeps its item's story key, so a thin section page is the tail of the piece the
+    page before it carries. Comparing kinds alone refused this merge, which moved no break.
+    """
+    owner = {
+        0: ("lead:T", "lede", "T"),
+        1: ("lead:T", "lede", "T"),
+        2: ("lead:T", "lede", "T"),
+        3: ("lead:T", "section", "Part two"),
+    }
+    earned = earn_pages(fit_with((500.0, 30.0)), owner=owner, box=A4)
+
+    assert [page.blocks for page in earned.pages] == [(0, 1), (2, 3)]
+    assert folded(earned)[0].params["page"] == 3
+    assert thin(earned) == []
 
 
 def test_a_thin_page_that_opens_its_own_piece_folds_into_the_page_before():
@@ -294,7 +332,11 @@ def test_a_thin_page_that_opens_its_own_piece_folds_into_the_page_before():
             ),
             (),
         ),
-        owner=owners("section", "section", "closing"),
+        owner={
+            0: ("lead:T", "section", "T"),
+            1: ("lead:T", "section", "T"),
+            2: ("x:2", "closing", None),
+        },
         box=A4,
     )
 

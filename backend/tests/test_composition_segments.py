@@ -177,26 +177,26 @@ def test_no_page_prints_material_under_a_title_that_is_not_its_own():
         for region in page["regions"]:
             title = region["blocks"]["title"]
             assert title == expected, (page["number"], segment, title)
-            # A page of closing matter is never dressed as the lead.
-            if segment["kind"] == KIND_CLOSING:
-                assert title == "", "closing matter carries no story head of its own"
-                assert page["running_title"] == "closing matter"
-                assert region["blocks"]["label"] == "closing matter"
             if segment["kind"] == KIND_OTHER:
                 assert title == OTHER_TITLE, "another story prints under its own title"
             if title in (lead_title, OTHER_TITLE):
                 assert (title == lead_title) == (segment["kind"] in (KIND_LEDE, KIND_SECTION))
-    # Folding thin pages can give one page two pieces of material; the identity it carries is
-    # the newest piece that starts on it, so not every kind needs a page of its own.
-    assert KIND_CLOSING in seen
+    # A fold gives one page two pieces; the later one names itself where it starts (Q44 item 5).
     assert seen <= {KIND_LEDE, KIND_SECTION, KIND_OTHER, KIND_CLOSING}
+    openers = {
+        row["section_opener"]["title"]
+        for page in plan["pages"] for region in page.get("regions") or ()
+        for row in region["blocks"]["body"] if row.get("section_opener")
+    }
+    assert "closing matter" in openers, "closing matter that joined a page names itself there"
 
 
 def test_a_page_never_straddles_a_story_boundary():
-    """A section keeps the text flowing; another story or closing matter takes a page.
+    """A section keeps the text flowing; another story takes its own page.
 
-    The test is about stories, not segments: a section mark gives a page its own head
-    without starting a page, because the story continues.
+    The test is about *stories*, not segments: a section mark gives a page its own head without
+    starting a page. Furniture is not a story, so a thin closing row may join the page before it
+    without giving that page two stories (Q44 item 5).
     """
     contract = build_intent(material())
     stories = {
@@ -211,7 +211,7 @@ def test_a_page_never_straddles_a_story_boundary():
             for index in [row["block"]]
         ]
         owners = {stories[contract.segmentation.owner(index).start] for index in blocks}
-        assert len(owners) <= 1, (page["number"], owners)
+        assert len(owners - {KIND_CLOSING}) <= 1, (page["number"], owners)
         if blocks and "lead" not in owners:
             # Another story or closing matter starts its own page, under its own name.
             started = contract.segmentation.owner(blocks[0])

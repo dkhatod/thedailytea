@@ -29,14 +29,15 @@ from app.composition.intent.terms import Finding, Reason
 #: one line is not a page, it is a gap in the paper.
 MIN_PAGE_SHARE: Final[float] = 0.22
 
-def _owner_kind(owner: Mapping[int, Any], block: int) -> str:
-    """The kind of the story a block belongs to. `owner` may carry a record or a tuple."""
+#: Not a story: closing matter and paid copy, so a thin page of it moves no break and may join any
+#: page. `other` is a second item with a story of its own (Q44 #1, #5).
+FURNITURE: Final[frozenset[str]] = frozenset({"closing", "sponsor"})
+
+
+def _owner(owner: Mapping[int, tuple[str, str, str | None]], block: int) -> tuple[str, str]:
+    """(story, kind) of the story a block belongs to. No row is not a story."""
     row = owner.get(block)
-    if row is None:
-        return ""
-    if isinstance(row, tuple):
-        return str(row[1]) if len(row) > 1 else ""
-    return str(getattr(row, "kind", ""))
+    return (str(row[0]), str(row[1] or "")) if row else ("", "")
 
 
 def _prints(page: Fitted) -> bool:
@@ -109,17 +110,19 @@ def earn_pages(
             rebuilt.append(page)
             continue
         previous = rebuilt[-1]
-        kinds = {_owner_kind(owner, block) for block in page.blocks}
-        kind = _owner_kind(owner, previous.blocks[0])
-        # Two ways a merge is honest. The page is the tail of the piece the page before it carries
-        # (furniture may join its own kind, never the story). Or it is the edition's **last**
-        # content page and it opens a piece of its own — a boundary the paginator already cut, so
-        # the merged page prints that piece's opener and tells the reader. The last page is the one
-        # place a mixed page costs the reader nothing, because no break after it can move; a page
-        # mid-document keeps its sheet and its single piece of material.
-        same_piece = kinds == {kind} or (kinds <= kinds_that_may_be_held and kind in kinds)
+        pieces = {_owner(owner, block) for block in page.blocks}
+        kinds = {kind for _, kind in pieces}
+        stories = {story for story, _ in pieces}
+        previous_story, _ = _owner(owner, previous.blocks[0])
+        # Three ways a merge is honest. The thin page is the tail of the piece the page above it
+        # carries (the same story key: two items of one kind are still two stories). Or its
+        # material is furniture, which moves no story break and may join any page. Or it is the
+        # edition's **last** content page and opens a piece of its own: the paginator already cut
+        # that boundary, so the merged page prints the new piece's opener (Q31 #3, Q30 rule 2).
+        same_piece = bool(previous_story) and stories == {previous_story}
+        furniture_only = bool(kinds) and kinds <= FURNITURE
         introduced = index == len(pages) and page.reason.code == "break.segment-start"
-        if not (same_piece or introduced):
+        if not (same_piece or furniture_only or introduced):
             findings.append(
                 _thin(
                     page,
@@ -162,6 +165,7 @@ def earn_pages(
                         "page": page.number,
                         "into": previous.number,
                         "blocks": list(page.blocks),
+                        "kinds": sorted(kinds),
                         "px": round(page.used_px, 1),
                         "share": round(share, 3),
                         "planned_px": round(planned, 1),
@@ -191,7 +195,7 @@ def earn_pages(
             )
             continue
         # It cannot fold: the page before it has no room for it.
-        if same_piece and kinds <= kinds_that_may_be_held:
+        if (same_piece or furniture_only) and kinds <= kinds_that_may_be_held:
             findings.append(
                 Finding(
                     "segment.held",
