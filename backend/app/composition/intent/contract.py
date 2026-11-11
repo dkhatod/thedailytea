@@ -34,7 +34,7 @@ from app.composition.intent.devices import (
 )
 from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox
-from app.composition.intent.holds import closes, held_blocks_of, settled
+from app.composition.intent.holds import Held, closes, held_blocks_of, held_needs_block, settled
 from app.composition.intent.material_digest import material_sha256
 from app.composition.intent.pagination import (
     Item,
@@ -132,11 +132,9 @@ class Page:
     # or withheld, and one name for two facts is how a claim starts disagreeing with itself.
     repeats: tuple[tuple[str, float], ...] = ()
     jump_head: str | None = None
-    #: The page whose material this continues, when it is not the one before it: a lead capped at
-    #: its share continues after the other stories (TASK-DK0296).
+    #: Removed with the cap-and-tail rule (TASK-DK0300): a story prints whole, so no page continues
+    #: past another story. Kept as `None` on the plan for one revision; nothing sets it.
     continues_from: int | None = None
-    #: The page this page's material continues on, when it is not the next one. Both halves state
-    #: the link, so a reader is never sent to a page that prints another story.
     continues_on: int | None = None
     note: str | None = None
     #: The role this page was planned to have and could not keep, with what it wanted and what the
@@ -207,18 +205,6 @@ class Page:
 
 
 @dataclass(frozen=True)
-class Held:
-    """An item this slice did not print, named rather than dropped."""
-
-    item: str
-    title: str
-    reason: Reason
-
-    def as_dict(self) -> dict[str, Any]:
-        return {"item": self.item, "title": self.title, "reason": self.reason.as_dict()}
-
-
-@dataclass(frozen=True)
 class Constraint:
     """A rule the plan must obey; a rendered page that breaks it is not accepted."""
 
@@ -248,6 +234,19 @@ class Contract:
     heights: Mapping[int, float] = field(default_factory=dict)
     findings: tuple[Finding, ...] = ()
     segmentation: Segmentation = field(default_factory=lambda: Segmentation(()))
+    #: Every printed item's own segmentation, keyed by item (TASK-DK0300). A block index is only
+    #: meaningful inside one body, and an edition prints several: `segmentation` is the item the
+    #: paper opens on, and a reader that resolves any page's blocks against it draws story A's
+    #: piece under story B's row — or throws, when B's body is shorter than A's.
+    segmentations: Mapping[str, Segmentation] = field(default_factory=dict)
+
+    def segments_of(self, item: str) -> Segmentation:
+        """One item's pieces. A block index is meaningful only inside its own body.
+
+        `segmentation` is the item the paper opens on; an edition of several stories asks this
+        instead, or a reader draws story B's row under story A's title (TASK-DK0300).
+        """
+        return self.segmentations.get(item, self.segmentation)
     exclusions: tuple[Exclusion, ...] = ()
     #: The seams that still stand, after a hold has taken its blocks out of the paper: one block,
     #: one disposition. Every reader of the unresolved seams asks this, not `segmentation.gaps`.
@@ -307,11 +306,6 @@ class Contract:
 #: The owner's page budget for one edition: 4 to 16 pages by material (TASK-DK0291).
 MIN_EDITION_PAGES: Final[int] = 4
 MAX_EDITION_PAGES: Final[int] = 16
-#: The lead's share: half the ceiling, computed **before** placement so the record can state it.
-#: A lead past its share is not truncated - it continues on a later page, after the other stories,
-#: and both pages say so (TASK-DK0296). A lead that fills its share *and* leaves nothing for the
-#: rest is the rare case, and `held.lead-fills` says exactly that.
-LEAD_SHARE: Final[int] = MAX_EDITION_PAGES // 2
 
 CONSTRAINTS: Final[tuple[Constraint, ...]] = (
     Constraint("text.verbatim", "Every printed sentence is a sentence the source states."),
@@ -734,21 +728,12 @@ def build_intent(
     ):
         raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
 
-    placed = place_item(
-        envelope,
-        body,
-        items,
-        lead_index,
-        material,
-        shape=shape,
-        heights=heights,
-        image_shapes=image_shapes,
-        device_heights=device_heights,
-        rendered_pages=rendered_pages,
-        roles=roles,
-    )
-    # The edition, one item at a time (TASK-DK0291).
-    order = [lead_index, *(index for index in range(len(items)) if index != lead_index)]
+    # A story prints whole or it is held (TASK-DK0300). Each story is placed ONCE, at the page it
+    # would occupy: a placement that does not fit whole is discarded whole and recorded with the
+    # cost it needed. Nothing is measured at one offset and placed at another - roles are keyed by
+    # edition position, so that would be a measurement of a different paper.
+    budget = MAX_EDITION_PAGES - 1  # the close page is the edition's, not a story's
+    ranked = [lead_index, *(index for index in range(len(items)) if index != lead_index)]
     pages: list[Page] = []
     unit_findings: list[Finding] = []
     held_extra: list[Held] = []
@@ -756,55 +741,81 @@ def build_intent(
     printed_items: list[int] = []
     units: list[tuple[Any, list[Page]]] = []
     item_devices: dict[str, Mapping[str, Device]] = {}
-    tail: list[Page] = []
-    for index in order:
-        unit = placed if index == lead_index else place_item(
-            items[index], _body(items[index]), items, lead_index, material,
-            shape=shape, heights=heights, image_shapes=image_shapes,
-            device_heights=device_heights, rendered_pages=rendered_pages, roles=(),
+    first_unit: Any = None
+    placed: Any = None
+    passed_over: list[int] = []
+    for index in ranked:
+        first = not printed_items
+        # The pages the edition already prints are the pages this story would land on, and every
+        # record it earns names them: one placement, one envelope (TASK-DK0300).
+        offset = len(pages)
+        unit = place_item(
+            items[index],
+            _body(items[index]),
+            items,
+            index,
+            material,
+            shape=shape,
+            heights=heights,
+            image_shapes=image_shapes,
+            device_heights=device_heights,
+            rendered_pages=rendered_pages,
+            roles=roles if index == lead_index else (),
         )
-        new_pages, records = pages_of(
-            unit, offset=len(pages), sequence=sequence,
-            proposed=proposed if index == lead_index else None, roles=roles,
+        if first_unit is None:
+            first_unit = unit
+        rows, records = pages_of(
+            unit,
+            offset=offset,
+            sequence=sequence,
+            proposed=proposed if index == lead_index else None,
         )
-        if index == lead_index and len(new_pages) > LEAD_SHARE:
-            # The lead may take half the edition, not the edition: it is not truncated, it
-            # continues after the other stories (TASK-DK0296).
-            head, tail = new_pages[:LEAD_SHARE], new_pages[LEAD_SHARE:]
-            new_pages = head
-        # The ceiling counts the close page and the lead's tail, which is already claimed.
-        if printed_items and len(pages) + len(new_pages) + len(tail) + 1 > MAX_EDITION_PAGES:
-            # `held.lead-fills` is the rare case: the lead took its share and its tail claims the
-            # room that is left.
+        cost = len(rows)
+        remaining = budget - offset
+        if cost > remaining:
+            # It does not fit where it would have gone. The placement is dropped whole: no page,
+            # no record, no device, and the hold states the cost it needed.
+            row = items[index]
             held_extra.append(
-                _held_for_budget(
-                    items[index],
-                    len(pages) + len(new_pages) + len(tail),
-                    lead_only=bool(tail) and len(printed_items) == 1,
+                held_needs_block(
+                    item=str(row.get("id")),
+                    title=str(row.get("title") or ""),
+                    blocks=len(_paragraphs(_body(row))),
+                    pages=cost,
+                    budget=MAX_EDITION_PAGES,
+                    remaining=remaining,
+                    passed_over=passed_over,
                 )
             )
             held_indices.append(index)
+            passed_over.append(index)
             continue
-        pages.extend(new_pages)
+        if first:
+            placed = unit
+        pages.extend(rows)
+        # Every record a placed story earned, named in the edition's numbering by `pages_of`:
+        # one list, so no story's records can be appended where they were written and name a
+        # page another story prints on (TASK-DK0300).
         unit_findings.extend(records)
         printed_items.append(index)
-        units.append((unit, new_pages))
+        units.append((unit, rows))
         printed_names = frozenset(name for page in unit.pages for name, _px in page.repeats)
         item_devices[str(items[index]["id"])] = {
             "figure": _as_placed(unit.figure, printed_names, "figure"),
             "pull_quote": _as_placed(unit.quote, printed_names, "pull_quote"),
         }
 
-    if tail:
-        # The lead's tail prints after the other stories; both halves state the link.
-        base = len(pages)
-        pages[LEAD_SHARE - 1] = replace(pages[LEAD_SHARE - 1], continues_on=base + 1)
-        numbered = [
-            replace(page, number=base + i, continues_from=LEAD_SHARE if i == 1 else None)
-            for i, page in enumerate(tail, start=1)
-        ]
-        pages.extend(numbered)
-        units[-1] = (units[-1][0], [*units[-1][1], *numbered])
+    if placed is None:
+        # No story fits whole: the edition prints no story and says so. A paper that cuts one to
+        # fit would be showing an unfinished article, which is the thing the rule forbids.
+        placed = first_unit
+    elif printed_items[0] != lead_index:
+        # The Contract states the item that leads it: a story that could not finish is not the lead.
+        lead_index = printed_items[0]
+        envelope = items[lead_index]
+        lead_id = str(envelope.get("id"))
+        # A lead the edition could not print at all still names the story it opens on, and the
+        # record says the cost it needed (TASK-DK0300).
 
     under_floor = (
         Finding(
@@ -823,7 +834,7 @@ def build_intent(
     exclusions = tuple(row for unit, _pages in units for row in unit.exclusions)
     shapes_for_item = placed.shapes
     chosen_figure, chosen_quote = placed.figure, placed.quote
-    fitted, page_findings = placed.pages, placed.findings
+    fitted = placed.pages
     repeats_placed = frozenset(name for page in fitted for name, _px in page.repeats)
     devices: dict[str, Device] = {
         "figure": _as_placed(chosen_figure, repeats_placed, "figure"),
@@ -873,10 +884,11 @@ def build_intent(
     )
     held = tuple(sorted([*held_extra, *held], key=lambda row: row.item))
 
-    # A close page must spend or fold. A one-page edition has no close page: the story ends
-    # and the paper ends. A close page that exists carries something a reader could keep.
+    # A close page must spend or fold. A one-page edition has no close page: the story ends and the
+    # paper ends - unless a story was held, because a held story has to be stated somewhere and the
+    # close page is its place (TASK-DK0300: "a story is held" implies a reader can see it).
     close_carried: list[str] = ["held"] if held else []
-    if len(pages) > 1:
+    if len(pages) > 1 or held:
         close_carried.extend(["counts", "archive"])
         pages.append(
             Page(
@@ -975,13 +987,15 @@ def build_intent(
             )
         },
         findings=(
-            *page_findings,
             *unit_findings,
             *closing,
             *unbalanced,
             *([under_floor] if under_floor is not None else []),
         ),
         segmentation=found,
+        # One segmentation per story, from the unit that placed it: the pages of an edition of
+        # several stories ask their own, never the lead's (TASK-DK0300).
+        segmentations={str(unit.envelope.get("id")): unit.found for unit, _pages in units},
         exclusions=exclusions,
         unresolved=settled(found.gaps, held_blocks_of(exclusions)),
         short_blocks=short_blocks(body),
@@ -1046,26 +1060,6 @@ def _page_role(
         else None
     )
     return role, earned, refused
-
-
-def _held_for_budget(envelope: Mapping[str, Any], pages: int, *, lead_only: bool = False) -> Held:
-    """An item the ceiling kept out, with the room that took it named, in numbers.
-
-    `held.lead-fills` is the rare case now (TASK-DK0296): a lead that filled its share *and* left
-    nothing for the rest. Every other hold is the edition's own limit.
-    """
-    return Held(
-        item=str(envelope.get("id")),
-        title=str(envelope.get("title") or ""),
-        reason=Reason(
-            "held",
-            "held.lead-fills" if lead_only else "held.not-in-this-edition",
-            {"blocks": len(_paragraphs(_body(envelope))), "pages": pages,
-             "budget": MAX_EDITION_PAGES,
-             "why": "the lead filled the edition's budget" if lead_only
-             else "the edition reached its budget"},
-        ),
-    )
 
 
 def _edition_accounting(
@@ -1175,6 +1169,11 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
     continued = continued_blocks(contract)
     per_item: dict[str, list[int]] = {}
     for page in contract.pages:
+        # The close page belongs to the edition, not to a story's body: it carries the held list and
+        # no block, so counting it as a page of its item made a story held whole read as printed
+        # with nothing drawn, and `body.omitted` named every block of it (TASK-DK0300).
+        if not page.blocks:
+            continue
         page_item = page.item or contract.lead.item
         rows = per_item.setdefault(page_item, [])
         for span in page.ranges:

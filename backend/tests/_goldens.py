@@ -28,9 +28,15 @@ from typing import Any
 #: chooses no columns (`TASK-DK0298`). A digest diff between `73a7b62~1` and its child shows
 #: `ADDED pages[i].item` and nothing else. Do not re-pin again without a second reason, in the
 #: commit that earns it.
+#:
+#: **Re-pinned again, at `DK0300`, for one shape: `long-read` phone.** A story prints whole or it
+#: is held, so a one-item edition whose story exceeds the ceiling now prints the held list and
+#: nothing else: this story needs 16 pages and the edition has 15, so the plan is one close page
+#: carrying `held.needs-block` and no page of the story. The other five digests are unchanged,
+#: because no other one-item snapshot is near the ceiling.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
     ("long-read", "a4"): "de5b416702b1d433",
-    ("long-read", "phone"): "2af6036f1b909b1b",
+    ("long-read", "phone"): "d6b35cf3b6fa78fb",
     ("image-heavy", "a4"): "959f76355c4bef96",
     ("image-heavy", "phone"): "f70c65358cfbef32",
     ("sparse", "a4"): "9f28c24567a1b7f0",

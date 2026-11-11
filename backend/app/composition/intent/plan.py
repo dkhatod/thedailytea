@@ -257,11 +257,13 @@ def _figure_region(device: Device, span: int) -> dict[str, Any]:
 def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, Any]:
     wanted = page.item or contract.lead.item
     envelope = next(i for i in contract.source["items"] if str(i["id"]) == wanted)
+    # A block index is meaningful only inside its own body: this page asks its own item's pieces.
+    found = contract.segments_of(wanted)
     # A repeat prints on the page that made room for it: the paginator placed it, so the page
     # says so. Reading the page's ranges to guess was a second author for the same decision.
     # The page's own item's device: two items share block indices, so the edition's map printed one
     # item's quote on another item's page (TASK-DK0291).
-    own_devices = contract.devices_of(page.item or contract.lead.item)
+    own_devices = contract.devices_of(wanted)
     device = own_devices.get("pull_quote")
     repeats_px = dict(page.repeats)
     pull = None
@@ -295,7 +297,7 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # title of a story the reader has not reached. A section mark that a story title follows at
     # once prints no opener of its own: two openers in a row say one thing twice.
     for row in body_rows:
-        owner = contract.segmentation.owner(row["block"])
+        owner = found.owner(row["block"])
         if (
             page.segment is not None
             and owner.start != page.segment.start
@@ -304,9 +306,7 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
             # A lead-in that the next piece names at once prints no opener of its own
             # (`contract.redundant_opener`; the contract records the collapse). The pair is a
             # property of the source, so the whole segmentation decides it, not this page.
-            if redundant_opener(
-                contract.segmentation.segments, segment_index(contract.segmentation, owner)
-            ):
+            if redundant_opener(found.segments, segment_index(found, owner)):
                 continue
             name = own_title(owner)
             # The device is the plan's decision, stated in the row: when the piece's own first
@@ -341,7 +341,7 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # that opens nothing and prints one run's material states the run's label
     # (`segments.label_for_page`), so the publisher's words never reach the reader under the
     # item's head.
-    carried = [contract.segmentation.owner(row["block"]) for row in body_rows]
+    carried = [found.owner(row["block"]) for row in body_rows]
     label = label_for_page(page.segment, carried, opens=bool(starts_piece))
     # The material a labelled run contributes is named **where it starts**, not only at the page
     # head: on a page that also holds the item's text the head names the item, and these are not

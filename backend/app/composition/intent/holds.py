@@ -14,12 +14,13 @@ unprinted blocks then surface as `body.omitted`, which is a finding rather than 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Protocol
+from dataclasses import dataclass
+from typing import Any, Protocol
 
 from app.composition.intent.devices import BlockRange
 from app.composition.intent.pagination import Fitted
 from app.composition.intent.segments import Exclusion, Gap, Segmentation
-from app.composition.intent.terms import Finding
+from app.composition.intent.terms import Finding, Reason
 
 HELD: str = "segment.held"
 
@@ -104,3 +105,50 @@ def holds(
         held.update(blocks)
         kept.append(finding)
     return tuple(kept), frozenset(held)
+
+
+@dataclass(frozen=True)
+class Held:
+    """An item this edition did not print, named rather than dropped."""
+
+    item: str
+    title: str
+    reason: Reason
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"item": self.item, "title": self.title, "reason": self.reason.as_dict()}
+
+
+def held_needs_block(
+    *,
+    item: str,
+    title: str,
+    blocks: int,
+    pages: int,
+    budget: int,
+    remaining: int,
+    passed_over: Sequence[int] = (),
+) -> Held:
+    """A story held whole (TASK-DK0300): the pages it needs, the ceiling, and what was left.
+
+    A story is not cut to fit the room that happens to remain - an unfinished article is not a
+    story - so the record states the three numbers a reviewer needs to see why it did not print.
+    """
+    return Held(
+        item=item,
+        title=title,
+        reason=Reason(
+            "held",
+            "held.needs-block",
+            {
+                "blocks": blocks,
+                "pages": pages,
+                "budget": budget,
+                "remaining": remaining,
+                "why": "the story does not fit whole in the pages the edition has left",
+                # A lead candidate that could not finish is named here, so the record says which
+                # story the edition passed over and why (TASK-DK0300).
+                **({"passed_over": list(passed_over)} if passed_over else {}),
+            },
+        ),
+    )

@@ -488,8 +488,8 @@ def test_a_held_item_is_a_justified_omission_with_a_reason():
     # budget keeps the claim - a held item carries a reason.
     source = material(filling_lead(), item("item-01", title="Second", blocks=[paragraph("x")]))
     ledger = emission_ledger(build_intent(source))
-    assert [row.item for row in ledger.omissions] == ["item-01"]
-    assert ledger.omissions[0].reason.code == "held.lead-fills"
+    assert [row.item for row in ledger.omissions] == ["item-big"]
+    assert ledger.omissions[0].reason.code == "held.needs-block"
     assert ledger.omissions[0].reason.params
 
 
@@ -538,7 +538,7 @@ def test_a_held_item_names_the_edition_not_a_slice():
     held = [row for page in plan["pages"] for row in page.get("list") or ()]
 
     assert held, "the held item must be stated, not dropped"
-    assert {row["code"] for row in held} == {"held.lead-fills"}, (
+    assert {row["code"] for row in held} == {"held.needs-block"}, (
         "the plan names a product reason, not a slice of a demo"
     )
     surface = (

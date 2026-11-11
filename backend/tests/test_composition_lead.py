@@ -125,8 +125,11 @@ def test_agreement_records_no_override():
 #: of the lead (Q108 §3). A diff here is a change to what 176 callers receive, and the commit that
 #: makes it says so. It moved for TASK-DK0291 (the day's second story prints) and again for
 #: DK0299: a page's head is the words it DRAWS, not the item's words, so a page that opens a piece
-#: mid-edition states a title and no deck or byline.
-NO_SEQUENCE = "a2910a6246fe3ade233f9de30bf352c08512dba8456cc828acc179ff4138e1e7"
+#: mid-edition states a title and no deck or byline. It moved for TASK-DK0300 because the two rules
+#: that decide a page changed: a story is placed whole, so the page it takes may be shorter than
+#: the front page's target and the contract says `pagination.front-short`, and every record a
+#: story earns now names the page the edition prints it on.
+NO_SEQUENCE = "6d7fc58d126dafb373348eb38e5dc5a41891d8f4e01f7dc126e992db7dff0086"
 
 
 def test_no_sequence_is_the_whole_contract_a_caller_without_one_already_got():

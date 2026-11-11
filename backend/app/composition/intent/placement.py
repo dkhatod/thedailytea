@@ -22,7 +22,7 @@ from app.composition.intent.folding import earn_pages, stated_pages
 from app.composition.intent.geometry import PageBox, box
 from app.composition.intent.heads import head_rule, head_words, page_heads
 from app.composition.intent.holds import holds
-from app.composition.intent.pagination import Fitted, Item, paginate, relocated
+from app.composition.intent.pagination import Fitted, Item, paginate, relocated, renumbered
 from app.composition.intent.segments import Exclusion, Segmentation, segment
 from app.composition.intent.terms import Finding, Reason
 
@@ -249,6 +249,10 @@ def place_item(
     if held_blocks:
         exclusions = exclusions + tuple(
             Exclusion(
+                # A block's identity is its item and its number (TASK-DK0301): a held block
+                # with no item is a block any story could claim, and the check reads it against
+                # the lead's body, so `item-09`'s tail came back as `item-12`'s (TASK-DK0300).
+                item=str(envelope.get("id")),
                 kind=str(getattr(found.owner(block), "kind", "other")),
                 start=block,
                 end=block + 1,
@@ -302,14 +306,14 @@ def pages_of(
     offset: int,
     sequence: Any,
     proposed: str | None,
-    roles: Sequence[str],
 ) -> tuple[list[Any], list[Finding]]:
     """One item's pages as the plan prints them, numbered after `offset`, and their records.
 
     The per-item half of the edition: a page's role, head and identity come from the item's own
     pages, so an edition of several items is a matter of numbering these and appending them. A
-    page's number is `offset + its number in this item`, so `Page.number` and every record that
-    names a page are the edition's.
+    page's number is `offset + its number in this item`, so `Page.number` and every record
+    that names a page are the edition's — the item's own records arrive here too, renumbered
+    once, rather than being appended where they were written (TASK-DK0300).
     """
     from app.composition.intent.contract import (
         Page,
@@ -331,12 +335,16 @@ def pages_of(
     fitted, deferred = placed.pages, set(placed.deferred)
     first_printed = placed.first_printed
     pages: list[Page] = []
+    # The unit's pages as the edition numbers them: a record's two pages are resolved against
+    # these, never against the item's own count from one (TASK-DK0300).
+    printed: list[Fitted] = []
     for page in fitted:
         # The edition's number, not the item's: a role is `role_for(page number)`, and page 2 of an
         # edition is a reading page however early it falls inside its item. The unit's own number
         # still keys the heads, which were stated per unit.
         local = page.number
         page = replace(page, number=offset + local)
+        printed.append(page)
         runs = _runs(page.blocks)
         # The page's **own** material decides its role (Q90 §1). The proposal reaches only the page
         # that opens the item it was made for; every other page of that item is a continuation,
@@ -449,4 +457,15 @@ def pages_of(
         ]
         if block is not None
     ]
-    return pages, [*mixed, *repeated_opener, *repeated_deck]
+    # The unit's own records name pages too, and they are the edition's: a story placed at page
+    # five does not continue a paragraph on page one. `renumbered` shifts a page with the sheet it
+    # prints on; `relocated` then puts a continuation on the two pages its block actually prints,
+    # which a boundary split can move apart. Both read the finished pages, never the plan
+    # (TASK-DK0300).
+    move = {page.number: offset + page.number for page in fitted}
+    return pages, [
+        *relocated(renumbered(placed.findings, move), printed),
+        *mixed,
+        *repeated_opener,
+        *repeated_deck,
+    ]

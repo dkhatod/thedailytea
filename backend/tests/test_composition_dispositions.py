@@ -414,11 +414,23 @@ def test_every_block_of_the_tail_has_its_own_disposition():
 
 
 def test_the_dispositions_account_for_every_block_of_the_run():
-    """A disposition per block, nothing in both columns, nothing in neither."""
+    """A disposition per block, nothing in both columns, nothing in neither.
+
+    A story held whole has no column to be in: the edition prints no page of it, and the `held`
+    record is what names it (TASK-DK0300). The one-item corpus for both shapes is the case: A4
+    prints the story, the phone's cannot finish in the pages the paper has.
+    """
     corpus = _corpus("long-read")
     payload = _lead_item(corpus)
     for shape in ("a4", "phone"):
         contract = build_intent(payload, shape=shape)
+        if contract.held:
+            (held,) = contract.held
+            assert held.reason.code == "held.needs-block", shape
+            assert not [page for page in contract.pages if page.blocks], (
+                f"{shape}: no page prints a story that is held"
+            )
+            continue
         excluded = {index for row in contract.exclusions for index in row.blocks}
         # The plan of the contract's own shape. `surface_plan(contract)` defaults to a4, so
         # the phone case was never exercised: a shape silently tested while the test claimed both.

@@ -99,9 +99,19 @@ def test_image_heavy_prints_the_run_or_names_it_out_of_the_paper():
 
 
 def test_long_reads_ledgers_still_close():
-    """The fix moves nothing that worked: both shapes close, whatever the shape's own numbers."""
+    """The fix moves nothing that worked: both shapes close, whatever the shape's own numbers.
+
+    A story the ceiling cannot hold is not a story this paper prints (TASK-DK0300): that shape's
+    edition is the close page and the held list, so it has no closing run to account for, and the
+    hold is the record that names every block of it.
+    """
     for shape in ("a4", "phone"):
         contract = build_intent(frozen("long-read"), shape=shape)
+        if contract.held:
+            (held,) = contract.held
+            assert held.reason.code == "held.needs-block", shape
+            assert not [page for page in contract.pages if page.blocks], shape
+            continue
         for run in closing_runs(contract):
             accounts_for(contract, run)
 

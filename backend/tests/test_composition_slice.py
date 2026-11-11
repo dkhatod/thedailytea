@@ -141,5 +141,5 @@ def test_the_fixture_holds_an_item_and_says_so():
     body = material["items"][0]["body"] = [{"kind": "paragraph", "text": "A. " * 14}] * 320
     lead = {**material["items"][0], "body": body}
     ledger = emission_ledger(build_intent({**material, "items": [lead, *material["items"][1:]]}))
-    assert [row.item for row in ledger.omissions] == ["item-01"]
-    assert ledger.omissions[0].reason.code == "held.lead-fills"
+    assert [row.item for row in ledger.omissions] == ["item-00"]
+    assert ledger.omissions[0].reason.code == "held.needs-block"

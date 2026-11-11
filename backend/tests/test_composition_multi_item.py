@@ -87,6 +87,54 @@ def test_a_one_item_plan_prints_byte_for_byte_what_it_printed():
 
 
 
+def test_a_non_lead_story_prints_in_one_page_set_and_its_records_name_it():
+    """One placement, one envelope: a story's pages, and every page its records name, are its own.
+
+    The defect this pins: a story placed after another was cut at its own page one, so the
+    records it earned named pages 1 and 2 — the lead's pages — while the story printed on pages
+    5 and 6. The ledger then read a continuation against a page holding another story's block.
+    Phone is where it broke, so phone is where it is asserted (TASK-DK0300).
+    """
+    path = FREEZE / "long-read" / "material.json"
+    if not path.exists():
+        pytest.skip("harness-local/freeze/long-read is absent: no corpus in this checkout")
+    frozen = json.loads(path.read_text())
+    contract = build_intent(frozen, shape="phone")
+    printed = [page for page in contract.pages if page.blocks]
+    stories = dict.fromkeys(page.item for page in printed)
+    assert len(stories) > 1, "the corpus prints more than one story: the boundary is exercised"
+
+    for story_item in stories:
+        numbers = [page.number for page in printed if page.item == story_item]
+        assert numbers == list(range(numbers[0], numbers[0] + len(numbers))), (
+            f"{story_item} prints on one run of pages, not a set: {numbers}"
+        )
+
+    # Every continuation names two pages, and those are the two pages its block prints on, in one
+    # story: a block index belongs to one body, so a pair that crosses stories names another
+    # story's block (the defect). The ledger asks the same question of the plan (TASK-DK0300).
+    by_number = {page.number: page for page in printed}
+    continuations = [f for f in contract.findings if f.code == "paragraph.continued"]
+    assert continuations, "the corpus continues a paragraph: the record exists to be checked"
+    for finding in continuations:
+        block = finding.params["block"]
+        first = by_number[finding.params["from_page"]]
+        second = by_number[finding.params["to_page"]]
+        assert first.item == second.item, f"block {block}: one continuation, one story"
+        assert block in first.blocks and block in second.blocks, (
+            f"block {block}: it prints on both pages the record names, "
+            f"{first.blocks} and {second.blocks}"
+        )
+        asserts = [
+            page.number
+            for page in printed
+            if page.item == first.item and block in page.blocks
+        ]
+        assert asserts == [first.number, second.number], (
+            f"block {block} prints on exactly the pair named: {asserts}"
+        )
+
+
 def test_a_devices_range_is_inside_its_own_items_body():
     """The invariant `devices.BlockRange` promises: a device cites its own item's blocks."""
     from app.composition.intent.contract import check_contract
@@ -120,15 +168,20 @@ def test_a_two_item_day_prints_item_as_first_paragraph_under_item_as_head():
     assert reconciled(contract, plan=surface_plan(contract)) == [], "and so is the ledger"
 
 
-def test_a_lead_that_fills_the_budget_holds_the_rest_with_a_reason():
-    """The ceiling binds: the held item names the room the lead took, in numbers."""
+def test_a_story_that_does_not_fit_whole_is_held_with_its_cost():
+    """Falsifier 4: a story too long to finish is never the lead, and is held with its numbers.
+
+    The cap-and-tail rule is gone (TASK-DK0300): a lead that cannot finish is not a lead, so the
+    next-ranked story takes the head and the long one is held with the pages it needed.
+    """
     contract = build_intent(day(filling_lead(), item("next", blocks=2)))
 
+    assert contract.lead.item == "item-next", "the story that fits whole takes the head"
     (held,) = contract.held
-    assert held.reason.code == "held.lead-fills", held.reason.code
-    assert held.reason.params["budget"] == 16
+    assert held.reason.code == "held.needs-block", held.reason.code
     assert held.reason.params["pages"] > held.reason.params["budget"]
-    assert {page.item for page in contract.pages if page.role != "close"} == {"item-big"}
+    assert held.reason.params["remaining"] >= 0
+    assert {page.item for page in contract.pages if page.role != "close"} == {"item-next"}
 
 
 def test_a_thin_day_says_it_is_thin_instead_of_repeating_stories():
