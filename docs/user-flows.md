@@ -127,6 +127,8 @@ the "fail small" principle, made concrete.
 Adding a source writes configuration only; the API never fetches. The fetch
 happens in the worker when the user asks for an edition. See ADR-0009. The
 compose job, its queue and the edition endpoints are TASK-DK0003's.
+On Sources, the settings card remains interactive without JavaScript. Its native
+form posts changes for server validation.
 
 ``` mermaid
 sequenceDiagram
