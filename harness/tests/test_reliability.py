@@ -30,7 +30,13 @@ def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
 def harness_repo(tmp_path):
     for directory in ("harness/bin", "harness/memory/rules", "harness/tasks"):
         (tmp_path / directory).mkdir(parents=True)
-    shutil.copy(REPO / "harness/bin/harness.py", tmp_path / "harness/bin")
+    shutil.copytree(
+        REPO / "harness" / "bin",
+        tmp_path / "harness" / "bin",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    assert _run(tmp_path, "task", "list").stdout == ""
     shutil.copy(REPO / "harness/harness.toml", tmp_path / "harness")
     for args in (("init", "-b", "main"), ("config", "user.name", "Test Reviewer")):
         subprocess.run(["git", *args], cwd=tmp_path, capture_output=True, check=True, timeout=60)

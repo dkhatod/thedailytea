@@ -132,6 +132,27 @@ describe('the fill fact beside a section', () => {
 		// The point of the fact: it says which way the paper is short.
 		expect(page).toContain('data-short="true"');
 	});
+	it('says what the section refused, and never throws on two equally named sources', () => {
+		// Two sources may share a display name and the same counts (ADR-0070); a
+		// keyed each over the sentences would throw on the duplicate.
+		const page = fact({
+			fill: {
+				...row,
+				heldBack: [
+					{ source: 'alpha', name: 'Same Name', paid: 0, unverified: 2 },
+					{ source: 'beta', name: 'Same Name', paid: 1, unverified: 0 }
+				]
+			}
+		});
+		expect(page).toContain('data-testid="held-back"');
+		expect(page).toContain('Same Name held back 2 posts (2 it could not vouch for).');
+		expect(page).toContain('Same Name held back 1 post (1 for paying subscribers).');
+	});
+
+	it('says nothing about a refusal when there was none', () => {
+		expect(fact({ fill: { ...row, heldBack: [] } })).not.toContain('data-testid="held-back"');
+	});
+
 	it('stops offering the fuller view while the section is drawn at full size', () => {
 		// The way back belongs to the proof's own note (surface.render.test.ts
 		// and settings.preview.e2e.ts): the fact states numbers, and one exit.

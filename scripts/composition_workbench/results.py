@@ -56,6 +56,42 @@ class Segment:
     parts: int = 1
     note: str | None = None
     rect: Rect | None = None
+    summary: bool = False
+    """A pointer, not the story's printing (ADR draft, `summary` placements).
+
+    A teaser prints an item's headline and a clipped opening so a reader can see
+    what is coming; the story itself still prints in full, in source order. Source
+    coverage excludes summary segments, because counting them would report the
+    opening as printed twice.
+    """
+    pointer: str | None = None
+    """For a summary placement: the page where the story itself starts.
+
+    Filled once the whole edition is composed, because the story prints later than
+    the pointer. `None` on a summary means it could not be resolved, which the
+    composer treats as a defect rather than printing a pointer to nowhere.
+    """
+    plate_model: bool | None = None
+    """How *this placement* was measured: with the story's plate charged, or not.
+
+    Distinct from `plate`, which is the story's drawing decision. One page can hold
+    an unplated continuation and a plated opening; measuring both with one model
+    moved a row (27 planned, 26 emitted) and could overflow the page.
+    """
+    plate: bool | None = None
+    """Whether this story prints its picture as a promoted plate. `None` means
+    the experiment did not decide (the emitter recomputes it); `False` is a
+    decision, and the emitter must honour it — a page measured without a plate is
+    a page the reader must draw without one, or it overflows by the plate's rows."""
+    display: dict[str, Any] | None = None
+    """The experiment's own drawing plan, when it has one.
+
+    The production control reads a placement the solver already measured and
+    planned: rows, plate decision and runs. Re-deriving them in the emitter gave
+    that placement 46 rows on a 39-row page (the solver charged 28) and painted
+    past the foot of the sheet — the emitter was drawing a page production never
+    drew. When this is set, the emitter publishes it instead of computing a second
+    opinion."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +103,13 @@ class Page:
     shape: str = ""
     """The page shape this page declares, when it has one. A label, because
     nothing outside an experiment reads it yet (TASK-DK0189)."""
+    plate: bool | None = None
+    """Which model measured this page: with the promoted plate, or without it.
+
+    The *measure* question, and it applies to every placement on the page,
+    continuations included — their rows were charged by the same model. `None`
+    means the experiment did not decide, and the emitter measures the way the
+    composer always has. The *draw* question lives on the segment."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +151,13 @@ class ExperimentResult:
     """`composed`, or `refused` when the approach declined the material outright."""
 
 
+def page_ref(number: int) -> str:
+    """A stable page label. The reader groups pages by this string."""
+    letter = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    index = max(0, number - 1)
+    return f"{letter[index // 26 % 26]}{index + 1}"
+
+
 COMPOSED = "composed"
 REFUSED = "refused"
 """A refusal is a result: the solver's own page limit is evidence, not a crash."""
@@ -132,6 +182,9 @@ def coverage_problems(result: ExperimentResult, scenario: Scenario) -> list[str]
     seen: dict[str, list[int]] = {}
     for page in result.pages:
         for segment in page.segments:
+            if segment.summary:
+                # A pointer does not print the story; the story still must.
+                continue
             seen.setdefault(segment.item_id, []).extend(
                 range(segment.block_start, segment.block_end + 1)
             )

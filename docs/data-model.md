@@ -63,17 +63,25 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   `consecutive_failures`, `next_fetch_at`, and the plugin's opaque `state`.
   It carries **no `user_id`** (see Invariants).
 - `source_runs`: one row per ingest (see `docs/plugins.md`).
+- `recipes`: user, name, recipe JSON. A saved recipe is data, not code; it is
+  the install input for the `web_recipe` plugin. Unique on `(user_id, name)`;
+  every read is scoped, so another user's recipe is a 404 (ADR-0069).
 - `items`: stable identity, unique on `(source_id, external_id)`.
 - `item_versions`: **append-only**. Type, schema version, title, URL, publish
   time, payload, `length_hint`, content hash, fetch time. A changed hash adds a
-  version and never updates a row.
+  version and never updates a row. A paywalled item type's payload carries its
+  classification under `paywall` (docs/plugins.md §3.2).
 
 ## 5. Editions
 
 - `editions`: profile, sequential `number`, local date, compose time, trigger
   (`schedule`, `manual`, `catchup`), status (`ready` | `partial`), **frozen
   layout**, **frozen source snapshot** (aliases, plugin, settings without
-  secrets, and each source's health and failure reason at compose time),
+  secrets, and each source's health and failure reason at compose time, plus
+  `paywall: {printable, refused_paid, refused_unverified}` for a source whose
+  items carry a paywall claim — the gate's tally over the items it loaded, an
+  audit fact about the store; the preview's reader-facing count is scoped to a
+  section and rides on that section's fill reading, docs/adr/0070),
   composer version, the cut counters, and — since schema 3 — the page the
   edition was composed onto: `page_count`, `geometry` (page size and margins),
   `type_spec`, and `layout_schema` (2 or 3).

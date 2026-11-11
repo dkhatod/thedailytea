@@ -1,0 +1,23 @@
+name = "tabloid"
+label = "Tabloid"
+intent = "A news desk's sheet: many stories, small headlines, briefs across every foot."
+
+[palette]
+paper = "#f7f4ea"
+ink = "#141210"
+muted = "#5c5347"
+rule = "#8f847040"
+hair = "#141210"
+accent = "#a3231a"
+
+[weights]
+variety = 40
+extra_item = 46
+crowd = 4
+leftovers = 40
+page = 130
+bands = 30
+
+[enabled]
+events = ["drop-cap", "number-panel", "pull-quote"]
+max_events_per_page = 1

@@ -15,9 +15,12 @@ Nothing here reads the database, the API, or the network.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .cleaning import CleanAudit, CleanPolicy
 
 SCHEMA = 1
 
@@ -36,10 +39,15 @@ class Item:
     body: tuple[dict[str, Any], ...]
     deck: str | None = None
     byline: str | None = None
+    #: Where the story lives, when it was ingested from the web. A held item prints as a
+    #: pointer to the archive, so the link is part of the item, not a renderer detail.
+    url: str | None = None
     image: str | None = None
     image_width: int | None = None
     image_height: int | None = None
     kind: str = "article"
+    duration_s: int | None = None
+    """A video or audio item's length in seconds. A panel tile prints it."""
 
     @property
     def word_count(self) -> int:
@@ -78,6 +86,16 @@ class Scenario:
     sections: tuple[SectionSpec, ...]
     items: dict[str, Item]
     origin: str = "synthetic"
+    #: The body-cleaning policy this paper carries. Set by `clean_scenario`;
+    #: `None` means the default policy (repeated images removed). Keeping the
+    #: policy on the scenario is what lets the planner, drawing and checks agree
+    #: without threading a flag through every call. A `TYPE_CHECKING` import
+    #: avoids a model <-> cleaning cycle at runtime.
+    cleaning: CleanPolicy | None = field(default=None, compare=False)
+    #: The removals behind `cleaning`, carried forward so a second pass does not
+    #: erase the audit a reviewer needs. `CleanAudit` is under TYPE_CHECKING for
+    #: the same reason as `CleanPolicy`.
+    cleaning_audit: CleanAudit | None = field(default=None, compare=False)
 
     def item(self, item_id: str) -> Item:
         try:
@@ -136,6 +154,7 @@ def _block(raw: Any, where: str) -> dict[str, Any]:
             "alt": str(raw.get("alt") or ""),
             "width": _int_or_none(raw.get("width"), where),
             "height": _int_or_none(raw.get("height"), where),
+            "caption": str(raw.get("caption") or ""),
         }
     block: dict[str, Any] = {"kind": kind, "text": _text(raw.get("text"), where)}
     if kind == "heading":
@@ -164,10 +183,12 @@ def _item(raw: Any, where: str) -> Item:
         body=tuple(_block(entry, f"{where} body[{index}]") for index, entry in enumerate(body)),
         deck=str(raw["deck"]) if raw.get("deck") else None,
         byline=str(raw["byline"]) if raw.get("byline") else None,
+        url=str(raw["url"]) if raw.get("url") else None,
         image=image_url,
         image_width=image_width,
         image_height=image_height,
         kind=str(raw.get("kind") or "article"),
+        duration_s=_int_or_none(raw.get("duration_s"), where),
     )
 
 
@@ -240,8 +261,15 @@ def scenario_from_dict(raw: Any, *, origin: str) -> Scenario:
 
 
 def load_scenario(path: Path) -> Scenario:
-    origin = "private" if "private" in path.name else "synthetic"
-    return scenario_from_dict(json.loads(path.read_text()), origin=origin)
+    """Read a scenario file, keeping the origin it declares.
+
+    A frozen file can be named anything, so a private run must not depend on the
+    word "private" surviving in its path: the file says what it is. Older files
+    (and the shipped scenarios) declare nothing, and the name is the fallback.
+    """
+    raw = json.loads(path.read_text())
+    origin = str(raw.get("origin") or ("private" if "private" in path.name else "synthetic"))
+    return scenario_from_dict(raw, origin=origin)
 
 
 def scenario_from_private_snapshot(path: Path, group_size: int = 4) -> Scenario:

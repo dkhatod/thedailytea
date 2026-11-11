@@ -8,7 +8,6 @@
 	const links = [
 		{ href: '/home', label: 'Home', path: '/home' },
 		{ href: '/sources', label: 'My Sources', path: '/sources' },
-		
 		{ href: '/archive', label: 'Archive', path: '/archive' },
 		{ href: '/profile', label: 'Profile', path: '/profile' }
 	];
@@ -165,7 +164,12 @@
 		.weather-slot:empty { display: none; }
 
 		nav {
-			column-gap: 14px;
+			column-gap: 10px;
+		}
+
+		nav a {
+			font-size: 10.5px;
+			letter-spacing: 0.12em;
 		}
 	}
 </style>

@@ -93,3 +93,4 @@ Do not alter application code, unrelated working-tree changes, user-level Pi set
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

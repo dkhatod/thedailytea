@@ -535,7 +535,38 @@ def part_runs(
             runs.append({"kind": "inline", "block": index, "rows": printed.rows})
     if run_start is not None:
         runs.append({"kind": "text", "from": run_start, "to": last})
-    return runs
+    return _drawable(runs)
+
+
+def _drawable(
+    runs: list[dict[str, object]],
+) -> list[dict[str, object]]:
+    """An inline picture needs text around it, and a part can hold it alone.
+
+    The reader draws an ``inline`` run inside the column flow of a text run: that
+    is what "a small picture inside a column" means. A part whose whole content is
+    one picture — a banner that opens the story, a divider beside nothing — has no
+    text run, so the renderer had nothing to attach the picture to and drew
+    nothing. Two banners in one edition were charged a row each and printed
+    nowhere, which no total can show. Such a run prints as a figure instead: the
+    same measured rows, drawn standalone.
+    """
+    spans = [
+        (int(str(run["from"])), int(str(run["to"])))
+        for run in runs
+        if run.get("kind") == "text" and "from" in run and "to" in run
+    ]
+    repaired: list[dict[str, object]] = []
+    for run in runs:
+        if run.get("kind") != "inline":
+            repaired.append(run)
+            continue
+        index = int(str(run["block"]))
+        if any(start <= index <= end for start, end in spans):
+            repaired.append(run)
+            continue
+        repaired.append({**run, "kind": "figure"})
+    return repaired
 
 
 def reading_unit(

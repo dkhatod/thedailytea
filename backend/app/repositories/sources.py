@@ -357,6 +357,40 @@ class SourceRepository(BaseRepository):
             raise NotFoundError("source")
         return record[0]
 
+    async def get_plugin_state(self, source_id: uuid.UUID) -> dict[str, Any]:
+        """The plugin's small per-source state (ETag, cursor), scoped by the join.
+
+        A source that exists but has no state row reads as `{}`. Another user's
+        source is `NotFoundError`, as everywhere else in this repository.
+        """
+        row = await self._session.execute(
+            text(
+                "SELECT st.state FROM sources s"
+                " LEFT JOIN source_state st ON st.source_id = s.id"
+                " WHERE s.id = :id AND s.user_id = :user_id"
+            ),
+            {"id": source_id, "user_id": self.user_id},
+        )
+        record = row.first()
+        if record is None:
+            raise NotFoundError("source")
+        value = record[0]
+        return dict(value) if isinstance(value, dict) else {}
+
+    async def set_plugin_state(self, source_id: uuid.UUID, state: dict[str, Any]) -> None:
+        """Write the plugin's state back through the source's scope."""
+        result = await self._session.execute(
+            text(
+                "INSERT INTO source_state (source_id, state)"
+                " SELECT s.id, CAST(:state AS jsonb) FROM sources s"
+                " WHERE s.id = :id AND s.user_id = :user_id"
+                " ON CONFLICT (source_id) DO UPDATE SET state = EXCLUDED.state"
+            ),
+            {"id": source_id, "user_id": self.user_id, "state": json.dumps(state)},
+        )
+        if rowcount(result) == 0:
+            raise NotFoundError("source")
+
     async def update_settings(
         self, source_id: uuid.UUID, *, config: dict[str, Any], secrets_encrypted: bytes | None
     ) -> Source:

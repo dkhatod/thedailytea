@@ -1,0 +1,225 @@
+<!doctype html><meta charset="utf-8"><title>Directions · reading scale</title><style>
+:root{--serif:"Iowan Old Style",Georgia,serif;--sans:"Helvetica Neue",ui-sans-serif,system-ui;
+ --mono:ui-monospace,"SF Mono",monospace;--lh:22.5px}
+*{box-sizing:border-box}
+body{margin:0;background:#0d0c0a;color:#efe8db;font:14px/1.6 var(--sans)}
+.wrap{max-width:1620px;margin:0 auto;padding:32px 32px 90px}
+.k{font:600 10px/1.2 var(--sans);letter-spacing:.28em;text-transform:uppercase;color:#b9a88c;margin:0 0 12px}
+h1.top{font:400 40px/1.06 var(--serif);letter-spacing:-.03em;margin:0 0 10px;max-width:36ch}
+.lede{color:#a89a82;max-width:100ch;margin:0 0 6px}.lede b{color:#eadcc4}
+.rule{border-top:1px solid #332d26;margin:26px 0 22px}
+.grid{display:flex;gap:26px;flex-wrap:wrap}.card{width:700px;display:grid;gap:7px}
+.sw{zoom:.878;border:1px solid #38312a;background:#fff}
+.sheet{width:794px;height:1123px;position:relative;overflow:hidden;padding:30px 34px 36px;
+ display:flex;flex-direction:column}
+.nm{font:600 10.5px/1.2 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:#e3d6c0;margin:0}
+.wh{font-size:12.5px;color:#9b8e77;margin:0;max-width:104ch}.wh b{color:#cfc2aa}
+.foot{position:absolute;left:34px;right:34px;bottom:16px;display:flex;
+ font:600 10px/1.3 var(--sans);letter-spacing:.14em;text-transform:uppercase}
+/* shared craft: hanging punctuation, baseline rhythm, staggered columns */
+.body{font:400 15px/1.5 var(--serif);text-align:justify;hyphens:auto;hanging-punctuation:always;
+ word-spacing:-.01em;text-wrap:pretty}
+.body p{margin:0 0 .62em}
+.body p+p{text-indent:1.15em}
+.pull{font:italic 400 24px/1.24 var(--serif);letter-spacing:-.012em;color:inherit;
+ hanging-punctuation:always;margin:.2em 0 .5em}
+.pull .src{display:block;font:600 10px/1.5 var(--sans);letter-spacing:.2em;text-transform:uppercase;
+ font-style:normal;opacity:.7;margin-top:5px}
+.stat{display:flex;align-items:flex-start;gap:14px;border-top:2px solid currentColor;
+ border-bottom:1px solid currentColor;padding:8px 0 7px}
+.stat .v{font:700 58px/.84 var(--serif);letter-spacing:-.045em}
+.stat .l{font:400 13px/1.42 var(--serif);max-width:24em;margin:0}
+.stat .u{display:block;font:600 9.5px/1.5 var(--sans);letter-spacing:.2em;text-transform:uppercase;opacity:.65}
+/* 1 · broadside */
+.bd{background:#f7f2e5;color:#12100d;font-family:var(--serif)}
+.bd .top{display:flex;align-items:baseline;border-bottom:4px solid #12100d;padding-bottom:5px}
+.bd .top .tt{font:700 27px/1 var(--serif);letter-spacing:-.02em}
+.bd .top .r{margin-left:auto;font:600 10px/1.3 var(--sans);letter-spacing:.2em;text-transform:uppercase}
+.bd h2{font:700 104px/.86 var(--serif);letter-spacing:-.055em;margin:10px 0 0;max-width:11ch}
+.bd .deck{font:400 18px/1.34 var(--serif);margin:8px 0 10px;max-width:32ch}
+.bd .band{background:#12100d;color:#f7f2e5;padding:10px 12px;font:700 24px/1.16 var(--serif);
+ letter-spacing:-.012em;margin-bottom:8px}
+.bd .body{columns:3;column-gap:14px;column-rule:1px solid #c9bfa9}
+.bd .pull{color:#8c2a1c;column-span:all;border-top:2px solid #12100d;border-bottom:1px solid #12100d;
+ padding:8px 0;margin:4px 0 8px}
+.bd .plac{margin-top:auto;border-top:2px solid #12100d;padding-top:7px;display:grid;
+ grid-template-columns:1fr 1fr;gap:5px 18px;font:700 16px/1.2 var(--serif)}
+.bd .plac span{color:#8c2a1c;font-size:10.5px;letter-spacing:.1em;font-weight:400}
+/* 2 · ledger */
+.ld{background:#fdfcf8;color:#141310;font-family:var(--serif)}
+.ld .top{display:flex;align-items:baseline;border-bottom:1px solid #141310;padding-bottom:3px;
+ font:600 10px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.ld .top .r{margin-left:auto}
+.ld h2{font:400 40px/1.1 var(--serif);letter-spacing:-.02em;margin:9px 0 3px}
+.ld .sub{font:400 13.5px/1.45 var(--serif);color:#46403a;margin:0 0 9px}
+.ld table{width:100%;border-collapse:collapse;font:400 12.5px/1.45 var(--mono)}
+.ld th{text-align:left;font-weight:600;border-bottom:1px solid #141310;padding:4px 0;font-size:10px;
+ letter-spacing:.12em;text-transform:uppercase}
+.ld td{border-bottom:1px dotted #b9ae97;padding:4px 0}
+.ld td.n{text-align:right;font-variant-numeric:tabular-nums}
+.ld .bars{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;align-items:end;height:64px;
+ margin:9px 0 4px;border-bottom:1px solid #141310}
+.ld .bars i{background:#141310}
+.ld .body{columns:2;column-gap:18px}
+.ld .pull{color:#8c2a1c}
+/* 3 · signal */
+.sg{background:#0b0f12;color:#f3f0e7;font-family:var(--serif)}
+.sg .top{display:flex;border-bottom:1px solid rgba(243,240,231,.28);padding-bottom:4px;
+ font:600 10px/1.3 var(--sans);letter-spacing:.26em;text-transform:uppercase;color:#93a3ad}
+.sg .top .r{margin-left:auto}
+.sg h2{font:700 98px/.86 var(--serif);letter-spacing:-.055em;margin:0;max-width:12ch}
+.sg .stat{border-color:rgba(243,240,231,.4)}
+.sg .stat .v{font-size:120px;color:#e0b875}
+.sg .body{columns:3;column-gap:18px;color:#cbd4da;font-size:13.5px;line-height:1.5;text-align:left}
+.sg .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin-top:auto;
+ border-top:1px solid rgba(243,240,231,.28);padding-top:9px}
+.sg .row p{font:400 12px/1.45 var(--serif);margin:0;color:#cbd4da}
+.sg .row b{display:block;font:600 9.5px/1.7 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:#e0b875}
+/* 4 · field notes */
+.fn{background:#f5f0e3;color:#1d1a15;font-family:var(--serif)}
+.fn .top{display:flex;border-bottom:1px solid #1d1a15;padding-bottom:3px;font:600 10px/1.3 var(--sans);
+ letter-spacing:.24em;text-transform:uppercase;color:#5b5346}
+.fn .top .r{margin-left:auto}
+.fn .body{display:grid;grid-template-columns:26px 1fr 168px;gap:16px;margin-top:10px;flex:1}
+.fn .run{writing-mode:vertical-rl;transform:rotate(180deg);font:600 10px/1 var(--sans);letter-spacing:.3em;
+ text-transform:uppercase;color:#8c2a1c;justify-self:end}
+.fn h2{font:italic 400 46px/1.04 var(--serif);letter-spacing:-.02em;margin:0 0 9px;max-width:18ch}
+.fn .body .body{display:block;font-size:15px;line-height:1.52;text-align:left}
+.fn .pull{color:#8c2a1c;border-left:3px solid #8c2a1c;padding-left:12px}
+.fn .vig{aspect-ratio:4/5;background-size:cover;background-position:center;border:1px solid #b9ae97;margin-bottom:9px}
+.fn .note{border-top:1px solid #b9ae97;padding-top:6px;font:italic 400 11.5px/1.5 var(--serif);color:#4a4237}
+.fn .note b{display:block;font:600 9.5px/1.7 var(--sans);letter-spacing:.22em;text-transform:uppercase;
+ color:#8c2a1c;font-style:normal}
+/* 5 · spread */
+.sp{background:#fbf9f3;color:#15120f;font-family:var(--serif)}
+.sp .top{display:flex;border-bottom:2px solid #15120f;padding-bottom:4px;font:600 10px/1.3 var(--sans);
+ letter-spacing:.22em;text-transform:uppercase}
+.sp .top .r{margin-left:auto;color:#6a6154}
+.sp h2{font:700 66px/.92 var(--serif);letter-spacing:-.04em;margin:6px 0 4px}
+.sp .plate{height:290px;background-size:cover;background-position:center;border:1px solid #b9ae97}
+.sp .cap{font:400 10.5px/1.4 var(--sans);color:#6a6154;margin:4px 0 6px;display:flex;gap:10px}
+.sp .cap .r{margin-left:auto}
+.sp .body{columns:3;column-gap:15px}
+.sp .pull{color:#8c2a1c;column-span:all;border-top:2px solid #15120f;border-bottom:1px solid #b9ae97;
+ padding:7px 0;margin:6px 0}
+.sp .idx{border-top:2px solid #15120f;margin-top:auto;padding-top:6px;font:400 12.5px/1.5 var(--serif);
+ columns:2;column-gap:20px}
+</style>
+<div class="wrap">
+<p class="k">Five directions · 15px body · hanging punctuation · statistics that earn their place</p>
+<h1 class="top">Now it reads. And every page has something to look at that is not a paragraph.</h1>
+<p class="lede">Same material, same five grammars, rebuilt at the reading scale: <b>15px body at 1.5</b>, decks at
+18px, captions at 10.5px, a <b>ten-step scale</b> and a baseline every element sits on. Each sheet now carries a
+<b>pull quote used to balance a column</b> and a <b>statistic lifted out of the text</b>, because those are the two
+devices that make a page stop being a wall of words.</p>
+<div class="rule"></div>
+<div class="grid">
+<div class="card"><div class="sw"><div class="sheet bd"><div class="top"><span class="tt">The Daily Tea</span>
+ <span class="r">broadside · no pictures · one stat</span></div>
+<h2>Zero<br>motion</h2>
+<p class="deck">Fear of falling behind, and spells of perfect stillness.</p>
+<div class="band">The egret test: if a thing can be watched without wanting anything from you, it is worth the trip.</div>
+<div class="body">
+ <p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p><p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p>
+ <blockquote class="pull">“It’s rare that you won’t catch a white egret or two in the reeds, and, if you stop to
+ watch, their perfect stillness casts a spell.”<span class="src">blackbird spyplane · page 1</span></blockquote>
+ <p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p><p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p>
+</div>
+<div class="stat"><span class="v">412</span>
+ <p class="l">pages the department published as a summary, in a document that arrived at four o’clock on a
+ Friday.<span class="u">figure · stated in the story</span></p></div>
+<div class="plac">
+ <div>The states come for OpenAI <span>platformer</span></div>
+ <div>Diesel of discontent <span>doomberg</span></div>
+ <div>Be outside for the sunrise <span>blackbird</span></div>
+ <div>Recycle bin <span>doomberg</span></div>
+</div>
+<div class="foot" style="color:#5b5346"><span>broadside</span>
+ <span style="margin:0 auto">the daily tea</span><span>1</span></div>
+</div></div><p class="nm">1 · Broadside — type is the picture</p><p class="wh">104px display, no photographs, a reversed band carrying the sentence, three columns at 15px, a pull quote spanning the measure to break the page, one statistic at 58px, a placard index.</p></div><div class="card"><div class="sw"><div class="sheet ld"><div class="top"><span>The Daily Tea · ledger</span>
+ <span class="r">no. 1 · 9 nov 2026</span></div>
+<h2>What today’s paper is made of</h2>
+<p class="sub">Every page accounted for: stories, blocks, pictures, the held list, and the minutes it takes to
+read them.</p>
+<table>
+<tr><th>item</th><th>source</th><th>blocks</th><th>pictures</th><th>min</th></tr>
+<tr><td>On having zero motion</td><td>Blackbird</td><td class="n">50</td><td class="n">1</td><td class="n">11</td></tr>
+<tr><td>The states come for OpenAI</td><td>Platformer</td><td class="n">64</td><td class="n">2</td><td class="n">9</td></tr>
+<tr><td>Diesel of discontent</td><td>Doomberg</td><td class="n">14</td><td class="n">1</td><td class="n">4</td></tr>
+<tr><td>Be outside for the sunrise</td><td>Blackbird</td><td class="n">16</td><td class="n">0</td><td class="n">5</td></tr>
+<tr><td>Meetups everywhere</td><td>ACX</td><td class="n">1580</td><td class="n">0</td><td>held</td></tr>
+</table>
+<div class="stat" style="margin-top:10px"><span class="v">144</span>
+ <p class="l">blocks printed, of 1,724 in the edition. 1,580 of them are held, named, and linked from the
+ close.<span class="u">the ledger · every block accounted for</span></p></div>
+<div class="bars"><i style="height:42%"></i><i style="height:58%"></i><i style="height:31%"></i><i style="height:74%"></i><i style="height:66%"></i><i style="height:49%"></i><i style="height:88%"></i><i style="height:55%"></i><i style="height:72%"></i><i style="height:40%"></i><i style="height:63%"></i><i style="height:51%"></i></div>
+<p class="sub" style="font-size:11px;margin-bottom:8px">blocks per page · the tallest page is 88% full, the
+shortest 40%, and each one says why.</p>
+<div class="body">
+ <p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p><p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p><p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p>
+ <blockquote class="pull">“Nothing was cut. Three stories were held, and the ledger prints why.”</blockquote>
+ <p>Today the speedrun hit another milestone ahead of schedule: the big multistate legal action. On Wednesday, state attorneys general sued OpenAI in eight separate state courts, alleging that the product was engineered to be agreeable and engaging to build trust, and that the company then abuses that trust. </p><p>Today the speedrun hit another milestone ahead of schedule: the big multistate legal action. On Wednesday, state attorneys general sued OpenAI in eight separate state courts, alleging that the product was engineered to be agreeable and engaging to build trust, and that the company then abuses that trust. </p>
+</div>
+<div class="foot" style="color:#4a443a"><span>the ledger</span>
+ <span style="margin:0 auto">the daily tea</span><span>2</span></div>
+</div></div><p class="nm">2 · Ledger — the paper as an account</p><p class="wh">Tables at 12.5px mono, tabular figures, a fill chart, one statistic at 58px, two columns of 15px reading and a pull quote to balance the foot.</p></div><div class="card"><div class="sw"><div class="sheet sg"><div class="top"><span>The Daily Tea</span>
+ <span class="r">signal · one page, one idea</span></div>
+<div style="margin:22px 0 8px"><svg viewBox="0 0 120 120" width="118" height="118"><circle cx="60" cy="60" r="8" fill="none" stroke="#e0b875" stroke-width="1" opacity="0.30"/><circle cx="60" cy="60" r="14" fill="none" stroke="#e0b875" stroke-width="1" opacity="0.37"/><circle cx="60" cy="60" r="20" fill="none" stroke="#e0b875" stroke-width="1" opacity="0.44"/><circle cx="60" cy="60" r="26" fill="none" stroke="#e0b875" stroke-width="1" opacity="0.51"/><circle cx="60" cy="60" r="32" fill="none" stroke="#e0b875" stroke-width="1" opacity="0.58"/><circle cx="60" cy="60" r="38" fill="none" stroke="#e0b875" stroke-width="1" opacity="0.65"/><circle cx="60" cy="60" r="44" fill="none" stroke="#e0b875" stroke-width="1" opacity="0.72"/><circle cx="60" cy="60" r="50" fill="none" stroke="#e0b875" stroke-width="1" opacity="0.79"/><circle cx="60" cy="60" r="56" fill="none" stroke="#e0b875" stroke-width="1" opacity="0.86"/></svg></div>
+<h2>The thing you do when you sit still is not nothing.</h2>
+<div class="stat" style="margin:14px 0 10px"><span class="v">9</span>
+ <p class="l">stories in today’s edition. Four read in full, two continue, three were held and named on the
+ close.<span class="u">derived · the paper can count</span></p></div>
+<div class="body"><p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p><p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p><p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p></div>
+<div class="row">
+ <p><b>read</b>On having zero motion · Blackbird Spyplane · 11 minutes</p>
+ <p><b>held</b>The 1,580-block directory. Filed, named, linked.</p>
+ <p><b>tomorrow</b>Sanctions, and the notebook. Probably no turn.</p>
+</div>
+<div class="foot" style="color:#93a3ad"><span>signal</span>
+ <span style="margin:0 auto">the daily tea</span><span>3</span></div>
+</div></div><p class="nm">3 · Signal — one idea, one page</p><p class="wh">Near-black, 98px, nine rings, the edition's count at 120px, three short columns at 13.5px and a footer of three facts.</p></div><div class="card"><div class="sw"><div class="sheet fn"><div class="top"><span>The Daily Tea · field notes</span>
+ <span class="r">thursday, 7.40</span></div>
+<div class="body">
+ <div class="run">Blackbird Spyplane · 11 min</div>
+ <div><h2>Reeds, then a train</h2>
+  <div class="body">
+   <p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p><p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p><p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p>
+   <blockquote class="pull">“Eleven minutes each way, subtracted from a queue I had not noticed I was
+   standing in.”</blockquote>
+   <p>Today the speedrun hit another milestone ahead of schedule: the big multistate legal action. On Wednesday, state attorneys general sued OpenAI in eight separate state courts, alleging that the product was engineered to be agreeable and engaging to build trust, and that the company then abuses that trust. </p><p>Today the speedrun hit another milestone ahead of schedule: the big multistate legal action. On Wednesday, state attorneys general sued OpenAI in eight separate state courts, alleging that the product was engineered to be agreeable and engaging to build trust, and that the company then abuses that trust. </p><p>Today the speedrun hit another milestone ahead of schedule: the big multistate legal action. On Wednesday, state attorneys general sued OpenAI in eight separate state courts, alleging that the product was engineered to be agreeable and engaging to build trust, and that the company then abuses that trust. </p>
+  </div></div>
+ <div><div class="vig" style="background-image:url('https://substackcdn.com/image/fetch/$s_!Xfmi!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F969c1e39-4535-45ad-a528-f0e6b3a793c6_1500x1987.png')"></div>
+  <div class="note"><b>the margin</b>We put this first because it is the only piece today that asks you to stop
+  doing something.<br><br><b>the count</b>3 egrets, 1 train, 11 minutes.<br><br><b>drawn</b>nine rings, one for
+  each story in the edition.</div></div>
+</div>
+<div class="foot" style="color:#5b5346"><span>field notes</span>
+ <span style="margin:0 auto">the daily tea</span><span>4</span></div>
+</div></div><p class="nm">4 · Field Notes — the margin carries the voice</p><p class="wh">Warm paper, a vertical running head, an italic 46px title, one column at 15px, a pull quote in the margin's colour, a vignette and three margin notes that count things.</p></div><div class="card"><div class="sw"><div class="sheet sp"><div class="top"><span>The Daily Tea</span>
+ <span class="r">the spread · what we have today</span></div>
+<h2>On having zero motion</h2>
+<p class="deck" style="font:400 17px/1.34 var(--serif);color:#2b241d;margin:0 0 7px">Fear of falling behind, and
+spells of perfect stillness.</p>
+<div class="plate" style="background-image:url('https://substackcdn.com/image/fetch/$s_!QEXS!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fcef4dc13-ce46-4aa2-8699-0480ca960208_1955x2592.png')"></div>
+<p class="cap"><span>The wetlands beside the Howard Beach A station · 3:2, whole columns</span>
+ <span class="r">plate · 1 of 1</span></p>
+<div class="body">
+ <p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p><p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p><p>The latest bugbear is AI successionism, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas. True successionism says that AIs should take over, killing humans or steamrolling over their interests. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control. </p>
+ <blockquote class="pull">“Nobody sat still, and we were there to be seen declining to.”</blockquote>
+ <p>Today the speedrun hit another milestone ahead of schedule: the big multistate legal action. On Wednesday, state attorneys general sued OpenAI in eight separate state courts, alleging that the product was engineered to be agreeable and engaging to build trust, and that the company then abuses that trust. </p><p>Today the speedrun hit another milestone ahead of schedule: the big multistate legal action. On Wednesday, state attorneys general sued OpenAI in eight separate state courts, alleging that the product was engineered to be agreeable and engaging to build trust, and that the company then abuses that trust. </p><p>Today the speedrun hit another milestone ahead of schedule: the big multistate legal action. On Wednesday, state attorneys general sued OpenAI in eight separate state courts, alleging that the product was engineered to be agreeable and engaging to build trust, and that the company then abuses that trust. </p>
+</div>
+<div class="stat"><span class="v">64</span>
+ <p class="l">blocks in the story that follows, and 8 state courts in the filing it is about.
+ <span class="u">figures · stated, never invented</span></p></div>
+<div class="idx"><div><b>Open thread 456</b> · what you are reading instead of the thing you said you would
+read.</div><div><b>Meetups everywhere</b> · 1,580 blocks, held for the archive.</div></div>
+<div class="foot" style="color:#6a6154"><span>the spread</span>
+ <span style="margin:0 auto">the daily tea</span><span>5</span></div>
+</div></div><p class="nm">5 · Spread — what we have today</p><p class="wh">A plate across the measure with its caption in the same block, three columns at 15px, a pull quote spanning the measure, one statistic, and the index at the foot.</p></div>
+</div>
+<div class="rule"></div>
+<p class="lede"><b>The craft layer, in one line each:</b> justify only above a 2.4in measure and tighten word
+spacing instead; hang the punctuation at the column edge; put every picture on whole columns and align it to a
+baseline; use the pull quote to absorb exactly the rows a column is over; lift a number only when the story
+states it; end every page with an edge. That is the difference between a feed and a paper.</p>
+</div>

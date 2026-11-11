@@ -12,38 +12,29 @@ next edition: a printed edition keeps the placements it was composed with.
 from __future__ import annotations
 
 import uuid
-from copy import deepcopy
-from typing import Any
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, require_same_origin
 from app.core.auth.service import AuthenticatedUser
 from app.core.papers import LAYOUT_PRESETS
+from app.schemas.layouts import LayoutIn, LayoutOut
+from app.services.layout_resolved import resolved_presets
 from app.services.layouts import get_layout, set_layout
 
 router = APIRouter(prefix="/v1", tags=["papers"], dependencies=[Depends(require_same_origin)])
 
-
-class LayoutIn(BaseModel):
-    """The wrapper exists so an unknown top-level key is refused before the
-    validator runs, and so the free-form part is contained."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    layout: dict[str, Any]
+# Every response here answers with the keys it was given: `exclude_unset` keeps a
+# section that declares no `blocks` from gaining `"blocks": null`, which the next
+# save would then store. The model is the shape; this is how it travels.
 
 
-class LayoutOut(BaseModel):
-    layout: dict[str, Any]
-    # The named presets, so the editor can add a section from one and "Reset"
-    # without hardcoding a shape the backend owns (design §9: add from a preset).
-    presets: dict[str, dict[str, Any]]
-
-
-@router.get("/profiles/{profile_id}/layout", response_model=LayoutOut)
+@router.get(
+    "/profiles/{profile_id}/layout",
+    response_model=LayoutOut,
+    response_model_exclude_unset=True,
+)
 async def get_paper_layout(
     profile_id: uuid.UUID,
     user: AuthenticatedUser = Depends(current_user),
@@ -51,11 +42,15 @@ async def get_paper_layout(
 ) -> LayoutOut:
     return LayoutOut(
         layout=await get_layout(session, user_id=user.id, profile_id=profile_id),
-        presets=deepcopy(LAYOUT_PRESETS),
+        presets=resolved_presets(LAYOUT_PRESETS),
     )
 
 
-@router.put("/profiles/{profile_id}/layout", response_model=LayoutOut)
+@router.put(
+    "/profiles/{profile_id}/layout",
+    response_model=LayoutOut,
+    response_model_exclude_unset=True,
+)
 async def put_paper_layout(
     profile_id: uuid.UUID,
     body: LayoutIn,
@@ -63,5 +58,9 @@ async def put_paper_layout(
     session: AsyncSession = Depends(get_session),
 ) -> LayoutOut:
     layout = await set_layout(session, user_id=user.id, profile_id=profile_id, layout=body.layout)
+    # Construction is the validation (Q74): a projection this contract cannot
+    # state fails here, before the commit, and the session rolls back. The other
+    # order tells the editor the save failed while the save is real.
+    written = LayoutOut(layout=layout, presets=resolved_presets(LAYOUT_PRESETS))
     await session.commit()
-    return LayoutOut(layout=layout, presets=deepcopy(LAYOUT_PRESETS))
+    return written

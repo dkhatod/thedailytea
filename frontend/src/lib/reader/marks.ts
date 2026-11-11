@@ -9,6 +9,8 @@
  * the one failure a reader would notice immediately.
  */
 
+import type { BodyBlock } from '../layout/types';
+
 /** The four inks the API keeps; anything else is a bug in the caller. */
 export type MarkColour = 'amber' | 'sage' | 'sky' | 'rose';
 
@@ -20,6 +22,14 @@ export interface Mark {
 	quote: string;
 	colour: MarkColour | string;
 	note: string | null;
+}
+
+/**
+ * A block whose text can carry a mark: prose, a heading or a quote. A list, a
+ * code block and an image are drawn, not annotated.
+ */
+export function isMarkable(block: BodyBlock): boolean {
+	return block.kind === 'paragraph' || block.kind === 'heading' || block.kind === 'quote';
 }
 
 export interface Segment {

@@ -20,7 +20,8 @@
           "url": "art://harbour",
           "alt": "An abstract illustration of a street with wide pavements and low light",
           "width": 1600,
-          "height": 1000
+          "height": 1000,
+          "caption": "The harbour front at first light, where the street bends away from the water."
         },
         {
           "kind": "paragraph",
@@ -103,6 +104,14 @@
         "height": 1400
       },
       "body": [
+        {
+          "kind": "image",
+          "url": "art://gauge",
+          "alt": "A dial drawn as a gauge with a single needle and a paper scale",
+          "caption": "The gauge at the harbour mouth, read by hand every hour since 1937.",
+          "width": 1600,
+          "height": 1000
+        },
         {
           "kind": "paragraph",
           "text": "The gauge is a small brick hut with a ladder inside it, and the ladder is the only part anyone ever photographs. The records live in eleven ledgers, most of them written by hand, and the handwriting changes about once a decade in the way that handwriting does when a job passes to somebody new."

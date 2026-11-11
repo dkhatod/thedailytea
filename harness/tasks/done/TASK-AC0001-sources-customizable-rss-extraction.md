@@ -204,3 +204,4 @@ uv run pytest backend/tests -q
 cd frontend && npm run check && npx vitest --run
 uv run python backend/app/export_openapi.py && git diff --stat openapi.json frontend/src/lib/api/generated
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -39,6 +39,7 @@ from app.api.v1.onboarding import router as onboarding_router
 from app.api.v1.plugins import router as plugins_router
 from app.api.v1.reader import router as reader_router
 from app.api.v1.reads import router as reads_router
+from app.api.v1.recipes import router as recipes_router
 from app.api.v1.schedules import router as schedules_router
 from app.api.v1.sources import router as sources_router
 from app.api.v1.weather_prefs import router as weather_prefs_router
@@ -150,6 +151,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(editions_router)
     app.include_router(onboarding_router)
     app.include_router(plugins_router)
+    app.include_router(recipes_router)
     app.include_router(reader_router)
     app.include_router(notebook_prefs_router)
     app.include_router(highlights_router)

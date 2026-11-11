@@ -200,13 +200,20 @@ async def test_fetch_honors_window_and_limit(all_events, config: dict, count: in
     [
         ("<html>cf challenge</html>", 403, "unreachable"),  # walled: a 403 challenge page
         ("<html>Just a moment...</html>", 200, "unreachable"),
-        ("<html><body>empty</body></html>", 200, "parse_error"),
     ],
 )
 async def test_fetch_typed_failures(all_events, html: str, status: int, kind: str) -> None:
     result = await all_events.module.fetch(_ctx(html, status=status), {"city": "blacksburg"})
     assert isinstance(result, TypedFailure)
     assert result.kind == kind
+
+
+async def test_an_empty_listing_is_a_normal_answer(all_events) -> None:
+    """A quiet city day keeps the source; it is not a parse failure."""
+    result = await all_events.module.fetch(
+        _ctx("<html><body>empty</body></html>"), {"city": "blacksburg"}
+    )
+    assert result == []
 
 
 async def test_fetch_requires_city(all_events) -> None:

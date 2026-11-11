@@ -250,13 +250,15 @@ async def test_the_verify_wait_follows_the_plugins_own_budget(
 
 
 @pytest.mark.usefixtures("worker_alive", "catalog")
-async def test_a_city_the_worker_cannot_read_is_removed_with_its_reason(
+async def test_a_city_the_site_did_not_answer_for_is_kept_to_retry(
     api: httpx.AsyncClient,
     database: Database,
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
+    """ADR-0046: "the site did not answer" is not "the link is wrong". A plugin
+    source is kept, unchecked and failing, and fetched again later."""
     await sign_up(api, users)
 
     render = fake_render(error=RenderError("unreachable", "render timed out"))
@@ -264,9 +266,60 @@ async def test_a_city_the_worker_cannot_read_is_removed_with_its_reason(
         api, database, web, plugins, render,
         {"plugin_id": "all_events", "config": {"city": "blacksburg"}, "name": "Blacksburg"},
     )
+    assert r.status_code == 201, r.text
+    assert r.json()["checked"] is False
+    listed = await _listed(api)
+    assert [(s["name"], s["last_run_status"], s["last_run_error"]) for s in listed] == [
+        ("Blacksburg", "failed", "unreachable")
+    ]
+
+
+@pytest.mark.usefixtures("worker_alive", "catalog")
+async def test_a_city_page_the_site_refuses_is_still_refused(
+    api: httpx.AsyncClient,
+    database: Database,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """A page the site will not give up is not a quiet day: `not_found` refuses
+    the add and leaves nothing behind. (A page that reads and lists no events is
+    a different answer, and it is kept — see the test below.)"""
+    await sign_up(api, users)
+
+    r = await _post_with_worker(
+        api, database, web, plugins, fake_render(error=RenderError("not_found", "no such city")),
+        {"plugin_id": "all_events", "config": {"city": "blacksburg"}, "name": "Blacksburg"},
+    )
     assert r.status_code == 422, r.text
-    assert r.json()["code"] == "source_unreachable"
+    # The code names what went wrong for the reader: the page was not found.
+    assert r.json()["code"] == "source_not_found"
     assert await _listed(api) == []
+
+
+@pytest.mark.usefixtures("worker_alive", "catalog")
+async def test_a_quiet_city_day_is_kept_not_refused(
+    api: httpx.AsyncClient,
+    database: Database,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """`allow_empty`: a configured plugin source whose first fetch legitimately
+    holds nothing — an events listing with no events today — is kept. Refusing it
+    would make a quiet city impossible to follow, and the next fetch would find
+    the events it has."""
+    await sign_up(api, users)
+
+    r = await _post_with_worker(
+        api, database, web, plugins, fake_render(html="<html><body>No events.</body></html>"),
+        {"plugin_id": "all_events", "config": {"city": "blacksburg"}, "name": "Blacksburg"},
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["checked"] is True
+    assert [(s["name"], s["last_run_status"], s["last_run_error"]) for s in await _listed(api)] == [
+        ("Blacksburg", "ok", None)
+    ]
 
 
 @pytest.mark.usefixtures("worker_alive", "catalog")
@@ -345,3 +398,243 @@ async def test_the_plugin_catalog_answers_the_setup_card(
 async def test_the_plugin_catalog_needs_a_login(api: httpx.AsyncClient) -> None:
     r = await api.get("/v1/plugins")
     assert r.status_code == 401
+
+
+def _anilist_answer() -> bytes:
+    """One answer for every AniList query: each query reads only its own key.
+
+    `FakeWeb` serves one body per host and path, and AniList is one endpoint.
+    Times are relative to the real clock, because the worker's `ctx.now` is.
+    """
+    import json
+    from datetime import UTC, datetime, timedelta
+
+    now = datetime.now(UTC)
+
+    def at(*, days: int) -> int:
+        return int((now + timedelta(days=days)).timestamp())
+
+    def show(media_id: int, title: str) -> dict:
+        return {
+            "id": media_id,
+            "isAdult": False,
+            "episodes": 12,
+            "siteUrl": f"https://anilist.co/anime/{media_id}",
+            "title": {"english": title, "romaji": title},
+            "coverImage": {"large": f"https://s4.anilist.co/cover/{media_id}.jpg"},
+        }
+
+    data = {
+        "MediaListCollection": {
+            "lists": [{"entries": [{"progress": 4, "media": {"id": 1, "isAdult": False}}]}]
+        },
+        "Page": {
+            "pageInfo": {"hasNextPage": False},
+            "airingSchedules": [
+                {"episode": 5, "airingAt": at(days=-1), "media": show(1, "Frieren")},
+                {"episode": 6, "airingAt": at(days=2), "media": show(1, "Frieren")},
+            ],
+            "media": [
+                {**show(7, "Trending show"), "description": "<p>Everyone is watching it.</p>"},
+            ],
+        },
+    }
+    return json.dumps({"data": data}).encode()
+
+
+@pytest.mark.usefixtures("worker_alive", "catalog")
+async def test_an_anilist_user_is_added_and_prints_in_the_paper(
+    api: httpx.AsyncClient,
+    database: Database,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """ADR-0045 end to end: add by username, check it, generate, read the paper.
+
+    The default layout prints all three parts: a new episode, the day's
+    "coming up" box and a trending title.
+    """
+    await sign_up(api, users)
+    web.bodies["graphql.anilist.co"] = _anilist_answer()
+
+    r = await _post_with_worker(
+        api, database, web, plugins, fake_render(),
+        {"plugin_id": "anilist", "config": {"username": "reader"}, "name": "AniList · reader"},
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["checked"] is True
+    listed = await _listed(api)
+    assert [(s["plugin_id"], s["health"], s["last_run_items"]) for s in listed] == [
+        ("anilist", "ok", 3)
+    ]
+    # The settings the add did not name are stored with their defaults.
+    source_id = listed[0]["id"]
+    settings = (await api.get(f"/v1/sources/{source_id}/settings")).json()
+    assert settings["config"]["upcoming_days"] == 7
+    assert settings["config"]["trending_manga"] is False
+
+    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    r = await api.post(f"/v1/profiles/{paper}/editions")
+    assert r.status_code == 202, r.text
+    async with web.client() as http:
+        await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
+    summary = (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"][0]
+    edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
+    # Distinct items: a front-page teaser and its full story are one item.
+    printed = sorted({(item["type"], item["title"]) for item in edition["items"]})
+    assert printed == [
+        ("article", "Coming up on your list"),
+        ("article", "Frieren: Episode 5"),
+        ("article", "Trending show"),
+    ]
+
+
+@pytest.mark.usefixtures("worker_alive", "catalog")
+async def test_a_youtube_channel_is_added_and_a_key_fills_it_in(
+    api: httpx.AsyncClient,
+    database: Database,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """ADR-0046 end to end: add a channel with no setup, then give it a key.
+
+    Without a key the public feed fills the source; the key is a write-only
+    secret (ADR-0014) that the API never returns, and the next fetch reads
+    the Data API with it, through the worker.
+    """
+    import json
+    from pathlib import Path
+
+    from sqlalchemy import text
+
+    fixtures = Path(__file__).parent / "fixtures" / "youtube"
+    channel = "UCBJycsmduvYEL83R_U4JriQ"
+    key = "fake-key-fake-key"  # a placeholder: gitleaks flags key-like values
+    await sign_up(api, users)
+    web.bodies["www.youtube.com/feeds/videos.xml"] = (fixtures / "channel_feed.xml").read_bytes()
+
+    r = await _post_with_worker(
+        api, database, web, plugins, fake_render(),
+        {
+            "plugin_id": "youtube",
+            "config": {"url": f"https://www.youtube.com/channel/{channel}"},
+            "name": "Marques Brownlee",
+        },
+    )
+    assert r.status_code == 201, r.text
+    listed = await _listed(api)
+    assert [(s["plugin_id"], s["health"], s["last_run_items"]) for s in listed] == [
+        ("youtube", "ok", 3)
+    ]
+    source_id = listed[0]["id"]
+
+    r = await api.put(
+        f"/v1/sources/{source_id}/settings",
+        json={
+            "config": {"url": f"https://www.youtube.com/channel/{channel}", "limit": 15},
+            "secrets": {"api_key": key},
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert key not in r.text
+    assert r.json()["secrets"] == {"api_key": {"set": True}}
+    assert key not in (await api.get(f"/v1/sources/{source_id}/settings")).text
+
+    def resource(video_id: str) -> dict:
+        return {
+            "id": video_id,
+            "snippet": {
+                "publishedAt": "2026-11-08T10:00:00Z",
+                "channelId": channel,
+                "channelTitle": "Marques Brownlee",
+                "title": "A video only the API listed",
+                "description": "Read through the API.",
+                "categoryId": "28",
+                "liveBroadcastContent": "none",
+            },
+            "contentDetails": {"duration": "PT9M5S", "caption": "false"},
+            "statistics": {"viewCount": "10", "likeCount": "2", "commentCount": "1"},
+        }
+
+    api_root = "www.googleapis.com/youtube/v3"
+    web.bodies[f"{api_root}/channels"] = json.dumps(
+        {"items": [{"id": channel, "contentDetails": {"relatedPlaylists": {"uploads": "UUx"}}}]}
+    ).encode()
+    web.bodies[f"{api_root}/playlistItems"] = json.dumps(
+        {"items": [{"contentDetails": {"videoId": "APIonly0001"}}]}
+    ).encode()
+    web.bodies[f"{api_root}/videos"] = json.dumps({"items": [resource("APIonly0001")]}).encode()
+    web.bodies[f"{api_root}/videoCategories"] = b'{"items": []}'
+
+    from tests.support import app_settings
+
+    # The worker decrypts the key with the instance's SECRETS_KEY (ADR-0014).
+    secrets_key = app_settings().secrets_key.get_secret_value()
+    r = await api.post(f"/v1/sources/{source_id}/fetch")
+    assert r.status_code in (200, 202), r.text
+    async with web.client() as http:
+        for _ in range(20):
+            await work_tick(
+                database.session_factory,
+                "test-worker",
+                plugins=plugins,
+                http=http,
+                secrets_key=secrets_key,
+            )
+    async with database.session_factory() as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT v.type, v.payload FROM item_versions v JOIN items i ON i.id = v.item_id"
+                    " WHERE i.source_id = :s"
+                ),
+                {"s": source_id},
+            )
+        ).mappings().all()
+    by_id = {row["payload"]["video"]["id"]: row for row in rows}
+    assert {row["type"] for row in rows} == {"video"}
+    assert "APIonly0001" in by_id, sorted(by_id)
+    api_video = by_id["APIonly0001"]["payload"]["video"]
+    assert api_video["source"] == "api"
+    assert (api_video["duration_s"], api_video["captions"]) == (545, False)
+    assert all(key not in json.dumps(row["payload"]) for row in rows)
+
+
+@pytest.mark.usefixtures("worker_alive", "catalog")
+async def test_a_youtube_channel_is_kept_while_youtubes_feed_is_down(
+    api: httpx.AsyncClient,
+    database: Database,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """Found live (2026-11-09): the add was refused during one of the feed's
+    outages, and the message said to add an API key, which only a kept source
+    can take. Now the source is kept, retrying, and its Settings take the key."""
+    await sign_up(api, users)
+    # No body for the feed: FakeWeb answers 500, which the plugin reads as
+    # `unreachable`, the same as the feed's 404 outages.
+    channel = "UCBJycsmduvYEL83R_U4JriQ"
+    r = await _post_with_worker(
+        api, database, web, plugins, fake_render(),
+        {
+            "plugin_id": "youtube",
+            "config": {"url": f"https://www.youtube.com/channel/{channel}"},
+            "name": "Marques Brownlee",
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["checked"] is False
+    listed = await _listed(api)
+    assert [(s["plugin_id"], s["last_run_error"]) for s in listed] == [("youtube", "unreachable")]
+    r = await api.put(
+        f"/v1/sources/{listed[0]['id']}/settings",
+        json={
+            "config": {"url": f"https://www.youtube.com/channel/{channel}"},
+            "secrets": {"api_key": "fake-key-fake-key"},
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["secrets"] == {"api_key": {"set": True}}

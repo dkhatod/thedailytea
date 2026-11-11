@@ -62,6 +62,7 @@ from app.composition.layout import (
     solve,
     type_spec_from_layout,
 )
+from app.composition.paywall import HeldBack
 from app.composition.pipeline import (
     CutReason,
     ItemRef,
@@ -147,6 +148,7 @@ def _fill(
     layout: Mapping[str, object],
     plan: LayoutPlan,
     available: Mapping[str, int],
+    held_back: Mapping[str, tuple[HeldBack, ...]],
     *,
     schema: int,
 ) -> tuple[Mapping[str, object], ...]:
@@ -194,6 +196,15 @@ def _fill(
                 "starts_on": first_page.get(key),
                 "items_placed": len(placed.get(key, set())),
                 "items_available": available.get(key, 0),
+                "held_back": [
+                    {
+                        "source": one.source,
+                        "name": one.name,
+                        "paid": one.paid,
+                        "unverified": one.unverified,
+                    }
+                    for one in held_back.get(key, ())
+                ],
                 "quiet": not placed.get(key),
             }
         )
@@ -360,12 +371,16 @@ class ComposeService:
             layout = _probe_pages(layout, subject=subject)
 
         sources = await self._reads.load_sources(profile_id=profile_id, user_id=user_id)
-        pool = await self._reads.load_pool(
+        loaded = await self._reads.load_pool(
             profile_id=profile_id,
             user_id=user_id,
             source_ids=[s.source_id for s in sources],
             now=now,
         )
+        # The pool holds only what the paper can print. What it refused is a
+        # per-source fact, and it is frozen with the edition so a quiet source
+        # can say why it was quiet (docs/adr/0070).
+        pool = loaded.candidates
         seen_ids, seen_urls = await self._reads.load_seen(profile_id=profile_id, user_id=user_id)
         # A question about one section is asked with that section's supply open
         # and the rest of the paper untouched, so nothing here forgets what the
@@ -393,7 +408,11 @@ class ComposeService:
 
         edition_id = uuid.uuid4()
         number, local_date, frozen_sources = await self._header(
-            profile=profile, sources=sources, pool=pool, now=now
+            profile=profile,
+            sources=sources,
+            pool=pool,
+            refused=loaded.refused_counts,
+            now=now,
         )
 
         # INSERTs are collected and flushed with executemany: one round-trip
@@ -420,6 +439,7 @@ class ComposeService:
             source_priorities=source_priorities,
             seen_ids=seen_ids,
             seen_urls=seen_urls,
+            refused=loaded.refused,
             subject=subject if (fullest or sketch) else None,
             copies=copies,
         )
@@ -642,7 +662,7 @@ class ComposeService:
             for item_id in claimed
         ]
         return Composed(
-            fill=_fill(layout, plan, available, schema=schema),
+            fill=_fill(layout, plan, available, chosen.held_back, schema=schema),
             notes=_notes(layout, plan),
             edition_id=edition_id,
             profile_id=profile_id,
@@ -683,9 +703,16 @@ class ComposeService:
         profile: Profile,
         sources: list[Source],
         pool: list[PoolCandidate],
+        refused: Mapping[str, dict[str, int]],
         now: datetime,
     ) -> tuple[int, date, dict[str, dict[str, object]]]:
-        """The edition's number, date and source snapshot. Reads only."""
+        """The edition's number, date and source snapshot. Reads only.
+
+        `refused` is what the pool's paywall gate turned away, per source alias
+        (`app.composition.paywall`): the count is frozen here because the items
+        behind it are, by design, not in the edition. A source with no claim at
+        all is absent from it, so an ordinary feed's snapshot is unchanged.
+        """
         number = await self._reads.next_edition_number(profile.id)
         pool_by_source: dict[str, list[ItemRef]] = {}
         for cand in pool:
@@ -698,6 +725,7 @@ class ComposeService:
                 "fresh": any(
                     r.clock >= now - _FRESH_WINDOW for r in pool_by_source.get(s.alias, [])
                 ),
+                **({"paywall": refused[s.alias]} if s.alias in refused else {}),
             }
             for s in sources
         }

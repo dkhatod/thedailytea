@@ -1,0 +1,140 @@
+{
+ "schema": 1,
+ "name": "single-long",
+ "blurb": "One long read and nothing else: no pictures, more blocks than any page. A test of uninterrupted reading and of continuations that do not invent interruptions.",
+ "sections": [
+  {
+   "key": "front",
+   "title": "Front Page",
+   "blocks": [
+    {
+     "key": "lead",
+     "style": "lead",
+     "items": [
+      "long-read"
+     ]
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": "long-read",
+   "title": "Eleven centimetres",
+   "source": "The Ashport Ledger",
+   "byline": "Mira Odell",
+   "deck": "A painted post and eleven names have been arguing with the water since 1964.",
+   "kind": "article",
+   "body": [
+    {
+     "kind": "paragraph",
+     "text": "The gauge is a painted post with a float and a clock, and nobody is paid to read it."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The rota lives on a clipboard in the harbour office and has eleven names on it."
+    },
+    {
+     "kind": "paragraph",
+     "text": "When a name leaves the rota somebody else writes theirs underneath without being asked."
+    },
+    {
+     "kind": "paragraph",
+     "text": "What the readings show is not dramatic. The mean has risen by eleven centimetres."
+    },
+    {
+     "kind": "paragraph",
+     "text": "Eleven centimetres is a hand's width, and a hand's width is a closed market twice a year."
+    },
+    {
+     "kind": "paragraph",
+     "text": "Eleven centimetres does not sound like a crisis, which is the difficulty with slow water."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The market hall was built to a level that was correct in 1938 and has not moved."
+    },
+    {
+     "kind": "heading",
+     "text": "The reading"
+    },
+    {
+     "kind": "paragraph",
+     "text": "The water has moved. Every flood now arrives with a metre of tide the builders never had."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The council's survey put the cost of moving the market at four million and of staying at six."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The difference is not the building. It is eleven days a year, compounded over twenty."
+    },
+    {
+     "kind": "paragraph",
+     "text": "A town without readings argues about whether the water is rising."
+    },
+    {
+     "kind": "paragraph",
+     "text": "A town with them argues about what to do, which is a better argument and a harder one."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The readings were on paper until 2004 and in a spreadsheet after that."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The spreadsheet was kept by a man who retired in 2019 and did not hand it on."
+    },
+    {
+     "kind": "heading",
+     "text": "The rota"
+    },
+    {
+     "kind": "paragraph",
+     "text": "Two years were recovered from a backup by his daughter, who works in insurance."
+    },
+    {
+     "kind": "paragraph",
+     "text": "She knew what a gap in a series does to a claim, which is the whole of the case."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The harbourmaster says the gauge will be read next year, and the rota has fourteen names."
+    },
+    {
+     "kind": "paragraph",
+     "text": "In April the council funded a digital gauge that reads itself every fifteen minutes."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The rota will continue anyway, because a machine cannot notice that the float is fouled."
+    },
+    {
+     "kind": "paragraph",
+     "text": "That is the whole of the argument: the town has been paying attention, unevenly, for years."
+    },
+    {
+     "kind": "quote",
+     "text": "\"We are not short of data. We are short of the person who wrote it down.\""
+    },
+    {
+     "kind": "paragraph",
+     "text": "The clipboard is a piece of municipal equipment that has outlived four committees."
+    },
+    {
+     "kind": "paragraph",
+     "text": "In March the gauge will have a twin, digital and automatic."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The rota will keep reading the post until the two disagree, which is the day the town learns which it trusts."
+    },
+    {
+     "kind": "paragraph",
+     "text": "That is what eleven centimetres has bought: not a wall, but an argument with numbers in front of it."
+    }
+   ]
+  }
+ ]
+}

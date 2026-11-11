@@ -238,6 +238,8 @@ export interface PresentedAs {
 }
 
 export interface ItemDisplay {
+	/** A pointer, not the story's printing (ADR-0065, proposed). */
+	summary?: boolean;
   brief?: BriefDisplay;
   /**
    * The frozen facts about the block this placement belongs to (TASK-DK0095):
@@ -266,9 +268,10 @@ export interface ItemDisplay {
   /** The block's one tile aspect, `[width, height]` (design §5.5). */
   aspect?: [number, number];
   /**
-   * The page a contents line points at, e.g. "B1": the page where its story
-   * prints in full (ADR-0045). Stored by the composer after the solve, so the
-   * renderer prints the letter and never recomputes it.
+   * The page a contents line or a summary placement points at, e.g. "B1": the
+   * page where its story prints in full (ADR-0045, ADR-0065). Stored by the
+   * composer after the solve, so the renderer prints the letter and never
+   * recomputes it.
    */
   pointer?: string;
 }

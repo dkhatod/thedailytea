@@ -80,3 +80,4 @@ Onboarding setup behavior, paper content, and navigation on other routes.
 ``` bash
 make verify-full # exit 0; full gate reused with --skip-verify
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

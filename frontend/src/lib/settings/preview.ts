@@ -18,6 +18,7 @@
 import type { Edition } from '../layout/types';
 import type { EditionDetailDto } from '../api/editions';
 import { toEdition } from '../layout/adapt';
+import type { HeldBack } from './paywall';
 
 /** How long a draft must sit still before it is worth a compose. */
 export const PREVIEW_DELAY_MS = 400;
@@ -64,6 +65,12 @@ export interface SectionFill {
 	placed: number;
 	available: number;
 	quiet: boolean;
+	/**
+	 * Posts this section's own rules reached and the paper refused, by source
+	 * (ADR-0070). Absent from an older answer, and from a section that refused
+	 * nothing.
+	 */
+	heldBack?: HeldBack[];
 }
 
 export interface PreviewState {
@@ -152,7 +159,28 @@ function fillOf(detail: EditionDetailDto): SectionFill[] {
 				startsOn: typeof row.starts_on === 'string' ? row.starts_on : null,
 				placed: count(row.items_placed),
 				available: count(row.items_available),
-				quiet: row.quiet === true
+				quiet: row.quiet === true,
+				heldBack: heldBackOf(row.held_back)
+			}
+		];
+	});
+}
+
+/** The refused posts the API sent for this section, or none. */
+function heldBackOf(raw: unknown): HeldBack[] {
+	if (!Array.isArray(raw)) return [];
+	return raw.flatMap((entry) => {
+		if (!entry || typeof entry !== 'object') return [];
+		const row = entry as Record<string, unknown>;
+		const source = row.source;
+		if (typeof source !== 'string' || source === '') return [];
+		const count = (value: unknown) => (typeof value === 'number' ? value : 0);
+		return [
+			{
+				source,
+				name: typeof row.name === 'string' ? row.name : source,
+				paid: count(row.paid),
+				unverified: count(row.unverified)
 			}
 		];
 	});

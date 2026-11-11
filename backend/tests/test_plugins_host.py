@@ -187,7 +187,14 @@ def test_repo_builtin_rss_plugin_loads() -> None:
     and test_plugin_substack.py."""
     loaded, skipped = PluginHost(REPO_ROOT / "plugins").discover()
     assert skipped == []
-    assert [p.manifest.id for p in loaded] == ["all_events", "rss", "substack"]
+    assert [p.manifest.id for p in loaded] == [
+        "all_events",
+        "anilist",
+        "rss",
+        "substack",
+        "web_recipe",
+        "youtube",
+    ]
     for plugin in (p for p in loaded if p.manifest.id in ("rss", "substack")):
         assert plugin.manifest.produces == ("article@1",)
         result = asyncio.run(plugin.module.fetch(None, {}))

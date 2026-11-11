@@ -10,6 +10,7 @@ the candidate set and keeps the best (docs/composer-design.md §5).
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Sequence
 from dataclasses import replace
@@ -44,6 +45,34 @@ from app.composition.typography import TypeSpec
 from app.composition.walk import Walk, fit_section, walk_section
 
 __all__ = ["place", "solve"]
+
+# `A1`, `AA3`: the label the page CHECK allows (the letter is 1-2 characters).
+_PAGE_LABEL = re.compile(r"^([A-Z]+)(\d+)$")
+
+
+def _page_order(label: str) -> tuple[int, int] | None:
+    """A page label as (letters, number), or None for one nobody can have written.
+
+    Labels are `letter + number` (`A1`, `AA3`). Comparing them as text puts
+    `A10` before `A2`, so the pointer guard compares the two parts.
+    """
+    match = _PAGE_LABEL.match(label)
+    if match is None:
+        return None
+    letters = 0
+    for char in match.group(1):
+        letters = letters * 26 + (ord(char) - 64)
+    return letters, int(match.group(2))
+
+
+def _is_later_page(target: str, page: str) -> bool:
+    """True only when `target` is a page the reader has not turned to yet.
+
+    A pointer may name neither its own page (redundant) nor an earlier one: a
+    story the reader has passed is behind them, not ahead (ADR-0045 \u00a72).
+    """
+    ahead, here = _page_order(target), _page_order(page)
+    return ahead is not None and here is not None and ahead > here
 
 
 def _number_parts(
@@ -134,6 +163,16 @@ def _number_parts(
             continue
         target = first_full_page.get(placement.item_version_id)
         if target is None:
+            continue
+        # A pointer names a page the reader has not turned to yet (ADR-0045
+        # §2). Naming its own page is a lie by redundancy — the reader is
+        # looking at the story — so that line is not drawn at all. Naming an
+        # earlier page is a lie outright, but the entry itself is true: the line
+        # prints and keeps its row, without a page to send the reader back to.
+        if target == placement.page:
+            continue
+        if not _is_later_page(target, placement.page):
+            contents.append(placement)
             continue
         contents.append(replace(placement, display={**placement.display, "pointer": target}))
     return tuple(contents)

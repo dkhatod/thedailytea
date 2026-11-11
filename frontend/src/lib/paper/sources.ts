@@ -34,7 +34,9 @@ export interface SourceGroup {
  * change to appear (docs/plugins.md §3's promise, applied to sources).
  */
 export const PLUGIN_GROUPS: Record<string, { key: string; label: string }> = {
-	all_events: { key: 'events', label: 'Local events' }
+	all_events: { key: 'events', label: 'Local events' },
+	anilist: { key: 'anime', label: 'Anime & manga' },
+	youtube: { key: 'video', label: 'Video' }
 };
 
 /** The container a source belongs to. Substack is a tag; the rest is its plugin. */
@@ -53,7 +55,7 @@ export function groupOf(source: Source): { key: string; label: string } {
  * containers, any other plugin, then plain feeds. An empty container is left out.
  */
 export function groupSources(sources: Source[]): SourceGroup[] {
-	const order = ['substack', 'events'];
+	const order = ['substack', 'events', 'anime', 'video'];
 	const groups = new Map<string, SourceGroup>();
 	for (const source of sources) {
 		const { key, label } = groupOf(source);
@@ -132,13 +134,20 @@ export function looksLikeFeedAddress(pathAndQuery: string): boolean {
 	);
 }
 
-export type Detected = { kind: 'allevents'; city: string } | { kind: SourceKind } | { error: string };
+export type Detected =
+	| { kind: 'allevents'; city: string }
+	| { kind: 'anilist'; username: string }
+	| { kind: 'youtube'; url: string }
+	| { kind: SourceKind }
+	| { error: string };
 
 /**
  * Which plugin takes what was pasted, from the text alone: the API never
  * fetches (ADR-0009), so a link is never opened here. A handle or a
  * `*.substack.com` address is a Substack. An `allevents.in/<city>` link is an
- * AllEvents source, and the city is read from the path. Any other link is
+ * AllEvents source, and the city is read from the path. An
+ * `anilist.co/user/<name>` link is an AniList source. A YouTube channel,
+ * playlist or video link is a YouTube source (ADR-0046). Any other link is
  * taken as a feed and shows a failing status if it is not one. A platform
  * with no plugin is named.
  */
@@ -159,10 +168,11 @@ export function parseTags(text: string): string[] {
  * field blank will do. It mirrors the service's seed: `substack`, `feed`, or
  * the plugin's own id.
  */
-export function seedTagFor(kind: 'substack' | 'feed' | 'allevents'): string {
+export function seedTagFor(kind: 'substack' | 'feed' | 'allevents' | 'anilist' | 'youtube'): string {
 	if (kind === 'substack') return 'substack';
 	if (kind === 'allevents') return 'all_events';
-	return 'feed';
+	// A plugin's own kind seeds its own tag, which is what a blank field means.
+	return kind;
 }
 
 export function detectSource(typed: string): Detected {
@@ -181,6 +191,18 @@ export function detectSource(typed: string): Detected {
 		return 'error' in allevents
 			? { error: allevents.error }
 			: { kind: 'allevents', city: allevents.city };
+	}
+	const anilist = parseAnilistUser(value);
+	if (anilist !== null) {
+		return 'error' in anilist
+			? { error: anilist.error }
+			: { kind: 'anilist', username: anilist.username };
+	}
+	// Before the unsupported list, which still names YouTube for the feed and
+	// Substack adds: a YouTube link goes to the YouTube plugin.
+	const youtube = parseYoutubeLink(value);
+	if (youtube !== null) {
+		return 'error' in youtube ? { error: youtube.error } : { kind: 'youtube', url: youtube.url };
 	}
 	if (
 		onList(host, UNSUPPORTED_HOSTS) &&
@@ -290,6 +312,137 @@ function cityOfPath(path: string): { city: string } | { error: string } {
 	return { city };
 }
 
+const YOUTUBE_HOST = /^(?:(?:www|m|music)\.)?youtube\.com$/i;
+const YOUTU_BE = /^(?:www\.)?youtu\.be$/i;
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const CHANNEL_ID = /^UC[A-Za-z0-9_-]{22}$/;
+const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
+const YOUTUBE_NAME = /^[^/?#\s]{1,100}$/;
+const SITE = 'https://www.youtube.com';
+const YOUTUBE_HELP = 'Paste a YouTube channel, playlist or video link, like https://www.youtube.com/@name.';
+
+/**
+ * One YouTube parse for every caller: any link a reader might paste, as the
+ * one canonical address the `youtube` plugin stores (its schema's pattern).
+ * `null` when the value is not a YouTube address at all; a typed reason when
+ * it is one but names nothing to follow.
+ *
+ * - channels: `/@handle` (lowercased: handles are case-insensitive),
+ *   `/channel/UC…`, `/c/name`, `/user/name`, and the channel's `videos.xml`;
+ * - playlists: `/playlist?list=…` and the playlist's `videos.xml`;
+ * - a video (`/watch?v=`, `youtu.be/`, `/shorts/`, `/live/`, `/embed/`):
+ *   kept as the video's address; the plugin follows the channel that posted it.
+ */
+export function parseYoutubeLink(value: string): { url: string } | { error: string } | null {
+	const trimmed = value.trim().replace(/^\/\//, 'https://');
+	const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+	let url: URL;
+	try {
+		url = new URL(withScheme);
+	} catch {
+		return null;
+	}
+	const host = url.hostname;
+	if (YOUTU_BE.test(host)) {
+		const id = url.pathname.split('/').filter(Boolean)[0] ?? '';
+		return VIDEO_ID.test(id) ? { url: `${SITE}/watch?v=${id}` } : { error: YOUTUBE_HELP };
+	}
+	if (!YOUTUBE_HOST.test(host)) return null;
+	const segments = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+	const [first = '', second = ''] = segments;
+	const params = url.searchParams;
+	if (first.startsWith('@') && YOUTUBE_NAME.test(first.slice(1))) {
+		return { url: `${SITE}/${first.toLowerCase()}` };
+	}
+	if (first === 'channel' && CHANNEL_ID.test(second)) return { url: `${SITE}/channel/${second}` };
+	if ((first === 'c' || first === 'user') && YOUTUBE_NAME.test(second)) {
+		return { url: `${SITE}/${first}/${second}` };
+	}
+	if (first === 'playlist' && PLAYLIST_ID.test(params.get('list') ?? '')) {
+		return { url: `${SITE}/playlist?list=${params.get('list')}` };
+	}
+	if (first === 'watch' && VIDEO_ID.test(params.get('v') ?? '')) {
+		return { url: `${SITE}/watch?v=${params.get('v')}` };
+	}
+	if (['shorts', 'live', 'embed'].includes(first) && VIDEO_ID.test(second)) {
+		return { url: `${SITE}/watch?v=${second}` };
+	}
+	if (first === 'feeds' && second === 'videos.xml') {
+		const channel = params.get('channel_id') ?? '';
+		const playlist = params.get('playlist_id') ?? '';
+		const user = params.get('user') ?? '';
+		if (CHANNEL_ID.test(channel)) return { url: `${SITE}/channel/${channel}` };
+		if (PLAYLIST_ID.test(playlist)) return { url: `${SITE}/playlist?list=${playlist}` };
+		if (YOUTUBE_NAME.test(user)) return { url: `${SITE}/user/${user}` };
+	}
+	return { error: YOUTUBE_HELP };
+}
+
+/**
+ * The YouTube setup card's input: any link `parseYoutubeLink` reads, or a bare
+ * `@handle`. A link to another site is refused, never turned into a channel.
+ */
+export function youtubeFromInput(value: string): { url: string } | { error: string } {
+	const trimmed = value.trim();
+	if (!trimmed) return { error: 'Paste a YouTube channel, playlist or video link.' };
+	if (/^@[^/?#\s]{1,100}$/.test(trimmed)) return { url: `${SITE}/${trimmed.toLowerCase()}` };
+	const parsed = parseYoutubeLink(trimmed);
+	if (parsed !== null) return parsed;
+	return { error: 'That link is not a YouTube channel, playlist or video.' };
+}
+
+/** A new YouTube source's name, from its address: `@mkbhd`, a name, or a kind. */
+export function youtubeName(url: string): string {
+	const path = url.replace(SITE, '');
+	if (path.startsWith('/@')) return path.slice(1);
+	const named = /^\/(?:c|user)\/(.+)$/.exec(path);
+	if (named) return named[1];
+	if (path.startsWith('/playlist')) return 'YouTube playlist';
+	return 'YouTube channel';
+}
+
+/** An AniList username as the plugin stores it (`config.schema.json`). */
+const ANILIST_NAME = /^[a-z0-9_-]{1,20}$/;
+const ANILIST_HOST = /^(?:www\.)?anilist\.co$/i;
+
+/**
+ * One AniList parse for every caller. `null` when the value is not an
+ * anilist.co address at all; a typed reason when it is one but names no user.
+ * `https://anilist.co/user/Name/animelist` -> `name`: AniList names are
+ * case-insensitive, and the lowercase name is the source's identity, so
+ * `Name` and `name` are one source.
+ */
+export function parseAnilistUser(value: string): { username: string } | { error: string } | null {
+	const trimmed = value.trim().replace(/^\/\//, 'https://');
+	const parts = /^(?:https?:\/\/)?([^/?#:\s]+)(\S*)$/i.exec(trimmed);
+	if (!parts || !ANILIST_HOST.test(parts[1])) return null;
+	const segments = parts[2].split(/[?#]/)[0].split('/').filter(Boolean);
+	const name = segments[0]?.toLowerCase() === 'user' ? segments[1]?.toLowerCase() : undefined;
+	if (!name || !ANILIST_NAME.test(name)) {
+		return { error: 'Paste an AniList profile link, like https://anilist.co/user/yourname.' };
+	}
+	return { username: name };
+}
+
+/**
+ * The AniList setup card's input: a profile link, or the username alone
+ * (`@` allowed). A link to another site is refused, never slugged into a name.
+ */
+export function anilistUserFromInput(value: string): { username: string } | { error: string } {
+	const trimmed = value.trim();
+	if (!trimmed) return { error: 'Paste your AniList profile link, or type your username.' };
+	const parsed = parseAnilistUser(trimmed);
+	if (parsed !== null) return parsed;
+	if (/^(?:https?:)?\/\//i.test(trimmed) || /^[a-z0-9.-]+\.[a-z]{2,}(?:\/|$)/i.test(trimmed)) {
+		return { error: 'That link is not an AniList profile.' };
+	}
+	const name = trimmed.replace(/^@/, '').toLowerCase();
+	if (!ANILIST_NAME.test(name)) {
+		return { error: 'An AniList username is letters and numbers, up to 20 of them.' };
+	}
+	return { username: name };
+}
+
 export function statusLabel(source: Pick<Source, 'health' | 'last_run_status'>): string {
 	if (source.health === 'ok') return 'OK';
 	if (source.health === 'degraded') return 'Retrying';
@@ -298,10 +451,7 @@ export function statusLabel(source: Pick<Source, 'health' | 'last_run_status'>):
 }
 
 /** A typed failure in a sentence, and what the reader can do about it. */
-const ERRORS: Record<
-	string,
-	{ text: string; retries: boolean; detail?: boolean; then?: string }
-> = {
+const ERRORS: Record<string, ErrorNote> = {
 	timeout: { text: 'Timed out', retries: true },
 	unreachable: { text: 'Could not be reached', retries: true },
 	rate_limited: { text: 'Asked us to slow down', retries: true },
@@ -329,34 +479,144 @@ const ERRORS: Record<
 	}
 };
 
-const RETRY = 'It will be tried again before your next edition.';
+/**
+ * A YouTube source that did not answer. The fact only: the plugin reads the
+ * public feed when a configured key's API call fails, and it also resolves a
+ * channel page, so a key may already be the thing that failed and adding one is
+ * never promised to help.
+ */
+const YOUTUBE_DOWN =
+	'YouTube did not answer. This is usually their outage; the next fetch will try again.';
 
-/** The "Last error" line, or null when the source is fine or has no error. */
-export function errorNote(
-	source: Pick<
-		Source,
-		'health' | 'last_run_status' | 'last_run_error' | 'last_run_error_detail'
-	>
-): string | null {
-	if (source.health === 'ok' || source.last_run_status !== 'failed') return null;
-	const known = source.last_run_error ? ERRORS[source.last_run_error] : undefined;
-	if (!known) return 'Could not be fetched.';
-	const detail =
-		known.detail && source.last_run_error_detail ? ` (${source.last_run_error_detail})` : '';
-	const then = known.then ? ` ${known.then}` : '';
-	const retry = known.retries && source.health === 'degraded' ? ` ${RETRY}` : '';
-	return `${known.text}${detail}.${then}${retry}`;
+/**
+ * The sentence for a YouTube `unreachable`, chosen from what the detail names.
+ * The kind says "did not answer"; only the detail says which path did, and each
+ * path has its own remedy.
+ */
+function youTubeUnreachable(detail: string): ErrorNote {
+	const named = detail.toLowerCase();
+	// The API failed: a key is what stopped answering, so clearing it is the fix.
+	if (/\bapi\b|\bquota\b/.test(named)) {
+		return {
+			text: 'The API key was refused or the quota is spent. Clearing it returns this source to the public feed.',
+			retries: false
+		};
+	}
+	// The public feed failed: the API is an option, never a promise.
+	if (/\bfeed\b/.test(named)) {
+		return {
+			text: YOUTUBE_DOWN,
+			retries: false,
+			then: 'A key in Settings may read the API instead.'
+		};
+	}
+	// A detail that names neither path (a bare `http 503`) leaves the fact alone.
+	return { text: YOUTUBE_DOWN, retries: false };
 }
 
 /**
- * The note for a source that reads fine but gives the paper nothing: the reader
- * keeps only entries with full article text, so a feed of headlines and links
- * yields no items. Null for any other source.
+ * Where a code means something more specific for one plugin. AniList has no
+ * login here (public profiles only, ADR-0045): `auth_required` is a private
+ * profile, which only the reader can change, on AniList.
  */
-export function emptyNote(source: Pick<Source, 'health' | 'last_run_items'>): string | null {
-	return source.health === 'ok' && source.last_run_items === 0
-		? 'No full articles in this feed, so it adds nothing to your paper.'
-		: null;
+const PLUGIN_ERRORS: Record<string, Record<string, ErrorNote>> = {
+	anilist: {
+		auth_required: {
+			text: 'This AniList profile is private. Make it public on AniList to follow it.',
+			retries: false
+		},
+		not_found: { text: 'There is no AniList user with that name.', retries: false }
+	},
+	// The API key is the only thing a YouTube source can have refused (ADR-0046).
+	youtube: {
+		// The public feed has outages of hours (ADR-0046). Which path failed is in
+		// the run's detail, so the sentence reads it (`youTubeUnreachable`).
+		unreachable: { text: YOUTUBE_DOWN, retries: false, byDetail: youTubeUnreachable },
+		auth_required: {
+			text: 'Google refused the YouTube API key. Replace it in Settings, or clear it to use the public feed.',
+			retries: false
+		},
+		not_found: {
+			text: 'YouTube says this channel, playlist or video is missing or private.',
+			retries: false
+		}
+	}
+};
+
+const RETRY = 'It will be tried again before your next edition.';
+
+/** One entry of the error tables: what to say, whether it is retried, and what to add. */
+type ErrorNote = {
+	text: string;
+	retries: boolean;
+	detail?: boolean;
+	then?: string;
+	/** A sentence read off the run's detail, for a kind the detail says more about. */
+	byDetail?: (detail: string) => ErrorNote;
+};
+
+/** The "Last error" line, or null when the source is fine or has no error. */
+export function errorNote(
+	source: Pick<Source, 'health' | 'last_run_status' | 'last_run_error'> & {
+		plugin_id?: string;
+		last_run_error_detail?: string | null;
+	}
+): string | null {
+	if (source.health === 'ok' || source.last_run_status !== 'failed') return null;
+	// A plugin may explain its own codes better than the host can (ADR-0045, 0046),
+	// and the host's table is the fallback so an unlisted plugin still says something.
+	const own = source.plugin_id ? PLUGIN_ERRORS[source.plugin_id] : undefined;
+	const code = source.last_run_error;
+	const entry = code ? (own?.[code] ?? ERRORS[code]) : undefined;
+	if (!entry) return 'Could not be fetched.';
+	const detail = source.last_run_error_detail ?? null;
+	// A kind the detail can explain further (YouTube's `unreachable`) says so here.
+	const refined = detail ? entry.byDetail?.(detail) : null;
+	const known = refined ?? entry;
+	// A plugin's line is a sentence already; the host's is a phrase. Only the phrase
+	// needs the full stop, and a status detail belongs inside it, not after it.
+	let text = known.text;
+	if (known.detail && detail) {
+		text = `${text.replace(/\.$/, '')} (${detail}).`;
+	} else if (!text.endsWith('.')) {
+		text = `${text}.`;
+	}
+	if (known.then) text = `${text} ${known.then}`;
+	if (known.retries && source.health === 'degraded') text = `${text} ${RETRY}`;
+	return text;
+}
+
+/** What an empty feed says: the paper keeps only items it has the full text of. */
+const EMPTY_FEED = 'No full articles in this feed, so it adds nothing to your paper.';
+
+/** What an empty plugin source says when the plugin has no wording of its own. */
+const EMPTY_PLUGIN = 'Nothing to print from this source yet.';
+
+/**
+ * What an empty source says, per plugin. A healthy source with no items is
+ * allowed (`allow_empty`), so a quiet plugin source states its own fact and
+ * never a problem: AllEvents has no event in the reader's window, YouTube no
+ * video since the last edition, AniList nothing new on the list.
+ */
+const EMPTY_NOTES: Record<string, string> = {
+	all_events: 'No events in your window right now.',
+	youtube: 'No videos since the last edition.',
+	anilist: 'Nothing new on this list.'
+};
+
+/**
+ * The note for a source that reads fine but gives the paper nothing: a feed of
+ * headlines and links yields no items, and a plugin's own sentence says what it
+ * would have printed. Null for any other source.
+ */
+export function emptyNote(
+	source: Pick<Source, 'health' | 'last_run_items'> & { plugin_id?: string }
+): string | null {
+	if (source.health !== 'ok' || source.last_run_items !== 0) return null;
+	const plugin = source.plugin_id;
+	// A feed, and a Substack (a feed too, ADR-0043), has articles to have none of.
+	if (!plugin || plugin === 'rss' || plugin === 'substack') return EMPTY_FEED;
+	return EMPTY_NOTES[plugin] ?? EMPTY_PLUGIN;
 }
 
 /** "Never" for a source that has not worked yet, otherwise the formatted time. */

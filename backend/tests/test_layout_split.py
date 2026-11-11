@@ -247,7 +247,10 @@ def test_a_divider_prints_as_a_line_not_a_photograph() -> None:
         spec=spec,
         role=ROLES["story"],
     )
-    assert [run["kind"] for run in runs] == ["inline"]
+    # Alone on its rows there is no column flow to draw it inside, so it prints
+    # as a figure: the same one row, drawn standalone (see `_drawable`).
+    assert [run["kind"] for run in runs] == ["figure"]
+    assert runs[0]["rows"] == 1
 
 
 def test_a_small_picture_is_never_inflated() -> None:
@@ -268,7 +271,7 @@ def test_a_small_picture_is_never_inflated() -> None:
         spec=spec,
         role=ROLES["story"],
     )
-    assert [run["kind"] for run in runs] == ["inline"]
+    assert [run["kind"] for run in runs] == ["figure"]
     rows = rows_of(icon, 12, geometry, spec, columns=text_columns(12))
     assert rows[0] <= 4, "an icon costs a few rows, not a box"
 
@@ -582,3 +585,29 @@ def test_a_media_panel_continues_across_pages_without_hanging() -> None:
 def test_a_media_panel_at_the_edition_ceiling_fails_without_hanging() -> None:
     with pytest.raises(EditionPageLimitError):
         _video_plan(500)
+
+
+def test_a_picture_between_two_paragraphs_stays_inline() -> None:
+    # With text around it, an inline picture prints inside the column flow.
+    geometry, spec = PageGeometry(), TypeSpec()
+    item = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=(
+            {"kind": "paragraph", "text": "Before the picture."},
+            {"kind": "image", "url": "https://cdn.test/logo-120x90.png"},
+            {"kind": "paragraph", "text": "After the picture."},
+        ),
+    )
+    runs = part_runs(
+        item,
+        0,
+        2,
+        span=12,
+        columns=text_columns(12),
+        geometry=geometry,
+        spec=spec,
+        role=ROLES["story"],
+    )
+    kinds = [run["kind"] for run in runs]
+    assert "inline" in kinds and "figure" not in kinds, runs

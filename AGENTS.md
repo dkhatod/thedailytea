@@ -2,6 +2,9 @@
 
 A newspaper-style aggregator. Design considering scale: `docs/ARCHITECTURE.md`.
 
+- **The manager/subagent workflow is personal, not product.** Handoffs, the brief template,
+  the question channel and the claim audit live in `harness-local/agent-workflow/` and are not
+  tracked. Older notes that cite `docs/handoffs/…` refer to that directory.
 - **Frontend work** (`frontend/`): read `frontend/AGENTS.md` first.
 - **Backend work** (`backend/`): read `backend/AGENTS.md` first.
 - `harness` means `uv run harness/bin/harness.py`; use `<command> --help` for
@@ -28,13 +31,40 @@ answers; do not hold them in your head.
 4. **Think abstractly, and be ambitious.** Read
    `.agents/skills/be-ambitious/SKILL.md`. Its four questions plus the rewritten
    ask are the Definition. Ask what the goal beyond the goal is, and what the
-   best person in this field would do that was not asked for.
+   best person in this field would do that was not asked for. Read the
+   `ponytail` skill for the mechanism: the outcome is ambitious, the mechanism
+   is the smallest one that achieves it.
 5. **Push back when warranted.** If a simpler approach exists, say so and say
    why. Disagree when the evidence says so.
 
 A specific request with one reasonable approach needs one sentence per field.
 That is enough; routine work stays light. Writing uses ASD-STE100: short
 sentences, active voice, consistent terms.
+
+### Delegation: the task file belongs to the session that opened the work
+
+The session that opens the work owns the task file. It runs `harness task new`,
+`recall`, `capture`, `use`, and `task update`, and it decides what "done" means.
+
+A delegated agent does not run `harness task`, `harness recall`, `harness
+capture`, or `harness use`. It works in the tree, runs the checks its brief
+names, and reports. The session that briefed it records the result.
+
+An agent that finds a second defect outside its brief names it in the report. It
+does not open a task, and it does not fix it in the same commit. If the brief
+and this file disagree about the process, the brief wins.
+
+A delegated agent also does not open a pull request, commit, or push unless the
+brief says so, and does not take screenshots or issue a visual verdict unless
+the brief asks for one.
+
+Everyone asks when unsure: the manager asks the owner, and the delegate asks the manager.
+Asking is a duty, not a courtesy, and an unasked question that reached the report too late is a
+defect in the brief. A delegated agent **asks** instead of guessing. A subagent cannot reach the UI, so
+it asks through a file: it writes the question, the options and its
+recommendation to `harness-local/questions.md`, and the session that briefed it
+answers in `harness-local/answers.md`. Silence is not a decision: with no answer,
+the agent takes the most reversible option and says which one it took.
 
 ### Aligning, when the ask is vague
 
@@ -45,6 +75,16 @@ looks specific. For a specific request with one reasonable approach, state your
 reading in one sentence and proceed. If new facts change the plan, realign. In
 a non-interactive run, record the options and choose the most reversible one.
 No implicit state machines.
+
+## Where a document lives
+
+`docs/` is the product's documentation and it ships to everyone: architecture, ADRs, API, data model,
+tests, the studies that record what the engine does. Write there when the document is true for anyone who
+reads the repo.
+
+Planning, PR notes, handoffs, briefs, and anything about how I run the agents are **not** product
+documentation. They live in `harness-local/agent-workflow/`, which is untracked. If a planning note seems
+to matter to everyone, promote the fact into `docs/` in the product's voice — do not move the note.
 
 ## Configurability and transparency
 Expose a choice as a setting only when it changes a perceivable outcome, has a
@@ -66,9 +106,26 @@ Quality is part of acceptance. These are structural rules, not taste:
    somewhere is a monolith in the making. The hand-written ceiling here is about
    700 lines for Python and 1,900 for a Svelte surface; a new file near that is a
    design smell, and a file past it needs a reason in the Plan.
+   **Hitting the ceiling is the signal to design a module, not to raise the
+   number.** When a change would push a file past it, extract the responsibility
+   that does not belong there — one job per module, a narrow interface, the tests
+   as the oracle — and say in the Plan which module you created and why. The gate
+   is `make check-sizes`: a file may not grow past its recorded budget. It does
+   **not** require an oversized file to shrink when touched, because that rule
+   made people compress code to satisfy a counter — statements tucked onto one
+   line, names shortened, docstrings thinned. **Never trade readability for a line
+   count.** A file that grew a little and reads better is fine; a terser file is a
+   style regression wearing a tidy diff. Generated code and dev-only experiments
+   are exempt by name in `scripts/check_sizes.py`.
 4. **Do not write it twice.** Search for the concept before you implement it.
    Reuse or widen the existing function. Two copies of one rule is a defect even
    while both pass tests, because the next change will fix only one of them.
+   **Debloating is part of a refactor, not a later pass.** When you move or split
+   code, collapse the duplicates the move exposes: extract one helper, give it the
+   narrowest signature that serves every caller, and point them all at it. A helper
+   that exists once and is used three times is the desired shape; three near-copies
+   that agree today is the defect. Tests unchanged is the proof that the collapse
+   was a move and not a rewrite.
 5. **Keep interfaces narrow and typed.** Reuse existing code and platform
    features. No speculative abstraction, no global mutable state, no new
    dependency without a reason the owner agreed to.
@@ -99,7 +156,8 @@ When a file and this list disagree, the file wins.
    them before Plan. Routine work says in one sentence why it is routine. Do not
    start work until the Definition is answered and, for a vague request, the
    owner has confirmed it (see "Work with the owner"). Then `harness task new`;
-   it needs git `user.name`.
+   it needs git `user.name`. Only the session that opened the work runs it —
+   see "Delegation" above.
 2. Before non-trivial work: `harness recall --domain <d> --for <task-id>`.
    A diff that touches a seam fails `make verify-fast` without a recall record.
 3. While working: `harness capture --type <failure|lesson|success>` for every

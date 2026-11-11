@@ -1,6 +1,7 @@
 # ADR-0061: A refused request is not an unreachable host
 
-- **Status:** proposed
+- **Status:** proposed; "a lost filter prints what it could not prove" is
+  superseded by ADR-0070 (a lost proof refuses the post and is counted)
 - **Date:** 2026-11-08
 - **Deciders:** Dhruv Khatod
 - **Related:** TASK-DK0182; ADR-0043 (Substack and paid posts), ADR-0044 (signed-in reads), `docs/plugins.md` §6, §13

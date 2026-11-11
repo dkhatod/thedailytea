@@ -94,3 +94,4 @@ npm run check
 npx vitest run src/lib/studies/notebook
 # Manual dev: npm run dev → /studies/notebook; exercise each touched interaction.
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

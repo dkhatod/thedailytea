@@ -473,6 +473,13 @@ _CHECK_CODES = {
 }
 
 
+# Failures that say the site did not answer this time, not that the link is
+# wrong. A configured plugin source that meets one on its first fetch is kept,
+# marked failing, and tried again; the reader can finish setting it up (e.g. add
+# a YouTube API key) instead of being locked out while a site is down.
+TRANSIENT_FAILURES = frozenset({"unreachable", "timeout", "rate_limited"})
+
+
 class SourceCheckError(AppError):
     """The first fetch of a new source failed, so it was not kept.
 
@@ -504,6 +511,7 @@ async def verify_new_source(
     source_id: uuid.UUID,
     wait_s: float | None = None,
     allow_empty: bool = False,
+    keep_when_down: bool = False,
 ) -> bool:
     """Check a just-added source by fetching it once, through the worker.
 
@@ -517,6 +525,12 @@ async def verify_new_source(
     `allow_empty` keeps a source whose first fetch legitimately held nothing
     (a configured plugin source with a window, on a quiet day); for a feed an
     empty first fetch still means "nothing this paper can print".
+
+    `keep_when_down` keeps a source whose first fetch failed only because the
+    site did not answer (`TRANSIENT_FAILURES`): it stays, unchecked (False),
+    and its status says it is retrying. A wrong link or a refused login is
+    still removed and refused. Feeds and Substacks do not pass it: there an
+    unreachable host is most often a mistyped one (ADR-0046).
     """
     if not await worker_is_alive(session):
         return False  # nothing would fetch it: keep it unchecked rather than wait
@@ -531,6 +545,8 @@ async def verify_new_source(
     if not result.finished:
         return False
     if result.source.last_run_status == "failed":
+        if keep_when_down and result.source.last_run_error in TRANSIENT_FAILURES:
+            return False
         await remove_source(session, user_id=user_id, source_id=source_id)
         await session.commit()
         raise check_failure(result.source.last_run_error)

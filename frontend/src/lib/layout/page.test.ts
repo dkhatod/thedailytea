@@ -170,6 +170,33 @@ describe('the pages the composer froze', () => {
 		expect(pages[0].sectionBandRows).toBe(2);
 	});
 
+	it('carries no lead extent on any page', () => {
+		// The lead token was a probe for the old composer's page 1 (T5c). The
+		// overhaul designs page 1 properly, so the reader carries no extent at
+		// all: no extent can be wrong, and an extent the composer did not charge
+		// for cannot make the index row clip a section entry (production-t5e).
+		const pages = placedPages(
+			paper(
+				[
+					placed({ page: 'A1', row: 9 }, { title: 'The lead' }),
+					placed({ page: 'A3', row: 0, part: 1 }, { title: 'A different story', position: 1 }),
+					placed({ page: 'B1', row: 2, blockKey: 'main' }, { sectionKey: 'books' })
+				],
+				{
+					layout: {
+						schema: 1,
+						name: 'The Daily',
+						sections: [
+							{ key: 'front', title: 'Front Page', span: 12, style: 'lead' },
+							{ key: 'books', title: 'Books', span: 12, style: 'story' }
+						]
+					}
+				}
+			)
+		);
+		for (const page of pages) expect(Object.keys(page)).not.toContain('lead');
+	});
+
 	it('names a section that begins mid-page, where it really begins', () => {
 		// Two sections can share a sheet (ADR-0018). The second one starts below
 		// the first, and the index still names the sheet it printed on.

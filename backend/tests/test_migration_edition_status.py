@@ -39,7 +39,13 @@ def migration_database() -> Iterator[URL]:
 
 def migrate(url: URL, *arguments: str) -> subprocess.CompletedProcess[str]:
     direct_url = url.render_as_string(hide_password=False)
-    env = {**os.environ, "DATABASE_URL": direct_url, "DATABASE_DIRECT_URL": direct_url}
+    # conftest strips SECRETS_KEY and CI has no `.env` to fall back on, so it is stated here.
+    env = {
+        **os.environ,
+        "DATABASE_URL": direct_url,
+        "DATABASE_DIRECT_URL": direct_url,
+        "SECRETS_KEY": "migration-test-only-key-32-bytes",
+    }
     return subprocess.run(  # noqa: S603 - fixed executable and test-controlled arguments
         [sys.executable, "-m", "alembic", *arguments],
         cwd=ROOT,

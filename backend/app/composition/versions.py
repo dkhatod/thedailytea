@@ -57,6 +57,10 @@ STABLE_FIELDS: frozenset[str] = frozenset(
         "subtitle",
         "place",
         "badge",
+        # The paywall claim decides whether the item may print at all
+        # (docs/adr/0070), so a change in it is a change of content: proof lost,
+        # proof recovered, or a preview replaced by the whole post.
+        "paywall",
     }
 )
 

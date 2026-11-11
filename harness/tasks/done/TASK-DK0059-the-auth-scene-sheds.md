@@ -151,3 +151,4 @@ semantically inert per HTML attribute parsing, invisible to tests.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

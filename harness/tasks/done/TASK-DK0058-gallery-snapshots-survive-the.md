@@ -103,3 +103,4 @@ No animation dependency, curve tuning, canvas renderer, page-layout change, or f
 cd frontend && npx vitest run src/lib/reader
 make verify-full
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

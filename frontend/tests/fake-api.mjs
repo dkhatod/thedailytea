@@ -44,6 +44,10 @@ export const TAGS_PROFILE = '00000000-0000-4000-8000-000000000005';
 export const OUTLINE_PROFILE = '00000000-0000-4000-8000-000000000006';
 /** A paper of its own for the page-settings spec (TASK-DK0121). */
 export const PAGE_PROFILE = '00000000-0000-4000-8000-000000000007';
+/** Papers of their own for the two other specs that WRITE a layout: parallel
+ *  files cannot reset one another's paper mid-test (TASK-DK0098). */
+export const WORKSPACE_PROFILE = '00000000-0000-4000-8000-000000000009';
+export const PREVIEW_PROFILE = '00000000-0000-4000-8000-00000000000a';
 /** A paper saved before ADR-0046: it still carries `feed.types`, which the
  *  validator refuses and the preview must not send. */
 export const LEGACY_PROFILE = '00000000-0000-4000-8000-000000000008';
@@ -120,6 +124,18 @@ const schedules = {
 		next_compose_at: '2026-10-13T11:00:00Z'
 	},
 	[TAGS_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[WORKSPACE_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[PREVIEW_PROFILE]: {
 		days: [1, 2, 3, 4, 5],
 		time: '07:00',
 		timezone: 'America/New_York',
@@ -387,6 +403,8 @@ const paperLayouts = {
 	[TAGS_PROFILE]: paperLayout(),
 	[OUTLINE_PROFILE]: paperLayout(),
 	[PAGE_PROFILE]: paperLayout(),
+	[WORKSPACE_PROFILE]: paperLayout(),
+	[PREVIEW_PROFILE]: paperLayout(),
 	[LEGACY_PROFILE]: legacyLayout()
 };
 const paperSources = {
@@ -640,6 +658,28 @@ function send(res, status, body) {
 
 // Per-session state keeps profile browser cases independent of archive/home.
 const accounts = new Map();
+let inspections = 0;
+let probes = 0;
+const RECIPES = [
+	{
+		id: '11111111-1111-4111-8111-111111111111',
+		name: 'The Harbour Times',
+		recipe: {
+			url: 'https://example.com/news',
+			items: 'article',
+			mode: 'http',
+			limit: 50,
+			fields: {
+				title: { selector: 'h2 a' },
+				url: { selector: 'h2 a', attr: 'href' },
+				body: { selector: 'p', html: true, required: false },
+				author: { selector: '.byline', required: false }
+			}
+		},
+		created_at: new Date(0).toISOString(),
+		updated_at: new Date(0).toISOString()
+	}
+];
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
 	if (url.pathname === '/healthz') return send(res, 200, { status: 'ok' });
@@ -677,6 +717,8 @@ const server = http.createServer(async (req, res) => {
 					TAGS_PROFILE,
 					OUTLINE_PROFILE,
 					PAGE_PROFILE,
+					WORKSPACE_PROFILE,
+					PREVIEW_PROFILE,
 					LEGACY_PROFILE
 				];
 		for (const id of ids) {
@@ -901,7 +943,7 @@ const server = http.createServer(async (req, res) => {
 	const settingsSearch = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
 	if (settingsSearch) {
 		const [, id, kind] = settingsSearch;
-		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, LEGACY_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
+		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
 		const sources = paperSources[id] ?? Object.values(sourceSettings).map((source) => ({
 			id: source.id, alias: source.name, name: source.name, tags: source.tags, channels: source.channels
 		}));
@@ -929,12 +971,158 @@ const server = http.createServer(async (req, res) => {
 	const paperSourceList = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
 	if (paperSourceList && paperSources[paperSourceList[1]]) return send(res, 200, paperSources[paperSourceList[1]]);
 	const anySources = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
-	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, LEGACY_PROFILE].includes(anySources[1])) return send(res, 200,
+	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(anySources[1])) return send(res, 200,
 		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })));
 	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [
 		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
 		{ alias: 'doomberg', name: 'Doomberg', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
 	]);
+	// --- the recipe box: one page, read once, asked many times (ADR-0069) ---
+	if (url.pathname === '/v1/recipes' && req.method === 'GET') return send(res, 200, RECIPES);
+	if (url.pathname === '/v1/recipes/inspect' && req.method === 'POST') {
+		inspections += 1;
+		return send(res, 200, {
+			token: 'tab-e2e',
+			live: true,
+			page_url: 'https://example.com/news',
+			status: 200,
+			mode: 'http',
+			fetched_at: new Date(0).toISOString(),
+			elapsed_ms: 18,
+			bytes: 24_000,
+			items: [
+				{
+					selector: 'article',
+					count: 12,
+					sample: 'The council votes on the harbour plan',
+					fragile: false,
+					reason: {
+						code: 'repeated_blocks',
+						params: { count: 12, with_links: 12, with_headline: 12, sampled: 8, text_chars: 140 }
+					}
+				},
+				{
+					selector: 'li.headline',
+					count: 4,
+					sample: 'Letters to the editor',
+					fragile: false,
+					reason: {
+						code: 'repeated_blocks',
+						params: { count: 4, with_links: 4, with_headline: 0, sampled: 4, text_chars: 60 }
+					}
+				}
+			]
+		});
+	}
+	if (url.pathname === '/v1/recipes/probe' && req.method === 'POST') {
+		probes += 1;
+		const body = await readJson(req);
+		const recipe = body?.recipe ?? {};
+		// The stand-in answers like a page would: the right selectors read twelve
+		// stories, anything else reads none. No selector engine needed to prove
+		// that the surface shows what the API said.
+		const reads = recipe.items === 'article' && recipe.fields?.title?.selector === 'h2 a';
+		return send(res, 200, {
+			token: body?.token ?? 'tab-e2e',
+			page_url: 'https://example.com/news',
+			status: 200,
+			mode: 'http',
+			fetched_at: new Date(0).toISOString(),
+			elapsed_ms: 2,
+			item_count: reads ? 3 : 0,
+			page_item_count: reads ? 12 : 0,
+			items: reads
+				? [0, 1, 2].map((index) => ({
+						title: `Harbour plan, story ${index + 1}`,
+						url: `https://example.com/story-${index + 1}`,
+						body_text: 'The council met on Tuesday and voted seven to four.',
+						summary: '',
+						author: 'Ada Lovelace',
+						published_at: '2026-11-09',
+						image: '',
+						found: { title: true, url: true, body: true, author: true }
+					}))
+				: [],
+			fields: reads ? ['title', 'url', 'body', 'author'] : [],
+			field_status: reads
+				? {
+						title: { matched: 12, total: 12 },
+						url: { matched: 12, total: 12 },
+						body: { matched: 11, total: 12 },
+						author: { matched: 12, total: 12 }
+					}
+				: { title: { matched: 0, total: 0 }, url: { matched: 0, total: 0 } },
+			outline: body?.outline
+				? {
+						items: [
+							{
+								selector: 'article',
+								count: 12,
+								sample: 'The council votes on the harbour plan',
+								fragile: false,
+								reason: {
+									code: 'repeated_blocks',
+									params: { count: 12, with_links: 12, with_headline: 12, sampled: 8, text_chars: 140 }
+								}
+							},
+							{
+								selector: 'li.headline',
+								count: 4,
+								sample: 'Letters to the editor',
+								fragile: false,
+								reason: {
+									code: 'repeated_blocks',
+									params: { count: 4, with_links: 4, with_headline: 0, sampled: 4, text_chars: 60 }
+								}
+							}
+						],
+						fields: {
+							title: [
+								{
+									key: 'title',
+									selector: 'h2 a',
+									attr: null,
+									html: false,
+									sample: 'The council votes on the harbour plan',
+									fragile: false,
+									matched: 12,
+									sampled: 12,
+									reason: { code: 'role_match', params: { tag: 'a', matched: 12, sampled: 12 } }
+								},
+								{
+									key: 'title',
+									selector: 'h2',
+									attr: null,
+									html: false,
+									sample: 'The council votes on the harbour plan',
+									fragile: false,
+									matched: 12,
+									sampled: 12,
+									reason: { code: 'role_match', params: { tag: 'h2', matched: 12, sampled: 12 } }
+								}
+							],
+							url: [
+								{
+									key: 'url',
+									selector: 'h2 a',
+									attr: 'href',
+									html: false,
+									sample: 'https://example.com/harbour',
+									fragile: false,
+									matched: 12,
+									sampled: 12,
+									reason: { code: 'role_match', params: { tag: 'a', matched: 12, sampled: 12 } }
+								}
+							]
+						}
+					}
+				: null
+		});
+	}
+	// The recipe page counts its own reads, so a browser case can prove that a
+	// keystroke never fetched the page again.
+	if (url.pathname === '/__recipe-calls') return send(res, 200, { inspections, probes });
+
 	if (url.pathname === '/v1/plugins') return send(res, 200, [
 		{
 			id: 'all_events',

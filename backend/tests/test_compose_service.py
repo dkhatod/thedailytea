@@ -836,9 +836,11 @@ async def test_the_pool_keeps_live_events_and_excludes_over_ones(
         url="https://a.example/1",
         published_at=now - _td(hours=1),
     )
-    pool = await EditionReadRepo(session).load_pool(
-        profile_id=profile, user_id=user, source_ids=[sources["alpha"]], now=now
-    )
+    pool = (
+        await EditionReadRepo(session).load_pool(
+            profile_id=profile, user_id=user, source_ids=[sources["alpha"]], now=now
+        )
+    ).candidates
     titles = {c.title for c in pool}
     assert titles == {"Live event", "A plain article"}
     live = next(c for c in pool if c.title == "Live event")
@@ -869,9 +871,11 @@ async def test_a_drifted_event_payload_does_not_break_the_pool(
         item_type="event",
         payload={"starts_at": "soon"},
     )
-    pool = await EditionReadRepo(session).load_pool(
-        profile_id=profile, user_id=user, source_ids=[sources["alpha"]], now=now
-    )
+    pool = (
+        await EditionReadRepo(session).load_pool(
+            profile_id=profile, user_id=user, source_ids=[sources["alpha"]], now=now
+        )
+    ).candidates
     assert [c.title for c in pool] == ["Drifted event"]
     assert pool[0].ref.event_at is None
 
@@ -900,12 +904,14 @@ async def test_an_upcoming_event_is_still_selectable_a_week_later(
         payload={"starts_at": starts.isoformat()},
         created_at=first_seen,
     )
-    pool = await EditionReadRepo(session).load_pool(
-        profile_id=profile,
-        user_id=user,
-        source_ids=[sources["alpha"]],
-        now=datetime.now(tz=UTC),
-    )
+    pool = (
+        await EditionReadRepo(session).load_pool(
+            profile_id=profile,
+            user_id=user,
+            source_ids=[sources["alpha"]],
+            now=datetime.now(tz=UTC),
+        )
+    ).candidates
     assert [c.title for c in pool] == ["Upcoming event"]
 
 

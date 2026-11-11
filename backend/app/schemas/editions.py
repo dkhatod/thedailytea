@@ -114,6 +114,23 @@ class EditionItemEntry(BaseModel):
     facets: FacetView
 
 
+class SectionHeldBack(BaseModel):
+    """Posts one section would have considered but for their paywall proof.
+
+    `source` is the profile's alias (stable across a rename, and unique per
+    paper); `name` is what the reader sees. The count is scoped to this section:
+    its feed, its window and the paper's seen set (docs/adr/0070), so it answers
+    the question the fill line asks beside it.
+    """
+
+    source: str
+    name: str
+    # A paid post the paper holds no whole copy of.
+    paid: int
+    # A post whose paywall nobody could check.
+    unverified: int
+
+
 class SectionFill(BaseModel):
     """What one section may spend, spent, and had to choose from.
 
@@ -140,6 +157,8 @@ class SectionFill(BaseModel):
     # `fullest`.
     items_available: int
     quiet: bool
+    # What this section would have printed, but could not prove printable.
+    held_back: list[SectionHeldBack] = []
 
 
 class QuietSection(BaseModel):

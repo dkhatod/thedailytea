@@ -77,3 +77,4 @@ User explicitly confirms implementation approval in the request. Keep current UI
 - **Next action:** Human review of account/profile implementation and proposed ADR; manual Firefox check.
 - **PR:** https://github.com/dkhatod/thedailytea/pull/89
 - **Merge commit:** None.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

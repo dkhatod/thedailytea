@@ -85,25 +85,60 @@ async def _profile(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
 
 
 async def test_claim_source_uses_partial_index_with_generic_plan(session: AsyncSession) -> None:
+    """The load-bearing fact is that the state predicate is a **literal**, not a parameter.
+
+    A partial index's predicate is provable only when the compared value is a constant under a
+    generic plan. So the invariant is two-sided, and both sides are cheap to measure: with the
+    literal the partial index is reachable; with a bound parameter it is not.
+
+    What this test does **not** claim is that the planner prefers the partial index for the
+    per-user claim query. It does not, and it need not: `claim_next` filters by `user_id`, and
+    `jobs_user_id_idx` is selective for that shape (measured: 5.2 tuples per scan over 78k rows,
+    17k users). Asserting a cost choice made the test depend on row distribution and failed on any
+    database with different data.
+    """
     from app.services.job_lifecycle import JobState, transition
 
     claim = transition(JobState.PENDING, JobState.RUNNING)
     await session.execute(text("SET LOCAL plan_cache_mode = force_generic_plan"))
     await session.execute(text("SET LOCAL enable_seqscan = off"))
-    await session.execute(
+
+    async def plan_for(predicate: str, *, with_param: bool) -> str:
+        name = "dk0167_literal" if not with_param else "dk0167_param"
+        signature = "(timestamptz, text)" if with_param else "(timestamptz)"
+        await session.execute(
+            text(
+                f"PREPARE {name} {signature} AS SELECT id FROM jobs "  # noqa: S608
+                f"WHERE state = {predicate} AND run_at <= $1 "
+                "AND attempts < max_attempts ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED"
+            )
+        )
+        try:
+            args = f"now(), {claim.source_literal}" if with_param else "now()"
+            rows = await session.execute(text(f"EXPLAIN EXECUTE {name} ({args})"))
+            return "\n".join(rows.scalars())
+        finally:
+            await session.execute(text(f"DEALLOCATE {name}"))
+
+    literal = await plan_for(claim.source_literal, with_param=False)
+    assert "jobs_pending_run_at_idx" in literal, (
+        "with a literal state predicate the partial index must be reachable"
+    )
+
+    parameterised = await plan_for("$2", with_param=True)  # $2: state, $1: run_at
+    assert "jobs_pending_run_at_idx" not in parameterised, (
+        "with a bound parameter the partial predicate is unprovable, so the index must not be used"
+    )
+
+    predicate = await session.execute(
         text(
-            "PREPARE dk0167_claim (uuid, timestamptz) AS SELECT id FROM jobs "  # noqa: S608
-            f"WHERE user_id = $1 AND state = {claim.source_literal} AND run_at <= $2 "
-            "AND attempts < max_attempts ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED"
+            "SELECT pg_get_expr(indpred, indrelid) FROM pg_index i "
+            "JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = 'jobs_pending_run_at_idx'"
         )
     )
-    try:
-        plan = await session.execute(
-            text("EXPLAIN EXECUTE dk0167_claim ('00000000-0000-0000-0000-000000000000', now())")
-        )
-        assert "jobs_pending_run_at_idx" in "\n".join(plan.scalars())
-    finally:
-        await session.execute(text("DEALLOCATE dk0167_claim"))
+    assert "pending" in (predicate.scalar() or ""), (
+        "the index must still be partial on the pending state"
+    )
 
 
 async def test_active_graph_matches_migrated_dedupe_index(session: AsyncSession) -> None:

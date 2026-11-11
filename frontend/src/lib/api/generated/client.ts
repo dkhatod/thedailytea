@@ -187,6 +187,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sources/recipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Recipe Source
+         * @description Follow a source from one of the reader's saved recipes.
+         *
+         *     The recipe row is user-scoped: another user's recipe is a 404. The install
+         *     goes through `add_configured`, so schema validation, tags and aliases are
+         *     the same as any other configured plugin source.
+         */
+        post: operations["post_recipe_source_v1_sources_recipe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sources/{source_id}/tags": {
         parameters: {
             query?: never;
@@ -615,6 +639,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Recipes */
+        get: operations["get_recipes_v1_recipes_get"];
+        put?: never;
+        /** Post Recipe */
+        post: operations["post_recipe_v1_recipes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recipes/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Recipe Preview
+         * @description Fetch a recipe once and show what its selectors read. Nothing is stored.
+         */
+        post: operations["post_recipe_preview_v1_recipes_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recipes/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Recipe Inspect
+         * @description Read a page once, hold it open, and say which blocks repeat on it.
+         */
+        post: operations["post_recipe_inspect_v1_recipes_inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recipes/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Recipe Probe
+         * @description Resolve a recipe against the open page. No network, no rate, no write.
+         */
+        post: operations["post_recipe_probe_v1_recipes_probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recipes/{recipe_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Recipe */
+        delete: operations["remove_recipe_v1_recipes__recipe_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Recipe */
+        patch: operations["patch_recipe_v1_recipes__recipe_id__patch"];
+        trace?: never;
+    };
     "/v1/reader/prefs": {
         parameters: {
             query?: never;
@@ -1036,6 +1156,28 @@ export interface components {
             tags?: string[] | null;
         };
         /**
+         * AddRecipeRequest
+         * @description Install a saved recipe as a normal `web_recipe` source.
+         */
+        AddRecipeRequest: {
+            /**
+             * Recipe Id
+             * Format: uuid
+             */
+            recipe_id: string;
+            /** Profile Id */
+            profile_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Verify
+             * @default true
+             */
+            verify: boolean;
+            /** Tags */
+            tags?: string[] | null;
+        };
+        /**
          * AddSourceResponse
          * @description A source that was just followed, by any of the three add routes.
          *
@@ -1102,6 +1244,186 @@ export interface components {
         AssignTagsResponse: {
             /** Updated */
             updated: number;
+        };
+        /**
+         * AutomaticParams
+         * @description The look the arrangement picked, for a block that named none.
+         */
+        AutomaticParams: {
+            /**
+             * Look
+             * @enum {string}
+             */
+            look: "story" | "brief" | "line" | "row" | "tile" | "agenda" | "contents";
+        };
+        /**
+         * BlockAnswers
+         * @description One block of a layout read: the two answers, and the authored keys beside them.
+         */
+        BlockAnswers: {
+            resolved: components["schemas"]["ResolvedBlock"];
+            chosen: components["schemas"]["ChosenBlock"];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * ChosenBlock
+         * @description What a person set, and `None` for each key they left to the paper (Q70).
+         *
+         *     A key the person left alone is `null`, never the value the composer will use:
+         *     the surface tells those apart by looking at which keys the layout holds.
+         */
+        ChosenBlock: {
+            /** Look */
+            look: ("story" | "brief" | "line" | "row" | "tile" | "agenda" | "contents") | null;
+            /** Width */
+            width: ("auto" | "narrow" | "half" | "wide" | "full") | null;
+            /** Height */
+            height: ("auto" | "quarter" | "half" | "page") | null;
+        };
+        /**
+         * DecidedByAutomatic
+         * @description The arrangement picked the look, because the block named none.
+         */
+        DecidedByAutomatic: {
+            /**
+             * Kind
+             * @default composer
+             * @constant
+             */
+            kind: "composer";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "automatic";
+            params: components["schemas"]["AutomaticParams"];
+        };
+        /**
+         * DecidedByItems
+         * @description The day's items decide, and a settings read has not seen them.
+         */
+        DecidedByItems: {
+            /**
+             * Kind
+             * @default paper
+             * @constant
+             */
+            kind: "paper";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "depends-on-items";
+            params: components["schemas"]["NoParams"];
+        };
+        /**
+         * DecidedByLook
+         * @description The person named the look, and the block's own `look` carries which.
+         */
+        DecidedByLook: {
+            /**
+             * Kind
+             * @default block
+             * @constant
+             */
+            kind: "block";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "look";
+            params: components["schemas"]["NoParams"];
+        };
+        /**
+         * DecidedByNothingToPrint
+         * @description The block is capped at no items, so nothing can print whatever the day brings.
+         */
+        DecidedByNothingToPrint: {
+            /**
+             * Kind
+             * @default paper
+             * @constant
+             */
+            kind: "paper";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "nothing-to-print";
+            params: components["schemas"]["NoParams"];
+        };
+        /**
+         * DecidedByPinnedKind
+         * @description The selection pins one item kind, so the look holds *if the block prints*.
+         */
+        DecidedByPinnedKind: {
+            /**
+             * Kind
+             * @default block
+             * @constant
+             */
+            kind: "block";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "selection-pins";
+            params: components["schemas"]["PinnedKindParams"];
+        };
+        /**
+         * DecidedByStyle
+         * @description The role the block names decided its look.
+         */
+        DecidedByStyle: {
+            /**
+             * Kind
+             * @default block
+             * @constant
+             */
+            kind: "block";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "style";
+            params: components["schemas"]["StyleParams"];
+        };
+        /**
+         * DecidedByTags
+         * @description The block's own tags decided its look.
+         */
+        DecidedByTags: {
+            /**
+             * Kind
+             * @default block
+             * @constant
+             */
+            kind: "block";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "selection-tags";
+            params: components["schemas"]["TagsParams"];
+        };
+        /**
+         * DecidedByTypeDefault
+         * @description The selected item type's own default look decided it.
+         */
+        DecidedByTypeDefault: {
+            /**
+             * Kind
+             * @default composer
+             * @constant
+             */
+            kind: "composer";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "type-default";
+            params: components["schemas"]["NoParams"];
         };
         /** DraftCoverageIn */
         DraftCoverageIn: {
@@ -1407,6 +1729,39 @@ export interface components {
             finished: boolean;
             source: components["schemas"]["SourceOut"];
         };
+        /**
+         * FieldPickOut
+         * @description One suggestion for one field, with the value it would read.
+         */
+        FieldPickOut: {
+            /** Key */
+            key: string;
+            /** Selector */
+            selector: string;
+            /** Attr */
+            attr: string | null;
+            /** Html */
+            html: boolean;
+            /** Sample */
+            sample: string;
+            /** Matched */
+            matched: number;
+            /** Sampled */
+            sampled: number;
+            /** Fragile */
+            fragile: boolean;
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
+        };
+        /** FieldStatusOut */
+        FieldStatusOut: {
+            /** Matched */
+            matched: number;
+            /** Total */
+            total: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1477,6 +1832,24 @@ export interface components {
             colour?: ("amber" | "sky" | "rose" | "sage") | null;
             /** Note */
             note?: string | null;
+        };
+        /**
+         * ItemCandidateOut
+         * @description A block on the page that repeats, with the reason it is offered.
+         */
+        ItemCandidateOut: {
+            /** Selector */
+            selector: string;
+            /** Count */
+            count: number;
+            /** Sample */
+            sample: string;
+            /** Fragile */
+            fragile: boolean;
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
         };
         /** ItemSearchRequest */
         ItemSearchRequest: {
@@ -1628,9 +2001,23 @@ export interface components {
             item_url: string | null;
         };
         /**
+         * LayoutAnswers
+         * @description A whole layout read, so a missing answer has a path a person can act on.
+         */
+        LayoutAnswers: {
+            /** Sections */
+            sections?: components["schemas"]["SectionAnswers"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
          * LayoutIn
          * @description The wrapper exists so an unknown top-level key is refused before the
          *     validator runs, and so the free-form part is contained.
+         *
+         *     The body stays free-form: `validate_layout` is the authority on an authored
+         *     paper, and it reports every fault as `{field, code}`. Typing the request would
+         *     make this model a second validator the surface has to read.
          */
         LayoutIn: {
             /** Layout */
@@ -1638,17 +2025,20 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** LayoutOut */
+        /**
+         * LayoutOut
+         * @description A layout read: the stored paper, the presets, and each block's answers.
+         *
+         *     `layout` and `presets` are `LayoutAnswers`, so `openapi.json` references the
+         *     answers rather than permitting anything (Q73). A preset is held to the same
+         *     shape: the surface clones a preset's block, so a missing answer there would
+         *     reach the page by a second road.
+         */
         LayoutOut: {
-            /** Layout */
-            layout: {
-                [key: string]: unknown;
-            };
+            layout: components["schemas"]["LayoutAnswers"];
             /** Presets */
             presets: {
-                [key: string]: {
-                    [key: string]: unknown;
-                };
+                [key: string]: components["schemas"]["LayoutAnswers"];
             };
         };
         /** LoginRequest */
@@ -1677,6 +2067,11 @@ export interface components {
             /** Onboarded */
             onboarded: boolean;
         };
+        /**
+         * NoParams
+         * @description A reason whose evidence is the block itself, so `params` says nothing.
+         */
+        NoParams: Record<string, never>;
         /** NoteCreate */
         NoteCreate: {
             /** Title */
@@ -1828,6 +2223,14 @@ export interface components {
             new_password: string;
         };
         /**
+         * PinnedKindParams
+         * @description The one item kind the block's selection constrains every admitted item to.
+         */
+        PinnedKindParams: {
+            /** Kind */
+            kind: string;
+        };
+        /**
          * PluginOut
          * @description A loaded plugin from the catalog the worker writes.
          */
@@ -1907,6 +2310,228 @@ export interface components {
              */
             motion: "auto" | "reduce";
         };
+        /** RecipeIn */
+        RecipeIn: {
+            /** Name */
+            name: string;
+            /** Recipe */
+            recipe: {
+                [key: string]: unknown;
+            };
+        };
+        /** RecipeInspectIn */
+        RecipeInspectIn: {
+            /** Url */
+            url: string;
+            /**
+             * Mode
+             * @default http
+             * @enum {string}
+             */
+            mode: "http" | "render";
+        };
+        /**
+         * RecipeInspectOut
+         * @description One page, read once and held open for the live editor.
+         */
+        RecipeInspectOut: {
+            /** Token */
+            token: string | null;
+            /** Live */
+            live: boolean;
+            /** Page Url */
+            page_url: string;
+            /** Status */
+            status: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "http" | "render";
+            /** Fetched At */
+            fetched_at: string;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Bytes */
+            bytes: number;
+            /** Items */
+            items: components["schemas"]["ItemCandidateOut"][];
+        };
+        /** RecipeOut */
+        RecipeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Recipe */
+            recipe: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** RecipeOutlineOut */
+        RecipeOutlineOut: {
+            /** Items */
+            items: components["schemas"]["ItemCandidateOut"][];
+            /** Fields */
+            fields: {
+                [key: string]: components["schemas"]["FieldPickOut"][];
+            };
+        };
+        /**
+         * RecipePatch
+         * @description A partial edit. The fields that are absent keep their stored value.
+         */
+        RecipePatch: {
+            /** Name */
+            name?: string | null;
+            /** Recipe */
+            recipe?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** RecipePreviewIn */
+        RecipePreviewIn: {
+            /** Recipe */
+            recipe: {
+                [key: string]: unknown;
+            };
+        };
+        /** RecipePreviewItemOut */
+        RecipePreviewItemOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Body Text */
+            body_text: string;
+            /** Summary */
+            summary: string;
+            /** Author */
+            author: string;
+            /** Published At */
+            published_at: string;
+            /** Image */
+            image: string;
+            /** Found */
+            found: {
+                [key: string]: boolean;
+            };
+        };
+        /** RecipePreviewOut */
+        RecipePreviewOut: {
+            /** Page Url */
+            page_url: string;
+            /** Status */
+            status: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "http" | "render";
+            /** Fetched At */
+            fetched_at: string;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Item Count */
+            item_count: number;
+            /** Items */
+            items: components["schemas"]["RecipePreviewItemOut"][];
+            /** Fields */
+            fields: string[];
+        };
+        /** RecipeProbeIn */
+        RecipeProbeIn: {
+            /** Token */
+            token: string;
+            /** Recipe */
+            recipe: {
+                [key: string]: unknown;
+            };
+            /**
+             * Outline
+             * @default false
+             */
+            outline: boolean;
+        };
+        /**
+         * RecipeProbeOut
+         * @description A recipe answered against a page the reader already has open.
+         */
+        RecipeProbeOut: {
+            /** Token */
+            token: string;
+            /** Page Url */
+            page_url: string;
+            /** Status */
+            status: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "http" | "render";
+            /** Fetched At */
+            fetched_at: string;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Item Count */
+            item_count: number;
+            /** Page Item Count */
+            page_item_count: number;
+            /** Items */
+            items: components["schemas"]["RecipePreviewItemOut"][];
+            /** Fields */
+            fields: string[];
+            /** Field Status */
+            field_status: {
+                [key: string]: components["schemas"]["FieldStatusOut"];
+            };
+            outline: components["schemas"]["RecipeOutlineOut"] | null;
+        };
+        /**
+         * ResolvedBlock
+         * @description What the composer will print, and why (Q65, Q70, Q71, Q74, Q75).
+         *
+         *     Four facts, one field each:
+         *
+         *     - `decided_by` — who or what decided the look at all, as a structured reason.
+         *       Never `null`.
+         *     - `because` — how the composer adjusted that decision: its own code (`role`,
+         *       `too_narrow`). `null` when nothing was adjusted.
+         *     - `adjusted_from` — the look the person asked for, set exactly when the
+         *       composer moved it.
+         *     - the geometry — `null` together exactly when the paper's items decide it,
+         *       which `decided_by` states as `kind: "paper"`.
+         *
+         *     The retired single `because` answered three of those at once, and spelled the
+         *     absence of an adjustment as `"explicit"` (Q74).
+         */
+        ResolvedBlock: {
+            /** Look */
+            look: ("story" | "brief" | "line" | "row" | "tile" | "agenda" | "contents") | null;
+            /** Width */
+            width: ("auto" | "narrow" | "half" | "wide" | "full") | null;
+            /** Height */
+            height: ("auto" | "quarter" | "half" | "page") | null;
+            /** Decided By */
+            decided_by: components["schemas"]["DecidedByLook"] | components["schemas"]["DecidedByStyle"] | components["schemas"]["DecidedByPinnedKind"] | components["schemas"]["DecidedByTags"] | components["schemas"]["DecidedByAutomatic"] | components["schemas"]["DecidedByTypeDefault"] | components["schemas"]["DecidedByItems"] | components["schemas"]["DecidedByNothingToPrint"];
+            /** Because */
+            because: string | null;
+            /** Adjusted From */
+            adjusted_from?: ("story" | "brief" | "line" | "row" | "tile" | "agenda" | "contents") | null;
+        };
         /** ScheduleIn */
         ScheduleIn: {
             /** Days */
@@ -1929,6 +2554,20 @@ export interface components {
         SecretStatus: {
             /** Set */
             set: boolean;
+        };
+        /**
+         * SectionAnswers
+         * @description One section of a layout read: its blocks, when it declares any.
+         *
+         *     A section that declares none is left as it is by `layout_resolved`: the
+         *     composer prints one `main` block for it, which the surface has no row for.
+         *     `blocks` is therefore absent when it was absent — not `null`.
+         */
+        SectionAnswers: {
+            /** Blocks */
+            blocks?: components["schemas"]["BlockAnswers"][] | null;
+        } & {
+            [key: string]: unknown;
         };
         /** SectionCoverageOut */
         SectionCoverageOut: {
@@ -1966,6 +2605,30 @@ export interface components {
             items_available: number;
             /** Quiet */
             quiet: boolean;
+            /**
+             * Held Back
+             * @default []
+             */
+            held_back: components["schemas"]["SectionHeldBack"][];
+        };
+        /**
+         * SectionHeldBack
+         * @description Posts one section would have considered but for their paywall proof.
+         *
+         *     `source` is the profile's alias (stable across a rename, and unique per
+         *     paper); `name` is what the reader sees. The count is scoped to this section:
+         *     its feed, its window and the paper's seen set (docs/adr/0070), so it answers
+         *     the question the fill line asks beside it.
+         */
+        SectionHeldBack: {
+            /** Source */
+            source: string;
+            /** Name */
+            name: string;
+            /** Paid */
+            paid: number;
+            /** Unverified */
+            unverified: number;
         };
         /**
          * SelectionImpactOut
@@ -2151,6 +2814,14 @@ export interface components {
             feed_url: string;
         };
         /**
+         * StyleParams
+         * @description The role the block names, which decided its look (`looks.STYLE_LOOKS`).
+         */
+        StyleParams: {
+            /** Style */
+            style: string;
+        };
+        /**
          * TagChangeOut
          * @description One source's tags before and after a proposed default-tag change.
          */
@@ -2182,6 +2853,14 @@ export interface components {
             changes: components["schemas"]["TagChangeOut"][];
             /** Profiles */
             profiles: components["schemas"]["ProfileTagReportOut"][];
+        };
+        /**
+         * TagsParams
+         * @description The tags that decided the look, in the order the block names them.
+         */
+        TagsParams: {
+            /** Tags */
+            tags: string[];
         };
         /**
          * UpdateSettingsRequest
@@ -2693,6 +3372,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AddPluginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddSourceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_recipe_source_v1_sources_recipe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddRecipeRequest"];
             };
         };
         responses: {
@@ -3526,6 +4240,245 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recipes_v1_recipes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_recipe_v1_recipes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_recipe_preview_v1_recipes_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipePreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_recipe_inspect_v1_recipes_inspect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeInspectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeInspectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_recipe_probe_v1_recipes_probe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeProbeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeProbeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_recipe_v1_recipes__recipe_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_recipe_v1_recipes__recipe_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeOut"];
                 };
             };
             /** @description Validation Error */

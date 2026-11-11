@@ -51,7 +51,12 @@ def _plugin(items: list[dict[str, object]]) -> LoadedPlugin:
     module.fetch = fetch  # type: ignore[attr-defined]
     return LoadedPlugin(
         manifest=PluginManifest(
-            id="batchdemo", name="Batch Demo", version="1", sdk=">=1", produces=("article@1",)
+            id="batchdemo",
+            name="Batch Demo",
+            version="1",
+            sdk=">=1",
+            # both: the guard under test must not be what refuses the event item
+            produces=("article@1", "event@1"),
         ),
         module=module,
         source="builtin",

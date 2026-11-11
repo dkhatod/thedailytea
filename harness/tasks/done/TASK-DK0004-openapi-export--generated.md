@@ -89,3 +89,4 @@ diverge from the API (docs/auth-and-api.md §10).
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

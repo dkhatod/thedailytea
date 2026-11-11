@@ -13,6 +13,7 @@
  * with its content. Appending a section therefore gives the section that was
  * last a fixed budget.
  */
+import type { components } from '../api/generated/client';
 
 export type Feed = {
 	aliases?: string[];
@@ -46,8 +47,58 @@ export type Block = {
 	from?: string[];
 	tags?: string[];
 	selection?: BlockSelection;
+	/**
+	 * What the composer would print this block as when the layout names no look,
+	 * width or height (ADR-0076). The server sends it beside the layout and
+	 * `composition/block_defaults.py` is its one author, so the surface shows the
+	 * composer's answer instead of a table of its own. It is a *default*, never a
+	 * stored choice: it is stripped before a draft is saved, because writing it
+	 * back would freeze today's answer into every saved paper.
+	 *
+	 * The answer is always an object. A `null` look is an answer too: the block's
+	 * own definition does not decide it, so the day's items do, and a settings
+	 * response has not seen them (Q63, Q65). `because` then names the rule that
+	 * declined. The `null` form of this key is only a payload from before the
+	 * answer had a reason in it; the surface reads it as a decline.
+	 */
+	resolved?: ResolvedBlock | null;
+	/**
+	 * What a person set, and `null` for each key they left to the paper (Q70).
+	 *
+	 * A choice is not an outcome: the composer reads a block's role first, so a
+	 * tile chosen for a lead prints as a story. The two facts travel separately
+	 * and the surface never lets one stand for the other. Read, never written.
+	 */
+	chosen?: ChosenBlock | null;
 	[key: string]: unknown;
 };
+
+/**
+ * What a silent block prints at, and why (ADR-0076; Q65, Q70, Q71, Q74, Q75).
+ *
+ * The shape is the API's, not this file's: it is generated from `openapi.json`, so
+ * a field the server adds, renames or removes is a type error here rather than
+ * `undefined` on a reader's screen.
+ *
+ * `look`, `width` and `height` are `null` together when the server declines — the
+ * day's items decide, and a settings response has not seen them — and `decided_by`
+ * says so as the repo's structured reason (`{kind, code, params}`): `kind: "paper"`
+ * is the decline, `code` names the rule, and `params` carries its evidence (the role
+ * that decided, or the one kind a selection pins). `because` is the composer's own
+ * word for an adjustment it made (`role`, `too_narrow`), and `adjusted_from` is the
+ * look the reader asked for, set exactly when it moved it. Read, never written.
+ */
+export type ResolvedBlock = components['schemas']['ResolvedBlock'];
+
+/**
+ * What a person set on a block, and nothing else (Q70).
+ *
+ * It is a separate fact from `resolved` on purpose: `style: "lead"` with
+ * `look: "tile"` stores the tile and prints a story, so the panel says both in
+ * words. A key the person left alone is `null`, never the value the composer will
+ * use. Read, never written.
+ */
+export type ChosenBlock = components['schemas']['ChosenBlock'];
 
 export type Section = {
 	key: string;
@@ -207,14 +258,18 @@ export function pageOf(layout: Layout): PageSettings {
 }
 
 /**
- * Drop the keys schema 3 no longer reads, so a draft is exactly what a save
- * writes (ADR-0046).
+ * Drop the keys a save must not carry, so a draft is exactly what a save
+ * writes (ADR-0046, ADR-0076).
  *
  * `feed.types` is gone from the model: the validator refuses the key, a save
  * already drops it, and the composer ignores it. A paper saved before that change
  * still carries it, so anything that sends a layout — the preview most of all —
  * has to strip it first. Otherwise the compose is refused for a key nobody reads
  * and the pane says only "unavailable".
+ *
+ * `resolved` is the look, width and height the server says a silent block prints
+ * at. It is an answer, not a setting: sending it back would store a default as
+ * though the reader had chosen it.
  */
 export function composable(layout: Layout): Layout {
 	return {
@@ -231,10 +286,15 @@ export function composable(layout: Layout): Layout {
 			}
 			if (section.blocks) {
 				clean.blocks = section.blocks.map((block) => {
-					if (!block.selection) return { ...block };
+					const next: Block = { ...block };
+					// A server-sent answer is not part of the layout (ADR-0076): a save
+					// writes only what a person chose, so neither fact travels back.
+					delete next.resolved;
+					delete next.chosen;
+					if (!block.selection) return next;
 					const selection: BlockSelection = { ...block.selection };
 					delete selection.types;
-					return { ...block, selection };
+					return { ...next, selection };
 				});
 			}
 			return clean;
@@ -480,6 +540,34 @@ function readPage(
 	return { ok: true, type: { ...type, page: chosen, margin_mm: margins } };
 }
 
+/** The value a surface posts for "the paper decides" (ADR-0076, Q57). */
+export const DERIVED = 'derived';
+
+/**
+ * One of a block's three geometry keys, from what the form posted.
+ *
+ * Three answers, because silence and a choice are different statements:
+ *
+ * - a known value is the reader's choice, and is stored as one;
+ * - `DERIVED` is "no choice", so the key is removed and the composer's default
+ *   applies — never written down, because a stored default freezes today's
+ *   answer into the paper;
+ * - an absent field leaves the stored key alone, so a form that does not show
+ *   the control (an older page, a surface without geometry) saves the rest of
+ *   the block whole.
+ */
+function setGeometry(
+	block: Block,
+	data: FormData,
+	name: string,
+	field: 'look' | 'width' | 'height',
+	known: Set<string>
+): void {
+	const posted = text(data, name);
+	if (posted === DERIVED) delete block[field];
+	else if (posted !== null && known.has(posted)) block[field] = posted;
+}
+
 /** A section's blocks, in the submitted order, merged by key. */
 function readBlocks(section: Section, data: FormData, index: number): Block[] | undefined {
 	const order = indexes(data, `sections.${index}.blocks.`, 'key');
@@ -492,16 +580,18 @@ function readBlocks(section: Section, data: FormData, index: number): Block[] | 
 		if (!key) throw new LayoutFormError('a block lost its key');
 		const base = section.blocks?.find((block) => block.key === key);
 		const block: Block = base ? { ...base } : { key };
+		// The server's answers are read from the layout, never written back into it
+		// (ADR-0076): a saved paper holds what a person chose and nothing else.
+		delete block.resolved;
+		delete block.chosen;
 		const max = int(data, `${prefix}.max`);
 		if (max !== null) block.max = max;
-		// A field the form does not show keeps the stored value; Automatic is
-		// written as "auto" so the reader's choice is stored, not implied.
-		const look = text(data, `${prefix}.look`);
-		if (look !== null && LOOK_VALUES.has(look)) block.look = look;
-		const width = text(data, `${prefix}.width`);
-		if (width !== null && WIDTH_VALUES.has(width)) block.width = width;
-		const height = text(data, `${prefix}.height`);
-		if (height !== null && HEIGHT_VALUES.has(height)) block.height = height;
+		// A field the form does not show keeps the stored value. A field it shows
+		// posts a choice or `DERIVED`, which clears the key so the composer's own
+		// answer applies (ADR-0076).
+		setGeometry(block, data, `${prefix}.look`, 'look', LOOK_VALUES);
+		setGeometry(block, data, `${prefix}.width`, 'width', WIDTH_VALUES);
+		setGeometry(block, data, `${prefix}.height`, 'height', HEIGHT_VALUES);
 		// The archive box is not offered on a contents block, and the save
 		// path refuses the flag there: a pointer holds no items to fill (ADR-0059).
 		if (block.look === CONTENTS_LOOK) delete block.allow_archive;
@@ -613,7 +703,10 @@ export function appearancesOf(
 				blockIndex,
 				blockKey: block.key,
 				blockLabel: block.style ? capitalise(block.style) : 'Main',
-				look: block.look ?? 'auto',
+				// The default the composer resolved, then the reader's own look: a
+				// block that names none prints as the page decides, not as "auto"
+				// (ADR-0076).
+				look: block.resolved?.look ?? block.look ?? 'auto',
 				because: byAlias ? 'alias' : 'tag'
 			});
 		});
@@ -636,14 +729,17 @@ export function setBlockLook(
 	if (at === -1) return { ok: false, message: 'That block is gone. Reload the page.' };
 	const next = blocks.slice();
 	next[at] = { ...blocks[at], look };
+	// The look is the one change; `composable` drops what a save must not carry,
+	// including the server's `resolved` defaults (ADR-0076), because this layout is
+	// posted back whole.
 	return {
 		ok: true,
-		layout: {
+		layout: composable({
 			...layout,
 			sections: layout.sections.map((one, index) =>
 				index === sectionIndex ? { ...one, blocks: next } : one
 			)
-		}
+		})
 	};
 }
 

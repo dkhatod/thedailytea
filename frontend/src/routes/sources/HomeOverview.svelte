@@ -49,6 +49,7 @@
 			<div>
 				<p class="eyebrow">{data.paper?.name ?? 'Your paper'}</p>
 				<h1>Your sources</h1>
+				<a class="recipe-link" href="/recipes">Recipe box <span aria-hidden="true">→</span></a>
 			</div>
 
 			{#if !data.error}
@@ -152,6 +153,21 @@
 	h1 {
 		margin: 0;
 		font: 800 clamp(34px, 6vw, 48px) / 1.05 'Playfair Display', Georgia, serif;
+	}
+	.recipe-link {
+		display: inline-block;
+		margin-top: 7px;
+		color: #5c4a3d;
+		font: 600 10px/1 'Inter', system-ui, sans-serif;
+		letter-spacing: 0.12em;
+		text-decoration: none;
+		text-transform: uppercase;
+		text-underline-offset: 4px;
+	}
+	.recipe-link:hover {
+		color: #2c4a3b;
+		text-decoration: underline;
+		text-decoration-color: #2c4a3b;
 	}
 	.generate {
 		display: flex;

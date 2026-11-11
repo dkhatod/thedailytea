@@ -1,0 +1,21 @@
+# plugins/youtube/plugin.toml: first-party YouTube plugin (docs/adr/0046).
+#
+# Follows one YouTube channel or playlist (a video link follows its channel)
+# and returns one `video@1` item per video, with everything YouTube says about
+# it. The public feed works with no setup; an optional YouTube Data API key
+# (a write-only secret, ADR-0014) fills in length, comments, tags, category,
+# live status, captions and channel stats, and reads up to 50 videos.
+
+id = "youtube"
+name = "YouTube"
+version = "1.0.0"
+# 1.2: `app.plugins.feedparse` (`http_failure`).
+sdk = ">=1.2,<2.0"
+produces = ["video@1"]
+data_class = "public"
+# A handle without a key reads its ~2.8 MB channel page, then the feed, then
+# one small Shorts check per video.
+timeout_s = 60
+
+[config]
+schema = "config.schema.json"

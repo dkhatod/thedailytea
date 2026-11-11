@@ -118,7 +118,11 @@
 	);
 
 	const weatherPage = $derived(['/home', '/archive', '/profile', '/sources'].includes(page.url.pathname));
-		const settingsWorkspace = $derived(page.route.id === '/papers/[slug]/settings');
+	// The recipe box is a workspace too: writing a recipe needs the room, and a
+	// fifth primary destination would crowd the four the paper already has.
+	const settingsWorkspace = $derived(
+		page.route.id === '/papers/[slug]/settings' || page.route.id === '/recipes'
+	);
 	const editionReader = $derived(page.route.id === '/papers/[slug]/editions/[number]');
 	let { children }: LayoutProps = $props();
 </script>
@@ -199,7 +203,7 @@
 	/* Reserve space inside the route surface so its background also paints
 	   behind the transparent masthead, including Home's weather effects. */
 	.app-content:has(
-		> :global(.newsstand, .archive, .profile-desk, .sources-desk, .paper-screen, .paper-ground)
+		> :global(.newsstand, .archive, .profile-desk, .sources-desk, .recipe-desk, .paper-screen, .paper-ground)
 	) {
 		padding-top: 0;
 	}
@@ -207,6 +211,7 @@
 	.app-content > :global(.newsstand),
 	.app-content > :global(.archive),
 	.app-content > :global(.sources-desk),
+	.app-content > :global(.recipe-desk),
 	.app-content > :global(.paper-screen),
 	.app-content > :global(.paper-ground) {
 		padding-top: var(--masthead-space);

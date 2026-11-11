@@ -251,3 +251,4 @@ the one-time cloud conversion recorded in Progress and Claims:
 ```bash
 make verify-full  # passed; see Claims and Progress for counts and limitations
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

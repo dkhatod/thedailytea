@@ -46,6 +46,20 @@ async function openBlock(card: import('@playwright/test').Locator, at = 0) {
 	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 }
 
+/**
+ * The look, width and size are the block's own disclosure (ADR-0076): opening a
+ * block says what it prints at, and the pickers unfold under "Look, width and
+ * size". The tiles are not in the page until it opens, so every case that
+ * chooses one opens it here, as a reader does.
+ */
+async function openLookAndWidth(card: import('@playwright/test').Locator) {
+	// One block per section is open: the one whose controls the reader asked for.
+	const disclosure = card.locator('.block-body[data-open="true"]').getByTestId('block-geometry');
+	await expect(disclosure).toBeVisible();
+	if ((await disclosure.getAttribute('aria-expanded')) !== 'true') await disclosure.click();
+	await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+}
+
 
 test('shows the paper as sections and their blocks', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
@@ -140,6 +154,7 @@ test('a block takes a look and a width, and the paper keeps them', async ({ page
 	// The reader shapes a block: a story printed as a list, across half a page.
 	const front = await openSection(page);
 	await openBlock(front);
+	await openLookAndWidth(front);
 	await page.getByRole('radio', { name: 'Lead story: Headlines' }).check();
 	await page
 		.getByRole('group', { name: 'Lead story width' })
@@ -152,6 +167,7 @@ test('a block takes a look and a width, and the paper keeps them', async ({ page
 	await page.reload();
 	const again = await openSection(page);
 	await openBlock(again);
+	await openLookAndWidth(again);
 	await expect(page.getByRole('radio', { name: 'Lead story: Headlines' })).toBeChecked();
 	await expect(
 		page.getByRole('group', { name: 'Lead story width' }).getByRole('radio', { name: 'Half' })
@@ -203,6 +219,7 @@ test('the width and size menus draw the page, and say the hint in text (TASK-DK0
 	await page.goto(`/papers/${PROFILE}/settings`);
 	const front = await openSection(page);
 	await openBlock(front);
+	await openLookAndWidth(front);
 
 	// The width menu is a drawing: Narrow inks four of the page's twelve columns.
 	const width = page.getByRole('group', { name: 'Lead story width' });
@@ -242,6 +259,7 @@ test('a contents block names later sections, and the paper keeps them (ADR-0045)
 	await page.goto(`/papers/${PROFILE}/settings`);
 	const front = await openSection(page);
 	await openBlock(front);
+	await openLookAndWidth(front);
 	await page.getByRole('radio', { name: 'Lead story: Contents' }).check();
 
 	// The controls exist only for this look, and the count is a pointer count.
@@ -261,6 +279,7 @@ test('a contents block names later sections, and the paper keeps them (ADR-0045)
 	await page.reload();
 	const reopened = await openSection(page);
 	await openBlock(reopened);
+	await openLookAndWidth(reopened);
 	await expect(page.getByRole('radio', { name: 'Contents: Contents' })).toBeChecked();
 	await expect(page.getByRole('checkbox', { name: 'Latest' })).toBeChecked();
 	await expect(page.getByLabel('Contents tags')).toHaveValue('tech, local');

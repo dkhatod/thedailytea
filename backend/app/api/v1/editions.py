@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_session, require_same_origin, require_user
 from app.composition.facets import facets_of
 from app.composition.page_bounds import EDITION_PAGES_MAX
+from app.composition.paywall import printable
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.schemas.editions import (
@@ -49,7 +50,7 @@ from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
 from app.services.job_lifecycle import active_state_literals
 from app.services.jobs import enqueue_compose, recent_failed_paper_jobs
-from app.services.layouts import validate_layout
+from app.services.layouts import validate_layout, without_legacy_feed_keys
 
 # The questions a preview answers (ADR-0047). `today` is the paper as the next
 # edition will print it; `fullest` is each section with the window and the seen
@@ -110,6 +111,12 @@ def _entry(r: Mapping[str, Any]) -> EditionItemEntry:
     frozen_sources = r["frozen_sources"] if isinstance(r["frozen_sources"], dict) else {}
     published_at = r["published_at"] if isinstance(r["published_at"], datetime) else None
     item_type = r["type"] if isinstance(r["type"], str) and r["type"] else "article"
+    # The last gate before a body reaches a browser: a story the pool refused
+    # cannot be in this row, and one that somehow is must not hand over text the
+    # paper cannot prove is the whole post (`app.composition.paywall`,
+    # docs/adr/0070). The summary, the deck and the plate do print: they are what
+    # the source publishes to everyone.
+    body = payload.get("body") if printable(payload) else None
     entry = EditionItemEntry(
         section_key=cast("str", r["section_key"]),
         position=cast("int", r["position"]),
@@ -119,7 +126,7 @@ def _entry(r: Mapping[str, Any]) -> EditionItemEntry:
         published_at=published_at,
         source=_source_name(reasons, frozen_sources),
         summary=payload.get("summary"),
-        body=payload.get("body"),
+        body=body,
         author=payload.get("author"),
         image=payload.get("image"),
         reasons=reasons,
@@ -261,6 +268,11 @@ async def post_edition_preview(
     section = body.get("section") if isinstance(body, dict) else None
     if mode != "today" and not isinstance(section, str):
         raise PreviewSectionError()
+    # A draft echoing a stored layout still carries a retired `feed.types`, which
+    # the composer ignores. Drop it before the gate, or a reader is told their own
+    # paper cannot be drawn for a key nobody reads (services/layouts.py).
+    if isinstance(draft, Mapping):
+        draft = without_legacy_feed_keys(draft)
     validate_layout(draft)
     started = perf_counter()
     composed = await ComposeService(session).plan(

@@ -91,12 +91,16 @@ async def tag_dry_run(
             continue
         sources = [_source_of(link) for link in links]
         proposed = [_with_tags(source, by_source.get(source.source_id)) for source in sources]
-        pool = await EditionReadRepo(session).load_pool(
-            profile_id=profile.id,
-            user_id=user_id,
-            source_ids=[source.source_id for source in sources],
-            now=clock,
-        )
+        # The paywall gate already dropped what the paper could not print, which
+        # is the supply this report asks about (docs/adr/0070).
+        pool = (
+            await EditionReadRepo(session).load_pool(
+                profile_id=profile.id,
+                user_id=user_id,
+                source_ids=[source.source_id for source in sources],
+                now=clock,
+            )
+        ).candidates
         impacts = _impacts(profile.layout, sources, proposed, pool)
         reports.append(ProfileReport(profile_id=profile.id, name=profile.name, impacts=impacts))
 

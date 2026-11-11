@@ -15,6 +15,7 @@
 	 */
 	import type { Section } from '../paper/layout';
 	import { blockCap, fillLine } from './fill';
+	import { heldBackLines } from './paywall';
 	import type { SectionFill } from './preview';
 
 	interface Props {
@@ -34,11 +35,24 @@
 	const line = $derived(fill ? fillLine(fill, 'today', cap) : null);
 	/** A section that printed every item it held has nothing left to show. */
 	const short = $derived(fill !== null && !fill.quiet && fill.placed < fill.available);
+	/**
+	 * The posts this section's rules reached and the paper refused (ADR-0070).
+	 * Beside the fill line, because it is the other half of "how many were
+	 * there": a refusal the reader cannot see reads as a broken source.
+	 */
+	const heldBack = $derived(heldBackLines(fill?.heldBack ?? []));
 </script>
 
 {#if line}
 	<div class="fill-fact" data-testid="fill-fact" data-short={short} data-showing={showing}>
 		<p class="fill-line">{line}</p>
+		{#if heldBack.length > 0}
+			<div class="held-back" data-testid="held-back">
+				{#each heldBack as one (one.key)}
+					<p>{one.text}</p>
+				{/each}
+			</div>
+		{/if}
 		{#if !showing}
 			<button type="button" class="fill-action" onclick={onsee} data-testid="fill-see">
 				{short || fill?.quiet ? 'See how full it could be' : 'See it at full size'}
@@ -66,6 +80,15 @@
 		font-size: 0.82rem;
 		line-height: 1.4;
 		margin: 0;
+	}
+	.held-back {
+		flex-basis: 100%;
+	}
+	.held-back p {
+		color: var(--pp-ink-2);
+		font-size: 0.82rem;
+		line-height: 1.4;
+		margin: 0.25rem 0 0;
 	}
 	.fill-action {
 		border: 1px solid var(--pp-edge-2);

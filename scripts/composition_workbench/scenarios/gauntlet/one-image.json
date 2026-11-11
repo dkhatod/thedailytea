@@ -1,0 +1,64 @@
+{
+ "schema": 1,
+ "name": "one-image",
+ "blurb": "A single article with a single wide picture. The test is whether the picture earns one moment or gets repeated to fill space.",
+ "sections": [
+  {
+   "key": "front",
+   "title": "Front Page",
+   "blocks": [
+    {
+     "key": "lead",
+     "style": "lead",
+     "items": [
+      "quay"
+     ]
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": "quay",
+   "title": "The quay at first light",
+   "source": "Harbour Observer",
+   "byline": "M. Alder",
+   "kind": "article",
+   "image": {
+    "url": "art://gauntlet-quay",
+    "width": 1800,
+    "height": 900
+   },
+   "body": [
+    {
+     "kind": "image",
+     "url": "art://gauntlet-quay",
+     "alt": "The quay at first light",
+     "width": 1800,
+     "height": 900,
+     "caption": "The quay, before the vote."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The vote took four minutes. The argument took nine years and was conducted mostly in minutes, in the passive voice, by people who had stopped expecting to win."
+    },
+    {
+     "kind": "paragraph",
+     "text": "What changed was not the argument but the arithmetic. Two members retired and a third read the flood survey on the train."
+    },
+    {
+     "kind": "heading",
+     "text": "The survey"
+    },
+    {
+     "kind": "paragraph",
+     "text": "The survey answered it in a table, and the table answered it for people who do not read tables."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The chair asked for a show of hands and got one, and then asked again to be sure."
+    }
+   ]
+  }
+ ]
+}

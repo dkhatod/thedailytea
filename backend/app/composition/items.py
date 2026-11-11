@@ -18,6 +18,7 @@ from typing import Protocol
 
 from app.composition.facets import facets_of
 from app.composition.layout import BlockItem, item_blocks, item_text
+from app.composition.paywall import printable
 from app.composition.pipeline import ItemRef
 
 #: A placement that has not been made yet: (item version, block key) and, in the
@@ -67,13 +68,21 @@ def image_url(value: object) -> str | None:
 
 
 def block_item(cand: Candidate, source_name: Mapping[uuid.UUID, str]) -> BlockItem:
-    """One item as a block holds it, measured once for every look."""
+    """One item as a block holds it, measured once for every look.
+
+    A body the paper cannot prove is the whole post is not measured
+    (`app.composition.paywall`, docs/adr/0070). The pool already refuses such an
+    item, so this is the second gate: a caller that builds a block some other way
+    (a hand-back, a sketch, a test) cannot give half a story a full page of room.
+    """
+    whole = printable(cand.payload)
+    body = cand.payload if whole else {}
     return BlockItem(
         item_version_id=cand.ref.item_version_id,
-        text=item_text(cand.title, cand.payload),
-        blocks=item_blocks(cand.payload),
+        text=item_text(cand.title, body),
+        blocks=item_blocks(body),
         title=cand.title,
-        summary=text_or_none(cand.payload.get("summary")),
+        summary=text_or_none(cand.payload.get("summary")) if whole else None,
         byline=text_or_none(cand.payload.get("author")),
         image_url=image_url(cand.payload.get("image")),
         item_type=cand.item_type,

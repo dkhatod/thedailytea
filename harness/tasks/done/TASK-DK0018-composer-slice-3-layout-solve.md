@@ -179,3 +179,4 @@ uv run pytest backend/tests/test_compose_service.py -q -m slow
 make verify-fast
 make verify-full
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

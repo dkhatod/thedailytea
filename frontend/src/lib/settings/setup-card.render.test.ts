@@ -55,11 +55,54 @@ describe('the AllEvents setup card, from its own schema', () => {
 		expect(html).toContain('name="field.timezone"');
 	});
 
+	it('sets the field to fill in apart from the options, as a box of its own', () => {
+		// The identity used to share the options' row classes, whose styles are
+		// scoped to ConfigFieldRow: on this card it had no border or background,
+		// and readers could not see where to type (AniList review, 2026-11-09).
+		const html = setupHtml();
+		expect(html).toMatch(/<input[^>]*class="identity-input/);
+		const identity = html.indexOf('name="identity"');
+		const options = html.indexOf('Options');
+		expect(identity).toBeGreaterThan(-1);
+		expect(options).toBeGreaterThan(identity);
+		expect(html.indexOf('name="field.window"')).toBeGreaterThan(options);
+	});
+
 	it('keeps the setup form free of secrets and of a hardcoded city label', () => {
 		// A secret is not settable at creation: the API refuses one in a plain
 		// config, so the card must not offer it (docs/adr/0014).
 		const html = setupHtml();
 		expect(html).not.toContain('name="field.token"');
+	});
+
+	it('offers no secret, even when the plugin declares one', () => {
+		// The YouTube schema has an `api_key` secret. Creation drops secrets
+		// (`configFromForm`), so a key typed on this card was silently lost;
+		// the card must not ask for one (it is set in Settings afterwards).
+		const youtube = JSON.parse(
+			readFileSync(
+				new URL('../../../../plugins/youtube/config.schema.json', import.meta.url),
+				'utf8'
+			)
+		) as Record<string, unknown>;
+		const html = render(SourceSetupCard, {
+			props: {
+				plugin: {
+					id: 'youtube',
+					name: 'YouTube',
+					version: '1.0.0',
+					config_schema: youtube as unknown as PluginOut['config_schema'],
+					timeout_s: 60
+				},
+				link: '',
+				result: null,
+				action: '?/setupSource',
+				closeHref: '/sources'
+			}
+		}).body;
+		expect(html).toContain('name="field.limit"');
+		expect(html).not.toContain('api_key');
+		expect(html).not.toContain('YouTube Data API key');
 	});
 
 	it('posts the identity through one control the server can parse', () => {

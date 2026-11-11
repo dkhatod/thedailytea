@@ -161,6 +161,17 @@ no page, so there is no map to give. The letter is the reading contract a reader
 navigates by, so a section that moves must be able to say where it moved to
 rather than let the pane guess from the section's order.
 
+One refusal the fill line cannot explain on its own: a post the paper would not
+print because it could not prove the body is whole (a paywalled preview, or a
+paywall it could not check, ADR-0070). The fill reading carries `held_back` for
+that section — the refused posts **its** feed, **its** window and the paper's
+seen set reached, one row per source (`{source, name, paid, unverified}`) — and
+the surface says it beside the fill line in the reader's words
+(`frontend/src/lib/settings/paywall.ts`): "The Long Margin held back 4 posts (4
+it could not vouch for)." Scoped that way, a post that is old or already printed
+is never reported: it was never held back from this section. Without the line a
+section that refused every post reads as a broken source.
+
 Tabs in the pane become **Today · Fullest · Sketch · As printed**. Fullest draws
 the unspent allowance as empty sheets under the drawing; Sketch fills that
 allowance with sample type, so the two together answer *how much* and *what it

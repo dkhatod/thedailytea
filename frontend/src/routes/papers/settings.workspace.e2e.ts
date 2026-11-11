@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const PROFILE = '00000000-0000-4000-8000-000000000007';
+const PROFILE = '00000000-0000-4000-8000-000000000009';
 const API = process.env.FAKE_API_PORT ?? '4180';
 const WEB = process.env.WORKSPACE_TEST_PORT ?? '4173';
 

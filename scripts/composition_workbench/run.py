@@ -43,6 +43,7 @@ from composition_workbench.model import (  # noqa: E402
 )
 from composition_workbench.render import results_json, write_gallery  # noqa: E402
 from composition_workbench.results import ExperimentResult, check  # noqa: E402
+from composition_workbench.visual_study import render_visual_study  # noqa: E402
 
 DEFAULT_OUT = HERE / ".out"
 SCENARIOS = HERE / "scenarios"
@@ -108,9 +109,16 @@ def _fill_summary(index: Path) -> str:
     for experiment in entry:
         fill = experiment["fill"]
         state = "full" if not fill["short"] else f"{len(fill['short'])} short"
+        over = fill.get("over") or []
+        excess = (
+            ", OVER by " + ", ".join(f"{o['page']} +{o['excess']}" for o in over)
+            if over
+            else ""
+        )
         lines.append(
             f"  {experiment['name']}: {fill['pages']} pages, {state}, "
             f"{fill['blank_rows']} blank rows ({fill['wasted_outside_last']} not on the last page)"
+            f"{excess}"
         )
     return "page fill:\n" + "\n".join(lines)
 
@@ -124,7 +132,12 @@ def _summary(run_result: Run) -> str:
     ]
     for name, result in run_result.results.items():
         found = run_result.problems[name]
-        status = "ok" if not found else f"{len(found)} problem(s)"
+        if not result.pages:
+            status = "refused, no edition produced"
+        elif not found:
+            status = "composed, no structural problems"
+        else:
+            status = f"composed with {len(found)} problem(s)"
         pages = f"{len(result.pages)} pages" if result.pages else "refused"
         lines.append(
             f"  {name}: {pages}, "
@@ -157,9 +170,27 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="also write the standalone HTML gallery (diagnostic; the reader is the real view)",
     )
+    parser.add_argument(
+        "--visual-study",
+        action="store_true",
+        help="write an experimental reflowed voice comparison (not production fidelity)",
+    )
+    parser.add_argument(
+        "--artist-studies",
+        action="store_true",
+        help="write three unpaginated editorial compositions (not production fidelity)",
+    )
+    parser.add_argument(
+        "--plan-comparison",
+        action="store_true",
+        help="write the experimental plan comparison for the named scenario",
+    )
     parser.add_argument("--list", action="store_true", help="list scenarios and experiments")
     args = parser.parse_args(argv)
-
+    if args.plan_comparison and args.private_snapshot is not None:
+        # A private snapshot is owner material: it goes to the anonymised run
+        # gallery, never to the plan comparison.
+        parser.error("The plan comparison does not read private snapshots")
     if args.list:
         print("scenarios:", ", ".join(sorted(path.stem for path in SCENARIOS.glob("*.json"))))
         print("experiments:", ", ".join(sorted(EXPERIMENTS)))
@@ -189,14 +220,45 @@ def main(argv: list[str] | None = None) -> int:
         gallery = out / "index.private.html"
         write_gallery(gallery, scenario, run_result.results, run_result.problems)
 
+    if args.visual_study:
+        from composition_workbench.experiments.editions import compose_sequence
+
+        study = out / "visual-study.private.html"
+        study.write_text(render_visual_study(scenario, compose_sequence(scenario)))
+        study.chmod(0o600)
+        print(f"visual study: {study}")
+    if args.plan_comparison:
+        from composition_workbench.experimental import showcase
+
+        plan_dir = out / "plans"
+        plan_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        showcase.write(scenario, plan_dir)
+        print(f"plan showcase: {plan_dir / 'index.html'}")
+    if args.artist_studies:
+        from composition_workbench.artist_studies import render_artist_studies
+
+        artist_studies = out / "artist-studies.private.html"
+        artist_studies.write_text(render_artist_studies(scenario))
+        artist_studies.chmod(0o600)
+        print(f"artist studies: {artist_studies}")
     print(_summary(run_result))
     print(_fill_summary(index))
     print(f"editions: {out / 'editions'} ")
     print(f"index:    {out / 'index.json'}")
     if gallery is not None:
         print(f"fallback: {gallery}")
-    failed = any(run_result.problems.values())
-    return 1 if failed else 0
+    # Three outcomes, three exit codes. A model that refused to compose is not a
+    # run that succeeded: printing "refused ... ok" and exiting 0 let a refusal read
+    # as a clean result in any gate or dashboard that trusts the exit code.
+    refused = [name for name, result in run_result.results.items() if not result.pages]
+    defective = [name for name, found in run_result.problems.items() if found]
+    if defective:
+        print(f"\ndefective: {', '.join(sorted(defective))}")
+        return 1
+    if refused:
+        print(f"\nrefused: {', '.join(sorted(refused))}: no edition produced")
+        return 2
+    return 0
 
 
 if __name__ == "__main__":

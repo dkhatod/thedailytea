@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ"/>
+ <id>yt:channel:BJycsmduvYEL83R_U4JriQ</id>
+ <yt:channelId>BJycsmduvYEL83R_U4JriQ</yt:channelId>
+ <title>Marques Brownlee</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ"/>
+ <author>
+  <name>Marques Brownlee</name>
+  <uri>https://www.youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ</uri>
+ </author>
+ <published>2008-03-21T15:25:54+00:00</published>
+ <entry>
+  <id>yt:video:g6Die8gVFn0</id>
+  <yt:videoId>g6Die8gVFn0</yt:videoId>
+  <yt:channelId>UCBJycsmduvYEL83R_U4JriQ</yt:channelId>
+  <title>OLED iPad Mini is The Most Apple Product They've Ever Appled</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=g6Die8gVFn0"/>
+  <author>
+   <name>Marques Brownlee</name>
+   <uri>https://www.youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ</uri>
+  </author>
+  <published>2026-11-03T14:01:31+00:00</published>
+  <updated>2026-11-05T17:48:00+00:00</updated>
+  <media:group>
+   <media:title>OLED iPad Mini is The Most Apple Product They've Ever Appled</media:title>
+   <media:content url="https://www.youtube.com/v/g6Die8gVFn0?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i4.ytimg.com/vi/g6Die8gVFn0/hqdefault.jpg" width="480" height="360"/>
+   <media:description>iPad Mini 8 Refresh gets a big refresh and a big price bump and a LOT of laddering
+
+Protect and make your iPad more user-friendly with dbrand at https://dbrand.com/shop/ipad
+
+MKBHD Merch: http://shop.MKBHD.com
+
+Playlist of MKBHD Intro music: https://goo.gl/B3AWV5
+
+Tablet provided by Apple for review.
+
+~
+http://twitter.com/MKBHD
+http://instagram.com/MKBHD
+http://facebook.com/MKBHD</media:description>
+   <media:community>
+    <media:starRating count="108632" average="5.00" min="1" max="5"/>
+    <media:statistics views="8897865"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:2reQut8WNGc</id>
+  <yt:videoId>2reQut8WNGc</yt:videoId>
+  <yt:channelId>UCBJycsmduvYEL83R_U4JriQ</yt:channelId>
+  <title>Macbook PROLED XDR Impressions: They Said They Wouldn't!</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=2reQut8WNGc"/>
+  <author>
+   <name>Marques Brownlee</name>
+   <uri>https://www.youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ</uri>
+  </author>
+  <published>2026-10-29T02:50:34+00:00</published>
+  <updated>2026-11-05T17:47:43+00:00</updated>
+  <media:group>
+   <media:title>Macbook PROLED XDR Impressions: They Said They Wouldn't!</media:title>
+   <media:content url="https://www.youtube.com/v/2reQut8WNGc?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/2reQut8WNGc/hqdefault.jpg" width="480" height="360"/>
+   <media:description>The first touchscreen Mac is here, and I have thoughts.
+
+MKBHD Merch: http://shop.MKBHD.com
+
+Playlist of MKBHD Intro music: https://goo.gl/B3AWV5
+
+~
+http://twitter.com/MKBHD
+http://instagram.com/MKBHD
+http://facebook.com/MKBHD</media:description>
+   <media:community>
+    <media:starRating count="141416" average="5.00" min="1" max="5"/>
+    <media:statistics views="11877604"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:ai1gIWacf0I</id>
+  <yt:videoId>ai1gIWacf0I</yt:videoId>
+  <yt:channelId>UCBJycsmduvYEL83R_U4JriQ</yt:channelId>
+  <title>This can SEE Sound!</title>
+  <link rel="alternate" href="https://www.youtube.com/shorts/ai1gIWacf0I"/>
+  <author>
+   <name>Marques Brownlee</name>
+   <uri>https://www.youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ</uri>
+  </author>
+  <published>2026-10-27T20:14:55+00:00</published>
+  <updated>2026-10-31T04:31:18+00:00</updated>
+  <media:group>
+   <media:title>This can SEE Sound!</media:title>
+   <media:content url="https://www.youtube.com/v/ai1gIWacf0I?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/ai1gIWacf0I/hqdefault.jpg" width="480" height="360"/>
+   <media:description>This is an acoustic imaging camera</media:description>
+   <media:community>
+    <media:starRating count="73677" average="5.00" min="1" max="5"/>
+    <media:statistics views="2599570"/>
+   </media:community>
+  </media:group>
+ </entry>
+</feed>

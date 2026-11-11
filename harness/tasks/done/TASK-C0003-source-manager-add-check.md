@@ -120,3 +120,4 @@ with its starters already followed, using the same component.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

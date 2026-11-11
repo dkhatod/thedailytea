@@ -46,8 +46,13 @@ items or a typed failure. `ctx` provides:
   and keep it out of hot paths. The host gives it the plugin's `timeout_s`
   as the budget; the entry-point SSRF guard is the caller's URL only, not
   every redirect.
+- `ctx.scrape(recipe)`: the host-owned selector resolver (ADR-0069). It
+  fetches through `ctx.http` or `ctx.render`, then returns
+  `ScrapedPage {url, status, items}`. Recipes and plugins never import
+  Scrapling.
 - `ctx.state`: a small per-source value persisted between runs (ETag, cursor,
-  last-seen ID), so fetches are incremental.
+  last-seen ID), so fetches are incremental. The host reads it from
+  `source_state.state` and writes it back after the fetch.
 - `ctx.log` and `ctx.now`.
 
 Plugins have **no database access**.
@@ -62,14 +67,33 @@ Plugins import the SDK, never each other, so code two plugins need lives here
 **First-party plugins.**
 
 - `rss` — any RSS / Atom feed.
-- `substack` — a Substack publication's feed. Unless the source sets
-  `include_paid`, it skips posts Substack's archive endpoint
-  (`/api/v1/archive`) marks as paid-only, and fails the run rather than
-  guess when the archive can't be read (docs/adr/0043). With
-  `include_paid` and the reader's own login (`session_cookie`, a write-only
-  secret), paid posts they subscribe to come in full from
-  `/api/v1/posts/<slug>`; a refused login fails the run as `auth_required`
-  (docs/adr/0044).
+- `substack` — a Substack publication's feed. It asks Substack's archive
+  endpoint (`/api/v1/archive`) what each post costs and stores that on the item
+  (`payload.paywall`, §3.2). The paper prints only a body it can prove is whole,
+  so a paid preview never prints; with the reader's own login (`session_cookie`,
+  a write-only secret), paid posts they subscribe to come in full from
+  `/api/v1/posts/<slug>` and do print. Unless the source sets `include_paid`,
+  proven paid posts are not stored at all. A refused login fails the run as
+  `auth_required` (docs/adr/0043, 0044, 0061, 0070).
+- `anilist` — one public AniList user, through AniList's public GraphQL API
+  (no key). New episodes of the shows on their Watching list, a daily
+  "Coming up on your list" box, and trending anime and manga, all `article`
+  items; each part is a setting. Adult titles
+  are never printed; a private profile fails as `auth_required`
+  (docs/adr/0045).
+- `youtube` — one YouTube channel or playlist (a video link follows its
+  channel), one `video` item per video with everything YouTube says about it
+  under `payload.video`. The public feed needs no setup; an optional
+  `api_key` (a write-only secret) reads the YouTube Data API for length,
+  comments, tags, category, live status, captions and channel stats. A feed
+  404 is `unreachable` (YouTube's feed has on-and-off outages); a refused key
+  is `auth_required`; a spent quota falls back to the feed (docs/adr/0046).
+- `web_recipe` — a declarative web adapter (ADR-0069). Its config is a JSON
+  recipe: `url`, `mode` (`http` or `render`), `items`, `fields` and `limit`.
+  `title` and `url` are required fields; `body`, `summary`, `author`, `image`,
+  `published_at` and `external_id` are optional. The host resolves the
+  selectors and the plugin maps the fields to `article@1`. Users can add this
+  source without installing code.
 
 ## 3. Items
 
@@ -95,6 +119,36 @@ populate it when the source provides the data — word count for text, duration
 in seconds for audio and video. The composer uses `length_hint` for pagination
 measurement; items without it are measured conservatively (see
 `docs/composition.md` §2 step 8).
+
+### 3.2 A paywall claim
+
+A paywalled item type says what the source charges for the post, and whether the
+stored text is all of it, under `payload.paywall` (ADR-0070):
+
+``` json
+{"state": "free" | "paid" | "unverified",
+ "body":  "full" | "preview" | "unknown",
+ "audience": "<the source's own word, or null>"}
+```
+
+`state` is the classification, `body` is the printability fact, and `audience`
+is evidence that decides nothing. **The paper prints only `body: "full"`** — a
+free post, or a paid post the reader's own login read in full. A "full" paid
+body is only claimed when the signed-in read carried **more text than the feed
+did**: the endpoint serves the anonymous preview or the whole post, so a login
+accepted but not entitled to the publication gets the preview back and the claim
+stays `preview`. A preview is half a story and an `unknown` body is a post whose
+proof was lost; neither prints. A claim that is present but unreadable — an
+explicit `null`, a string, a pair of values nobody defined — is refused too,
+while an **absent** key is "this type has no paywall". The rule lives in
+`app.composition.paywall` and is applied at the pool, at the measure step and at
+the edition read. The claim is part of the content hash, so a change in it
+appends a version (docs/adr/0070).
+
+The key is **absent** on a type with no paywall, so no other plugin needs to
+write it. A plugin that can meet a paywall writes these exact keys and values;
+`backend/tests/test_plugin_substack.py` parses them back with
+`app.composition.paywall`, so the writer and the reader cannot drift.
 
 **The `longform` type tag** marks items above roughly 1500 words or 20 minutes.
 It is populated by the plugin when the source's metadata supports the estimate,
@@ -159,14 +213,22 @@ removes the source and the request is refused with a typed reason — the same
 guarantee as adding a feed. A **configured plugin's first fetch may hold
 nothing**: an events listing on a quiet day is a normal answer, so an empty
 result keeps the source (a feed that holds no print-ready article is still
-refused).
+refused). Nor is **a site that did not answer** a wrong link: a configured
+plugin source whose first fetch fails as `unreachable`, `timeout` or
+`rate_limited` is kept, unchecked and marked failing, and fetched again later
+(ADR-0046: YouTube's feed has outages of hours, and its API key can only be
+set on a source that exists). Feeds and Substacks stay strict: there an
+unreachable host is most often a mistyped one.
 
 Read-only identity fields (an all_events city slug) can only be set there: the
 settings card shows them read-only, so creating the source is the only place
 they can be set. The setup card takes the identity from the schema's first
 `readOnly` property, so a second configured plugin needs no frontend change.
 `all_events` is the first configured plugin: one source per city, rendered
-through `ctx.render` (ADR-0036).
+through `ctx.render` (ADR-0036). `anilist` is the second: one source per
+AniList username, stored lowercase (AniList names are case-insensitive).
+`youtube` is the third: one source per channel or playlist address, in one
+canonical form the setup card writes from any YouTube link.
 
 The catalog the client builds that form from is `GET /v1/plugins`: every loaded
 plugin with its name, version, config schema and `timeout_s`.
@@ -233,4 +295,5 @@ in-process. This is accepted for trusted plugins.
 
 The `fetch()` contract does not assume trust. Moving plugins into subprocesses
 or a sandbox later does not change the contract. **End users never install
-code.**
+code.** They install recipes: a URL plus selectors, executed by the host
+(ADR-0069). A code plugin is an operator decision; a recipe is a user decision.

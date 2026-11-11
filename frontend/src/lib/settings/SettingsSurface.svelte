@@ -10,20 +10,18 @@
 		DYNAMIC,
 		DEFAULT_MARGINS,
 		DEFAULT_RANK,
-		HEIGHT_CHOICES,
 		RANK_CHOICES,
 		ITEM_KINDS,
 		MARGIN_MAX_MM,
 		MARGIN_MIN_MM,
 		PAGE_CHOICES,
 		PAGE_EDGES,
-		SIZED_LOOKS,
-		WIDTH_CHOICES,
 		WINDOWS,
 		composable,
 		describeLayoutFault,
 		pageOf as storedPageOf,
 		type Block,
+		type Layout,
 		type PageMargins,
 		type Section
 	} from '../paper/layout';
@@ -35,8 +33,8 @@
 	} from '../paper/summary';
 	import { splitTags } from '../paper/layout';
 	import PaperOutline from './PaperOutline.svelte';
-	import LookPicker from './LookPicker.svelte';
-	import SpanPicker from './SpanPicker.svelte';
+	import BlockGeometry from './BlockGeometry.svelte';
+	import { derivedNote } from './blockGeometry';
 	import DeskResetDialog from './DeskResetDialog.svelte';
 	import DrawnPreview from './DrawnPreview.svelte';
 	import SourcePicker from './SourcePicker.svelte';
@@ -190,7 +188,7 @@
 
 	/** Re-read the whole draft from the saved paper (after a save). */
 	function reloadDraft() {
-		sections = structuredClone(saved.layout.sections);
+		sections = draftOf(saved.layout);
 		days = [...saved.schedule.days];
 		time = saved.schedule.time;
 		page = savedPage.page;
@@ -199,9 +197,19 @@
 
 	/** Re-read only the layout. A Reset replaces the layout, not the schedule. */
 	function reloadLayoutDraft() {
-		sections = structuredClone(saved.layout.sections);
+		sections = draftOf(saved.layout);
 		page = savedPage.page;
 		margins = { ...savedPage.margin_mm };
+	}
+
+	/**
+	 * The draft a save or a reset answers with (ADR-0076). The answer arrives with
+	 * it: both writes reply with the `resolved` a read does, so the surface copies
+	 * the response rather than keeping an older answer alive. Carrying one was a bug:
+	 * a block whose look stopped being predictable kept its old look on screen.
+	 */
+	function draftOf(layout: Layout): Section[] {
+		return structuredClone(layout.sections);
 	}
 
 	/** The saved copy, serialized once: the base every comparison uses. */
@@ -823,8 +831,11 @@
 		settingsArea = 'sections';
 		selected = { id: blockId(rect), section: rect.sectionKey };
 		openSection(rect.sectionKey);
-		// The block the reader pointed at is the one whose controls they want.
+		// The block the reader pointed at is the one whose controls they want, and
+		// its handle is named "edit its look and width", so every part of that
+		// opens: the editor, and the look and the width it promises.
 		openBlocks[rect.sectionKey] = rect.blockKey ?? '';
+		openGeometry[blockId(rect)] = true;
 		// The controls for a block sit in its section's editor, so move the
 		// reader to them rather than leaving the selection off screen.
 		requestAnimationFrame(() => {
@@ -902,6 +913,18 @@
 	function toggleBlock(section: Section, block: Block) {
 		const current = openBlockOf(section);
 		openBlocks[section.key] = current === block.key ? '' : block.key;
+	}
+	/**
+	 * Which blocks have their look, width and size revealed (ADR-0076). It is
+	 * keyed by the block, not by the section, so two blocks on one form open
+	 * independently and a save does not close what the reader opened.
+	 */
+	let openGeometry = $state<Record<string, boolean>>({});
+	const geometryOf = (section: Section, block: Block) =>
+		openGeometry[`${section.key}:${block.key}`] === true;
+	function toggleGeometry(section: Section, block: Block): void {
+		const id = `${section.key}:${block.key}`;
+		openGeometry[id] = !geometryOf(section, block);
 	}
 
 	// Reset asks once, and names what it replaces (TASK-DK0108).
@@ -986,6 +1009,13 @@
 													· {rowsOf(section, block)} rows
 												</span>
 											{/if}
+											{#if derivedNote(block)}
+												<!-- What the paper prints at, where the reader chose nothing: a
+												     settings panel that states the page's own answer, not a question. -->
+												<span class="block-derived" data-testid="block-prints-as">
+													· {derivedNote(block)}
+												</span>
+											{/if}
 											</span>
 											</span>
 										</button>
@@ -1011,7 +1041,7 @@
 											<div class="block-menu">
 												<button type="button" disabled={at === 0} onclick={(event) => { closeBlockMenu(event); moveBlock(section, at, at - 1); }}>Move {blockTitle(block)} up</button>
 												<button type="button" disabled={at === blocksOf(section).length - 1} onclick={(event) => { closeBlockMenu(event); moveBlock(section, at, at + 1); }}>Move {blockTitle(block)} down</button>
-												<button type="button" onclick={(event) => { closeBlockMenu(event); openBlocks[section.key] = block.key; }}>Change look</button>
+												<button type="button" onclick={(event) => { closeBlockMenu(event); openBlocks[section.key] = block.key; openGeometry[`${section.key}:${block.key}`] = true; }}>Change look</button>
 											</div>
 										</details>{/if}
 										</div>
@@ -1022,39 +1052,13 @@
 										>
 										<div class="block-inner">
 										<div class="props">
-											<div class="prop look-prop">
-												<span class="k">Look</span>
-												<LookPicker
-													name="sections.{index}.blocks.{at}.look"
-													value={block.look ?? 'auto'}
-													label={blockTitle(block)}
-													onchange={(look) => (block.look = look)}
-												/>
-											</div>
-											<div class="prop">
-												<span class="k">Width</span>
-												<SpanPicker
-													name="sections.{index}.blocks.{at}.width"
-													value={block.width ?? 'auto'}
-													label={blockTitle(block)}
-													axis="width"
-													choices={WIDTH_CHOICES}
-													onchange={(width) => (block.width = width)}
-												/>
-											</div>
-											{#if SIZED_LOOKS.has(block.look ?? '')}
-												<div class="prop">
-													<span class="k">Size</span>
-													<SpanPicker
-														name="sections.{index}.blocks.{at}.height"
-														value={block.height ?? 'auto'}
-														label={blockTitle(block)}
-														axis="height"
-														choices={HEIGHT_CHOICES}
-														onchange={(height) => (block.height = height)}
-													/>
-												</div>
-											{/if}
+											<BlockGeometry
+												{block}
+												prefix="sections.{index}.blocks.{at}"
+												label={blockTitle(block)}
+												open={geometryOf(section, block)}
+												ontoggle={() => toggleGeometry(section, block)}
+											/>
 											<label class="prop">
 												<span class="k"
 													>{block.look === CONTENTS_LOOK ? 'Pointers' : 'Items'}</span
@@ -1621,3 +1625,13 @@
 		onsubmit={submitReset}
 	/>
 </div>
+
+<style>
+	/* The block row's second line: what the paper prints at where the reader chose
+	   nothing (ADR-0076). Its own line, so it never reads as another count. */
+	.block-derived {
+		display: block;
+		color: var(--pp-ink-3);
+		font-size: 0.74rem;
+	}
+</style>
