@@ -95,7 +95,9 @@ def test_a_long_article_reads_on_its_continuation_pages() -> None:
     assert next(page.role for page in sequence.pages) == FRONT
     contract = build_intent(day, sequence=sequence)
     assert len(contract.pages) > 2, "the story must span pages, or the boundary proves nothing"
-    expected = [FRONT] + [READING] * (len(contract.pages) - 2) + ["close"]
+    # The edition's own two sheets close it: the index that says what is inside, then the close
+    # (TASK-DK0340). Every page between them reads: a continuation has no proposal of its own.
+    expected = [FRONT] + [READING] * (len(contract.pages) - 3) + ["index", "close"]
     assert [page.role for page in contract.pages] == expected
     assert all(page.refused is None for page in contract.pages)
 
@@ -277,11 +279,11 @@ def test_the_paginator_and_the_gate_stay_green_under_a_real_sequence() -> None:
     plan = surface_plan(contract)
     assert [row["role"] for row in plan["pages"]] == [page.role for page in contract.pages]
     phone = surface_plan(contract, shape="phone")
-    content = [page.role for page in contract.pages][:-1]
+    content = [page.role for page in contract.pages][:-2]
     assert [row["role"] for row in phone["pages"]][: len(content)] == content, (
         "a second format re-plans the pages, not the roles"
     )
-    assert phone["pages"][-1]["role"] == "close"
+    assert [row["role"] for row in phone["pages"]][-2:] == ["index", "close"]
 
 
 def test_the_same_material_and_sequence_build_the_same_contract() -> None:

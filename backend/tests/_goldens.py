@@ -18,6 +18,9 @@ moved changes the digest, which is the property a refactor needs and a page coun
 #: **All six moved at `DK0340`, again**, for one new record: every plan now states `index` —
 #: what leads, what is inside, and what the edition held back, with each listing's page read from
 #: the finished sheets. No page drew differently; the plan says what it is.
+#: **All six moved at `DK0340` for the index sheet**: a planned edition now carries a folio that
+#: says what is inside it, before the close, so every planned plan gained a page. The no-sequence
+#: paper is untouched (`NO_SEQUENCE` is unmoved): a sheet is a decision a **sequence** makes.
 ONE_ITEM` is the regression net for the multi-item loop (TASK-DK0291): a material with one item
 must keep printing exactly this. Four-item material gets its own digests, taken once, when the loop
 is the behaviour rather than the change under test.
@@ -92,12 +95,12 @@ from typing import Any
 #: next page, and on `image-heavy` phone the 142.5px plate does the same and the edition gains a
 #: page (11 -> 12). Those two are the reader-visible change; the rest is the declaration.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "d03c45dd17ebdb54",
-    ("long-read", "phone"): "ab864cd59624463d",
-    ("image-heavy", "a4"): "656ab061696c2dca",
-    ("image-heavy", "phone"): "91d9cbf2792e8acc",
-    ("sparse", "a4"): "fc040564f1784587",
-    ("sparse", "phone"): "a8cf4d7a82e276a6",
+    ("long-read", "a4"): "d5393b7b8aba5591",
+    ("long-read", "phone"): "9ab9ef16c2d092bd",
+    ("image-heavy", "a4"): "c8c91f988f890b42",
+    ("image-heavy", "phone"): "5461d9a623c75559",
+    ("sparse", "a4"): "30967e083dd76bc1",
+    ("sparse", "phone"): "b53bdd86642da449",
 }
 
 

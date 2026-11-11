@@ -77,6 +77,10 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 # page and a stated refusal; two thin pages are a layout with a hole in it.
 MIN_PAGE_BLOCKS: Final[int] = 8
 
+#: The sheets an edition adds around its stories: the index that says what is inside, and the close
+#: that completes. Neither is a story's page, so neither is counted as one (TASK-DK0340).
+EDITION_PAGES: Final[tuple[str, ...]] = ("index", "close")
+
 
 class ContractError(ValueError):
     """The material cannot be composed into this contract, and saying so is better."""
@@ -799,12 +803,33 @@ def build_intent(
     )
     held = tuple(sorted([*held_extra, *held], key=lambda row: row.item))
 
+    # An edition of more than one content page says what is in it **before** it closes: the
+    # navigation a reader holding the paper has no other way to get, and the close is the last
+    # word rather than the first (TASK-DK0340). It takes a real folio, because a folio is a
+    # promise a reader can turn to; its listings are resolved against the finished plan
+    # (`contents.contents_for`), so its own number and the numbers it states cannot disagree.
+    # Only a **planned** edition gets one: a sequence decides what each sheet is for, and the plan
+    # without one is the paper this engine printed before roles existed (`plan.page_role`), which a
+    # caller asking for the old paper must still get byte for byte (TASK-DK0340).
+    if len(pages) > 1 and sequence is not None:
+        pages.append(
+            Page(
+                number=len(pages) + 1,
+                role="index",
+                item=lead_id,
+                reason=Reason(
+                    "page", "page.index", {"held": len(held), "pages": len(pages)}
+                ),
+                note=None,
+            )
+        )
     # A close page must spend or fold. A one-page edition has no close page: the story ends and the
     # paper ends - unless a story was held, because a held story has to be stated somewhere and the
     # close page is its place (TASK-DK0300: "a story is held" implies a reader can see it).
     close_carried: list[str] = ["held"] if held else []
     if len(pages) > 1 or held:
         close_carried.extend(["counts", "archive"])
+        content_pages = [page for page in pages if page.role not in EDITION_PAGES]
         pages.append(
             Page(
                 number=len(pages) + 1,
@@ -813,7 +838,7 @@ def build_intent(
                 reason=Reason(
                     "page",
                     "page.close",
-                    {"held": len(held), "pages": len(pages)},
+                    {"held": len(held), "pages": len(content_pages)},
                 ),
                 note=None,
             )
@@ -821,7 +846,11 @@ def build_intent(
         closing = [
             Finding(
                 "close.spent",
-                {"carried": close_carried, "held": len(held), "edition_pages": len(pages) - 1},
+                {
+                    "carried": close_carried,
+                    "held": len(held),
+                    "edition_pages": len(content_pages),
+                },
             )
         ]
     else:

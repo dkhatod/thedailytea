@@ -247,7 +247,9 @@ def test_a_sheet_states_its_movement():
         if page["movement"] != "showcase" or len(page.get("placements") or ()) > 1:
             continue
         reason = page["showcase_reason"]
-        assert reason["code"] == "no-opening-to-carry", reason
+        # Two kinds of showcase, and both say why: one **wanted** an opening and could not pay
+        # it, the other is the index, whose job is breadth (TASK-DK0340).
+        assert reason["code"] in {"no-opening-to-carry", "page.index"}, reason
         assert reason["note"], "the day's own words, not a code alone"
     deeper = [page for page in plan["pages"] if page["movement"] == "deeper"]
     assert deeper, "a deep page is the paper reading, and this day has one"

@@ -524,6 +524,20 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
                 if any(span.start <= gap.at < span.end for span in page.ranges)
             ],
         }
+        if page.role == "index":
+            # The sheet states the edition, and its listings are resolved after every sheet exists
+            # (below, from `contents_for`): the row is placed here and filled at the end, because
+            # a page that lists pages cannot know their numbers before they are numbered.
+            row["index"] = None
+            # No region yet: the sheet states the edition, and the drawer that prints its rows
+            # reads `row["index"]` (TASK-DK0340). An empty list, never a missing key: every
+            # consumer of a plan page reads `regions`.
+            row["regions"] = []
+            row["used_px"] = 0.0
+            row["overflow_px"] = 0.0
+            row["fits"] = True
+            pages.append(row)
+            continue
         if page.role == "close":
             content_pages = [p for p in contract.pages if p.role != "close"]
             row["counts"] = {
@@ -576,7 +590,9 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     # The incoming cue names where the page's own piece came from; the outgoing cue names the
     # material that continues, and that is not always the page's own piece (Q19).
     content = [
-        (row, page) for row, page in zip(pages, contract.pages, strict=True) if page.role != "close"
+        (row, page)
+        for row, page in zip(pages, contract.pages, strict=True)
+        if page.role not in ("close", "index")
     ]
     for index, (page, source_page) in enumerate(content):
         body = _source_body(contract, source_page.item)
@@ -694,6 +710,11 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     # page the reader turns to, and it moves with the artifact (TASK-DK0340). The index **sheet**
     # that reads this record is the next step; the record is what makes it honest.
     plan["index"] = contents_for(pages, contract)
+    # The index sheet states the record that was just resolved: one author for what the edition is,
+    # and the row that draws it is the row the numbers came from (TASK-DK0340).
+    for row in pages:
+        if row.get("role") == "index":
+            row["index"] = plan["index"]
     monotone = monotone_runs(pages)
     if monotone:
         plan["review"] = {"monotone": monotone}

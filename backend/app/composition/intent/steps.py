@@ -15,7 +15,14 @@ from typing import Any, Final
 from app.composition.intent import furniture
 from app.composition.intent.furniture import FRONT
 
-__all__ = ["MONOTONE_RUN", "curve_for", "masthead_rows", "monotone_runs", "movement_for", "step_for"]
+__all__ = [
+    "MONOTONE_RUN",
+    "curve_for",
+    "masthead_rows",
+    "monotone_runs",
+    "movement_for",
+    "step_for",
+]
 
 
 def step_for(index: int, pages: Sequence[Mapping[str, Any]], box: Any, contract: Any) -> dict:
@@ -137,6 +144,18 @@ def movement_for(index: int, pages: Sequence[Mapping[str, Any]]) -> dict[str, An
     page = pages[index]
     if page.get("role") == "close":
         return {"movement": "close"}
+    if page.get("role") == "index":
+        # The index's job **is** breadth: it is the one sheet that shows the whole edition at
+        # once, so it is a showcase by intent whether or not its rows are called placements
+        # (TASK-DK0340, ADR-0087). Its reason is the sheet itself — one code, `page.index`, for
+        # the page's own reason and for why the sheet is a showcase.
+        return {
+            "movement": "showcase",
+            "showcase_reason": {
+                "code": "page.index",
+                "note": "the sheet that shows the edition: breadth is the job, not the hope",
+            },
+        }
     if len(page.get("placements") or ()) > 1:
         return {"movement": "showcase"}
     following = pages[index + 1] if index + 1 < len(pages) else None

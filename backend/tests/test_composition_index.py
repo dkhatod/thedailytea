@@ -18,15 +18,24 @@ import pytest
 
 from app.composition.intent import build_intent, surface_plan
 from app.composition.intent.contents import contents_for
+from app.composition.intent.geometry import A4
+from app.composition.intent.pages import plan_sequence
+from app.composition.intent.profile import profile_material
+from app.composition.stance import STANCE_DIR, load_stance
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def corpus_plan():
+    """A planned edition: the index is a sheet a **sequence** decides (TASK-DK0340)."""
     path = ROOT / "harness-local" / "freeze" / "directory" / "material.json"
     if not path.exists():
         pytest.skip("no frozen corpus in this checkout")
-    return surface_plan(build_intent(json.loads(path.read_text())))
+    material = json.loads(path.read_text())
+    voice = load_stance(STANCE_DIR / "broadside.toml")
+    return surface_plan(
+        build_intent(material, sequence=plan_sequence(profile_material(material), voice))
+    )
 
 
 def test_every_listing_names_a_page_the_plan_prints():
@@ -107,3 +116,61 @@ def test_a_piece_is_listed_once_on_the_page_it_opens():
         ("One story", 1),
         ("The next", 3),
     ]
+
+
+# --- The sheet: a real folio, in the edition's own count ------------------------------------
+
+
+def test_an_edition_with_nothing_held_still_has_an_index_sheet():
+    """The ordinary case: the briefs page needs something held; the index cannot.
+
+    An edition of one story and its continuation is the shape a reader meets most days, and it is
+    the shape with no navigation at all. The index takes a folio before the close.
+    """
+    day = json.loads(
+        (ROOT / "harness-local" / "freeze" / "long-read" / "material.json").read_text()
+    )
+    voice = load_stance(STANCE_DIR / "broadside.toml")
+    contract = build_intent(day, sequence=plan_sequence(profile_material(day), voice))
+    plan = surface_plan(contract)
+    roles = [page.role for page in contract.pages]
+    assert "index" in roles, "an ordinary edition has no index"
+    assert roles.index("index") == roles.index("close") - 1, "the index is the sheet before close"
+    row = next(r for r in plan["pages"] if r.get("role") == "index")
+    assert row["number"] == next(p.number for p in contract.pages if p.role == "index")
+    assert row["index"]["inside"], "the sheet states what is inside the edition"
+    assert row["index"]["lead"] is not None
+
+
+def test_the_sheet_and_the_plan_count_the_same_pages():
+    """A sheet is a sheet in every count: the plan and the contract agree, page for page."""
+    plan = corpus_plan()
+    assert plan["index"]["sheets"] == len(plan["pages"])
+    numbers = [row["number"] for row in plan["pages"]]
+    assert numbers == list(range(1, len(numbers) + 1)), "the folios are consecutive"
+    index_row = next(r for r in plan["pages"] if r.get("role") == "index")
+    listed = {row["page"] for row in index_row["index"]["inside"] if row["page"] is not None}
+    assert listed <= set(numbers), "the index never names a page the edition does not print"
+    assert index_row["number"] not in listed, "it does not list itself as a story"
+    assert index_row["index"]["held"] == plan["index"]["held"], "one author for the held list"
+
+
+def test_the_index_is_a_showcase_without_inflating_the_observed_count():
+    """Its movement is `showcase` by intent; the curve still counts what the sheets *are*.
+
+    ADR-0087's split: `intended` is the job the edition wanted, `observed` is what landed. The
+    index is the one sheet whose job is breadth, so it states `showcase` — and it carries no
+    placements, so nothing in the curve pretends it printed two stories. The count moves by
+    exactly one, which is the sheet, and by nothing else.
+    """
+    from app.composition.intent.steps import curve_for
+
+    plan = corpus_plan()
+    pages = plan["pages"]
+    index_row = next(r for r in pages if r.get("role") == "index")
+    assert index_row["movement"] == "showcase"
+    assert not index_row.get("placements"), "the index is not two stories on one sheet"
+    without = [row for row in pages if row.get("role") != "index"]
+    with_it = curve_for(pages, A4)["counts"].get("showcase", 0)
+    without_it = curve_for(without, A4)["counts"].get("showcase", 0)
+    assert with_it == without_it + 1, "one sheet, one count — no intent leaking"

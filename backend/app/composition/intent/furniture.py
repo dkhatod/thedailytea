@@ -59,6 +59,7 @@ ROLE_FURNITURE_LINES: Final[dict[str, int]] = {
     FRONT: 0,
     READING: 0,
     "catch-up": 0,
+    "index": 2,
     "close": 1,
     "briefs": 2,
     "department": 2,
