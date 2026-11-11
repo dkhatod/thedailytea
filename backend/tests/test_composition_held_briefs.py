@@ -12,26 +12,52 @@ is a word the source already stated.
 from __future__ import annotations
 
 import html
-import json
-from pathlib import Path
 
 from app.composition.intent import build_intent, surface_plan, voice
 from app.composition.intent.briefs import LENGTH_HELD, held_briefs, held_rows
 from app.composition.intent.contract import Held
 
-ROOT = Path(__file__).resolve().parents[2]
-FREEZE = ROOT / "harness-local" / "freeze"
+#: The sentence the enormous story repeats: enough material to spend the edition's whole budget.
+SENTENCE = "A sentence of the enormous story, and it keeps going for a while after that."
 
 
-def _long_read():
-    """The snapshot the owner read: its held-for-length stories are the whole point."""
-    path = FREEZE / "long-read" / "material.json"
-    if not path.exists():
-        return None
-    frozen = json.loads(path.read_text())
-    schedule = voice.plan_shapes(frozen, ("a4",))
-    contract = build_intent(frozen, shape="a4", sequence=schedule["a4"])
-    return frozen, contract, surface_plan(contract, shape="a4")
+def _item(item_id: str, title: str, paragraphs: int) -> dict[str, object]:
+    """One item as the frozen material states one: its own title, deck, link and body."""
+    return {
+        "id": item_id,
+        "title": title,
+        "source": "The Harbour Gazette",
+        "byline": "A. Correspondent",
+        "deck": f"The deck of {title}.",
+        "kind": "article",
+        "url": f"https://example.invalid/{item_id}",
+        "body": [{"kind": "paragraph", "text": f"{n}: " + SENTENCE * 2} for n in range(paragraphs)],
+        "image": None,
+    }
+
+
+def _held_witness():
+    """The condition the brief exists for, created rather than hoped for.
+
+    `long-read` used to hold stories for length by the accident of its size: at the drawn 15px
+    body the edition prints them, and a premise that depended on the paper being short enough is
+    not a witness. This material states the shape: one item needs 31 pages of the 16 the edition
+    has, so it is held whole with a reason and the reader gets a brief with its own words
+    (TASK-DK0297, TASK-DK0326).
+    """
+    material = {
+        "schema": 1,
+        "name": "held-witness",
+        "blurb": "",
+        "sections": [],
+        "items": [
+            _item("item-huge", "The enormous story", 420),
+            _item("item-ordinary", "An ordinary story", 3),
+        ],
+    }
+    schedule = voice.plan_shapes(material, ("a4",))["a4"]
+    contract = build_intent(material, shape="a4", sequence=schedule)
+    return material, contract, surface_plan(contract, shape="a4")
 
 
 def _briefs_of(plan) -> dict[str, dict]:
@@ -46,9 +72,7 @@ def _items(frozen) -> dict[str, dict]:
 
 
 def test_a_story_held_for_length_is_one_brief_with_its_own_words() -> None:
-    built = _long_read()
-    if built is None:
-        return
+    built = _held_witness()
     frozen, contract, plan = built
     items = _items(frozen)
     held = [row for row in contract.held if row.reason.code in LENGTH_HELD]
@@ -77,9 +101,7 @@ def test_a_story_the_source_does_not_summarise_says_so() -> None:
 
 
 def test_the_brief_carries_the_items_own_link() -> None:
-    built = _long_read()
-    if built is None:
-        return
+    built = _held_witness()
     frozen, _contract, plan = built
     items = _items(frozen)
     for item, brief in _briefs_of(plan).items():
@@ -91,9 +113,7 @@ def test_the_brief_carries_the_items_own_link() -> None:
 
 
 def test_the_held_record_is_unchanged_by_its_brief() -> None:
-    built = _long_read()
-    if built is None:
-        return
+    built = _held_witness()
     _frozen, contract, plan = built
     stated = {row["item"]: row for row in plan["held"]}
     for row in contract.held:
@@ -115,9 +135,7 @@ def test_the_held_record_is_unchanged_by_its_brief() -> None:
 
 
 def test_the_close_page_keeps_its_ledger_and_its_counts() -> None:
-    built = _long_read()
-    if built is None:
-        return
+    built = _held_witness()
     _frozen, contract, plan = built
     close = next(page for page in plan["pages"] if page["role"] == "close")
     assert close["list"] == held_rows(contract.held), "the ledger line per held story"
@@ -126,9 +144,7 @@ def test_the_close_page_keeps_its_ledger_and_its_counts() -> None:
 
 
 def test_a_page_head_still_names_the_piece_it_opens() -> None:
-    built = _long_read()
-    if built is None:
-        return
+    built = _held_witness()
     _frozen, contract, plan = built
     opening = [
         page
@@ -145,9 +161,7 @@ def test_a_page_head_still_names_the_piece_it_opens() -> None:
 
 
 def test_the_briefs_cost_no_page() -> None:
-    built = _long_read()
-    if built is None:
-        return
+    built = _held_witness()
     _frozen, contract, plan = built
     assert len(plan["pages"]) == len(contract.pages), "a brief is a row, not a page"
     close = next(page for page in plan["pages"] if page["role"] == "close")

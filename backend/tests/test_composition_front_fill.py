@@ -118,9 +118,11 @@ def test_a_front_picture_that_would_leave_no_paragraph_defers_to_the_next_page()
     fit = paginate(
         [
             Item(0, "image", 300.0, picture_px=300.0),
-            # The start alone needs 400 of the 493px front: the plate's floor cannot join it.
+            # The start alone needs 400 of the 462px front: the plate's floor cannot join it.
             Item(1, "paragraph", 400.0, lines=16, text=OPENING),
-            Item(2, "paragraph", 120.0, lines=5, text=OPENING),
+            # Eight lines (191.7px) so the paragraph behind the start can be cut at all: the Q10
+            # floor refuses to split one a reader reads as short, and five lines is short.
+            Item(2, "paragraph", 191.7, lines=8, text=OPENING),
         ],
         PHONE,
     )
@@ -133,13 +135,14 @@ def test_a_front_picture_that_would_leave_no_paragraph_defers_to_the_next_page()
     assert (deferred[0].params["from_page"], deferred[0].params["to_page"]) == (1, 2)
     assert deferred[0].params["reserved_px"] > 0
     # The start takes the front. The paragraph behind it does not fit beside the start, so it
-    # *continues* onto the next page under the owner's item-4 rule (five lines, three here and
-    # two there) instead of moving whole as it did before that rule existed.
+    # *continues* onto the next page under the owner's item-4 rule instead of moving whole as it
+    # did before that rule existed: two lines here and six there, because the fixture's paragraph
+    # is eight lines — the shortest it may be and still be cut at all (TASK-DK0326).
     assert fit.pages[0].blocks == (1, 2), "the start takes the front, and the next paragraph starts"
     continued = [f for f in fit.findings if f.code == "paragraph.continued"]
     assert [f.params["block"] for f in continued] == [2]
     before, after = continued[0].params["lines_before"], continued[0].params["lines_after"]
-    assert before + after == 5, "the whole paragraph prints, in two pieces"
+    assert before + after == 8, "the whole paragraph prints, in two pieces"
     assert min(before, after) >= 2, "a split never strands one line on either side"
     # The picture pays, not the sentence (Q20): the tail of block 2 prints first on the page it
     # continues on, and the plate follows it. Printed above the tail it would sit *inside* the
@@ -272,13 +275,20 @@ def test_the_phone_front_records_the_numbers_when_it_cannot_take_a_paragraph():
 # phone the plate never fits beside the reader's start (`long-read` needs 348.0 + 140.0 = 488.0
 # in a 461.7px front, short by 26.3 — one line of type), so it always travels.
 
-def photographic_front(heights: dict[int, float]):
+
+def photographic_front(heights: dict[int, float], *, long_tail: bool = False):
+    """The phone front as the browser measured it. `long_tail` makes block 4 a full paragraph.
+
+    Block 4's measured height is 344.8px, which is fifteen lines of the drawn 15px body; the
+    fixture's `OPENING` is four, so a plan over it could never continue the paragraph the test
+    is about (TASK-DK0326).
+    """
     body = [
         picture(),
         paragraph(DISCLOSURE),
         paragraph("I."),
         paragraph(OPENING),
-        paragraph(OPENING),
+        paragraph(OPENING * 5 if long_tail else OPENING),
         paragraph(OPENING),
     ]
     return build_intent(
@@ -292,7 +302,9 @@ def front_rows(plan, number: int) -> list[dict]:
 
 
 def test_the_phone_front_prints_the_lead_paragraph_and_the_plate_follows_the_tail():
-    contract = photographic_front({0: 238.6, 1: 45.9, 2: 27.8, 3: 255.0, 4: 344.8, 5: 120.0})
+    contract = photographic_front(
+        {0: 238.6, 1: 45.9, 2: 27.8, 3: 255.0, 4: 344.8, 5: 120.0}, long_tail=True
+    )
     plan = surface_plan(contract, shape="phone")
     front = front_rows(plan, 1)
     assert [row["block"] for row in front] == [1, 2, 3, 4], (

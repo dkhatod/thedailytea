@@ -20,6 +20,7 @@ offset stated in code units. What they do not exercise: the browser's height sea
 which word boundary; `make verify-fast` runs no browser, and the conversion is the whole of the
 code that was wrong.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -33,8 +34,12 @@ from tests.test_composition_ledger_boundaries import material, paragraph, utf16_
 
 ROOT = Path(__file__).resolve().parents[2]
 
-#: Enough plain words that the paragraph is taller than a page and the paginator continues it.
-FILLER = " ".join(f"word{n}" for n in range(70))
+#: Enough plain words that the paragraph is taller than a page **at the drawn body** and the
+#: paginator continues it. At 15px in a 22.5px line the box holds 87.7 characters a line, the
+#: fixture charges the paragraph 500px of measured height (22 lines), and the Q10 floor refuses
+#: to split one under 7 lines: 70 words (479 characters, 6 lines) put the whole block on the next
+#: page instead of continuing it (TASK-DK0326).
+FILLER = " ".join(f"word{n}" for n in range(280))
 
 
 def continued(text: str):
@@ -152,7 +157,8 @@ def test_a_cut_inside_a_surrogate_pair_is_refused_by_name():
     snapped = drawn(plan, block, (first, second, offset + 1))
     assert split_codes(contract, snapped) == ["ledger.drawn.split-unit-boundary"]
     finding = next(
-        row for row in reconcile(emission_ledger(contract), drawn=snapped)
+        row
+        for row in reconcile(emission_ledger(contract), drawn=snapped)
         if row.code == "ledger.drawn.split-unit-boundary"
     )
     assert finding.params["block"] == block

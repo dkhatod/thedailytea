@@ -335,20 +335,25 @@ def test_a_paragraph_that_does_not_fit_continues_with_a_record():
 
 def test_a_one_line_remainder_moves_the_cut_not_the_block():
     """A paragraph one line too tall: the cut moves, so the block continues (supersedes
-    `test_a_one_line_remainder_moves_the_paragraph_whole`)."""
+    `test_a_one_line_remainder_moves_the_paragraph_whole`).
+
+    Eight lines, not five: `SPLIT_MIN_PARAGRAPH_LINES` (7) is newer than this fixture and a
+    five-line paragraph is never split at all, so the shape of room is seven lines and the
+    clamp — never leave one line over — is what the numbers below state (TASK-DK0326).
+    """
     capacity = A4.capacity(1)
     line = A4.line_px
-    filler = capacity - 4 * line
+    filler = capacity - 7 * line
     items = [
         Item(0, "paragraph", filler, lines=30),
-        # Five lines against four lines of room: keeping four would leave a single line over.
-        Item(1, "paragraph", 5 * line + A4.para_gap, lines=5),
+        # Eight lines against seven lines of room: keeping seven would leave a single line over.
+        Item(1, "paragraph", 8 * line + A4.para_gap, lines=8),
     ]
     fit = paginate(items, A4, max_pages=10)
 
     assert [page.blocks for page in fit.pages] == [(0, 1), (1,)], "the cut moves, not the block"
     (record,) = [f for f in fit.findings if f.code == "paragraph.continued"]
-    assert record.params["lines_before"] == 3, "two lines stay for the next page, never one"
+    assert record.params["lines_before"] == 6, "two lines stay for the next page, never one"
     assert record.params["lines_after"] == 2
     assert fit.pages[0].reason.code == "break.paragraph-continued"
 

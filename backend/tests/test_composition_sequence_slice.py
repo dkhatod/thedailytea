@@ -12,6 +12,7 @@ sequence *measured* rather than asserted:
 3. A sequence that cannot be planned fails the build by name. The `sequence=None` fallback stays
    for the callers that have no sequence; it is not a place for a failure to hide.
 """
+
 from __future__ import annotations
 
 import json
@@ -115,7 +116,11 @@ def test_the_plan_states_the_reserve_table_once_under_geometry(tmp_path) -> None
             f"page {page['number']} carries {page['role']} and was charged "
             f"{page['reserve_px']}, but the table says {charged[page['role']]}"
         )
-        assert page["used_px"] <= round(box("a4").content_h - page["reserve_px"], 1) + 20, (
+        # The room is the page's, and a page of N columns holds N of them: `capacity_for` is
+        # (content_h - reserve) x grid.columns, so the bound is the charge times the count this
+        # page states. Read at one column it would refuse every two-column page (TASK-DK0326).
+        room = round(box("a4").content_h - page["reserve_px"], 1) * page["grid"]["columns"]
+        assert page["used_px"] <= room + 20, (
             "the charge is the number the page was cut against, not a decoration"
         )
 

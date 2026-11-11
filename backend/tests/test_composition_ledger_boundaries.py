@@ -664,11 +664,16 @@ def front_page_with_a_deferred_plate_and_a_split():
     from app.composition.intent.geometry import PHONE
     from app.composition.intent.pagination import Item, paginate
 
+    # Eight lines, not five: `SPLIT_MIN_PARAGRAPH_LINES` refuses to split a paragraph a reader
+    # reads as short, so a five-line block has no continuation to place and the break the test is
+    # about never happens. Eight lines of the drawn 15px body and its 11.7px gap are 191.7px, and
+    # the room after the start is still two lines, so the cut lands where the plate defers
+    # (TASK-DK0326).
     return paginate(
         [
             Item(0, "image", 300.0, picture_px=300.0),
             Item(1, "paragraph", 400.0, lines=16, text="The start of the piece."),
-            Item(2, "paragraph", 120.0, lines=5, text="The paragraph that has to be cut."),
+            Item(2, "paragraph", 191.7, lines=8, text="The paragraph that has to be cut."),
         ],
         PHONE,
     )

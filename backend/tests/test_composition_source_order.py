@@ -229,7 +229,13 @@ def test_a_front_picture_that_waits_behind_the_readers_start_is_not_a_reorder():
             "This is a column about AI, and it starts here on the front page. It goes on for a "
             "while, because the reader's own start is the reason the plate has to wait."
         ),
-        paragraph("The second paragraph of the start, long enough to be a sentence of it."),
+        paragraph(
+            "The second paragraph of the start, long enough to be a sentence of it, and long "
+            "enough that a page break may legally cut it: seven lines at the drawn column is "
+            "the floor, so this is a paragraph of prose rather than a line of it. It carries "
+            "on for another clause, and another, because the fixture needs a paragraph the "
+            "Q10 rule will split instead of moving whole."
+        ),
     ]
     contract = build_intent(
         material(body, plate=PICTURE),

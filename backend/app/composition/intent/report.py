@@ -234,13 +234,19 @@ RECORDED_CODES: Final[frozenset[str]] = frozenset(
         "pagination.picture-deferred",
         "pagination.picture-shrunk",
         "pagination.picture-below-floor",
+        # A picture that could not print where it belongs and let rows follow it, named with the
+        # picture and the page those rows printed on (DK0284). A stated move, not a defect.
+        "pagination.picture-passed",
         "device.withheld-for-space",
         "page.furniture-reserve-long",
         "pagination.front-short",
         "pagination.short-page",
         "page.short-for-material",
-        "page.empty", "page.folded", "page.unbalanced",
-        "page.thin.accidental", "page.thin.by-design",
+        "page.empty",
+        "page.folded",
+        "page.unbalanced",
+        "page.thin.accidental",
+        "page.thin.by-design",
         "page.orphan-opener",
         "segment.held",
         "close.spent",
@@ -410,10 +416,7 @@ def _cue_target_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> l
             continue
         if index + 1 >= len(pages):
             continue
-        printed = {
-            row.get("block")
-            for row in pages[index + 1].get("blocks") or ()
-        }
+        printed = {row.get("block") for row in pages[index + 1].get("blocks") or ()}
         if int(planned_block) not in printed:
             findings.append(
                 Finding(
@@ -666,12 +669,16 @@ def picture_box_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> l
                 continue
             height = row.get("height")
             width = row.get("width")
-            height_off = abs(float(height) - float(box["height_px"])) if (
-                height is not None and box.get("height_px") is not None
-            ) else 0.0
-            width_off = abs(float(width) - float(box["width_px"])) if (
-                width is not None and box.get("width_px") is not None
-            ) else 0.0
+            height_off = (
+                abs(float(height) - float(box["height_px"]))
+                if (height is not None and box.get("height_px") is not None)
+                else 0.0
+            )
+            width_off = (
+                abs(float(width) - float(box["width_px"]))
+                if (width is not None and box.get("width_px") is not None)
+                else 0.0
+            )
             if height_off <= PICTURE_BOX_TOLERANCE_PX and width_off <= PICTURE_BOX_TOLERANCE_PX:
                 continue
             findings.append(
@@ -844,8 +851,7 @@ def slice_report(
         if write:
             (target / f"plan-{shape}.json").write_text(text)
         findings.extend(
-            f"{shape}/{finding.code}"
-            for finding in reconciled(contracts[shape], plan=plan)
+            f"{shape}/{finding.code}" for finding in reconciled(contracts[shape], plan=plan)
         )
 
     if write:
