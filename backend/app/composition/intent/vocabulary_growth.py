@@ -245,13 +245,21 @@ GROWTH: Final[tuple[Row, ...]] = (
                 EXERCISED,
                 "test_a_one_line_half_is_refused_on_either_side",
             ),
-            Code("page.continuation-unrecorded", MISSING, "counterexample needed"),
+            Code(
+                "page.continuation-unrecorded",
+                EXERCISED,
+                "test_a_piece_the_plan_never_declared_is_a_finding",
+            ),
             Code(
                 "page.cue-destination-mismatch",
                 EXERCISED,
                 "test_the_cue_check_resolves_its_label_on_the_destination_page",
             ),
-            Code("page.cue-destination-missing", MISSING, "counterexample needed"),
+            Code(
+                "page.cue-destination-missing",
+                EXERCISED,
+                "test_a_cue_with_no_destination_page_is_a_finding",
+            ),
             Code(
                 "page.cue-destination-unmeasured",
                 EXERCISED,
