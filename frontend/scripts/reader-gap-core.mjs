@@ -87,8 +87,14 @@ export function findRegionOverflow(page, regions, tolerance = TOLERANCE_PX) {
  *
  * Every rect is read by `readLineBox` before it is compared. An element whose rects are not all
  * observations is unmeasured: `measured` does not count it, `unmeasured` names the reason and the
- * rect, and the element takes part in no collision. A malformed sibling therefore cannot launder a
- * collision between the elements that were measured, and it cannot hide one either.
+ * rect, and a rect that was not read is compared with nothing. The element's readable line boxes
+ * are still compared, so a malformed sibling cannot launder a collision between the elements that
+ * were measured, and it cannot hide one either.
+ *
+ * `measured` is sticky-false per element: one unreadable line box makes the element incomplete for
+ * the page, whatever a later rect says. A page is not measured because most of it was readable, and
+ * a good observation does not overwrite a missing one — the missing line is still missing. A
+ * genuine collision between two observed line boxes still fails the page, whatever else is malformed.
  */
 export function findTextOverlap(page, entries, tolerance = TOLERANCE_PX, bounds = null) {
   const failures = [];
@@ -97,15 +103,16 @@ export function findTextOverlap(page, entries, tolerance = TOLERANCE_PX, bounds 
   // Index-aligned with `list`: `ancestors` holds indices into that list, so nothing is dropped.
   const read = list.map((entry) => {
     const rects = [];
-    let whole = false;
     const stated = Array.isArray(entry?.rects) ? entry.rects : [];
-    if (stated.length === 0) {
+    // Sticky-false: set only here, never back to true. A later valid rect may not restore it.
+    let whole = stated.length > 0;
+    if (!whole) {
       unmeasured.push({ code: 'reader.rect-not-measured', page, text: prefix(entry?.text),
         element: describe(entry), reason: 'no-line-boxes', rect: null });
     }
     for (const one of stated) {
       const result = readLineBox(one, bounds);
-      if (result.box) { rects.push(result.box); whole = true; continue; }
+      if (result.box) { rects.push(result.box); continue; }
       whole = false;
       unmeasured.push({ code: 'reader.rect-not-measured', page, text: prefix(entry?.text),
         element: describe(entry), reason: result.why, rect: Array.isArray(one) ? [...one] : one });

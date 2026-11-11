@@ -75,11 +75,13 @@ other ancestor clipping is not checked.
 A browser rect becomes evidence in exactly one place (`readLineBox` in `reader-gap-core.mjs`). The
 four sides must be finite, no side may be reversed (`left <= right`, `top <= bottom`), a line box must
 hold a line (`height > 0`), and the sheet's own edge must not cut the box — `page.sheet` states that
-edge in the sheet's own pixels. A rect that fails is not a measurement: its element is not compared
-with anything, the page is `incomplete` rather than `pass`, and the finding says
-`reader.rect-not-measured` with the reason and the rect exactly as it arrived. An invalid element
-marks only itself: a collision between two measured elements still fails the page, so a malformed
-observation can neither launder nor hide a real one.
+edge in the sheet's own pixels. A rect that fails is not a measurement: the element that owns it is
+not measured, the page is `incomplete` rather than `pass`, and the finding says
+`reader.rect-not-measured` with the reason and the rect exactly as it arrived. That state is sticky
+per element: one unreadable line box makes the element incomplete on that page, and a later readable
+rect may not restore it — a page is not measured because most of it was readable. An invalid element
+marks only itself: a collision between two observed line boxes still fails the page even when
+another observation on the page is malformed, so a bad rect can neither launder nor hide a real one.
 
 ## The five mechanical invariants
 
