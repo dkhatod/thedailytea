@@ -831,8 +831,11 @@
 		settingsArea = 'sections';
 		selected = { id: blockId(rect), section: rect.sectionKey };
 		openSection(rect.sectionKey);
-		// The block the reader pointed at is the one whose controls they want.
+		// The block the reader pointed at is the one whose controls they want, and
+		// its handle is named "edit its look and width", so every part of that
+		// opens: the editor, and the look and the width it promises.
 		openBlocks[rect.sectionKey] = rect.blockKey ?? '';
+		openGeometry[blockId(rect)] = true;
 		// The controls for a block sit in its section's editor, so move the
 		// reader to them rather than leaving the selection off screen.
 		requestAnimationFrame(() => {

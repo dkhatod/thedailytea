@@ -19,12 +19,19 @@ test.beforeEach(async ({ context, request }) => {
 });
 
 /**
- * The look, width and size are the block's own disclosure (ADR-0076), so the
- * tiles are not in the page until the reader opens it: one fold under the block
- * the drawing selected.
+ * The open block's "Look, width and size" disclosure (ADR-0076): the look, the
+ * width and the size live under it, not beside it.
+ */
+function lookAndWidth(page: import('@playwright/test').Page) {
+	return page.locator('.block-body[data-open="true"]').getByTestId('block-geometry');
+}
+
+/**
+ * The tiles are not in the page until the disclosure opens. This opens it when
+ * it is shut, for the path where the reader gets there by hand.
  */
 async function openLookAndWidth(page: import('@playwright/test').Page) {
-	const disclosure = page.locator('.block-body[data-open="true"]').getByTestId('block-geometry');
+	const disclosure = lookAndWidth(page);
 	await expect(disclosure).toBeVisible();
 	if ((await disclosure.getAttribute('aria-expanded')) !== 'true') await disclosure.click();
 	await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
@@ -53,11 +60,12 @@ test('a block on the drawing is the handle for that block’s controls', async (
 	await handle.click();
 
 	// Selecting a block opens its section, and the controls for that block are
-	// the ones the reader lands on: the block is open and marked as chosen, and
-	// its look, width and size are the fold it opens next.
+	// the ones the reader lands on: the block is open, marked as chosen, and the
+	// look and width are already unfolded — the handle keeps the promise its
+	// name makes, so no second click stands between the name and the pickers.
 	await expect(page.getByTestId('outline-open').first()).toHaveAttribute('aria-expanded', 'true');
 	await expect(handle).toHaveAttribute('aria-pressed', 'true');
-	await openLookAndWidth(page);
+	await expect(lookAndWidth(page)).toHaveAttribute('aria-expanded', 'true');
 	await expect(page.getByRole('radio', { name: 'Lead story: Automatic' })).toBeVisible();
 	await expect(page).toHaveURL(/\?section=/);
 });
